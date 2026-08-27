@@ -278,7 +278,7 @@ src/embeddings/builder.rs::func::document	func	ported	src/crig/embeddings/builde
 src/embeddings/builder.rs::func::documents	func	ported	src/crig/embeddings/builder.cr:21-23,spec/crig_spec.cr:238-251	Multiple-document accumulation is ported.
 src/embeddings/builder.rs::func::new	func	ported	src/crig/embeddings/builder.cr:10-14,spec/crig_spec.cr:238-251	Embeddings builder constructor is ported.
 src/embeddings/builder.rs::method::EmbeddingsBuilder.new	method	ported	src/crig/embeddings/builder.cr:10-14,spec/crig_spec.cr:238-251	Embeddings builder constructor method is ported.
-src/embeddings/builder.rs::struct::EmbeddingsBuilder	struct	ported	src/crig/embeddings/builder.cr,spec/crig_spec.cr	Builder storage plus single-document and batched build behavior are ported; Crystal uses synchronous batching over `max_documents` instead of upstream async stream concurrency.
+src/embeddings/builder.rs::struct::EmbeddingsBuilder	struct	ported	src/crig/embeddings/builder.cr,spec/crig/embeddings/embeddings_spec.cr	Builder storage preserves document/text order across model-sized batches and rejects short provider responses with a located error; Crystal uses synchronous batching over `max_documents` instead of upstream async stream concurrency.
 src/embeddings/distance.rs::test::test_angular_distance	test	ported	spec/crig_spec.cr:164-168	Angular distance parity is covered against the upstream sample vectors.
 src/embeddings/distance.rs::test::test_chebyshev_distance	test	ported	spec/crig_spec.cr:185-189	Chebyshev distance parity is covered against the upstream sample vectors.
 src/embeddings/distance.rs::test::test_cosine_similarity	test	ported	spec/crig_spec.cr:157-161	Cosine similarity parity is covered against the upstream sample vectors.

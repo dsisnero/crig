@@ -117,13 +117,34 @@ module Crig
           texts = batch.map(&.[1])
           embeddings = @model.embed_texts(texts)
 
+          if embeddings.size < texts.size
+            document_index = ids[embeddings.size]
+            raise EmbeddingError.response_error(
+              "provider returned fewer embeddings than texts sent: document #{document_index} is missing at least one of its #{grouped_texts[document_index].size} texts",
+            )
+          end
+
           ids.zip(embeddings) do |id, embedding|
             embeddings_by_doc[id] << embedding
           end
         end
 
         docs.each_with_index.map do |document, index|
-          {document, Crig::OneOrMany(Embedding).many(embeddings_by_doc[index])}
+          expected_texts = grouped_texts[index]
+          if expected_texts.empty?
+            raise EmbeddingError.response_error(
+              "document #{index} produced no text to embed, so it has no embeddings to return; an empty collection in an embed field embeds nothing",
+            )
+          end
+
+          embeddings = embeddings_by_doc[index]
+          if embeddings.size != expected_texts.size
+            raise EmbeddingError.response_error(
+              "provider returned fewer embeddings than texts sent: document #{index} is missing at least one of its #{expected_texts.size} texts",
+            )
+          end
+
+          {document, Crig::OneOrMany(Embedding).many(embeddings)}
         end.to_a
       end
     end

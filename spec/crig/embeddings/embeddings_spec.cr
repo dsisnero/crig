@@ -1,4 +1,21 @@
 require "../../spec_helper"
+
+class ShortEmbeddingModel
+  include Crig::Embeddings::EmbeddingModel
+
+  def max_documents : Int32
+    2
+  end
+
+  def ndims : Int32
+    3
+  end
+
+  def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
+    texts.first?.try { |text| [Crig::Embeddings::Embedding.new(text, [1.0, 0.0, 0.0])] } || [] of Crig::Embeddings::Embedding
+  end
+end
+
 describe Crig::Embeddings do
   it "wraps embed errors with the original message" do
     Crig::Embeddings::EmbedError.new(Exception.new("boom")).message.should eq("boom")
@@ -238,5 +255,27 @@ describe Crig::Embeddings do
     results[0][1].to_a.map(&.document).should eq(["alpha", "beta"])
     results[1][0].id.should eq("doc1")
     results[1][1].to_a.map(&.document).should eq(["gamma"])
+  end
+
+  it "preserves document and text order across model-sized batches" do
+    texts = (0...12).map { |index| "text-%02d" % index }.to_a
+    results = Crig::Embeddings::EmbeddingsBuilder.new(FakeEmbeddingModel.new)
+      .documents(texts)
+      .build
+
+    results.map(&.[0]).should eq(texts)
+    results.map { |entry| entry[1].first.document }.should eq(texts)
+  end
+
+  it "rejects a batch that returns fewer embeddings than it was sent" do
+    error = expect_raises(Crig::Embeddings::EmbeddingError) do
+      Crig::Embeddings::EmbeddingsBuilder.new(ShortEmbeddingModel.new)
+        .documents(["first", "second", "third"])
+        .build
+    end
+
+    error.kind.should eq(Crig::Embeddings::EmbeddingError::Kind::ResponseError)
+    error.message.to_s.should contain("provider returned fewer embeddings than texts sent")
+    error.message.to_s.should contain("document 1")
   end
 end
