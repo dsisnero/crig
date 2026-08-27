@@ -2,8 +2,77 @@
 
 - **Repository**: `https://github.com/0xPlaygrounds/rig.git`
 - **Crates**: `crates/rig-core` + `crates/rig-agent`
-- **Pinned upstream**: `68b4eabb8c9cf749ca73c917b9306e97fb0eda24` (rig-core v0.41.0)
-- **Crystal tag**: `v0.41.0` (feature plan complete; parity manifests regenerated)
+- **Pinned upstream**: `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (rig-core v0.42.0)
+- **Crystal tag**: `v0.41.0`; v0.42.0 vendor baseline and parity manifests are refreshed, with new items tracked as `missing` pending port work.
+
+## v0.42.0 Parity Plan
+
+**Target:** behavioral parity with Rig `v0.42.0` without claiming a Crystal release until the phases below and the full parity gates are green. The baseline contains 3,315 tracked upstream items (2,089 API items and 1,226 tests). Each phase is a separate red-green unit: add the focused failing Crystal spec(s), implement the smallest compatible change, then update the curated inventory rows.
+
+| Phase | Size | Focus | Exit condition |
+|-------|------|-------|----------------|
+| 0 | S | Contract triage and fixtures | New/changed v0.42.0 items are grouped by owning Crystal file and all migration-sensitive wire fixtures are identified. |
+| 1 | XL | Completion/message compatibility | Tagged assistant content, named/non-empty `additional_params`, `Vec`/collection migration, tool identifiers, and response identity round-trip through Crystal serialization. |
+| 2 | XL | Canonical streaming model | Stream parts, opaque identities, lifecycle/accumulation rules, terminal `StreamFinal`, and raw response capture match the upstream conformance corpus. |
+| 3 | L | Agent/runtime alignment | Provider-boundary response normalization, erased model construction, output-budget truncation, reasoning-delta hooks, and retry/raw-response hook behavior are covered. |
+| 4 | L | Transport and error fidelity | Preserved non-success headers/bodies/request IDs, provider-response classification, and shared HTTP/SSE decode paths have regression coverage. |
+| 5 | XL | Provider conformance sweep | OpenAI/Responses/xAI/OpenRouter, Anthropic, Gemini, Cohere, Mistral, Ollama, Copilot, and model-listing deltas pass provider-focused specs. |
+| 6 | M | New capability surface | Venice provider, Cohere image embeddings, VoyageAI embedding options, Anthropic strict tools/cache TTLs, and loader/vector-store deltas are ported or explicitly recorded as intentional divergences. |
+| 7 | M | Reconciliation and release gate | Inventory statuses and notes are curated, generated source/test manifests are current, and local plus adversarial parity suites pass. |
+
+### Phase 0 — Contract triage and fixtures (S)
+
+- [ ] Compare `v0.41.0..v0.42.0` public API/test changes against `src/crig/`; split the work into source-file-sized issues.
+- [ ] Extract minimal Rust fixtures for the migration-sensitive cases: legacy persisted content, tagged assistant content, provider/item/call identifiers, and malformed stream lifecycles.
+- [ ] Mark each of the 3,315 inventory rows `ported`, `partial`, `missing`, `skipped`, or `intentional_divergence` with an evidence-bearing note as it is assessed.
+
+### Phase 1 — Completion/message compatibility (XL)
+
+- [ ] Replace any legacy untagged assistant-content wire behavior with the v0.42 tagged representation; preserve the upstream unknown-key/error policy.
+- [ ] Model named `additional_params` as an optional non-empty object across text, image, audio, video, and document content.
+- [ ] Align `ToolCall`/`ToolResult` provider call IDs and item IDs, including current-schema deserialization and the removed legacy lift.
+- [ ] Port completion request/response finish reasons, response identity, raw response data, and validation/reconciliation rules.
+- [ ] Remove or adapt `OneOrMany` compatibility paths where upstream now uses `Vec` semantics.
+
+### Phase 2 — Canonical streaming model (XL)
+
+- [ ] Port the canonical stream grammar: decode then validate, opaque stream/part identities, explicit starts/deltas/ends, and one accumulator.
+- [ ] Port tool-call, text, reasoning, signature, refusal, and unknown-part lifecycle semantics, including malformed-input policy.
+- [ ] Surface raw provider stream payloads on the terminal result and preserve final response identity/usage fields.
+- [ ] Add focused Crystal equivalents of the upstream streaming-conformance cases before adapting provider streaming code.
+
+### Phase 3 — Agent/runtime alignment (L)
+
+- [ ] Normalize completion responses at provider boundaries and retain their identity/raw metadata through agent hooks and observers.
+- [ ] Align typed/erased model construction, agent-run output-budget truncation, and the shared sequential/concurrent tool execution behavior.
+- [ ] Add reasoning-delta, retry, and raw-response hook coverage; retain existing behavior only where upstream has an explicit compatibility contract.
+
+### Phase 4 — Transport and error fidelity (L)
+
+- [ ] Preserve HTTP status, headers, body, and request ID for non-success responses at every completion, embedding, image, audio, and transcription boundary.
+- [ ] Align provider-response helpers and error display/classification with upstream's common error funnel.
+- [ ] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
+
+### Phase 5 — Provider conformance sweep (XL)
+
+- [ ] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
+- [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
+- [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
+- [ ] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
+
+### Phase 6 — New capability surface (M)
+
+- [ ] Add Venice provider completion, streaming, embeddings, image/audio generation, and transcription support with provider-isolated specs.
+- [ ] Add Cohere image embeddings and VoyageAI embedding request options.
+- [ ] Port loaders, vector-store filtering/order, and Doubleword embedding-width changes that are public behavior.
+- [ ] Record unsupported ecosystems or runtime-only facilities as explicit intentional divergences with upstream references.
+
+### Phase 7 — Reconciliation and release gate (M)
+
+- [ ] Refresh source/test manifests and reconcile every port-inventory row with a Crystal reference or documented divergence.
+- [ ] Run `make format`, `make lint`, `make test`, and `./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0`.
+- [ ] Run `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'`; investigate any mismatch before declaring v0.42.0 complete.
+- [ ] Only then update the Crystal release version, changelog, and tag under the repository release process.
 
 ## v0.41.0 Features (complete)
 
@@ -98,7 +167,7 @@ Key findings from [release discussion #2225](https://github.com/0xPlaygrounds/ri
 
 ## Remaining Gaps
 
-- `rust_source_parity.tsv` (1955 items) and `rust_test_parity.tsv` (839 items) are regenerated against the v0.41.0 layout as baseline manifests; per-item `mapped` status is filled in as the curated `rust_port_inventory.tsv` (2668 ported, 240 intentional divergences) is reconciled
+- `rust_source_parity.tsv` (2089 items) and `rust_test_parity.tsv` (1226 items) are regenerated against the v0.42.0 layout; the curated `rust_port_inventory.tsv` tracks 3315 upstream items, including newly introduced work as `missing`.
 - Upstream `rig-core` test parity not yet re-verified via `cargo test` side-by-side (adversarial harness available)
 
 ## Companion Crates Ported

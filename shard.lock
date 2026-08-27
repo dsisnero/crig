@@ -2,7 +2,7 @@ version: 2.0
 shards:
   ameba:
     git: https://github.com/crystal-ameba/ameba.git
-    version: 1.6.4
+    version: 1.7.0
 
   ansi:
     git: https://github.com/dsisnero/ansi.git
@@ -10,7 +10,7 @@ shards:
 
   baked_file_system:
     git: https://github.com/schovi/baked_file_system.git
-    version: 0.14.0+git.commit.425bf6195fb41173216e68e11e5f63e6fc9487da
+    version: 0.14.1+git.commit.559a49ab2a7242f60bfd0e939f6b0c70b96b575a
 
   bidi:
     git: https://github.com/dsisnero/bidi.git
@@ -22,7 +22,7 @@ shards:
 
   cml:
     git: https://github.com/dsisnero/cml.git
-    version: 0.5.0+git.commit.dc848d779ff3fc2f534e0f22f495d20171f3bb63
+    version: 0.5.0+git.commit.942ca55abefe4d02875a35d2d7f6ea1ee81b3ed3
 
   colorful:
     git: https://github.com/dsisnero/colorful.git
@@ -34,7 +34,7 @@ shards:
 
   crig-postgres:
     git: https://github.com/dsisnero/crig-postgres.git
-    version: 0.1.0+git.commit.24e5d9ff3342a4a030246e87cd1dad2a12fc542d
+    version: 0.1.0+git.commit.872d02e6172402668d155f13038d5962d319d1cc
 
   crig-sqlite:
     git: https://github.com/dsisnero/crig-sqlite.git
@@ -44,25 +44,13 @@ shards:
     git: https://github.com/naqvis/crimage.git
     version: 1.0.5+git.commit.7d3244a3850646e3d398cef071f7c3e3f52c7518
 
-  csuuid:
-    git: https://github.com/wyhaines/csuuid.cr.git
-    version: 1.0.2
-
   db:
     git: https://github.com/crystal-lang/crystal-db.git
     version: 0.14.0
 
-  debug:
-    git: https://github.com/sija/debug.cr.git
-    version: 2.0.4
-
   discordcr:
     git: https://github.com/shardlab/discordcr.git
     version: 0.4.1
-
-  golden:
-    git: https://github.com/dsisnero/golden.git
-    version: 0.1.0+git.commit.82c92f031cbd48f150d8c76d321b5f9211d6d440
 
   json-schema:
     git: https://github.com/spider-gazelle/json-schema.git
@@ -70,31 +58,15 @@ shards:
 
   lipgloss:
     git: https://github.com/dsisnero/lipgloss.git
-    version: 2.0.1
+    version: 2.0.4
 
   mcp:
     git: https://github.com/dsisnero/mcp.cr.git
-    version: 0.5.6
+    version: 0.5.7
 
   mosaic:
     git: https://github.com/dsisnero/mosaic.git
-    version: 0.1.0+git.commit.afef1373e37de29845d762daf31b12f93c05f153
-
-  nbchannel:
-    git: https://github.com/wyhaines/nbchannel.cr.git
-    version: 0.1.0
-
-  opentelemetry-api:
-    git: https://github.com/wyhaines/opentelemetry-api.cr.git
-    version: 0.5.1
-
-  opentelemetry-sdk:
-    git: https://github.com/wyhaines/opentelemetry-sdk.cr.git
-    version: 0.6.2
-
-  parse_date:
-    git: https://github.com/wyhaines/parsedate.cr.git
-    version: 0.1.2
+    version: 0.1.0+git.commit.efe05c232d6da4cf24ccceafa5b26a01314bfa94
 
   pdfbox:
     git: https://github.com/dsisnero/pdfbox.git
@@ -102,23 +74,11 @@ shards:
 
   pg:
     git: https://github.com/will/crystal-pg.git
-    version: 0.29.0+git.commit.c16d54814405e2b9748d9bddc3d8ce0d41d2190f
-
-  protobuf:
-    git: https://github.com/jeromegn/protobuf.cr.git
-    version: 2.3.1
-
-  retriable:
-    git: https://github.com/sija/retriable.cr.git
-    version: 0.2.5
+    version: 0.30.0+git.commit.9ce74e0c72b93a7c4ceca8b2f6fee00038108c74
 
   similar:
     git: https://github.com/dsisnero/similar.cr.git
     version: 0.1.0+git.commit.52cfbb2cf1295fabc0a4bf2405819181bcae6046
-
-  splay_tree_map:
-    git: https://github.com/wyhaines/splay_tree_map.cr.git
-    version: 0.4.0
 
   sqlite3:
     git: https://github.com/dsisnero/crystal-sqlite3.git
@@ -144,17 +104,13 @@ shards:
     git: https://github.com/naqvis/uni_text_seg.git
     version: 0.1.3
 
-  time-ext:
-    git: https://github.com/wyhaines/time-ext.cr.git
-    version: 1.0.1
-
   tracing:
     git: https://github.com/dsisnero/tracing.cr.git
-    version: 0.5.1
+    version: 0.5.2
 
   ultraviolet:
     git: https://github.com/dsisnero/ultraviolet.git
-    version: 1.0.1
+    version: 1.1.0
 
   uniwidth:
     git: https://github.com/naqvis/uni_char_width.git

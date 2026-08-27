@@ -11,7 +11,7 @@ Current upstream parity source:
 - Repository: `https://github.com/0xPlaygrounds/rig.git`
 - Submodule path: `vendor/rig`
 - Rust crate under port: `vendor/rig/crates/rig-core`
-- Pinned upstream commit: `a551c4c5c5df5d26b07111c722cc26ffb2777561` (upstream `v0.40.0`)
+- Pinned upstream commit: `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (upstream `v0.42.0`)
 
 - [What is crig?](#what-is-crig)
 - [Features](#features)

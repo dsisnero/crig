@@ -90,11 +90,11 @@ module Crig
         end
 
         def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims || 0)
+          EmbeddingModel.make(self, model, ndims)
         end
 
         def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
+          EmbeddingModel.with_ndims(self, model, ndims)
         end
 
         def post_json(path : String, body : String, accept : String = "application/json") : HTTP::Client::Response

@@ -4,7 +4,7 @@ module Crig
     VERSION = {{ version_line.split(":").last.strip }}
   {% end %}
   UPSTREAM_URL               = "https://github.com/0xPlaygrounds/rig.git"
-  UPSTREAM_COMMIT            = "68b4eabb8c9cf749ca73c917b9306e97fb0eda24"
+  UPSTREAM_COMMIT            = "d5a34986a1ad57f1e9c5984b82f8d7438ffc717e"
   UPSTREAM_SOURCE_PATH       = "vendor/rig/crates/rig-core"
   UPSTREAM_SOURCE_PATH_AGENT = "vendor/rig/crates/rig-agent"
 end
