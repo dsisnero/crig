@@ -163,7 +163,16 @@ module Crig
         getter model : String
         getter ndims : Int32
 
-        def initialize(@client : Client, @model : String, @ndims : Int32)
+        struct EmbeddingOptions
+          getter input_type : String?
+          getter truncation : Bool?
+          getter output_dimension : Int32?
+
+          def initialize(@input_type : String? = nil, @truncation : Bool? = nil, @output_dimension : Int32? = nil)
+          end
+        end
+
+        def initialize(@client : Client, @model : String, @ndims : Int32, @options : EmbeddingOptions = EmbeddingOptions.new)
         end
 
         def self.make(client : Client, model : String, dims : Int32? = nil) : self
@@ -175,6 +184,10 @@ module Crig
           MAX_DOCUMENTS
         end
 
+        def with_options(options : EmbeddingOptions) : self
+          self.class.new(@client, @model, @ndims, options)
+        end
+
         def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
           docs = texts.to_a
           payload = Crig::Providers::OpenAI.build_json_any do |json|
@@ -184,6 +197,15 @@ module Crig
                 json.array do
                   docs.each { |document| json.string(document) }
                 end
+              end
+              if input_type = @options.input_type
+                json.field "input_type", input_type
+              end
+              if truncation = @options.truncation
+                json.field "truncation", truncation
+              end
+              if output_dimension = @options.output_dimension
+                json.field "output_dimension", output_dimension
               end
             end
           end
@@ -205,6 +227,8 @@ module Crig
           end
         end
       end
+
+      alias EmbeddingOptions = EmbeddingModel::EmbeddingOptions
 
       struct Client
         include Crig::EmbeddingsClient(Crig::Providers::VoyageAI::EmbeddingModel)

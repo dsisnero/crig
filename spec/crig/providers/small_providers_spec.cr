@@ -558,6 +558,29 @@ describe Crig::Providers::VoyageAI do
 
     http_server.close
   end
+
+  it "sends configured embedding request options" do
+    seen = [] of JSON::Any
+    http_server = HTTP::Server.new do |context|
+      seen << JSON.parse(context.request.body.try(&.gets_to_end) || "")
+      context.response.status_code = 200
+      context.response.content_type = "application/json"
+      context.response.print %({"object":"list","data":[{"object":"embedding","embedding":[0.1,0.2],"index":0}],"model":"voyage-3-large","usage":{"prompt_tokens":1,"total_tokens":1}})
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::VoyageAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    client.embedding_model(Crig::Providers::VoyageAI::VOYAGE_3_LARGE)
+      .with_options(Crig::Providers::VoyageAI::EmbeddingOptions.new(input_type: "document", truncation: true, output_dimension: 256))
+      .embed_texts(["doc"])
+
+    seen.first["input_type"].as_s.should eq("document")
+    seen.first["truncation"].as_bool.should be_true
+    seen.first["output_dimension"].as_i.should eq(256)
+    seen.first["output_dtype"]?.should be_nil
+    http_server.close
+  end
 end
 
 describe Crig::Providers::OpenAI::Chat::Streaming do

@@ -2733,13 +2733,13 @@ src/providers/voyageai.rs::func::return_documents	func	missing	-	auto-generated
 src/providers/voyageai.rs::func::top_k	func	missing	-	auto-generated
 src/providers/voyageai.rs::func::truncation	func	missing	-	auto-generated
 src/providers/voyageai.rs::func::with_model	func	ported	-	ported as `.make`/`embedding_model_with_ndims` helpers in `src/crig/providers/voyageai.cr`
-src/providers/voyageai.rs::func::with_options	func	missing	-	auto-generated
+src/providers/voyageai.rs::func::with_options	func	ported	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	EmbeddingModel#with_options preserves input_type, truncation, and output_dimension on each embedding request.
 src/providers/voyageai.rs::method::EmbeddingModel.new	method	ported	-	ported in `src/crig/providers/voyageai.cr`
 src/providers/voyageai.rs::method::RerankModel.new	method	missing	-	auto-generated
 src/providers/voyageai.rs::struct::ApiErrorResponse	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
 src/providers/voyageai.rs::struct::EmbeddingData	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
 src/providers/voyageai.rs::struct::EmbeddingModel	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
-src/providers/voyageai.rs::struct::EmbeddingOptions	struct	missing	-	auto-generated
+src/providers/voyageai.rs::struct::EmbeddingOptions	struct	ported	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Crystal options record maps optional input_type, truncation, and output_dimension; output_dtype remains unsupported because this port's embedding values are Float64.
 src/providers/voyageai.rs::struct::EmbeddingResponse	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
 src/providers/voyageai.rs::struct::RerankApiData	struct	missing	-	auto-generated
 src/providers/voyageai.rs::struct::RerankApiResponse	struct	missing	-	auto-generated
