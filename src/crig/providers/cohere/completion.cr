@@ -844,8 +844,21 @@ module Crig
             full_history.concat(Message.from_core_message(message))
           end
 
-          if req.tool_choice.try(&.kind.auto?)
-            raise Crig::Completion::CompletionError.new(%("auto" is not an allowed tool_choice value in the Cohere API))
+          if tool_choice = req.tool_choice
+            if tool_choice.kind.auto?
+              raise Crig::Completion::CompletionError.new(%("auto" is not an allowed tool_choice value in the Cohere API))
+            elsif tool_choice.kind.specific?
+              raise Crig::Completion::CompletionError.new("the Cohere API cannot be forced to call specific tools by name; use ToolChoice::Required and restrict the tools you pass instead")
+            end
+          end
+
+          if req.tool_choice.try(&.kind.required?)
+            raw_tools = req.additional_params.try do |params|
+              params.as_h?.try { |hash| hash["tools"]? }.try(&.as_a?).try { |tools| !tools.empty? }
+            end
+            unless !req.tools.empty? || raw_tools
+              raise Crig::Completion::CompletionError.new("Cohere requires at least one tool when tool_choice is REQUIRED")
+            end
           end
 
           new(
@@ -876,7 +889,7 @@ module Crig
                 end
               end
               if tool_choice = @tool_choice
-                json.field "tool_choice" { tool_choice.to_json(json) }
+                json.field "tool_choice", cohere_tool_choice(tool_choice)
               end
             end
           end
@@ -885,6 +898,15 @@ module Crig
             JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
           else
             payload
+          end
+        end
+
+        private def cohere_tool_choice(tool_choice : Crig::Completion::ToolChoice) : String
+          case tool_choice.kind
+          when .required? then "REQUIRED"
+          when .none?     then "NONE"
+          else
+            raise Crig::Completion::CompletionError.new("unsupported Cohere tool_choice")
           end
         end
       end

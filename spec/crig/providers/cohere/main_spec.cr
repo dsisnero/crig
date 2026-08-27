@@ -216,6 +216,35 @@ describe Crig::Providers::Cohere::CompletionModel do
     model.model.should eq(Crig::Providers::Cohere::COMMAND_R)
   end
 
+  it "rejects required tool choice without typed or raw tools" do
+    request = Crig::Completion::Request::CompletionRequestBuilder
+      .from_prompt("hello")
+      .tool_choice(Crig::Completion::ToolChoice.required)
+      .build
+
+    error = expect_raises(Crig::Completion::CompletionError) do
+      Crig::Providers::Cohere::CohereCompletionRequest.from_request(Crig::Providers::Cohere::COMMAND_R, request)
+    end
+
+    error.message.to_s.should contain("at least one tool")
+    error.message.to_s.should contain("REQUIRED")
+  end
+
+  it "accepts required tool choice when raw tools are supplied" do
+    request = Crig::Completion::Request::CompletionRequestBuilder
+      .from_prompt("hello")
+      .tool_choice(Crig::Completion::ToolChoice.required)
+      .additional_params(JSON.parse(%({"tools":[{"type":"function","function":{"name":"ping"}}]})))
+      .build
+
+    payload = Crig::Providers::Cohere::CohereCompletionRequest
+      .from_request(Crig::Providers::Cohere::COMMAND_R, request)
+      .to_json_value
+
+    payload["tool_choice"].as_s.should eq("REQUIRED")
+    payload["tools"].as_a.size.should eq(1)
+  end
+
   it "posts cohere chat requests and parses responses" do
     requests = [] of JSON::Any
     http_server = HTTP::Server.new do |context|

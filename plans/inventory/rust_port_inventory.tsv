@@ -846,7 +846,7 @@ src/providers/cohere/completion.rs::struct::Usage	struct	ported	-	ported in `src
 src/providers/cohere/completion.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	test	missing	-	auto-generated
 src/providers/cohere/completion.rs::test::finish_reason_maps_every_documented_wire_value	test	missing	-	auto-generated
 src/providers/cohere/completion.rs::test::max_tokens_is_forwarded_and_omitted_when_unset	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::required_tool_choice_accepts_raw_tools_from_additional_params	test	missing	-	auto-generated
+src/providers/cohere/completion.rs::test::required_tool_choice_accepts_raw_tools_from_additional_params	test	ported	spec/crig/providers/cohere/main_spec.cr	REQUIRED accepts typed tools or raw additional_params tools, and serializes as Cohere's uppercase bare string.
 src/providers/cohere/completion.rs::test::response_usage_matches_the_canonical_mapping	test	missing	-	auto-generated
 src/providers/cohere/completion.rs::test::test_convert_completion_message_to_message_and_back	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/completion.rs::test::test_convert_message_to_completion_message_and_back	test	ported	-	covered in `spec/crig_spec.cr`
