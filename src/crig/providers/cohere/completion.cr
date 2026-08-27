@@ -808,6 +808,7 @@ module Crig
         getter messages : Array(Message)
         getter documents : Array(Crig::Completion::Request::Document)
         getter temperature : Float64?
+        getter max_tokens : Int64?
         getter tools : Array(Tool)
         getter tool_choice : Crig::Completion::ToolChoice?
         getter additional_params : JSON::Any?
@@ -817,6 +818,7 @@ module Crig
           @messages : Array(Message),
           @documents : Array(Crig::Completion::Request::Document),
           @temperature : Float64? = nil,
+          @max_tokens : Int64? = nil,
           @tools : Array(Tool) = [] of Tool,
           @tool_choice : Crig::Completion::ToolChoice? = nil,
           @additional_params : JSON::Any? = nil,
@@ -866,6 +868,7 @@ module Crig
             full_history,
             req.documents,
             req.temperature,
+            req.max_tokens,
             req.tools.map { |tool| Tool.from_core(tool) },
             req.tool_choice,
             req.additional_params,
@@ -883,6 +886,7 @@ module Crig
                 json.array { @documents.each { |document| Document.from_core(document).to_json.to_json(json) } }
               end
               json.field "temperature", @temperature unless @temperature.nil?
+              json.field "max_tokens", @max_tokens unless @max_tokens.nil?
               unless @tools.empty?
                 json.field "tools" do
                   json.array { @tools.each(&.to_json(json)) }

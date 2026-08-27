@@ -245,6 +245,21 @@ describe Crig::Providers::Cohere::CompletionModel do
     payload["tools"].as_a.size.should eq(1)
   end
 
+  it "serializes max_tokens only when the request sets it" do
+    capped = Crig::Completion::Request::CompletionRequestBuilder
+      .from_prompt("hello")
+      .max_tokens(256)
+      .build
+    uncapped = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build
+
+    Crig::Providers::Cohere::CohereCompletionRequest
+      .from_request(Crig::Providers::Cohere::COMMAND_R, capped)
+      .to_json_value["max_tokens"].as_i.should eq(256)
+    Crig::Providers::Cohere::CohereCompletionRequest
+      .from_request(Crig::Providers::Cohere::COMMAND_R, uncapped)
+      .to_json_value["max_tokens"]?.should be_nil
+  end
+
   it "posts cohere chat requests and parses responses" do
     requests = [] of JSON::Any
     http_server = HTTP::Server.new do |context|
