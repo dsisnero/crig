@@ -208,6 +208,14 @@ describe Crig::Providers::Cohere::ToolResultContent do
 end
 
 describe Crig::Providers::Cohere::CompletionModel do
+  it "exposes v0.42 Cohere completion and embedding model constants" do
+    Crig::Providers::Cohere::COMMAND_A_PLUS_05_2026.should eq("command-a-plus-05-2026")
+    Crig::Providers::Cohere::COMMAND_A_03_2025.should eq("command-a-03-2025")
+    Crig::Providers::Cohere::COMMAND_R_08_2024.should eq("command-r-08-2024")
+    Crig::Providers::Cohere::EMBED_V4.should eq("embed-v4.0")
+    Crig::Providers::Cohere.model_dimensions_from_identifier(Crig::Providers::Cohere::EMBED_V4).should eq(1536)
+  end
+
   it "supports direct constructor parity" do
     client = Crig::Providers::Cohere::Client.new("dummy-key")
     model = Crig::Providers::Cohere::CompletionModel.new(client, Crig::Providers::Cohere::COMMAND_R)

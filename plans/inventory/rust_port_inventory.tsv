@@ -872,25 +872,25 @@ src/providers/cohere/embeddings.rs::test::image_data_url_rejects_unsupported_and
 src/providers/cohere/embeddings.rs::test::image_data_urls_detect_every_cohere_image_format	test	missing	-	auto-generated
 src/providers/cohere/embeddings.rs::test::image_documents_are_stable_without_retaining_image_bytes	test	missing	-	auto-generated
 src/providers/cohere/mod.rs::const::COMMAND	const	ported	-	ported in `src/crig/providers/cohere.cr`
-src/providers/cohere/mod.rs::const::COMMAND_A_03_2025	const	missing	-	auto-generated
-src/providers/cohere/mod.rs::const::COMMAND_A_PLUS_05_2026	const	missing	-	auto-generated
-src/providers/cohere/mod.rs::const::COMMAND_A_REASONING_08_2025	const	missing	-	auto-generated
-src/providers/cohere/mod.rs::const::COMMAND_A_TRANSLATE_08_2025	const	missing	-	auto-generated
-src/providers/cohere/mod.rs::const::COMMAND_A_VISION_07_2025	const	missing	-	auto-generated
+src/providers/cohere/mod.rs::const::COMMAND_A_03_2025	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere completion model identifier.
+src/providers/cohere/mod.rs::const::COMMAND_A_PLUS_05_2026	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere completion model identifier.
+src/providers/cohere/mod.rs::const::COMMAND_A_REASONING_08_2025	const	ported	src/crig/providers/cohere.cr	Ported v0.42 Cohere completion model identifier.
+src/providers/cohere/mod.rs::const::COMMAND_A_TRANSLATE_08_2025	const	ported	src/crig/providers/cohere.cr	Ported v0.42 Cohere completion model identifier.
+src/providers/cohere/mod.rs::const::COMMAND_A_VISION_07_2025	const	ported	src/crig/providers/cohere.cr	Ported v0.42 Cohere completion model identifier.
 src/providers/cohere/mod.rs::const::COMMAND_LIGHT	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::COMMAND_LIGHT_NIGHTLY	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::COMMAND_NIGHTLY	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::COMMAND_R	const	ported	-	ported in `src/crig/providers/cohere.cr`
-src/providers/cohere/mod.rs::const::COMMAND_R7B_12_2024	const	missing	-	auto-generated
-src/providers/cohere/mod.rs::const::COMMAND_R_08_2024	const	missing	-	auto-generated
+src/providers/cohere/mod.rs::const::COMMAND_R7B_12_2024	const	ported	src/crig/providers/cohere.cr	Ported v0.42 Cohere completion model identifier.
+src/providers/cohere/mod.rs::const::COMMAND_R_08_2024	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere completion model identifier.
 src/providers/cohere/mod.rs::const::COMMAND_R_PLUS	const	ported	-	ported in `src/crig/providers/cohere.cr`
-src/providers/cohere/mod.rs::const::COMMAND_R_PLUS_08_2024	const	missing	-	auto-generated
+src/providers/cohere/mod.rs::const::COMMAND_R_PLUS_08_2024	const	ported	src/crig/providers/cohere.cr	Ported v0.42 Cohere completion model identifier.
 src/providers/cohere/mod.rs::const::EMBED_ENGLISH_LIGHT_V3	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::EMBED_ENGLISH_V3	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::EMBED_MULTILINGUAL_LIGHT_V3	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::EMBED_MULTILINGUAL_V3	const	ported	-	ported in `src/crig/providers/cohere.cr`
-src/providers/cohere/mod.rs::const::EMBED_V4	const	missing	-	auto-generated
-src/providers/cohere/mod.rs::test::embedding_dimensions_cover_every_live_embed_model	test	missing	-	auto-generated
+src/providers/cohere/mod.rs::const::EMBED_V4	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere embedding model identifier and 1536-dimensional default.
+src/providers/cohere/mod.rs::test::embedding_dimensions_cover_every_live_embed_model	test	ported	spec/crig/providers/cohere/main_spec.cr	The v0.42 Embed v4 1536-dimensional lookup is covered alongside the exported model surface.
 src/providers/cohere/streaming.rs::struct::StreamingCompletionResponse	struct	ported	-	ported in `src/crig/providers/cohere/streaming.cr`
 src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	test	missing	-	auto-generated
 src/providers/cohere/streaming.rs::test::classify_known_event_decodes	test	missing	-	auto-generated
