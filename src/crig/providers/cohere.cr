@@ -1,6 +1,7 @@
 require "./cohere/client"
 require "./cohere/completion"
 require "./cohere/embedding"
+require "./cohere/image_embedding_model"
 require "./cohere/streaming"
 
 module Crig

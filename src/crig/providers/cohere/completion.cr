@@ -1,33 +1,60 @@
 module Crig
   module Providers
     module Cohere
-      enum FinishReason
-        MaxTokens
-        StopSequence
-        Complete
-        Error
-        ToolCall
+      struct FinishReason
+        enum Kind
+          MaxTokens
+          StopSequence
+          Complete
+          Error
+          ToolCall
+          Other
+        end
+
+        getter kind : Kind
+        getter value : String
+
+        def initialize(@kind : Kind, @value : String)
+        end
 
         def self.from_wire(value : String) : self
-          case value
-          when "MAX_TOKENS"    then MaxTokens
-          when "STOP_SEQUENCE" then StopSequence
-          when "COMPLETE"      then Complete
-          when "ERROR"         then Error
-          when "TOOL_CALL"     then ToolCall
-          else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere finish_reason: #{value}")
-          end
+          kind = case value
+                 when "MAX_TOKENS"    then Kind::MaxTokens
+                 when "STOP_SEQUENCE" then Kind::StopSequence
+                 when "COMPLETE"      then Kind::Complete
+                 when "ERROR"         then Kind::Error
+                 when "TOOL_CALL"     then Kind::ToolCall
+                 else                      Kind::Other
+                 end
+          new(kind, value)
+        end
+
+        def max_tokens? : Bool
+          @kind.max_tokens?
+        end
+
+        def stop_sequence? : Bool
+          @kind.stop_sequence?
+        end
+
+        def complete? : Bool
+          @kind.complete?
+        end
+
+        def error? : Bool
+          @kind.error?
+        end
+
+        def tool_call? : Bool
+          @kind.tool_call?
+        end
+
+        def other? : Bool
+          @kind.other?
         end
 
         def to_wire : String
-          case self
-          in .max_tokens?    then "MAX_TOKENS"
-          in .stop_sequence? then "STOP_SEQUENCE"
-          in .complete?      then "COMPLETE"
-          in .error?         then "ERROR"
-          in .tool_call?     then "TOOL_CALL"
-          end
+          @value
         end
       end
 
@@ -70,8 +97,10 @@ module Crig
         @[JSON::Field(key: "billed_units")]
         getter billed_units : BilledUnits?
         getter tokens : Tokens?
+        @[JSON::Field(key: "cached_tokens")]
+        getter cached_tokens : Float64?
 
-        def initialize(@billed_units : BilledUnits? = nil, @tokens : Tokens? = nil)
+        def initialize(@billed_units : BilledUnits? = nil, @tokens : Tokens? = nil, @cached_tokens : Float64? = nil)
         end
 
         def token_usage : Crig::Completion::Usage?
@@ -94,6 +123,7 @@ module Crig
               input_tokens: input_tokens,
               output_tokens: output_tokens,
               total_tokens: input_tokens + output_tokens,
+              cached_input_tokens: @cached_tokens.try(&.to_i64) || 0_i64,
             )
           else
             Crig::Completion::Usage.new
@@ -278,7 +308,7 @@ module Crig
             in .image_url?
               json.field "type", "image_url"
               image_url = @image_url || raise Crig::Completion::CompletionError.new("Missing Cohere image_url content")
-              json.field "image_url" { image_url.to_json.to_json(json) }
+              json.field "image_url" { JSON.parse(image_url.to_json).to_json(json) }
             end
           end
         end
@@ -421,13 +451,13 @@ module Crig
               json.field "type", "document"
               json.field "id", @id unless @id.nil?
               if document = @document
-                json.field "document" { document.to_json.to_json(json) }
+                json.field "document" { JSON.parse(document.to_json).to_json(json) }
               end
             in .tool?
               json.field "type", "tool"
               json.field "id", @id unless @id.nil?
               if tool_output = @tool_output
-                json.field "tool_output" { tool_output.to_json.to_json(json) }
+                json.field "tool_output" { JSON.parse(tool_output.to_json).to_json(json) }
               end
             end
           end
@@ -457,10 +487,11 @@ module Crig
 
         def self.from_json_value(value : JSON::Any) : self
           hash = value.as_h
-          if text = hash["text"]?.try(&.as_s?)
-            self.text(text)
-          elsif document = hash["document"]?
-            self.document(Document.from_json(document.to_json))
+          case hash["type"]?.try(&.as_s?)
+          when "text"
+            self.text(hash["text"].as_s)
+          when "document"
+            self.document(Document.from_json(hash["document"].to_json))
           else
             raise Crig::Completion::CompletionError.new("Unknown Cohere tool result content")
           end
@@ -470,10 +501,12 @@ module Crig
           json.object do
             case @kind
             in .text?
+              json.field "type", "text"
               json.field "text", @text
             in .document?
+              json.field "type", "document"
               document = @document || raise Crig::Completion::CompletionError.new("Missing Cohere tool result document")
-              json.field "document" { document.to_json.to_json(json) }
+              json.field "document" { JSON.parse(document.to_json).to_json(json) }
             end
           end
         end
@@ -832,9 +865,6 @@ module Crig
 
           model = req.model || default_model
           partial_history = [] of Crig::Completion::Message
-          if docs = req.normalized_documents
-            partial_history << docs
-          end
           partial_history.concat(req.chat_history.to_a)
 
           full_history = [] of Message
@@ -883,7 +913,7 @@ module Crig
                 json.array { @messages.each(&.to_json_value.to_json(json)) }
               end
               json.field "documents" do
-                json.array { @documents.each { |document| Document.from_core(document).to_json.to_json(json) } }
+                json.array { @documents.each { |document| JSON.parse(Document.from_core(document).to_json).to_json(json) } }
               end
               json.field "temperature", @temperature unless @temperature.nil?
               json.field "max_tokens", @max_tokens unless @max_tokens.nil?

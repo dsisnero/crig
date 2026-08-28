@@ -811,7 +811,7 @@ src/providers/chatgpt/mod.rs::type::ClientBuilder	type	intentional_divergence	-	
 src/providers/cohere/client.rs::enum::ApiResponse	enum	ported	-	ported in `src/crig/providers/cohere/client.cr`
 src/providers/cohere/client.rs::func::embedding_model	func	ported	-	ported in `src/crig/providers/cohere/client.cr`
 src/providers/cohere/client.rs::func::embedding_model_with_ndims	func	ported	-	ported in `src/crig/providers/cohere/client.cr`
-src/providers/cohere/client.rs::func::image_embedding_model	func	missing	-	auto-generated
+src/providers/cohere/client.rs::func::image_embedding_model	func	ported	src/crig/providers/cohere/client.cr,spec/crig/providers/cohere/image_embedding_model_spec.cr	Creates the Cohere Embed v3 image model with its one-image request semantics.
 src/providers/cohere/client.rs::struct::ApiErrorResponse	struct	ported	-	ported in `src/crig/providers/cohere/client.cr`
 src/providers/cohere/client.rs::struct::CohereBuilder	struct	ported	-	ported in `src/crig/providers/cohere/client.cr`
 src/providers/cohere/client.rs::struct::CohereExt	struct	ported	-	ported in `src/crig/providers/cohere/client.cr`
@@ -843,22 +843,22 @@ src/providers/cohere/completion.rs::struct::Tool	struct	ported	-	ported in `src/
 src/providers/cohere/completion.rs::struct::ToolCall	struct	ported	-	ported in `src/crig/providers/cohere/completion.cr`
 src/providers/cohere/completion.rs::struct::ToolCallFunction	struct	ported	-	ported in `src/crig/providers/cohere/completion.cr`
 src/providers/cohere/completion.rs::struct::Usage	struct	ported	-	ported in `src/crig/providers/cohere/completion.cr`
-src/providers/cohere/completion.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::finish_reason_maps_every_documented_wire_value	test	missing	-	auto-generated
+src/providers/cohere/completion.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Cohere requests keep static documents in the top-level documents array with id plus data rather than converting them into unsupported chat content.
+src/providers/cohere/completion.rs::test::finish_reason_maps_every_documented_wire_value	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	The response finish-reason wrapper preserves Cohere's documented wire values and keeps unknown values representable.
 src/providers/cohere/completion.rs::test::max_tokens_is_forwarded_and_omitted_when_unset	test	ported	spec/crig/providers/cohere/main_spec.cr	Cohere v2 chat requests serialize max_tokens only when the core completion request sets it.
 src/providers/cohere/completion.rs::test::required_tool_choice_accepts_raw_tools_from_additional_params	test	ported	spec/crig/providers/cohere/main_spec.cr	REQUIRED accepts typed tools or raw additional_params tools, and serializes as Cohere's uppercase bare string.
-src/providers/cohere/completion.rs::test::response_usage_matches_the_canonical_mapping	test	missing	-	auto-generated
+src/providers/cohere/completion.rs::test::response_usage_matches_the_canonical_mapping	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Usage takes token totals from tokens and cached input from cached_tokens.
 src/providers/cohere/completion.rs::test::test_convert_completion_message_to_message_and_back	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/completion.rs::test::test_convert_message_to_completion_message_and_back	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/completion.rs::test::test_deserialize_completion_response	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/completion.rs::test::tool_call_response_normalizes_to_tool_calls_finish_reason	test	missing	-	auto-generated
 src/providers/cohere/completion.rs::test::tool_choice_is_omitted_when_unset	test	missing	-	auto-generated
 src/providers/cohere/completion.rs::test::tool_choice_serializes_as_a_bare_cohere_string	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::tool_result_content_is_type_tagged	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::unknown_finish_reason_survives_verbatim	test	missing	-	auto-generated
+src/providers/cohere/completion.rs::test::tool_result_content_is_type_tagged	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Text and document tool results emit Cohere's required type tag and nested object shape.
+src/providers/cohere/completion.rs::test::unknown_finish_reason_survives_verbatim	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Unknown Cohere finish reasons remain available through FinishReason#to_wire.
 src/providers/cohere/completion.rs::test::unsupported_tool_choices_are_rejected_before_the_request_is_sent	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::usage_is_mapped_from_tokens_and_carries_cached_input	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::usage_without_token_counts_maps_to_zero	test	missing	-	auto-generated
+src/providers/cohere/completion.rs::test::usage_is_mapped_from_tokens_and_carries_cached_input	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Usage maps tokens and cached_tokens to the canonical Crystal completion usage.
+src/providers/cohere/completion.rs::test::usage_without_token_counts_maps_to_zero	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Cached tokens alone do not manufacture canonical token counts.
 src/providers/cohere/embeddings.rs::func::new	func	ported	src/crig/providers/cohere/embedding.cr,spec/crig_spec.cr	Cohere embedding-model constructor behavior is ported via Crystal `initialize` and exercised by the existing embedding model/request specs.
 src/providers/cohere/embeddings.rs::func::with_model	func	ported	-	ported in `src/crig/providers/cohere/embedding.cr`
 src/providers/cohere/embeddings.rs::method::EmbeddingModel.new	method	ported	-	ported in `src/crig/providers/cohere/embedding.cr`
@@ -866,11 +866,11 @@ src/providers/cohere/embeddings.rs::struct::ApiVersion	struct	ported	-	ported in
 src/providers/cohere/embeddings.rs::struct::BilledUnits	struct	ported	-	ported in `src/crig/providers/cohere/embedding.cr`
 src/providers/cohere/embeddings.rs::struct::EmbeddingModel	struct	ported	-	ported in `src/crig/providers/cohere/embedding.cr`
 src/providers/cohere/embeddings.rs::struct::EmbeddingResponse	struct	ported	-	ported in `src/crig/providers/cohere/embedding.cr`
-src/providers/cohere/embeddings.rs::struct::ImageEmbeddingModel	struct	missing	-	auto-generated
+src/providers/cohere/embeddings.rs::struct::ImageEmbeddingModel	struct	ported	src/crig/providers/cohere/image_embedding_model.cr,spec/crig/providers/cohere/image_embedding_model_spec.cr	Ports validated PNG/JPEG/GIF/WebP data URLs, stable SHA-256 documents, ordered single-image requests, and provider-response preservation.
 src/providers/cohere/embeddings.rs::struct::Meta	struct	ported	-	ported in `src/crig/providers/cohere/embedding.cr`
-src/providers/cohere/embeddings.rs::test::image_data_url_rejects_unsupported_and_oversized_inputs	test	missing	-	auto-generated
-src/providers/cohere/embeddings.rs::test::image_data_urls_detect_every_cohere_image_format	test	missing	-	auto-generated
-src/providers/cohere/embeddings.rs::test::image_documents_are_stable_without_retaining_image_bytes	test	missing	-	auto-generated
+src/providers/cohere/embeddings.rs::test::image_data_url_rejects_unsupported_and_oversized_inputs	test	ported	spec/crig/providers/cohere/image_embedding_model_spec.cr	Covers unsupported formats and Cohere's five-megabyte image limit before transport.
+src/providers/cohere/embeddings.rs::test::image_data_urls_detect_every_cohere_image_format	test	ported	spec/crig/providers/cohere/image_embedding_model_spec.cr	Covers PNG, JPEG, GIF, and WebP data URL request payloads.
+src/providers/cohere/embeddings.rs::test::image_documents_are_stable_without_retaining_image_bytes	test	ported	spec/crig/providers/cohere/image_embedding_model_spec.cr	Embedding documents are opaque media-type plus SHA-256 identifiers rather than raw bytes.
 src/providers/cohere/mod.rs::const::COMMAND	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::COMMAND_A_03_2025	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere completion model identifier.
 src/providers/cohere/mod.rs::const::COMMAND_A_PLUS_05_2026	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere completion model identifier.

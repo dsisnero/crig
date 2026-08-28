@@ -190,6 +190,7 @@ end
 describe Crig::Providers::Cohere::ToolResultContent do
   it "parses document payloads and converts them back to core tool results" do
     content = Crig::Providers::Cohere::ToolResultContent.from_json_value(JSON.parse(%({
+      "type":"document",
       "document":{"id":"doc-1","data":{"text":"hello"}}
     })))
 
