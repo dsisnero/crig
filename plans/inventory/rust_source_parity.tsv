@@ -1021,44 +1021,44 @@ src/providers/mira.rs::struct::Usage	missing	-	baseline
 src/providers/mira.rs::type::Client	missing	-	baseline
 src/providers/mira.rs::type::ClientBuilder	missing	-	baseline
 src/providers/mira.rs::type::CompletionModel	missing	-	baseline
-src/providers/mistral/client.rs::func::audio_tokens	missing	-	baseline
-src/providers/mistral/client.rs::func::cached_tokens	missing	-	baseline
-src/providers/mistral/client.rs::func::input_tokens	missing	-	baseline
-src/providers/mistral/client.rs::method::Usage.cached_tokens	missing	-	baseline
-src/providers/mistral/client.rs::struct::MistralBuilder	missing	-	baseline
-src/providers/mistral/client.rs::struct::MistralExt	missing	-	baseline
-src/providers/mistral/client.rs::struct::PromptTokensDetails	missing	-	baseline
-src/providers/mistral/client.rs::struct::Usage	missing	-	baseline
-src/providers/mistral/client.rs::type::Client	missing	-	baseline
-src/providers/mistral/client.rs::type::ClientBuilder	missing	-	baseline
-src/providers/mistral/completion.rs::const::CODESTRAL	missing	-	baseline
-src/providers/mistral/completion.rs::const::CODESTRAL_MAMBA	missing	-	baseline
-src/providers/mistral/completion.rs::const::MINISTRAL_3B	missing	-	baseline
-src/providers/mistral/completion.rs::const::MINISTRAL_8B	missing	-	baseline
-src/providers/mistral/completion.rs::const::MISTRAL_LARGE	missing	-	baseline
-src/providers/mistral/completion.rs::const::MISTRAL_NEMO	missing	-	baseline
-src/providers/mistral/completion.rs::const::MISTRAL_SABA	missing	-	baseline
-src/providers/mistral/completion.rs::const::MISTRAL_SMALL	missing	-	baseline
-src/providers/mistral/completion.rs::const::PIXTRAL_LARGE	missing	-	baseline
-src/providers/mistral/completion.rs::const::PIXTRAL_SMALL	missing	-	baseline
-src/providers/mistral/completion.rs::enum::Message	missing	-	baseline
-src/providers/mistral/completion.rs::enum::ToolType	missing	-	baseline
-src/providers/mistral/completion.rs::struct::Choice	missing	-	baseline
-src/providers/mistral/completion.rs::struct::CompletionResponse	missing	-	baseline
-src/providers/mistral/completion.rs::struct::Function	missing	-	baseline
-src/providers/mistral/completion.rs::struct::ToolCall	missing	-	baseline
-src/providers/mistral/completion.rs::type::CompletionModel	missing	-	baseline
-src/providers/mistral/completion.rs::type::MistralStreamingCompletionResponse	missing	-	baseline
-src/providers/mistral/embedding.rs::const::CODESTRAL_EMBED	missing	-	baseline
-src/providers/mistral/embedding.rs::const::MAX_DOCUMENTS	missing	-	baseline
-src/providers/mistral/embedding.rs::const::MISTRAL_EMBED	missing	-	baseline
-src/providers/mistral/embedding.rs::type::EmbeddingModel	missing	-	baseline
-src/providers/mistral/transcription.rs::const::VOXTRAL_MINI	missing	-	baseline
-src/providers/mistral/transcription.rs::const::VOXTRAL_SMALL	missing	-	baseline
-src/providers/mistral/transcription.rs::struct::MistralTranscriptionResponse	missing	-	baseline
-src/providers/mistral/transcription.rs::struct::SegmentChunk	missing	-	baseline
-src/providers/mistral/transcription.rs::struct::TranscriptionUsage	missing	-	baseline
-src/providers/mistral/transcription.rs::type::TranscriptionModel	missing	-	baseline
+src/providers/mistral/client.rs::func::audio_tokens	mapped	src/crig/providers/mistral/client.cr:31	Prompt-token details expose Mistral audio input tokens.
+src/providers/mistral/client.rs::func::cached_tokens	mapped	src/crig/providers/mistral/client.cr:62	Uses structured cached details before the legacy count.
+src/providers/mistral/client.rs::func::input_tokens	mapped	src/crig/providers/mistral/client.cr:72	Normalized input tokens include Mistral audio tokens.
+src/providers/mistral/client.rs::method::Usage.cached_tokens	mapped	src/crig/providers/mistral/client.cr:62	Uses structured cached details before the legacy count.
+src/providers/mistral/client.rs::struct::MistralBuilder	mapped	src/crig/providers/mistral/client.cr	Crystal client builder is the provider's construction surface.
+src/providers/mistral/client.rs::struct::MistralExt	mapped	src/crig/providers/mistral/client.cr	Crystal client exposes the equivalent provider extension methods.
+src/providers/mistral/client.rs::struct::PromptTokensDetails	mapped	src/crig/providers/mistral/client.cr:31	Typed prompt-token details preserve cached and audio counts.
+src/providers/mistral/client.rs::struct::Usage	mapped	src/crig/providers/mistral/client.cr:43	Typed usage preserves service tier and token details.
+src/providers/mistral/client.rs::type::Client	mapped	src/crig/providers/mistral/client.cr:111	Concrete Crystal Mistral client.
+src/providers/mistral/client.rs::type::ClientBuilder	mapped	src/crig/providers/mistral/client.cr	Concrete Crystal builder equivalent.
+src/providers/mistral/completion.rs::const::CODESTRAL	mapped	src/crig/providers/mistral/completion.cr:4	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::CODESTRAL_MAMBA	mapped	src/crig/providers/mistral/completion.cr:13	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::MINISTRAL_3B	mapped	src/crig/providers/mistral/completion.cr:9	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::MINISTRAL_8B	mapped	src/crig/providers/mistral/completion.cr:10	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::MISTRAL_LARGE	mapped	src/crig/providers/mistral/completion.cr:5	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::MISTRAL_NEMO	mapped	src/crig/providers/mistral/completion.cr:12	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::MISTRAL_SABA	mapped	src/crig/providers/mistral/completion.cr:7	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::MISTRAL_SMALL	mapped	src/crig/providers/mistral/completion.cr:11	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::PIXTRAL_LARGE	mapped	src/crig/providers/mistral/completion.cr:6	Mistral model identifier constant.
+src/providers/mistral/completion.rs::const::PIXTRAL_SMALL	mapped	src/crig/providers/mistral/completion.cr:12	Mistral model identifier constant.
+src/providers/mistral/completion.rs::enum::Message	mapped	src/crig/providers/mistral/completion.cr:119	Typed Mistral message roles and wire conversion.
+src/providers/mistral/completion.rs::enum::ToolType	mapped	src/crig/providers/mistral/completion.cr:39	Mistral function tool type and wire spelling.
+src/providers/mistral/completion.rs::struct::Choice	mapped	src/crig/providers/mistral/completion.cr:348	Length-truncated tool arguments are discarded only for `finish_reason: length`.
+src/providers/mistral/completion.rs::struct::CompletionResponse	mapped	src/crig/providers/mistral/completion.cr:380	Normalizes Mistral assistant content, usage, and validated tool calls.
+src/providers/mistral/completion.rs::struct::Function	mapped	src/crig/providers/mistral/completion.cr:60	Tracks malformed string arguments so choice-level finish-reason policy can apply.
+src/providers/mistral/completion.rs::struct::ToolCall	mapped	src/crig/providers/mistral/completion.cr:92	Exposes parsed function calls while retaining argument-validity state.
+src/providers/mistral/completion.rs::type::CompletionModel	mapped	src/crig/providers/mistral/completion.cr:399	Implements Mistral completion and provider-native stream terminal response.
+src/providers/mistral/completion.rs::type::MistralStreamingCompletionResponse	mapped	src/crig/providers/mistral/completion.cr:484	Final stream item retains the native completion response and usage.
+src/providers/mistral/embedding.rs::const::CODESTRAL_EMBED	mapped	src/crig/providers/mistral/embedding.cr:5	Codestral Embed model identifier.
+src/providers/mistral/embedding.rs::const::MAX_DOCUMENTS	mapped	src/crig/providers/mistral/embedding.cr:6	Mistral's 256-document batch limit.
+src/providers/mistral/embedding.rs::const::MISTRAL_EMBED	mapped	src/crig/providers/mistral/embedding.cr:4	Mistral Embed model identifier.
+src/providers/mistral/embedding.rs::type::EmbeddingModel	mapped	src/crig/providers/mistral/embedding.cr:32	Provider-specific embedding model validates unsupported parameters before transport.
+src/providers/mistral/transcription.rs::const::VOXTRAL_MINI	mapped	src/crig/providers/mistral/transcription.cr	Voxtral Mini model constant.
+src/providers/mistral/transcription.rs::const::VOXTRAL_SMALL	mapped	src/crig/providers/mistral/transcription.cr	Voxtral Small model constant.
+src/providers/mistral/transcription.rs::struct::MistralTranscriptionResponse	mapped	src/crig/providers/mistral/transcription.cr	Typed response and conversion to Crig transcription response.
+src/providers/mistral/transcription.rs::struct::SegmentChunk	mapped	src/crig/providers/mistral/transcription.cr	Typed diarization/transcript segment.
+src/providers/mistral/transcription.rs::struct::TranscriptionUsage	mapped	src/crig/providers/mistral/transcription.cr	Typed Mistral transcription usage.
+src/providers/mistral/transcription.rs::type::TranscriptionModel	mapped	src/crig/providers/mistral/transcription.cr	Multipart transcription runtime drops unsupported prompt and preserves non-success status/body.
 src/providers/moonshot.rs::const::ANTHROPIC_API_BASE_URL	missing	-	baseline
 src/providers/moonshot.rs::const::CHINA_API_BASE_URL	missing	-	baseline
 src/providers/moonshot.rs::const::GLOBAL_API_BASE_URL	missing	-	baseline

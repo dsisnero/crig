@@ -586,37 +586,37 @@ src/providers/mira.rs::test::mira_finish_reasons_normalize_and_preserve_unknowns
 src/providers/mira.rs::test::mira_simple_response_reports_no_metadata	missing	-	baseline
 src/providers/mira.rs::test::test_client_initialization	missing	-	baseline
 src/providers/mira.rs::test::test_completion_response_conversion	missing	-	baseline
-src/providers/mistral/client.rs::test::test_client_initialization	missing	-	baseline
-src/providers/mistral/client.rs::test::usage_retains_live_service_tier	missing	-	baseline
-src/providers/mistral/completion.rs::test::complete_tool_arguments_still_parse	missing	-	baseline
-src/providers/mistral/completion.rs::test::deserializes_response_with_array_and_null_content	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_flattens_assistant_history_and_adds_prefix	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_is_idempotent_over_the_chunks_it_emits	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_leaves_a_forced_tool_choice_alone_without_a_response_format	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_maps_audio_and_image_parts_onto_mistral_chunks	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_maps_openai_file_parts_onto_mistral_chunks	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_preserves_specific_function_tool_choice	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_rejects_a_file_part_with_no_payload	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_rejects_an_audio_part_with_no_payload	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_rejects_an_image_part_with_no_payload	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_rejects_unrecognized_and_untyped_parts	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_rejects_video_content	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_relaxes_a_forced_tool_choice_beside_a_response_format	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_renders_a_chunk_that_also_carries_text_as_its_own_kind	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_retags_a_refusal_beside_a_chunk_as_text	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_rewrites_required_tool_choice_to_any	missing	-	baseline
-src/providers/mistral/completion.rs::test::finalize_still_flattens_text_only_content	missing	-	baseline
-src/providers/mistral/completion.rs::test::malformed_completed_tool_arguments_still_fail	missing	-	baseline
-src/providers/mistral/completion.rs::test::truncated_tool_arguments_do_not_destroy_the_response	missing	-	baseline
-src/providers/mistral/completion.rs::test::usage_counts_audio_tokens_as_input	missing	-	baseline
-src/providers/mistral/completion.rs::test::usage_prefers_structured_cached_tokens_and_falls_back	missing	-	baseline
-src/providers/mistral/completion.rs::test::usage_without_audio_is_unchanged	missing	-	baseline
-src/providers/mistral/embedding.rs::test::builder_chunks_at_mistrals_cap_not_openais	missing	-	baseline
-src/providers/mistral/embedding.rs::test::mistral_embed_declares_its_width_without_requesting_it	missing	-	baseline
-src/providers/mistral/model_listing.rs::test::entry_maps_mistrals_own_fields_onto_model	missing	-	baseline
-src/providers/mistral/model_listing.rs::test::entry_tolerates_a_minimal_listing	missing	-	baseline
-src/providers/mistral/transcription.rs::test::test_mistral_transcription_response_deserialize	missing	-	baseline
-src/providers/mistral/transcription.rs::test::test_response_conversion	missing	-	baseline
+src/providers/mistral/client.rs::test::test_client_initialization	ported	spec/crig/providers/mistral_main_spec.cr	Mistral client and builder initialize with the pinned upstream defaults.
+src/providers/mistral/client.rs::test::usage_retains_live_service_tier	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral service tier survives deserialization.
+src/providers/mistral/completion.rs::test::complete_tool_arguments_still_parse	ported	spec/crig/providers/mistral_completion_response_spec.cr	Completed tool-call arguments deserialize into JSON values.
+src/providers/mistral/completion.rs::test::deserializes_response_with_array_and_null_content	ported	spec/crig/providers/mistral_completion_response_spec.cr	Array and null assistant content normalize to text and empty content.
+src/providers/mistral/completion.rs::test::finalize_flattens_assistant_history_and_adds_prefix	ported	spec/crig/providers/mistral_main_spec.cr	Assistant text parts are flattened in order; emitted Mistral assistant messages retain `prefix: false`.
+src/providers/mistral/completion.rs::test::finalize_is_idempotent_over_the_chunks_it_emits	ported	spec/crig/providers/mistral_main_spec.cr	Finalization is idempotent over emitted Mistral chunks.
+src/providers/mistral/completion.rs::test::finalize_leaves_a_forced_tool_choice_alone_without_a_response_format	ported	spec/crig/providers/mistral_main_spec.cr	Required maps to `any` without a structured response format.
+src/providers/mistral/completion.rs::test::finalize_maps_audio_and_image_parts_onto_mistral_chunks	ported	spec/crig/providers/mistral_main_spec.cr	Base64 image and audio user parts map to Mistral image_url and input_audio chunks.
+src/providers/mistral/completion.rs::test::finalize_maps_openai_file_parts_onto_mistral_chunks	ported	spec/crig/providers/mistral_main_spec.cr	Uploaded file IDs map to file chunks and inline bytes map to document_url data URIs.
+src/providers/mistral/completion.rs::test::finalize_preserves_specific_function_tool_choice	ported	spec/crig/providers/mistral_main_spec.cr	A single forced function is serialized in Mistral's object form.
+src/providers/mistral/completion.rs::test::finalize_rejects_a_file_part_with_no_payload	ported	spec/crig/providers/mistral_main_spec.cr	Document parts without a file ID or inline bytes fail conversion.
+src/providers/mistral/completion.rs::test::finalize_rejects_an_audio_part_with_no_payload	ported	spec/crig/providers/mistral_main_spec.cr	Audio parts without a payload fail conversion.
+src/providers/mistral/completion.rs::test::finalize_rejects_an_image_part_with_no_payload	ported	spec/crig/providers/mistral_main_spec.cr	Image parts without a payload fail conversion.
+src/providers/mistral/completion.rs::test::finalize_rejects_unrecognized_and_untyped_parts	ported	spec/crig/providers/mistral_main_spec.cr	Unknown raw parts are rejected rather than dropped.
+src/providers/mistral/completion.rs::test::finalize_rejects_video_content	ported	spec/crig/providers/mistral_main_spec.cr	Unsupported video content fails before request construction rather than being dropped.
+src/providers/mistral/completion.rs::test::finalize_relaxes_a_forced_tool_choice_beside_a_response_format	ported	spec/crig/providers/mistral_main_spec.cr	Structured response formats relax forced Mistral tool choices to `auto` without dropping the format.
+src/providers/mistral/completion.rs::test::finalize_renders_a_chunk_that_also_carries_text_as_its_own_kind	ported	spec/crig/providers/mistral_main_spec.cr	Tagged media chunk fields win over stray text.
+src/providers/mistral/completion.rs::test::finalize_retags_a_refusal_beside_a_chunk_as_text	ported	spec/crig/providers/mistral_main_spec.cr	Refusal becomes Mistral text beside media chunks.
+src/providers/mistral/completion.rs::test::finalize_rewrites_required_tool_choice_to_any	ported	spec/crig/providers/mistral_main_spec.cr	Required tool choice uses Mistral's any dialect.
+src/providers/mistral/completion.rs::test::finalize_still_flattens_text_only_content	ported	spec/crig/providers/mistral_main_spec.cr	Text-only raw content remains flattened.
+src/providers/mistral/completion.rs::test::malformed_completed_tool_arguments_still_fail	ported	spec/crig/providers/mistral_completion_response_spec.cr	Completed Mistral tool calls reject malformed JSON arguments.
+src/providers/mistral/completion.rs::test::truncated_tool_arguments_do_not_destroy_the_response	ported	spec/crig/providers/mistral_completion_response_spec.cr	Length-truncated tool arguments are discarded without losing response text or usage.
+src/providers/mistral/completion.rs::test::usage_counts_audio_tokens_as_input	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral audio tokens contribute to normalized input usage.
+src/providers/mistral/completion.rs::test::usage_prefers_structured_cached_tokens_and_falls_back	ported	spec/crig/providers/mistral_embedding_spec.cr	Structured cached-token details take precedence, then num_cached_tokens; singular detail alias is accepted.
+src/providers/mistral/completion.rs::test::usage_without_audio_is_unchanged	ported	spec/crig/providers/mistral_embedding_spec.cr	Absent audio tokens default to zero and preserve text-only input usage.
+src/providers/mistral/embedding.rs::test::builder_chunks_at_mistrals_cap_not_openais	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral embedding model exposes the provider's 256-document batch cap.
+src/providers/mistral/embedding.rs::test::mistral_embed_declares_its_width_without_requesting_it	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral Embed declares width 1024 locally without sending a dimensions request field.
+src/providers/mistral/model_listing.rs::test::entry_maps_mistrals_own_fields_onto_model	ported	spec/crig/providers/mistral_model_listing_spec.cr	Preserves Mistral description, context window, type, ownership, and creation time.
+src/providers/mistral/model_listing.rs::test::entry_tolerates_a_minimal_listing	ported	spec/crig/providers/mistral_model_listing_spec.cr	Only the Mistral model ID is required.
+src/providers/mistral/transcription.rs::test::test_mistral_transcription_response_deserialize	ported	spec/crig/providers/mistral_main_spec.cr	Mistral transcription response fixture deserializes typed usage and segments.
+src/providers/mistral/transcription.rs::test::test_response_conversion	ported	spec/crig/providers/mistral_main_spec.cr	Mistral transcription response converts to the core transcription response.
 src/providers/moonshot.rs::test::anthropic_primary_override_wins	missing	-	baseline
 src/providers/moonshot.rs::test::moonshot_joins_multiple_reasoning_blocks_with_newline	missing	-	baseline
 src/providers/moonshot.rs::test::moonshot_preserves_reasoning_content_in_assistant_history	missing	-	baseline

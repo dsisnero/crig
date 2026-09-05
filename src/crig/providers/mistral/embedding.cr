@@ -68,6 +68,7 @@ module Crig
           self.class.new(@client, @model, @ndims, @encoding_format, user)
         end
 
+        # ameba:disable Metrics/CyclomaticComplexity
         def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
           if @encoding_format == Crig::Providers::OpenAI::EncodingFormat::Base64
             raise Crig::Embeddings::EmbeddingError.unsupported_response_encoding("mistral", "base64")

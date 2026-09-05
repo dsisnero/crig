@@ -1609,16 +1609,16 @@ src/providers/mira.rs::test::test_completion_response_conversion	test	ported	-	p
 src/providers/mira.rs::type::Client	type	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::type::ClientBuilder	type	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::type::CompletionModel	type	missing	-	auto-generated
-src/providers/mistral/client.rs::func::audio_tokens	func	missing	-	auto-generated
+src/providers/mistral/client.rs::func::audio_tokens	func	ported	src/crig/providers/mistral/client.cr	Exposed by `PromptTokensDetails#audio_tokens` and applied to normalized input usage.
 src/providers/mistral/client.rs::func::cached_tokens	func	ported	src/crig/providers/mistral/client.cr:62	-
-src/providers/mistral/client.rs::func::input_tokens	func	missing	-	auto-generated
+src/providers/mistral/client.rs::func::input_tokens	func	ported	src/crig/providers/mistral/client.cr	`Usage#token_usage` includes prompt and audio input tokens.
 src/providers/mistral/client.rs::method::Usage.cached_tokens	method	ported	src/crig/providers/mistral/client.cr:62	-
 src/providers/mistral/client.rs::struct::MistralBuilder	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/client.cr	ported as Crystal extension builder marker
 src/providers/mistral/client.rs::struct::MistralExt	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/client.cr	ported as Crystal extension marker
 src/providers/mistral/client.rs::struct::PromptTokensDetails	struct	ported	src/crig/providers/mistral/client.cr:31	-
 src/providers/mistral/client.rs::struct::Usage	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/client.cr	ported with token usage conversion
 src/providers/mistral/client.rs::test::test_client_initialization	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
-src/providers/mistral/client.rs::test::usage_retains_live_service_tier	test	missing	-	auto-generated
+src/providers/mistral/client.rs::test::usage_retains_live_service_tier	test	ported	spec/crig/providers/mistral_embedding_spec.cr	Preserves Mistral's service-tier wire field.
 src/providers/mistral/client.rs::type::Client	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/client.cr	ported as concrete Crystal client instead of Rust type alias
 src/providers/mistral/client.rs::type::ClientBuilder	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/client.cr	ported as concrete Crystal builder instead of Rust type alias
 src/providers/mistral/completion.rs::const::CODESTRAL	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/completion.cr	ported as Crystal constant
@@ -1637,39 +1637,39 @@ src/providers/mistral/completion.rs::struct::Choice	struct	ported	/Users/dominic
 src/providers/mistral/completion.rs::struct::CompletionResponse	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/completion.cr	ported as typed completion response
 src/providers/mistral/completion.rs::struct::Function	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/completion.cr	ported with string-or-json arguments parsing
 src/providers/mistral/completion.rs::struct::ToolCall	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/completion.cr	ported as typed tool-call wrapper
-src/providers/mistral/completion.rs::test::complete_tool_arguments_still_parse	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::deserializes_response_with_array_and_null_content	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_flattens_assistant_history_and_adds_prefix	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_is_idempotent_over_the_chunks_it_emits	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_leaves_a_forced_tool_choice_alone_without_a_response_format	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_maps_audio_and_image_parts_onto_mistral_chunks	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_maps_openai_file_parts_onto_mistral_chunks	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_preserves_specific_function_tool_choice	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_rejects_a_file_part_with_no_payload	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_rejects_an_audio_part_with_no_payload	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_rejects_an_image_part_with_no_payload	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_rejects_unrecognized_and_untyped_parts	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_rejects_video_content	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_relaxes_a_forced_tool_choice_beside_a_response_format	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_renders_a_chunk_that_also_carries_text_as_its_own_kind	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_retags_a_refusal_beside_a_chunk_as_text	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_rewrites_required_tool_choice_to_any	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::finalize_still_flattens_text_only_content	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::malformed_completed_tool_arguments_still_fail	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::truncated_tool_arguments_do_not_destroy_the_response	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::usage_counts_audio_tokens_as_input	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::usage_prefers_structured_cached_tokens_and_falls_back	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::test::usage_without_audio_is_unchanged	test	missing	-	auto-generated
-src/providers/mistral/completion.rs::type::CompletionModel	type	missing	-	auto-generated
-src/providers/mistral/completion.rs::type::MistralStreamingCompletionResponse	type	missing	-	auto-generated
-src/providers/mistral/embedding.rs::const::CODESTRAL_EMBED	const	missing	-	auto-generated
+src/providers/mistral/completion.rs::test::complete_tool_arguments_still_parse	test	ported	spec/crig/providers/mistral_completion_response_spec.cr	Completed tool-call arguments deserialize into JSON values.
+src/providers/mistral/completion.rs::test::deserializes_response_with_array_and_null_content	test	ported	spec/crig/providers/mistral_completion_response_spec.cr	Array and null assistant content normalize to text and empty content.
+src/providers/mistral/completion.rs::test::finalize_flattens_assistant_history_and_adds_prefix	test	ported	spec/crig/providers/mistral_main_spec.cr	Assistant text parts are flattened in order; emitted Mistral assistant messages retain `prefix: false`.
+src/providers/mistral/completion.rs::test::finalize_is_idempotent_over_the_chunks_it_emits	test	ported	spec/crig/providers/mistral_main_spec.cr	Raw Mistral chunks remain unchanged after a second request finalization pass.
+src/providers/mistral/completion.rs::test::finalize_leaves_a_forced_tool_choice_alone_without_a_response_format	test	ported	spec/crig/providers/mistral_main_spec.cr	Required becomes Mistral `any` absent a structured response format.
+src/providers/mistral/completion.rs::test::finalize_maps_audio_and_image_parts_onto_mistral_chunks	test	ported	spec/crig/providers/mistral_main_spec.cr	Base64 image and audio user parts map to Mistral image_url and input_audio chunks.
+src/providers/mistral/completion.rs::test::finalize_maps_openai_file_parts_onto_mistral_chunks	test	ported	spec/crig/providers/mistral_main_spec.cr	Uploaded file IDs map to file chunks and inline bytes map to document_url data URIs.
+src/providers/mistral/completion.rs::test::finalize_preserves_specific_function_tool_choice	test	ported	spec/crig/providers/mistral_main_spec.cr	A single forced function is serialized in Mistral's object form.
+src/providers/mistral/completion.rs::test::finalize_rejects_a_file_part_with_no_payload	test	ported	spec/crig/providers/mistral_main_spec.cr	Document parts without a file ID or inline bytes fail conversion.
+src/providers/mistral/completion.rs::test::finalize_rejects_an_audio_part_with_no_payload	test	ported	spec/crig/providers/mistral_main_spec.cr	Audio parts without a payload fail conversion.
+src/providers/mistral/completion.rs::test::finalize_rejects_an_image_part_with_no_payload	test	ported	spec/crig/providers/mistral_main_spec.cr	Image parts without a payload fail conversion.
+src/providers/mistral/completion.rs::test::finalize_rejects_unrecognized_and_untyped_parts	test	ported	spec/crig/providers/mistral_main_spec.cr	Unknown and untyped raw request parts fail closed during Mistral finalization.
+src/providers/mistral/completion.rs::test::finalize_rejects_video_content	test	ported	spec/crig/providers/mistral_main_spec.cr	Unsupported video content fails before request construction rather than being dropped.
+src/providers/mistral/completion.rs::test::finalize_relaxes_a_forced_tool_choice_beside_a_response_format	test	ported	spec/crig/providers/mistral_main_spec.cr	Structured response formats relax forced Mistral tool choices to `auto` without dropping the format.
+src/providers/mistral/completion.rs::test::finalize_renders_a_chunk_that_also_carries_text_as_its_own_kind	test	ported	spec/crig/providers/mistral_main_spec.cr	Tagged media chunks discard stray text keys.
+src/providers/mistral/completion.rs::test::finalize_retags_a_refusal_beside_a_chunk_as_text	test	ported	spec/crig/providers/mistral_main_spec.cr	Refusal parts become text chunks when mixed with Mistral media chunks.
+src/providers/mistral/completion.rs::test::finalize_rewrites_required_tool_choice_to_any	test	ported	spec/crig/providers/mistral_main_spec.cr	Required tool choice uses Mistral's any dialect.
+src/providers/mistral/completion.rs::test::finalize_still_flattens_text_only_content	test	ported	spec/crig/providers/mistral_main_spec.cr	Text and refusal-only raw content flatten to one Mistral string.
+src/providers/mistral/completion.rs::test::malformed_completed_tool_arguments_still_fail	test	ported	spec/crig/providers/mistral_completion_response_spec.cr	Completed Mistral tool calls reject malformed JSON arguments.
+src/providers/mistral/completion.rs::test::truncated_tool_arguments_do_not_destroy_the_response	test	ported	spec/crig/providers/mistral_completion_response_spec.cr	Length-truncated tool arguments are discarded without losing response text or usage.
+src/providers/mistral/completion.rs::test::usage_counts_audio_tokens_as_input	test	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral audio tokens contribute to normalized input usage.
+src/providers/mistral/completion.rs::test::usage_prefers_structured_cached_tokens_and_falls_back	test	ported	spec/crig/providers/mistral_embedding_spec.cr	Structured cached-token details take precedence, then num_cached_tokens; singular detail alias is accepted.
+src/providers/mistral/completion.rs::test::usage_without_audio_is_unchanged	test	ported	spec/crig/providers/mistral_embedding_spec.cr	Absent audio tokens default to zero and preserve text-only input usage.
+src/providers/mistral/completion.rs::type::CompletionModel	type	ported	src/crig/providers/mistral/completion.cr	Crystal `Mistral::CompletionModel` implements completion and streaming paths.
+src/providers/mistral/completion.rs::type::MistralStreamingCompletionResponse	type	ported	src/crig/providers/mistral/completion.cr	Provider-native terminal `CompletionResponse` is carried by the stream final item.
+src/providers/mistral/embedding.rs::const::CODESTRAL_EMBED	const	ported	src/crig/providers/mistral/embedding.cr	Ported as `CODESTRAL_EMBED`.
 src/providers/mistral/embedding.rs::const::MAX_DOCUMENTS	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/embedding.cr	ported as Crystal constant
 src/providers/mistral/embedding.rs::const::MISTRAL_EMBED	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/embedding.cr	ported as Crystal constant
-src/providers/mistral/embedding.rs::test::builder_chunks_at_mistrals_cap_not_openais	test	missing	-	auto-generated
-src/providers/mistral/embedding.rs::test::mistral_embed_declares_its_width_without_requesting_it	test	missing	-	auto-generated
-src/providers/mistral/embedding.rs::type::EmbeddingModel	type	missing	-	auto-generated
-src/providers/mistral/model_listing.rs::test::entry_maps_mistrals_own_fields_onto_model	test	missing	-	auto-generated
-src/providers/mistral/model_listing.rs::test::entry_tolerates_a_minimal_listing	test	missing	-	auto-generated
+src/providers/mistral/embedding.rs::test::builder_chunks_at_mistrals_cap_not_openais	test	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral embedding model exposes the provider's 256-document batch cap.
+src/providers/mistral/embedding.rs::test::mistral_embed_declares_its_width_without_requesting_it	test	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral Embed declares width 1024 locally without sending a dimensions request field.
+src/providers/mistral/embedding.rs::type::EmbeddingModel	type	ported	src/crig/providers/mistral/embedding.cr:32	Provider-specific embedding model validates unsupported parameters before transport.
+src/providers/mistral/model_listing.rs::test::entry_maps_mistrals_own_fields_onto_model	test	ported	spec/crig/providers/mistral_model_listing_spec.cr	Preserves Mistral description, context window, type, ownership, and creation time.
+src/providers/mistral/model_listing.rs::test::entry_tolerates_a_minimal_listing	test	ported	spec/crig/providers/mistral_model_listing_spec.cr	Only the Mistral model ID is required.
 src/providers/mistral/transcription.rs::const::VOXTRAL_MINI	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/transcription.cr	ported as Crystal constant
 src/providers/mistral/transcription.rs::const::VOXTRAL_SMALL	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/transcription.cr	ported as Crystal constant
 src/providers/mistral/transcription.rs::struct::MistralTranscriptionResponse	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/transcription.cr	ported as typed transcription response
@@ -1677,7 +1677,7 @@ src/providers/mistral/transcription.rs::struct::SegmentChunk	struct	ported	/User
 src/providers/mistral/transcription.rs::struct::TranscriptionUsage	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/mistral/transcription.cr	ported as typed usage wrapper
 src/providers/mistral/transcription.rs::test::test_mistral_transcription_response_deserialize	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
 src/providers/mistral/transcription.rs::test::test_response_conversion	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
-src/providers/mistral/transcription.rs::type::TranscriptionModel	type	missing	-	auto-generated
+src/providers/mistral/transcription.rs::type::TranscriptionModel	type	ported	src/crig/providers/mistral/transcription.cr	Multipart transcription runtime drops unsupported prompt and preserves non-success status/body.
 src/providers/moonshot.rs::const::ANTHROPIC_API_BASE_URL	const	ported	src/crig/providers/moonshot.cr::const::ANTHROPIC_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::const::CHINA_API_BASE_URL	const	ported	src/crig/providers/moonshot.cr::const::CHINA_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::const::GLOBAL_API_BASE_URL	const	ported	src/crig/providers/moonshot.cr::const::GLOBAL_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately

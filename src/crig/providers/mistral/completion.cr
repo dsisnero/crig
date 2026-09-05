@@ -219,6 +219,7 @@ module Crig
           convert_assistant_message(message)
         end
 
+        # ameba:disable Metrics/CyclomaticComplexity
         private def self.convert_user_message(message : Crig::Completion::Message) : Array(self)
           tool_result_messages = [] of self
           other_messages = [] of self
@@ -614,32 +615,35 @@ module Crig
             all_text = true
 
             parts.each do |part|
-              part_hash = part.as_h? || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
-              type = part_hash["type"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
-              case type
-              when "text"
-                text = part_hash["text"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral text content is missing text")
-                converted << JSON.parse(%({"type":"text","text":#{text.to_json}}))
-              when "refusal"
-                text = part_hash["refusal"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral refusal content is missing refusal")
-                converted << JSON.parse(%({"type":"text","text":#{text.to_json}}))
-              when "image_url", "input_audio", "document_url", "file"
-                all_text = false
-                converted << normalized_mistral_chunk(type, part_hash)
-              when "video_url"
-                raise Crig::Completion::CompletionError.new("Mistral does not support video_url content")
-              else
-                raise Crig::Completion::CompletionError.new("Mistral does not support content type: #{type}")
-              end
+              converted_part, text_part = convert_request_part(part)
+              converted << converted_part
+              all_text &&= text_part
             end
 
             message_hash["content"] = if all_text
-                                        JSON::Any.new(converted.map { |entry| entry["text"].as_s }.join)
+                                        JSON::Any.new(converted.map(&.["text"].as_s).join)
                                       else
                                         JSON::Any.new(converted)
                                       end
           end
           JSON::Any.new(body)
+        end
+
+        private def convert_request_part(part : JSON::Any) : Tuple(JSON::Any, Bool)
+          part_hash = part.as_h? || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
+          type = part_hash["type"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
+          case type
+          when "text", "refusal"
+            key = type == "text" ? "text" : "refusal"
+            text = part_hash[key]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral #{type} content is missing #{key}")
+            {JSON.parse(%({"type":"text","text":#{text.to_json}})), true}
+          when "image_url", "input_audio", "document_url", "file"
+            {normalized_mistral_chunk(type, part_hash), false}
+          when "video_url"
+            raise Crig::Completion::CompletionError.new("Mistral does not support video_url content")
+          else
+            raise Crig::Completion::CompletionError.new("Mistral does not support content type: #{type}")
+          end
         end
 
         private def normalized_mistral_chunk(type : String, part : Hash(String, JSON::Any)) : JSON::Any
@@ -663,7 +667,7 @@ module Crig
 
         private def relax_tool_choice_for_structured_output(payload : JSON::Any) : JSON::Any
           body = payload.as_h
-          has_tools = body["tools"]?.try(&.as_a?).try(&.any?) || false
+          has_tools = !(body["tools"]?.try(&.as_a?) || [] of JSON::Any).empty?
           format_type = body["response_format"]?.try(&.as_h?).try(&.["type"]?).try(&.as_s?)
           forced_choice = body["tool_choice"]?.try { |choice| choice.as_s? != "auto" && choice.as_s? != "none" }
 
