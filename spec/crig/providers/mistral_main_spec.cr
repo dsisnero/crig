@@ -352,6 +352,30 @@ describe Crig::Providers::Mistral do
     tool_choice.not_nil!.tool_call.not_nil!.arguments.should eq(JSON.parse(%({"x":2,"y":3})))
   end
 
+  it "streams content followed by Mistral's native terminal response" do
+    server = FakeOpenAIChatServer.new do |_request|
+      {
+        content_type: "application/json",
+        body:         %({"id":"cmpl_stream","object":"chat.completion","model":"mistral-small-latest","created":1,
+          "usage":{"prompt_tokens":2,"completion_tokens":3,"total_tokens":5},
+          "choices":[{"index":0,"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}]}),
+      }
+    end
+    http_server = server.http_server
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    model = Crig::Providers::Mistral::Client.new("key", "http://127.0.0.1:#{address.port}")
+      .completion_model("mistral-small-latest")
+    stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hi").build)
+    items = [] of Crig::StreamedAssistantContent(Crig::Providers::Mistral::CompletionResponse)
+    stream.each_item { |item| items << item }
+
+    items.first.text.not_nil!.text.should eq("hello")
+    items.last.final.not_nil!.usage.not_nil!.total_tokens.should eq(5)
+    http_server.close
+  end
+
   it "errors when all request messages are filtered out" do
     request = Crig::Completion::Request::CompletionRequest.new(
       Crig::OneOrMany(Crig::Completion::Message).one(
