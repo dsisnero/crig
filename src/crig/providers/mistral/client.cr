@@ -32,9 +32,11 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "cached_tokens")]
-        getter cached_tokens : Int64
+        getter cached_tokens : Int64 = 0_i64
+        @[JSON::Field(key: "audio_tokens")]
+        getter audio_tokens : Int64 = 0_i64
 
-        def initialize(@cached_tokens : Int64 = 0_i64)
+        def initialize(@cached_tokens : Int64 = 0_i64, @audio_tokens : Int64 = 0_i64)
         end
       end
 
@@ -45,6 +47,8 @@ module Crig
         getter completion_tokens : Int32
         getter prompt_tokens : Int32
         getter total_tokens : Int32
+        @[JSON::Field(key: "service_tier")]
+        getter service_tier : String?
         @[JSON::Field(key: "num_cached_tokens")]
         getter num_cached_tokens : Int64?
         @[JSON::Field(key: "prompt_tokens_details")]
@@ -56,6 +60,7 @@ module Crig
           @completion_tokens : Int32,
           @prompt_tokens : Int32,
           @total_tokens : Int32,
+          @service_tier : String? = nil,
           @num_cached_tokens : Int64? = nil,
           @prompt_tokens_details : PromptTokensDetails? = nil,
           @prompt_token_details_alias : PromptTokensDetails? = nil,
@@ -74,7 +79,7 @@ module Crig
 
         def token_usage : Crig::Completion::Usage?
           Crig::Completion::Usage.new(
-            input_tokens: @prompt_tokens.to_i64,
+            input_tokens: @prompt_tokens.to_i64 + ((@prompt_tokens_details || @prompt_token_details_alias).try(&.audio_tokens) || 0_i64),
             output_tokens: @completion_tokens.to_i64,
             total_tokens: @total_tokens.to_i64,
             cached_input_tokens: cached_tokens,

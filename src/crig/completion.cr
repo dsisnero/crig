@@ -375,17 +375,49 @@ module Crig
       end
     end
 
+    struct FinishReason
+      enum Kind
+        Stop
+        Length
+        ToolCalls
+        ContentFilter
+        Other
+      end
+
+      getter kind : Kind
+      getter other : String?
+
+      def initialize(@kind : Kind, @other : String? = nil)
+      end
+
+      def self.from_wire(value : String) : self
+        case value
+        when "stop"                        then new(Kind::Stop)
+        when "length", "max_tokens"        then new(Kind::Length)
+        when "tool_calls", "function_call" then new(Kind::ToolCalls)
+        when "content_filter"              then new(Kind::ContentFilter)
+        else                                    new(Kind::Other, value)
+        end
+      end
+    end
+
     struct CompletionResponse(T)
       getter choice : Crig::OneOrMany(AssistantContent)
       getter usage : Usage
       getter raw_response : T
       getter message_id : String?
+      getter response_id : String?
+      getter model : String?
+      getter finish_reason : FinishReason?
 
       def initialize(
         @choice : Crig::OneOrMany(AssistantContent),
         @usage : Usage,
         @raw_response : T,
         @message_id : String? = nil,
+        @response_id : String? = nil,
+        @model : String? = nil,
+        @finish_reason : FinishReason? = nil,
       )
       end
     end

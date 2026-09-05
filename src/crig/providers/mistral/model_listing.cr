@@ -19,12 +19,18 @@ module Crig
             "Accept"        => "application/json",
           }
           response = HTTP::Client.get(uri, headers: headers)
-          raise Crig::ModelListingError.api_error(response.status_code, response.body) unless response.success?
+          raise Crig::ModelListingError.api_error(response.status_code, response.body).to_s unless response.success?
 
           parsed = JSON.parse(response.body)
           entries = parsed["data"].as_a.map do |entry|
             Crig::Model::Model.new(
               entry["id"].as_s,
+              name: entry["name"]?.try(&.as_s?),
+              description: entry["description"]?.try(&.as_s?),
+              type: entry["type"]?.try(&.as_s?),
+              created_at: entry["created"]?.try(&.as_i64?),
+              owned_by: entry["owned_by"]?.try(&.as_s?),
+              context_length: entry["max_context_length"]?.try(&.as_i?),
             )
           end
 

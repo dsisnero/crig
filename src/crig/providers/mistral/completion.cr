@@ -60,8 +60,9 @@ module Crig
       struct Function
         getter name : String
         getter arguments : JSON::Any
+        getter? arguments_valid : Bool
 
-        def initialize(@name : String, @arguments : JSON::Any)
+        def initialize(@name : String, @arguments : JSON::Any, @arguments_valid : Bool = true)
         end
 
         def to_json(json : JSON::Builder) : Nil
@@ -74,8 +75,15 @@ module Crig
         def self.from_json_value(value : JSON::Any) : self
           hash = value.as_h
           raw_arguments = hash["arguments"]
-          arguments = raw_arguments.as_s?.try { |text| JSON.parse(text) } || raw_arguments
-          new(hash["name"].as_s, arguments)
+          if text = raw_arguments.as_s?
+            begin
+              new(hash["name"].as_s, JSON.parse(text))
+            rescue JSON::ParseException
+              new(hash["name"].as_s, JSON::Any.new(nil), false)
+            end
+          else
+            new(hash["name"].as_s, raw_arguments)
+          end
         end
       end
 
@@ -94,6 +102,10 @@ module Crig
 
         def self.from_core(tool_call : Crig::Completion::ToolCall) : self
           new(tool_call.id, Function.new(tool_call.function.name, tool_call.function.arguments))
+        end
+
+        def arguments_valid? : Bool
+          @function.arguments_valid?
         end
       end
 
@@ -116,25 +128,6 @@ module Crig
         end
       end
 
-      enum ToolChoice
-        Auto
-        None
-        Any
-
-        def self.from_core(value : Crig::Completion::ToolChoice) : self
-          case value.kind
-          in .auto?
-            Auto
-          in .none?
-            None
-          in .required?
-            Any
-          in .specific?
-            raise Crig::Completion::CompletionError.new("Mistral doesn't support requiring specific tools to be called")
-          end
-        end
-      end
-
       struct Message
         enum Kind
           User
@@ -145,6 +138,7 @@ module Crig
 
         getter kind : Kind
         getter content : String
+        getter content_chunks : JSON::Any?
         getter tool_calls : Array(ToolCall)
         getter? prefix : Bool
         getter name : String?
@@ -157,11 +151,16 @@ module Crig
           @prefix : Bool = false,
           @name : String? = nil,
           @tool_call_id : String? = nil,
+          @content_chunks : JSON::Any? = nil,
         )
         end
 
         def self.user(content : String) : self
           new(Kind::User, content)
+        end
+
+        def self.user_chunks(chunks : JSON::Any) : self
+          new(Kind::User, "", content_chunks: chunks)
         end
 
         def self.assistant(content : String, tool_calls : Array(ToolCall) = [] of ToolCall, prefix : Bool = false) : self
@@ -184,7 +183,7 @@ module Crig
             user(hash["content"].as_s)
           when "assistant"
             assistant(
-              hash["content"]?.try(&.as_s?) || "",
+              assistant_text_content(hash["content"]?),
               hash["tool_calls"]?.try(&.as_a.map { |entry| ToolCall.from_json_value(entry) }) || [] of ToolCall,
               hash["prefix"]?.try(&.as_bool?) || false,
             )
@@ -195,6 +194,24 @@ module Crig
           else
             raise Crig::Completion::CompletionError.new("Unknown Mistral message role: #{role}")
           end
+        end
+
+        private def self.assistant_text_content(content : JSON::Any?) : String
+          return "" unless content
+          return content.as_s? || "" unless content.raw.is_a?(Array)
+
+          content.as_a.compact_map do |part|
+            part.as_h?.try { |hash| hash["text"]?.try(&.as_s?) }
+          end.join
+        end
+
+        def invalid_tool_calls? : Bool
+          @tool_calls.any? { |tool_call| !tool_call.arguments_valid? }
+        end
+
+        def without_invalid_tool_calls : self
+          return self unless @kind.assistant?
+          self.class.new(@kind, @content, @tool_calls.select(&.arguments_valid?), @prefix, @name, @tool_call_id)
         end
 
         def self.from_core_message(message : Crig::Completion::Message) : Array(self)
@@ -211,17 +228,87 @@ module Crig
             if content.kind.tool_result?
               tool_result = content.tool_result || raise Crig::Completion::MessageError.new("Missing tool result content")
               call_id = tool_result.call_id || tool_result.id
-              content_text = tool_result.content.to_a.find_value("") do |tool_result_content|
-                tool_result_content.text.try(&.text)
-              end
+              content_text = tool_result.content.to_a.compact_map(&.text).join(&.text)
               tool_result_messages << tool(tool_result.id, content_text, call_id)
             elsif content.kind.text?
               text = content.text || raise Crig::Completion::MessageError.new("Missing user text content")
               other_messages << user(text.text)
+            elsif content.kind.image?
+              image = content.image || raise Crig::Completion::MessageError.new("Missing Mistral user image content")
+              other_messages << user_chunks(Crig::Providers::OpenAI.build_json_any do |json|
+                json.array do
+                  json.object do
+                    json.field "type", "image_url"
+                    json.field "image_url" do
+                      json.object { json.field "url", image.try_into_url }
+                    end
+                  end
+                end
+              end)
+            elsif content.kind.audio?
+              audio = content.audio || raise Crig::Completion::MessageError.new("Missing Mistral user audio content")
+              data = audio.data.string_value
+              unless audio.data.kind.base64? && data
+                raise Crig::Completion::MessageError.new("Mistral audio content must use base64 data")
+              end
+              other_messages << user_chunks(Crig::Providers::OpenAI.build_json_any do |json|
+                json.array do
+                  json.object do
+                    json.field "type", "input_audio"
+                    json.field "input_audio", data
+                  end
+                end
+              end)
+            elsif content.kind.document?
+              document = content.document || raise Crig::Completion::MessageError.new("Missing Mistral user document content")
+              file_id = document.data.string_value
+              if document.data.kind.file_id? && file_id
+                other_messages << user_chunks(Crig::Providers::OpenAI.build_json_any do |json|
+                  json.array do
+                    json.object do
+                      json.field "type", "file"
+                      json.field "file_id", file_id
+                    end
+                  end
+                end)
+              elsif document.data.kind.raw? && (bytes = document.data.bytes_value)
+                media_type = document.media_type || raise Crig::Completion::MessageError.new("Mistral inline document content requires a media type")
+                url = "data:#{Crig::Completion::MimeType.document_to_mime_type(media_type)};base64,#{Base64.strict_encode(bytes)}"
+                other_messages << user_chunks(Crig::Providers::OpenAI.build_json_any do |json|
+                  json.array do
+                    json.object do
+                      json.field "type", "document_url"
+                      json.field "document_url", url
+                    end
+                  end
+                end)
+              else
+                raise Crig::Completion::MessageError.new("Mistral document content must use a file ID or raw bytes")
+              end
+            else
+              raise Crig::Completion::MessageError.new("Unsupported Mistral user content: #{content.kind}")
             end
           end
 
-          tool_result_messages.concat(other_messages)
+          if other_messages.size > 1 && other_messages.any?(&.content_chunks)
+            chunks = Crig::Providers::OpenAI.build_json_any do |json|
+              json.array do
+                other_messages.each do |other|
+                  if parts = other.content_chunks
+                    parts.as_a.each(&.to_json(json))
+                  else
+                    json.object do
+                      json.field "type", "text"
+                      json.field "text", other.content
+                    end
+                  end
+                end
+              end
+            end
+            tool_result_messages << user_chunks(chunks)
+          else
+            tool_result_messages.concat(other_messages)
+          end
           tool_result_messages
         end
 
@@ -246,7 +333,7 @@ module Crig
 
           return [] of self if text_content.empty? && tool_calls.empty?
 
-          [assistant(text_content.first?.try(&.text) || "", tool_calls.map { |tool_call| ToolCall.from_core(tool_call) }, false)]
+          [assistant(text_content.join(&.text), tool_calls.map { |tool_call| ToolCall.from_core(tool_call) }, false)]
         end
 
         def to_core_message : Crig::Completion::Message
@@ -282,7 +369,7 @@ module Crig
             case @kind
             in .user?
               json.field "role", "user"
-              json.field "content", @content
+              json.field "content", @content_chunks || @content
             in .assistant?
               json.field "role", "assistant"
               json.field "content", @content
@@ -324,10 +411,21 @@ module Crig
 
         def self.from_json_value(value : JSON::Any) : self
           hash = value.as_h
+          finish_reason = hash["finish_reason"].as_s
+          message = Message.from_json_value(hash["message"])
+
+          if message.invalid_tool_calls?
+            if finish_reason == "length"
+              message = message.without_invalid_tool_calls
+            else
+              raise Crig::Completion::CompletionError.new("Mistral returned malformed tool arguments for a completed response")
+            end
+          end
+
           new(
             hash["index"].as_i,
-            Message.from_json_value(hash["message"]),
-            hash["finish_reason"].as_s,
+            message,
+            finish_reason,
             hash["logprobs"]?,
           )
         end
@@ -389,6 +487,9 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
             @usage.try(&.token_usage) || Crig::Completion::Usage.new,
             self,
+            response_id: @id,
+            model: @model,
+            finish_reason: Crig::Completion::FinishReason.from_wire(choice.finish_reason),
           )
         end
       end
@@ -415,7 +516,7 @@ module Crig
         getter messages : Array(Message)
         getter temperature : Float64?
         getter tools : Array(ToolDefinition)
-        getter tool_choice : Crig::Providers::OpenAI::Chat::ToolChoice?
+        getter tool_choice : JSON::Any?
         getter additional_params : JSON::Any?
 
         def initialize(
@@ -423,7 +524,7 @@ module Crig
           @messages : Array(Message),
           @temperature : Float64? = nil,
           @tools : Array(ToolDefinition) = [] of ToolDefinition,
-          @tool_choice : Crig::Providers::OpenAI::Chat::ToolChoice? = nil,
+          @tool_choice : JSON::Any? = nil,
           @additional_params : JSON::Any? = nil,
         )
         end
@@ -442,16 +543,7 @@ module Crig
           end
           raise Crig::Completion::CompletionError.new("Mistral request has no provider-compatible messages after conversion") if full_history.empty?
 
-          tool_choice = req.tool_choice.try do |choice|
-            converted_tool_choice = ToolChoice.from_core(choice)
-            if converted_tool_choice.auto?
-              Crig::Providers::OpenAI::Chat::ToolChoice::Auto
-            elsif converted_tool_choice.none?
-              Crig::Providers::OpenAI::Chat::ToolChoice::None
-            else
-              Crig::Providers::OpenAI::Chat::ToolChoice::Required
-            end
-          end
+          tool_choice = req.tool_choice.try { |choice| mistral_tool_choice(choice) }
 
           new(
             model,
@@ -461,6 +553,20 @@ module Crig
             tool_choice,
             req.additional_params,
           )
+        end
+
+        private def self.mistral_tool_choice(choice : Crig::Completion::ToolChoice) : JSON::Any
+          if choice.auto?
+            JSON.parse(%("auto"))
+          elsif choice.none?
+            JSON.parse(%("none"))
+          elsif choice.required?
+            JSON.parse(%("any"))
+          elsif choice.specific? && choice.function_names.size == 1
+            JSON.parse(%({"type":"function","function":{"name":#{choice.function_names.first.to_json}}}))
+          else
+            raise Crig::Completion::CompletionError.new("Mistral requires exactly one function name for a specific tool choice")
+          end
         end
 
         def to_json_value : JSON::Any
@@ -481,16 +587,90 @@ module Crig
                 end
               end
               if tool_choice = @tool_choice
-                json.field "tool_choice", tool_choice.to_wire
+                json.field "tool_choice", tool_choice
               end
             end
           end
 
-          if additional_params = @additional_params
-            JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
-          else
-            payload
+          finalized = if additional_params = @additional_params
+                        JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
+                      else
+                        payload
+                      end
+          finalized = finalize_request_content(finalized)
+          relax_tool_choice_for_structured_output(finalized)
+        end
+
+        private def finalize_request_content(payload : JSON::Any) : JSON::Any
+          body = payload.as_h
+          messages = body["messages"]?.try(&.as_a?) || return payload
+
+          messages.each do |message|
+            message_hash = message.as_h
+            content = message_hash["content"]?
+            next unless content && content.as_a?
+            parts = content.as_a
+            converted = [] of JSON::Any
+            all_text = true
+
+            parts.each do |part|
+              part_hash = part.as_h? || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
+              type = part_hash["type"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
+              case type
+              when "text"
+                text = part_hash["text"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral text content is missing text")
+                converted << JSON.parse(%({"type":"text","text":#{text.to_json}}))
+              when "refusal"
+                text = part_hash["refusal"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral refusal content is missing refusal")
+                converted << JSON.parse(%({"type":"text","text":#{text.to_json}}))
+              when "image_url", "input_audio", "document_url", "file"
+                all_text = false
+                converted << normalized_mistral_chunk(type, part_hash)
+              when "video_url"
+                raise Crig::Completion::CompletionError.new("Mistral does not support video_url content")
+              else
+                raise Crig::Completion::CompletionError.new("Mistral does not support content type: #{type}")
+              end
+            end
+
+            message_hash["content"] = if all_text
+                                        JSON::Any.new(converted.map { |entry| entry["text"].as_s }.join)
+                                      else
+                                        JSON::Any.new(converted)
+                                      end
           end
+          JSON::Any.new(body)
+        end
+
+        private def normalized_mistral_chunk(type : String, part : Hash(String, JSON::Any)) : JSON::Any
+          case type
+          when "image_url"
+            image = part["image_url"]? || raise Crig::Completion::CompletionError.new("Mistral image_url content is missing image_url")
+            JSON.parse(%({"type":"image_url","image_url":#{image.to_json}}))
+          when "input_audio"
+            audio = part["input_audio"]? || raise Crig::Completion::CompletionError.new("Mistral input_audio content is missing input_audio")
+            data = audio.as_s? || audio.as_h?.try(&.["data"]?).try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral input_audio content is missing audio data")
+            JSON.parse(%({"type":"input_audio","input_audio":#{data.to_json}}))
+          when "document_url"
+            url = part["document_url"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral document_url content is missing document_url")
+            name = part["document_name"]?.try(&.as_s?)
+            JSON.parse(name ? %({"type":"document_url","document_url":#{url.to_json},"document_name":#{name.to_json}}) : %({"type":"document_url","document_url":#{url.to_json}}))
+          else
+            file_id = part["file_id"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral file content is missing file_id")
+            JSON.parse(%({"type":"file","file_id":#{file_id.to_json}}))
+          end
+        end
+
+        private def relax_tool_choice_for_structured_output(payload : JSON::Any) : JSON::Any
+          body = payload.as_h
+          has_tools = body["tools"]?.try(&.as_a?).try(&.any?) || false
+          format_type = body["response_format"]?.try(&.as_h?).try(&.["type"]?).try(&.as_s?)
+          forced_choice = body["tool_choice"]?.try { |choice| choice.as_s? != "auto" && choice.as_s? != "none" }
+
+          if has_tools && forced_choice && (format_type == "json_schema" || format_type == "json_object")
+            body["tool_choice"] = JSON.parse(%("auto"))
+          end
+          JSON::Any.new(body)
         end
       end
 

@@ -120,7 +120,9 @@ module Crig
             body: io.to_s,
           )
           body = response.body
-          raise Crig::TranscriptionError.new(body) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::TranscriptionError.from_http_response(response.status_code, body)
+          end
 
           MistralTranscriptionResponse.from_json(body).to_crig_response
         end

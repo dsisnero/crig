@@ -1,5 +1,62 @@
 require "../../spec_helper"
 describe Crig::Providers::Mistral do
+  it "finalizes raw refusal and image chunks into Mistral wire content" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("ignored")
+      .additional_params(JSON.parse(%({
+        "messages":[{"role":"user","content":[
+          {"type":"refusal","refusal":"I cannot help with that."},
+          {"type":"image_url","image_url":{"url":"https://example.com/cat.png"}}
+        ]}]
+      })))
+      .build
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest.from_request("mistral-small-latest", request).to_json_value
+
+    payload["messages"].as_a.first["content"].should eq(JSON.parse(%([
+      {"type":"text","text":"I cannot help with that."},
+      {"type":"image_url","image_url":{"url":"https://example.com/cat.png"}}
+    ])))
+  end
+
+  it "flattens text-only raw content and rejects unsupported raw content" do
+    text_request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("ignored")
+      .additional_params(JSON.parse(%({"messages":[{"role":"user","content":[
+        {"type":"text","text":"First."},{"type":"refusal","refusal":" Second."}
+      ]}]})))
+      .build
+    text_payload = Crig::Providers::Mistral::MistralCompletionRequest.from_request("mistral-small-latest", text_request).to_json_value
+    text_payload["messages"].as_a.first["content"].as_s.should eq("First. Second.")
+
+    video_request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("ignored")
+      .additional_params(JSON.parse(%({"messages":[{"role":"user","content":[
+        {"type":"video_url","video_url":{"url":"data:video/mp4;base64,AAAA"}}
+      ]}]})))
+      .build
+    expect_raises(Crig::Completion::CompletionError, /video_url/) do
+      Crig::Providers::Mistral::MistralCompletionRequest.from_request("mistral-small-latest", video_request).to_json_value
+    end
+  end
+
+  it "is idempotent over already-normalized raw Mistral chunks" do
+    parts = JSON.parse(%([
+      {"type":"text","text":"Read these."},
+      {"type":"image_url","image_url":{"url":"https://example.com/cat.png"}},
+      {"type":"input_audio","input_audio":"SUQzBAA="},
+      {"type":"document_url","document_url":"data:application/pdf;base64,JVBERi0xLjQK","document_name":"document.pdf"},
+      {"type":"file","file_id":"file_123"}
+    ]))
+    first = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("ignored")
+      .additional_params(JSON.parse(%({"messages":[{"role":"user","content":#{parts.to_json}}]})))
+      .build
+    once = Crig::Providers::Mistral::MistralCompletionRequest.from_request("mistral-small-latest", first).to_json_value["messages"].as_a.first["content"]
+    second = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("ignored")
+      .additional_params(JSON.parse(%({"messages":[{"role":"user","content":#{once.to_json}}]})))
+      .build
+    twice = Crig::Providers::Mistral::MistralCompletionRequest.from_request("mistral-small-latest", second).to_json_value["messages"].as_a.first["content"]
+
+    twice.should eq(once)
+  end
+
   it "supports client initialization" do
     client = Crig::Providers::Mistral::Client.new("dummy-key")
     client_from_builder = Crig::Providers::Mistral::Client.builder.api_key("dummy-key").build
@@ -51,6 +108,228 @@ describe Crig::Providers::Mistral do
     converted[0].tool_calls[0].id.should eq("call_1")
     converted[0].tool_calls[0].function.name.should eq("subtract")
     converted[0].tool_calls[0].function.arguments["x"].as_i.should eq(2)
+  end
+
+  it "flattens multi-part assistant text in order" do
+    assistant = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
+        Crig::Completion::AssistantContent.text("Hello, ").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.text("Mistral.").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ])
+    )
+
+    converted = Crig::Providers::Mistral::Message.from_core_message(assistant)
+
+    converted.size.should eq(1)
+    converted.first.content.should eq("Hello, Mistral.")
+  end
+
+  it "preserves a specific function tool choice" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+      .tool_choice(Crig::Completion::ToolChoice.specific(["add"]))
+      .build
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
+      .to_json_value
+
+    payload["tool_choice"]["type"].as_s.should eq("function")
+    payload["tool_choice"]["function"]["name"].as_s.should eq("add")
+  end
+
+  it "keeps compatible forced choices without a structured response format" do
+    required = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+      .tool(Crig::Completion::ToolDefinition.new("add", "Add", JSON.parse(%({"type":"object"}))))
+      .tool_choice(Crig::Completion::ToolChoice.required)
+      .build
+    payload = Crig::Providers::Mistral::MistralCompletionRequest.from_request(Crig::Providers::Mistral::MISTRAL_SMALL, required).to_json_value
+    payload["tool_choice"].as_s.should eq("any")
+  end
+
+  it "drops stray text from a tagged raw media chunk" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("ignored")
+      .additional_params(JSON.parse(%({"messages":[{"role":"user","content":[
+        {"type":"image_url","image_url":{"url":"https://example.com/cat.png"},"text":"cat"}
+      ]}]})))
+      .build
+    content = Crig::Providers::Mistral::MistralCompletionRequest.from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request).to_json_value["messages"].as_a.first["content"]
+    content.should eq(JSON.parse(%([{"type":"image_url","image_url":{"url":"https://example.com/cat.png"}}])))
+  end
+
+  it "rewrites a required tool choice to Mistral's any dialect" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+      .tool_choice(Crig::Completion::ToolChoice.required)
+      .build
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
+      .to_json_value
+
+    payload["tool_choice"].as_s.should eq("any")
+  end
+
+  it "relaxes a forced tool choice beside a structured response format" do
+    tool = Crig::Completion::ToolDefinition.new("add", "Add numbers", JSON.parse(%({"type":"object"})))
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+      .tool(tool)
+      .tool_choice(Crig::Completion::ToolChoice.required)
+      .additional_params(JSON.parse(%({"response_format":{"type":"json_object"}})))
+      .build
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
+      .to_json_value
+
+    payload["tool_choice"].as_s.should eq("auto")
+    payload["response_format"]["type"].as_s.should eq("json_object")
+  end
+
+  it "flattens all text fragments in a tool result" do
+    result = Crig::Completion::UserContent.tool_result(
+      "call_1",
+      Crig::OneOrMany(Crig::Completion::ToolResultContent).many([
+        Crig::Completion::ToolResultContent.text("first "),
+        Crig::Completion::ToolResultContent.text("second"),
+      ])
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    converted = Crig::Providers::Mistral::Message.from_core_message(message)
+    converted.first.content.should eq("first second")
+  end
+
+  it "rejects unsupported video user content instead of dropping it" do
+    video = Crig::Completion::UserContent.video_url("https://example.com/clip.mp4", Crig::Completion::VideoMediaType::MP4)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(video.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    expect_raises(Crig::Completion::MessageError) do
+      Crig::Providers::Mistral::Message.from_core_message(message)
+    end
+  end
+
+  it "maps a base64 user image to Mistral's image_url chunk" do
+    image = Crig::Completion::UserContent.image_base64("aGVsbG8=", Crig::Completion::ImageMediaType::PNG)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(image.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(
+      Crig::OneOrMany(Crig::Completion::Message).one(message)
+    )
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::PIXTRAL_SMALL, request)
+      .to_json_value
+
+    payload["messages"][0]["content"].should eq(JSON.parse(%([{
+      "type":"image_url","image_url":{"url":"data:image/png;base64,aGVsbG8="}
+    }])))
+  end
+
+  it "maps base64 user audio to Mistral's input_audio chunk" do
+    audio = Crig::Completion::UserContent.audio("c291bmQ=", Crig::Completion::AudioMediaType::WAV)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(audio.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(
+      Crig::OneOrMany(Crig::Completion::Message).one(message)
+    )
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
+      .to_json_value
+
+    payload["messages"][0]["content"].should eq(JSON.parse(%([{
+      "type":"input_audio","input_audio":"c291bmQ="
+    }])))
+  end
+
+  it "maps a document file ID to Mistral's top-level file chunk" do
+    document = Crig::Completion::UserContent.document_file_id("file_123")
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(document.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(
+      Crig::OneOrMany(Crig::Completion::Message).one(message)
+    )
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
+      .to_json_value
+
+    payload["messages"][0]["content"].should eq(JSON.parse(%([{
+      "type":"file","file_id":"file_123"
+    }])))
+  end
+
+  it "keeps text and image content together in one Mistral user turn" do
+    image = Crig::Completion::UserContent.image_base64("aGVsbG8=", Crig::Completion::ImageMediaType::PNG)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
+        Crig::Completion::UserContent.text("describe this").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        image.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ])
+    )
+
+    converted = Crig::Providers::Mistral::Message.from_core_message(message)
+    converted.size.should eq(1)
+  end
+
+  it "rejects image and audio parts with no payload" do
+    [
+      Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::Image),
+      Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::Audio),
+    ].each do |content|
+      message = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::User,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(content.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+      )
+
+      expect_raises(Crig::Completion::MessageError, /Missing Mistral user/) do
+        Crig::Providers::Mistral::Message.from_core_message(message)
+      end
+    end
+  end
+
+  it "maps inline document bytes to a Mistral document_url chunk" do
+    document = Crig::Completion::UserContent.document_raw("hello".to_slice, Crig::Completion::DocumentMediaType::TXT)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(document.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(
+      Crig::OneOrMany(Crig::Completion::Message).one(message)
+    )
+
+    payload = Crig::Providers::Mistral::MistralCompletionRequest
+      .from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
+      .to_json_value
+
+    payload["messages"][0]["content"].should eq(JSON.parse(%([{
+      "type":"document_url","document_url":"data:text/plain;base64,aGVsbG8="
+    }])))
+  end
+
+  it "rejects a document part with no usable payload" do
+    document = Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::Document)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(document.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    expect_raises(Crig::Completion::MessageError, /Missing Mistral user document/) do
+      Crig::Providers::Mistral::Message.from_core_message(message)
+    end
   end
 
   it "maps streaming assistant content while skipping reasoning" do
