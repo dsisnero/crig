@@ -691,14 +691,22 @@ describe Crig::Providers::Together::Client do
 end
 
 describe Crig::Providers::Together::ToolChoice do
-  it "maps specific tool choices into together function lists" do
+  it "forces exactly one specific function in the OpenAI-compatible wire shape" do
     choice = Crig::Providers::Together::ToolChoice.from_core(
-      Crig::Completion::ToolChoice.specific(["search", "lookup"])
+      Crig::Completion::ToolChoice.specific(["search"])
     )
 
     choice.kind.function?.should be_true
-    choice.functions.map(&.name).should eq(["search", "lookup"])
-    choice.to_json_value.to_json.should eq(%([{"type":"function","function":{"name":"search"}},{"type":"function","function":{"name":"lookup"}}]))
+    choice.functions.map(&.name).should eq(["search"])
+    choice.to_json_value.to_json.should eq(%({"type":"function","function":{"name":"search"}}))
+  end
+
+  it "rejects forcing multiple specific functions" do
+    expect_raises(Crig::Completion::CompletionError, "Provider only supports forcing exactly one specific tool") do
+      Crig::Providers::Together::ToolChoice.from_core(
+        Crig::Completion::ToolChoice.specific(["search", "lookup"])
+      )
+    end
   end
 end
 
