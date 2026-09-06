@@ -9,20 +9,19 @@ module Crig
 
   describe Extractor do
     it "routes through runner when extractor uses agent runner" do
-      client = Providers::DeepSeek::Client.from_env rescue nil
-      unless client
-        pending "DEEPSEEK_API_KEY not set"
-        next
-      end
-
-      extractor = client
-        .extractor(ExtractPerson, Providers::DeepSeek::DEEPSEEK_CHAT)
+      model = FixedJSONCompletionModel.new(%({"name":"John Doe","age":30}))
+      extractor = ExtractorBuilder(FixedJSONCompletionModel, ExtractPerson)
+        .new(model)
         .build
 
       result = extractor.extract("John Doe is 30 years old")
       result.should be_a(ExtractPerson)
       result.name.should eq("John Doe")
       result.age.should eq(30)
+
+      request = model.last_request.not_nil!
+      request.tools.map(&.name).should contain(SUBMIT_TOOL_NAME)
+      request.tool_choice.not_nil!.kind.required?.should be_true
     end
   end
 end
