@@ -166,6 +166,9 @@ module Crig
               built,
               @usage.try(&.token_usage) || Crig::Completion::Usage.new,
               self,
+              response_id: @id,
+              model: @model,
+              finish_reason: choice.finish_reason.try { |value| Crig::Completion::FinishReason.from_wire(value) },
             )
           end
         end

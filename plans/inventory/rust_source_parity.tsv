@@ -1012,15 +1012,15 @@ src/providers/minimax.rs::func::china	missing	-	baseline
 src/providers/minimax.rs::func::global	missing	-	baseline
 src/providers/minimax.rs::method::AnthropicClientBuilder.global	missing	-	baseline
 src/providers/minimax.rs::method::ClientBuilder.global	missing	-	baseline
-src/providers/mira.rs::enum::CompletionResponse	missing	-	baseline
-src/providers/mira.rs::struct::ChatChoice	missing	-	baseline
-src/providers/mira.rs::struct::MiraBuilder	missing	-	baseline
-src/providers/mira.rs::struct::MiraExt	missing	-	baseline
-src/providers/mira.rs::struct::RawMessage	missing	-	baseline
-src/providers/mira.rs::struct::Usage	missing	-	baseline
-src/providers/mira.rs::type::Client	missing	-	baseline
-src/providers/mira.rs::type::ClientBuilder	missing	-	baseline
-src/providers/mira.rs::type::CompletionModel	missing	-	baseline
+src/providers/mira.rs::enum::CompletionResponse	mapped	src/crig/providers/mira.cr:89	Supports the structured-or-bare-string Mira response envelope and normalizes metadata when present.
+src/providers/mira.rs::struct::ChatChoice	mapped	src/crig/providers/mira.cr:57	Typed assistant choice preserves the wire finish reason and index.
+src/providers/mira.rs::struct::MiraBuilder	mapped	src/crig/providers/mira.cr:10	Crystal provider builder marker and concrete client builder.
+src/providers/mira.rs::struct::MiraExt	mapped	src/crig/providers/mira.cr:7	Crystal provider extension marker.
+src/providers/mira.rs::struct::RawMessage	mapped	src/crig/providers/mira.cr:39	Typed plain-text Mira wire message with role conversion.
+src/providers/mira.rs::struct::Usage	mapped	src/crig/providers/mira.cr:70	Normalizes prompt and total tokens to shared completion usage.
+src/providers/mira.rs::type::Client	mapped	src/crig/providers/mira.cr:326	Concrete Crystal Mira client.
+src/providers/mira.rs::type::ClientBuilder	mapped	src/crig/providers/mira.cr:13	Concrete Crystal Mira client builder.
+src/providers/mira.rs::type::CompletionModel	mapped	src/crig/providers/mira.cr:395	Provider completion model retains response identity, reason, and usage.
 src/providers/mistral/client.rs::func::audio_tokens	mapped	src/crig/providers/mistral/client.cr:31	Prompt-token details expose Mistral audio input tokens.
 src/providers/mistral/client.rs::func::cached_tokens	mapped	src/crig/providers/mistral/client.cr:62	Uses structured cached details before the legacy count.
 src/providers/mistral/client.rs::func::input_tokens	mapped	src/crig/providers/mistral/client.cr:72	Normalized input tokens include Mistral audio tokens.

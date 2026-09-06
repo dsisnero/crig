@@ -582,10 +582,10 @@ src/providers/minimax.rs::test::anthropic_primary_override_wins	missing	-	baseli
 src/providers/minimax.rs::test::normalize_openai_bases_to_anthropic_bases	missing	-	baseline
 src/providers/minimax.rs::test::normalize_preserves_existing_anthropic_base	missing	-	baseline
 src/providers/minimax.rs::test::test_client_initialization	missing	-	baseline
-src/providers/mira.rs::test::mira_finish_reasons_normalize_and_preserve_unknowns	missing	-	baseline
-src/providers/mira.rs::test::mira_simple_response_reports_no_metadata	missing	-	baseline
-src/providers/mira.rs::test::test_client_initialization	missing	-	baseline
-src/providers/mira.rs::test::test_completion_response_conversion	missing	-	baseline
+src/providers/mira.rs::test::mira_finish_reasons_normalize_and_preserve_unknowns	ported	spec/crig/providers/mira_response_spec.cr	Known finish reasons normalize and unknown values are retained.
+src/providers/mira.rs::test::mira_simple_response_reports_no_metadata	ported	spec/crig/providers/mira_response_spec.cr	Simple response has no response metadata.
+src/providers/mira.rs::test::test_client_initialization	ported	spec/crig/providers/small_providers_spec.cr	Direct and builder clients use the upstream Mira base and bearer credential shape.
+src/providers/mira.rs::test::test_completion_response_conversion	ported	spec/crig/providers/small_providers_spec.cr,spec/crig/providers/mira_response_spec.cr	Structured responses normalize assistant text, usage, identity, and finish reason.
 src/providers/mistral/client.rs::test::test_client_initialization	ported	spec/crig/providers/mistral_main_spec.cr	Mistral client and builder initialize with the pinned upstream defaults.
 src/providers/mistral/client.rs::test::usage_retains_live_service_tier	ported	spec/crig/providers/mistral_embedding_spec.cr	Mistral service tier survives deserialization.
 src/providers/mistral/completion.rs::test::complete_tool_arguments_still_parse	ported	spec/crig/providers/mistral_completion_response_spec.cr	Completed tool-call arguments deserialize into JSON values.

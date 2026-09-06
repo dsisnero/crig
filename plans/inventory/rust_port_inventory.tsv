@@ -1602,13 +1602,13 @@ src/providers/mira.rs::struct::MiraBuilder	struct	ported	-	ported in `src/crig/p
 src/providers/mira.rs::struct::MiraExt	struct	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::struct::RawMessage	struct	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::struct::Usage	struct	ported	-	ported in `src/crig/providers/mira.cr`
-src/providers/mira.rs::test::mira_finish_reasons_normalize_and_preserve_unknowns	test	missing	-	auto-generated
-src/providers/mira.rs::test::mira_simple_response_reports_no_metadata	test	missing	-	auto-generated
+src/providers/mira.rs::test::mira_finish_reasons_normalize_and_preserve_unknowns	test	ported	spec/crig/providers/mira_response_spec.cr	Maps documented finish reasons and preserves unknown values as `Other`.
+src/providers/mira.rs::test::mira_simple_response_reports_no_metadata	test	ported	spec/crig/providers/mira_response_spec.cr	Structured responses retain id/model; simple string responses retain no metadata.
 src/providers/mira.rs::test::test_client_initialization	test	ported	-	ported in `spec/crig_spec.cr`
 src/providers/mira.rs::test::test_completion_response_conversion	test	ported	-	ported in `spec/crig_spec.cr`
 src/providers/mira.rs::type::Client	type	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::type::ClientBuilder	type	ported	-	ported in `src/crig/providers/mira.cr`
-src/providers/mira.rs::type::CompletionModel	type	missing	-	auto-generated
+src/providers/mira.rs::type::CompletionModel	type	ported	src/crig/providers/mira.cr	Crystal completion model retains normalized response metadata through the shared request path.
 src/providers/mistral/client.rs::func::audio_tokens	func	ported	src/crig/providers/mistral/client.cr	Exposed by `PromptTokensDetails#audio_tokens` and applied to normalized input usage.
 src/providers/mistral/client.rs::func::cached_tokens	func	ported	src/crig/providers/mistral/client.cr:62	-
 src/providers/mistral/client.rs::func::input_tokens	func	ported	src/crig/providers/mistral/client.cr	`Usage#token_usage` includes prompt and audio input tokens.
