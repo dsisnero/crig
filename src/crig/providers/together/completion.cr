@@ -116,6 +116,7 @@ module Crig
         enum Kind
           None
           Auto
+          Required
           Function
         end
 
@@ -131,10 +132,13 @@ module Crig
             new(Kind::None)
           in .auto?
             new(Kind::Auto)
-          in .specific?
-            new(Kind::Function, value.function_names.map { |name| ToolChoiceFunctionKind.new(name) })
           in .required?
-            raise Crig::Completion::CompletionError.new("Unsupported tool choice type: #{value.kind}")
+            new(Kind::Required)
+          in .specific?
+            unless value.function_names.size == 1
+              raise Crig::Completion::CompletionError.new("Provider only supports forcing exactly one specific tool")
+            end
+            new(Kind::Function, value.function_names.map { |name| ToolChoiceFunctionKind.new(name) })
           end
         end
 
@@ -142,7 +146,8 @@ module Crig
           case @kind
           in .none?     then JSON::Any.new("none")
           in .auto?     then JSON::Any.new("auto")
-          in .function? then JSON.parse(@functions.map(&.to_json_value).to_json)
+          in .required? then JSON::Any.new("required")
+          in .function? then @functions.first.to_json_value
           end
         end
       end
@@ -151,6 +156,7 @@ module Crig
         getter model : String
         getter messages : Array(Crig::Providers::OpenAI::Chat::Message)
         getter temperature : Float64?
+        getter max_tokens : Int64?
         getter tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition)
         getter tool_choice : ToolChoice?
         getter additional_params : JSON::Any?
@@ -162,6 +168,7 @@ module Crig
           @tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition) = [] of Crig::Providers::OpenAI::Chat::ToolDefinition,
           @tool_choice : ToolChoice? = nil,
           @additional_params : JSON::Any? = nil,
+          @max_tokens : Int64? = nil,
         )
         end
 
@@ -179,13 +186,71 @@ module Crig
 
           raise Crig::Completion::CompletionError.new("Together request has no provider-compatible messages after conversion") if full_history.empty?
 
+          tools = req.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) }
+          additional_params = req.additional_params
+          if params = additional_params.try(&.as_h?)
+            if raw_tools = params["tools"]?
+              raw_tools = raw_tools.as_a? || raise Crig::Completion::CompletionError.new(
+                "Invalid OpenAI Chat Completions `additional_params.tools` payload",
+                Crig::Completion::CompletionError::Kind::RequestError,
+              )
+              remaining_tools = [] of JSON::Any
+              raw_tools.each do |raw_tool|
+                if raw_tool.as_h?.try(&.["type"]?).try(&.as_s?) == "function"
+                  tools << raw_function_tool(raw_tool)
+                else
+                  remaining_tools << raw_tool
+                end
+              end
+
+              sanitized_params = params.dup
+              sanitized_params.delete("tools")
+              sanitized_params["tools"] = JSON::Any.new(remaining_tools) unless remaining_tools.empty?
+              additional_params = JSON::Any.new(sanitized_params)
+            end
+          end
+
           new(
             req.model || default_model,
             full_history,
             req.temperature,
-            req.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
+            tools,
             req.tool_choice.try { |choice| ToolChoice.from_core(choice) },
-            req.additional_params,
+            additional_params,
+            req.max_tokens,
+          )
+        end
+
+        private def self.raw_function_tool(raw_tool : JSON::Any) : Crig::Providers::OpenAI::Chat::ToolDefinition
+          tool = raw_tool.as_h? || raise Crig::Completion::CompletionError.new(
+            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
+            Crig::Completion::CompletionError::Kind::RequestError,
+          )
+          function = tool["function"]?.try(&.as_h?) || raise Crig::Completion::CompletionError.new(
+            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
+            Crig::Completion::CompletionError::Kind::RequestError,
+          )
+          name = function["name"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new(
+            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
+            Crig::Completion::CompletionError::Kind::RequestError,
+          )
+          description = function["description"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new(
+            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
+            Crig::Completion::CompletionError::Kind::RequestError,
+          )
+          parameters = function["parameters"]? || raise Crig::Completion::CompletionError.new(
+            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
+            Crig::Completion::CompletionError::Kind::RequestError,
+          )
+          strict = if raw_strict = function["strict"]?
+                     raw_strict.as_bool? || raise Crig::Completion::CompletionError.new(
+                       "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
+                       Crig::Completion::CompletionError::Kind::RequestError,
+                     )
+                   end
+
+          Crig::Providers::OpenAI::Chat::ToolDefinition.new(
+            Crig::Providers::OpenAI::Chat::FunctionDefinition.new(name, description, parameters, strict)
           )
         end
 
@@ -195,6 +260,7 @@ module Crig
               json.field "model", @model
               json.field "messages" { json.array { @messages.each(&.to_json_value.to_json(json)) } }
               json.field "temperature", @temperature unless @temperature.nil?
+              json.field "max_tokens", @max_tokens unless @max_tokens.nil?
               unless @tools.empty?
                 json.field "tools" { json.array { @tools.each(&.to_json_value.to_json(json)) } }
               end
@@ -258,17 +324,20 @@ module Crig
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
           payload = TogetherAICompletionRequest.from_request(@model, request)
+          additional_params = payload.additional_params
+          streaming_params = if additional_params
+                               Crig::Providers::OpenAI.merge_json_values(additional_params, JSON.parse(%({"stream":true})))
+                             else
+                               JSON.parse(%({"stream":true}))
+                             end
           request_payload = TogetherAICompletionRequest.new(
             payload.model,
             payload.messages,
             payload.temperature,
             payload.tools,
             payload.tool_choice,
-            if additional_params = payload.additional_params
-              Crig::Providers::OpenAI.merge_json_values(additional_params, JSON.parse(%({"stream":true})))
-            else
-              JSON.parse(%({"stream":true}))
-            end,
+            streaming_params,
+            payload.max_tokens,
           )
 
           Crig::Providers::Internal::GenericCompletionModel.send_streaming_request(
