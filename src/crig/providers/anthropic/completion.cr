@@ -244,14 +244,14 @@ module Crig
 
         getter kind : Kind
         getter data : String?
-        getter media_type : DocumentFormat | PlainTextMediaType | Nil
+        getter media_type : (DocumentFormat | PlainTextMediaType)?
         getter url : String?
         getter file_id : String?
 
         def initialize(
           @kind : Kind,
           @data : String? = nil,
-          @media_type : DocumentFormat | PlainTextMediaType | Nil = nil,
+          @media_type : (DocumentFormat | PlainTextMediaType)? = nil,
           @url : String? = nil,
           @file_id : String? = nil,
         )
@@ -446,7 +446,7 @@ module Crig
         getter kind : Kind
         getter text : String?
         property cache_control : CacheControl?
-        getter source : ImageSource | DocumentSource | Nil
+        getter source : (ImageSource | DocumentSource)?
         getter id : String?
         getter name : String?
         getter input : JSON::Any?
@@ -465,7 +465,7 @@ module Crig
           @kind : Kind,
           @text : String? = nil,
           @cache_control : CacheControl? = nil,
-          @source : ImageSource | DocumentSource | Nil = nil,
+          @source : (ImageSource | DocumentSource)? = nil,
           @id : String? = nil,
           @name : String? = nil,
           @input : JSON::Any? = nil,

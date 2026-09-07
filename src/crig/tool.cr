@@ -575,7 +575,7 @@ module Crig
         if args.strip == "null"
           begin
             Args.from_json("{}")
-          rescue error
+          rescue
             raise Crig::ToolError.json_error(ex)
           end
         else

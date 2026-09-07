@@ -209,7 +209,7 @@ module Crig
 
             chunk = begin
               profile.normalize_chunk(data)
-            rescue error : Exception
+            rescue Exception
               break
             end
 

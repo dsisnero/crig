@@ -489,9 +489,9 @@ module Crig
           hash = value.as_h
           case hash["type"]?.try(&.as_s?)
           when "text"
-            self.text(hash["text"].as_s)
+            text(hash["text"].as_s)
           when "document"
-            self.document(Document.from_json(hash["document"].to_json))
+            document(Document.from_json(hash["document"].to_json))
           else
             raise Crig::Completion::CompletionError.new("Unknown Cohere tool result content")
           end
@@ -888,7 +888,7 @@ module Crig
             raw_tools = req.additional_params.try do |params|
               params.as_h?.try { |hash| hash["tools"]? }.try(&.as_a?).try { |tools| !tools.empty? }
             end
-            unless !req.tools.empty? || raw_tools
+            if req.tools.empty? && !raw_tools
               raise Crig::Completion::CompletionError.new("Cohere requires at least one tool when tool_choice is REQUIRED")
             end
           end

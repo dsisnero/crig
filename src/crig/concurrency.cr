@@ -48,13 +48,11 @@ module Crig
       channel = Channel(Result(T)).new(1)
 
       spawn do
-        begin
-          channel.send(Result(T).success(block.call))
-        rescue ex : Exception
-          channel.send(Result(T).failure(ex))
-        ensure
-          channel.close
-        end
+        channel.send(Result(T).success(block.call))
+      rescue ex : Exception
+        channel.send(Result(T).failure(ex))
+      ensure
+        channel.close
       end
 
       channel

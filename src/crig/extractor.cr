@@ -59,13 +59,11 @@ module Crig
       last_error = nil.as(Exception?)
 
       (0..@retries).each do
-        begin
-          data, response_usage = extract_json_with_usage(text, chat_history)
-          usage.add!(response_usage)
-          return ExtractionResponse(T).new(data, usage)
-        rescue ex
-          last_error = ex
-        end
+        data, response_usage = extract_json_with_usage(text, chat_history)
+        usage.add!(response_usage)
+        return ExtractionResponse(T).new(data, usage)
+      rescue ex
+        last_error = ex
       end
 
       raise last_error || ExtractionError.no_data

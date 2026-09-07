@@ -570,7 +570,7 @@ module Crig
       def self.parse?(value : String) : self?
         return Low if value.downcase == "low"
         return High if value.downcase == "high"
-        return Auto if value.downcase == "auto"
+        Auto if value.downcase == "auto"
       end
     end
 

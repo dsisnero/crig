@@ -317,11 +317,9 @@ module Crig
       private def pages_for_document(document : PdfDocument) : Array(String | PdfLoaderError)
         pages = [] of String | PdfLoaderError
         document.pages.each do |page|
-          begin
-            pages << extract_page_text(page)
-          rescue ex : Exception
-            pages << PdfLoaderError.pdf_error(ex)
-          end
+          pages << extract_page_text(page)
+        rescue ex : Exception
+          pages << PdfLoaderError.pdf_error(ex)
         end
         pages
       end
@@ -489,7 +487,7 @@ module Crig
 
       private def unicode_from_codepoint(codepoint : Int32) : String
         codepoint.chr.to_s
-      rescue ex : ArgumentError
+      rescue ArgumentError
         ""
       end
     end

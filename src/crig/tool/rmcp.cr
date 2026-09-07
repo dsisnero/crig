@@ -219,11 +219,9 @@ module Crig
       raise McpClientError.tool_fetch_error("No tool list returned") unless tools
 
       tools.tools.each do |tool|
-        begin
-          @tool_server_handle.add_tool(McpTool.from_mcp_server(tool, client))
-        rescue ex
-          raise McpClientError.tool_server_error(ex.message || ex.class.name)
-        end
+        @tool_server_handle.add_tool(McpTool.from_mcp_server(tool, client))
+      rescue ex
+        raise McpClientError.tool_server_error(ex.message || ex.class.name)
       end
 
       client

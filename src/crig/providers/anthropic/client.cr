@@ -36,14 +36,14 @@ module Crig
         getter base_url : String
         getter anthropic_version : String
         getter anthropic_betas : Array(String)
-        getter http_client : HTTP::Client | Client::WrappedTransport | Nil
+        getter http_client : (HTTP::Client | Client::WrappedTransport)?
 
         def initialize(
           @api_key : String? = nil,
           @base_url : String = ANTHROPIC_API_BASE_URL,
           @anthropic_version : String = ANTHROPIC_VERSION_LATEST,
           @anthropic_betas : Array(String) = [] of String,
-          @http_client : HTTP::Client | Client::WrappedTransport | Nil = nil,
+          @http_client : (HTTP::Client | Client::WrappedTransport)? = nil,
         )
         end
 
@@ -125,14 +125,14 @@ module Crig
         getter base_url : String
         getter anthropic_version : String
         getter anthropic_betas : Array(String)
-        getter http_client : HTTP::Client | WrappedTransport | Nil
+        getter http_client : (HTTP::Client | WrappedTransport)?
 
         def initialize(
           @api_key : AnthropicKey,
           @base_url : String = ANTHROPIC_API_BASE_URL,
           @anthropic_version : String = ANTHROPIC_VERSION_LATEST,
           @anthropic_betas : Array(String) = [] of String,
-          @http_client : HTTP::Client | WrappedTransport | Nil = nil,
+          @http_client : (HTTP::Client | WrappedTransport)? = nil,
         )
         end
 
@@ -141,7 +141,7 @@ module Crig
           base_url : String = ANTHROPIC_API_BASE_URL,
           anthropic_version : String = ANTHROPIC_VERSION_LATEST,
           anthropic_betas : Array(String) = [] of String,
-          http_client : HTTP::Client | WrappedTransport | Nil = nil,
+          http_client : (HTTP::Client | WrappedTransport)? = nil,
         ) : self
           new(AnthropicKey.new(api_key), base_url, anthropic_version, anthropic_betas, http_client)
         end

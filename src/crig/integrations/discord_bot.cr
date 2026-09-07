@@ -278,7 +278,7 @@ module Crig
           chunk_message(response).each do |chunk|
             send_command(Command.send_message(channel_id, chunk))
           end
-        rescue ex : Exception
+        rescue Exception
           send_command(Command.send_message(message.channel_id, DEFAULT_ERROR_MESSAGE))
         end
 

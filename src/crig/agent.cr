@@ -299,19 +299,17 @@ module Crig
       agent = self
 
       DynamicTool.new(name, description, parameters) do |args, context|
-        begin
-          parsed = Crig::AgentToolArgs.from_json(args)
-          prompt = Crig::Completion::Message.user(parsed.prompt)
-          inherited = context.inbound_only
-          runner = agent.runner(prompt)
-          runner.tool_context(inherited)
-          output = runner.run(prompt).output
-          Tool::ToolResult.success(Tool::ToolOutput.text(output))
-        rescue ex : Crig::ToolError
-          Tool::ToolResult.failed(Tool::ToolExecutionError.provider(ex.message || "agent tool failed"))
-        rescue ex : Exception
-          Tool::ToolResult.failed(Tool::ToolExecutionError.provider(ex.message || "agent tool failed"))
-        end
+        parsed = Crig::AgentToolArgs.from_json(args)
+        prompt = Crig::Completion::Message.user(parsed.prompt)
+        inherited = context.inbound_only
+        runner = agent.runner(prompt)
+        runner.tool_context(inherited)
+        output = runner.run(prompt).output
+        Tool::ToolResult.success(Tool::ToolOutput.text(output))
+      rescue ex : Crig::ToolError
+        Tool::ToolResult.failed(Tool::ToolExecutionError.provider(ex.message || "agent tool failed"))
+      rescue ex : Exception
+        Tool::ToolResult.failed(Tool::ToolExecutionError.provider(ex.message || "agent tool failed"))
       end
     end
 

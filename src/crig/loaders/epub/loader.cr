@@ -292,7 +292,7 @@ module Crig
         def initialize(@document : Document, @finished : Bool = false)
         end
 
-        def next : String | EpubLoaderError | Nil
+        def next : (String | EpubLoaderError)?
           return if @finished
 
           while !@finished

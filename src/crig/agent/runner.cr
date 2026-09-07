@@ -166,15 +166,13 @@ module Crig
     def stream(prompt : Completion::Message) : Channel(StreamItem)
       ch = Channel(StreamItem).new(16)
       spawn do
-        begin
-          stream_loop(prompt, ch)
-        rescue ex : Completion::PromptError
-          ch.send(StreamError.new(ex))
-        rescue ex : Exception
-          ch.send(StreamError.new(ex))
-        ensure
-          ch.close
-        end
+        stream_loop(prompt, ch)
+      rescue ex : Completion::PromptError
+        ch.send(StreamError.new(ex))
+      rescue ex : Exception
+        ch.send(StreamError.new(ex))
+      ensure
+        ch.close
       end
       ch
     end
