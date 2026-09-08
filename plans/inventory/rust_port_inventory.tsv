@@ -1724,9 +1724,9 @@ src/providers/ollama.rs::struct::ToolCall	struct	ported	/Users/dominic/repos/git
 src/providers/ollama.rs::struct::ToolDefinition	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported as Crystal struct
 src/providers/ollama.rs::test::classify_ndjson_line_is_known_or_corrupt	test	missing	-	auto-generated
 src/providers/ollama.rs::test::done_reason_maps_documented_values_and_preserves_the_rest	test	missing	-	auto-generated
-src/providers/ollama.rs::test::empty_assistant_history_converts_to_empty_content_not_a_sentinel	test	missing	-	auto-generated
+src/providers/ollama.rs::test::empty_assistant_history_converts_to_empty_content_not_a_sentinel	test	intentional_divergence	-	Crig::OneOrMany intentionally rejects empty content, so provider history retains a text-empty sentinel rather than representing upstream's empty assistant vector.
 src/providers/ollama.rs::test::leaves_unterminated_or_inline_reasoning_markers_visible	test	missing	-	auto-generated
-src/providers/ollama.rs::test::mixed_user_content_preserves_message_order	test	missing	-	auto-generated
+src/providers/ollama.rs::test::mixed_user_content_preserves_message_order	test	ported	spec/crig/providers/ollama/client_spec.cr	User text and tool-result messages retain their original order, JSON tool-result payloads retain JSON encoding, and unsupported image tool results are rejected.
 src/providers/ollama.rs::test::ndjson_buffer_handles_empty_chunk	test	missing	-	auto-generated
 src/providers/ollama.rs::test::ndjson_buffer_handles_multi_byte_utf8_split_across_chunks	test	missing	-	auto-generated
 src/providers/ollama.rs::test::ndjson_buffer_reassembles_line_split_across_chunks	test	missing	-	auto-generated
@@ -1738,15 +1738,15 @@ src/providers/ollama.rs::test::response_metadata_is_normalized	test	missing	-	au
 src/providers/ollama.rs::test::splits_legacy_reasoning_with_or_without_opening_marker	test	missing	-	auto-generated
 src/providers/ollama.rs::test::streaming_terminal_record_is_normalized	test	missing	-	auto-generated
 src/providers/ollama.rs::test::test_client_initialization	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
-src/providers/ollama.rs::test::test_completion_request_num_predict_from_additional_params_wins	test	missing	-	auto-generated
-src/providers/ollama.rs::test::test_completion_request_num_predict_without_additional_params	test	missing	-	auto-generated
-src/providers/ollama.rs::test::test_completion_request_options_omit_unset_parameters	test	missing	-	auto-generated
+src/providers/ollama.rs::test::test_completion_request_num_predict_from_additional_params_wins	test	ported	spec/crig/providers/ollama/num_predict_spec.cr	Explicit `num_predict` in additional parameters overrides the max-token fallback.
+src/providers/ollama.rs::test::test_completion_request_num_predict_without_additional_params	test	ported	spec/crig/providers/ollama/num_predict_spec.cr	max_tokens serializes to options.num_predict when no additional parameters are supplied.
+src/providers/ollama.rs::test::test_completion_request_options_omit_unset_parameters	test	ported	spec/crig/providers/ollama/num_predict_spec.cr	Unset Ollama options serialize as an empty object, without a null temperature.
 src/providers/ollama.rs::test::test_completion_request_with_level_high_think_param	test	ported	spec/crig_spec.cr:7881-7893	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/ollama.rs::test::test_completion_request_with_level_invalid_think_param	test	ported	spec/crig_spec.cr:7895-7906	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/ollama.rs::test::test_completion_request_with_level_low_think_param	test	ported	spec/crig_spec.cr:7852-7865	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/ollama.rs::test::test_completion_request_with_level_medium_think_param	test	ported	spec/crig_spec.cr:7867-7879	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/ollama.rs::test::test_completion_request_with_output_schema	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
-src/providers/ollama.rs::test::test_completion_request_with_think_omitted_by_default	test	missing	-	auto-generated
+src/providers/ollama.rs::test::test_completion_request_with_think_omitted_by_default	test	ported	spec/crig/providers/ollama/client_spec.cr	Ollama omits think and keep_alive unless supplied in additional parameters.
 src/providers/ollama.rs::test::test_completion_request_with_think_param	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
 src/providers/ollama.rs::test::test_completion_request_without_output_schema	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
 src/providers/ollama.rs::test::test_empty_thinking_content	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
@@ -1756,7 +1756,7 @@ src/providers/ollama.rs::test::test_streaming_response_with_thinking	test	ported
 src/providers/ollama.rs::test::test_thinking_with_tool_calls	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
 src/providers/ollama.rs::test::test_tool_definition_conversion	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
 src/providers/ollama.rs::test::tool_call_turn_upgrades_a_plain_stop_to_tool_calls	test	missing	-	auto-generated
-src/providers/ollama.rs::test::unsupported_user_content_returns_a_conversion_error	test	missing	-	auto-generated
+src/providers/ollama.rs::test::unsupported_user_content_returns_a_conversion_error	test	ported	spec/crig/providers/ollama/client_spec.cr	Unsupported Ollama audio/video and non-base64 image content fail before request construction.
 src/providers/ollama.rs::test::wire_message_conversion_preserves_the_daemon_tool_call_id	test	missing	-	auto-generated
 src/providers/ollama.rs::type::Client	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported as concrete Crystal client instead of Rust type alias
 src/providers/ollama.rs::type::ClientBuilder	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported as concrete Crystal builder instead of Rust type alias

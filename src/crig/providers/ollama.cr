@@ -411,9 +411,11 @@ module Crig
 
         private def self.from_core_user_message(message : Crig::Completion::Message) : Array(self)
           user_contents = message.content.to_a.map(&.as(Crig::Completion::UserContent))
-          tool_results, other_content = user_contents.partition(&.kind.tool_result?)
-          return tool_results.map { |content| tool_result_from_user_content(content) } unless tool_results.empty?
-          [build_user_message(other_content)]
+          return [build_user_message(user_contents)] unless user_contents.any?(&.kind.tool_result?)
+
+          user_contents.map do |content|
+            content.kind.tool_result? ? tool_result_from_user_content(content) : build_user_message([content])
+          end
         end
 
         private def self.tool_result_from_user_content(content : Crig::Completion::UserContent) : self
@@ -421,12 +423,17 @@ module Crig
           raise Crig::Completion::CompletionError.new("Ollama tool result content missing tool_result") unless tool_result
 
           content_string = tool_result.content.to_a.map do |tool_result_content|
-            if tool_result_content.kind.text?
+            case tool_result_content.kind
+            in .text?
               text = tool_result_content.text
               raise Crig::Completion::CompletionError.new("Ollama tool result text content missing text payload") unless text
               text.text
-            else
-              "[Non-text content]"
+            in .json?
+              value = tool_result_content.json_value
+              raise Crig::Completion::CompletionError.new("Ollama tool result JSON content missing JSON payload") unless value
+              value.to_json
+            in .image?
+              raise Crig::Completion::CompletionError.new("Ollama does not support images in tool results")
             end
           end.join('\n')
 
@@ -445,7 +452,9 @@ module Crig
               append_user_image!(images, content)
             in .document?
               append_user_document!(texts, content)
-            in .audio?, .video?, .tool_result?
+            in .audio?, .video?
+              raise Crig::Completion::CompletionError.new("Unsupported Ollama user content: #{content.kind}")
+            in .tool_result?
             end
           end
 
@@ -461,7 +470,9 @@ module Crig
         private def self.append_user_image!(images : Array(String), content : Crig::Completion::UserContent) : Nil
           image = content.image
           raise Crig::Completion::CompletionError.new("Ollama image content missing image payload") unless image
-          return unless image.data.kind.base64?
+          unless image.data.kind.base64?
+            raise Crig::Completion::CompletionError.new("Ollama supports only base64 image data")
+          end
 
           string_value = image.data.string_value
           raise Crig::Completion::CompletionError.new("Ollama base64 image is missing string data") unless string_value
@@ -647,7 +658,20 @@ module Crig
               @eval_count,
               @eval_duration,
             ),
+            model: @model,
+            finish_reason: @done_reason.try { |reason| finish_reason_from_done_reason(reason) },
           )
+        end
+
+        private def finish_reason_from_done_reason(reason : String) : Crig::Completion::FinishReason
+          case reason
+          when "stop"
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
+          when "length"
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+          else
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Other, reason)
+          end
         end
       end
 
@@ -706,8 +730,10 @@ module Crig
 
           think = nil
           keep_alive = nil
-          temperature_value = req.temperature
-          options_hash = {"temperature" => temperature_value.nil? ? JSON.parse("null") : JSON::Any.new(temperature_value)}
+          options_hash = {} of String => JSON::Any
+          if temperature_value = req.temperature
+            options_hash["temperature"] = JSON::Any.new(temperature_value)
+          end
 
           if max_tokens = req.max_tokens
             options_hash["num_predict"] = JSON::Any.new(max_tokens.to_i64)
@@ -716,9 +742,11 @@ module Crig
           if extra = req.additional_params
             object = extra.as_h?.try(&.dup) || raise Crig::Completion::CompletionError.new("Ollama additional_params must be an object")
             if think_value = object.delete("think")
-              if think_value.as_bool?
-                think = think_value.as_bool
-              elsif think_s = think_value.as_s?
+              case raw_think = think_value.raw
+              when Bool
+                think = raw_think
+              when String
+                think_s = raw_think
                 level = think_s.downcase
                 case level
                 when "low", "medium", "high", "max"
@@ -778,6 +806,7 @@ module Crig
                   json.field k, v
                 end
                 if mt = @max_tokens
+                  next if base.as_h.has_key?("num_predict")
                   json.field "num_predict", mt
                 end
               end

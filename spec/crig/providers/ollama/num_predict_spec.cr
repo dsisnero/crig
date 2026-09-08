@@ -56,5 +56,27 @@ module Crig::Providers::Ollama
       options = parsed["options"].as_h
       options["num_predict"].should eq(512)
     end
+
+    it "omits unset options instead of serializing a null temperature" do
+      core_req = Crig::Completion::Request::CompletionRequest.new(
+        chat_history: Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("hello")),
+        model: "test-model",
+      )
+
+      parsed = JSON.parse(OllamaCompletionRequest.from_request("default", core_req).to_json)
+      parsed["options"].as_h.should eq({} of String => JSON::Any)
+    end
+
+    it "lets explicit num_predict override max_tokens" do
+      core_req = Crig::Completion::Request::CompletionRequest.new(
+        chat_history: Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("hello")),
+        model: "test-model",
+        max_tokens: 1024_i64,
+        additional_params: JSON.parse(%({"num_predict":42})),
+      )
+
+      parsed = JSON.parse(OllamaCompletionRequest.from_request("default", core_req).to_json)
+      parsed["options"]["num_predict"].as_i.should eq(42)
+    end
   end
 end

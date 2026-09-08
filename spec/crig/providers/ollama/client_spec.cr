@@ -1,5 +1,22 @@
 require "../../../spec_helper"
 describe Crig::Providers::Ollama do
+  it "normalizes documented done reasons and preserves operational reasons" do
+    {
+      "stop"   => {Crig::Completion::FinishReason::Kind::Stop, nil},
+      "length" => {Crig::Completion::FinishReason::Kind::Length, nil},
+      "load"   => {Crig::Completion::FinishReason::Kind::Other, "load"},
+      "unload" => {Crig::Completion::FinishReason::Kind::Other, "unload"},
+    }.each do |wire, expected|
+      response = Crig::Providers::Ollama::CompletionResponse.from_json(%({
+        "model":"llama3.2","created_at":"now","message":{"role":"assistant","content":"Hi!"},
+        "done":true,"done_reason":"#{wire}"
+      })).to_completion_response
+
+      response.finish_reason.not_nil!.kind.should eq(expected[0])
+      response.finish_reason.not_nil!.other.should eq(expected[1])
+    end
+  end
+
   it "supports client initialization" do
     client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new)
     from_builder = Crig::Providers::Ollama::Client.builder.api_key(Crig::Nothing.new).build
@@ -150,6 +167,22 @@ describe Crig::Providers::Ollama do
     })))
   end
 
+  it "preserves a false think flag as an explicit top-level parameter" do
+    completion_request = Crig::Completion::Request::CompletionRequest.new(
+      Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("Hello!")),
+      additional_params: JSON.parse(%({"think":false})),
+    )
+
+    serialized = JSON.parse(
+      Crig::Providers::Ollama::OllamaCompletionRequest
+        .from_request("qwen3:8b", completion_request)
+        .to_json,
+    )
+
+    serialized["think"].as_bool.should be_false
+    serialized["options"].as_h.has_key?("think").should be_false
+  end
+
   it "omits think when omitted so Ollama can use the model default" do
     completion_request = Crig::Completion::Request::CompletionRequest.new(
       Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("Hello!")),
@@ -255,6 +288,95 @@ describe Crig::Providers::Ollama do
     )
     expect_raises(Crig::Completion::CompletionError, /think/) do
       Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", req)
+    end
+  end
+
+  it "omits think when no think additional parameter is supplied" do
+    req = Crig::Completion::Request::CompletionRequest.new(
+      Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("Hello!")),
+      model: "llama3.2",
+      preamble: "You are a helpful assistant.",
+      temperature: 0.5,
+    )
+
+    payload = JSON.parse(Crig::Providers::Ollama::OllamaCompletionRequest.from_request("default", req).to_json)
+    payload.as_h.has_key?("think").should be_false
+    payload.as_h.has_key?("keep_alive").should be_false
+  end
+
+  it "rejects unsupported video content instead of dropping it" do
+    video = Crig::Completion::UserContent.video_url("https://example.com/clip.mp4", Crig::Completion::VideoMediaType::MP4)
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(video.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    expect_raises(Crig::Completion::CompletionError) do
+      Crig::Providers::Ollama::Message.from_core_message(message)
+    end
+  end
+
+  it "rejects URL images instead of silently dropping them" do
+    image = Crig::Completion::UserContent.image_url(
+      "https://example.com/image.png",
+      Crig::Completion::ImageMediaType::PNG,
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(image.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    expect_raises(Crig::Completion::CompletionError, /base64/) do
+      Crig::Providers::Ollama::Message.from_core_message(message)
+    end
+  end
+
+  it "preserves mixed user-content order around tool results" do
+    before = Crig::Completion::UserContent.text("before")
+    result = Crig::Completion::UserContent.tool_result("lookup", "ok")
+    after = Crig::Completion::UserContent.text("after")
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
+        before.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        after.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ])
+    )
+
+    converted = Crig::Providers::Ollama::Message.from_core_message(message)
+    converted.map(&.content).should eq(["before", "ok", "after"])
+  end
+
+  it "preserves JSON tool-result payloads" do
+    result = Crig::Completion::UserContent.tool_result(
+      "lookup",
+      Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
+        Crig::Completion::ToolResultContent.json(JSON.parse(%({"ok":true})))
+      )
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    Crig::Providers::Ollama::Message.from_core_message(message).first.content.should eq(%({"ok":true}))
+  end
+
+  it "rejects image tool-result content" do
+    result = Crig::Completion::UserContent.tool_result(
+      "lookup",
+      Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
+        Crig::Completion::ToolResultContent.image_base64("aGVsbG8=", Crig::Completion::ImageMediaType::PNG)
+      )
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    )
+
+    expect_raises(Crig::Completion::CompletionError, /images in tool results/) do
+      Crig::Providers::Ollama::Message.from_core_message(message)
     end
   end
 end
