@@ -20,9 +20,9 @@ module Crig
 
       struct Message
         getter role : Role
-        getter content : String
+        getter content : String | JSON::Any
 
-        def initialize(@role : Role, @content : String)
+        def initialize(@role : Role, @content : String | JSON::Any)
         end
 
         def self.from_json_value(value : JSON::Any) : self
@@ -33,24 +33,18 @@ module Crig
         def self.from_core_message(message : Crig::Completion::Message) : self
           case message.role
           in .user?
-            collapsed = message.content.map do |content|
-              user_content = content.as?(Crig::Completion::UserContent) || raise Crig::Completion::MessageError.new("Only text content is supported by Perplexity")
-              if user_content.kind.text?
-                user_content.text.try(&.text) || ""
-              else
-                raise Crig::Completion::MessageError.new("Only text content is supported by Perplexity")
-              end
-            end.join('\n')
-            new(Role::User, collapsed)
+            from_openai_user_message(message)
           in .assistant?
-            collapsed = message.content.map do |content|
+            collapsed = message.content.compact_map do |content|
               assistant_content = content.as?(Crig::Completion::AssistantContent) || raise Crig::Completion::MessageError.new("Only text assistant message content is supported by Perplexity")
               if assistant_content.kind.text?
                 assistant_content.text.try(&.text) || ""
+              elsif assistant_content.kind.tool_call? || assistant_content.kind.reasoning?
+                nil
               else
                 raise Crig::Completion::MessageError.new("Only text assistant message content is supported by Perplexity")
               end
-            end.join('\n')
+            end.compact.join('\n')
             new(Role::Assistant, collapsed)
           in .system?
             new(Role::User, message.rag_text || "")
@@ -58,13 +52,14 @@ module Crig
         end
 
         def to_core_message : Crig::Completion::Message
+          content = @content.as?(String) || raise Crig::Completion::CompletionError.new("Perplexity response content must be text")
           case @role
           in .user?
-            Crig::Completion::Message.user(@content)
+            Crig::Completion::Message.user(content)
           in .assistant?
-            Crig::Completion::Message.assistant(@content)
+            Crig::Completion::Message.assistant(content)
           in .system?
-            Crig::Completion::Message.user(@content)
+            Crig::Completion::Message.user(content)
           end
         end
 
@@ -72,9 +67,43 @@ module Crig
           Crig::Providers::OpenAI.build_json_any do |json|
             json.object do
               json.field "role", @role.to_wire
-              json.field "content", @content
+              json.field "content" do
+                case content = @content
+                when String
+                  json.string(content)
+                when JSON::Any
+                  content.to_json(json)
+                end
+              end
             end
           end
+        end
+
+        private def self.from_openai_user_message(message : Crig::Completion::Message) : self
+          converted = Crig::Providers::OpenAI::Chat::Message.from_core_message(message)
+          openai_message = converted.first? || raise Crig::Completion::MessageError.new("Perplexity user message has no provider-compatible content")
+          unless converted.size == 1 && openai_message.kind.user?
+            raise Crig::Completion::MessageError.new("Perplexity only supports one user message per core turn")
+          end
+
+          content = openai_message.to_json_value["content"]
+          if text = content.as_s?
+            return new(Role::User, text)
+          end
+
+          if parts = content.as_a?
+            text_parts = [] of String
+            parts.each do |part|
+              hash = part.as_h?
+              return new(Role::User, content) unless hash.try(&.["type"]?).try(&.as_s?) == "text"
+              text = hash.try(&.["text"]?).try(&.as_s?)
+              return new(Role::User, content) unless text
+              text_parts << text
+            end
+            return new(Role::User, text_parts.join('\n'))
+          end
+
+          new(Role::User, content)
         end
       end
 
@@ -106,7 +135,7 @@ module Crig
           delta = if raw = hash["delta"]?
                     Delta.from_json_value(raw)
                   else
-                    Delta.new(message.role, message.content)
+                    Delta.new(message.role, message.content.as(String))
                   end
           new(hash["index"].as_i, hash["finish_reason"].as_s, message, delta)
         end
@@ -168,7 +197,7 @@ module Crig
           end
 
           Crig::Completion::CompletionResponse(self).new(
-            Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text(choice.message.content)),
+            Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text(choice.message.content.as(String))),
             @usage.token_usage || Crig::Completion::Usage.new,
             self,
           )
@@ -193,7 +222,7 @@ module Crig
         )
         end
 
-        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest, stream : Bool = false) : self
+        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest, stream : Bool = false) : self # ameba:disable Metrics/CyclomaticComplexity
           model = req.model || default_model
           full_history = [] of Message
           if preamble = req.preamble
@@ -203,10 +232,37 @@ module Crig
             full_history << Message.from_core_message(docs)
           end
           req.chat_history.each do |entry|
-            full_history << Message.from_core_message(entry)
+            if entry.role.user?
+              user_parts = entry.content.to_a.map(&.as(Crig::Completion::UserContent))
+              next if user_parts.all?(&.kind.tool_result?)
+              if user_parts.any?(&.kind.tool_result?)
+                retained_user_parts = user_parts.reject(&.kind.tool_result?).map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+                entry = Crig::Completion::Message.new(
+                  Crig::Completion::Message::Role::User,
+                  Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(retained_user_parts),
+                )
+              end
+            elsif entry.role.assistant?
+              assistant_parts = entry.content.to_a.map(&.as(Crig::Completion::AssistantContent))
+              next if assistant_parts.all?(&.kind.tool_call?)
+            end
+            converted = Message.from_core_message(entry)
+            next if converted.role.assistant? && converted.content.as?(String).try(&.empty?)
+            full_history << converted
           end
 
-          new(model, full_history, req.temperature, req.max_tokens, req.additional_params, stream)
+          sanitized_history = [] of Message
+          full_history.each do |message|
+            if previous = sanitized_history.last?
+              if previous.role == message.role && previous.content.is_a?(String) && message.content.is_a?(String)
+                sanitized_history[-1] = Message.new(previous.role, "#{previous.content}\n#{message.content}")
+                next
+              end
+            end
+            sanitized_history << message
+          end
+
+          new(model, sanitized_history, req.temperature, req.max_tokens, req.additional_params, stream)
         end
 
         def to_json_value : JSON::Any

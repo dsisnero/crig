@@ -2521,15 +2521,15 @@ src/providers/perplexity.rs::const::SONAR	const	ported	-	ported in `src/crig/pro
 src/providers/perplexity.rs::const::SONAR_PRO	const	ported	-	ported in `src/crig/providers/perplexity/completion.cr`
 src/providers/perplexity.rs::struct::PerplexityBuilder	struct	ported	-	ported in `src/crig/providers/perplexity/client.cr`
 src/providers/perplexity.rs::struct::PerplexityExt	struct	ported	-	ported in `src/crig/providers/perplexity/client.cr`
-src/providers/perplexity.rs::test::perplexity_drops_tool_choice_instead_of_erroring	test	missing	-	auto-generated
-src/providers/perplexity.rs::test::perplexity_finalize_flattens_text_only_content_arrays	test	missing	-	auto-generated
-src/providers/perplexity.rs::test::perplexity_finalize_strips_tool_history_and_preserves_alternation	test	missing	-	auto-generated
-src/providers/perplexity.rs::test::perplexity_prepare_request_drops_tools	test	missing	-	auto-generated
-src/providers/perplexity.rs::test::test_client_initialization	test	ported	-	covered in `spec/crig_spec.cr`
+src/providers/perplexity.rs::test::perplexity_drops_tool_choice_instead_of_erroring	test	ported	spec/crig/providers/perplexity_main_spec.cr	Unsupported tools and tool choice are omitted from Perplexity requests.
+src/providers/perplexity.rs::test::perplexity_finalize_flattens_text_only_content_arrays	test	ported	spec/crig/providers/perplexity_main_spec.cr	Text-only multipart core content is flattened into Perplexity's plain string body.
+src/providers/perplexity.rs::test::perplexity_finalize_strips_tool_history_and_preserves_alternation	test	ported	spec/crig/providers/perplexity_main_spec.cr	Pure tool-call and tool-result history turns are omitted; adjacent same-role turns merge to preserve alternation.
+src/providers/perplexity.rs::test::perplexity_prepare_request_drops_tools	test	ported	spec/crig/providers/perplexity_main_spec.cr	Perplexity request payload omits unsupported tool definitions and tool choice.
+src/providers/perplexity.rs::test::test_client_initialization	test	ported	spec/crig/providers/perplexity_main_spec.cr	Direct and builder client initialization are covered in the focused provider spec.
 src/providers/perplexity.rs::type::Client	type	ported	src/crig/providers/perplexity/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Perplexity::Client` struct with direct initialization, sync completion, and streaming coverage; the remaining difference is generic alias shape only.
 src/providers/perplexity.rs::type::ClientBuilder	type	ported	src/crig/providers/perplexity/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Perplexity::ClientBuilder` struct with direct builder coverage; the remaining difference is generic alias shape only.
-src/providers/perplexity.rs::type::CompletionModel	type	missing	-	auto-generated
-src/providers/perplexity.rs::type::CompletionResponse	type	missing	-	auto-generated
+src/providers/perplexity.rs::type::CompletionModel	type	ported	src/crig/providers/perplexity/completion.cr	Ported as a concrete Crystal completion model over Perplexity's chat-completions endpoint.
+src/providers/perplexity.rs::type::CompletionResponse	type	ported	src/crig/providers/perplexity/completion.cr	Ported as the typed Perplexity completion response wrapper.
 src/providers/together/client.rs::struct::TogetherExt	struct	ported	src/crig/providers/together/client.cr	Ported as `Crig::Providers::Together::TogetherExt`.
 src/providers/together/client.rs::struct::TogetherExtBuilder	struct	ported	src/crig/providers/together/client.cr	Ported as `Crig::Providers::Together::TogetherExtBuilder`.
 src/providers/together/client.rs::test::test_client_initialization	test	ported	src/crig/providers/together/client.cr,spec/crig_spec.cr	Client direct and builder initialization are covered in Crystal provider specs.
