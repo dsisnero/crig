@@ -96,7 +96,7 @@ module Crig
           in .auto?, .required?
             Auto
           in .specific?
-            raise Crig::Completion::CompletionError.new("Unsupported tool choice type: #{value.kind}")
+            raise Crig::Completion::CompletionError.new("Moonshot does not support forcing a specific tool")
           end
         end
       end
@@ -151,11 +151,10 @@ module Crig
             end
           end
 
-          if tool_choice_required && !req.tools.empty?
-            steering = Crig::Providers::OpenAI::Chat::Message.system(
-              "Moonshot does not support tool_choice=required; coercing to auto with an additional steering message"
-            )
-            full_history.unshift(steering)
+          if tool_choice_required
+            full_history << Crig::Providers::OpenAI::Chat::Message.from_core_message(
+              Crig::Completion::Message.user("Please select a tool to handle the current issue.")
+            ).first
           end
 
           new(

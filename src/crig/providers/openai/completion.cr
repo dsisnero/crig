@@ -467,6 +467,7 @@ module Crig
           getter audio : AudioAssistant?
           getter name : String?
           getter tool_calls : Array(ToolCall)
+          getter reasoning_content : String?
           getter tool_call_id : String?
           getter tool_result_content : ToolResultContentValue?
 
@@ -479,6 +480,7 @@ module Crig
             @audio : AudioAssistant? = nil,
             @name : String? = nil,
             @tool_calls : Array(ToolCall) = [] of ToolCall,
+            @reasoning_content : String? = nil,
             @tool_call_id : String? = nil,
             @tool_result_content : ToolResultContentValue? = nil,
           )
@@ -492,8 +494,8 @@ module Crig
             new(Kind::User, user_content: content, name: name)
           end
 
-          def self.assistant(content : Array(AssistantContent), tool_calls : Array(ToolCall) = [] of ToolCall, refusal : String? = nil, audio : AudioAssistant? = nil, name : String? = nil) : self
-            new(Kind::Assistant, assistant_content: content, tool_calls: tool_calls, refusal: refusal, audio: audio, name: name)
+          def self.assistant(content : Array(AssistantContent), tool_calls : Array(ToolCall) = [] of ToolCall, refusal : String? = nil, audio : AudioAssistant? = nil, name : String? = nil, reasoning_content : String? = nil) : self
+            new(Kind::Assistant, assistant_content: content, tool_calls: tool_calls, refusal: refusal, audio: audio, name: name, reasoning_content: reasoning_content)
           end
 
           def self.tool_result(tool_call_id : String, content : ToolResultContentValue) : self
@@ -519,6 +521,7 @@ module Crig
                 audio: hash["audio"]?.try { |audio| AudioAssistant.from_json(audio.to_json) },
                 name: hash["name"]?.try(&.as_s?),
                 tool_calls: tool_calls,
+                reasoning_content: hash["reasoning_content"]?.try(&.as_s?),
               )
             when "tool"
               content = parse_tool_result_content(hash["content"])
@@ -599,6 +602,7 @@ module Crig
             in .assistant?
               text_content = [] of AssistantContent
               tool_calls = [] of ToolCall
+              reasoning_parts = [] of String
 
               message.content.each do |entry|
                 next unless assistant_content = entry.as?(Crig::Completion::AssistantContent)
@@ -613,20 +617,23 @@ module Crig
                     Function.new(tool_call.function.name, tool_call.function.arguments),
                   )
                 in .reasoning?
-                  # Chat Completions drops assistant reasoning history, matching upstream.
+                  reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
+                  display_text = reasoning.display_text
+                  reasoning_parts << display_text unless display_text.empty?
                 in .image?
                   raise Crig::Completion::CompletionError.new("The OpenAI Completions API doesn't support image content in assistant messages!")
                 end
               end
 
               return [] of self if text_content.empty? && tool_calls.empty?
-              [assistant(text_content, tool_calls)]
+              reasoning_content = reasoning_parts.empty? ? nil : reasoning_parts.join('\n')
+              [assistant(text_content, tool_calls, reasoning_content: reasoning_content)]
             end
           end
 
           # ameba:enable Metrics/CyclomaticComplexity
 
-          def to_core_message : Crig::Completion::Message
+          def to_core_message : Crig::Completion::Message # ameba:disable Metrics/CyclomaticComplexity
             case @kind
             in .user?
               user_content = (@user_content || raise Crig::Completion::CompletionError.new("Response did not contain a valid user message")).map do |content|
@@ -657,6 +664,9 @@ module Crig
                   tool_call.function.name,
                   tool_call.function.arguments,
                 )
+              end
+              if reasoning = @reasoning_content
+                content << Crig::Completion::AssistantContent.reasoning(reasoning)
               end
               content_one_or_many = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(content)
               Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, content_one_or_many)
@@ -721,6 +731,7 @@ module Crig
                       json.array { @tool_calls.each(&.to_json_value.to_json(json)) }
                     end
                   end
+                  json.field "reasoning_content", @reasoning_content unless @reasoning_content.nil?
                 end
               end
             in .tool_result?

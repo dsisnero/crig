@@ -1689,10 +1689,10 @@ src/providers/moonshot.rs::func::global	func	intentional_divergence	-	Provider f
 src/providers/moonshot.rs::method::AnthropicClientBuilder.global	method	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::method::ClientBuilder.global	method	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::test::anthropic_primary_override_wins	test	ported	src/crig/providers/moonshot.cr::test::anthropic_primary_override_wins	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/moonshot.rs::test::moonshot_joins_multiple_reasoning_blocks_with_newline	test	missing	-	auto-generated
-src/providers/moonshot.rs::test::moonshot_preserves_reasoning_content_in_assistant_history	test	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/moonshot.rs::test::moonshot_required_tool_choice_is_coerced	test	ported	src/crig/providers/moonshot.cr::test::moonshot_required_tool_choice_is_coerced	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/moonshot.rs::test::moonshot_specific_tool_choice_is_rejected	test	missing	-	auto-generated
+src/providers/moonshot.rs::test::moonshot_joins_multiple_reasoning_blocks_with_newline	test	ported	spec/crig/providers/moonshot_spec.cr	Replay joins distinct reasoning blocks with a newline in `reasoning_content`.
+src/providers/moonshot.rs::test::moonshot_preserves_reasoning_content_in_assistant_history	test	ported	spec/crig/providers/moonshot_spec.cr	Replay preserves assistant reasoning alongside tool calls on the wire.
+src/providers/moonshot.rs::test::moonshot_required_tool_choice_is_coerced	test	ported	spec/crig/providers/moonshot_spec.cr	Required is coerced to auto and appends Moonshot's vendor steering user turn.
+src/providers/moonshot.rs::test::moonshot_specific_tool_choice_is_rejected	test	ported	spec/crig/providers/moonshot_spec.cr	Specific tool choice fails with Moonshot's provider-specific error.
 src/providers/moonshot.rs::test::normalize_openai_style_base_to_anthropic_base	test	ported	src/crig/providers/moonshot.cr::test::normalize_openai_style_base_to_anthropic_base	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::test::normalize_preserves_existing_anthropic_base	test	ported	src/crig/providers/moonshot.cr::test::normalize_preserves_existing_anthropic_base	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::test::test_client_initialization	test	ported	src/crig/providers/moonshot.cr::test::test_client_initialization	ported in `spec/crig_spec.cr`
@@ -1844,7 +1844,7 @@ src/providers/openai/completion/mod.rs::enum::ToolResultContentValue	enum	ported
 src/providers/openai/completion/mod.rs::enum::ToolType	enum	ported	src/crig/providers/openai/completion.cr	Ported as `Crig::Providers::OpenAI::Chat::ToolType`.
 src/providers/openai/completion/mod.rs::enum::UserContent	enum	ported	src/crig/providers/openai/completion.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::Chat::UserContent`.
 src/providers/openai/completion/mod.rs::func::as_text	func	ported	src/crig/providers/openai/completion.cr	Ported as `Crig::Providers::OpenAI::Chat::ToolResultContentValue#as_text`.
-src/providers/openai/completion/mod.rs::func::assistant_content_to_messages	func	missing	-	auto-generated
+src/providers/openai/completion/mod.rs::func::assistant_content_to_messages	func	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/reasoning_history_spec.cr	Ported as `Chat::Message.from_core_message`, including reasoning replay semantics.
 src/providers/openai/completion/mod.rs::func::from_string	func	ported	src/crig/providers/openai/completion.cr	Ported across the chat helper types, including `Chat::SystemContent.from_string`, `Chat::UserContent.from_string`, `Chat::AssistantContent.from_string`, `Chat::ToolResultContent.from_string`, and `Chat::ToolResultContentValue.from_string`.
 src/providers/openai/completion/mod.rs::func::function	func	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::func::new	func	ported	src/crig/providers/openai/completion.cr,spec/crig_spec.cr	Representative Chat Completions helper and model constructors are ported and covered; the remaining Rust row ambiguity is inventory-only.
@@ -1883,10 +1883,10 @@ src/providers/openai/completion/mod.rs::struct::ToolDefinition	struct	ported	src
 src/providers/openai/completion/mod.rs::struct::ToolResultContent	struct	ported	src/crig/providers/openai/completion.cr	Ported as `Crig::Providers::OpenAI::Chat::ToolResultContent`.
 src/providers/openai/completion/mod.rs::struct::Usage	struct	ported	src/crig/providers/openai/completion.cr	Ported as `Crig::Providers::OpenAI::OpenAIUsage`.
 src/providers/openai/completion/mod.rs::struct::VideoUrl	struct	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::additional_params_function_tools_merge_and_native_tools_stay	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::assistant_reasoning_alone_is_dropped	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/openai/completion/mod.rs::test::assistant_reasoning_is_attached_to_tool_call_message	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/openai/completion/mod.rs::test::assistant_reasoning_roundtrips_back_to_rig_message	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
+src/providers/openai/completion/mod.rs::test::additional_params_function_tools_merge_and_native_tools_stay	test	ported	spec/crig/providers/together_main_spec.cr	Together regression covers function-tool merging while preserving native raw tools for the shared OpenAI-compatible request path.
+src/providers/openai/completion/mod.rs::test::assistant_reasoning_alone_is_dropped	test	ported	spec/crig/providers/openai/reasoning_history_spec.cr	Drops reasoning-only assistant history, matching the OpenAI chat conversion contract.
+src/providers/openai/completion/mod.rs::test::assistant_reasoning_is_attached_to_tool_call_message	test	ported	spec/crig/providers/openai/reasoning_history_spec.cr	Preserves reasoning alongside replayed text and tool calls.
+src/providers/openai/completion/mod.rs::test::assistant_reasoning_roundtrips_back_to_rig_message	test	ported	spec/crig/providers/openai/reasoning_history_spec.cr	Parses and returns assistant reasoning from the OpenAI wire message.
 src/providers/openai/completion/mod.rs::test::base64_image_without_detail_defaults_to_auto	test	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::test::completion_response_tolerates_null_or_missing_envelope_metadata	test	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::test::deserialize_llama_cpp_response_with_reasoning_content	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
@@ -2532,7 +2532,7 @@ src/providers/perplexity.rs::type::CompletionModel	type	ported	src/crig/provider
 src/providers/perplexity.rs::type::CompletionResponse	type	ported	src/crig/providers/perplexity/completion.cr	Ported as the typed Perplexity completion response wrapper.
 src/providers/together/client.rs::struct::TogetherExt	struct	ported	src/crig/providers/together/client.cr	Ported as `Crig::Providers::Together::TogetherExt`.
 src/providers/together/client.rs::struct::TogetherExtBuilder	struct	ported	src/crig/providers/together/client.cr	Ported as `Crig::Providers::Together::TogetherExtBuilder`.
-src/providers/together/client.rs::test::test_client_initialization	test	ported	src/crig/providers/together/client.cr,spec/crig_spec.cr	Client direct and builder initialization are covered in Crystal provider specs.
+src/providers/together/client.rs::test::test_client_initialization	test	ported	src/crig/providers/together/client.cr,spec/crig/providers/together_main_spec.cr	Client direct and builder initialization are covered in Crystal provider specs.
 src/providers/together/client.rs::type::Client	type	ported	src/crig/providers/together/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Together::Client` wrapper with env/value constructors and model helpers.
 src/providers/together/client.rs::type::ClientBuilder	type	ported	src/crig/providers/together/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Together::ClientBuilder`.
 src/providers/together/completion.rs::const::ALPACA_7B	const	ported	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
@@ -2634,8 +2634,8 @@ src/providers/together/completion.rs::const::WIZARDLM_13B_V1_2	const	ported	src/
 src/providers/together/completion.rs::const::WIZARDLM_2_8X22B	const	ported	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
 src/providers/together/completion.rs::const::YI_34B_CHAT	const	ported	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
 src/providers/together/completion.rs::const::ZEPHYR_7B_BETA	const	ported	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
-src/providers/together/completion.rs::test::together_request_conversion_errors_when_all_messages_are_filtered	test	ported	src/crig/providers/together/completion.cr,spec/crig_spec.cr	Request conversion failure when reasoning-only history is filtered is covered in Crystal specs.
-src/providers/together/completion.rs::type::CompletionModel	type	missing	-	auto-generated
+src/providers/together/completion.rs::test::together_request_conversion_errors_when_all_messages_are_filtered	test	ported	src/crig/providers/together/completion.cr,spec/crig/providers/together_main_spec.cr	Request conversion failure when reasoning-only history is filtered is covered in Crystal specs.
+src/providers/together/completion.rs::type::CompletionModel	type	ported	src/crig/providers/together/completion.cr	Ported as a concrete Crystal completion model over Together's OpenAI-compatible endpoint.
 src/providers/together/embedding.rs::const::BERT_BASE_UNCASED	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::BGE_BASE_EN_V1_5	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::BGE_LARGE_EN_V1_5	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
@@ -2645,7 +2645,7 @@ src/providers/together/embedding.rs::const::M2_BERT_80M_32K_RETRIEVAL	const	port
 src/providers/together/embedding.rs::const::M2_BERT_80M_8K_RETRIEVAL	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::SENTENCE_BERT	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::UAE_LARGE_V1	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
-src/providers/together/embedding.rs::type::EmbeddingModel	type	missing	-	auto-generated
+src/providers/together/embedding.rs::type::EmbeddingModel	type	ported	src/crig/providers/together/embedding.cr	Ported as a concrete Crystal embedding model over Together's OpenAI-compatible endpoint.
 src/providers/venice/audio_generation.rs::const::TTS_ELEVENLABS_TURBO_V2_5	const	missing	-	auto-generated
 src/providers/venice/audio_generation.rs::const::TTS_INWORLD_1_5_MAX	const	missing	-	auto-generated
 src/providers/venice/audio_generation.rs::const::TTS_KOKORO	const	missing	-	auto-generated
