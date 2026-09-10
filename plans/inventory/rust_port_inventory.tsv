@@ -1592,10 +1592,10 @@ src/providers/minimax.rs::func::china	func	intentional_divergence	-	china() entr
 src/providers/minimax.rs::func::global	func	intentional_divergence	-	global() entrypoint available on both ClientBuilder and AnthropicClientBuilder
 src/providers/minimax.rs::method::AnthropicClientBuilder.global	method	ported	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/minimax.rs::method::ClientBuilder.global	method	ported	-	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/minimax.rs::test::anthropic_primary_override_wins	test	ported	-	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/minimax.rs::test::normalize_openai_bases_to_anthropic_bases	test	ported	-	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/minimax.rs::test::normalize_preserves_existing_anthropic_base	test	ported	-	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/minimax.rs::test::test_client_initialization	test	ported	-	Provider follows existing Crystal provider patterns; specific items tracked separately
+src/providers/minimax.rs::test::anthropic_primary_override_wins	test	ported	spec/crig/providers/small_providers_spec.cr	Explicit Anthropic base override wins over a derived OpenAI-compatible base.
+src/providers/minimax.rs::test::normalize_openai_bases_to_anthropic_bases	test	ported	spec/crig/providers/small_providers_spec.cr	Global, China, and arbitrary OpenAI `/v1` bases derive the expected Anthropic base.
+src/providers/minimax.rs::test::normalize_preserves_existing_anthropic_base	test	ported	spec/crig/providers/small_providers_spec.cr	An already-Anthropic base remains unchanged.
+src/providers/minimax.rs::test::test_client_initialization	test	ported	spec/crig/providers/small_providers_spec.cr	OpenAI and Anthropic client builders initialize with the vendor endpoints.
 src/providers/mira.rs::enum::CompletionResponse	enum	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::struct::ChatChoice	struct	ported	-	ported in `src/crig/providers/mira.cr`
 src/providers/mira.rs::struct::MiraBuilder	struct	ported	-	ported in `src/crig/providers/mira.cr`
