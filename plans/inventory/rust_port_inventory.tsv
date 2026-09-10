@@ -943,7 +943,7 @@ src/providers/copilot/mod.rs::enum::CopilotCompletionResponse	enum	intentional_d
 src/providers/copilot/mod.rs::enum::CopilotIntent	enum	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Ported as `Intent` with panel and edits header values.
 src/providers/copilot/mod.rs::enum::CopilotStreamingResponse	enum	intentional_divergence	-	Crystal uses inline streaming response structs in copilot.cr
 src/providers/copilot/mod.rs::func::access_token_file	func	intentional_divergence	-	Token file managed through token_dir and api_key_file properties; copilot.cr:38,65
-src/providers/copilot/mod.rs::func::allow_device_flow	func	missing	-	auto-generated
+src/providers/copilot/mod.rs::func::allow_device_flow	func	intentional_divergence	src/crig/providers/copilot/oauth.cr	Crystal's OAuth authenticator performs device flow when no valid cached token exists; it has no Rust-style opt-in builder flag.
 src/providers/copilot/mod.rs::func::api_key_file	func	ported	src/crig/providers/copilot.cr:38	-
 src/providers/copilot/mod.rs::func::error_message	func	intentional_divergence	-	Error messages handled through exception hierarchy
 src/providers/copilot/mod.rs::func::github_access_token	func	intentional_divergence	-	Github token handled through env var lookup in builder; copilot.cr
@@ -967,9 +967,9 @@ src/providers/copilot/mod.rs::struct::EmbeddingModel	struct	ported	src/crig/prov
 src/providers/copilot/mod.rs::test::base_url_from_token_derives_api_endpoint	test	ported	spec/crig/providers/small_providers_spec.cr	Trusted Copilot proxy claims derive the API host.
 src/providers/copilot/mod.rs::test::base_url_from_token_rejects_unsafe_or_non_copilot_endpoints	test	ported	spec/crig/providers/small_providers_spec.cr	Unsafe token-derived hosts are rejected.
 src/providers/copilot/mod.rs::test::copilot_completion_model_intent_builders_update_intent	test	ported	spec/crig/providers/small_providers_spec.cr	Panel and edits intent builders preserve fluent ordering.
-src/providers/copilot/mod.rs::test::copilot_completion_response_round_trips_both_variants	test	missing	-	auto-generated
+src/providers/copilot/mod.rs::test::copilot_completion_response_round_trips_both_variants	test	intentional_divergence	src/crig/providers/copilot.cr	Crystal exposes normalized completion responses rather than Rust's serializable route-tagged raw response enum; chat and Responses routes have focused wire regressions.
 src/providers/copilot/mod.rs::test::copilot_intent_headers_use_panel_by_default_and_edits_when_requested	test	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Completion and streaming paths forward the selected intent header.
-src/providers/copilot/mod.rs::test::copilot_streaming_response_round_trips_both_variants	test	missing	-	auto-generated
+src/providers/copilot/mod.rs::test::copilot_streaming_response_round_trips_both_variants	test	intentional_divergence	src/crig/providers/copilot.cr,src/crig/client/completion.cr	Crystal streams normalized items and a shared terminal response rather than Rust's serializable route-tagged raw terminal enum; request-ID and usage terminal behavior are covered.
 src/providers/copilot/mod.rs::test::deserialize_copilot_response_without_finish_reason	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::deserialize_copilot_response_without_object_and_created	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::deserialize_standard_openai_response	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
