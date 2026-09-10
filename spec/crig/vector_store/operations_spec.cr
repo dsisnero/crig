@@ -48,8 +48,8 @@ describe Crig::Filter do
 
     eq_filter.satisfies(JSON.parse(%({"topic":"crystal"}))).should be_true
     eq_filter.satisfies(JSON.parse(%({"topic":"other"}))).should be_false
-    gt_filter.satisfies(JSON.parse(%({"score":4}))).should be_false
-    lt_filter.satisfies(JSON.parse(%({"score":2}))).should be_false
+    gt_filter.satisfies(JSON.parse(%({"score":4}))).should be_true
+    lt_filter.satisfies(JSON.parse(%({"score":2}))).should be_true
   end
 
   it "evaluates composed filters recursively" do

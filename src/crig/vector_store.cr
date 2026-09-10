@@ -1,4 +1,5 @@
 require "./vector_store/request"
+require "./vector_store/sql_condition"
 require "./vector_store/builder"
 require "./vector_store/in_memory_store"
 require "./vector_store/lsh"
@@ -173,6 +174,7 @@ module Crig
   alias LSH = VectorStore::LSH
   alias LSHIndex = VectorStore::LSHIndex
   alias TopNResults = VectorStore::TopNResults
+  alias SqlCondition = VectorStore::SqlCondition
   alias VectorSearchRequest = VectorStore::VectorSearchRequest(VectorStore::Filter(JSON::Any))
   alias VectorSearchRequestBuilder = VectorStore::VectorSearchRequestBuilder(VectorStore::Filter(JSON::Any))
   alias VectorStoreOutput = VectorStore::VectorStoreOutput

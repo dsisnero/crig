@@ -34,7 +34,7 @@ module Crig
 
       def top_n(request : Crig::VectorSearchRequest, type : T.class) : Array(Tuple(Float64, String, T)) forall T
         prompt_embedding = @model.embed_text(request.query)
-        @store.vector_search(prompt_embedding, request.samples.to_i).map do |result|
+        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
           {
             result.score,
             result.id,
@@ -45,14 +45,14 @@ module Crig
 
       def top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
         prompt_embedding = @model.embed_text(request.query)
-        @store.vector_search(prompt_embedding, request.samples.to_i).map do |result|
+        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
           {result.score, result.id}
         end
       end
 
       def top_n_results(request : Crig::VectorSearchRequest) : TopNResults
         prompt_embedding = @model.embed_text(request.query)
-        @store.vector_search(prompt_embedding, request.samples.to_i).map do |result|
+        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
           {
             result.score,
             result.id,
@@ -178,22 +178,26 @@ module Crig
       def vector_search(
         prompt_embedding : Crig::Embeddings::Embedding,
         n : Int,
+        filter : Crig::VectorStore::Filter(JSON::Any)? = nil,
+        threshold : Float64? = nil,
       ) : Array(SearchResult(D))
         case @index_strategy.kind
         when IndexStrategy::Kind::BruteForce
-          vector_search_brute_force(prompt_embedding, n)
+          vector_search_brute_force(prompt_embedding, n, filter, threshold)
         when IndexStrategy::Kind::LSH
-          vector_search_lsh(prompt_embedding, n)
+          vector_search_lsh(prompt_embedding, n, filter, threshold)
         else
-          vector_search_brute_force(prompt_embedding, n)
+          vector_search_brute_force(prompt_embedding, n, filter, threshold)
         end
       end
 
       private def vector_search_brute_force(
         prompt_embedding : Crig::Embeddings::Embedding,
         n : Int,
+        filter : Crig::VectorStore::Filter(JSON::Any)?,
+        threshold : Float64?,
       ) : Array(SearchResult(D))
-        results = ranked_results(@embeddings.each, prompt_embedding)
+        results = ranked_results(@embeddings.each, prompt_embedding, filter, threshold)
         results.sort_by! { |result| -result.score }
         results.first(n)
       end
@@ -201,9 +205,11 @@ module Crig
       private def vector_search_lsh(
         prompt_embedding : Crig::Embeddings::Embedding,
         n : Int,
+        filter : Crig::VectorStore::Filter(JSON::Any)?,
+        threshold : Float64?,
       ) : Array(SearchResult(D))
         index = @lsh_index
-        return vector_search_brute_force(prompt_embedding, n) unless index
+        return vector_search_brute_force(prompt_embedding, n, filter, threshold) unless index
 
         candidate_ids = index.query(prompt_embedding.vec)
         candidates = candidate_ids.compact_map do |candidate_id|
@@ -211,7 +217,7 @@ module Crig
           entry ? {candidate_id, entry} : nil
         end
 
-        results = ranked_results(candidates.each, prompt_embedding)
+        results = ranked_results(candidates.each, prompt_embedding, filter, threshold)
         results.sort_by! { |result| -result.score }
         results.first(n)
       end
@@ -219,15 +225,29 @@ module Crig
       private def ranked_results(
         entries,
         prompt_embedding : Crig::Embeddings::Embedding,
+        filter : Crig::VectorStore::Filter(JSON::Any)?,
+        threshold : Float64?,
       ) : Array(SearchResult(D))
         entries.compact_map do |id, (document, embeddings)|
-          best_embedding = embeddings.max_by do |embedding|
-            embedding.cosine_similarity(prompt_embedding, false)
+          if filter
+            next unless filter.satisfies(JSON.parse(document.to_json))
+          end
+
+          best_embedding = nil
+          best_score = -Float64::INFINITY
+          embeddings.each do |embedding|
+            score = embedding.cosine_similarity(prompt_embedding, false)
+            next unless score.finite?
+            next unless best_embedding.nil? || score > best_score
+
+            best_embedding = embedding
+            best_score = score
           end
           next unless best_embedding
+          next if threshold && best_score < threshold
 
           SearchResult(D).new(
-            best_embedding.cosine_similarity(prompt_embedding, false),
+            best_score,
             id,
             document,
             best_embedding.document,

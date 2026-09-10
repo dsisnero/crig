@@ -94,11 +94,12 @@ module Crig
         end
 
         def self.base_url_from_token(token : String) : String?
-          proxy_endpoint = token.split(';').find { |part| part.starts_with?("proxy-ep=") }.try { |part| part.lchop("proxy-ep=") }
+          proxy_endpoint = token.split(';').find(&.starts_with?("proxy-ep=")).try(&.lchop("proxy-ep="))
           return unless proxy_endpoint
 
           host = proxy_endpoint.lchop("https://")
-          return unless host.starts_with?("proxy.") && host.ends_with?(".githubcopilot.com") && !host.includes?('/')
+          valid_proxy_host = host.starts_with?("proxy.") && host.ends_with?(".githubcopilot.com") && !host.includes?('/')
+          return unless valid_proxy_host
 
           "https://api.#{host.lchop("proxy.")}"
         end

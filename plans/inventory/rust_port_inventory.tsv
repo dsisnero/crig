@@ -422,12 +422,12 @@ src/loaders/file.rs::method::FileLoader.read	method	ported	src/crig/loaders/file
 src/loaders/file.rs::struct::FileLoader	struct	ported	src/crig/loaders/file.cr,spec/crig_spec.cr	The generic file loader state machine is ported as a Crystal enumerable wrapper over chained item arrays instead of Rust boxed iterators.
 src/loaders/file.rs::test::test_file_loader	test	ported	spec/crig_spec.cr	Glob-based file loading and read/ignore-errors chaining are covered.
 src/loaders/file.rs::test::test_file_loader_bytes	test	ported	spec/crig_spec.cr	In-memory byte loading and read/ignore-errors chaining are covered.
-src/loaders/mod.rs::func::from_bytes	func	missing	-	auto-generated
-src/loaders/mod.rs::func::from_bytes_multi	func	missing	-	auto-generated
-src/loaders/mod.rs::func::ignore_errors	func	missing	-	auto-generated
-src/loaders/mod.rs::func::with_dir	func	missing	-	auto-generated
-src/loaders/mod.rs::func::with_glob	func	missing	-	auto-generated
-src/loaders/mod.rs::struct::IntoIter	struct	missing	-	auto-generated
+src/loaders/mod.rs::func::from_bytes	func	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,spec/crig/loaders_spec.cr	The shared Rust byte-ingestion macro is represented by equivalent FileLoader and PdfFileLoader constructors.
+src/loaders/mod.rs::func::from_bytes_multi	func	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,spec/crig/loaders_spec.cr	Multiple byte arrays preserve input order through both concrete Crystal loaders.
+src/loaders/mod.rs::func::ignore_errors	func	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,src/crig/loaders/epub/loader.cr,spec/crig/loaders_spec.cr	All loader result states expose equivalent error-dropping iteration.
+src/loaders/mod.rs::func::with_dir	func	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,src/crig/loaders/epub/loader.cr,spec/crig/loaders_spec.cr	Concrete loaders preserve their files-only versus all-entry directory behavior.
+src/loaders/mod.rs::func::with_glob	func	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,src/crig/loaders/epub/loader.cr,spec/crig/loaders_spec.cr	Concrete loaders expose the shared glob constructor behavior.
+src/loaders/mod.rs::struct::IntoIter	struct	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,src/crig/loaders/epub/loader.cr	Closure-backed Crystal iterators preserve one-pass loader state transitions.
 src/loaders/pdf.rs::enum::PdfLoaderError	enum	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	PDF loader errors are ported as a Crystal exception with explicit kinds for glob, IO, and PDF parsing failures.
 src/loaders/pdf.rs::func::by_page	func	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	Page chunking is ported with per-page text extraction driven by Pdfbox page streams and embedded ToUnicode maps.
 src/loaders/pdf.rs::func::ignore_errors	func	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	Error filtering is ported for both generic result streams and page-grouped path results.
@@ -442,7 +442,7 @@ src/loaders/pdf.rs::method::PdfFileLoader.read	method	ported	src/crig/loaders/pd
 src/loaders/pdf.rs::struct::PdfFileLoader	struct	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	The generic PDF loader state machine is ported as a Crystal enumerable wrapper over chained loader stages.
 src/loaders/pdf.rs::test::test_pdf_loader	test	ported	spec/crig_spec.cr	Upstream PDF loader parity is covered for glob loading and page chunking.
 src/loaders/pdf.rs::test::test_pdf_loader_bytes	test	ported	spec/crig_spec.cr	Upstream byte-loader parity is covered for in-memory PDF loading and page chunking.
-src/loaders/pdf.rs::test::test_pdf_loader_bytes_multi	test	missing	-	auto-generated
+src/loaders/pdf.rs::test::test_pdf_loader_bytes_multi	test	ported	spec/crig/loaders_spec.cr	Multiple in-memory PDFs are loaded and page-split in input order.
 src/markers.rs::struct::Missing	struct	ported	src/crig/markers.cr:4	-
 src/markers.rs::struct::Provided	struct	ported	src/crig/markers.cr:9	-
 src/memory.rs::enum::MemoryError	enum	ported	src/crig/memory.cr:4-29	-
@@ -1976,7 +1976,7 @@ src/providers/openai/completion/streaming.rs::test::test_unknown_finish_reason_i
 src/providers/openai/embedding.rs::const::TEXT_EMBEDDING_3_LARGE	const	ported	src/crig/providers/openai/embedding.cr	Ported OpenAI embedding model constant.
 src/providers/openai/embedding.rs::const::TEXT_EMBEDDING_3_SMALL	const	ported	src/crig/providers/openai/embedding.cr	Ported OpenAI embedding model constant.
 src/providers/openai/embedding.rs::const::TEXT_EMBEDDING_ADA_002	const	ported	src/crig/providers/openai/embedding.cr	Ported OpenAI embedding model constant.
-src/providers/openai/embedding.rs::enum::EmbeddingDimensions	enum	missing	-	auto-generated
+src/providers/openai/embedding.rs::enum::EmbeddingDimensions	enum	ported	src/crig/providers/openai/embedding.cr,src/crig/providers/mistral/embedding.cr	The hidden Rust request-field selector is represented by each concrete Crystal provider's dimensions/output_dimension serialization.
 src/providers/openai/embedding.rs::enum::EncodingFormat	enum	ported	src/crig/providers/openai/embedding.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::EncodingFormat` with wire-value serialization.
 src/providers/openai/embedding.rs::func::encoding_format	func	ported	src/crig/providers/openai/embedding.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::EmbeddingModel#encoding_format`.
 src/providers/openai/embedding.rs::func::new	func	ported	src/crig/providers/openai/embedding.cr	The embedding model constructor is ported as `Crig::Providers::OpenAI::EmbeddingModel.new`.
@@ -1986,10 +1986,10 @@ src/providers/openai/embedding.rs::func::with_model	func	ported	src/crig/provide
 src/providers/openai/embedding.rs::method::GenericEmbeddingModel.new	method	ported	src/crig/providers/internal/embedding_compatible.cr	Ported via EmbeddingCompatible shared transport (build_request/parse_response_with_usage/validate_parameters); Crystal providers keep concrete EmbeddingModel.make entry points.
 src/providers/openai/embedding.rs::struct::EmbeddingData	struct	ported	src/crig/providers/openai/embedding.cr	Ported as `Crig::Providers::OpenAI::EmbeddingData`.
 src/providers/openai/embedding.rs::struct::EmbeddingResponse	struct	ported	src/crig/providers/openai/embedding.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::EmbeddingResponse`.
-src/providers/openai/embedding.rs::struct::GenericEmbeddingModel	struct	ported	src/crig/providers/internal/embedding_compatible.cr	Ported as the EmbeddingCompatible shared transport with usage surfacing, requires_usage/MissingUsage, and unsupported-parameter validation; OpenRouter delegates to it.
-src/providers/openai/embedding.rs::test::embedding_model_accepts_backend_without_default_or_debug	test	missing	-	auto-generated
-src/providers/openai/embedding.rs::test::public_openai_embedding_response_requires_usage	test	missing	-	auto-generated
-src/providers/openai/embedding.rs::trait::OpenAIEmbeddingsCompatible	trait	missing	-	auto-generated
+src/providers/openai/embedding.rs::struct::GenericEmbeddingModel	struct	ported	src/crig/providers/openai/embedding.cr,src/crig/providers/internal/embedding_compatible.cr,spec/crig/providers/openai/openai_spec.cr	Concrete OpenAI models use shared response/usage validation while retaining the provider-specific Ada dimensions exception and raw error fidelity.
+src/providers/openai/embedding.rs::test::embedding_model_accepts_backend_without_default_or_debug	test	intentional_divergence	-	Rust generic trait-bound regression has no Crystal equivalent: Crystal's concrete Client does not require Default or Debug bounds.
+src/providers/openai/embedding.rs::test::public_openai_embedding_response_requires_usage	test	ported	spec/crig/providers/openai/openai_spec.cr	The public response deserializer and model usage path both reject omitted usage.
+src/providers/openai/embedding.rs::trait::OpenAIEmbeddingsCompatible	trait	ported	src/crig/providers/internal/embedding_compatible.cr	Ported as the shared Crystal compatibility configuration and validation helpers.
 src/providers/openai/embedding.rs::type::EmbeddingModel	type	ported	src/crig/providers/openai/embedding.cr:40	-
 src/providers/openai/image_generation.rs::const::DALL_E_2	const	ported	src/crig/providers/openai/image_generation.cr	Ported OpenAI image-generation model constant.
 src/providers/openai/image_generation.rs::const::DALL_E_3	const	ported	src/crig/providers/openai/image_generation.cr	Ported OpenAI image-generation model constant.
@@ -3239,8 +3239,8 @@ src/vector_store/in_memory_store.rs::func::len	func	ported	src/crig/vector_store
 src/vector_store/in_memory_store.rs::func::new	func	ported	src/crig/vector_store/in_memory_store.cr:7-11,spec/crig_spec.cr:715-772	Default store initialization is ported through Crystal constructors.
 src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex.new	method	ported	src/crig/vector_store/in_memory_store.cr:5-57,spec/crig_spec.cr:881-922	Index wrapper construction plus query helpers are covered.
 src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.builder	method	ported	src/crig/vector_store/in_memory_store.cr:13-15,spec/crig_spec.cr:715-757	Store builder constructor parity is covered.
-src/vector_store/in_memory_store.rs::struct::InMemoryVectorIndex	struct	ported	src/crig/vector_store/in_memory_store.cr,spec/crig_spec.cr	Collection forwarding plus `top_n`/`top_n_ids`/dynamic output/tool-definition helpers are ported with direct coverage; Rust's async trait-based implementation is intentionally adapted into direct Crystal methods.
-src/vector_store/in_memory_store.rs::struct::InMemoryVectorStore	struct	ported	src/crig/vector_store/in_memory_store.cr,spec/crig_spec.cr	Builder-backed storage, insertion helpers, collection accessors, typed `get_document`, index wrapping, brute-force ranking, and LSH-backed candidate filtering are ported with direct coverage; async search is intentionally adapted into direct Crystal methods.
+src/vector_store/in_memory_store.rs::struct::InMemoryVectorIndex	struct	ported	src/crig/vector_store/in_memory_store.cr,spec/crig/vector_store/filtering_spec.cr	Index request forwarding now applies filters and thresholds before top-N conversion; Rust async traits are adapted into direct Crystal methods.
+src/vector_store/in_memory_store.rs::struct::InMemoryVectorStore	struct	ported	src/crig/vector_store/in_memory_store.cr,spec/crig/vector_store/filtering_spec.cr	Builder-backed storage applies metadata filters and thresholds and ranks by each document's best finite embedding; async search is adapted to direct Crystal methods.
 src/vector_store/in_memory_store.rs::test::test_auto_ids	test	ported	spec/crig_spec.cr:730-746	Upstream auto-ID insertion behavior is ported against the Crystal store helpers.
 src/vector_store/in_memory_store.rs::test::test_multiple_embeddings	test	ported	spec/crig_spec.cr:795-834	Ported to verify that ranking uses the best embedding per document.
 src/vector_store/in_memory_store.rs::test::test_single_embedding	test	ported	spec/crig_spec.cr:775-793	Ported to verify the single-embedding ranking result and score.
@@ -3263,40 +3263,40 @@ src/vector_store/mod.rs::trait::InsertDocuments	trait	ported	src/crig/vector_sto
 src/vector_store/mod.rs::trait::VectorStoreIndex	trait	ported	src/crig/vector_store/in_memory_store.cr,spec/crig_spec.cr	Ported through direct `top_n`/`top_n_ids` methods and tool helpers on `InMemoryVectorIndex`, with synchronous Crystal methods standing in for the Rust async trait surface.
 src/vector_store/mod.rs::trait::VectorStoreIndexDyn	trait	ported	src/crig/vector_store/in_memory_store.cr,spec/crig_spec.cr	Ported through dynamic JSON result helpers on `InMemoryVectorIndex`; the Rust boxed-future trait object is intentionally adapted to direct Crystal methods.
 src/vector_store/mod.rs::type::TopNResults	type	ported	src/crig/vector_store.cr:8,spec/crig_spec.cr:911-922	Ported as a Crystal alias over `{score, id, JSON::Any}` tuples used by index result helpers.
-src/vector_store/request.rs::enum::Filter	enum	ported	src/crig/vector_store/request.cr,spec/crig_spec.cr	Ported as a generic Crystal filter type with equivalent `eq`/`gt`/`lt`/composition semantics and direct parity coverage; `and_`/`or_` are used because Crystal reserves `and` and `or`.
+src/vector_store/request.rs::enum::Filter	enum	ported	src/crig/vector_store/request.cr,spec/crig/vector_store/filtering_spec.cr	Generic JSON filter evaluation matches named document fields, exact integer ordering, numeric coercion, composition, and recursive leaf conversion; `and_`/`or_` are used because Crystal reserves `and` and `or`.
 src/vector_store/request.rs::enum::FilterError	enum	ported	src/crig/vector_store/request.cr,spec/crig_spec.cr	Ported as a typed Crystal exception with constructor helpers for the upstream error variants.
 src/vector_store/request.rs::func::additional_params	func	ported	src/crig/vector_store/request.cr:232-234,spec/crig_spec.cr:606-621,spec/crig_spec.cr:636-643	Builder setter and object validation parity are covered.
-src/vector_store/request.rs::func::and	func	missing	-	auto-generated
-src/vector_store/request.rs::func::binary	func	missing	-	auto-generated
+src/vector_store/request.rs::func::and	func	ported	src/crig/vector_store/request.cr,spec/crig/vector_store/filtering_spec.cr	Ported as `and_` because `and` is reserved in Crystal.
+src/vector_store/request.rs::func::binary	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	SQL binary predicate rendering is ported.
 src/vector_store/request.rs::func::build	func	ported	src/crig/vector_store/request.cr:240-258,spec/crig_spec.cr:624-643	Builder enforces required `query`/`samples` fields and object-only `additional_params`.
 src/vector_store/request.rs::func::builder	func	ported	src/crig/vector_store/request.cr:177-179,spec/crig_spec.cr:608-614,spec/crig_spec.cr:626-632	Static builder constructor is ported on the default JSON-backed request alias.
-src/vector_store/request.rs::func::condition	func	missing	-	auto-generated
+src/vector_store/request.rs::func::condition	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	Condition text is exposed as a Crystal getter.
 src/vector_store/request.rs::func::filter	func	ported	src/crig/vector_store/request.cr:236-238,spec/crig_spec.cr:606-621	Builder filter setter is ported.
-src/vector_store/request.rs::func::into_parts	func	missing	-	auto-generated
-src/vector_store/request.rs::func::list	func	missing	-	auto-generated
-src/vector_store/request.rs::func::not	func	missing	-	auto-generated
-src/vector_store/request.rs::func::or	func	missing	-	auto-generated
-src/vector_store/request.rs::func::params	func	missing	-	auto-generated
+src/vector_store/request.rs::func::into_parts	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	Condition and ordered parameters can be consumed as a tuple.
+src/vector_store/request.rs::func::list	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	SQL list predicate rendering is ported.
+src/vector_store/request.rs::func::not	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	Ported as `not_` because `not` is reserved in Crystal.
+src/vector_store/request.rs::func::or	func	ported	src/crig/vector_store/request.cr,spec/crig/vector_store/filtering_spec.cr	Ported as `or_` because `or` is reserved in Crystal.
+src/vector_store/request.rs::func::params	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	Positional bind parameters are exposed as a Crystal getter.
 src/vector_store/request.rs::func::query	func	ported	src/crig/vector_store/request.cr:162,spec/crig_spec.cr:616-617	Request query getter is ported via Crystal `getter`.
-src/vector_store/request.rs::func::raw	func	missing	-	auto-generated
+src/vector_store/request.rs::func::raw	func	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	Parameterless raw condition construction is ported.
 src/vector_store/request.rs::func::samples	func	ported	src/crig/vector_store/request.cr:163,spec/crig_spec.cr:617	Request samples getter is ported via Crystal `getter`.
-src/vector_store/request.rs::func::satisfies	func	ported	src/crig/vector_store/request.cr:111-158,spec/crig_spec.cr:676-694	Canonical JSON filter evaluation is ported, including the upstream comparison behavior.
+src/vector_store/request.rs::func::satisfies	func	ported	src/crig/vector_store/request.cr,spec/crig/vector_store/filtering_spec.cr	Canonical JSON filter evaluation uses named fields and exact integer comparisons.
 src/vector_store/request.rs::func::threshold	func	ported	src/crig/vector_store/request.cr:164,spec/crig_spec.cr:618	Request threshold getter is ported via Crystal `getter`.
-src/vector_store/request.rs::method::Filter.satisfies	method	ported	src/crig/vector_store/request.cr:111-158,spec/crig_spec.cr:676-694	Filter satisfaction checks and recursive composition are covered by specs.
-src/vector_store/request.rs::method::SqlCondition.binary	method	missing	-	auto-generated
+src/vector_store/request.rs::method::Filter.satisfies	method	ported	src/crig/vector_store/request.cr,spec/crig/vector_store/filtering_spec.cr	Filter satisfaction checks, recursive composition, and numeric coercion are covered by focused specs.
+src/vector_store/request.rs::method::SqlCondition.binary	method	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	SQL binary predicate construction is ported.
 src/vector_store/request.rs::method::VectorSearchRequest.builder	method	ported	src/crig/vector_store/request.cr:177-179,spec/crig_spec.cr:608-614,spec/crig_spec.cr:626-632	Request builder constructor parity is covered through the default alias.
 src/vector_store/request.rs::method::VectorSearchRequestBuilder.build	method	ported	src/crig/vector_store/request.cr:307	-
-src/vector_store/request.rs::struct::SqlCondition	struct	missing	-	auto-generated
+src/vector_store/request.rs::struct::SqlCondition	struct	ported	src/crig/vector_store/sql_condition.cr,spec/crig/vector_store/sql_condition_spec.cr	SQL predicate strings preserve caller-selected placeholders and left-to-right bind ordering.
 src/vector_store/request.rs::struct::VectorSearchRequest	struct	ported	src/crig/vector_store/request.cr:161-202,spec/crig_spec.cr:606-621,spec/crig_spec.cr:647-671	Request storage plus `map_filter`/`try_map_filter` behavior are ported.
 src/vector_store/request.rs::struct::VectorSearchRequestBuilder	struct	ported	src/crig/vector_store/request.cr:204-260,spec/crig_spec.cr:605-643	Builder state, fluent setters, and validation parity are ported.
-src/vector_store/request.rs::test::and_or_combine_leaf_filters	test	missing	-	auto-generated
-src/vector_store/request.rs::test::eq_matches_field_within_multi_field_document	test	missing	-	auto-generated
-src/vector_store/request.rs::test::eq_matches_integer_and_float_representations	test	missing	-	auto-generated
-src/vector_store/request.rs::test::gt_and_lt_compare_the_named_field	test	missing	-	auto-generated
-src/vector_store/request.rs::test::ordering_compares_large_integers_exactly	test	missing	-	auto-generated
-src/vector_store/request.rs::test::try_interpret_converts_nested_leaf_values	test	missing	-	auto-generated
-src/vector_store/request.rs::test::try_interpret_propagates_conversion_errors	test	missing	-	auto-generated
-src/vector_store/request.rs::trait::DynamicSearchFilter	trait	missing	-	auto-generated
+src/vector_store/request.rs::test::and_or_combine_leaf_filters	test	ported	spec/crig/vector_store/filtering_spec.cr	Focused composition coverage matches the v0.42 leaves.
+src/vector_store/request.rs::test::eq_matches_field_within_multi_field_document	test	ported	spec/crig/vector_store/filtering_spec.cr	Equality reads the named field from multi-field documents.
+src/vector_store/request.rs::test::eq_matches_integer_and_float_representations	test	ported	spec/crig/vector_store/filtering_spec.cr	Integer/float equality coercion and structural JSON equality are covered.
+src/vector_store/request.rs::test::gt_and_lt_compare_the_named_field	test	ported	spec/crig/vector_store/filtering_spec.cr	Ordering evaluates named comparable fields and rejects missing/type-mismatched fields.
+src/vector_store/request.rs::test::ordering_compares_large_integers_exactly	test	ported	spec/crig/vector_store/filtering_spec.cr	Integer ordering remains exact above 2^53.
+src/vector_store/request.rs::test::try_interpret_converts_nested_leaf_values	test	ported	spec/crig/vector_store/filtering_spec.cr	Recursive leaf conversion preserves filter structure.
+src/vector_store/request.rs::test::try_interpret_propagates_conversion_errors	test	ported	spec/crig/vector_store/filtering_spec.cr	Conversion exceptions propagate without partially returning a filter.
+src/vector_store/request.rs::trait::DynamicSearchFilter	trait	intentional_divergence	src/crig/vector_store/in_memory_store.cr	Crystal's only dynamic vector-index surface uses canonical JSON filters directly, so no erased backend-filter conversion trait is needed.
 src/vector_store/request.rs::trait::SearchFilter	trait	ported	src/crig/vector_store/request.cr,spec/crig_spec.cr	Represented as a Crystal marker module composed through `Filter` and the vector-search request/filter helpers.
 src/wasm_compat.rs::struct::Elapsed	struct	missing	-	auto-generated
 src/wasm_compat.rs::trait::WasmCompatSend	trait	ported	src/crig/wasm_compat.cr,spec/crig_spec.cr	Ported as a no-op Crystal marker module.

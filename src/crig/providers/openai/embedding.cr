@@ -83,6 +83,10 @@ module Crig
         end
 
         def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
+          embed_texts_with_usage(texts).embeddings
+        end
+
+        def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
           if @encoding_format == EncodingFormat::Base64
             raise Crig::Embeddings::EmbeddingError.unsupported_response_encoding("openai", "base64")
           end
@@ -113,22 +117,19 @@ module Crig
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::Embeddings::EmbeddingError.new(text)
+            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text)
           end
 
           parsed = JSON.parse(text)
-          if error = parsed["error"]?
-            raise Crig::Embeddings::EmbeddingError.new(error["message"].as_s)
+          if parsed["error"]?
+            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text)
           end
 
-          embedding_response = EmbeddingResponse.from_json(text)
-          if embedding_response.data.size != documents.size
-            raise Crig::Embeddings::EmbeddingError.new("Response data length does not match input length")
-          end
-
-          embedding_response.data.zip(documents).map do |embedding, document|
-            Crig::Embeddings::Embedding.new(document, embedding.embedding)
-          end
+          Crig::Providers::Internal::EmbeddingCompatible.parse_response_with_usage(
+            text,
+            documents,
+            Crig::Providers::Internal::EmbeddingCompatible::Config.new(provider_name: "openai"),
+          )
         end
 
         private def self.model_dimensions_from_identifier(identifier : String) : Int32?

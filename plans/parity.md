@@ -70,7 +70,7 @@
 
 - [ ] Add Venice provider completion, streaming, embeddings, image/audio generation, and transcription support with provider-isolated specs.
 - [ ] Add Cohere image embeddings and VoyageAI embedding request options.
-- [ ] Port loaders, vector-store filtering/order, and Doubleword embedding-width changes that are public behavior.
+- [x] Port loaders, vector-store filtering/order, and Doubleword embedding-width changes that are public behavior.
 - [ ] Record unsupported ecosystems or runtime-only facilities as explicit intentional divergences with upstream references.
 
 ### Phase 7 — Reconciliation and release gate (M)

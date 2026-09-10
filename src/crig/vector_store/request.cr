@@ -134,11 +134,11 @@ module Crig
       def satisfies(value : JSON::Any) : Bool
         case @kind
         when Kind::Eq
-          wrap_key_value(scalar_key, json_value) == value
+          values_equal?(document_value(value), json_value)
         when Kind::Gt
-          compare_pair(wrap_key_value(scalar_key, json_value), value) == 1
+          compare_pair(document_value(value), json_value) == 1
         when Kind::Lt
-          compare_pair(wrap_key_value(scalar_key, json_value), value) == -1
+          compare_pair(document_value(value), json_value) == -1
         when Kind::And
           left_filter.satisfies(value) && right_filter.satisfies(value)
         when Kind::Or
@@ -148,12 +148,44 @@ module Crig
         end
       end
 
-      private def wrap_key_value(key : String, inner_value : JSON::Any) : JSON::Any
-        JSON.parse({key => inner_value.raw}.to_json)
+      # Converts every leaf value while preserving the filter tree. Crystal
+      # exceptions from the conversion block are deliberately allowed to
+      # propagate, which is the synchronous equivalent of Rust's Result API.
+      def try_interpret(&converter : V -> W) : Filter(W) forall W
+        try_interpret(converter)
+      end
+
+      def try_interpret(converter : Proc(V, W)) : Filter(W) forall W
+        case @kind
+        when Kind::Eq
+          Filter(W).eq(scalar_key, converter.call(leaf_value))
+        when Kind::Gt
+          Filter(W).gt(scalar_key, converter.call(leaf_value))
+        when Kind::Lt
+          Filter(W).lt(scalar_key, converter.call(leaf_value))
+        when Kind::And
+          left_filter.try_interpret(converter).and_(right_filter.try_interpret(converter))
+        when Kind::Or
+          left_filter.try_interpret(converter).or_(right_filter.try_interpret(converter))
+        else
+          raise FilterError.type_error("unknown filter kind")
+        end
+      end
+
+      def interpret(& : V -> W) : Filter(W) forall W
+        try_interpret { |value| yield value }
+      end
+
+      private def document_value(document : JSON::Any) : JSON::Any?
+        document.as_h?.try(&.[scalar_key]?)
       end
 
       private def json_value : JSON::Any
         @value.as?(JSON::Any) || raise FilterError.type_error("non-JSON filter value")
+      end
+
+      private def leaf_value : V
+        @value || raise FilterError.missing_field("value")
       end
 
       private def scalar_key : String
@@ -168,7 +200,24 @@ module Crig
         @rhs || raise FilterError.missing_field("rhs")
       end
 
-      private def compare_pair(left : JSON::Any, right : JSON::Any) : Int32?
+      private def values_equal?(left : JSON::Any?, right : JSON::Any) : Bool
+        return false unless left
+
+        lraw = left.raw
+        rraw = right.raw
+        case {lraw, rraw}
+        when {Int64, Float64}
+          lraw.to_f64 == rraw
+        when {Float64, Int64}
+          lraw == rraw.to_f64
+        else
+          left == right
+        end
+      end
+
+      private def compare_pair(left : JSON::Any?, right : JSON::Any) : Int32?
+        return unless left
+
         lraw = left.raw
         rraw = right.raw
 

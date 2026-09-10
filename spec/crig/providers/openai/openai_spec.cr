@@ -1633,6 +1633,69 @@ describe Crig::Providers::OpenAI::EmbeddingModel do
 
     http_server.close
   end
+
+  it "returns embedding usage and requires it on successful responses" do
+    server = FakeOpenAIEmbeddingServer.new do |_request|
+      {
+        content_type: "application/json",
+        body:         %({
+          "object":"list",
+          "data":[{"object":"embedding","embedding":[0.1],"index":0}],
+          "model":"text-embedding-3-small",
+          "usage":{"prompt_tokens":4,"total_tokens":4}
+        }),
+      }
+    end
+    http_server = server.http_server
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    response = client.embedding_model(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL)
+      .embed_texts_with_usage(["hello"])
+
+    response.usage.input_tokens.should eq(4)
+    response.usage.total_tokens.should eq(4)
+    http_server.close
+
+    body_without_usage = %({"object":"list","data":[{"object":"embedding","embedding":[0.1],"index":0}],"model":"text-embedding-3-small"})
+    error = expect_raises(Crig::Embeddings::EmbeddingError) do
+      Crig::Providers::Internal::EmbeddingCompatible.parse_response_with_usage(
+        body_without_usage,
+        ["hello"],
+        Crig::Providers::Internal::EmbeddingCompatible::Config.new(provider_name: "openai"),
+      )
+    end
+    error.kind.should eq(Crig::Embeddings::EmbeddingError::Kind::MissingUsage)
+  end
+
+  it "preserves the raw response on an embedding HTTP error" do
+    body = %({"error":{"message":"invalid api key","type":"invalid_request_error"}})
+    http_server = HTTP::Server.new do |context|
+      context.response.status_code = 401
+      context.response.content_type = "application/json"
+      context.response.print(body)
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    error = expect_raises(Crig::Embeddings::EmbeddingError) do
+      client.embedding_model(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL).embed_text("hello")
+    end
+
+    error.kind.should eq(Crig::Embeddings::EmbeddingError::Kind::HttpError)
+    error.provider_response_status.should eq(401)
+    error.provider_response_body.should eq(body)
+    http_server.close
+  end
+
+  it "keeps usage mandatory on the public OpenAI embedding response" do
+    body = %({"object":"list","data":[{"object":"embedding","embedding":[0.1],"index":0}],"model":"text-embedding-3-small"})
+    expect_raises(JSON::SerializableError) do
+      Crig::Providers::OpenAI::EmbeddingResponse.from_json(body)
+    end
+  end
 end
 
 describe Crig::Providers::OpenAI::ImageGenerationModel do
@@ -1768,7 +1831,7 @@ describe Crig::Providers::OpenAI::TranscriptionModel do
 
     client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
 
-    expect_raises(Crig::TranscriptionError, /bad transcription/) do
+    error = expect_raises(Crig::TranscriptionError) do
       client.transcription_model(Crig::Providers::OpenAI::WHISPER_1)
         .transcription(
           Crig::TranscriptionRequest.new(
@@ -1778,6 +1841,8 @@ describe Crig::Providers::OpenAI::TranscriptionModel do
           )
         )
     end
+    error.provider_response_status.should eq(200)
+    error.provider_response_body.should eq(%({"error":{"message":"bad transcription"}}))
 
     additional_part = server.parts.find { |part| part[:name] == "temperature_fallback" }.not_nil!
     additional_part[:body].should eq("0.4")
