@@ -934,13 +934,13 @@ src/providers/copilot/mod.rs::const::GPT_5_3_CODEX	const	ported	src/crig/provide
 src/providers/copilot/mod.rs::const::GPT_5_4	const	ported	src/crig/providers/copilot.cr	-
 src/providers/copilot/mod.rs::const::GPT_5_5	const	ported	src/crig/providers/copilot.cr	-
 src/providers/copilot/mod.rs::const::O3_MINI	const	ported	src/crig/providers/copilot.cr	-
-src/providers/copilot/mod.rs::const::PROVIDER_NAME	const	missing	-	auto-generated
+src/providers/copilot/mod.rs::const::PROVIDER_NAME	const	intentional_divergence	-	Crystal routes with the literal provider name in its concrete client.
 src/providers/copilot/mod.rs::const::TEXT_EMBEDDING_3_LARGE	const	ported	src/crig/providers/copilot.cr	-
 src/providers/copilot/mod.rs::const::TEXT_EMBEDDING_3_SMALL	const	ported	src/crig/providers/copilot.cr	-
 src/providers/copilot/mod.rs::const::TEXT_EMBEDDING_ADA_002	const	ported	src/crig/providers/copilot.cr	-
 src/providers/copilot/mod.rs::enum::CopilotAuth	enum	intentional_divergence	-	Crystal auth handled through builder properties and oauth.cr
 src/providers/copilot/mod.rs::enum::CopilotCompletionResponse	enum	intentional_divergence	-	Crystal uses inline response enums in copilot.cr
-src/providers/copilot/mod.rs::enum::CopilotIntent	enum	missing	-	auto-generated
+src/providers/copilot/mod.rs::enum::CopilotIntent	enum	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Ported as `Intent` with panel and edits header values.
 src/providers/copilot/mod.rs::enum::CopilotStreamingResponse	enum	intentional_divergence	-	Crystal uses inline streaming response structs in copilot.cr
 src/providers/copilot/mod.rs::func::access_token_file	func	intentional_divergence	-	Token file managed through token_dir and api_key_file properties; copilot.cr:38,65
 src/providers/copilot/mod.rs::func::allow_device_flow	func	missing	-	auto-generated
@@ -950,9 +950,9 @@ src/providers/copilot/mod.rs::func::github_access_token	func	intentional_diverge
 src/providers/copilot/mod.rs::func::new	func	intentional_divergence	-	Crystal uses CopilotBuilder pattern instead of top-level `new`; copilot.cr:86-87
 src/providers/copilot/mod.rs::func::oauth	func	ported	src/crig/providers/copilot.cr:56	-
 src/providers/copilot/mod.rs::func::token_dir	func	ported	src/crig/providers/copilot.cr:65	-
-src/providers/copilot/mod.rs::func::with_edits_intent	func	missing	-	auto-generated
-src/providers/copilot/mod.rs::func::with_intent	func	missing	-	auto-generated
-src/providers/copilot/mod.rs::func::with_panel_intent	func	missing	-	auto-generated
+src/providers/copilot/mod.rs::func::with_edits_intent	func	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Fluent edits intent builder.
+src/providers/copilot/mod.rs::func::with_intent	func	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Fluent intent builder.
+src/providers/copilot/mod.rs::func::with_panel_intent	func	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Fluent panel intent builder.
 src/providers/copilot/mod.rs::func::with_strict_tools	func	intentional_divergence	-	Crystal tool handling through standard completion pipeline
 src/providers/copilot/mod.rs::func::with_tool_result_array_content	func	intentional_divergence	-	Crystal tool results handled through standard message conversion
 src/providers/copilot/mod.rs::method::ChatApiErrorResponse.error_message	method	intentional_divergence	-	Error message handling through exception hierarchy
@@ -964,11 +964,11 @@ src/providers/copilot/mod.rs::struct::CopilotBuilder	struct	ported	src/crig/prov
 src/providers/copilot/mod.rs::struct::CopilotExt	struct	ported	src/crig/providers/copilot.cr:398-399	Crystal uses CopilotBuilder as extension; copilot.cr:34
 src/providers/copilot/mod.rs::struct::CopilotModelLister	struct	ported	src/crig/providers/copilot.cr:460-482	Model listing through shared infrastructure; Crystal uses model constants directly
 src/providers/copilot/mod.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/copilot.cr:339	-
-src/providers/copilot/mod.rs::test::base_url_from_token_derives_api_endpoint	test	missing	-	auto-generated
-src/providers/copilot/mod.rs::test::base_url_from_token_rejects_unsafe_or_non_copilot_endpoints	test	missing	-	auto-generated
-src/providers/copilot/mod.rs::test::copilot_completion_model_intent_builders_update_intent	test	missing	-	auto-generated
+src/providers/copilot/mod.rs::test::base_url_from_token_derives_api_endpoint	test	ported	spec/crig/providers/small_providers_spec.cr	Trusted Copilot proxy claims derive the API host.
+src/providers/copilot/mod.rs::test::base_url_from_token_rejects_unsafe_or_non_copilot_endpoints	test	ported	spec/crig/providers/small_providers_spec.cr	Unsafe token-derived hosts are rejected.
+src/providers/copilot/mod.rs::test::copilot_completion_model_intent_builders_update_intent	test	ported	spec/crig/providers/small_providers_spec.cr	Panel and edits intent builders preserve fluent ordering.
 src/providers/copilot/mod.rs::test::copilot_completion_response_round_trips_both_variants	test	missing	-	auto-generated
-src/providers/copilot/mod.rs::test::copilot_intent_headers_use_panel_by_default_and_edits_when_requested	test	missing	-	auto-generated
+src/providers/copilot/mod.rs::test::copilot_intent_headers_use_panel_by_default_and_edits_when_requested	test	ported	src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Completion and streaming paths forward the selected intent header.
 src/providers/copilot/mod.rs::test::copilot_streaming_response_round_trips_both_variants	test	missing	-	auto-generated
 src/providers/copilot/mod.rs::test::deserialize_copilot_response_without_finish_reason	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::deserialize_copilot_response_without_object_and_created	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
@@ -980,7 +980,7 @@ src/providers/copilot/mod.rs::test::env_github_token_is_not_treated_as_copilot_a
 src/providers/copilot/mod.rs::test::env_without_api_key_falls_back_to_oauth	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::error_response_with_error_field	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::error_response_with_message_field	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/copilot/mod.rs::test::responses_unary_wire_id_survives_normalize	test	missing	-	auto-generated
+src/providers/copilot/mod.rs::test::responses_unary_wire_id_survives_normalize	test	ported	spec/crig/providers/small_providers_spec.cr	Responses API completion keeps the parsed wire payload and typed assistant content.
 src/providers/copilot/mod.rs::test::routes_codex_models_to_responses	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::streaming_terminals_carry_request_id_into_stream_final	test	missing	-	auto-generated
 src/providers/copilot/mod.rs::type::Client	type	ported	src/crig/providers/copilot.cr:76	-
