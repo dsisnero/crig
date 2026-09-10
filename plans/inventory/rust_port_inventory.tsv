@@ -2825,10 +2825,10 @@ src/providers/zai.rs::func::coding	func	intentional_divergence	-	Provider follow
 src/providers/zai.rs::func::general	func	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/zai.rs::method::AnthropicClientBuilder.general	method	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/zai.rs::method::ClientBuilder.general	method	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/zai.rs::test::anthropic_primary_override_wins	test	ported	src/crig/providers/zai.cr::test::anthropic_primary_override_wins	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/zai.rs::test::normalize_openai_style_bases_to_anthropic_base	test	ported	src/crig/providers/zai.cr::test::normalize_openai_style_bases_to_anthropic_base	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/zai.rs::test::normalize_preserves_existing_anthropic_base	test	ported	src/crig/providers/zai.cr::test::normalize_preserves_existing_anthropic_base	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/zai.rs::test::test_client_initialization	test	ported	src/crig/providers/zai.cr::test::test_client_initialization	Provider follows existing Crystal provider patterns; specific items tracked separately
+src/providers/zai.rs::test::anthropic_primary_override_wins	test	ported	spec/crig/providers/small_providers_spec.cr	Explicit Anthropic base override wins over derived general and coding bases.
+src/providers/zai.rs::test::normalize_openai_style_bases_to_anthropic_base	test	ported	spec/crig/providers/small_providers_spec.cr	General, coding, and arbitrary Z.AI OpenAI bases normalize to the Anthropic endpoint.
+src/providers/zai.rs::test::normalize_preserves_existing_anthropic_base	test	ported	spec/crig/providers/small_providers_spec.cr	An existing Z.AI Anthropic base remains unchanged.
+src/providers/zai.rs::test::test_client_initialization	test	ported	spec/crig/providers/small_providers_spec.cr	OpenAI and Anthropic client builders initialize with the vendor endpoints.
 src/rerank.rs::struct::RerankResponse	struct	missing	-	auto-generated
 src/rerank.rs::struct::RerankResult	struct	missing	-	auto-generated
 src/rerank.rs::trait::RerankModel	trait	missing	-	auto-generated
