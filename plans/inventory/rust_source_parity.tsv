@@ -1075,7 +1075,7 @@ src/providers/ollama.rs::const::LLAMA3_2	missing	-	baseline
 src/providers/ollama.rs::const::LLAVA	missing	-	baseline
 src/providers/ollama.rs::const::MISTRAL	missing	-	baseline
 src/providers/ollama.rs::const::NOMIC_EMBED_TEXT	missing	-	baseline
-src/providers/ollama.rs::enum::Message	missing	-	baseline
+src/providers/ollama.rs::enum::Message	mapped	src/crig/providers/ollama.cr	Crystal message conversion preserves mixed user/tool-result ordering and serializes JSON tool results; unsupported non-base64 user images and tool-result images raise conversion errors. Empty assistant history retains a text-empty sentinel because OneOrMany forbids empty content.
 src/providers/ollama.rs::enum::ToolType	missing	-	baseline
 src/providers/ollama.rs::func::new	missing	-	baseline
 src/providers/ollama.rs::func::system	missing	-	baseline
@@ -1162,7 +1162,7 @@ src/providers/openai/completion/mod.rs::const::O3_MINI_2025_01_31	missing	-	base
 src/providers/openai/completion/mod.rs::const::O4_MINI	missing	-	baseline
 src/providers/openai/completion/mod.rs::const::O4_MINI_2025_04_16	missing	-	baseline
 src/providers/openai/completion/mod.rs::enum::AssistantContent	missing	-	baseline
-src/providers/openai/completion/mod.rs::enum::Message	missing	-	baseline
+src/providers/openai/completion/mod.rs::enum::Message	mapped	src/crig/providers/openai/completion.cr	Ported as `Crig::Providers::OpenAI::Chat::Message`, including `reasoning_content` replay.
 src/providers/openai/completion/mod.rs::enum::ReasoningDetails	missing	-	baseline
 src/providers/openai/completion/mod.rs::enum::SystemContentType	missing	-	baseline
 src/providers/openai/completion/mod.rs::enum::ToolChoice	missing	-	baseline
@@ -1171,7 +1171,7 @@ src/providers/openai/completion/mod.rs::enum::ToolResultContentValue	missing	-	b
 src/providers/openai/completion/mod.rs::enum::ToolType	missing	-	baseline
 src/providers/openai/completion/mod.rs::enum::UserContent	missing	-	baseline
 src/providers/openai/completion/mod.rs::func::as_text	missing	-	baseline
-src/providers/openai/completion/mod.rs::func::assistant_content_to_messages	missing	-	baseline
+src/providers/openai/completion/mod.rs::func::assistant_content_to_messages	mapped	src/crig/providers/openai/completion.cr	Implemented by `Chat::Message.from_core_message`, preserving non-empty reasoning blocks with newline separators.
 src/providers/openai/completion/mod.rs::func::from_string	missing	-	baseline
 src/providers/openai/completion/mod.rs::func::function	missing	-	baseline
 src/providers/openai/completion/mod.rs::func::new	missing	-	baseline
@@ -1459,124 +1459,124 @@ src/providers/perplexity.rs::const::SONAR	missing	-	baseline
 src/providers/perplexity.rs::const::SONAR_PRO	missing	-	baseline
 src/providers/perplexity.rs::struct::PerplexityBuilder	missing	-	baseline
 src/providers/perplexity.rs::struct::PerplexityExt	missing	-	baseline
-src/providers/perplexity.rs::type::Client	missing	-	baseline
-src/providers/perplexity.rs::type::ClientBuilder	missing	-	baseline
-src/providers/perplexity.rs::type::CompletionModel	missing	-	baseline
-src/providers/perplexity.rs::type::CompletionResponse	missing	-	baseline
-src/providers/together/client.rs::struct::TogetherExt	missing	-	baseline
-src/providers/together/client.rs::struct::TogetherExtBuilder	missing	-	baseline
-src/providers/together/client.rs::type::Client	missing	-	baseline
-src/providers/together/client.rs::type::ClientBuilder	missing	-	baseline
-src/providers/together/completion.rs::const::ALPACA_7B	missing	-	baseline
-src/providers/together/completion.rs::const::CHRONOS_HERMES_13B	missing	-	baseline
-src/providers/together/completion.rs::const::CODE_LLAMA_13B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::CODE_LLAMA_13B_INSTRUCT_TOGETHER	missing	-	baseline
-src/providers/together/completion.rs::const::CODE_LLAMA_34B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::CODE_LLAMA_34B_INSTRUCT_TOGETHER	missing	-	baseline
-src/providers/together/completion.rs::const::CODE_LLAMA_70B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::CODE_LLAMA_7B_INSTRUCT_TOGETHER	missing	-	baseline
-src/providers/together/completion.rs::const::DBRX_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::DEEPSEEK_CODER_33B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::DEEPSEEK_LLM_67B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::DOLPHIN_2_5_MIXTRAL_8X7B	missing	-	baseline
-src/providers/together/completion.rs::const::GEMMA_2B_IT	missing	-	baseline
-src/providers/together/completion.rs::const::GEMMA_2_27B_IT	missing	-	baseline
-src/providers/together/completion.rs::const::GEMMA_2_9B_IT	missing	-	baseline
-src/providers/together/completion.rs::const::GEMMA_7B_IT	missing	-	baseline
-src/providers/together/completion.rs::const::GUANACO_13B	missing	-	baseline
-src/providers/together/completion.rs::const::GUANACO_33B	missing	-	baseline
-src/providers/together/completion.rs::const::GUANACO_65B	missing	-	baseline
-src/providers/together/completion.rs::const::GUANACO_7B	missing	-	baseline
-src/providers/together/completion.rs::const::HERMES_2_THETA_LLAMA_3_70B	missing	-	baseline
-src/providers/together/completion.rs::const::KOALA_13B	missing	-	baseline
-src/providers/together/completion.rs::const::KOALA_7B	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_2_13B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_2_13B_CHAT_TOGETHER	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_2_70B_CHAT_TOGETHER	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_2_7B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_2_7B_CHAT_TOGETHER	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_1_405B_INSTRUCT_LITE_PRO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_1_405B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_1_70B_INSTRUCT_REFERENCE	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_1_70B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_1_8B_INSTRUCT_REFERENCE	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_1_8B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_2_11B_VISION_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_2_3B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_2_90B_VISION_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_70B_CHAT_HF	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT_GRADIENT_1048K	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT_LITE	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_8B_CHAT_HF	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_8B_CHAT_HF_INT4	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_8B_CHAT_HF_INT8	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_8B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_8B_INSTRUCT_LITE	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_3_8B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::LLAMA_VISION_FREE	missing	-	baseline
-src/providers/together/completion.rs::const::LLAVA_NEXT_MISTRAL_7B	missing	-	baseline
-src/providers/together/completion.rs::const::MISTRAL_7B_INSTRUCT_V0_1	missing	-	baseline
-src/providers/together/completion.rs::const::MISTRAL_7B_INSTRUCT_V0_2	missing	-	baseline
-src/providers/together/completion.rs::const::MISTRAL_7B_INSTRUCT_V0_3	missing	-	baseline
-src/providers/together/completion.rs::const::MIXTRAL_8X22B_INSTRUCT_V0_1	missing	-	baseline
-src/providers/together/completion.rs::const::MIXTRAL_8X7B_INSTRUCT_V0_1	missing	-	baseline
-src/providers/together/completion.rs::const::ML318BR	missing	-	baseline
-src/providers/together/completion.rs::const::MYTHOMAX_L2_13B	missing	-	baseline
-src/providers/together/completion.rs::const::MYTHOMAX_L2_13B_LITE	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_CAPYBARA_V1_9	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_HERMES_2_MISTRAL_DPO	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_HERMES_2_MIXTRAL_8X7B_DPO	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_HERMES_2_MIXTRAL_8X7B_SFT	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_HERMES_LLAMA2_13B	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_HERMES_LLAMA2_70B	missing	-	baseline
-src/providers/together/completion.rs::const::NOUS_HERMES_LLAMA2_7B	missing	-	baseline
-src/providers/together/completion.rs::const::OLMO_7B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::OPENCHAT_3_5	missing	-	baseline
-src/providers/together/completion.rs::const::OPENHERMES_2_5_MISTRAL_7B	missing	-	baseline
-src/providers/together/completion.rs::const::OPENHERMES_2_MISTRAL_7B	missing	-	baseline
-src/providers/together/completion.rs::const::OPENORCA_MISTRAL_7B_8K	missing	-	baseline
-src/providers/together/completion.rs::const::PLATYPUS2_70B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_0_5B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_110B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_14B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_1_8B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_32B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_4B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_72B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN1_5_7B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN2_5_72B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN2_5_7B_INSTRUCT_TURBO	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN_2_1_5B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN_2_72B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::QWEN_2_7B_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::REMM_SLERP_L2_13B	missing	-	baseline
-src/providers/together/completion.rs::const::SNORKEL_MISTRAL_PAIRRM_DPO	missing	-	baseline
-src/providers/together/completion.rs::const::SNOWFLAKE_ARCTIC_INSTRUCT	missing	-	baseline
-src/providers/together/completion.rs::const::SOLAR_10_7B_INSTRUCT_V1	missing	-	baseline
-src/providers/together/completion.rs::const::SOLAR_10_7B_INSTRUCT_V1_INT4	missing	-	baseline
-src/providers/together/completion.rs::const::TOPPY_M_7B	missing	-	baseline
-src/providers/together/completion.rs::const::VICUNA_13B_V1_3	missing	-	baseline
-src/providers/together/completion.rs::const::VICUNA_13B_V1_5	missing	-	baseline
-src/providers/together/completion.rs::const::VICUNA_13B_V1_5_16K	missing	-	baseline
-src/providers/together/completion.rs::const::VICUNA_7B_V1_3	missing	-	baseline
-src/providers/together/completion.rs::const::VICUNA_7B_V1_5	missing	-	baseline
-src/providers/together/completion.rs::const::WIZARDLM_13B_V1_2	missing	-	baseline
-src/providers/together/completion.rs::const::WIZARDLM_2_8X22B	missing	-	baseline
-src/providers/together/completion.rs::const::YI_34B_CHAT	missing	-	baseline
-src/providers/together/completion.rs::const::ZEPHYR_7B_BETA	missing	-	baseline
-src/providers/together/completion.rs::type::CompletionModel	missing	-	baseline
-src/providers/together/embedding.rs::const::BERT_BASE_UNCASED	missing	-	baseline
-src/providers/together/embedding.rs::const::BGE_BASE_EN_V1_5	missing	-	baseline
-src/providers/together/embedding.rs::const::BGE_LARGE_EN_V1_5	missing	-	baseline
-src/providers/together/embedding.rs::const::M2_BERT_2K_RETRIEVAL_ENCODER_V1	missing	-	baseline
-src/providers/together/embedding.rs::const::M2_BERT_80M_2K_RETRIEVAL	missing	-	baseline
-src/providers/together/embedding.rs::const::M2_BERT_80M_32K_RETRIEVAL	missing	-	baseline
-src/providers/together/embedding.rs::const::M2_BERT_80M_8K_RETRIEVAL	missing	-	baseline
-src/providers/together/embedding.rs::const::SENTENCE_BERT	missing	-	baseline
-src/providers/together/embedding.rs::const::UAE_LARGE_V1	missing	-	baseline
-src/providers/together/embedding.rs::type::EmbeddingModel	missing	-	baseline
+src/providers/perplexity.rs::type::Client	mapped	src/crig/providers/perplexity/client.cr	Ported as a concrete Crystal client wrapper.
+src/providers/perplexity.rs::type::ClientBuilder	mapped	src/crig/providers/perplexity/client.cr	Ported as a concrete Crystal builder wrapper.
+src/providers/perplexity.rs::type::CompletionModel	mapped	src/crig/providers/perplexity/completion.cr	Ported as a concrete Crystal completion model over Perplexity's chat-completions endpoint.
+src/providers/perplexity.rs::type::CompletionResponse	mapped	src/crig/providers/perplexity/completion.cr	Ported as the typed Perplexity completion response wrapper.
+src/providers/together/client.rs::struct::TogetherExt	mapped	src/crig/providers/together/client.cr	Ported as `Crig::Providers::Together::TogetherExt`.
+src/providers/together/client.rs::struct::TogetherExtBuilder	mapped	src/crig/providers/together/client.cr	Ported as `Crig::Providers::Together::TogetherExtBuilder`.
+src/providers/together/client.rs::type::Client	mapped	src/crig/providers/together/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Together::Client` wrapper with env/value constructors and model helpers.
+src/providers/together/client.rs::type::ClientBuilder	mapped	src/crig/providers/together/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Together::ClientBuilder`.
+src/providers/together/completion.rs::const::ALPACA_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CHRONOS_HERMES_13B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CODE_LLAMA_13B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CODE_LLAMA_13B_INSTRUCT_TOGETHER	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CODE_LLAMA_34B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CODE_LLAMA_34B_INSTRUCT_TOGETHER	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CODE_LLAMA_70B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::CODE_LLAMA_7B_INSTRUCT_TOGETHER	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::DBRX_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::DEEPSEEK_CODER_33B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::DEEPSEEK_LLM_67B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::DOLPHIN_2_5_MIXTRAL_8X7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GEMMA_2B_IT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GEMMA_2_27B_IT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GEMMA_2_9B_IT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GEMMA_7B_IT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GUANACO_13B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GUANACO_33B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GUANACO_65B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::GUANACO_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::HERMES_2_THETA_LLAMA_3_70B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::KOALA_13B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::KOALA_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_2_13B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_2_13B_CHAT_TOGETHER	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_2_70B_CHAT_TOGETHER	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_2_7B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_2_7B_CHAT_TOGETHER	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_1_405B_INSTRUCT_LITE_PRO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_1_405B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_1_70B_INSTRUCT_REFERENCE	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_1_70B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_1_8B_INSTRUCT_REFERENCE	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_1_8B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_2_11B_VISION_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_2_3B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_2_90B_VISION_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_70B_CHAT_HF	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT_GRADIENT_1048K	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT_LITE	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_70B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_8B_CHAT_HF	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_8B_CHAT_HF_INT4	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_8B_CHAT_HF_INT8	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_8B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_8B_INSTRUCT_LITE	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_3_8B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAMA_VISION_FREE	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::LLAVA_NEXT_MISTRAL_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MISTRAL_7B_INSTRUCT_V0_1	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MISTRAL_7B_INSTRUCT_V0_2	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MISTRAL_7B_INSTRUCT_V0_3	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MIXTRAL_8X22B_INSTRUCT_V0_1	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MIXTRAL_8X7B_INSTRUCT_V0_1	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::ML318BR	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MYTHOMAX_L2_13B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::MYTHOMAX_L2_13B_LITE	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_CAPYBARA_V1_9	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_HERMES_2_MISTRAL_DPO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_HERMES_2_MIXTRAL_8X7B_DPO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_HERMES_2_MIXTRAL_8X7B_SFT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_HERMES_LLAMA2_13B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_HERMES_LLAMA2_70B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::NOUS_HERMES_LLAMA2_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::OLMO_7B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::OPENCHAT_3_5	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::OPENHERMES_2_5_MISTRAL_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::OPENHERMES_2_MISTRAL_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::OPENORCA_MISTRAL_7B_8K	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::PLATYPUS2_70B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_0_5B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_110B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_14B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_1_8B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_32B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_4B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_72B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN1_5_7B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN2_5_72B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN2_5_7B_INSTRUCT_TURBO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN_2_1_5B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN_2_72B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::QWEN_2_7B_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::REMM_SLERP_L2_13B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::SNORKEL_MISTRAL_PAIRRM_DPO	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::SNOWFLAKE_ARCTIC_INSTRUCT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::SOLAR_10_7B_INSTRUCT_V1	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::SOLAR_10_7B_INSTRUCT_V1_INT4	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::TOPPY_M_7B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::VICUNA_13B_V1_3	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::VICUNA_13B_V1_5	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::VICUNA_13B_V1_5_16K	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::VICUNA_7B_V1_3	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::VICUNA_7B_V1_5	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::WIZARDLM_13B_V1_2	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::WIZARDLM_2_8X22B	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::YI_34B_CHAT	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::const::ZEPHYR_7B_BETA	mapped	src/crig/providers/together/completion.cr	ported in `src/crig/providers/together/completion.cr`
+src/providers/together/completion.rs::type::CompletionModel	mapped	src/crig/providers/together/completion.cr	Ported as a concrete Crystal completion model over Together's OpenAI-compatible endpoint.
+src/providers/together/embedding.rs::const::BERT_BASE_UNCASED	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::BGE_BASE_EN_V1_5	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::BGE_LARGE_EN_V1_5	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::M2_BERT_2K_RETRIEVAL_ENCODER_V1	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::M2_BERT_80M_2K_RETRIEVAL	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::M2_BERT_80M_32K_RETRIEVAL	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::M2_BERT_80M_8K_RETRIEVAL	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::SENTENCE_BERT	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::const::UAE_LARGE_V1	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
+src/providers/together/embedding.rs::type::EmbeddingModel	mapped	src/crig/providers/together/embedding.cr	Ported as a concrete Crystal embedding model over Together's OpenAI-compatible endpoint.
 src/providers/venice/audio_generation.rs::const::TTS_ELEVENLABS_TURBO_V2_5	missing	-	baseline
 src/providers/venice/audio_generation.rs::const::TTS_INWORLD_1_5_MAX	missing	-	baseline
 src/providers/venice/audio_generation.rs::const::TTS_KOKORO	missing	-	baseline

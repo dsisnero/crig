@@ -618,18 +618,18 @@ src/providers/mistral/model_listing.rs::test::entry_tolerates_a_minimal_listing	
 src/providers/mistral/transcription.rs::test::test_mistral_transcription_response_deserialize	ported	spec/crig/providers/mistral_main_spec.cr	Mistral transcription response fixture deserializes typed usage and segments.
 src/providers/mistral/transcription.rs::test::test_response_conversion	ported	spec/crig/providers/mistral_main_spec.cr	Mistral transcription response converts to the core transcription response.
 src/providers/moonshot.rs::test::anthropic_primary_override_wins	missing	-	baseline
-src/providers/moonshot.rs::test::moonshot_joins_multiple_reasoning_blocks_with_newline	missing	-	baseline
-src/providers/moonshot.rs::test::moonshot_preserves_reasoning_content_in_assistant_history	missing	-	baseline
-src/providers/moonshot.rs::test::moonshot_required_tool_choice_is_coerced	missing	-	baseline
-src/providers/moonshot.rs::test::moonshot_specific_tool_choice_is_rejected	missing	-	baseline
+src/providers/moonshot.rs::test::moonshot_joins_multiple_reasoning_blocks_with_newline	ported	spec/crig/providers/moonshot_spec.cr	Replay joins reasoning blocks with a newline.
+src/providers/moonshot.rs::test::moonshot_preserves_reasoning_content_in_assistant_history	ported	spec/crig/providers/moonshot_spec.cr	Replay preserves assistant reasoning alongside tool calls.
+src/providers/moonshot.rs::test::moonshot_required_tool_choice_is_coerced	ported	spec/crig/providers/moonshot_spec.cr	Required is coerced to auto and appends Moonshot's vendor steering user turn.
+src/providers/moonshot.rs::test::moonshot_specific_tool_choice_is_rejected	ported	spec/crig/providers/moonshot_spec.cr	Specific tool choice fails with Moonshot's provider-specific error.
 src/providers/moonshot.rs::test::normalize_openai_style_base_to_anthropic_base	missing	-	baseline
 src/providers/moonshot.rs::test::normalize_preserves_existing_anthropic_base	missing	-	baseline
 src/providers/moonshot.rs::test::test_client_initialization	missing	-	baseline
 src/providers/ollama.rs::test::classify_ndjson_line_is_known_or_corrupt	missing	-	baseline
 src/providers/ollama.rs::test::done_reason_maps_documented_values_and_preserves_the_rest	missing	-	baseline
-src/providers/ollama.rs::test::empty_assistant_history_converts_to_empty_content_not_a_sentinel	missing	-	baseline
+src/providers/ollama.rs::test::empty_assistant_history_converts_to_empty_content_not_a_sentinel	partial	src/crig/providers/ollama.cr	Crig::OneOrMany cannot represent the upstream empty assistant vector yet; Crystal retains a text-empty sentinel pending core-container parity.
 src/providers/ollama.rs::test::leaves_unterminated_or_inline_reasoning_markers_visible	missing	-	baseline
-src/providers/ollama.rs::test::mixed_user_content_preserves_message_order	missing	-	baseline
+src/providers/ollama.rs::test::mixed_user_content_preserves_message_order	ported	spec/crig/providers/ollama/client_spec.cr	User text and tool-result messages retain their original order, JSON tool-result payloads retain JSON encoding, and unsupported image tool results are rejected.
 src/providers/ollama.rs::test::ndjson_buffer_handles_empty_chunk	missing	-	baseline
 src/providers/ollama.rs::test::ndjson_buffer_handles_multi_byte_utf8_split_across_chunks	missing	-	baseline
 src/providers/ollama.rs::test::ndjson_buffer_reassembles_line_split_across_chunks	missing	-	baseline
@@ -641,17 +641,17 @@ src/providers/ollama.rs::test::response_metadata_is_normalized	missing	-	baselin
 src/providers/ollama.rs::test::splits_legacy_reasoning_with_or_without_opening_marker	missing	-	baseline
 src/providers/ollama.rs::test::streaming_terminal_record_is_normalized	missing	-	baseline
 src/providers/ollama.rs::test::test_client_initialization	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_num_predict_from_additional_params_wins	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_num_predict_without_additional_params	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_options_omit_unset_parameters	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_with_level_high_think_param	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_with_level_invalid_think_param	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_with_level_low_think_param	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_with_level_medium_think_param	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_with_output_schema	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_with_think_omitted_by_default	missing	-	baseline
+src/providers/ollama.rs::test::test_completion_request_num_predict_from_additional_params_wins	ported	spec/crig/providers/ollama/num_predict_spec.cr	Explicit `num_predict` in additional parameters overrides the max-token fallback.
+src/providers/ollama.rs::test::test_completion_request_num_predict_without_additional_params	ported	spec/crig/providers/ollama/num_predict_spec.cr	max_tokens serializes to options.num_predict when no additional parameters are supplied.
+src/providers/ollama.rs::test::test_completion_request_options_omit_unset_parameters	ported	spec/crig/providers/ollama/num_predict_spec.cr	Unset Ollama options serialize as an empty object, without a null temperature.
+src/providers/ollama.rs::test::test_completion_request_with_level_high_think_param	ported	spec/crig/providers/ollama/client_spec.cr	Ollama accepts high think level from additional parameters.
+src/providers/ollama.rs::test::test_completion_request_with_level_invalid_think_param	ported	spec/crig/providers/ollama/client_spec.cr	Ollama rejects unsupported think levels from additional parameters.
+src/providers/ollama.rs::test::test_completion_request_with_level_low_think_param	ported	spec/crig/providers/ollama/client_spec.cr	Ollama accepts low think level from additional parameters.
+src/providers/ollama.rs::test::test_completion_request_with_level_medium_think_param	ported	spec/crig/providers/ollama/client_spec.cr	Ollama accepts medium think level from additional parameters.
+src/providers/ollama.rs::test::test_completion_request_with_output_schema	ported	spec/crig/providers/ollama/client_spec.cr	Ollama serializes the core output schema as the format field.
+src/providers/ollama.rs::test::test_completion_request_with_think_omitted_by_default	ported	spec/crig/providers/ollama/client_spec.cr	Ollama omits think and keep_alive unless supplied in additional parameters.
 src/providers/ollama.rs::test::test_completion_request_with_think_param	missing	-	baseline
-src/providers/ollama.rs::test::test_completion_request_without_output_schema	missing	-	baseline
+src/providers/ollama.rs::test::test_completion_request_without_output_schema	ported	spec/crig/providers/ollama/client_spec.cr	Ollama omits format when the core request has no output schema.
 src/providers/ollama.rs::test::test_empty_thinking_content	missing	-	baseline
 src/providers/ollama.rs::test::test_message_conversion	missing	-	baseline
 src/providers/ollama.rs::test::test_message_conversion_with_thinking	missing	-	baseline
@@ -659,7 +659,7 @@ src/providers/ollama.rs::test::test_streaming_response_with_thinking	missing	-	b
 src/providers/ollama.rs::test::test_thinking_with_tool_calls	missing	-	baseline
 src/providers/ollama.rs::test::test_tool_definition_conversion	missing	-	baseline
 src/providers/ollama.rs::test::tool_call_turn_upgrades_a_plain_stop_to_tool_calls	missing	-	baseline
-src/providers/ollama.rs::test::unsupported_user_content_returns_a_conversion_error	missing	-	baseline
+src/providers/ollama.rs::test::unsupported_user_content_returns_a_conversion_error	ported	spec/crig/providers/ollama/client_spec.cr	Unsupported Ollama audio/video and non-base64 image content fail before request construction.
 src/providers/ollama.rs::test::wire_message_conversion_preserves_the_daemon_tool_call_id	missing	-	baseline
 src/providers/openai/client.rs::test::api_switch_preserves_non_completion_capabilities	missing	-	baseline
 src/providers/openai/client.rs::test::test_client_initialization	missing	-	baseline
@@ -671,10 +671,10 @@ src/providers/openai/client.rs::test::test_message_to_message_conversion	missing
 src/providers/openai/client.rs::test::test_user_message_multiple_parts_serializes_as_array	missing	-	baseline
 src/providers/openai/client.rs::test::test_user_message_single_image_serializes_as_array	missing	-	baseline
 src/providers/openai/client.rs::test::test_user_message_single_text_serializes_as_string	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::additional_params_function_tools_merge_and_native_tools_stay	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::assistant_reasoning_alone_is_dropped	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::assistant_reasoning_is_attached_to_tool_call_message	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::assistant_reasoning_roundtrips_back_to_rig_message	missing	-	baseline
+src/providers/openai/completion/mod.rs::test::additional_params_function_tools_merge_and_native_tools_stay	ported	spec/crig/providers/together_main_spec.cr	Together regression covers function-tool merging while preserving native raw tools for the shared OpenAI-compatible request path.
+src/providers/openai/completion/mod.rs::test::assistant_reasoning_alone_is_dropped	ported	spec/crig/providers/openai/reasoning_history_spec.cr	Drops a reasoning-only assistant turn.
+src/providers/openai/completion/mod.rs::test::assistant_reasoning_is_attached_to_tool_call_message	ported	spec/crig/providers/openai/reasoning_history_spec.cr	Attaches reasoning to replayed text and tool calls.
+src/providers/openai/completion/mod.rs::test::assistant_reasoning_roundtrips_back_to_rig_message	ported	spec/crig/providers/openai/reasoning_history_spec.cr	Roundtrips assistant reasoning from the wire message.
 src/providers/openai/completion/mod.rs::test::base64_image_without_detail_defaults_to_auto	missing	-	baseline
 src/providers/openai/completion/mod.rs::test::completion_response_tolerates_null_or_missing_envelope_metadata	missing	-	baseline
 src/providers/openai/completion/mod.rs::test::deserialize_llama_cpp_response_with_reasoning_content	missing	-	baseline
@@ -1060,13 +1060,13 @@ src/providers/openrouter/completion.rs::test::test_video_url_helper_passes_url_t
 src/providers/openrouter/transcription.rs::test::test_infer_format_from_filename	missing	-	baseline
 src/providers/openrouter/transcription.rs::test::test_transcription_response_deserialization	missing	-	baseline
 src/providers/openrouter/transcription.rs::test::test_transcription_response_without_usage	missing	-	baseline
-src/providers/perplexity.rs::test::perplexity_drops_tool_choice_instead_of_erroring	missing	-	baseline
-src/providers/perplexity.rs::test::perplexity_finalize_flattens_text_only_content_arrays	missing	-	baseline
-src/providers/perplexity.rs::test::perplexity_finalize_strips_tool_history_and_preserves_alternation	missing	-	baseline
-src/providers/perplexity.rs::test::perplexity_prepare_request_drops_tools	missing	-	baseline
-src/providers/perplexity.rs::test::test_client_initialization	missing	-	baseline
-src/providers/together/client.rs::test::test_client_initialization	missing	-	baseline
-src/providers/together/completion.rs::test::together_request_conversion_errors_when_all_messages_are_filtered	missing	-	baseline
+src/providers/perplexity.rs::test::perplexity_drops_tool_choice_instead_of_erroring	ported	spec/crig/providers/perplexity_main_spec.cr	Unsupported tools and tool choice are omitted from Perplexity requests.
+src/providers/perplexity.rs::test::perplexity_finalize_flattens_text_only_content_arrays	ported	spec/crig/providers/perplexity_main_spec.cr	Text-only multipart core content is flattened into Perplexity's plain string body.
+src/providers/perplexity.rs::test::perplexity_finalize_strips_tool_history_and_preserves_alternation	ported	spec/crig/providers/perplexity_main_spec.cr	Pure tool-call and tool-result history turns are omitted; adjacent same-role turns merge to preserve alternation.
+src/providers/perplexity.rs::test::perplexity_prepare_request_drops_tools	ported	spec/crig/providers/perplexity_main_spec.cr	Perplexity request payload omits unsupported tool definitions and tool choice.
+src/providers/perplexity.rs::test::test_client_initialization	ported	spec/crig/providers/perplexity_main_spec.cr	Direct and builder client initialization are covered in the focused provider spec.
+src/providers/together/client.rs::test::test_client_initialization	ported	src/crig/providers/together/client.cr,spec/crig/providers/together_main_spec.cr	Client direct and builder initialization are covered in Crystal provider specs.
+src/providers/together/completion.rs::test::together_request_conversion_errors_when_all_messages_are_filtered	ported	src/crig/providers/together/completion.cr,spec/crig/providers/together_main_spec.cr	Request conversion failure when reasoning-only history is filtered is covered in Crystal specs.
 src/providers/venice/client.rs::test::test_client_initialization	missing	-	baseline
 src/providers/venice/completion.rs::test::completion_response_preserves_venice_blocks	missing	-	baseline
 src/providers/venice/completion.rs::test::venice_parameters_only_serialize_set_fields	missing	-	baseline
