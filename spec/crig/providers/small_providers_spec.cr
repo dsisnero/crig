@@ -743,6 +743,25 @@ describe Crig::Providers::Copilot do
     http_server.close
   end
 
+  it "carries a Copilot streaming request ID into the terminal response" do
+    http_server = HTTP::Server.new do |context|
+      context.response.headers["x-request-id"] = "req-copilot"
+      context.response.content_type = "text/event-stream"
+      context.response.print("data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n\n")
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    stream = Crig::Providers::Copilot::Client.new("token", "http://127.0.0.1:#{address.port}")
+      .completion_model("gpt-4o")
+      .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    stream.each_item { |item| items << item }
+
+    items.last.final.not_nil!.provider_request_id.should eq("req-copilot")
+    http_server.close
+  end
+
   it "supports client initialization with access token" do
     client = Crig::Providers::Copilot::Client.new("test-token")
     client.access_token.should eq("test-token")

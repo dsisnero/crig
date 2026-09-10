@@ -982,7 +982,7 @@ src/providers/copilot/mod.rs::test::error_response_with_error_field	test	intenti
 src/providers/copilot/mod.rs::test::error_response_with_message_field	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/copilot/mod.rs::test::responses_unary_wire_id_survives_normalize	test	ported	spec/crig/providers/small_providers_spec.cr	Responses API completion keeps the parsed wire payload and typed assistant content.
 src/providers/copilot/mod.rs::test::routes_codex_models_to_responses	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/copilot/mod.rs::test::streaming_terminals_carry_request_id_into_stream_final	test	missing	-	auto-generated
+src/providers/copilot/mod.rs::test::streaming_terminals_carry_request_id_into_stream_final	test	ported	src/crig/client/completion.cr,src/crig/providers/copilot.cr,spec/crig/providers/small_providers_spec.cr	Copilot chat and Responses stream terminals preserve the HTTP `x-request-id`.
 src/providers/copilot/mod.rs::type::Client	type	ported	src/crig/providers/copilot.cr:76	-
 src/providers/copilot/mod.rs::type::ClientBuilder	type	intentional_divergence	-	Crystal uses concrete CopilotBuilder struct instead of Rust type alias; copilot.cr:34
 src/providers/deepseek.rs::const::DEEPSEEK_CHAT	const	ported	-	ported in `src/crig/providers/deepseek.cr`

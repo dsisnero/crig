@@ -249,7 +249,6 @@ module Crig
             temperature: request.temperature,
             tools: request.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
             max_tokens: request.max_tokens,
-            stream: true,
           )
           response = @client.post_json(
             "/chat/completions",
@@ -259,7 +258,7 @@ module Crig
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) unless response.success?
 
-          raw_choices = parse_chat_stream(text)
+          raw_choices = parse_chat_stream(text, response.headers["x-request-id"]?)
           Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
         end
 
@@ -278,7 +277,7 @@ module Crig
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) unless response.success?
 
-          raw_choices = parse_responses_stream(text)
+          raw_choices = parse_responses_stream(text, response.headers["x-request-id"]?)
           Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
         end
 
@@ -306,7 +305,7 @@ module Crig
           items
         end
 
-        private def parse_chat_stream(text : String) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
+        private def parse_chat_stream(text : String, provider_request_id : String? = nil) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
           raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
           final_usage = Crig::Completion::Usage.new
 
@@ -333,12 +332,12 @@ module Crig
           end
 
           raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(final_usage),
+            Crig::Client::FinalCompletionResponse.new(final_usage, provider_request_id),
           )
           raw_choices
         end
 
-        private def parse_responses_stream(text : String) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
+        private def parse_responses_stream(text : String, provider_request_id : String? = nil) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
           raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
           usage = Crig::Completion::Usage.new
 
@@ -363,7 +362,7 @@ module Crig
           end
 
           raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(usage),
+            Crig::Client::FinalCompletionResponse.new(usage, provider_request_id),
           )
           raw_choices
         end

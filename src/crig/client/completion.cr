@@ -5,8 +5,9 @@ module Crig
       include Crig::Completion::GetTokenUsage
 
       getter usage : Crig::Completion::Usage?
+      getter provider_request_id : String?
 
-      def initialize(@usage : Crig::Completion::Usage? = nil)
+      def initialize(@usage : Crig::Completion::Usage? = nil, @provider_request_id : String? = nil)
       end
 
       def token_usage : Crig::Completion::Usage?
