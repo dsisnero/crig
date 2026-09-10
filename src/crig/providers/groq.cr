@@ -499,3 +499,5 @@ module Crig
     end
   end
 end
+
+require "./groq/model_listing"
