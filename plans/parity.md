@@ -62,6 +62,7 @@
   - [x] Mistral multimodal completion, response/usage normalization, embedding dimensions, model listing, and transcription regressions.
   - [x] Mistral raw request-finalization edge cases: refusal retagging, text flattening, fail-closed unsupported content, and idempotence.
   - [x] Mistral streaming response lifecycle and provider-native terminal usage regression.
+  - [x] Copilot trusted token routing, panel/edits intent headers, and typed Responses API normalization.
 - [ ] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
 
 ### Phase 6 — New capability surface (M)

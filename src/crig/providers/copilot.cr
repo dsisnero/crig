@@ -31,6 +31,15 @@ module Crig
 
       CODEX_MODELS = [GPT_5_3_CODEX, GPT_5_1_CODEX]
 
+      enum Intent
+        Panel
+        Edits
+
+        def to_header : String
+          panel? ? "conversation-panel" : "conversation-edits"
+        end
+      end
+
       struct CopilotBuilder
         getter access_token : String?
         getter base_url : String
@@ -79,8 +88,19 @@ module Crig
 
         def initialize(
           @access_token : String,
-          @base_url : String = GITHUB_COPILOT_API_BASE_URL,
+          base_url : String = GITHUB_COPILOT_API_BASE_URL,
         )
+          @base_url = base_url == GITHUB_COPILOT_API_BASE_URL ? self.class.base_url_from_token(@access_token) || base_url : base_url
+        end
+
+        def self.base_url_from_token(token : String) : String?
+          proxy_endpoint = token.split(';').find { |part| part.starts_with?("proxy-ep=") }.try { |part| part.lchop("proxy-ep=") }
+          return unless proxy_endpoint
+
+          host = proxy_endpoint.lchop("https://")
+          return unless host.starts_with?("proxy.") && host.ends_with?(".githubcopilot.com") && !host.includes?('/')
+
+          "https://api.#{host.lchop("proxy.")}"
         end
 
         def self.builder : CopilotBuilder
@@ -135,12 +155,25 @@ module Crig
 
         getter client : Client
         getter model : String
+        getter intent : Intent
 
-        def initialize(@client : Client, @model : String)
+        def initialize(@client : Client, @model : String, @intent : Intent = Intent::Panel)
         end
 
         def self.make(client : Client, model : String) : self
           new(client, model)
+        end
+
+        def with_intent(intent : Intent) : self
+          self.class.new(@client, @model, intent)
+        end
+
+        def with_panel_intent : self
+          with_intent(Intent::Panel)
+        end
+
+        def with_edits_intent : self
+          with_intent(Intent::Edits)
         end
 
         def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -180,14 +213,14 @@ module Crig
         end
 
         private def completion_chat(request : Crig::Completion::Request::CompletionRequest)
-          payload = Crig::Providers::OpenAI::CompletionRequest.new(
+          payload = Crig::Providers::OpenAI::Chat::CompletionRequest.new(
             model: @model,
             messages: build_chat_messages(request),
             temperature: request.temperature,
             tools: request.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
             max_tokens: request.max_tokens,
           )
-          response = @client.post_json("/chat/completions", payload.to_json_value.to_json)
+          response = @client.post_json("/chat/completions", payload.to_json_value.to_json, {"openai-intent" => @intent.to_header})
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) unless response.success?
 
@@ -199,26 +232,18 @@ module Crig
         private def completion_responses(request : Crig::Completion::Request::CompletionRequest)
           payload = Crig::Providers::OpenAI::CompletionRequest.new(
             model: @model,
-            input: build_responses_input(request),
-            tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool(tool) },
+            input: Crig::OneOrMany(Crig::Providers::OpenAI::InputItem).many(build_responses_input(request)),
+            tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool) },
           )
-          response = @client.post_json("/responses", payload.to_json_value.to_json)
+          response = @client.post_json("/responses", payload.to_json_value.to_json, {"openai-intent" => @intent.to_header})
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) unless response.success?
 
-          parsed = JSON.parse(text)
-          Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text)
-          Crig::Completion::CompletionResponse(JSON::Any).new(
-            Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-              Crig::Completion::AssistantContent.text(text),
-            ),
-            Crig::Completion::Usage.new,
-            parsed,
-          )
+          Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text).to_completion_response
         end
 
         private def stream_chat(request : Crig::Completion::Request::CompletionRequest)
-          payload = Crig::Providers::OpenAI::CompletionRequest.new(
+          payload = Crig::Providers::OpenAI::Chat::CompletionRequest.new(
             model: @model,
             messages: build_chat_messages(request),
             temperature: request.temperature,
@@ -229,7 +254,7 @@ module Crig
           response = @client.post_json(
             "/chat/completions",
             payload.to_json_value.to_json,
-            {"Accept" => "text/event-stream"},
+            {"Accept" => "text/event-stream", "openai-intent" => @intent.to_header},
           )
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) unless response.success?
@@ -241,14 +266,14 @@ module Crig
         private def stream_responses(request : Crig::Completion::Request::CompletionRequest)
           payload = Crig::Providers::OpenAI::CompletionRequest.new(
             model: @model,
-            input: build_responses_input(request),
-            tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool(tool) },
+            input: Crig::OneOrMany(Crig::Providers::OpenAI::InputItem).many(build_responses_input(request)),
+            tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool) },
             stream: true,
           )
           response = @client.post_json(
             "/responses",
             payload.to_json_value.to_json,
-            {"Accept" => "text/event-stream"},
+            {"Accept" => "text/event-stream", "openai-intent" => @intent.to_header},
           )
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) unless response.success?

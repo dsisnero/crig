@@ -174,7 +174,7 @@ describe Crig::Providers::Moonshot do
     payload["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
     payload["tool_choice"].as_s.should eq("auto")
 
-    expect_raises(Crig::Completion::CompletionError, /Unsupported tool choice type/) do
+    expect_raises(Crig::Completion::CompletionError, /Moonshot does not support forcing a specific tool/) do
       Crig::Providers::Moonshot::MoonshotCompletionRequest.from_request(
         Crig::Providers::Moonshot::KIMI_K2_5,
         Crig::Completion::Request::CompletionRequestBuilder
@@ -702,6 +702,47 @@ describe Crig::Providers::ChatGPT do
 end
 
 describe Crig::Providers::Copilot do
+  it "derives the trusted API endpoint from a Copilot proxy token" do
+    client = Crig::Providers::Copilot::Client.new(
+      "tid=1;proxy-ep=proxy.individual.githubcopilot.com;exp=2",
+    )
+
+    client.base_url.should eq("https://api.individual.githubcopilot.com")
+  end
+
+  it "rejects unsafe token-derived proxy endpoints" do
+    client = Crig::Providers::Copilot::Client.new(
+      "tid=1;proxy-ep=http://proxy.individual.githubcopilot.com;exp=2",
+    )
+
+    client.base_url.should eq(Crig::Providers::Copilot::GITHUB_COPILOT_API_BASE_URL)
+  end
+
+  it "defaults completion intent to panel and supports edits" do
+    model = Crig::Providers::Copilot::Client.new("token").completion_model("gpt-4o")
+
+    model.intent.should eq(Crig::Providers::Copilot::Intent::Panel)
+    model.with_edits_intent.intent.should eq(Crig::Providers::Copilot::Intent::Edits)
+    model.with_edits_intent.with_panel_intent.intent.should eq(Crig::Providers::Copilot::Intent::Panel)
+  end
+
+  it "normalizes a Copilot Responses API completion instead of returning raw JSON" do
+    http_server = HTTP::Server.new do |context|
+      context.response.content_type = "application/json"
+      context.response.print(%({"id":"resp_123","object":"response","created_at":1700000000,"status":"completed","error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"model":"gpt-5.3-codex","usage":{"input_tokens":4,"output_tokens":3,"total_tokens":7},"output":[{"type":"message","id":"msg_123","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hello"}]}],"tools":[]}))
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    response = Crig::Providers::Copilot::Client.new("token", "http://127.0.0.1:#{address.port}")
+      .completion_model(Crig::Providers::Copilot::GPT_5_3_CODEX)
+      .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+
+    response.choice.first.text.not_nil!.text.should eq("hello")
+    response.raw_response["id"].as_s.should eq("resp_123")
+    http_server.close
+  end
+
   it "supports client initialization with access token" do
     client = Crig::Providers::Copilot::Client.new("test-token")
     client.access_token.should eq("test-token")
