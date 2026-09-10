@@ -17,12 +17,12 @@ module Crig
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::ImageGenerationError.from_http_response(response.status_code, text)
+            raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers)
           end
 
           parsed = JSON.parse(text)
           if parsed["error"]?
-            raise Crig::ImageGenerationError.from_http_response(response.status_code, text)
+            raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers)
           end
 
           gen_response = GenerateContentResponse.from_json(text)

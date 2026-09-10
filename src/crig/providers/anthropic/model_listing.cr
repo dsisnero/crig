@@ -12,25 +12,29 @@ module Crig
         end
 
         def list_all : Crig::ModelList
-          path = "/v1/models"
-          uri = "#{@client.base_url.rstrip('/')}/#{path.lstrip('/')}"
           headers = HTTP::Headers{
-            "x-api-key"         => @client.api_key,
+            "x-api-key"         => @client.api_key.token,
             "anthropic-version" => "2023-06-01",
             "Accept"            => "application/json",
           }
-          response = HTTP::Client.get(uri, headers: headers)
-          raise Crig::ModelListingError.api_error(response.status_code, response.body) unless response.success?
 
-          parsed = JSON.parse(response.body)
-          entries = parsed["data"].as_a.map do |entry|
-            Crig::Model::Model.new(
-              entry["id"].as_s,
-              name: entry["display_name"].as_s,
-            )
+          Crig::Providers::Internal::ModelListing.paginate_models do |cursor|
+            path = "/v1/models"
+            path += "?#{Crig::Providers::Internal::ModelListing.query_pair("after_id", cursor)}" if cursor
+            response = HTTP::Client.get(@client.build_uri(path), headers: headers)
+            raise Crig::Completion::CompletionError.new(response.body) unless response.success?
+
+            parsed = JSON.parse(response.body)
+            entries = parsed["data"].as_a.map do |entry|
+              Crig::Model::Model.new(
+                entry["id"].as_s,
+                name: entry["display_name"].as_s,
+              )
+            end
+            last_id = parsed["last_id"]?.try(&.as_s?)
+            next_cursor = parsed["has_more"]?.try(&.as_bool) == true ? last_id.presence : nil
+            {entries, next_cursor}
           end
-
-          Crig::ModelList.new(entries)
         end
       end
     end

@@ -12,23 +12,27 @@ module Crig
         end
 
         def list_all : Crig::ModelList
-          path = "/v1beta/models"
-          uri = "#{@client.base_url.rstrip('/')}/#{path.lstrip('/')}?key=#{@client.api_key}"
           headers = HTTP::Headers{"Accept" => "application/json"}
-          response = HTTP::Client.get(uri, headers: headers)
-          raise Crig::ModelListingError.api_error(response.status_code, response.body) unless response.success?
 
-          parsed = JSON.parse(response.body)
-          entries = parsed["models"].as_a.map do |entry|
-            id = entry["name"].as_s.split('/').last
-            Crig::Model::Model.new(
-              id,
-              name: entry["displayName"]?.try(&.as_s),
-              description: entry["description"]?.try(&.as_s),
-            )
+          Crig::Providers::Internal::ModelListing.paginate_models do |cursor|
+            path = "/v1beta/models?pageSize=1000"
+            path += "&#{Crig::Providers::Internal::ModelListing.query_pair("pageToken", cursor)}" if cursor
+            response = HTTP::Client.get(@client.build_uri(path), headers: headers)
+            raise Crig::Completion::CompletionError.new(response.body) unless response.success?
+
+            parsed = JSON.parse(response.body)
+            entries = parsed["models"]?.try(&.as_a) || [] of JSON::Any
+            models = entries.map do |entry|
+              id = entry["baseModelId"]?.try(&.as_s?).presence || entry["name"].as_s.lchop("models/").presence || raise Crig::Completion::CompletionError.new("Gemini model entry missing usable baseModelId and name")
+              Crig::Model::Model.new(
+                id,
+                name: entry["displayName"]?.try(&.as_s),
+                description: entry["description"]?.try(&.as_s),
+                context_length: entry["inputTokenLimit"]?.try(&.as_i),
+              )
+            end
+            {models, parsed["nextPageToken"]?.try(&.as_s?).presence}
           end
-
-          Crig::ModelList.new(entries)
         end
       end
     end

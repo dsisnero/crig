@@ -6,12 +6,14 @@ module Crig
 
     getter status : Int32?
     getter body : String
+    @[JSON::Field(ignore: true)]
+    getter headers : HTTP::Headers?
 
-    def initialize(@status : Int32? = nil, @body : String = "")
+    def initialize(@status : Int32? = nil, @body : String = "", @headers : HTTP::Headers? = nil)
     end
 
-    def self.without_status(body : String) : self
-      new(status: nil, body: body)
+    def self.without_status(body : String, headers : HTTP::Headers? = nil) : self
+      new(status: nil, body: body, headers: headers)
     end
 
     def to_s(io : IO) : Nil

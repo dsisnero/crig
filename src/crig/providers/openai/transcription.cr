@@ -69,12 +69,12 @@ module Crig
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::TranscriptionError.new(text)
+            raise Crig::TranscriptionError.from_http_response(response.status_code, text, response.headers)
           end
 
           parsed = JSON.parse(text)
-          if error = parsed["error"]?
-            raise Crig::TranscriptionError.new(error["message"].as_s)
+          if parsed["error"]?
+            raise Crig::TranscriptionError.from_http_response(response.status_code, text, response.headers)
           end
 
           TranscriptionResponse.from_json(text).to_crig_response

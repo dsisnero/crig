@@ -105,8 +105,9 @@ module Crig
         end
 
         def build_uri(path : String, sse : Bool = false) : String
+          separator = path.includes?("?") ? "&" : "?"
           suffix = sse ? "&alt=sse" : ""
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}?key=#{@ext.api_key}#{suffix}"
+          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}#{separator}key=#{@ext.api_key}#{suffix}"
         end
 
         def post_json(path : String, body : String, sse : Bool = false) : HTTP::Client::Response

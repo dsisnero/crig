@@ -58,6 +58,7 @@
 - [ ] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
+  - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.
   - [x] Mistral multimodal completion, response/usage normalization, embedding dimensions, model listing, and transcription regressions.
   - [x] Mistral raw request-finalization edge cases: refusal retagging, text flattening, fail-closed unsupported content, and idempotence.

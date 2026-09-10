@@ -1711,7 +1711,7 @@ describe Crig::Providers::OpenAI::ImageGenerationModel do
 
     client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
 
-    expect_raises(Crig::ImageGenerationError, /BAD_REQUEST: invalid request/) do
+    expect_raises(Crig::ImageGenerationError, /HttpError: 400 invalid request/) do
       client.image_generation_model(Crig::Providers::OpenAI::DALL_E_2)
         .image_generation(Crig::ImageGenerationRequest.new("A dog", 256, 256))
     end
@@ -1829,7 +1829,7 @@ describe Crig::Providers::OpenAI::AudioGenerationModel do
 
     client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
 
-    expect_raises(Crig::AudioGenerationError, /BAD_REQUEST: audio failed/) do
+    expect_raises(Crig::AudioGenerationError, /HttpError: 400 audio failed/) do
       client.audio_generation_model(Crig::Providers::OpenAI::TTS_1_HD)
         .audio_generation(
           Crig::AudioGenerationRequest.new(

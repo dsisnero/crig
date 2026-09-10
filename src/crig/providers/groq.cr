@@ -480,7 +480,7 @@ module Crig
             body: io.to_s,
           )
           body = response.body
-          raise Crig::TranscriptionError.new(body) if response.status_code >= 400
+          raise Crig::TranscriptionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(body)
           if message = parsed["message"]?.try(&.as_s?)

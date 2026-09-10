@@ -13,7 +13,7 @@ src/audio_generation.rs::struct::AudioGenerationRequest	struct	ported	src/crig/a
 src/audio_generation.rs::struct::AudioGenerationRequestBuilder	struct	ported	src/crig/audio_generation.cr,spec/crig_spec.cr	Builder composition plus `send`/`send_async` behavior are ported with direct coverage; Rust generic builder typing is intentionally adapted to a Crystal model slot plus channel-based async helpers.
 src/audio_generation.rs::struct::AudioGenerationResponse	struct	ported	src/crig/audio_generation.cr:9-15,spec/crig_spec.cr:432-443	Audio-generation response wrapper is ported.
 src/audio_generation.rs::test::audio_generation_error_provider_error_is_not_a_provider_response	test	missing	-	auto-generated
-src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_with_http_non_success	test	missing	-	auto-generated
+src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_with_http_non_success	test	ported	spec/crig/media_error_spec.cr	HTTP non-success status, JSON body, and response headers are retained by the shared media error contract.
 src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_with_preserved_json_body	test	missing	-	auto-generated
 src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_with_unrelated_variant	test	missing	-	auto-generated
 src/audio_generation.rs::trait::AudioGenerationModel	trait	ported	src/crig/audio_generation.cr,spec/crig_spec.cr	Ported as a Crystal model contract with direct generation and `audio_generation_async` coverage; associated response/client typing is intentionally adapted to Crystal modules and channels.
@@ -364,7 +364,7 @@ src/image_generation.rs::struct::ImageGenerationRequest	struct	ported	src/crig/i
 src/image_generation.rs::struct::ImageGenerationRequestBuilder	struct	ported	src/crig/image_generation.cr,spec/crig_spec.cr	Builder composition plus send behavior are ported with direct coverage; Rust generic builder typing is intentionally adapted to a Crystal model slot.
 src/image_generation.rs::struct::ImageGenerationResponse	struct	ported	src/crig/image_generation.cr:9-15,spec/crig_spec.cr:387-396	Image-generation response wrapper is ported.
 src/image_generation.rs::test::image_generation_error_provider_error_is_not_a_provider_response	test	missing	-	auto-generated
-src/image_generation.rs::test::image_generation_error_provider_response_helpers_with_http_non_success	test	missing	-	auto-generated
+src/image_generation.rs::test::image_generation_error_provider_response_helpers_with_http_non_success	test	ported	spec/crig/media_error_spec.cr	HTTP non-success status, JSON body, and response headers are retained by the shared media error contract.
 src/image_generation.rs::test::image_generation_error_provider_response_helpers_with_preserved_json_body	test	missing	-	auto-generated
 src/image_generation.rs::test::image_generation_error_provider_response_helpers_with_unrelated_variant	test	missing	-	auto-generated
 src/image_generation.rs::trait::ImageGenerationModel	trait	ported	src/crig/image_generation.cr,spec/crig_spec.cr	Ported as a Crystal model contract with direct generation and `image_generation_async` coverage; associated response/client typing is intentionally adapted to Crystal modules and channels.
@@ -1322,14 +1322,14 @@ src/providers/gemini/mod.rs::struct::CodeExecutionResult	struct	ported	src/crig/
 src/providers/gemini/mod.rs::struct::ExecutableCode	struct	ported	src/crig/providers/gemini/completion.cr,spec/crig_spec.cr	Gemini executable-code parts are ported with typed execution language and code payload.
 src/providers/gemini/model_listing.rs::struct::GeminiInteractionsModelLister	struct	intentional_divergence	-	Gemini interactions API model listing handled through shared model lister
 src/providers/gemini/model_listing.rs::struct::GeminiModelLister	struct	ported	src/crig/providers/gemini/model_listing.cr:6	-
-src/providers/gemini/model_listing.rs::test::list_models_path_puts_page_size_first_and_encodes_the_cursor	test	missing	-	auto-generated
-src/providers/gemini/model_listing.rs::test::parse_models_page_accepts_omitted_empty_models_list	test	missing	-	auto-generated
-src/providers/gemini/model_listing.rs::test::parse_models_page_falls_back_to_name_when_base_model_id_is_missing	test	intentional_divergence	-	Gemini model listing parsing test; needs mock response setup
-src/providers/gemini/model_listing.rs::test::parse_models_page_keeps_a_non_empty_next_page_token	test	missing	-	auto-generated
-src/providers/gemini/model_listing.rs::test::parse_models_page_prefers_base_model_id_when_present	test	intentional_divergence	-	Gemini model listing parsing test; needs mock response setup
-src/providers/gemini/model_listing.rs::test::parse_models_page_reports_missing_model_id_when_name_is_omitted	test	missing	-	auto-generated
-src/providers/gemini/model_listing.rs::test::parse_models_page_returns_parse_error_when_entry_has_no_usable_id	test	intentional_divergence	-	Gemini model listing parsing test; needs mock response setup
-src/providers/gemini/model_listing.rs::test::parse_models_page_treats_an_empty_next_page_token_as_absent	test	missing	-	auto-generated
+src/providers/gemini/model_listing.rs::test::list_models_path_puts_page_size_first_and_encodes_the_cursor	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture verifies pageSize-first query order and percent-encoded pageToken.
+src/providers/gemini/model_listing.rs::test::parse_models_page_accepts_omitted_empty_models_list	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture verifies omitted models becomes a final empty listing.
+src/providers/gemini/model_listing.rs::test::parse_models_page_falls_back_to_name_when_base_model_id_is_missing	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture verifies the models/ name fallback.
+src/providers/gemini/model_listing.rs::test::parse_models_page_keeps_a_non_empty_next_page_token	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture follows a non-empty page token across pages.
+src/providers/gemini/model_listing.rs::test::parse_models_page_prefers_base_model_id_when_present	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture verifies baseModelId takes precedence.
+src/providers/gemini/model_listing.rs::test::parse_models_page_reports_missing_model_id_when_name_is_omitted	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture rejects an entry without a usable model identifier.
+src/providers/gemini/model_listing.rs::test::parse_models_page_returns_parse_error_when_entry_has_no_usable_id	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture rejects blank baseModelId and models/ name values.
+src/providers/gemini/model_listing.rs::test::parse_models_page_treats_an_empty_next_page_token_as_absent	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture stops after an empty nextPageToken.
 src/providers/gemini/streaming.rs::struct::StreamGenerateContentResponse	struct	ported	-	ported in `src/crig/providers/gemini/streaming.cr`.
 src/providers/gemini/streaming.rs::struct::StreamingCompletionResponse	struct	ported	-	ported in `src/crig/providers/gemini/streaming.cr`.
 src/providers/gemini/streaming.rs::test::test_deserialize_stream_response_with_empty_parts	test	ported	-	covered in `spec/crig_spec.cr`.
@@ -3214,7 +3214,7 @@ src/transcription.rs::struct::TranscriptionRequest	struct	ported	src/crig/transc
 src/transcription.rs::struct::TranscriptionRequestBuilder	struct	ported	src/crig/transcription.cr,spec/crig_spec.cr	Builder composition, send/send_async behavior, and upstream-style `load_file` file-loading helper are ported; the Rust generic builder parameter is represented by the Crystal `TranscriptionModel` slot.
 src/transcription.rs::struct::TranscriptionResponse	struct	ported	src/crig/transcription.cr:9-15,spec/crig_spec.cr:497-505	Transcription response wrapper is ported.
 src/transcription.rs::test::transcription_error_provider_error_is_not_a_provider_response	test	missing	-	auto-generated
-src/transcription.rs::test::transcription_error_provider_response_helpers_with_http_non_success	test	missing	-	auto-generated
+src/transcription.rs::test::transcription_error_provider_response_helpers_with_http_non_success	test	ported	spec/crig/media_error_spec.cr	HTTP non-success status, JSON body, and response headers are retained by the shared media error contract.
 src/transcription.rs::test::transcription_error_provider_response_helpers_with_preserved_json_body	test	missing	-	auto-generated
 src/transcription.rs::test::transcription_error_provider_response_helpers_with_preserved_plain_text_body	test	missing	-	auto-generated
 src/transcription.rs::test::transcription_error_provider_response_helpers_with_unrelated_variant	test	missing	-	auto-generated

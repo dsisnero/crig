@@ -73,12 +73,12 @@ module Crig
           text = response.body
 
           unless response.success?
-            raise Crig::ImageGenerationError.new("#{response.status}: #{text}")
+            raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers)
           end
 
           parsed = JSON.parse(text)
-          if error = parsed["error"]?
-            raise Crig::ImageGenerationError.new(error["message"].as_s)
+          if parsed["error"]?
+            raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers)
           end
 
           ImageGenerationResponse.from_json(text).to_crig_response

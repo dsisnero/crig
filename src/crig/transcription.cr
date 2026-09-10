@@ -38,8 +38,8 @@ module Crig
       new("ProviderError: #{message}", Kind::ProviderError)
     end
 
-    def self.from_http_response(status : Int32, body : String) : self
-      pr = ProviderResponseError.new(status: status, body: body)
+    def self.from_http_response(status : Int32, body : String, headers : HTTP::Headers? = nil) : self
+      pr = ProviderResponseError.new(status: status, body: body, headers: headers)
       if 200 <= status && status < 300
         new("ProviderResponseError", Kind::ProviderResponse, provider_response: pr)
       else
@@ -63,6 +63,10 @@ module Crig
       if @kind.http_error? || @kind.provider_response?
         @provider_response.try(&.status)
       end
+    end
+
+    def provider_response_headers : HTTP::Headers?
+      @provider_response.try(&.headers)
     end
   end
 

@@ -121,7 +121,7 @@ module Crig
           )
           body = response.body
           if response.status_code >= 400
-            raise Crig::TranscriptionError.from_http_response(response.status_code, body)
+            raise Crig::TranscriptionError.from_http_response(response.status_code, body, response.headers)
           end
 
           MistralTranscriptionResponse.from_json(body).to_crig_response

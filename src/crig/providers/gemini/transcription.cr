@@ -44,7 +44,7 @@ module Crig
           )
 
           response = @client.post_json("/v1beta/models/#{@model}:generateContent", body.to_json)
-          raise Crig::TranscriptionError.new(response.body) if response.status_code >= 400
+          raise Crig::TranscriptionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
 
           parsed = GenerateContentResponse.from_json(response.body)
           Crig::TranscriptionResponse(GenerateContentResponse).new(extract_text(parsed), parsed)
