@@ -13,6 +13,8 @@
 *.dwarf
 .crystal-cache/
 .chiasmus-cache/
+.lattice-cache/
+.crig_probe_*.cr
 temp/
 
 # Libraries don't need dependency lock
