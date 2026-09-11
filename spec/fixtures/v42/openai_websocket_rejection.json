@@ -1,0 +1,15 @@
+{
+  "status": 401,
+  "headers": {
+    "x-request-id": "req_websocket_1"
+  },
+  "body": {
+    "error": {
+      "message": "Incorrect API key provided: sk-inval***-key.",
+      "type": "invalid_request_error",
+      "code": "invalid_api_key",
+      "param": null
+    },
+    "status": 401
+  }
+}

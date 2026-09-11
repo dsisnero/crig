@@ -1,0 +1,7 @@
+{
+  "type": "text",
+  "text": "current text",
+  "additional_params": {
+    "citations": ["citation-1"]
+  }
+}

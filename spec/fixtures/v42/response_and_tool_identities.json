@@ -1,0 +1,20 @@
+{
+  "tool_call": {
+    "id": "call_abc",
+    "provider": {
+      "call_id": "call_abc",
+      "item_id": "fc_123"
+    },
+    "function": {
+      "name": "get_weather",
+      "arguments": {
+        "city": "Denver"
+      }
+    }
+  },
+  "response": {
+    "message_id": "msg_123",
+    "response_id": "resp_123",
+    "provider_request_id": "req_123"
+  }
+}

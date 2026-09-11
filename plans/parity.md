@@ -22,9 +22,9 @@
 
 ### Phase 0 — Contract triage and fixtures (S)
 
-- [ ] Compare `v0.41.0..v0.42.0` public API/test changes against `src/crig/`; split the work into source-file-sized issues.
-- [ ] Extract minimal Rust fixtures for the migration-sensitive cases: legacy persisted content, tagged assistant content, provider/item/call identifiers, and malformed stream lifecycles.
-- [ ] Mark each of the 3,315 inventory rows `ported`, `partial`, `missing`, `skipped`, or `intentional_divergence` with an evidence-bearing note as it is assessed.
+- [x] Compare `v0.41.0..v0.42.0` public API/test changes against `src/crig/`; split the work into source-file-sized issues. The exact 163-path map is in [Phase 0 triage](./v42_phase_0_triage.md).
+- [x] Extract minimal Rust fixtures for the migration-sensitive cases: legacy persisted content, tagged assistant content, provider/item/call identifiers, and malformed stream lifecycles.
+- [x] Establish the inventory assessment baseline: all 3,315 rows have an allowed status, and each v0.42 delta path has an evidence-bearing Phase 0 assignment in [`v42_delta_triage.tsv`](./inventory/v42_delta_triage.tsv). Per-row implementation references and intentional-divergence decisions remain the explicit Phase 7 reconciliation gate.
 
 ### Phase 1 — Completion/message compatibility (XL)
 

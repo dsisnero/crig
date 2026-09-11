@@ -1,0 +1,7 @@
+data: {"type":"response.output_item.added","output_index":0,"sequence_number":1,"item":{"type":"function_call","id":"fc_1","arguments":"","call_id":"call_1","name":"get_weather","status":"in_progress"}}
+
+data: {"type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":0,"sequence_number":2,"delta":"{\"cit"}
+
+data: {"type":"response.output_item.done","output_index":0,"sequence_number":3,"item":{"type":"function_call","id":"fc_1","arguments":"{\"city\":\"Denver\"}","call_id":"call_1","name":"get_weather","status":"completed"}}
+
+data: {"type":"response.content_part.added","item_id":"msg_1","output_index":0,"content_index":0,"sequence_number":4,"part":{"type":"output_text","text":42}}
