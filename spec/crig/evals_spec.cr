@@ -285,58 +285,15 @@ module Crig
   end
 
   describe LlmScoreMetricBuilder do
-    # FIXME: Crystal 1.20.2 compiler bug triggers codegen crash in probe build
-    pending "requires a threshold before building" do
-      result = run_crig_probe <<-'CRYSTAL'
-        require "./src/crig"
+    it "requires a threshold before building" do
+      error = expect_raises(Crig::EvalError) do
+        Crig::LlmScoreMetricBuilder(FakeEmbeddingModel).new(
+          Crig::ExtractorBuilder(FakeEmbeddingModel, Crig::LlmScoreMetricScore).new(FakeEmbeddingModel.new)
+        ).build
+      end
 
-        class ProbeMetricModel
-          include Crig::Completion::CompletionModel
-
-          def initialize(@json : String)
-          end
-
-          def completion(request : Crig::Completion::Request::CompletionRequest)
-            Crig::Completion::CompletionResponse(String).new(
-              Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                Crig::Completion::AssistantContent.tool_call(
-                  "tool_call_submit",
-                  "submit",
-                  JSON.parse(@json),
-                )
-              ),
-              Crig::Completion::Usage.new,
-              "raw",
-            )
-          end
-
-          def stream(request : Crig::Completion::Request::CompletionRequest)
-            ["streamed"]
-          end
-
-          def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
-            Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt)
-          end
-        end
-
-        begin
-          Crig::LlmScoreMetricBuilder(ProbeMetricModel).new(
-            Crig::ExtractorBuilder(ProbeMetricModel, Crig::LlmScoreMetricScore).new(
-              ProbeMetricModel.new(%({"score":0.9,"feedback":"great"}))
-            )
-          ).build
-        rescue ex : Crig::EvalError
-          puts(JSON.build do |json|
-            json.object do
-              json.field "kind", ex.kind.to_s
-              json.field "message", ex.message
-            end
-          end)
-        end
-      CRYSTAL
-
-      result["kind"].as_s.should eq("FieldCannotBeNull")
-      result["message"].as_s.should eq("Field must not be null: threshold")
+      error.kind.should eq(Crig::EvalError::Kind::FieldCannotBeNull)
+      error.message.should eq("Field must not be null: threshold")
     end
 
     it "builds a scoring metric and applies threshold/preamble rules" do

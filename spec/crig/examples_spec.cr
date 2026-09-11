@@ -744,36 +744,25 @@ describe Crig::Examples::MultiExtract, tags: %w[examples multi_extract] do
     sentiment["confidence"].as_f.should eq(0.9)
   end
 
-  # FIXME: Crystal 1.20.2 compiler bug triggers codegen crash in probe build
-  pending "builds extractor helpers with the upstream example preambles" do
-    result = run_crig_probe <<-'CRYSTAL'
-      require "./src/crig"
-      require "./examples/multi_extract"
+  it "builds extractor helpers with the v0.42 upstream preambles and retries" do
+    client = Crig::Providers::OpenAI::Client.new("openai-key", "https://example.test")
+    names = Crig::Examples::MultiExtract.names_extractor(client)
+    topics = Crig::Examples::MultiExtract.topics_extractor(client)
+    sentiment = Crig::Examples::MultiExtract.sentiment_extractor(client)
 
-      client = Crig::Providers::OpenAI::Client.new("openai-key", "https://example.test")
-
-      names = Crig::Examples::MultiExtract.names_extractor(client)
-      topics = Crig::Examples::MultiExtract.topics_extractor(client)
-      sentiment = Crig::Examples::MultiExtract.sentiment_extractor(client)
-
-      puts(JSON.build do |json|
-        json.object do
-          json.field "names_preamble", names.agent_builder.preamble_value
-          json.field "topics_preamble", topics.agent_builder.preamble_value
-          json.field "sentiment_preamble", sentiment.agent_builder.preamble_value
-        end
-      end)
-    CRYSTAL
-
-    result["names_preamble"].as_s.ends_with?(
-      "=============== ADDITIONAL INSTRUCTIONS ===============\nExtract names (e.g.: of people, places) from the given text."
+    names.agent_builder.preamble_value.not_nil!.ends_with?(
+      "=============== ADDITIONAL INSTRUCTIONS ===============\nExtract names from the given text."
     ).should be_true
-    result["topics_preamble"].as_s.ends_with?(
+    topics.agent_builder.preamble_value.not_nil!.ends_with?(
       "=============== ADDITIONAL INSTRUCTIONS ===============\nExtract topics from the given text."
     ).should be_true
-    result["sentiment_preamble"].as_s.ends_with?(
-      "=============== ADDITIONAL INSTRUCTIONS ===============\nExtract sentiment (and how confident you are of the sentiment) from the given text."
+    sentiment.agent_builder.preamble_value.not_nil!.ends_with?(
+      "=============== ADDITIONAL INSTRUCTIONS ===============\nExtract sentiment and confidence from the given text."
     ).should be_true
+    names.agent_builder.model.model.should eq(Crig::Providers::OpenAI::GPT_4O_MINI)
+    names.retries_value.should eq(2)
+    topics.retries_value.should eq(2)
+    sentiment.retries_value.should eq(2)
   end
 
   it "formats extracted analysis output like the upstream closure" do
@@ -2800,31 +2789,15 @@ describe Crig::Examples::AgentPromptChaining, tags: %w[examples agent_prompt_cha
 end
 
 describe Crig::Examples::Extractor, tags: %w[examples extractor] do
-  # FIXME: Crystal 1.20.2 compiler bug triggers codegen crash in probe build
-  pending "builds the upstream extractor helper for openai responses models" do
-    result = run_crig_probe <<-'CRYSTAL'
-      require "./src/crig"
-      require "./examples/extractor"
+  it "builds the upstream extractor helper for openai responses models" do
+    extractor = Crig::Examples::Extractor.build_extractor(
+      Crig::Providers::OpenAI::Client.new("test-key")
+    )
 
-      client = Crig::Providers::OpenAI::Client.new("test-key")
-      extractor = Crig::Examples::Extractor.build_extractor(client)
-
-      puts(JSON.build do |json|
-        json.object do
-          json.field "model", extractor.agent_builder.model.model
-          json.field "tools" do
-            json.array do
-              extractor.agent_builder.static_tools_value.each do |tool|
-                json.string(tool.name)
-              end
-            end
-          end
-        end
-      end)
-    CRYSTAL
-
-    result["model"].as_s.should eq(Crig::Providers::OpenAI::GPT_4)
-    result["tools"].as_a.map(&.as_s).should contain("submit")
+    extractor.agent_builder.model.model.should eq(Crig::Providers::OpenAI::GPT_4)
+    extractor.agent_builder.output_schema_value.should_not be_nil
+    extractor.agent_builder.tool_choice_value.should eq(Crig::Completion::ToolChoice.required)
+    extractor.agent_builder.static_tools_value.should be_empty
   end
 
   it "formats extracted people and usage responses as pretty json" do

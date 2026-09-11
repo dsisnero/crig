@@ -31,26 +31,29 @@ module Crig::Examples::MultiExtract
 
   def self.names_extractor(
     client : Crig::Providers::OpenAI::Client,
-    model : String = Crig::Providers::OpenAI::GPT_4,
+    model : String = Crig::Providers::OpenAI::GPT_4O_MINI,
   ) : Crig::ExtractorBuilder(Crig::Providers::OpenAI::ResponsesCompletionModel, Names)
     client.extractor(Names, model)
-      .preamble("Extract names (e.g.: of people, places) from the given text.")
+      .preamble("Extract names from the given text.")
+      .retries(2)
   end
 
   def self.topics_extractor(
     client : Crig::Providers::OpenAI::Client,
-    model : String = Crig::Providers::OpenAI::GPT_4,
+    model : String = Crig::Providers::OpenAI::GPT_4O_MINI,
   ) : Crig::ExtractorBuilder(Crig::Providers::OpenAI::ResponsesCompletionModel, Topics)
     client.extractor(Topics, model)
       .preamble("Extract topics from the given text.")
+      .retries(2)
   end
 
   def self.sentiment_extractor(
     client : Crig::Providers::OpenAI::Client,
-    model : String = Crig::Providers::OpenAI::GPT_4,
+    model : String = Crig::Providers::OpenAI::GPT_4O_MINI,
   ) : Crig::ExtractorBuilder(Crig::Providers::OpenAI::ResponsesCompletionModel, Sentiment)
     client.extractor(Sentiment, model)
-      .preamble("Extract sentiment (and how confident you are of the sentiment) from the given text.")
+      .preamble("Extract sentiment and confidence from the given text.")
+      .retries(2)
   end
 
   def self.format_analysis(names : Names, topics : Topics, sentiment : Sentiment) : String
