@@ -401,24 +401,57 @@ module Crig
       end
     end
 
+    struct ResponseIdentity
+      getter message_id : String?
+      getter response_id : String?
+      getter provider_request_id : String?
+
+      def initialize(@message_id : String? = nil, @response_id : String? = nil, @provider_request_id : String? = nil)
+      end
+    end
+
     struct CompletionResponse(T)
-      getter choice : Crig::OneOrMany(AssistantContent)
+      getter choice : Array(AssistantContent)
       getter usage : Usage
       getter raw_response : T
       getter message_id : String?
       getter response_id : String?
+      getter provider_request_id : String?
       getter model : String?
       getter finish_reason : FinishReason?
 
       def initialize(
-        @choice : Crig::OneOrMany(AssistantContent),
+        @choice : Array(AssistantContent),
         @usage : Usage,
         @raw_response : T,
         @message_id : String? = nil,
         @response_id : String? = nil,
         @model : String? = nil,
         @finish_reason : FinishReason? = nil,
+        @provider_request_id : String? = nil,
       )
+        if @finish_reason.try(&.kind.stop?) && @choice.any?(&.kind.tool_call?)
+          @finish_reason = FinishReason.new(FinishReason::Kind::ToolCalls)
+        end
+      end
+
+      # Compatibility constructor for provider adapters that have not yet
+      # migrated from the old non-empty wrapper.
+      def initialize(
+        choice : Crig::OneOrMany(AssistantContent),
+        usage : Usage,
+        raw_response : T,
+        message_id : String? = nil,
+        response_id : String? = nil,
+        model : String? = nil,
+        finish_reason : FinishReason? = nil,
+        provider_request_id : String? = nil,
+      )
+        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id)
+      end
+
+      def identity : ResponseIdentity
+        ResponseIdentity.new(@message_id, @response_id, @provider_request_id)
       end
     end
 

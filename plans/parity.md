@@ -28,11 +28,11 @@
 
 ### Phase 1 — Completion/message compatibility (XL)
 
-- [ ] Replace any legacy untagged assistant-content wire behavior with the v0.42 tagged representation; preserve the upstream unknown-key/error policy.
-- [ ] Model named `additional_params` as an optional non-empty object across text, image, audio, video, and document content.
-- [ ] Align `ToolCall`/`ToolResult` provider call IDs and item IDs, including current-schema deserialization and the removed legacy lift.
-- [ ] Port completion request/response finish reasons, response identity, raw response data, and validation/reconciliation rules.
-- [ ] Remove or adapt `OneOrMany` compatibility paths where upstream now uses `Vec` semantics.
+- [x] Replace any legacy untagged assistant-content wire behavior with the v0.42 tagged representation; preserve the upstream unknown-key/error policy.
+- [x] Model named `additional_params` as an optional non-empty object across text, image, audio, video, and document content.
+- [x] Align `ToolCall`/`ToolResult` provider call IDs and item IDs, including current-schema deserialization and the removed legacy lift.
+- [x] Port completion request/response finish reasons, response identity, raw response data, and validation/reconciliation rules.
+- [x] Remove or adapt `OneOrMany` compatibility paths where upstream now uses `Vec` semantics.
 
 ### Phase 2 — Canonical streaming model (XL)
 

@@ -69,7 +69,7 @@ src/client/verify.rs::test::verify_error_provider_response_helpers_with_preserve
 src/client/verify.rs::test::verify_error_provider_response_helpers_with_unrelated_variant	test	missing	-	auto-generated
 src/client/verify.rs::trait::VerifyClient	trait	ported	src/crig/client/verify.cr,spec/crig_spec.cr	Ported as a Crystal abstract module with synchronous `verify` plus channel-backed `verify_async`.
 src/completion/message.rs::const::EMPTY_RESPONSE_ERROR	const	missing	-	auto-generated
-src/completion/message.rs::enum::AssistantContent	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Assistant text, tool-call, reasoning, and image helper variants are ported with direct coverage.
+src/completion/message.rs::enum::AssistantContent	enum	ported	src/crig/completion/message.cr,spec/crig/completion/v42_message_compatibility_spec.cr	v0.42 internally tagged text, tool-call, reasoning, and image wire forms reject missing/unknown tags and round-trip current schema.
 src/completion/message.rs::enum::AudioMediaType	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Enum surface plus MIME conversion helpers are ported.
 src/completion/message.rs::enum::ContentFormat	enum	ported	src/crig/completion/message.cr:291-295	Content format enum is ported.
 src/completion/message.rs::enum::DocumentMediaType	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Enum surface, code detection, and MIME conversion helpers are ported.
@@ -77,7 +77,7 @@ src/completion/message.rs::enum::DocumentSourceKind	enum	ported	src/crig/complet
 src/completion/message.rs::enum::ImageDetail	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Enum surface and parse helper are ported.
 src/completion/message.rs::enum::ImageMediaType	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Enum surface and image MIME conversion helpers are ported.
 src/completion/message.rs::enum::MediaType	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Media-type variants plus MIME conversion and JSON round-trip behavior are ported.
-src/completion/message.rs::enum::Message	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Message constructor surface and upstream-style conversion helpers are ported, including string, typed-content, tool-result, and `OneOrMany` conversions through Crystal overloads.
+src/completion/message.rs::enum::Message	enum	ported	src/crig/completion/message.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Message content is now an ordered Array at the public boundary; OneOrMany remains constructor-only compatibility.
 src/completion/message.rs::enum::MessageError	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Ported as a Crystal exception, with direct coverage for image URL-conversion failure paths and error messages.
 src/completion/message.rs::enum::ReasoningContent	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Structured reasoning variants plus JSON round-trip behavior are ported.
 src/completion/message.rs::enum::ToolChoice	enum	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Tool-choice variants, specific-function selection, and JSON round-trip behavior are ported.
@@ -152,23 +152,23 @@ src/completion/message.rs::method::ToolResult.wire_call_id	method	missing	-	auto
 src/completion/message.rs::method::ToolResultContent.as_text	method	missing	-	auto-generated
 src/completion/message.rs::method::ToolResultContent.text	method	ported	src/crig/completion/message.cr:390-392	Text tool-result helper is ported.
 src/completion/message.rs::method::UserContent.text	method	ported	src/crig/completion/message.cr:480-482	User text helper is ported.
-src/completion/message.rs::struct::AdditionalParams	struct	missing	-	auto-generated
+src/completion/message.rs::struct::AdditionalParams	struct	ported	src/crig/completion/message.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Named provider extras accept only non-empty JSON objects; absent, null, and empty objects canonicalize to nil.
 src/completion/message.rs::struct::Audio	struct	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Audio wrapper is ported with wrapper-level `url`/`base64`/`raw`/`string` helper constructors and MIME-type support through the shared `MimeType` helpers.
 src/completion/message.rs::struct::Document	struct	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Document wrapper is ported with wrapper-level `url`/`base64`/`raw`/`string` helper constructors.
 src/completion/message.rs::struct::EmptyToolCallId	struct	missing	-	auto-generated
 src/completion/message.rs::struct::Image	struct	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Image wrapper constructors, metadata storage, and URL conversion are ported with direct coverage.
-src/completion/message.rs::struct::ProviderCallId	struct	missing	-	auto-generated
+src/completion/message.rs::struct::ProviderCallId	struct	ported	src/crig/completion/message.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Provider call and item identifiers are distinct and current-schema JSON round-trips without legacy call_id promotion.
 src/completion/message.rs::struct::Reasoning	struct	ported	src/crig/completion/message.cr:96-182,spec/crig_spec.cr:116-130	Reasoning constructor and accessor surface is ported.
 src/completion/message.rs::struct::Text	struct	ported	src/crig/completion/message.cr:6-13	Basic text wrapper is ported.
-src/completion/message.rs::struct::ToolCall	struct	ported	src/crig/completion/message.cr:27-58	Tool-call wrapper and builder-style setters are ported.
+src/completion/message.rs::struct::ToolCall	struct	ported	src/crig/completion/message.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Non-empty local correlation handles are minted when wire identifiers are absent; provider provenance stays optional and distinct.
 src/completion/message.rs::struct::ToolCallId	struct	missing	-	auto-generated
 src/completion/message.rs::struct::ToolFunction	struct	ported	src/crig/completion/message.cr:15-24	Tool-function wrapper is ported.
-src/completion/message.rs::struct::ToolResult	struct	ported	src/crig/completion/message.cr:434-442	Tool-result wrapper is ported.
+src/completion/message.rs::struct::ToolResult	struct	ported	src/crig/completion/message.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Required local call, optional provider identity, executed name, and ordered typed content serialize in the v0.42 schema.
 src/completion/message.rs::struct::Video	struct	ported	src/crig/completion/message.cr,spec/crig_spec.cr	Video wrapper is ported with wrapper-level `url`/`base64`/`raw`/`string` helper constructors and MIME-type support through the shared `MimeType` helpers.
 src/completion/message.rs::test::an_empty_content_array_now_deserializes	test	missing	-	auto-generated
-src/completion/message.rs::test::current_schema_tool_call_json_round_trips_without_provider_promotion	test	missing	-	auto-generated
-src/completion/message.rs::test::empty_params_canonicalize_to_none_in_both_serde_directions	test	missing	-	auto-generated
-src/completion/message.rs::test::legacy_call_id_key_is_ignored_not_lifted	test	missing	-	auto-generated
+src/completion/message.rs::test::current_schema_tool_call_json_round_trips_without_provider_promotion	test	ported	spec/crig/completion/v42_message_compatibility_spec.cr	Current ToolCall JSON preserves provider absence.
+src/completion/message.rs::test::empty_params_canonicalize_to_none_in_both_serde_directions	test	ported	spec/crig/completion/v42_message_compatibility_spec.cr	Named additional_params canonicalization and malformed-object rejection are covered.
+src/completion/message.rs::test::legacy_call_id_key_is_ignored_not_lifted	test	ported	spec/crig/completion/v42_message_compatibility_spec.cr	Legacy top-level call_id remains ignored on current-schema decode.
 src/completion/message.rs::test::message_content_round_trips_byte_identically	test	missing	-	auto-generated
 src/completion/message.rs::test::message_content_still_serializes_as_a_plain_sequence	test	missing	-	auto-generated
 src/completion/message.rs::test::reasoning_constructors_and_accessors_work	test	ported	spec/crig_spec.cr:116-130	Reasoning constructor/accessor behavior is covered.
@@ -178,7 +178,7 @@ src/completion/message.rs::test::system_message_constructor_and_serde_roundtrip	
 src/completion/message.rs::test::tool_result_content_decodes_structured_and_legacy_json	test	missing	-	auto-generated
 src/completion/message.rs::trait::MimeType	trait	ported	src/crig/completion/message.cr,spec/crig_spec.cr	MIME conversion behavior for image, document, audio, and video content is ported and directly exercised through wrapper constructors and URL/data-URL conversion paths.
 src/completion/request.rs::enum::CompletionError	enum	ported	src/crig/completion.cr,spec/crig_spec.cr	Ported as a variant-tagged Crystal exception with http/json/url/request/response/provider helpers, source retention, and direct spec coverage.
-src/completion/request.rs::enum::FinishReason	enum	missing	-	auto-generated
+src/completion/request.rs::enum::FinishReason	enum	ported	src/crig/completion.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Stop is reconciled to ToolCalls only when the converted output contains a tool call.
 src/completion/request.rs::func::additional_params	func	ported	src/crig/completion/request.cr:151-153,src/crig/completion/request.cr:207-222,spec/crig_spec.cr:322-332	Builder setter now recursively merges JSON object parameters.
 src/completion/request.rs::func::additional_params_opt	func	ported	src/crig/completion/request.cr:155-157	Optional additional params setter is ported.
 src/completion/request.rs::func::build	func	ported	src/crig/completion/request.cr:183-196,spec/crig_spec.cr:292-303	Request builder composes chat history and prompt into a completion request.
@@ -186,7 +186,7 @@ src/completion/request.rs::func::document	func	ported	src/crig/completion/reques
 src/completion/request.rs::func::documents	func	ported	src/crig/completion/request.cr:139-141	Request builder documents adder is ported under `Crig::Completion::Request`.
 src/completion/request.rs::func::finish_reason	func	missing	-	auto-generated
 src/completion/request.rs::func::has_values	func	missing	-	auto-generated
-src/completion/request.rs::func::identity	func	missing	-	auto-generated
+src/completion/request.rs::func::identity	func	ported	src/crig/completion.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Response identity groups message, response, and provider request IDs.
 src/completion/request.rs::func::max_tokens	func	ported	src/crig/completion/request.cr:167-169,spec/crig_spec.cr:292-303	Request builder max-tokens setter is ported.
 src/completion/request.rs::func::max_tokens_opt	func	ported	src/crig/completion/request.cr:171-173	Optional max-tokens setter is ported.
 src/completion/request.rs::func::message	func	ported	src/crig/completion/request.cr:127-129,spec/crig_spec.cr:292-303	Request builder message adder is ported.
@@ -227,7 +227,7 @@ src/completion/request.rs::struct::CompletionResponse	struct	ported	src/crig/com
 src/completion/request.rs::struct::Document	struct	ported	src/crig/completion/request.cr,spec/crig_spec.cr	Document request wrapper storage and upstream-style string rendering are ported with direct coverage.
 src/completion/request.rs::struct::ProviderCapabilities	struct	missing	-	auto-generated
 src/completion/request.rs::struct::ProviderToolDefinition	struct	ported	src/crig/completion/request.cr	provider tool and preamble builder coverage in spec/crig/completion/request_spec.cr
-src/completion/request.rs::struct::ResponseIdentity	struct	missing	-	auto-generated
+src/completion/request.rs::struct::ResponseIdentity	struct	ported	src/crig/completion.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Response identity metadata carrier is ported.
 src/completion/request.rs::struct::ToolDefinition	struct	ported	src/crig/completion.cr:3-13,spec/crig_spec.cr:207-221	Tool definition is ported with JSON::Serializable support.
 src/completion/request.rs::struct::Usage	struct	ported	src/crig/completion.cr:15-40,spec/crig_spec.cr:154-190	Usage now carries input/output/total/cached token counts and accumulation behavior.
 src/completion/request.rs::test::a_block_less_tool_result_is_rejected_naming_the_tool	test	missing	-	auto-generated

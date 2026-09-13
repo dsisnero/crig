@@ -388,8 +388,8 @@ module Crig
       prepared.builder
     end
 
-    private def choice_text(choice : OneOrMany(Completion::AssistantContent)) : String
-      choice.to_a.flat_map { |i| i.text.try(&.text) || [""] }.join
+    private def choice_text(choice : Array(Completion::AssistantContent)) : String
+      choice.flat_map { |i| i.text.try(&.text) || [""] }.join
     end
 
     private def dispatch_completion_call_hook(ctx, event, error_history : Array(Completion::Message)) : RequestPatch?

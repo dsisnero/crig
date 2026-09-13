@@ -546,7 +546,7 @@ describe Crig::Providers::Anthropic do
       usage: Crig::Providers::Anthropic::Usage.new(input_tokens: 7, output_tokens: 2),
     )
     parsed = response.to_crig_response
-    parsed.choice.len.should eq(1)
+    parsed.choice.size.should eq(1)
     first = parsed.choice.first
     first.kind.text?.should be_true
   end

@@ -3,6 +3,16 @@ module Crig
     class MessageError < Exception
     end
 
+    module AdditionalParams
+      def self.normalize(value : JSON::Any?) : JSON::Any?
+        return unless value
+        return if value.raw.nil?
+
+        object = value.as_h? || raise MessageError.new("additional_params must be a JSON object")
+        object.empty? ? nil : value
+      end
+    end
+
     module ConvertMessage
       abstract def convert_from_message(message : Message)
     end
@@ -13,7 +23,8 @@ module Crig
       getter text : String
       getter additional_params : JSON::Any?
 
-      def initialize(@text : String, @additional_params : JSON::Any? = nil)
+      def initialize(@text : String, additional_params : JSON::Any? = nil)
+        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def self.new(pull : JSON::PullParser)
@@ -46,32 +57,99 @@ module Crig
       end
     end
 
+    struct ProviderCallId
+      getter call_id : String
+      getter item_id : String?
+
+      def initialize(@call_id : String, @item_id : String? = nil)
+        raise MessageError.new("A provider call id cannot be empty") if @call_id.empty?
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "call_id", @call_id
+          if item_id = @item_id
+            json.field "item_id", item_id
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("Provider call identity must be a JSON object")
+        call_id = object["call_id"]?.try(&.as_s?) || raise MessageError.new("Provider call identity requires call_id")
+        new(call_id, object["item_id"]?.try(&.as_s?))
+      end
+    end
+
     struct ToolCall
       property call_id : String?
       property signature : String?
       property additional_params : JSON::Any?
       getter id : String
       getter function : ToolFunction
+      getter provider : ProviderCallId?
 
       def initialize(
-        @id : String,
+        id : String,
         @function : ToolFunction,
         @call_id : String? = nil,
         @signature : String? = nil,
-        @additional_params : JSON::Any? = nil,
+        additional_params : JSON::Any? = nil,
+        @provider : ProviderCallId? = nil,
       )
+        @id = id.empty? ? Crig.generate_id : id
+        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def with_call_id(call_id : String) : self
-        self.class.new(@id, @function, call_id, @signature, @additional_params)
+        self.class.new(@id, @function, call_id, @signature, @additional_params, @provider)
       end
 
       def with_signature(signature : String?) : self
-        self.class.new(@id, @function, @call_id, signature, @additional_params)
+        self.class.new(@id, @function, @call_id, signature, @additional_params, @provider)
       end
 
       def with_additional_params(additional_params : JSON::Any?) : self
-        self.class.new(@id, @function, @call_id, @signature, additional_params)
+        self.class.new(@id, @function, @call_id, @signature, additional_params, @provider)
+      end
+
+      def self.from_dual_wire(item_id : String, call_id : String, function : ToolFunction) : self
+        provider = call_id.empty? ? nil : ProviderCallId.new(call_id, item_id.empty? ? nil : item_id)
+        new(call_id, function, provider: provider)
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "id", @id
+          if provider = @provider
+            json.field "provider", provider
+          end
+          json.field "function", @function
+          if signature = @signature
+            json.field "signature", signature
+          end
+          if params = @additional_params
+            json.field "additional_params", params
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("Tool call must be a JSON object")
+        id = object["id"]?.try(&.as_s?) || raise MessageError.new("Tool call requires id")
+        function_value = object["function"]? || raise MessageError.new("Tool call requires function")
+        function = ToolFunction.from_json(function_value.to_json)
+        provider = object["provider"]?.try { |provider_value| ProviderCallId.from_json(provider_value.to_json) }
+
+        new(
+          id,
+          function,
+          signature: object["signature"]?.try(&.as_s?),
+          additional_params: object["additional_params"]?,
+          provider: provider,
+        )
       end
     end
 
@@ -708,8 +786,9 @@ module Crig
         @data : DocumentSourceKind,
         @media_type : ImageMediaType? = nil,
         @detail : ImageDetail? = nil,
-        @additional_params : JSON::Any? = nil,
+        additional_params : JSON::Any? = nil,
       )
+        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def try_into_url : String
@@ -746,7 +825,8 @@ module Crig
       getter media_type : AudioMediaType?
       getter additional_params : JSON::Any?
 
-      def initialize(@data : DocumentSourceKind, @media_type : AudioMediaType? = nil, @additional_params : JSON::Any? = nil)
+      def initialize(@data : DocumentSourceKind, @media_type : AudioMediaType? = nil, additional_params : JSON::Any? = nil)
+        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def self.url(url : String, media_type : AudioMediaType? = nil, additional_params : JSON::Any? = nil) : self
@@ -771,7 +851,8 @@ module Crig
       getter media_type : VideoMediaType?
       getter additional_params : JSON::Any?
 
-      def initialize(@data : DocumentSourceKind, @media_type : VideoMediaType? = nil, @additional_params : JSON::Any? = nil)
+      def initialize(@data : DocumentSourceKind, @media_type : VideoMediaType? = nil, additional_params : JSON::Any? = nil)
+        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def self.url(url : String, media_type : VideoMediaType? = nil, additional_params : JSON::Any? = nil) : self
@@ -796,7 +877,8 @@ module Crig
       getter media_type : DocumentMediaType?
       getter additional_params : JSON::Any?
 
-      def initialize(@data : DocumentSourceKind, @media_type : DocumentMediaType? = nil, @additional_params : JSON::Any? = nil)
+      def initialize(@data : DocumentSourceKind, @media_type : DocumentMediaType? = nil, additional_params : JSON::Any? = nil)
+        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def self.url(url : String, media_type : DocumentMediaType? = nil, additional_params : JSON::Any? = nil) : self
@@ -856,12 +938,62 @@ module Crig
       def initialize(@kind : Kind, @text : Text? = nil, @image : Image? = nil, @json_value : JSON::Any? = nil)
       end
 
-      def self.text(text : String) : self
-        new(Kind::Text, text: Text.new(text))
+      def self.text(text : String, additional_params : JSON::Any? = nil) : self
+        new(Kind::Text, text: Text.new(text, additional_params))
       end
 
       def self.json(value : JSON::Any) : self
         new(Kind::Json, json_value: value)
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          case @kind
+          in .text?
+            text = @text || raise MessageError.new("Tool-result text content is missing text")
+            json.field "type", "text"
+            json.field "text", text.text
+            if params = text.additional_params
+              json.field "additional_params", params
+            end
+          in .json?
+            json.field "type", "json"
+            json.field "value", @json_value
+          in .image?
+            image = @image || raise MessageError.new("Tool-result image content is missing image")
+            json.field "type", "image"
+            json.field "data", image.data
+            if media_type = image.media_type
+              json.field "media_type", media_type.to_s
+            end
+            if detail = image.detail
+              json.field "detail", detail.to_s.downcase
+            end
+            if params = image.additional_params
+              json.field "additional_params", params
+            end
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("Tool-result content must be a JSON object")
+        type = object["type"]?.try(&.as_s?) || raise MessageError.new("Tool-result content requires a type tag")
+        case type
+        when "text"
+          content_text = object["text"]?.try(&.as_s?) || raise MessageError.new("Tool-result text content requires text")
+          text(content_text, object["additional_params"]?)
+        when "json"
+          json(object["value"]? || raise MessageError.new("Tool-result JSON content requires value"))
+        when "image"
+          data = object["data"]? || raise MessageError.new("Tool-result image content requires data")
+          media_type = object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) }
+          detail = object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) }
+          new(Kind::Image, image: Image.new(DocumentSourceKind.from_json(data.to_json), media_type, detail, object["additional_params"]?))
+        else
+          raise MessageError.new("Unknown tool-result content type: #{type}")
+        end
       end
 
       def as_text? : String?
@@ -973,11 +1105,55 @@ module Crig
     end
 
     struct ToolResult
-      getter id : String
-      getter call_id : String?
-      getter content : Crig::OneOrMany(ToolResultContent)
+      getter call : String
+      getter provider : ProviderCallId?
+      getter name : String
+      getter content : Array(ToolResultContent)
 
-      def initialize(@id : String, @content : Crig::OneOrMany(ToolResultContent), @call_id : String? = nil)
+      def initialize(call : String, @name : String, @content : Array(ToolResultContent), @provider : ProviderCallId? = nil)
+        @call = call.empty? ? Crig.generate_id : call
+        raise MessageError.new("A tool result name cannot be empty") if @name.empty?
+      end
+
+      # Compatibility constructor for the pre-v0.42 public shape. New code
+      # must use the explicit call, name, ordered-content form above.
+      def initialize(id : String, content : Crig::OneOrMany(ToolResultContent), call_id : String? = nil)
+        initialize(id, id, content.to_a, call_id ? ProviderCallId.new(call_id) : nil)
+      end
+
+      def id : String
+        @call
+      end
+
+      def call_id : String?
+        @provider.try(&.call_id)
+      end
+
+      def wire_call_id : String
+        @provider.try(&.call_id) || @call
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "call", @call
+          if provider = @provider
+            json.field "provider", provider
+          end
+          json.field "name", @name
+          json.field "content" do
+            json.array { @content.each(&.to_json(json)) }
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("Tool result must be a JSON object")
+        call = object["call"]?.try(&.as_s?) || raise MessageError.new("Tool result requires call")
+        name = object["name"]?.try(&.as_s?) || raise MessageError.new("Tool result requires name")
+        content = object["content"]?.try(&.as_a?).try { |items| items.map { |item| ToolResultContent.from_json(item.to_json) } } || raise MessageError.new("Tool result requires content")
+        provider = object["provider"]?.try { |provider_value| ProviderCallId.from_json(provider_value.to_json) }
+        new(call, name, content, provider)
       end
     end
 
@@ -1100,8 +1276,8 @@ module Crig
       def initialize(@kind : Kind, @text : Text? = nil, @tool_call : ToolCall? = nil, @reasoning : Reasoning? = nil, @image : Image? = nil)
       end
 
-      def self.text(text : String) : self
-        new(Kind::Text, text: Text.new(text))
+      def self.text(text : String, additional_params : JSON::Any? = nil) : self
+        new(Kind::Text, text: Text.new(text, additional_params))
       end
 
       def self.tool_call(id : String, name : String, arguments : JSON::Any) : self
@@ -1127,6 +1303,86 @@ module Crig
       def self.image_base64(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
         new(Kind::Image, image: Image.new(DocumentSourceKind.base64(data), media_type, detail))
       end
+
+      # ameba:disable Metrics/CyclomaticComplexity
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          case @kind
+          in .text?
+            text = @text || raise MessageError.new("Assistant text content is missing text")
+            json.field "type", "text"
+            json.field "text", text.text
+            if params = text.additional_params
+              json.field "additional_params", params
+            end
+          in .tool_call?
+            tool_call = @tool_call || raise MessageError.new("Assistant tool call content is missing its call")
+            json.field "type", "tool_call"
+            json.field "id", tool_call.id
+            if provider = tool_call.provider
+              json.field "provider", provider
+            end
+            json.field "function", tool_call.function
+            if signature = tool_call.signature
+              json.field "signature", signature
+            end
+            if params = tool_call.additional_params
+              json.field "additional_params", params
+            end
+          in .reasoning?
+            reasoning = @reasoning || raise MessageError.new("Assistant reasoning content is missing reasoning")
+            json.field "type", "reasoning"
+            if id = reasoning.id
+              json.field "id", id
+            end
+            json.field "content" do
+              json.array do
+                reasoning.content.each(&.to_json(json))
+              end
+            end
+          in .image?
+            image = @image || raise MessageError.new("Assistant image content is missing image")
+            json.field "type", "image"
+            json.field "data", image.data
+            if media_type = image.media_type
+              json.field "media_type", media_type.to_s
+            end
+            if detail = image.detail
+              json.field "detail", detail.to_s.downcase
+            end
+            if params = image.additional_params
+              json.field "additional_params", params
+            end
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("Assistant content must be a JSON object")
+        type = object["type"]?.try(&.as_s?) || raise MessageError.new("Assistant content requires a type tag")
+
+        case type
+        when "text"
+          text = object["text"]?.try(&.as_s?) || raise MessageError.new("Tagged assistant text content requires text")
+          self.text(text, object["additional_params"]?)
+        when "tool_call"
+          new(Kind::ToolCall, tool_call: ToolCall.from_json(value.to_json))
+        when "reasoning"
+          contents = object["content"]?.try(&.as_a?).try do |items|
+            items.map { |item| ReasoningContent.from_json(item.to_json) }
+          end || raise MessageError.new("Tagged assistant reasoning content requires content")
+          new(Kind::Reasoning, reasoning: Reasoning.new(contents, object["id"]?.try(&.as_s?)))
+        when "image"
+          data = object["data"]? || raise MessageError.new("Tagged assistant image content requires data")
+          media_type = object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) }
+          detail = object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) }
+          new(Kind::Image, image: Image.new(DocumentSourceKind.from_json(data.to_json), media_type, detail, object["additional_params"]?))
+        else
+          raise MessageError.new("Unknown assistant content type: #{type}")
+        end
+      end
+      # ameba:enable Metrics/CyclomaticComplexity
     end
 
     struct Message
@@ -1137,10 +1393,16 @@ module Crig
       end
 
       getter role : Role
-      getter content : Crig::OneOrMany(UserContent | AssistantContent)
+      getter content : Array(UserContent | AssistantContent)
       getter id : String?
 
-      def initialize(@role : Role, @content : Crig::OneOrMany(UserContent | AssistantContent), @id : String? = nil)
+      def initialize(@role : Role, @content : Array(UserContent | AssistantContent), @id : String? = nil)
+      end
+
+      # Compatibility constructor for callers still building the pre-v0.42
+      # non-empty wrapper. The canonical message contract is an ordered Array.
+      def initialize(role : Role, content : Crig::OneOrMany(UserContent | AssistantContent), id : String? = nil)
+        initialize(role, content.to_a, id)
       end
 
       def self.user(text : String) : self
@@ -1231,7 +1493,7 @@ module Crig
       def self.from(tool_result_content : ToolResultContent) : self
         from(UserContent.new(
           UserContent::Kind::ToolResult,
-          tool_result: ToolResult.new("", Crig::OneOrMany(ToolResultContent).one(tool_result_content)),
+          tool_result: ToolResult.new(Crig.generate_id, "tool_result", [tool_result_content]),
         ))
       end
 

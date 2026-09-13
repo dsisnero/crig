@@ -20,23 +20,35 @@ module Crig
   struct ModelTurn
     include JSON::Serializable
     getter message_id : String?
-    getter choice : OneOrMany(Completion::AssistantContent)
+    getter choice : Array(Completion::AssistantContent)
     getter usage : Completion::Usage
     getter executable_tool_names : Array(String)
     getter allowed_tool_names : Array(String)
 
-    def initialize(@message_id : String? = nil, @choice : OneOrMany(Completion::AssistantContent) = OneOrMany(Completion::AssistantContent).one(Completion::AssistantContent.text("")),
+    def initialize(@message_id : String? = nil, @choice : Array(Completion::AssistantContent) = [Completion::AssistantContent.text("")],
                    @usage : Completion::Usage = Completion::Usage.new, @executable_tool_names : Array(String) = [] of String,
                    @allowed_tool_names : Array(String) = [] of String)
     end
 
+    def initialize(message_id : String?, choice : OneOrMany(Completion::AssistantContent),
+                   usage : Completion::Usage = Completion::Usage.new, executable_tool_names : Array(String) = [] of String,
+                   allowed_tool_names : Array(String) = [] of String)
+      initialize(message_id, choice.to_a, usage, executable_tool_names, allowed_tool_names)
+    end
+
+    def initialize(*, message_id : String? = nil, choice : OneOrMany(Completion::AssistantContent),
+                   usage : Completion::Usage = Completion::Usage.new, executable_tool_names : Array(String) = [] of String,
+                   allowed_tool_names : Array(String) = [] of String)
+      initialize(message_id, choice.to_a, usage, executable_tool_names, allowed_tool_names)
+    end
+
     # Named-argument constructor for ergonomic use
-    def self.new(*, message_id : String? = nil, choice : OneOrMany(Completion::AssistantContent)? = nil,
+    def self.new(*, message_id : String? = nil, choice : (Array(Completion::AssistantContent) | OneOrMany(Completion::AssistantContent))? = nil,
                  usage : Completion::Usage? = nil, executable_tool_names : Array(String)? = nil,
                  allowed_tools : Array(String)? = nil)
       new(
         message_id: message_id,
-        choice: choice || OneOrMany(Completion::AssistantContent).one(Completion::AssistantContent.text("")),
+        choice: choice ? choice.to_a : [Completion::AssistantContent.text("")],
         usage: usage || Completion::Usage.new,
         executable_tool_names: executable_tool_names || (allowed_tools || [] of String),
         allowed_tool_names: allowed_tools || (executable_tool_names || [] of String),
@@ -483,9 +495,9 @@ module Crig
 
       cc = CompletionCall.new(@cc_index, turn.usage); @cc_index += 1
       @completion_calls << cc; @usage = @usage + turn.usage
-      @items = turn.choice.to_a
+      @items = turn.choice
       @has_tc = @items.any?(&.tool_call)
-      @msg_id = turn.message_id; @orig_choice = turn.choice
+      @msg_id = turn.message_id; @orig_choice = OneOrMany(Completion::AssistantContent).many(turn.choice)
       @next_idx = 0; @exe_tools = turn.executable_tool_names; @alw_tools = turn.allowed_tool_names
       @skipped.clear; @recovered = false; @any_skipped = false
       @state = State::ResolvingToolCalls

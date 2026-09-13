@@ -49,7 +49,7 @@ module Crig
       struct CompletionRequest
         getter model : String?
         getter preamble : String?
-        getter chat_history : Crig::OneOrMany(Crig::Completion::Message)
+        getter chat_history : Array(Crig::Completion::Message)
         getter documents : Array(Document)
         getter tools : Array(Crig::Completion::ToolDefinition)
         getter provider_tools : Array(ProviderToolDefinition)
@@ -60,7 +60,7 @@ module Crig
         getter output_schema : JSON::Any?
 
         def initialize(
-          @chat_history : Crig::OneOrMany(Crig::Completion::Message),
+          @chat_history : Array(Crig::Completion::Message),
           @model : String? = nil,
           @preamble : String? = nil,
           @documents : Array(Document) = [] of Document,
@@ -72,6 +72,23 @@ module Crig
           @additional_params : JSON::Any? = nil,
           @output_schema : JSON::Any? = nil,
         )
+        end
+
+        # Compatibility constructor for the pre-v0.42 non-empty wrapper.
+        def initialize(
+          chat_history : Crig::OneOrMany(Crig::Completion::Message),
+          model : String? = nil,
+          preamble : String? = nil,
+          documents : Array(Document) = [] of Document,
+          tools : Array(Crig::Completion::ToolDefinition) = [] of Crig::Completion::ToolDefinition,
+          provider_tools : Array(ProviderToolDefinition) = [] of ProviderToolDefinition,
+          temperature : Float64? = nil,
+          max_tokens : Int64? = nil,
+          tool_choice : Crig::Completion::ToolChoice? = nil,
+          additional_params : JSON::Any? = nil,
+          output_schema : JSON::Any? = nil,
+        )
+          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema)
         end
 
         def output_schema_name : String?
@@ -266,7 +283,7 @@ module Crig
                                        JSON.parse(params.to_json)
                                      end
           CompletionRequest.new(
-            Crig::OneOrMany(Crig::Completion::Message).many(@chat_history + [@prompt]),
+            @chat_history + [@prompt],
             model: @request_model,
             preamble: @preamble,
             documents: @documents,

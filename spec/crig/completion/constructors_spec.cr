@@ -369,7 +369,8 @@ describe Crig::Completion::Message, tags: %w[completion message] do
     tool_result_message.role.user?.should be_true
     tool_result = tool_result_message.content.first.as(Crig::Completion::UserContent).tool_result
     tool_result.should_not be_nil
-    tool_result.as(Crig::Completion::ToolResult).id.should eq("")
+    tool_result.as(Crig::Completion::ToolResult).id.should_not be_empty
+    tool_result.as(Crig::Completion::ToolResult).name.should eq("tool_result")
     tool_result.as(Crig::Completion::ToolResult).content.first.kind.text?.should be_true
 
     assistant_message.role.assistant?.should be_true
