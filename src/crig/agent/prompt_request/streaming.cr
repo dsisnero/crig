@@ -374,17 +374,25 @@ module Crig
         in .final?
           if final = item.final
             turn_usage += final.token_usage || Crig::Completion::Usage.new
-            # Streaming terminals are generic protocol values.  Unlike provider
-            # response structs, they are not required to implement the
-            # JSON::Builder overload of `to_json` (the shared MockResponse only
-            # supports IO), so retain a stable normalized string when there is
-            # no provider-supplied JSON payload.
-            raw = JSON::Any.new(final.to_s)
-            response_metadata = Crig::Completion::ResponseMetadata.new(
-              "unknown",
-              raw,
-              usage: turn_usage,
-            )
+            response_metadata = if terminal = stream.stream_final
+                                  Crig::Completion::ResponseMetadata.new(
+                                    terminal.provider,
+                                    terminal.raw,
+                                    terminal.identity,
+                                    terminal.usage,
+                                    terminal.model,
+                                    terminal.finish_reason,
+                                  )
+                                else
+                                  # Compatibility for streams without a v0.42
+                                  # terminal record: retain a stable normalized
+                                  # representation without inventing identity.
+                                  Crig::Completion::ResponseMetadata.new(
+                                    "unknown",
+                                    JSON::Any.new(final.to_s),
+                                    usage: turn_usage,
+                                  )
+                                end
             if saw_text
               items << Crig::MultiTurnStreamItem(Crig::PromptResponse).stream_item(
                 Crig::StreamedAssistantContent(Crig::PromptResponse).final_response(
