@@ -24,6 +24,7 @@ module Crig
     @chat_history : Array(Completion::Message)? = nil
     @static_tools : Array(Completion::ToolDefinition) = [] of Completion::ToolDefinition
     @hooks : Array(AgentHook) = [] of AgentHook
+    @previous_model : M? = nil
 
     def initialize(@model : M)
     end
@@ -58,6 +59,13 @@ module Crig
 
     def add_hook(h : AgentHook) : self
       @hooks << h; self
+    end
+
+    # Replaces this runner's default candidate. The runner owns a snapshot, so
+    # an already-issued attempt continues on the model it selected.
+    def using_model(model : M) : self
+      @model = model
+      self
     end
 
     def tool_choice(v : Completion::ToolChoice) : self
@@ -219,13 +227,15 @@ module Crig
           call_event = StepEvent.completion_call(sprompt.rag_text || "", turn)
           patch = dispatch_completion_call_hook(ctx, call_event, error_history)
 
-          builder = build_completion_request(sprompt, shistory, patch)
+          model = select_model(ctx, sprompt, shistory, patch, error_history)
+          builder = build_completion_request(model, sprompt, shistory, patch)
           request = builder.build
 
           # Trace: chat span (matching upstream source.open_chat_span)
           span = open_chat_span(builder, request)
 
-          response = @model.completion(request)
+          response = model.completion(request)
+          @previous_model = model
           choice = response.choice
 
           # Record response on span
@@ -278,14 +288,16 @@ module Crig
       patch = dispatch_completion_call_hook(ctx, call_event, error_history)
 
       # 2. Build request (matching upstream: build_prepared_completion_request)
-      builder = build_completion_request(sprompt, shistory, patch)
+      model = select_model(ctx, sprompt, shistory, patch, error_history)
+      builder = build_completion_request(model, sprompt, shistory, patch)
       request = builder.build
 
       # Trace: chat span (matching upstream source.open_chat_span)
       span = open_chat_span(builder, request)
 
       # 3. Call model
-      response = @model.completion(request)
+      response = model.completion(request)
+      @previous_model = model
 
       # Record response on span
       record_response_on_span(span, response)
@@ -364,7 +376,7 @@ module Crig
       end
     end
 
-    private def build_completion_request(sprompt, shistory, patch : RequestPatch?) : Completion::Request::CompletionRequestBuilder
+    private def build_completion_request(model : M, sprompt, shistory, patch : RequestPatch?) : Completion::Request::CompletionRequestBuilder
       tool_defs = (@static_tools || [] of Completion::ToolDefinition) + begin
         if tsh = @tool_server_handle
           tsh.get_tool_defs(nil)
@@ -373,8 +385,8 @@ module Crig
         end
       end
 
-      prepared = PreparedCompletionRequest(typeof(@model)).build(
-        model: @model,
+      prepared = PreparedCompletionRequest(typeof(model)).build(
+        model: model,
         prompt: sprompt,
         chat_history: shistory,
         preamble: @preamble,
@@ -391,6 +403,24 @@ module Crig
         output_tool_description: @output_tool_description,
       )
       prepared.builder
+    end
+
+    private def select_model(ctx, prompt : Completion::Message, history : Array(Completion::Message), patch : RequestPatch?, error_history : Array(Completion::Message)) : M
+      {% if M == Crig::ModelHandle %}
+        candidate = @model
+        @hooks.each do |hook|
+          event = ModelSelection.new(prompt, history, patch, @previous_model, @model, candidate)
+          action = hook.on_model_select(ctx, event)
+          case action.kind
+          in .cont?
+          in .select? then candidate = action.model.not_nil!
+          in .stop?   then raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "routing denied")
+          end
+        end
+        candidate
+      {% else %}
+        @model
+      {% end %}
     end
 
     private def choice_text(choice : Array(Completion::AssistantContent)) : String

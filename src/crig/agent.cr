@@ -264,6 +264,15 @@ module Crig
       @name || UNKNOWN_AGENT_NAME
     end
 
+    # Replaces the default model for runners created after this call. Existing
+    # runners retain the model value captured when `runner` constructed them.
+    # Runtime-erased `ModelHandle` agents can therefore change providers
+    # without changing their Crystal type.
+    def set_model(model : M) : self
+      @model = model
+      self
+    end
+
     def name : String
       @name || AGENT_TOOL_NAME
     end

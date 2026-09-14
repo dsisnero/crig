@@ -286,6 +286,13 @@ module Crig
       self
     end
 
+    # Supplies this request's default runtime model without mutating the
+    # agent. Model-selection hooks can still replace it for each attempt.
+    def using_model(model : M) : self
+      @runner.using_model(model)
+      self
+    end
+
     def conversation(id : String) : self
       self.class.new(@agent, @prompt, @runner, @memory, id)
     end
@@ -430,6 +437,10 @@ module Crig
 
     def with_hook(hook : AgentHook) : self
       self.class.new(@inner.with_hook(hook))
+    end
+
+    def using_model(model : M) : self
+      self.class.new(@inner.using_model(model))
     end
 
     def send

@@ -370,6 +370,53 @@ module Crig
     end
   end
 
+  # Candidate models visible to one pending model-call boundary. This is only
+  # produced for runtime-erased `ModelHandle` runners, where a hook can replace
+  # the candidate without changing the runner's Crystal type.
+  struct ModelSelection
+    getter prompt : Completion::Message
+    getter history : Array(Completion::Message)
+    getter request_patch : RequestPatch?
+    getter previous_model : ModelHandle?
+    getter default_model : ModelHandle
+    getter selected_model : ModelHandle
+
+    def initialize(
+      @prompt : Completion::Message,
+      @history : Array(Completion::Message),
+      @request_patch : RequestPatch?,
+      @previous_model : ModelHandle?,
+      @default_model : ModelHandle,
+      @selected_model : ModelHandle,
+    )
+    end
+  end
+
+  struct ModelSelectionAction
+    enum Kind
+      Cont; Select; Stop
+    end
+
+    getter kind : Kind
+    getter model : ModelHandle?
+    getter reason : String?
+
+    def initialize(@kind : Kind, @model : ModelHandle? = nil, @reason : String? = nil)
+    end
+
+    def self.cont : self
+      new(Kind::Cont)
+    end
+
+    def self.select(model : ModelHandle) : self
+      new(Kind::Select, model: model)
+    end
+
+    def self.stop(reason : String) : self
+      new(Kind::Stop, reason: reason)
+    end
+  end
+
   # Provider-neutral record delivered when one model attempt has been
   # normalized but before it is accepted into run history. It deliberately
   # carries only canonical content and metadata so hooks remain independent of
@@ -498,6 +545,12 @@ module Crig
   module AgentHook
     # Legacy: single event dispatch (deprecated — override event-specific methods instead).
     abstract def on_event(ctx : HookContext, event : StepEvent) : Flow
+
+    # Selects a runtime-erased model after completion-call hooks have merged
+    # their patch and before request preparation starts.
+    def on_model_select(ctx : HookContext, event : ModelSelection) : ModelSelectionAction
+      ModelSelectionAction.cont
+    end
 
     # Event-specific hooks (upstream v0.41.0+).
     # Default implementations delegate to on_event for backward compatibility.

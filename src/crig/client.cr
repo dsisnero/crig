@@ -29,7 +29,7 @@ module Crig
   alias AnyClient = Client::AnyClient
   alias CompletionClient = Client::CompletionClient
   alias CompletionClientDyn = Client::CompletionClientDyn
-  alias CompletionModelHandle = Client::CompletionModelHandle
+  alias CompletionModelHandle = ModelHandle
   alias DefaultProviders = Client::DefaultProviders
   alias DynClientBuilder = Client::DynClientBuilder
   alias DynClientBuilderError = Client::DynClientBuilderError

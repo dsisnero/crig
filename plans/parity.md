@@ -47,6 +47,9 @@
   - [x] Response metadata now carries provider, parsed raw payload, message/response/transport IDs, usage, model, finish reason, headers, and raw body through generic and Anthropic completion boundaries, `CompletionCall`, terminal responses, and completion/stream-finish hooks. Focused coverage: `spec/crig/phase_2_response_metadata_spec.cr`.
   - [x] Preserve the canonical `StreamFinal` record through `StreamingPromptRequest` rather than replacing provider metadata with an `unknown` terminal.
 - [ ] Align typed/erased model construction, agent-run output-budget truncation, and the shared sequential/concurrent tool execution behavior.
+  - [x] Add runtime `ModelHandle` routing: per-run default overrides, ordered
+    model-selection hooks, pre-dispatch cancellation, and model snapshots for
+    both blocking and runner-streaming execution.
 - [ ] Add reasoning-delta, retry, and raw-response hook coverage; retain existing behavior only where upstream has an explicit compatibility contract.
   - [x] Expose v0.42 `ModelTurnFinished` termination metadata (canonical content,
     raw response/identity, finish reason, and resolved output cap) and support

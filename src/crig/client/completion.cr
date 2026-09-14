@@ -37,42 +37,13 @@ module Crig
       abstract def completion_model(model : String) : Crig::Completion::CompletionModelDyn
 
       # Dynamic clients still expose the same builder-first agent entry point.
-      def agent(model : String) : Crig::AgentBuilder(Crig::Client::CompletionModelHandle)
-        Crig::AgentBuilder(Crig::Client::CompletionModelHandle).new(
-          Crig::Client::CompletionModelHandle.new(completion_model(model))
+      def agent(model : String) : Crig::AgentBuilder(Crig::ModelHandle)
+        Crig::AgentBuilder(Crig::ModelHandle).new(
+          Crig::ModelHandle.new(completion_model(model))
         )
       end
     end
 
-    struct CompletionModelHandle
-      include Crig::Completion::CompletionModel
-
-      getter inner : Crig::Completion::CompletionModelDyn
-
-      def self.make(_client, _model) : self
-        raise "Cannot create a completion model handle from a client"
-      end
-
-      def self.new(inner : Crig::Completion::CompletionModelDyn) : self
-        allocate.tap(&.initialize(inner))
-      end
-
-      def initialize(@inner : Crig::Completion::CompletionModelDyn)
-      end
-
-      def completion(request : Crig::Completion::Request::CompletionRequest)
-        @inner.completion(request)
-      end
-
-      def stream(request : Crig::Completion::Request::CompletionRequest)
-        @inner.stream(request)
-      end
-
-      # Preserve the normal request-builder workflow for dynamically typed models.
-      def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
-        prompt_message = prompt.is_a?(String) ? Crig::Completion::Message.user(prompt) : prompt
-        @inner.completion_request(prompt_message)
-      end
-    end
+    alias CompletionModelHandle = Crig::ModelHandle
   end
 end
