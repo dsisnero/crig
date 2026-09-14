@@ -491,6 +491,7 @@ module Crig
             response_id: @id,
             model: @model,
             finish_reason: Crig::Completion::FinishReason.from_wire(choice.finish_reason),
+            provider: "mistral",
           )
         end
       end

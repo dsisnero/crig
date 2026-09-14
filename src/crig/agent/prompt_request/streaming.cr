@@ -110,6 +110,10 @@ module Crig
       content = Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text(response))
       new(Kind::FinalResponse, final_response: Crig::PromptResponse.new(response, aggregated_usage, history, completion_calls, content: content))
     end
+
+    def self.final_response(response : Crig::PromptResponse) : self
+      new(Kind::FinalResponse, final_response: response)
+    end
   end
 
   # Deprecated: use `agent.runner(prompt).stream()` instead.
@@ -185,10 +189,16 @@ module Crig
         history << current_prompt
 
         turn_result = process_stream_turn(stream, current_prompt, history, items, output_tool_name)
+        dispatch_stream_response_finish_hook(turn_result.response_metadata, history)
         aggregated_usage += turn_result.usage
-        completion_calls << Crig::CompletionCall.new(current_turn - 1, turn_result.usage)
+        completion_call = if metadata = turn_result.response_metadata
+                            Crig::CompletionCall.from_response(current_turn - 1, metadata)
+                          else
+                            Crig::CompletionCall.new(current_turn - 1, turn_result.usage)
+                          end
+        completion_calls << completion_call
         items << Crig::MultiTurnStreamItem(Crig::PromptResponse).completion_call(
-          Crig::CompletionCall.new(current_turn - 1, turn_result.usage)
+          completion_call
         )
 
         if turn_result.saw_tool_call
@@ -212,13 +222,11 @@ module Crig
           completion_calls,
           content: content,
         )
+        if metadata = turn_result.response_metadata
+          final_response = final_response.with_response_metadata(metadata)
+        end
 
-        items << Crig::MultiTurnStreamItem(Crig::PromptResponse).final_response_with_history(
-          final_response.output,
-          final_response.usage,
-          final_response.messages,
-          final_response.completion_calls,
-        )
+        items << Crig::MultiTurnStreamItem(Crig::PromptResponse).final_response(final_response)
         return Crig::MultiTurnStreamingResult(Crig::PromptResponse).new(items)
       end
     end
@@ -245,7 +253,8 @@ module Crig
       tool_results : Array(Tuple(String, String?, String)),
       reasoning : Array(Crig::Completion::Reasoning),
       usage : Crig::Completion::Usage,
-      structured_output : String?
+      structured_output : String?,
+      response_metadata : Crig::Completion::ResponseMetadata?
 
     private def maybe_run_completion_hook(
       prompt : Crig::Completion::Message,
@@ -257,6 +266,23 @@ module Crig
       hooks.each do |hook|
         flow = hook.on_event(ctx, event)
         if flow.kind.terminate?
+          raise Crig::StreamingError.prompt(Crig::Completion::PromptError.prompt_cancelled(history.dup, flow.reason || "terminated"))
+        end
+      end
+    end
+
+    private def dispatch_stream_response_finish_hook(
+      metadata : Crig::Completion::ResponseMetadata?,
+      history : Array(Crig::Completion::Message),
+    ) : Nil
+      return unless metadata
+      return unless hooks = @hooks
+
+      ctx = HookContext.new(is_streaming: true, agent_name: @agent.name)
+      event = StepEvent.stream_response_finish(metadata)
+      hooks.each do |hook|
+        flow = hook.on_stream_response_finish(ctx, event)
+        if flow.kind.stop?
           raise Crig::StreamingError.prompt(Crig::Completion::PromptError.prompt_cancelled(history.dup, flow.reason || "terminated"))
         end
       end
@@ -281,6 +307,7 @@ module Crig
       turn_usage = Crig::Completion::Usage.new
       pending_reasoning_delta_text = ""
       pending_reasoning_delta_id = nil.as(String?)
+      response_metadata = nil.as(Crig::Completion::ResponseMetadata?)
 
       stream.each_item do |item|
         case item.kind
@@ -337,6 +364,17 @@ module Crig
         in .final?
           if final = item.final
             turn_usage += final.token_usage || Crig::Completion::Usage.new
+            # Streaming terminals are generic protocol values.  Unlike provider
+            # response structs, they are not required to implement the
+            # JSON::Builder overload of `to_json` (the shared MockResponse only
+            # supports IO), so retain a stable normalized string when there is
+            # no provider-supplied JSON payload.
+            raw = JSON::Any.new(final.to_s)
+            response_metadata = Crig::Completion::ResponseMetadata.new(
+              "unknown",
+              raw,
+              usage: turn_usage,
+            )
             if saw_text
               items << Crig::MultiTurnStreamItem(Crig::PromptResponse).stream_item(
                 Crig::StreamedAssistantContent(Crig::PromptResponse).final_response(
@@ -388,7 +426,7 @@ module Crig
         end
       end
 
-      StreamTurnResult.new(response_text, saw_tool_call, tool_calls, tool_results, reasoning, turn_usage, structured_output)
+      StreamTurnResult.new(response_text, saw_tool_call, tool_calls, tool_results, reasoning, turn_usage, structured_output, response_metadata)
     end
 
     # ameba:enable Metrics/CyclomaticComplexity

@@ -24,10 +24,11 @@ module Crig
     getter usage : Completion::Usage
     getter executable_tool_names : Array(String)
     getter allowed_tool_names : Array(String)
+    getter response_metadata : Completion::ResponseMetadata?
 
     def initialize(@message_id : String? = nil, @choice : Array(Completion::AssistantContent) = [Completion::AssistantContent.text("")],
                    @usage : Completion::Usage = Completion::Usage.new, @executable_tool_names : Array(String) = [] of String,
-                   @allowed_tool_names : Array(String) = [] of String)
+                   @allowed_tool_names : Array(String) = [] of String, @response_metadata : Completion::ResponseMetadata? = nil)
     end
 
     def initialize(message_id : String?, choice : OneOrMany(Completion::AssistantContent),
@@ -45,13 +46,14 @@ module Crig
     # Named-argument constructor for ergonomic use
     def self.new(*, message_id : String? = nil, choice : (Array(Completion::AssistantContent) | OneOrMany(Completion::AssistantContent))? = nil,
                  usage : Completion::Usage? = nil, executable_tool_names : Array(String)? = nil,
-                 allowed_tools : Array(String)? = nil)
+                 allowed_tools : Array(String)? = nil, response_metadata : Completion::ResponseMetadata? = nil)
       new(
         message_id: message_id,
         choice: choice ? choice.to_a : [Completion::AssistantContent.text("")],
         usage: usage || Completion::Usage.new,
         executable_tool_names: executable_tool_names || (allowed_tools || [] of String),
         allowed_tool_names: allowed_tools || (executable_tool_names || [] of String),
+        response_metadata: response_metadata,
       )
     end
   end
@@ -165,6 +167,7 @@ module Crig
     @turn_items : Array(Completion::AssistantContent) = [] of Completion::AssistantContent
     @turn_has_tc : Bool = false
     @done_response : PromptResponse?
+    @response_metadata : Completion::ResponseMetadata?
 
     def initialize(prompt : Completion::Message)
       @new_messages = [prompt]
@@ -456,9 +459,13 @@ module Crig
       else
         text = items.empty? ? "" : choice_text(choice)
         all_messages = (@chat_history.try(&.dup) || [] of Completion::Message) + @new_messages
-        @done_response = PromptResponse.new(text, @usage)
+        response = PromptResponse.new(text, @usage)
           .with_messages(all_messages)
           .with_completion_calls(@completion_calls.dup)
+        if metadata = @response_metadata
+          @done_response = response.with_response_metadata(metadata)
+        end
+        @done_response ||= response
         @state = State::Done
       end
     end
@@ -493,11 +500,17 @@ module Crig
       raise Completion::PromptError.prompt_cancelled(full_history, "model_response without pending CallModel") unless @state.awaiting_model?
       raise Completion::PromptError.prompt_cancelled(full_history, "model_response after streamed record") if @st_rec
 
-      cc = CompletionCall.new(@cc_index, turn.usage); @cc_index += 1
+      cc = if metadata = turn.response_metadata
+             CompletionCall.from_response(@cc_index, metadata)
+           else
+             CompletionCall.new(@cc_index, turn.usage)
+           end
+      @cc_index += 1
       @completion_calls << cc; @usage = @usage + turn.usage
       @items = turn.choice
       @has_tc = @items.any?(&.tool_call)
       @msg_id = turn.message_id; @orig_choice = OneOrMany(Completion::AssistantContent).many(turn.choice)
+      @response_metadata = turn.response_metadata
       @next_idx = 0; @exe_tools = turn.executable_tool_names; @alw_tools = turn.allowed_tool_names
       @skipped.clear; @recovered = false; @any_skipped = false
       @state = State::ResolvingToolCalls
@@ -554,9 +567,13 @@ module Crig
           final << Completion::AssistantContent.text(output)
           @new_messages << assistant_msg(@msg_id, OneOrMany(Completion::AssistantContent).many(final))
           all_messages = (@chat_history.try(&.dup) || [] of Completion::Message) + @new_messages
-          @done_response = PromptResponse.new(output, @usage)
+          response = PromptResponse.new(output, @usage)
             .with_messages(all_messages)
             .with_completion_calls(@completion_calls.dup)
+          if metadata = @response_metadata
+            @done_response = response.with_response_metadata(metadata)
+          end
+          @done_response ||= response
           @state = State::Done
           return ModelTurnOutcome.continue
         end
@@ -586,9 +603,13 @@ module Crig
 
       text = choice ? choice_text(choice) : ""
       all_messages = (@chat_history.try(&.dup) || [] of Completion::Message) + @new_messages
-      @done_response = PromptResponse.new(text, @usage)
+      response = PromptResponse.new(text, @usage)
         .with_messages(all_messages)
         .with_completion_calls(@completion_calls.dup)
+      if metadata = @response_metadata
+        response = response.with_response_metadata(metadata)
+      end
+      @done_response = response
       @state = State::Done
       ModelTurnOutcome.continue
     end
@@ -669,9 +690,13 @@ module Crig
       else
         text = @turn_items.empty? ? "" : choice_text(OneOrMany(Completion::AssistantContent).many(@turn_items))
         all_messages = (@chat_history.try(&.dup) || [] of Completion::Message) + @new_messages
-        @done_response = PromptResponse.new(text, @usage)
+        response = PromptResponse.new(text, @usage)
           .with_messages(all_messages)
           .with_completion_calls(@completion_calls.dup)
+        if metadata = @response_metadata
+          @done_response = response.with_response_metadata(metadata)
+        end
+        @done_response ||= response
         @state = State::Done
         AgentRunStep.done(done_response)
       end

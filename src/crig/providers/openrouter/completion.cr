@@ -1247,6 +1247,7 @@ module Crig
             choice_value,
             @usage.try(&.token_usage) || Crig::Completion::Usage.new,
             self,
+            provider: "openrouter",
           )
         end
         # ameba:enable Metrics/CyclomaticComplexity

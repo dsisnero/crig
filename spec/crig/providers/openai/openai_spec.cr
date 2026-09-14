@@ -1220,7 +1220,10 @@ describe Crig::Providers::OpenAI::CompletionsClient do
 
     converted.choice.first.text.not_nil!.text.should eq("typed answer")
     converted.usage.total_tokens.should eq(5)
-    converted.message_id.should eq("chatcmpl-typed")
+    # Rig v0.42 normalizes the chat-completions envelope ID as a response ID;
+    # only the Responses API exposes an assistant message ID separately.
+    converted.response_id.should eq("chatcmpl-typed")
+    converted.message_id.should be_nil
   end
 
   it "supports completion model class and builder helpers" do

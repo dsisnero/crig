@@ -15,10 +15,11 @@ module Crig
 
           response = client.post_json(path, body)
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) if response.status_code >= 400
+          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(text)
           result = yield parsed
+          result = result.with_transport_metadata(response.headers, text, parsed)
 
           if raw_response = result.raw_response
             span.record_response_metadata(raw_response) if raw_response.responds_to?(:get_response_id)
@@ -42,7 +43,7 @@ module Crig
 
           response = client.post_json(path, body, all_headers)
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text) if response.status_code >= 400
+          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
 
           yield text
         end

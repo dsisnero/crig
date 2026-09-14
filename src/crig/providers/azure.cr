@@ -432,7 +432,7 @@ module Crig
             elsif error = parsed["error"]?
               raise Crig::Completion::CompletionError.new(error["message"].as_s)
             end
-            Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(parsed).to_completion_response(parsed)
+            Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(parsed).to_completion_response(parsed, "azure")
           end
         end
 

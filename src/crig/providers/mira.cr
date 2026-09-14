@@ -149,6 +149,7 @@ module Crig
               Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text(content)),
               Crig::Completion::Usage.new,
               self,
+              provider: "mira",
             )
           in .structured?
             choice = @choices.try(&.first?) || raise Crig::Completion::CompletionError.new("Response contained no choices")
@@ -169,6 +170,7 @@ module Crig
               response_id: @id,
               model: @model,
               finish_reason: choice.finish_reason.try { |value| Crig::Completion::FinishReason.from_wire(value) },
+              provider: "mira",
             )
           end
         end

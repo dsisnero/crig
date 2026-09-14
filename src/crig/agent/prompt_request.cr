@@ -73,8 +73,34 @@ module Crig
 
     getter call_index : Int32
     getter usage : Crig::Completion::Usage?
+    getter message_id : String?
+    getter response_id : String?
+    getter provider_request_id : String?
+    getter finish_reason : Crig::Completion::FinishReason?
+    getter raw : JSON::Any
 
-    def initialize(@call_index : Int32, @usage : Crig::Completion::Usage?)
+    def initialize(
+      @call_index : Int32,
+      @usage : Crig::Completion::Usage?,
+      @message_id : String? = nil,
+      @response_id : String? = nil,
+      @provider_request_id : String? = nil,
+      @finish_reason : Crig::Completion::FinishReason? = nil,
+      @raw : JSON::Any = JSON::Any.new(nil),
+    )
+    end
+
+    def self.from_response(call_index : Int32, metadata : Crig::Completion::ResponseMetadata) : self
+      identity = metadata.identity
+      new(
+        call_index,
+        metadata.usage,
+        identity.message_id,
+        identity.response_id,
+        identity.provider_request_id,
+        metadata.finish_reason,
+        metadata.raw,
+      )
     end
   end
 
@@ -84,6 +110,7 @@ module Crig
     getter messages : Array(Crig::Completion::Message)?
     getter completion_calls : Array(CompletionCall)
     getter content : Crig::OneOrMany(Crig::Completion::AssistantContent)
+    getter response_metadata : Crig::Completion::ResponseMetadata?
 
     def initialize(
       @output : String,
@@ -91,19 +118,24 @@ module Crig
       @messages : Array(Crig::Completion::Message)? = nil,
       @completion_calls : Array(CompletionCall) = [] of CompletionCall,
       @content : Crig::OneOrMany(Crig::Completion::AssistantContent) = Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text("")),
+      @response_metadata : Crig::Completion::ResponseMetadata? = nil,
     )
     end
 
     def with_messages(messages : Array(Crig::Completion::Message)) : self
-      self.class.new(@output, @usage, messages, @completion_calls, @content)
+      self.class.new(@output, @usage, messages, @completion_calls, @content, @response_metadata)
     end
 
     def with_completion_calls(calls : Array(CompletionCall)) : self
-      self.class.new(@output, @usage, @messages, calls, @content)
+      self.class.new(@output, @usage, @messages, calls, @content, @response_metadata)
     end
 
     def with_content(content : Crig::OneOrMany(Crig::Completion::AssistantContent)) : self
-      self.class.new(@output, @usage, @messages, @completion_calls, content)
+      self.class.new(@output, @usage, @messages, @completion_calls, content, @response_metadata)
+    end
+
+    def with_response_metadata(metadata : Crig::Completion::ResponseMetadata) : self
+      self.class.new(@output, @usage, @messages, @completion_calls, @content, metadata)
     end
 
     def self.empty : self

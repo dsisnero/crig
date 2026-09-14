@@ -1,4 +1,5 @@
 require "json"
+require "http/headers"
 
 module Crig
   module Completion
@@ -46,8 +47,8 @@ module Crig
         new("ProviderError: #{message}", Kind::ProviderError)
       end
 
-      def self.from_http_response(status : Int32, body : String) : self
-        pr = ProviderResponseError.new(status: status, body: body)
+      def self.from_http_response(status : Int32, body : String, headers : HTTP::Headers? = nil) : self
+        pr = ProviderResponseError.new(status: status, body: body, headers: headers)
         if 200 <= status && status < 300
           new("ProviderResponseError", Kind::ProviderResponse, provider_response: pr)
         else
@@ -70,6 +71,12 @@ module Crig
       def provider_response_status : Int32?
         if @kind.http_error? || @kind.provider_response?
           @provider_response.try(&.status)
+        end
+      end
+
+      def provider_response_headers : HTTP::Headers?
+        if @kind.http_error? || @kind.provider_response?
+          @provider_response.try(&.headers)
         end
       end
     end
@@ -399,6 +406,24 @@ module Crig
         else                                    new(Kind::Other, value)
         end
       end
+
+      def to_wire : String
+        case @kind
+        in .stop?           then "stop"
+        in .length?         then "length"
+        in .tool_calls?     then "tool_calls"
+        in .content_filter? then "content_filter"
+        in .other?          then @other || "other"
+        end
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.string(to_wire)
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        from_wire(pull.read_string)
+      end
     end
 
     struct ResponseIdentity
@@ -410,6 +435,30 @@ module Crig
       end
     end
 
+    # Provider-neutral metadata retained when an agent erases a concrete model.
+    struct ResponseMetadata
+      getter provider : String
+      getter raw : JSON::Any
+      getter identity : ResponseIdentity
+      getter usage : Usage
+      getter model : String?
+      getter finish_reason : FinishReason?
+      getter headers : HTTP::Headers?
+      getter raw_body : String?
+
+      def initialize(
+        @provider : String,
+        @raw : JSON::Any,
+        @identity : ResponseIdentity = ResponseIdentity.new,
+        @usage : Usage = Usage.new,
+        @model : String? = nil,
+        @finish_reason : FinishReason? = nil,
+        @headers : HTTP::Headers? = nil,
+        @raw_body : String? = nil,
+      )
+      end
+    end
+
     struct CompletionResponse(T)
       getter choice : Array(AssistantContent)
       getter usage : Usage
@@ -417,8 +466,12 @@ module Crig
       getter message_id : String?
       getter response_id : String?
       getter provider_request_id : String?
+      getter provider : String
       getter model : String?
       getter finish_reason : FinishReason?
+      getter response_headers : HTTP::Headers?
+      getter raw_body : String?
+      getter normalized_raw : JSON::Any?
 
       def initialize(
         @choice : Array(AssistantContent),
@@ -429,6 +482,10 @@ module Crig
         @model : String? = nil,
         @finish_reason : FinishReason? = nil,
         @provider_request_id : String? = nil,
+        @provider : String = "unknown",
+        @response_headers : HTTP::Headers? = nil,
+        @raw_body : String? = nil,
+        @normalized_raw : JSON::Any? = nil,
       )
         if @finish_reason.try(&.kind.stop?) && @choice.any?(&.kind.tool_call?)
           @finish_reason = FinishReason.new(FinishReason::Kind::ToolCalls)
@@ -446,12 +503,44 @@ module Crig
         model : String? = nil,
         finish_reason : FinishReason? = nil,
         provider_request_id : String? = nil,
+        provider : String = "unknown",
+        response_headers : HTTP::Headers? = nil,
+        raw_body : String? = nil,
+        normalized_raw : JSON::Any? = nil,
       )
-        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id)
+        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw)
       end
 
       def identity : ResponseIdentity
         ResponseIdentity.new(@message_id, @response_id, @provider_request_id)
+      end
+
+      def metadata : ResponseMetadata
+        raw = @normalized_raw || begin
+          case response = @raw_response
+          when JSON::Any then response
+          else                JSON::Any.new(response.to_s)
+          end
+        end
+        ResponseMetadata.new(@provider, raw, identity, @usage, @model, @finish_reason, @response_headers, @raw_body)
+      end
+
+      def with_transport_metadata(headers : HTTP::Headers, raw_body : String, normalized_raw : JSON::Any? = nil) : self
+        request_id = headers["x-request-id"]? || headers["request-id"]? || @provider_request_id
+        self.class.new(
+          @choice,
+          @usage,
+          @raw_response,
+          @message_id,
+          @response_id,
+          @model,
+          @finish_reason,
+          request_id,
+          @provider,
+          headers,
+          raw_body,
+          normalized_raw || @normalized_raw,
+        )
       end
     end
 

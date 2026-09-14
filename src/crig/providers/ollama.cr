@@ -660,6 +660,7 @@ module Crig
             ),
             model: @model,
             finish_reason: @done_reason.try { |reason| finish_reason_from_done_reason(reason) },
+            provider: "ollama",
           )
         end
 

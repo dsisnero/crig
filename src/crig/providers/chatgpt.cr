@@ -317,7 +317,7 @@ module Crig
             total_tokens: usage.total_tokens,
           )
 
-          Crig::Completion::CompletionResponse(JSON::Any).new(choice, rig_usage, body.to_json)
+          Crig::Completion::CompletionResponse(JSON::Any).new(choice, rig_usage, body.to_json, provider: "chatgpt")
         end
 
         private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))

@@ -318,7 +318,7 @@ module Crig
             end
             body = Crig::Providers::Together::ApiResponse(Crig::Providers::OpenAI::Chat::CompletionResponse).from_json_value(parsed) { |value| Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(value) }
             response_body = body.ok || raise Crig::Completion::CompletionError.new("Together response did not include a success payload")
-            response_body.to_completion_response(parsed)
+            response_body.to_completion_response(parsed, "together")
           end
         end
 

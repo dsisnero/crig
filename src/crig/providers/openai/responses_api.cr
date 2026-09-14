@@ -696,7 +696,9 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
             @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
             to_json_value,
-            @output.compact_map(&.message_id).first? || @id,
+            message_id: @output.compact_map(&.message_id).first?,
+            response_id: @id,
+            provider: "openai",
           )
         end
       end

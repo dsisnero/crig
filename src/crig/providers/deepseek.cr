@@ -508,6 +508,7 @@ module Crig
             choice_value,
             @usage.token_usage || Crig::Completion::Usage.new,
             self,
+            provider: "deepseek",
           )
         end
       end

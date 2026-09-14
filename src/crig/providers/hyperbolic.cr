@@ -184,6 +184,7 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
             usage,
             self,
+            provider: "hyperbolic",
           )
         end
       end

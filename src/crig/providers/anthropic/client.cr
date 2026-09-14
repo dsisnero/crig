@@ -116,8 +116,9 @@ module Crig
         struct TransportResponse
           getter status_code : Int32
           getter body : String
+          getter headers : HTTP::Headers
 
-          def initialize(@status_code : Int32, @body : String)
+          def initialize(@status_code : Int32, @body : String, @headers : HTTP::Headers = HTTP::Headers.new)
           end
         end
 
@@ -182,12 +183,12 @@ module Crig
               request = HTTP::Request.new("POST", build_uri(path), all_headers, body)
               response = http_client.send(request, body.to_slice).unwrap
               response_body = Crig::HttpClient.decode_text(response.body.receive.unwrap)
-              return TransportResponse.new(response.status_code, response_body)
+              return TransportResponse.new(response.status_code, response_body, response.headers)
             end
           end
 
           response = HTTP::Client.exec("POST", build_uri(path), headers: all_headers, body: body)
-          TransportResponse.new(response.status_code, response.body)
+          TransportResponse.new(response.status_code, response.body, response.headers)
         end
 
         def build_uri(path : String) : String

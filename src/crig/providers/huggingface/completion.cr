@@ -579,6 +579,7 @@ module Crig
               cached_input_tokens: 0_i64,
             ),
             self,
+            provider: "huggingface",
           )
         end
       end

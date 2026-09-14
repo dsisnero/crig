@@ -832,6 +832,7 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(choice.to_a),
             @usage.try(&.completion_usage) || Crig::Completion::Usage.new,
             self,
+            provider: "cohere",
           )
         end
       end

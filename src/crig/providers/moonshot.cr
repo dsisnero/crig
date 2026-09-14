@@ -276,7 +276,7 @@ module Crig
               raise Crig::Completion::CompletionError.new(error.error.message)
             end
             response_body = body.ok || raise Crig::Completion::CompletionError.new("Moonshot response did not include a success payload")
-            response_body.to_completion_response(parsed)
+            response_body.to_completion_response(parsed, "moonshot")
           end
         end
 

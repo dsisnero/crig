@@ -42,6 +42,9 @@ module Crig
             choice,
             @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
             self,
+            response_id: @id,
+            model: @model,
+            provider: "xai",
           )
         end
       end

@@ -326,7 +326,7 @@ module Crig
             end
             envelope = ApiResponse(Crig::Providers::OpenAI::Chat::CompletionResponse).from_json_value(parsed) { |value| Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(value) }
             completion_response = envelope.ok || raise Crig::Completion::CompletionError.new("Groq response did not include a success payload")
-            completion_response.to_completion_response(parsed)
+            completion_response.to_completion_response(parsed, "groq")
           end
         end
 

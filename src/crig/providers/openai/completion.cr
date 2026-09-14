@@ -925,7 +925,7 @@ module Crig
             )
           end
 
-          def to_completion_response(raw_response : JSON::Any) : Crig::Completion::CompletionResponse(JSON::Any)
+          def to_completion_response(raw_response : JSON::Any, provider : String = "openai") : Crig::Completion::CompletionResponse(JSON::Any)
             choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
             message = choice.message
             unless message.kind.assistant?
@@ -958,7 +958,10 @@ module Crig
               Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
               @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
               raw_response,
-              @id,
+              response_id: @id,
+              model: @model,
+              finish_reason: choice.finish_reason.try { |reason| Crig::Completion::FinishReason.from_wire(reason) },
+              provider: provider,
             )
           end
         end

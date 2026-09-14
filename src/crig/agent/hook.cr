@@ -555,6 +555,7 @@ module Crig
     getter turn : Int32?
     getter raw_response : String?
     getter choice_text : String?
+    getter response_metadata : Crig::Completion::ResponseMetadata?
 
     private def initialize(
       @kind : Kind,
@@ -569,6 +570,7 @@ module Crig
       @turn : Int32? = nil,
       @raw_response : String? = nil,
       @choice_text : String? = nil,
+      @response_metadata : Crig::Completion::ResponseMetadata? = nil,
     )
     end
 
@@ -578,6 +580,24 @@ module Crig
 
     def self.completion_response(prompt_text : String, raw_response : String, choice_text : String = "") : self
       new(Kind::CompletionResponse, prompt_text: prompt_text, raw_response: raw_response, choice_text: choice_text)
+    end
+
+    def self.completion_response(prompt_text : String, metadata : Crig::Completion::ResponseMetadata, choice_text : String = "") : self
+      new(
+        Kind::CompletionResponse,
+        prompt_text: prompt_text,
+        raw_response: metadata.raw.to_json,
+        choice_text: choice_text,
+        response_metadata: metadata,
+      )
+    end
+
+    def self.stream_response_finish(metadata : Crig::Completion::ResponseMetadata) : self
+      new(
+        Kind::StreamResponseFinish,
+        raw_response: metadata.raw.to_json,
+        response_metadata: metadata,
+      )
     end
 
     def self.tool_call(tool_name : String, tool_call_id : String?, internal_call_id : String, args : String) : self
@@ -614,6 +634,10 @@ module Crig
 
     def tool_call_delta? : Bool
       @kind.tool_call_delta?
+    end
+
+    def stream_response_finish? : Bool
+      @kind.stream_response_finish?
     end
   end
 end

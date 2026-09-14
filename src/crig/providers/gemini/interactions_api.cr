@@ -1846,6 +1846,8 @@ module Crig
               choice: choice,
               usage: interaction.token_usage || Crig::Completion::Usage.new,
               raw_response: interaction,
+              response_id: interaction.id,
+              provider: "gemini",
             )
           end
 

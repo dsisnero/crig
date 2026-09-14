@@ -227,7 +227,7 @@ module Crig
 
           parsed = JSON.parse(text)
           chat_response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(parsed)
-          chat_response.to_completion_response(parsed)
+          chat_response.to_completion_response(parsed, "copilot")
         end
 
         private def completion_responses(request : Crig::Completion::Request::CompletionRequest)

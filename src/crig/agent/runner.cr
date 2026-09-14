@@ -239,11 +239,11 @@ module Crig
           end
 
           ct = choice_text(response.choice)
-          resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.raw_response.to_s, ct)
+          resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
           dispatch_hook(ctx, resp_event, error_history)
 
           exe_tools = builder.tools.map(&.name)
-          turn_data = ModelTurn.new(choice: choice, usage: response.usage, allowed_tools: exe_tools)
+          turn_data = ModelTurn.new(choice: choice, usage: response.usage, allowed_tools: exe_tools, response_metadata: response.metadata)
           outcome = run.model_response(turn_data)
           handle_outcome(run, ctx, outcome)
         in .call_tools?
@@ -290,12 +290,12 @@ module Crig
 
       # 4. Dispatch CompletionResponse hook
       ct = choice_text(response.choice)
-      resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.raw_response.to_s, ct)
+      resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
       dispatch_hook(ctx, resp_event, error_history)
 
       # 7. Feed model response to state machine
       exe_tools = request.tools ? request.tools.map(&.name) : [] of String
-      turn_data = ModelTurn.new(choice: response.choice, usage: response.usage, allowed_tools: exe_tools)
+      turn_data = ModelTurn.new(choice: response.choice, usage: response.usage, allowed_tools: exe_tools, response_metadata: response.metadata)
       outcome = run.model_response(turn_data)
       handle_outcome(run, ctx, outcome)
     end

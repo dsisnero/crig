@@ -200,6 +200,9 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text(choice.message.content.as(String))),
             @usage.token_usage || Crig::Completion::Usage.new,
             self,
+            response_id: @id,
+            model: @model,
+            provider: "perplexity",
           )
         end
       end

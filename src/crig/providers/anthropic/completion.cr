@@ -1317,7 +1317,15 @@ module Crig
                        raise Crig::Completion::CompletionError.new(EMPTY_RESPONSE_ERROR)
                    end
           usage = token_usage || Crig::Completion::Usage.new
-          Crig::Completion::CompletionResponse(self).new(choice, usage, self)
+          Crig::Completion::CompletionResponse(self).new(
+            choice,
+            usage,
+            self,
+            message_id: @id,
+            model: @model,
+            finish_reason: @stop_reason.try { |reason| Crig::Completion::FinishReason.from_wire(reason) },
+            provider: "anthropic",
+          )
         end
 
         delegate token_usage, to: @usage
@@ -1456,12 +1464,12 @@ module Crig
           response = @client.post_json("/v1/messages", payload.to_json_value.to_json)
           body = response.body
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body)
+            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers)
           end
 
           parsed = JSON.parse(body)
           if parsed["error"]?
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body)
+            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers)
           end
 
           provider_response = CompletionResponse.from_json_value(parsed)
@@ -1469,7 +1477,7 @@ module Crig
           if usage = provider_response.usage
             span.record_token_usage(usage)
           end
-          provider_response.to_crig_response
+          provider_response.to_crig_response.with_transport_metadata(response.headers, body, parsed)
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

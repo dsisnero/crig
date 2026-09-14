@@ -257,7 +257,7 @@ module Crig
               raise Crig::Completion::CompletionError.new(error.message)
             end
             response_body = body.ok || raise Crig::Completion::CompletionError.new("ZAI response did not include a success payload")
-            response_body.to_completion_response(parsed)
+            response_body.to_completion_response(parsed, "zai")
           end
         end
 

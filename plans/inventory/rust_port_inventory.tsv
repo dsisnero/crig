@@ -184,7 +184,7 @@ src/completion/request.rs::func::additional_params_opt	func	ported	src/crig/comp
 src/completion/request.rs::func::build	func	ported	src/crig/completion/request.cr:183-196,spec/crig_spec.cr:292-303	Request builder composes chat history and prompt into a completion request.
 src/completion/request.rs::func::document	func	ported	src/crig/completion/request.cr:135-137,spec/crig_spec.cr:292-303	Request builder document adder is ported under `Crig::Completion::Request`.
 src/completion/request.rs::func::documents	func	ported	src/crig/completion/request.cr:139-141	Request builder documents adder is ported under `Crig::Completion::Request`.
-src/completion/request.rs::func::finish_reason	func	missing	-	auto-generated
+src/completion/request.rs::func::finish_reason	func	ported	src/crig/completion.cr,spec/crig/phase_2_response_metadata_spec.cr	Normalized completion and terminal response metadata expose the provider finish reason.
 src/completion/request.rs::func::has_values	func	missing	-	auto-generated
 src/completion/request.rs::func::identity	func	ported	src/crig/completion.cr,spec/crig/completion/v42_message_compatibility_spec.cr	Response identity groups message, response, and provider request IDs.
 src/completion/request.rs::func::max_tokens	func	ported	src/crig/completion/request.cr:167-169,spec/crig_spec.cr:292-303	Request builder max-tokens setter is ported.
@@ -217,13 +217,13 @@ src/completion/request.rs::func::with_optional_finish_reason	func	missing	-	auto
 src/completion/request.rs::func::without_preamble	func	ported	src/crig/completion/request.cr:123-125	Request builder preamble reset is ported.
 src/completion/request.rs::method::CompletionRequest.validate_message_content	method	missing	-	auto-generated
 src/completion/request.rs::method::CompletionRequestBuilder.new	method	ported	src/crig/completion/request.cr,spec/crig_spec.cr	Builder constructor now accepts both string and message prompts directly, matching the upstream helper semantics.
-src/completion/request.rs::method::CompletionResponse.new	method	missing	-	auto-generated
+src/completion/request.rs::method::CompletionResponse.new	method	ported	src/crig/completion.cr,spec/crig/phase_2_response_metadata_spec.cr	Constructors retain normalized provider identity, raw payload, usage, model, and finish reason.
 src/completion/request.rs::method::FinishReason.reconcile_with_output	method	missing	-	auto-generated
 src/completion/request.rs::method::ProviderToolDefinition.new	method	ported	src/crig/completion/request.cr	provider tool and preamble builder coverage in spec/crig/completion/request_spec.cr
 src/completion/request.rs::method::Usage.new	method	ported	src/crig/completion.cr:39-64,spec/crig_spec.cr:154-190	Usage constructor now matches the upstream token fields.
 src/completion/request.rs::struct::CompletionRequest	struct	ported	src/crig/completion/request.cr,spec/crig_spec.cr	Completion request storage, normalized-document conversion, and output-schema naming are ported with direct coverage.
 src/completion/request.rs::struct::CompletionRequestBuilder	struct	ported	src/crig/completion/request.cr,spec/crig_spec.cr	Ported under `Crig::Completion::Request::CompletionRequestBuilder` with direct builder, send, and stream coverage; broader Rust generic/async typing is intentionally adapted to Crystal modules and channels.
-src/completion/request.rs::struct::CompletionResponse	struct	ported	src/crig/completion.cr,src/crig/streaming.cr,spec/crig_spec.cr	Response container is ported and wired through streaming conversion plus provider completion-response adapters.
+src/completion/request.rs::struct::CompletionResponse	struct	ported	src/crig/completion.cr,src/crig/streaming.cr,spec/crig/phase_2_response_metadata_spec.cr	Response container is wired through provider adapters and retains provider identity, parsed raw payload, usage, model, and finish reason after type erasure.
 src/completion/request.rs::struct::Document	struct	ported	src/crig/completion/request.cr,spec/crig_spec.cr	Document request wrapper storage and upstream-style string rendering are ported with direct coverage.
 src/completion/request.rs::struct::ProviderCapabilities	struct	missing	-	auto-generated
 src/completion/request.rs::struct::ProviderToolDefinition	struct	ported	src/crig/completion/request.cr	provider tool and preamble builder coverage in spec/crig/completion/request_spec.cr
@@ -273,7 +273,7 @@ src/completion/request.rs::test::unknown_finish_reason_survives_a_serde_round_tr
 src/completion/request.rs::test::usage_has_values_reflects_the_zero_sentinel	test	missing	-	auto-generated
 src/completion/request.rs::test::without_preamble_removes_legacy_preamble_injection	test	ported	src/crig/completion/request.cr	provider tool and preamble builder coverage in spec/crig/completion/request_spec.cr
 src/completion/request.rs::trait::CompletionModel	trait	ported	src/crig/completion.cr,spec/crig_spec.cr	Ported as a Crystal completion-model contract with direct completion and streaming helper coverage; raw/stream typing and async returns are intentionally adapted to Crystal modules and channels.
-src/completion/request.rs::trait::NormalizeCompletionResponse	trait	missing	-	auto-generated
+src/completion/request.rs::trait::NormalizeCompletionResponse	trait	ported	src/crig/completion.cr,src/crig/providers/openai/completion.cr,spec/crig/phase_2_response_metadata_spec.cr	Crystal adapters normalize into the shared concrete response metadata contract at each provider boundary instead of using Rust's trait dispatch.
 src/embeddings/builder.rs::func::document	func	ported	src/crig/embeddings/builder.cr,spec/crig_spec.cr	Document accumulation is ported, including single-document batching into one-or-many embedding results.
 src/embeddings/builder.rs::func::documents	func	ported	src/crig/embeddings/builder.cr:21-23,spec/crig_spec.cr:238-251	Multiple-document accumulation is ported.
 src/embeddings/builder.rs::func::new	func	ported	src/crig/embeddings/builder.cr:10-14,spec/crig_spec.cr:238-251	Embeddings builder constructor is ported.

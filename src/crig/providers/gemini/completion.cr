@@ -1493,7 +1493,8 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(choice),
             usage || Crig::Completion::Usage.new,
             self,
-            @response_id,
+            response_id: @response_id,
+            provider: "gemini",
           )
         end
       end
