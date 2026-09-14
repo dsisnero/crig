@@ -3,6 +3,13 @@ require "wait_group"
 
 module Crig
   describe AgentRunner, "concurrent tool execution" do
+    it "clamps a zero tool concurrency budget to sequential execution" do
+      model = RunnerMockModel.new
+      runner = AgentRunner(typeof(model)).new(model).tool_concurrency(0)
+
+      runner.concurrency.should eq(1)
+    end
+
     it "executes multiple tools sequentially with concurrency 1" do
       model = RunnerMockModel.new
       model.tool_call_names = ["add", "sub"]

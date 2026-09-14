@@ -50,6 +50,8 @@
   - [x] Add runtime `ModelHandle` routing: per-run default overrides, ordered
     model-selection hooks, pre-dispatch cancellation, and model snapshots for
     both blocking and runner-streaming execution.
+  - [x] Clamp a zero tool-concurrency setting to the canonical sequential
+    budget while retaining ordered tool-result commits.
 - [ ] Add reasoning-delta, retry, and raw-response hook coverage; retain existing behavior only where upstream has an explicit compatibility contract.
   - [x] Expose v0.42 `ModelTurnFinished` termination metadata (canonical content,
     raw response/identity, finish reason, and resolved output cap) and support

@@ -54,7 +54,8 @@ module Crig
     end
 
     def tool_concurrency(v : Int32) : self
-      @concurrency = v; self
+      @concurrency = v > 0 ? v : 1
+      self
     end
 
     def add_hook(h : AgentHook) : self
