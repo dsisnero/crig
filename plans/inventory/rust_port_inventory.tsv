@@ -2832,33 +2832,33 @@ src/providers/zai.rs::test::test_client_initialization	test	ported	spec/crig/pro
 src/rerank.rs::struct::RerankResponse	struct	missing	-	auto-generated
 src/rerank.rs::struct::RerankResult	struct	missing	-	auto-generated
 src/rerank.rs::trait::RerankModel	trait	missing	-	auto-generated
-src/streaming/identity.rs::enum::MintKind	enum	missing	-	auto-generated
-src/streaming/identity.rs::func::as_str	func	missing	-	auto-generated
+src/streaming/identity.rs::enum::MintKind	enum	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Opaque stream-key mint kinds are ported for the canonical accumulator.
+src/streaming/identity.rs::func::as_str	func	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	WireId exposes only its durable provider handle.
 src/streaming/identity.rs::func::for_wire_index	func	missing	-	auto-generated
 src/streaming/identity.rs::func::into_string	func	missing	-	auto-generated
-src/streaming/identity.rs::func::is_minted	func	missing	-	auto-generated
-src/streaming/identity.rs::func::mint	func	missing	-	auto-generated
-src/streaming/identity.rs::func::new	func	missing	-	auto-generated
-src/streaming/identity.rs::func::output	func	missing	-	auto-generated
-src/streaming/identity.rs::func::text	func	missing	-	auto-generated
-src/streaming/identity.rs::func::tool	func	missing	-	auto-generated
-src/streaming/identity.rs::func::wire	func	missing	-	auto-generated
+src/streaming/identity.rs::func::is_minted	func	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	StreamPartId distinguishes stream-minted bookkeeping keys from wire keys.
+src/streaming/identity.rs::func::mint	func	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	SyntheticIds mints monotonically increasing stream-local keys.
+src/streaming/identity.rs::func::new	func	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	WireId rejects an empty durable provider handle.
+src/streaming/identity.rs::func::output	func	ported	src/crig/streaming/identity.cr	Output-key minter is available for provider adapters.
+src/streaming/identity.rs::func::text	func	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Text-key minter drives implicit text-block accumulation.
+src/streaming/identity.rs::func::tool	func	ported	src/crig/streaming/identity.cr	Tool-key minter is available for id-less tool fragments.
+src/streaming/identity.rs::func::wire	func	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Wire-derived stream keys are separate from durable WireId values.
 src/streaming/identity.rs::method::MintKind.for_wire_index	method	missing	-	auto-generated
-src/streaming/identity.rs::method::StreamPartId.wire	method	missing	-	auto-generated
+src/streaming/identity.rs::method::StreamPartId.wire	method	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Canonical stream-key constructor is ported.
 src/streaming/identity.rs::method::SyntheticIds.new	method	missing	-	auto-generated
-src/streaming/identity.rs::method::WireId.new	method	missing	-	auto-generated
-src/streaming/identity.rs::struct::StreamPartId	struct	missing	-	auto-generated
-src/streaming/identity.rs::struct::SyntheticIds	struct	missing	-	auto-generated
-src/streaming/identity.rs::struct::WireId	struct	missing	-	auto-generated
-src/streaming/identity.rs::test::an_absent_provider_handle_is_none_not_empty	test	missing	-	auto-generated
-src/streaming/identity.rs::test::mint_counts_up_per_stream	test	missing	-	auto-generated
+src/streaming/identity.rs::method::WireId.new	method	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Empty provider handles normalize to nil.
+src/streaming/identity.rs::struct::StreamPartId	struct	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Opaque canonical accumulation key is ported.
+src/streaming/identity.rs::struct::SyntheticIds	struct	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Per-stream synthetic key minter is ported.
+src/streaming/identity.rs::struct::WireId	struct	ported	src/crig/streaming/identity.cr,spec/crig/streaming/canonical_model_spec.cr	Durable non-empty provider handle is ported.
+src/streaming/identity.rs::test::an_absent_provider_handle_is_none_not_empty	test	ported	spec/crig/streaming/canonical_model_spec.cr	Characterization asserts empty provider handles are absent.
+src/streaming/identity.rs::test::mint_counts_up_per_stream	test	ported	spec/crig/streaming/canonical_model_spec.cr	Characterization asserts per-stream minted key uniqueness.
 src/streaming/identity.rs::test::minted_keys_are_distinct_across_kinds_and_indices	test	missing	-	auto-generated
-src/streaming/mod.rs::enum::RawStreamingChoice	enum	missing	-	auto-generated
+src/streaming/mod.rs::enum::RawStreamingChoice	enum	partial	src/crig/streaming.cr,spec/crig/streaming/canonical_model_spec.cr	Canonical lifecycle choices are accepted alongside compatibility provider choices; provider adapters remain to be migrated.
 src/streaming/mod.rs::enum::StreamFinalKind	enum	missing	-	auto-generated
 src/streaming/mod.rs::enum::StreamedAssistantContent	enum	missing	-	auto-generated
 src/streaming/mod.rs::enum::StreamedUserContent	enum	missing	-	auto-generated
 src/streaming/mod.rs::enum::ToolCallDeltaContent	enum	missing	-	auto-generated
-src/streaming/mod.rs::enum::UnparseableToolInput	enum	missing	-	auto-generated
+src/streaming/mod.rs::enum::UnparseableToolInput	enum	ported	src/crig/streaming/stream_final.cr,spec/crig/streaming/canonical_model_spec.cr	Shared malformed streamed-tool policy is ported.
 src/streaming/mod.rs::func::cancel	func	missing	-	auto-generated
 src/streaming/mod.rs::func::empty	func	missing	-	auto-generated
 src/streaming/mod.rs::func::final_response	func	missing	-	auto-generated
@@ -2880,18 +2880,18 @@ src/streaming/mod.rs::func::with_optional_finish_reason	func	missing	-	auto-gene
 src/streaming/mod.rs::func::with_signature	func	missing	-	auto-generated
 src/streaming/mod.rs::method::PauseControl.new	method	missing	-	auto-generated
 src/streaming/mod.rs::method::RawStreamingToolCall.empty	method	missing	-	auto-generated
-src/streaming/mod.rs::method::StreamFinal.new	method	missing	-	auto-generated
+src/streaming/mod.rs::method::StreamFinal.new	method	ported	src/crig/streaming/stream_final.cr,spec/crig/streaming/canonical_model_spec.cr	Canonical terminal normalizes empty identifiers and retains parsed raw payload.
 src/streaming/mod.rs::method::StreamedAssistantContent.text	method	missing	-	auto-generated
 src/streaming/mod.rs::method::StreamedUserContent.tool_result	method	missing	-	auto-generated
 src/streaming/mod.rs::method::StreamingCompletionResponse.stream	method	missing	-	auto-generated
-src/streaming/mod.rs::method::ToolInputEnd.new	method	missing	-	auto-generated
+src/streaming/mod.rs::method::ToolInputEnd.new	method	ported	src/crig/streaming/stream_final.cr,spec/crig/streaming/canonical_model_spec.cr	Explicit tool-input end constructor is ported.
 src/streaming/mod.rs::method::UnknownPayload.new	method	missing	-	auto-generated
 src/streaming/mod.rs::struct::PauseControl	struct	missing	-	auto-generated
 src/streaming/mod.rs::struct::RawStreamingToolCall	struct	missing	-	auto-generated
-src/streaming/mod.rs::struct::StreamFinal	struct	missing	-	auto-generated
+src/streaming/mod.rs::struct::StreamFinal	struct	partial	src/crig/streaming/stream_final.cr,spec/crig/streaming/canonical_model_spec.cr	Canonical terminal is implemented and converts into CompletionResponse; provider terminal adapters remain to be migrated.
 src/streaming/mod.rs::struct::StreamingCompletionResponse	struct	missing	-	auto-generated
 src/streaming/mod.rs::struct::ToolCallDecoration	struct	missing	-	auto-generated
-src/streaming/mod.rs::struct::ToolInputEnd	struct	missing	-	auto-generated
+src/streaming/mod.rs::struct::ToolInputEnd	struct	ported	src/crig/streaming/stream_final.cr,spec/crig/streaming/canonical_model_spec.cr	Explicit tool-input end event is ported.
 src/streaming/mod.rs::struct::UnknownPayload	struct	missing	-	auto-generated
 src/streaming/mod.rs::test::debug_output_never_contains_payload_content	test	missing	-	auto-generated
 src/streaming/mod.rs::test::deserializing_stream_final_filters_empty_identifiers	test	missing	-	auto-generated

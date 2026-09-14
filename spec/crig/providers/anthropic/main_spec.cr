@@ -483,6 +483,11 @@ SSE
     items.last.kind.final?.should be_true
     items.last.final.not_nil!.usage.output_tokens.should eq(5_i64)
     response.message_id.should eq("msg_stream_1")
+    normalized = response.to_completion_response
+    normalized.provider.should eq("anthropic")
+    normalized.message_id.should eq("msg_stream_1")
+    normalized.finish_reason.not_nil!.kind.tool_calls?.should be_true
+    normalized.usage.total_tokens.should eq(12_i64)
     requests.first["stream"].as_bool.should be_true
 
     http_server.close

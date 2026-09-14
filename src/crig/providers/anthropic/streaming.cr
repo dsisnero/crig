@@ -392,18 +392,24 @@ module Crig
           current_thinking = nil.as(ThinkingState?)
           input_tokens = 0_i64
           final_usage = PartialUsage.new
+          message_id = nil.as(String?)
+          response_model = nil.as(String?)
+          finish_reason = nil.as(Crig::Completion::FinishReason?)
 
           Anthropic.parse_sse_events(body).each do |event|
             case event.kind
             when StreamingEventKind::MessageStart
               message = event.message || raise Crig::Completion::CompletionError.new("Missing Anthropic message start")
               input_tokens = message.usage.input_tokens
+              message_id = message.id
+              response_model = message.model
               raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message_id(message.id)
             when StreamingEventKind::MessageDelta
               delta = event.message_delta || raise Crig::Completion::CompletionError.new("Missing Anthropic message delta")
               usage = event.usage || PartialUsage.new
-              if delta.stop_reason
+              if stop_reason = delta.stop_reason
                 final_usage = PartialUsage.new(usage.output_tokens, input_tokens)
+                finish_reason = Crig::Completion::FinishReason.from_wire(stop_reason)
               end
             end
 
@@ -415,7 +421,15 @@ module Crig
             StreamingCompletionResponse.new(final_usage)
           )
 
-          Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(raw_choices)
+          terminal = Crig::StreamFinal.new(
+            provider: "anthropic",
+            raw: JSON::Any.new(body),
+            usage: final_usage.token_usage || Crig::Completion::Usage.new,
+            message_id: message_id,
+            model: response_model,
+            finish_reason: finish_reason,
+          )
+          Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(raw_choices, terminal)
         end
         # ameba:enable Metrics/CyclomaticComplexity
       end

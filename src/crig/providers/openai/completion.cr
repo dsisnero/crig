@@ -1358,7 +1358,10 @@ module Crig
           end
 
           raw_choices = parse_streaming_choices(text)
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(
+            raw_choices,
+            parse_stream_final(text),
+          )
         end
 
         private def parse_completion_response(body : JSON::Any) : Crig::Completion::CompletionResponse(JSON::Any)
@@ -1475,6 +1478,40 @@ module Crig
           JSON.parse(value)
         rescue
           JSON::Any.new(value)
+        end
+
+        # OpenAI Chat Completions terminals are distributed across chunks: the
+        # response ID/model/finish reason can precede the usage-only final
+        # chunk. Preserve the final native frame while normalizing every field
+        # once for the shared streaming boundary.
+        private def parse_stream_final(text : String) : Crig::StreamFinal
+          raw = JSON.parse("null")
+          response_id = nil.as(String?)
+          model = nil.as(String?)
+          usage = Crig::Completion::Usage.new
+          finish_reason = nil.as(Crig::Completion::FinishReason?)
+
+          text.each_line do |line|
+            next unless line.starts_with?("data:")
+            data = line.lchop("data:").strip
+            next if data.empty? || data == "[DONE]"
+
+            chunk = JSON.parse(data)
+            raw = chunk
+            response_id ||= chunk["id"]?.try(&.as_s?)
+            model ||= chunk["model"]?.try(&.as_s?)
+            usage = parse_usage(chunk["usage"]?) if chunk["usage"]?
+            finish_reason ||= chunk["choices"]?.try(&.as_a?).try(&.first?).try { |choice| choice["finish_reason"]?.try(&.as_s?) }.try { |value| Crig::Completion::FinishReason.from_wire(value) }
+          end
+
+          Crig::StreamFinal.new(
+            provider: "openai",
+            raw: raw,
+            usage: usage,
+            response_id: response_id,
+            model: model,
+            finish_reason: finish_reason,
+          )
         end
 
         private def parse_usage(value : JSON::Any?) : Crig::Completion::Usage

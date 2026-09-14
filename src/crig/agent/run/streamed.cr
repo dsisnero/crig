@@ -177,6 +177,8 @@ module Crig
         [] of StreamedTurnEvent
       in .final?
         [StreamedTurnEvent.completed]
+      in .unknown?
+        [] of StreamedTurnEvent
       end
     end
 

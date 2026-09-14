@@ -1436,6 +1436,9 @@ SSE
     items.any? { |item| item.kind.text? && item.text.not_nil!.text == "7" }.should be_true
     items.last.kind.final?.should be_true
     response.message_id.should eq("chatcmpl-stream")
+    normalized = response.to_completion_response
+    normalized.provider.should eq("openai")
+    normalized.response_id.should eq("chatcmpl-stream")
 
     http_server.close
   end

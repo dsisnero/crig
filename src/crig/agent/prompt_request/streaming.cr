@@ -383,6 +383,7 @@ module Crig
               )
             end
           end
+        in .unknown?
         end
       end
 
@@ -555,6 +556,7 @@ module Crig
               io.flush
             end
           in .reasoning_delta?
+          in .unknown?
           in .final?
           end
         end

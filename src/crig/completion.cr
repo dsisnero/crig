@@ -399,7 +399,7 @@ module Crig
 
       def self.from_wire(value : String) : self
         case value
-        when "stop"                        then new(Kind::Stop)
+        when "stop", "end_turn"            then new(Kind::Stop)
         when "length", "max_tokens"        then new(Kind::Length)
         when "tool_calls", "function_call" then new(Kind::ToolCalls)
         when "content_filter"              then new(Kind::ContentFilter)

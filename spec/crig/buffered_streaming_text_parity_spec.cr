@@ -50,6 +50,7 @@ module Crig
           in .final?
             streamed_usage = item.final.try(&.token_usage)
           in .tool_call?, .tool_call_delta?, .reasoning?, .reasoning_delta?
+          in .unknown?
           end
         end
       end

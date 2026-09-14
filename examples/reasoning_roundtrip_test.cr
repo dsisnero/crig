@@ -111,6 +111,7 @@ module Crig::Examples::ReasoningRoundtripTest
         end
       in .tool_call?
       in .tool_call_delta?
+      in .unknown?
       in .final?
       end
     end

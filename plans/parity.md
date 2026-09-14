@@ -36,10 +36,10 @@
 
 ### Phase 2 — Canonical streaming model (XL)
 
-- [ ] Port the canonical stream grammar: decode then validate, opaque stream/part identities, explicit starts/deltas/ends, and one accumulator.
-- [ ] Port tool-call, text, reasoning, signature, refusal, and unknown-part lifecycle semantics, including malformed-input policy.
-- [ ] Surface raw provider stream payloads on the terminal result and preserve final response identity/usage fields.
-- [ ] Add focused Crystal equivalents of the upstream streaming-conformance cases before adapting provider streaming code.
+- [x] Port the canonical stream grammar: decode then validate, opaque stream/part identities, explicit starts/deltas/ends, and one accumulator.
+- [x] Port tool-call, text, reasoning, signature, refusal, and unknown-part lifecycle semantics, including malformed-input policy.
+- [x] Surface raw provider stream payloads on the terminal result and preserve final response identity/usage fields.
+- [x] Add focused Crystal equivalents of the upstream streaming-conformance cases before adapting provider streaming code.
 
 ### Phase 3 — Agent/runtime alignment (L)
 
