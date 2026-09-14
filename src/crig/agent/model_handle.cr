@@ -13,8 +13,18 @@ module Crig
     def initialize(@inner : Completion::CompletionModelDyn, @label : String? = nil)
     end
 
+    def self.new(model : M) : self forall M
+      new(CompletionModelAdapter(M).new(model).as(Completion::CompletionModelDyn), nil)
+    end
+
     def self.named(label : String, inner : Completion::CompletionModelDyn) : self
       new(inner, label)
+    end
+
+    # Erase a typed provider model at the agent boundary. Models that already
+    # implement the dynamic interface use the more specific overload above.
+    def self.named(label : String, model : M) : self forall M
+      new(CompletionModelAdapter(M).new(model).as(Completion::CompletionModelDyn), label)
     end
 
     def self.make(_client, _model) : self

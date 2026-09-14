@@ -155,6 +155,7 @@ module Crig
     end
 
     def run(prompt : Completion::Message) : PromptResponse
+      @previous_model = nil
       ctx = HookContext.new(is_streaming: false, agent_name: @agent_name)
       run = build_run(prompt)
 
@@ -212,6 +213,7 @@ module Crig
     end
 
     private def stream_loop(prompt, ch)
+      @previous_model = nil
       ctx = HookContext.new(is_streaming: true, agent_name: @agent_name)
       run = build_run(prompt)
 

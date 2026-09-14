@@ -30,8 +30,41 @@ class StopModelSelectionHook
   end
 end
 
+class TypedOnlySelectionModel
+  include Crig::Completion::CompletionModel
+
+  def completion(request : Crig::Completion::Request::CompletionRequest)
+    Crig::Completion::CompletionResponse(String).new(
+      Crig::OneOrMany(Crig::Completion::AssistantContent).one(
+        Crig::Completion::AssistantContent.text("completion:typed")
+      ),
+      Crig::Completion::Usage.new(output_tokens: 1),
+      "raw:typed",
+    )
+  end
+
+  def stream(request : Crig::Completion::Request::CompletionRequest)
+    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
+      ["chunk:typed"],
+      Crig::FinalCompletionResponse.new,
+    )
+  end
+
+  def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
+    Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt)
+  end
+end
+
 module Crig
   describe "runtime model selection" do
+    it "erases a typed completion model without requiring the dynamic interface" do
+      handle = ModelHandle.new(TypedOnlySelectionModel.new)
+
+      AgentRunner(ModelHandle).new(handle)
+        .run(Completion::Message.user("hello"))
+        .output.should eq("completion:typed")
+    end
+
     it "routes a runner attempt through the model selected by its hook" do
       default_model = ModelHandle.named("default", FakeCompletionClientModel.new("default"))
       routed_model = ModelHandle.named("routed", FakeCompletionClientModel.new("routed"))
@@ -101,6 +134,21 @@ module Crig
 
       deltas.should eq(["completion:routed"])
       hook.observed.should eq([{nil, "default", "default"}])
+    end
+
+    it "resets the previous model when a runner starts another independent run" do
+      default_model = ModelHandle.named("default", FakeCompletionClientModel.new("default"))
+      routed_model = ModelHandle.named("routed", FakeCompletionClientModel.new("routed"))
+      hook = RouteToModelHook.new(routed_model)
+      runner = AgentRunner(ModelHandle).new(default_model).add_hook(hook)
+
+      runner.run(Completion::Message.user("first"))
+      runner.run(Completion::Message.user("second"))
+
+      hook.observed.should eq([
+        {nil, "default", "default"},
+        {nil, "default", "default"},
+      ])
     end
   end
 end
