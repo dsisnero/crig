@@ -53,6 +53,8 @@
     tool-free repeat/feedback retries through the shared runner state machine.
   - [x] Dispatch streaming reasoning-delta hooks before yielding each fragment,
     preserving the stable correlator, provider ID, and per-part aggregate.
+  - [x] Deliver normalized raw completion metadata through the dedicated
+    `on_completion_response` observer on both runner execution paths.
 
 ### Phase 4 — Transport and error fidelity (L)
 

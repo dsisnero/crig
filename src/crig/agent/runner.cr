@@ -240,7 +240,7 @@ module Crig
 
           ct = choice_text(response.choice)
           resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
-          dispatch_hook(ctx, resp_event, error_history)
+          dispatch_completion_response_hook(ctx, resp_event, error_history)
 
           run.record_model_response(ModelTurn.new(
             choice: choice,
@@ -294,7 +294,7 @@ module Crig
       # 4. Dispatch CompletionResponse hook
       ct = choice_text(response.choice)
       resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
-      dispatch_hook(ctx, resp_event, error_history)
+      dispatch_completion_response_hook(ctx, resp_event, error_history)
 
       # 7. Park the canonical turn, let hooks accept/retry/stop it, then
       # advance it into resolution. The cap is the exact request field sent to
@@ -416,6 +416,18 @@ module Crig
     private def dispatch_hook(ctx, event, error_history : Array(Completion::Message)) : Nil
       @hooks.each do |hook|
         action = hook.on_observation(ctx, event)
+        if action.kind.stop?
+          raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
+        end
+      end
+    end
+
+    # Completion responses have a dedicated observer so hooks can consume the
+    # normalized provider metadata without switching on a generic event kind.
+    # Keep the same registration-order, first-stop semantics as observations.
+    private def dispatch_completion_response_hook(ctx, event, error_history : Array(Completion::Message)) : Nil
+      @hooks.each do |hook|
+        action = hook.on_completion_response(ctx, event)
         if action.kind.stop?
           raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
         end

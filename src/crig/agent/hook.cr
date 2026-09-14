@@ -566,6 +566,13 @@ module Crig
       end
     end
 
+    # Observes one normalized non-streaming provider response. This remains
+    # separate from generic observation so hooks can rely on the raw metadata
+    # carrier without inspecting an event-kind switch.
+    def on_completion_response(ctx : HookContext, event : StepEvent) : ObservationAction
+      on_observation(ctx, event)
+    end
+
     # Streaming text-delta observation (upstream v0.41.0+). Defaults to
     # dispatching through the legacy observation path for backward compatibility.
     def on_text_delta(ctx : HookContext, event : StepEvent) : ObservationAction
