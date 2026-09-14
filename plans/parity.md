@@ -50,6 +50,8 @@
   - [x] Expose v0.42 `ModelTurnFinished` termination metadata (canonical content,
     raw response/identity, finish reason, and resolved output cap) and support
     tool-free repeat/feedback retries through the shared runner state machine.
+  - [x] Dispatch streaming reasoning-delta hooks before yielding each fragment,
+    preserving the stable correlator, provider ID, and per-part aggregate.
 
 ### Phase 4 — Transport and error fidelity (L)
 

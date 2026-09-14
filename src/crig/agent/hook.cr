@@ -401,6 +401,18 @@ module Crig
     end
   end
 
+  # One streaming reasoning fragment. `id` is the run-local correlator; the
+  # optional provider id is durable metadata and never substitutes for it.
+  struct ReasoningDelta
+    getter id : String
+    getter provider_id : String?
+    getter delta : String
+    getter aggregated : String
+
+    def initialize(@id : String, @provider_id : String?, @delta : String, @aggregated : String)
+    end
+  end
+
   # -- Legacy Flow struct (deprecated) --
 
   struct Flow
@@ -564,6 +576,10 @@ module Crig
       on_observation(ctx, event)
     end
 
+    def on_reasoning_delta(ctx : HookContext, event : ReasoningDelta) : ObservationAction
+      on_observation(ctx, StepEvent.reasoning_delta(event))
+    end
+
     def on_stream_response_finish(ctx : HookContext, event : StepEvent) : ObservationAction
       on_observation(ctx, event)
     end
@@ -592,6 +608,7 @@ module Crig
       ToolCall
       ToolResult
       TextDelta
+      ReasoningDelta
       ToolCallDelta
       StreamResponseFinish
     end
@@ -672,6 +689,15 @@ module Crig
 
     def self.text_delta(delta : String, aggregated : String = "") : self
       new(Kind::TextDelta, delta: delta, aggregated: aggregated)
+    end
+
+    def self.reasoning_delta(event : ReasoningDelta) : self
+      new(
+        Kind::ReasoningDelta,
+        internal_call_id: event.id,
+        delta: event.delta,
+        aggregated: event.aggregated,
+      )
     end
 
     def self.tool_call_delta(tool_call_id : String?, internal_call_id : String, tool_name : String?, delta : String) : self

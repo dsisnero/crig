@@ -172,6 +172,7 @@ module Crig
       completion_calls = [] of Crig::CompletionCall
       current_prompt = @prompt
       current_turn = 0
+      hook_context = HookContext.new(is_streaming: true, agent_name: @agent.name)
       output_tool_name = if @agent.output_schema
                            Crig.pick_output_tool_name(@agent.static_tools.map(&.name).to_set)
                          end
@@ -183,13 +184,14 @@ module Crig
         end
 
         current_turn += 1
-        maybe_run_completion_hook(current_prompt, history)
+        hook_context.turn = current_turn
+        maybe_run_completion_hook(hook_context, current_prompt, history)
 
         stream = @agent.build_completion_request(current_prompt, history).stream(@agent.model)
         history << current_prompt
 
-        turn_result = process_stream_turn(stream, current_prompt, history, items, output_tool_name)
-        dispatch_stream_response_finish_hook(turn_result.response_metadata, history)
+        turn_result = process_stream_turn(stream, hook_context, current_prompt, history, items, output_tool_name)
+        dispatch_stream_response_finish_hook(hook_context, turn_result.response_metadata, history)
         aggregated_usage += turn_result.usage
         completion_call = if metadata = turn_result.response_metadata
                             Crig::CompletionCall.from_response(current_turn - 1, metadata)
@@ -257,11 +259,11 @@ module Crig
       response_metadata : Crig::Completion::ResponseMetadata?
 
     private def maybe_run_completion_hook(
+      ctx : HookContext,
       prompt : Crig::Completion::Message,
       history : Array(Crig::Completion::Message),
     ) : Nil
       return unless hooks = @hooks
-      ctx = HookContext.new(is_streaming: true, agent_name: @agent.name)
       event = StepEvent.completion_call(prompt.rag_text || "", history.size)
       hooks.each do |hook|
         flow = hook.on_event(ctx, event)
@@ -272,13 +274,13 @@ module Crig
     end
 
     private def dispatch_stream_response_finish_hook(
+      ctx : HookContext,
       metadata : Crig::Completion::ResponseMetadata?,
       history : Array(Crig::Completion::Message),
     ) : Nil
       return unless metadata
       return unless hooks = @hooks
 
-      ctx = HookContext.new(is_streaming: true, agent_name: @agent.name)
       event = StepEvent.stream_response_finish(metadata)
       hooks.each do |hook|
         flow = hook.on_stream_response_finish(ctx, event)
@@ -291,6 +293,7 @@ module Crig
     # ameba:disable Metrics/CyclomaticComplexity
     private def process_stream_turn(
       stream,
+      ctx : HookContext,
       prompt : Crig::Completion::Message,
       history : Array(Crig::Completion::Message),
       items : Array(Crig::MultiTurnStreamItem(Crig::PromptResponse)),
@@ -330,9 +333,16 @@ module Crig
         in .reasoning_delta?
           if delta = item.reasoning_delta
             pending_reasoning_delta_text += delta
-            pending_reasoning_delta_id ||= item.id
+            reasoning_id = pending_reasoning_delta_id ||= item.id || Crig.generate_id
+            reasoning_event = ReasoningDelta.new(
+              reasoning_id,
+              item.reasoning.try(&.id),
+              delta,
+              pending_reasoning_delta_text,
+            )
+            dispatch_reasoning_delta_hook(ctx, reasoning_event, history)
             items << Crig::MultiTurnStreamItem(Crig::PromptResponse).stream_item(
-              Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning_delta(item.id, delta)
+              Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning_delta(pending_reasoning_delta_id, delta)
             )
           end
         in .tool_call_delta?
@@ -428,6 +438,20 @@ module Crig
       end
 
       StreamTurnResult.new(response_text, saw_tool_call, tool_calls, tool_results, reasoning, turn_usage, structured_output, response_metadata)
+    end
+
+    private def dispatch_reasoning_delta_hook(
+      ctx : HookContext,
+      event : ReasoningDelta,
+      history : Array(Completion::Message),
+    ) : Nil
+      return unless hooks = @hooks
+      hooks.each do |hook|
+        action = hook.on_reasoning_delta(ctx, event)
+        if action.kind.stop?
+          raise StreamingError.prompt(Completion::PromptError.prompt_cancelled(history.dup, action.reason || "terminated"))
+        end
+      end
     end
 
     # ameba:enable Metrics/CyclomaticComplexity
