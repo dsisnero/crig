@@ -353,12 +353,51 @@ module Crig
       new(Kind::Cont)
     end
 
+    # Re-run the same prompt and preceding history, discarding the rejected
+    # assistant turn. This is the portable v0.42 retry-on-truncation action.
+    def self.repeat : self
+      new(Kind::Retry)
+    end
+
+    # Preserve the rejected assistant turn and add corrective user feedback
+    # before preparing another attempt.
     def self.retry(feedback : String) : self
       new(Kind::Retry, feedback: feedback)
     end
 
     def self.stop(reason : String) : self
       new(Kind::Stop, reason: reason)
+    end
+  end
+
+  # Provider-neutral record delivered when one model attempt has been
+  # normalized but before it is accepted into run history. It deliberately
+  # carries only canonical content and metadata so hooks remain independent of
+  # concrete model response types.
+  struct ModelTurnFinished
+    getter turn : Int32
+    getter content : Array(Completion::AssistantContent)
+    getter usage : Completion::Usage
+    getter response_metadata : Completion::ResponseMetadata?
+    getter finish_reason : Completion::FinishReason?
+    getter max_tokens : UInt64?
+
+    def initialize(
+      @turn : Int32,
+      @content : Array(Completion::AssistantContent),
+      @usage : Completion::Usage,
+      @response_metadata : Completion::ResponseMetadata? = nil,
+      @max_tokens : UInt64? = nil,
+    )
+      @finish_reason = @response_metadata.try(&.finish_reason)
+    end
+
+    def identity : Completion::ResponseIdentity
+      @response_metadata.try(&.identity) || Completion::ResponseIdentity.new
+    end
+
+    def raw : JSON::Any
+      @response_metadata.try(&.raw) || JSON::Any.new(nil)
     end
   end
 
@@ -528,6 +567,20 @@ module Crig
     def on_stream_response_finish(ctx : HookContext, event : StepEvent) : ObservationAction
       on_observation(ctx, event)
     end
+
+    # A completed model attempt may be accepted, retried, or stopped before
+    # tool execution/finalization. Legacy hooks retain their existing flow
+    # behavior, including retry feedback.
+    def on_model_turn_finished(ctx : HookContext, event : ModelTurnFinished) : ModelTurnAction
+      flow = on_event(ctx, StepEvent.model_turn_finished(event))
+      if flow.kind.retry?
+        ModelTurnAction.retry(flow.feedback || "try again")
+      elsif flow.kind.terminate?
+        ModelTurnAction.stop(flow.reason || "terminated")
+      else
+        ModelTurnAction.cont
+      end
+    end
   end
 
   struct StepEvent
@@ -597,6 +650,15 @@ module Crig
         Kind::StreamResponseFinish,
         raw_response: metadata.raw.to_json,
         response_metadata: metadata,
+      )
+    end
+
+    def self.model_turn_finished(event : ModelTurnFinished) : self
+      new(
+        Kind::ModelTurnFinished,
+        turn: event.turn,
+        choice_text: event.content.compact_map(&.text).map(&.text).join,
+        response_metadata: event.response_metadata,
       )
     end
 

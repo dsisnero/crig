@@ -417,6 +417,12 @@ module Crig
         end
       end
 
+      # Provider-neutral signal that generation was cut short. Keep unknown
+      # provider spellings distinct from this policy decision.
+      def truncated_output? : Bool
+        @kind.length? || @kind.content_filter?
+      end
+
       def to_json(json : JSON::Builder) : Nil
         json.string(to_wire)
       end

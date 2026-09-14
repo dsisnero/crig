@@ -79,6 +79,29 @@ module Crig
       result.builder.preamble.should eq("patched preamble")
     end
 
+    it "retains the patch-resolved output cap for the exact attempt" do
+      model = FakeCompletionModel.new
+      result = PreparedCompletionRequest(typeof(model)).build(
+        model: model,
+        prompt: Completion::Message.user("hello"),
+        chat_history: [] of Completion::Message,
+        preamble: nil,
+        static_context: [] of Completion::Request::Document,
+        temperature: nil,
+        max_tokens: 128_i64,
+        additional_params: nil,
+        tool_choice: nil,
+        tool_defs: [] of Completion::ToolDefinition,
+        output_schema: nil,
+        output_mode: OutputMode::Native,
+        committed_output_tool: nil,
+        patch: RequestPatch.new.max_tokens(256_u64),
+      )
+
+      result.max_tokens.should eq(256_u64)
+      result.builder.build.max_tokens.should eq(256_i64)
+    end
+
     it "applies active_tools filter from patch" do
       model = FakeCompletionModel.new
       prompt = Completion::Message.user("hello")

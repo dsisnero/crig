@@ -242,10 +242,13 @@ module Crig
           resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
           dispatch_hook(ctx, resp_event, error_history)
 
-          exe_tools = builder.tools.map(&.name)
-          turn_data = ModelTurn.new(choice: choice, usage: response.usage, allowed_tools: exe_tools, response_metadata: response.metadata)
-          outcome = run.model_response(turn_data)
-          handle_outcome(run, ctx, outcome)
+          run.record_model_response(ModelTurn.new(
+            choice: choice,
+            usage: response.usage,
+            allowed_tools: request.tools ? request.tools.map(&.name) : [] of String,
+            response_metadata: response.metadata,
+          ))
+          resolve_model_turn_action(ctx, run, response, request.max_tokens.try(&.to_u64), error_history)
         in .call_tools?
           calls = step.calls || raise "Bug: call_tools step without calls"
           results = execute_tools(ctx, calls, error_history)
@@ -293,11 +296,13 @@ module Crig
       resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
       dispatch_hook(ctx, resp_event, error_history)
 
-      # 7. Feed model response to state machine
+      # 7. Park the canonical turn, let hooks accept/retry/stop it, then
+      # advance it into resolution. The cap is the exact request field sent to
+      # the provider after agent, runner, and RequestPatch resolution.
       exe_tools = request.tools ? request.tools.map(&.name) : [] of String
       turn_data = ModelTurn.new(choice: response.choice, usage: response.usage, allowed_tools: exe_tools, response_metadata: response.metadata)
-      outcome = run.model_response(turn_data)
-      handle_outcome(run, ctx, outcome)
+      run.record_model_response(turn_data)
+      resolve_model_turn_action(ctx, run, response, request.max_tokens.try(&.to_u64), error_history)
     end
 
     private def drive_call_tools(ctx, run, step, error_history)
@@ -425,6 +430,33 @@ module Crig
           raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
         end
       end
+    end
+
+    private def resolve_model_turn_action(ctx, run, response, max_tokens : UInt64?, error_history : Array(Completion::Message)) : Nil
+      event = ModelTurnFinished.new(
+        ctx.turn,
+        response.choice,
+        response.usage,
+        response.metadata,
+        max_tokens,
+      )
+      action = dispatch_model_turn_finished_hook(ctx, event)
+      case action.kind
+      in .cont?
+        handle_outcome(run, ctx, run.advance_model_turn)
+      in .retry?
+        handle_outcome(run, ctx, run.retry_model_turn(action.feedback))
+      in .stop?
+        raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
+      end
+    end
+
+    private def dispatch_model_turn_finished_hook(ctx, event : ModelTurnFinished) : ModelTurnAction
+      @hooks.each do |hook|
+        action = hook.on_model_turn_finished(ctx, event)
+        return action unless action.kind.cont?
+      end
+      ModelTurnAction.cont
     end
 
     private def execute_tools(ctx, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)

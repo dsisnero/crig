@@ -138,6 +138,10 @@ module Crig
     getter allowed_tool_names : Set(String)
     getter output_tool_name : String?
     getter output_schema : JSON::Any?
+    # The output cap that this prepared request will send to the provider.
+    # Preserve it before the builder is consumed so model-turn hooks can report
+    # the exact per-attempt budget (matching rig-agent v0.42).
+    getter max_tokens : UInt64?
 
     def initialize(
       @builder : Completion::Request::CompletionRequestBuilder,
@@ -145,6 +149,7 @@ module Crig
       @allowed_tool_names : Set(String),
       @output_tool_name : String? = nil,
       @output_schema : JSON::Any? = nil,
+      @max_tokens : UInt64? = nil,
     )
     end
 
@@ -241,7 +246,7 @@ module Crig
         allowed &= active.to_set
       end
 
-      new(builder, executable_names, allowed, output_tool_name, output_schema)
+      new(builder, executable_names, allowed, output_tool_name, output_schema, effective_tokens.try(&.to_u64))
     end
   end
 end

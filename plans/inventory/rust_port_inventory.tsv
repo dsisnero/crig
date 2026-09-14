@@ -209,7 +209,7 @@ src/completion/request.rs::func::temperature_opt	func	ported	src/crig/completion
 src/completion/request.rs::func::tool	func	ported	src/crig/completion/request.cr:143-145	Request builder tool adder is ported.
 src/completion/request.rs::func::tool_choice	func	ported	src/crig/completion/request.cr,spec/crig_spec.cr	Typed `ToolChoice` setter is ported with direct builder/request coverage.
 src/completion/request.rs::func::tools	func	ported	src/crig/completion/request.cr:147-149	Request builder tools adder is ported.
-src/completion/request.rs::func::truncated_output	func	missing	-	auto-generated
+src/completion/request.rs::func::truncated_output	func	ported	src/crig/completion.cr,spec/crig/agent/model_turn_termination_spec.cr	`FinishReason#truncated_output?` preserves the v0.42 portable cut-short predicate.
 src/completion/request.rs::func::validate_message_content	func	missing	-	auto-generated
 src/completion/request.rs::func::with_config	func	ported	src/crig/completion/request.cr	provider tool and preamble builder coverage in spec/crig/completion/request_spec.cr
 src/completion/request.rs::func::with_finish_reason	func	missing	-	auto-generated
@@ -1496,7 +1496,7 @@ src/providers/internal/openai_chat_completions_compatible.rs::test::empty_choice
 src/providers/internal/openai_chat_completions_compatible.rs::test::model_length_is_truncation_not_a_natural_stop	test	missing	-	auto-generated
 src/providers/internal/openai_chat_completions_compatible.rs::test::non_empty_truncated_turn_is_unchanged	test	missing	-	auto-generated
 src/providers/internal/openai_chat_completions_compatible.rs::test::sse_error_detector_handles_null_empty_and_object_or_string_errors	test	missing	-	auto-generated
-src/providers/internal/openai_chat_completions_compatible.rs::test::truncated_output_covers_only_the_cut_short_reasons	test	missing	-	auto-generated
+src/providers/internal/openai_chat_completions_compatible.rs::test::truncated_output_covers_only_the_cut_short_reasons	test	ported	spec/crig/agent/model_turn_termination_spec.cr	Direct parity characterization covers Length and ContentFilter only.
 src/providers/internal/sequence_law.rs::test::a_same_key_whole_block_closes_the_open_reasoning_part	test	missing	-	auto-generated
 src/providers/internal/sequence_law.rs::test::a_synthesized_end_before_text_satisfies_the_boundary_law	test	missing	-	auto-generated
 src/providers/internal/sequence_law.rs::test::a_wire_keyed_part_may_stay_open_across_interleaving	test	missing	-	auto-generated

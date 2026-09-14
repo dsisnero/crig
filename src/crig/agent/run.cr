@@ -496,7 +496,9 @@ module Crig
       AgentRunStep.call_model(p, h, @current_turn)
     end
 
-    def model_response(turn : ModelTurn) : ModelTurnOutcome
+    # Park a normalized model response before accepting it into tool execution
+    # or history. This is the hook boundary used by v0.42 model-turn retries.
+    def record_model_response(turn : ModelTurn) : Nil
       raise Completion::PromptError.prompt_cancelled(full_history, "model_response without pending CallModel") unless @state.awaiting_model?
       raise Completion::PromptError.prompt_cancelled(full_history, "model_response after streamed record") if @st_rec
 
@@ -513,8 +515,42 @@ module Crig
       @response_metadata = turn.response_metadata
       @next_idx = 0; @exe_tools = turn.executable_tool_names; @alw_tools = turn.allowed_tool_names
       @skipped.clear; @recovered = false; @any_skipped = false
+      @state = State::AwaitingAdvance
+    end
+
+    # Preserve the former direct state-machine API: callers without hooks
+    # immediately accept the parked turn.
+    def model_response(turn : ModelTurn) : ModelTurnOutcome
+      record_model_response(turn)
+      advance_model_turn
+    end
+
+    def advance_model_turn : ModelTurnOutcome
+      raise Completion::PromptError.prompt_cancelled(full_history, "advance_model_turn without an accepted model turn") unless @state.awaiting_advance?
       @state = State::ResolvingToolCalls
       advance_resolution
+    end
+
+    # Reject a parked, tool-free turn. Repeat discards it; feedback retains its
+    # assistant message and appends a corrective user message. Both consume the
+    # normal run call budget on the next preparation.
+    def retry_model_turn(feedback : String? = nil) : ModelTurnOutcome
+      raise Completion::PromptError.prompt_cancelled(full_history, "retry_model_turn without an accepted model turn") unless @state.awaiting_advance?
+      if @has_tc
+        raise Completion::PromptError.prompt_cancelled(
+          full_history,
+          "model-turn retry does not support tool-bearing model turns; use tool-call hooks instead",
+        )
+      end
+
+      if feedback
+        if choice = @orig_choice
+          @new_messages << assistant_msg(@msg_id, choice) unless empty_choice?(choice)
+        end
+        @new_messages << Completion::Message.user(feedback)
+      end
+      @state = State::PreparingRequest
+      ModelTurnOutcome.turn_retried
     end
 
     private def advance_resolution

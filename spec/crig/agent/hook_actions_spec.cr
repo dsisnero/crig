@@ -116,5 +116,35 @@ module Crig
       action.kind.stop?.should be_true
       action.reason.should eq("response retry limit")
     end
+
+    it "repeats a rejected turn without adding feedback" do
+      ModelTurnAction.repeat.kind.retry?.should be_true
+      ModelTurnAction.repeat.feedback.should be_nil
+    end
+  end
+
+  describe ModelTurnFinished do
+    it "carries portable termination metadata for one prepared attempt" do
+      metadata = Completion::ResponseMetadata.new(
+        "scripted",
+        JSON.parse(%({"response_id":"resp_1"})),
+        Completion::ResponseIdentity.new(response_id: "resp_1"),
+        finish_reason: Completion::FinishReason.from_wire("length"),
+      )
+      event = ModelTurnFinished.new(
+        turn: 2,
+        content: [Completion::AssistantContent.text("partial")],
+        usage: Completion::Usage.new(output_tokens: 12),
+        response_metadata: metadata,
+        max_tokens: 16_u64,
+      )
+
+      event.turn.should eq(2)
+      event.content.first.text.not_nil!.text.should eq("partial")
+      event.finish_reason.not_nil!.kind.length?.should be_true
+      event.max_tokens.should eq(16_u64)
+      event.identity.response_id.should eq("resp_1")
+      event.raw.should eq(JSON.parse(%({"response_id":"resp_1"})))
+    end
   end
 end
