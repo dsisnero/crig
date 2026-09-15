@@ -62,6 +62,7 @@ module Crig
           Crig::Providers::Internal::EmbeddingCompatible.check_response_status(
             response.status_code,
             text,
+            response.headers,
             config,
           )
 

@@ -56,8 +56,31 @@ module Crig
         end
       end
 
+      # Transport paths that captured a provider request ID preserve a
+      # non-success response as ProviderResponse so the status, body, ID, and
+      # headers have one durable home.
+      def self.from_http_response_with_request_id(
+        status : Int32,
+        body : String,
+        provider_request_id : String?,
+      ) : self
+        pr = ProviderResponseError.new(status: status, body: body)
+          .with_provider_request_id(provider_request_id)
+        new("ProviderResponseError: #{pr}", Kind::ProviderResponse, provider_response: pr)
+      end
+
       def self.from_provider_body(body : String) : self
-        new("ProviderResponseError", Kind::ProviderResponse, provider_response: ProviderResponseError.without_status(body))
+        pr = ProviderResponseError.without_status(body)
+        new("ProviderResponseError: #{pr}", Kind::ProviderResponse, provider_response: pr)
+      end
+
+      def with_response_headers(headers : HTTP::Headers?) : self
+        return self unless response = @provider_response
+
+        captured = response.with_headers(headers)
+        return self if captured.same?(response)
+
+        CompletionError.new(message || "", @kind, @source_error, captured)
       end
 
       include Crig::ProviderResponseHelpers
@@ -77,6 +100,12 @@ module Crig
       def provider_response_headers : HTTP::Headers?
         if @kind.http_error? || @kind.provider_response?
           @provider_response.try(&.headers)
+        end
+      end
+
+      def provider_request_id : String?
+        if @kind.http_error? || @kind.provider_response?
+          @provider_response.try(&.provider_request_id)
         end
       end
     end

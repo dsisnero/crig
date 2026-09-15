@@ -94,6 +94,28 @@ describe Crig::Providers::Doubleword do
     http_server.close
   end
 
+  it "preserves non-success embedding headers through the shared transport helper" do
+    http_server = HTTP::Server.new do |context|
+      context.response.status_code = 429
+      context.response.headers["Retry-After"] = "20"
+      context.response.content_type = "application/json"
+      context.response.print(%({"error":"slow down"}))
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::Doubleword::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    error = expect_raises(Crig::Embeddings::EmbeddingError) do
+      client.embedding_model(Crig::Providers::Doubleword::QWEN3_EMBEDDING_8B).embed_texts(["hello"])
+    end
+
+    error.kind.http_error?.should be_true
+    error.provider_response_status.should eq(429)
+    error.provider_response_body.should eq(%({"error":"slow down"}))
+    error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
+    http_server.close
+  end
+
   it "validates documented Doubleword embedding dimensions before sending" do
     client = Crig::Providers::Doubleword::Client.new("test-key")
 

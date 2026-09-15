@@ -486,37 +486,37 @@ src/model/listing.rs::test::test_model_listing_error_serde	test	ported	spec/crig
 src/model/listing.rs::test::test_model_new	test	ported	spec/crig_spec.cr:289-293	Model construction with id and name is covered.
 src/model/listing.rs::test::test_model_serde	test	ported	spec/crig_spec.cr:302-316	Model JSON round-trip is covered.
 src/model/listing.rs::test::test_parse_error_with_context_includes_parse_error_and_preview	test	ported	spec/crig_spec.cr:7241-7252	-
-src/provider_response.rs::func::from_http_response	func	missing	-	auto-generated
-src/provider_response.rs::func::from_http_response_with_request_id	func	missing	-	auto-generated
-src/provider_response.rs::func::from_provider_body	func	missing	-	auto-generated
-src/provider_response.rs::func::new	func	missing	-	auto-generated
-src/provider_response.rs::func::provider_request_id	func	missing	-	auto-generated
-src/provider_response.rs::func::provider_response_body	func	missing	-	auto-generated
-src/provider_response.rs::func::provider_response_headers	func	missing	-	auto-generated
-src/provider_response.rs::func::provider_response_json	func	missing	-	auto-generated
-src/provider_response.rs::func::provider_response_status	func	missing	-	auto-generated
-src/provider_response.rs::func::with_headers	func	missing	-	auto-generated
+src/provider_response.rs::func::from_http_response	func	ported	src/crig/provider_response.cr;src/crig/completion.cr	Shared status/body funnel retains 2xx error envelopes and non-success transport metadata.
+src/provider_response.rs::func::from_http_response_with_request_id	func	ported	src/crig/provider_response.cr;src/crig/completion.cr	Metadata-aware funnel preserves non-success request IDs as provider responses.
+src/provider_response.rs::func::from_provider_body	func	ported	src/crig/provider_response.cr;src/crig/completion.cr	Non-HTTP provider bodies retain their raw payload without an HTTP status.
+src/provider_response.rs::func::new	func	ported	src/crig/provider_response.cr	ProviderResponseError stores status, raw body, request ID, and headers.
+src/provider_response.rs::func::provider_request_id	func	ported	src/crig/provider_response.cr	Capability errors expose captured provider request IDs.
+src/provider_response.rs::func::provider_response_body	func	ported	src/crig/provider_response.cr	Capability errors expose preserved raw provider bodies.
+src/provider_response.rs::func::provider_response_headers	func	ported	src/crig/provider_response.cr	Capability errors expose first-captured response headers.
+src/provider_response.rs::func::provider_response_json	func	ported	src/crig/provider_response.cr	Empty bodies map to nil while invalid preserved JSON raises a parse error.
+src/provider_response.rs::func::provider_response_status	func	ported	src/crig/provider_response.cr	Capability errors expose preserved HTTP status, including 2xx envelopes.
+src/provider_response.rs::func::with_headers	func	ported	src/crig/provider_response.cr	First response-header capture wins.
 src/provider_response.rs::func::with_message_id	func	missing	-	auto-generated
 src/provider_response.rs::func::with_model	func	missing	-	auto-generated
 src/provider_response.rs::func::with_optional_message_id	func	missing	-	auto-generated
 src/provider_response.rs::func::with_optional_model	func	missing	-	auto-generated
 src/provider_response.rs::func::with_optional_provider_request_id	func	missing	-	auto-generated
 src/provider_response.rs::func::with_optional_response_id	func	missing	-	auto-generated
-src/provider_response.rs::func::with_provider_request_id	func	missing	-	auto-generated
+src/provider_response.rs::func::with_provider_request_id	func	ported	src/crig/provider_response.cr	Empty request IDs normalize to nil.
 src/provider_response.rs::func::with_raw	func	missing	-	auto-generated
-src/provider_response.rs::func::with_response_headers	func	missing	-	auto-generated
+src/provider_response.rs::func::with_response_headers	func	ported	src/crig/provider_response.cr;src/crig/completion.cr	Headers attach only to preserved provider responses and do not overwrite earlier capture.
 src/provider_response.rs::func::with_response_id	func	missing	-	auto-generated
-src/provider_response.rs::func::without_status	func	missing	-	auto-generated
-src/provider_response.rs::method::ProviderResponseError.new	method	missing	-	auto-generated
-src/provider_response.rs::struct::ProviderResponseError	struct	missing	-	auto-generated
-src/provider_response.rs::test::attaching_headers_never_overwrites_an_earlier_capture	test	missing	-	auto-generated
-src/provider_response.rs::test::attaching_headers_to_a_slotless_variant_is_a_no_op	test	missing	-	auto-generated
+src/provider_response.rs::func::without_status	func	ported	src/crig/provider_response.cr	Non-HTTP provider response constructor.
+src/provider_response.rs::method::ProviderResponseError.new	method	ported	src/crig/provider_response.cr	Provider response metadata constructor.
+src/provider_response.rs::struct::ProviderResponseError	struct	ported	src/crig/provider_response.cr	Shared preserved-provider-response value.
+src/provider_response.rs::test::attaching_headers_never_overwrites_an_earlier_capture	test	ported	spec/crig/provider_response_funnel_spec.cr	First response header capture is retained.
+src/provider_response.rs::test::attaching_headers_to_a_slotless_variant_is_a_no_op	test	ported	spec/crig/provider_response_funnel_spec.cr	Generated diagnostics remain unchanged when headers are attached.
 src/provider_response.rs::test::attaching_headers_upgrades_the_transport_variant_in_place	test	missing	-	auto-generated
 src/provider_response.rs::test::display_goldens_for_error_shapes	test	missing	-	auto-generated
-src/provider_response.rs::test::funnel_preserves_status_and_body_for_every_capability_error	test	missing	-	auto-generated
-src/provider_response.rs::test::metadata_less_funnel_classification_is_unchanged	test	missing	-	auto-generated
-src/provider_response.rs::test::request_id_and_headers_coexist_on_one_error	test	missing	-	auto-generated
-src/provider_response.rs::test::with_request_id_funnel_preserves_non_success_as_provider_response	test	missing	-	auto-generated
+src/provider_response.rs::test::funnel_preserves_status_and_body_for_every_capability_error	test	ported	spec/crig/provider_response_funnel_spec.cr	All capability errors retain status, body, request ID, and headers.
+src/provider_response.rs::test::metadata_less_funnel_classification_is_unchanged	test	ported	spec/crig/provider_response_funnel_spec.cr	Header-aware transport funnel remains HTTP-shaped without a request ID contract.
+src/provider_response.rs::test::request_id_and_headers_coexist_on_one_error	test	ported	spec/crig/provider_response_funnel_spec.cr	Request IDs and Retry-After coexist on metadata-aware errors.
+src/provider_response.rs::test::with_request_id_funnel_preserves_non_success_as_provider_response	test	ported	spec/crig/provider_response_funnel_spec.cr	Metadata-aware non-success completion errors classify as provider responses.
 src/provider_response.rs::test::with_request_id_funnel_tolerates_absent_id	test	missing	-	auto-generated
 src/providers/anthropic/client.rs::func::anthropic_beta	func	ported	-	ported in `src/crig/providers/anthropic/client.cr`
 src/providers/anthropic/client.rs::func::anthropic_betas	func	ported	-	ported in `src/crig/providers/anthropic/client.cr`

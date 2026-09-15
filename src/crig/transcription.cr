@@ -47,8 +47,23 @@ module Crig
       end
     end
 
+    def self.from_http_response_with_request_id(status : Int32, body : String, provider_request_id : String?) : self
+      pr = ProviderResponseError.new(status: status, body: body)
+        .with_provider_request_id(provider_request_id)
+      new("ProviderResponseError: #{pr}", Kind::ProviderResponse, provider_response: pr)
+    end
+
     def self.from_provider_body(body : String) : self
       new("ProviderResponseError", Kind::ProviderResponse, provider_response: ProviderResponseError.without_status(body))
+    end
+
+    def with_response_headers(headers : HTTP::Headers?) : self
+      return self unless response = @provider_response
+
+      captured = response.with_headers(headers)
+      return self if captured.same?(response)
+
+      TranscriptionError.new(message || "", @kind, @source_error, captured)
     end
 
     include Crig::ProviderResponseHelpers
@@ -67,6 +82,10 @@ module Crig
 
     def provider_response_headers : HTTP::Headers?
       @provider_response.try(&.headers)
+    end
+
+    def provider_request_id : String?
+      @provider_response.try(&.provider_request_id)
     end
   end
 

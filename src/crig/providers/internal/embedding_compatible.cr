@@ -87,9 +87,14 @@ module Crig
           end
         end
 
-        def self.check_response_status(status_code : Int32, body : String, config : Config) : Nil
+        def self.check_response_status(
+          status_code : Int32,
+          body : String,
+          headers : HTTP::Headers?,
+          config : Config,
+        ) : Nil
           if status_code >= 400
-            raise Crig::Embeddings::EmbeddingError.new(body)
+            raise Crig::Embeddings::EmbeddingError.from_http_response(status_code, body, headers)
           end
         end
       end

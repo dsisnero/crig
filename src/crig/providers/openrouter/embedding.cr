@@ -111,7 +111,7 @@ module Crig
 
           response = @client.post_json("/embeddings", body)
           text = response.body
-          Crig::Providers::Internal::EmbeddingCompatible.check_response_status(response.status_code, text, config)
+          Crig::Providers::Internal::EmbeddingCompatible.check_response_status(response.status_code, text, response.headers, config)
 
           parsed = JSON.parse(text)
           if error = parsed["error"]?

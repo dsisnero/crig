@@ -91,8 +91,8 @@ module Crig
         new(Kind::MissingUsage, provider: provider)
       end
 
-      def self.from_http_response(status : Int32, body : String) : self
-        pr = ProviderResponseError.new(status: status, body: body)
+      def self.from_http_response(status : Int32, body : String, headers : HTTP::Headers? = nil) : self
+        pr = ProviderResponseError.new(status: status, body: body, headers: headers)
         if 200 <= status && status < 300
           new(Kind::ProviderResponse, message: "ProviderResponseError", provider_response: pr)
         else
@@ -100,8 +100,33 @@ module Crig
         end
       end
 
+      def self.from_http_response_with_request_id(status : Int32, body : String, provider_request_id : String?) : self
+        pr = ProviderResponseError.new(status: status, body: body)
+          .with_provider_request_id(provider_request_id)
+        new(Kind::ProviderResponse, message: "ProviderResponseError: #{pr}", provider_response: pr)
+      end
+
       def self.from_provider_body(body : String) : self
         new(Kind::ProviderResponse, provider_response: ProviderResponseError.without_status(body))
+      end
+
+      def with_response_headers(headers : HTTP::Headers?) : self
+        return self unless response = @provider_response
+
+        captured = response.with_headers(headers)
+        return self if captured.same?(response)
+
+        EmbeddingError.new(
+          @kind,
+          message: message,
+          source_error: @source_error,
+          detail: @detail,
+          provider_response: captured,
+          provider: @provider,
+          parameter: @parameter,
+          requirement: @requirement,
+          encoding_format: @encoding_format,
+        )
       end
 
       include Crig::ProviderResponseHelpers
@@ -116,6 +141,14 @@ module Crig
         if @kind.http_error? || @kind.provider_response?
           @provider_response.try(&.status)
         end
+      end
+
+      def provider_response_headers : HTTP::Headers?
+        @provider_response.try(&.headers)
+      end
+
+      def provider_request_id : String?
+        @provider_response.try(&.provider_request_id)
       end
 
       private def build_message : String
