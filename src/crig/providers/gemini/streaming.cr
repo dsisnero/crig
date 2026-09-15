@@ -92,7 +92,7 @@ module Crig
           body = response.body
 
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError.new(body)
+            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers)
           end
 
           Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(

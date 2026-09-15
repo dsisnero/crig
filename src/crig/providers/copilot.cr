@@ -390,7 +390,7 @@ module Crig
           payload = {"model" => @model, "input" => texts.to_a}
           response = @client.post_json("/embeddings", payload.to_json)
           text = response.body
-          raise Crig::Embeddings::EmbeddingError.new("Copilot (#{response.status_code}): #{text}") unless response.success?
+          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers) unless response.success?
 
           parsed = JSON.parse(text)
           data = parsed["data"].as_a

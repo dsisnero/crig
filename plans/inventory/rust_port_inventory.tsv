@@ -963,7 +963,7 @@ src/providers/copilot/mod.rs::struct::CompletionModel	struct	ported	src/crig/pro
 src/providers/copilot/mod.rs::struct::CopilotBuilder	struct	ported	src/crig/providers/copilot.cr:34	-
 src/providers/copilot/mod.rs::struct::CopilotExt	struct	ported	src/crig/providers/copilot.cr:398-399	Crystal uses CopilotBuilder as extension; copilot.cr:34
 src/providers/copilot/mod.rs::struct::CopilotModelLister	struct	ported	src/crig/providers/copilot.cr:460-482	Model listing through shared infrastructure; Crystal uses model constants directly
-src/providers/copilot/mod.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/copilot.cr:339	-
+src/providers/copilot/mod.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/copilot.cr,spec/crig/providers/phase_4_media_error_spec.cr	Embedding transport failures retain HTTP status, body, and headers.
 src/providers/copilot/mod.rs::test::base_url_from_token_derives_api_endpoint	test	ported	spec/crig/providers/small_providers_spec.cr	Trusted Copilot proxy claims derive the API host.
 src/providers/copilot/mod.rs::test::base_url_from_token_rejects_unsafe_or_non_copilot_endpoints	test	ported	spec/crig/providers/small_providers_spec.cr	Unsafe token-derived hosts are rejected.
 src/providers/copilot/mod.rs::test::copilot_completion_model_intent_builders_update_intent	test	ported	spec/crig/providers/small_providers_spec.cr	Panel and edits intent builders preserve fluent ordering.
@@ -1184,7 +1184,7 @@ src/providers/gemini/embedding.rs::const::EMBEDDING_004	const	ported	-	ported in
 src/providers/gemini/embedding.rs::func::new	func	ported	src/crig/providers/gemini/embedding.cr,spec/crig_spec.cr	Gemini embedding helper construction is ported through native Crystal constructors with direct model/runtime coverage.
 src/providers/gemini/embedding.rs::func::with_model	func	ported	src/crig/providers/gemini/embedding.cr,spec/crig_spec.cr	Ported as `EmbeddingModel.with_model`; the remaining difference is free-function vs method naming.
 src/providers/gemini/embedding.rs::method::EmbeddingModel.new	method	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
-src/providers/gemini/embedding.rs::struct::EmbeddingModel	struct	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
+src/providers/gemini/embedding.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/gemini/embedding.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with shared HTTP status/body/header preservation for non-success responses.
 src/providers/gemini/embedding.rs::struct::EmbeddingResponse	struct	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
 src/providers/gemini/embedding.rs::struct::EmbeddingValues	struct	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
 src/providers/gemini/embedding.rs::test::test_embedding_values_deserializes_without_empty_values_field	test	missing	-	auto-generated
@@ -1331,7 +1331,7 @@ src/providers/gemini/model_listing.rs::test::parse_models_page_reports_missing_m
 src/providers/gemini/model_listing.rs::test::parse_models_page_returns_parse_error_when_entry_has_no_usable_id	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture rejects blank baseModelId and models/ name values.
 src/providers/gemini/model_listing.rs::test::parse_models_page_treats_an_empty_next_page_token_as_absent	test	ported	spec/crig/providers/gemini_model_listing_spec.cr	Fixture stops after an empty nextPageToken.
 src/providers/gemini/streaming.rs::struct::StreamGenerateContentResponse	struct	ported	-	ported in `src/crig/providers/gemini/streaming.cr`.
-src/providers/gemini/streaming.rs::struct::StreamingCompletionResponse	struct	ported	-	ported in `src/crig/providers/gemini/streaming.cr`.
+src/providers/gemini/streaming.rs::struct::StreamingCompletionResponse	struct	ported	src/crig/providers/gemini/streaming.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with shared HTTP status/body/header preservation for non-success responses.
 src/providers/gemini/streaming.rs::test::test_deserialize_stream_response_with_empty_parts	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/streaming.rs::test::test_deserialize_stream_response_with_mixed_parts	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/streaming.rs::test::test_deserialize_stream_response_with_multiple_text_parts	test	ported	-	covered in `spec/crig_spec.cr`.
@@ -1399,7 +1399,7 @@ src/providers/huggingface/completion.rs::const::QWEN2_VL	const	ported	/Users/dom
 src/providers/huggingface/completion.rs::const::QWEN_QVQ_PREVIEW	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/completion.cr	ported as Crystal constant
 src/providers/huggingface/completion.rs::const::SMALLTHINKER_PREVIEW	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/completion.cr	ported as Crystal constant
 src/providers/huggingface/completion.rs::enum::ApiResponse	enum	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/completion.cr	ported as Crystal response envelope wrapper
-src/providers/huggingface/completion.rs::type::CompletionModel	type	missing	-	auto-generated
+src/providers/huggingface/completion.rs::type::CompletionModel	type	ported	src/crig/providers/huggingface/completion.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported sync/streaming completion behavior, including non-success status/body/header preservation and absent-stream-usage handling.
 src/providers/huggingface/completion.rs::type::CompletionResponse	type	missing	-	auto-generated
 src/providers/huggingface/image_generation.rs::const::Flux1	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported as Crystal constant
 src/providers/huggingface/image_generation.rs::const::Kolors	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported as Crystal constant
@@ -1712,7 +1712,7 @@ src/providers/ollama.rs::method::EmbeddingModel.new	method	ported	/Users/dominic
 src/providers/ollama.rs::method::Message.system	method	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported as Crystal helper method
 src/providers/ollama.rs::struct::CompletionModel	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	includes sync and NDJSON streaming chat runtime
 src/providers/ollama.rs::struct::CompletionResponse	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported with Rust-shaped response-to-core conversion
-src/providers/ollama.rs::struct::EmbeddingModel	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported with /api/embed runtime
+src/providers/ollama.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/ollama.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with /api/embed runtime and non-success status/body/header preservation.
 src/providers/ollama.rs::struct::EmbeddingResponse	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported as Crystal struct
 src/providers/ollama.rs::struct::Function	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/ollama.cr	ported as Crystal struct
 src/providers/ollama.rs::struct::OllamaApiKey	struct	intentional_divergence	-	Crystal uses Crig::Nothing instead of OllamaApiKey; Ollama is no-auth by default, and API-key auth for proxies is handled through base_url configuration
@@ -2183,7 +2183,7 @@ src/providers/openai/responses_api/mod.rs::test::url_pdf_in_full_completion_requ
 src/providers/openai/responses_api/mod.rs::test::url_pdf_via_input_item_path_omits_filename	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::trait::ConfigurableSystemInstructionsPlacement	trait	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::trait::ResponsesProviderExt	trait	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::type::ResponsesCompletionModel	type	ported	src/crig/providers/openai/responses_api.cr:1977	-
+src/providers/openai/responses_api/mod.rs::type::ResponsesCompletionModel	type	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/phase_4_media_error_spec.cr	Responses completion and streaming non-success replies use the shared HTTP status/body/header funnel.
 src/providers/openai/responses_api/streaming.rs::enum::ContentPartChunkPart	enum	ported	src/crig/providers/openai/responses_api/streaming.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::ContentPartChunkPart` with typed parsing and coverage; the remaining difference is payload-enum representation only.
 src/providers/openai/responses_api/streaming.rs::enum::ItemChunkKind	enum	ported	src/crig/providers/openai/responses_api/streaming.cr,spec/crig_spec.cr	Ported as the `ItemChunkKind` union alias over typed wrapper structs with direct streaming coverage; the remaining difference is Crystal enum representation.
 src/providers/openai/responses_api/streaming.rs::enum::ResponseChunkKind	enum	ported	src/crig/providers/openai/responses_api/streaming.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::ResponseChunkKind` with explicit wire conversion helpers.
@@ -2645,7 +2645,7 @@ src/providers/together/embedding.rs::const::M2_BERT_80M_32K_RETRIEVAL	const	port
 src/providers/together/embedding.rs::const::M2_BERT_80M_8K_RETRIEVAL	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::SENTENCE_BERT	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::UAE_LARGE_V1	const	ported	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
-src/providers/together/embedding.rs::type::EmbeddingModel	type	ported	src/crig/providers/together/embedding.cr	Ported as a concrete Crystal embedding model over Together's OpenAI-compatible endpoint.
+src/providers/together/embedding.rs::type::EmbeddingModel	type	ported	src/crig/providers/together/embedding.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported as a concrete Crystal embedding model with non-success status/body/header preservation.
 src/providers/venice/audio_generation.rs::const::TTS_ELEVENLABS_TURBO_V2_5	const	missing	-	auto-generated
 src/providers/venice/audio_generation.rs::const::TTS_INWORLD_1_5_MAX	const	missing	-	auto-generated
 src/providers/venice/audio_generation.rs::const::TTS_KOKORO	const	missing	-	auto-generated
@@ -2738,7 +2738,7 @@ src/providers/voyageai.rs::method::EmbeddingModel.new	method	ported	-	ported in 
 src/providers/voyageai.rs::method::RerankModel.new	method	missing	-	auto-generated
 src/providers/voyageai.rs::struct::ApiErrorResponse	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
 src/providers/voyageai.rs::struct::EmbeddingData	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
-src/providers/voyageai.rs::struct::EmbeddingModel	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
+src/providers/voyageai.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/voyageai.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with non-success status/body/header preservation.
 src/providers/voyageai.rs::struct::EmbeddingOptions	struct	ported	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Crystal options record maps optional input_type, truncation, and output_dimension; output_dtype remains unsupported because this port's embedding values are Float64.
 src/providers/voyageai.rs::struct::EmbeddingResponse	struct	ported	-	ported in `src/crig/providers/voyageai.cr`
 src/providers/voyageai.rs::struct::RerankApiData	struct	missing	-	auto-generated

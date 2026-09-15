@@ -8,7 +8,7 @@ private def phase_4_error_server(body : String = %({"error":{"message":"transpor
   {http_server, "http://127.0.0.1:#{address.port}"}
 end
 
-private def expect_phase_4_http_error(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError, body : String)
+private def expect_phase_4_http_error(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError | Crig::Completion::CompletionError, body : String)
   error.kind.http_error?.should be_true
   error.provider_response_status.should eq(429)
   error.provider_response_body.should eq(body)
@@ -16,6 +16,26 @@ private def expect_phase_4_http_error(error : Crig::AudioGenerationError | Crig:
 end
 
 describe "Phase 4 media transport error fidelity" do
+  it "preserves HuggingFace completion and streaming HTTP failures" do
+    body = %({"error":{"message":"transport failed"}})
+    http_server, base_url = phase_4_error_server(body)
+    client = Crig::Providers::HuggingFace::Client.new("hf-key", base_url)
+
+    error = expect_raises(Crig::Completion::CompletionError) do
+      client.completion_model("meta-llama/Meta-Llama-3.1-8B-Instruct")
+        .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    end
+
+    expect_phase_4_http_error(error, body)
+
+    streaming_error = expect_raises(Crig::Completion::CompletionError) do
+      client.completion_model("meta-llama/Meta-Llama-3.1-8B-Instruct")
+        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    end
+    expect_phase_4_http_error(streaming_error, body)
+    http_server.close
+  end
+
   it "preserves Azure transcription, image, and audio HTTP failures" do
     body = %({"error":{"message":"transport failed"}})
     http_server, base_url = phase_4_error_server(body)

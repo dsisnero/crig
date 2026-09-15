@@ -72,6 +72,7 @@
   - [x] Route direct completion and embedding HTTP failures through the shared header-preserving funnel; fixture coverage includes Mistral's non-success embedding response.
   - [x] Preserve xAI image and audio non-success status, body, and rate-limit headers through the shared media-error funnel.
   - [x] Preserve Azure, HuggingFace, Hyperbolic, and OpenRouter direct media/transcription non-success status, body, and headers through the shared capability-error funnel.
+  - [x] Route the remaining direct completion streaming and embedding non-success paths through that same status/body/header funnel.
 - [ ] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
 
 ### Phase 5 — Provider conformance sweep (XL)

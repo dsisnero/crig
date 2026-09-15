@@ -284,7 +284,7 @@ module Crig
           response = @client.post_json("/chat/completions", payload.to_json, {"Accept" => "text/event-stream"})
           if response.status_code >= 400
             response.consume_body_io
-            raise Crig::Completion::CompletionError.new(response.body)
+            raise Crig::Completion::CompletionError.from_http_response(response.status_code, response.body, response.headers)
           end
 
           body_io = response.body_io?

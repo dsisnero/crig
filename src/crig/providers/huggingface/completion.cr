@@ -725,7 +725,7 @@ module Crig
           path = @client.subprovider.completion_endpoint(request_model)
           response = @client.post_json(path, request_payload.to_json, "text/event-stream")
           body = response.body
-          raise Crig::Completion::CompletionError.new("#{response.status_code}: #{body}") if response.status_code >= 400
+          raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 
           profile = StreamingProfile.new
           items, final_usage = Crig::Providers::Internal::OpenAICompatible.process_compatible_sse_stream(
@@ -765,7 +765,7 @@ module Crig
           end
 
           def build_final_response(usage : Crig::Providers::OpenAI::OpenAIUsage?) : Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse
-            Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse.new(usage)
+            Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse.new(usage || Crig::Providers::OpenAI::OpenAIUsage.new)
           end
 
           def should_evict(

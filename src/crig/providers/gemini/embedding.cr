@@ -198,7 +198,7 @@ module Crig
           response = @client.post_json("/v1beta/models/#{@model}:batchEmbedContents", body)
           text = response.body
           if response.status_code >= 400
-            raise Crig::Embeddings::EmbeddingError.new(text)
+            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers)
           end
 
           parsed = JSON.parse(text)

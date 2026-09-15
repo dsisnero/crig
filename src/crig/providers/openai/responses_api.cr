@@ -2097,7 +2097,7 @@ module Crig
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError.new(text)
+            raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers)
           end
 
           body = CompletionResponsePayload.from_json(text)
@@ -2124,7 +2124,7 @@ module Crig
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError.new(text)
+            raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers)
           end
 
           raw_choices = parse_streaming_choices(text)
