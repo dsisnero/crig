@@ -103,7 +103,7 @@ module Crig
 
           response = @client.post_json("/v1/embeddings", payload.to_json)
           text = response.body
-          raise Crig::Embeddings::EmbeddingError.new(text) if response.status_code >= 400
+          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(text)
           body = ApiResponse(EmbeddingResponse).from_json_value(parsed) { |value| EmbeddingResponse.from_json(value.to_json) }

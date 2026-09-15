@@ -71,6 +71,28 @@ describe Crig::Providers::Mistral::EmbeddingModel do
     http_server.close
   end
 
+  it "preserves failed embedding status, body, and headers" do
+    http_server = HTTP::Server.new do |context|
+      context.response.status_code = 429
+      context.response.headers["Retry-After"] = "20"
+      context.response.content_type = "application/json"
+      context.response.print(%({"message":"slow down"}))
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    error = expect_raises(Crig::Embeddings::EmbeddingError) do
+      client.embedding_model(Crig::Providers::Mistral::MISTRAL_EMBED).embed_texts(["hello"])
+    end
+
+    error.kind.http_error?.should be_true
+    error.provider_response_status.should eq(429)
+    error.provider_response_body.should eq(%({"message":"slow down"}))
+    error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
+    http_server.close
+  end
+
   it "rejects unsupported Mistral embedding dimensions before transport" do
     client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:1")
 

@@ -91,12 +91,12 @@ module Crig
           response = @client.post_json("/v1/embed", body.to_json)
           text = response.body
           unless 200 <= response.status_code < 300
-            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text)
+            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers)
           end
 
           parsed = JSON.parse(text)
           if parsed["message"]?.try(&.as_s?)
-            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text)
+            raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers)
           end
 
           embeddings = parsed["embeddings"]["float"].as_a
