@@ -68,7 +68,7 @@ module Crig
           response = @client.post_json("/audio/transcriptions", merged_payload.to_json, headers)
 
           unless response.success?
-            raise Crig::TranscriptionError.provider_error("#{response.status_code}: #{response.body}")
+            raise Crig::TranscriptionError.from_http_response(response.status_code, response.body, response.headers)
           end
 
           parsed = JSON.parse(response.body)

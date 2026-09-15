@@ -758,13 +758,13 @@ src/providers/azure.rs::struct::AzureExt	struct	ported	src/crig/providers/azure.
 src/providers/azure.rs::struct::AzureExtBuilder	struct	ported	src/crig/providers/azure.cr	Ported as `Crig::Providers::Azure::AzureExtBuilder`.
 src/providers/azure.rs::struct::AzureOpenAIClientParams	struct	ported	src/crig/providers/azure.cr	Ported as `Crig::Providers::Azure::AzureOpenAIClientParams`.
 src/providers/azure.rs::test::audio_api_version_can_be_overridden	test	missing	-	auto-generated
-src/providers/azure.rs::type::AudioGenerationModel	type	missing	-	auto-generated
+src/providers/azure.rs::type::AudioGenerationModel	type	ported	src/crig/providers/azure.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported Azure audio deployment behavior, including non-success status, body, and header preservation.
 src/providers/azure.rs::type::Client	type	ported	src/crig/providers/azure.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Azure::Client` struct preserving the Azure auth, builder, and runtime behavior; the remaining difference is alias shape only.
 src/providers/azure.rs::type::ClientBuilder	type	ported	src/crig/providers/azure.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::Azure::ClientBuilder` struct preserving the Azure builder behavior; the remaining difference is alias shape only.
 src/providers/azure.rs::type::CompletionModel	type	missing	-	auto-generated
 src/providers/azure.rs::type::EmbeddingModel	type	missing	-	auto-generated
-src/providers/azure.rs::type::ImageGenerationModel	type	missing	-	auto-generated
-src/providers/azure.rs::type::TranscriptionModel	type	missing	-	auto-generated
+src/providers/azure.rs::type::ImageGenerationModel	type	ported	src/crig/providers/azure.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported Azure image deployment behavior, including non-success status, body, and header preservation.
+src/providers/azure.rs::type::TranscriptionModel	type	ported	src/crig/providers/azure.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported Azure transcription deployment behavior, including non-success status, body, and header preservation.
 src/providers/chatgpt/auth/mod.rs::enum::AuthSource	enum	ported	src/crig/providers/chatgpt.cr:21	-
 src/providers/chatgpt/auth/mod.rs::func::new	func	intentional_divergence	-	Crystal uses Authenticator.new (initializer) instead of top-level `new`; chatgpt/oauth.cr:98
 src/providers/chatgpt/auth/mod.rs::method::Authenticator.new	method	ported	src/crig/providers/chatgpt/oauth.cr:95-98	-
@@ -1406,12 +1406,12 @@ src/providers/huggingface/image_generation.rs::const::Kolors	const	ported	/Users
 src/providers/huggingface/image_generation.rs::const::StableDiffusion3	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported as Crystal constant
 src/providers/huggingface/image_generation.rs::func::new	func	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported as Crystal constructor
 src/providers/huggingface/image_generation.rs::method::ImageGenerationModel.new	method	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported as Crystal initializer
-src/providers/huggingface/image_generation.rs::struct::ImageGenerationModel	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported with HFInference image endpoint behavior
+src/providers/huggingface/image_generation.rs::struct::ImageGenerationModel	struct	ported	src/crig/providers/huggingface/image_generation.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with HFInference image endpoint and non-success status/body/header preservation.
 src/providers/huggingface/image_generation.rs::struct::ImageGenerationResponse	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/image_generation.cr	ported as raw-byte response wrapper
 src/providers/huggingface/transcription.rs::const::WHISPER_LARGE_V3	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/transcription.cr	ported as Crystal constant
 src/providers/huggingface/transcription.rs::const::WHISPER_LARGE_V3_TURBO	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/transcription.cr	ported as Crystal constant
 src/providers/huggingface/transcription.rs::const::WHISPER_SMALL	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/transcription.cr	ported as Crystal constant
-src/providers/huggingface/transcription.rs::type::TranscriptionModel	type	missing	-	auto-generated
+src/providers/huggingface/transcription.rs::type::TranscriptionModel	type	ported	src/crig/providers/huggingface/transcription.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported HuggingFace transcription behavior, including non-success status, body, and header preservation.
 src/providers/hyperbolic.rs::const::DEEPSEEK_2_5	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal constant
 src/providers/hyperbolic.rs::const::DEEPSEEK_R1	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal constant
 src/providers/hyperbolic.rs::const::DEEPSEEK_R1_ZERO	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal constant
@@ -1431,7 +1431,7 @@ src/providers/hyperbolic.rs::const::SDXL1_0_BASE	const	ported	/Users/dominic/rep
 src/providers/hyperbolic.rs::const::SDXL_CONTROLNET	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal constant
 src/providers/hyperbolic.rs::const::SDXL_TURBO	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal constant
 src/providers/hyperbolic.rs::const::SSD	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal constant
-src/providers/hyperbolic.rs::struct::AudioGenerationModel	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported with Hyperbolic audio generation runtime
+src/providers/hyperbolic.rs::struct::AudioGenerationModel	struct	ported	src/crig/providers/hyperbolic.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with Hyperbolic audio runtime and non-success status/body/header preservation.
 src/providers/hyperbolic.rs::struct::AudioGenerationResponse	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal struct
 src/providers/hyperbolic.rs::struct::HyperbolicBuilder	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal builder marker
 src/providers/hyperbolic.rs::struct::HyperbolicExt	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as Crystal extension marker
@@ -1443,7 +1443,7 @@ src/providers/hyperbolic.rs::type::Client	type	ported	/Users/dominic/repos/githu
 src/providers/hyperbolic.rs::type::ClientBuilder	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/hyperbolic.cr	ported as concrete Crystal builder instead of Rust type alias
 src/providers/hyperbolic.rs::type::CompletionModel	type	missing	-	auto-generated
 src/providers/hyperbolic.rs::type::CompletionResponse	type	missing	-	auto-generated
-src/providers/hyperbolic.rs::type::ImageGenerationModel	type	missing	-	auto-generated
+src/providers/hyperbolic.rs::type::ImageGenerationModel	type	ported	src/crig/providers/hyperbolic.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported Crystal Hyperbolic image behavior, including non-success status, body, and header preservation.
 src/providers/internal/adapter.rs::enum::TriagedFrame	enum	missing	-	auto-generated
 src/providers/internal/adapter.rs::enum::WireFrame	enum	missing	-	auto-generated
 src/providers/internal/adapter.rs::func::as_str	func	missing	-	auto-generated
@@ -2293,7 +2293,7 @@ src/providers/openai/transcription.rs::type::TranscriptionModel	type	missing	-	a
 src/providers/openrouter/audio_generation.rs::const::GPT_4O_MINI_TTS	const	ported	src/crig/providers/openrouter/audio_generation.cr	-
 src/providers/openrouter/audio_generation.rs::const::KOKORO_82M	const	ported	src/crig/providers/openrouter/audio_generation.cr	-
 src/providers/openrouter/audio_generation.rs::const::VOXTRAL_MINI_TTS	const	ported	src/crig/providers/openrouter/audio_generation.cr	-
-src/providers/openrouter/audio_generation.rs::type::AudioGenerationModel	type	missing	-	auto-generated
+src/providers/openrouter/audio_generation.rs::type::AudioGenerationModel	type	ported	src/crig/providers/openrouter/audio_generation.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported OpenRouter audio behavior, including non-success status, body, and header preservation.
 src/providers/openrouter/client.rs::func::with_app_identity	func	missing	-	auto-generated
 src/providers/openrouter/client.rs::struct::CompletionTokensDetails	struct	missing	-	auto-generated
 src/providers/openrouter/client.rs::struct::OpenRouterExt	struct	ported	-	ported in `src/crig/providers/openrouter/client.cr`
@@ -2516,7 +2516,7 @@ src/providers/openrouter/transcription.rs::struct::TranscriptionUsage	struct	int
 src/providers/openrouter/transcription.rs::test::test_infer_format_from_filename	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openrouter/transcription.rs::test::test_transcription_response_deserialization	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openrouter/transcription.rs::test::test_transcription_response_without_usage	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/openrouter/transcription.rs::type::TranscriptionModel	type	missing	-	auto-generated
+src/providers/openrouter/transcription.rs::type::TranscriptionModel	type	ported	src/crig/providers/openrouter/transcription.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported OpenRouter transcription behavior, including non-success status, body, and header preservation.
 src/providers/perplexity.rs::const::SONAR	const	ported	-	ported in `src/crig/providers/perplexity/completion.cr`
 src/providers/perplexity.rs::const::SONAR_PRO	const	ported	-	ported in `src/crig/providers/perplexity/completion.cr`
 src/providers/perplexity.rs::struct::PerplexityBuilder	struct	ported	-	ported in `src/crig/providers/perplexity/client.cr`

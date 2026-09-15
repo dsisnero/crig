@@ -519,7 +519,7 @@ module Crig
 
           response = @client.post_json("/v1/image/generation", payload.to_json)
           body = response.body
-          raise Crig::ImageGenerationError.new("#{response.status_code}: #{body}") if response.status_code >= 400
+          raise Crig::ImageGenerationError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(body)
           envelope = ApiResponse(ImageGenerationResponse).from_json_value(parsed) { |value| ImageGenerationResponse.from_json(value.to_json) }
@@ -560,7 +560,7 @@ module Crig
 
           response = @client.post_json("/v1/audio/generation", payload.to_json)
           body = response.body
-          raise Crig::AudioGenerationError.new("#{response.status_code}: #{body}") if response.status_code >= 400
+          raise Crig::AudioGenerationError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(body)
           envelope = ApiResponse(AudioGenerationResponse).from_json_value(parsed) { |value| AudioGenerationResponse.from_json(value.to_json) }

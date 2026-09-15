@@ -273,6 +273,23 @@ class FakeXAIImageGenerationServer
   end
 end
 
+# A deliberately route-agnostic server for transport-fidelity examples. These
+# examples exercise provider-specific request construction while keeping the
+# non-success response contract identical across capability boundaries.
+class FakeProviderErrorServer
+  def initialize(@status_code : Int32, @body : String, @headers : HTTP::Headers = HTTP::Headers.new)
+  end
+
+  def http_server : HTTP::Server
+    HTTP::Server.new do |context|
+      context.response.status_code = @status_code
+      @headers.each { |key, value| context.response.headers[key] = value }
+      context.response.content_type = "application/json"
+      context.response.print(@body)
+    end
+  end
+end
+
 struct DummyStringifiedJSON
   include JSON::Serializable
 

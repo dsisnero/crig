@@ -593,7 +593,7 @@ module Crig
 
           response = @client.post_transcription(@model, io.to_s, form.content_type)
           text = response.body
-          raise Crig::TranscriptionError.new(text) if response.status_code >= 400
+          raise Crig::TranscriptionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(text)
           if error = parsed["message"]?
@@ -641,7 +641,7 @@ module Crig
 
           response = @client.post_image_generation(@model, merged_payload.to_json)
           text = response.body
-          raise Crig::ImageGenerationError.new("#{response.status}: #{text}") unless response.success?
+          raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers) unless response.success?
 
           parsed = JSON.parse(text)
           if error = parsed["message"]?
@@ -688,7 +688,7 @@ module Crig
                            end
 
           response = @client.post_audio_generation(@model, merged_payload.to_json)
-          raise Crig::AudioGenerationError.new("#{response.status}: #{response.body}") unless response.status_code < 400
+          raise Crig::AudioGenerationError.from_http_response(response.status_code, response.body, response.headers) unless response.status_code < 400
 
           bytes = response.body.to_slice
           Crig::AudioGenerationResponse(Bytes).new(bytes, Bytes.new(bytes.size) { |i| bytes[i] })

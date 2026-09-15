@@ -45,7 +45,7 @@ module Crig
 
           response = @client.post_json(route, payload.to_json)
           body = response.body
-          raise Crig::TranscriptionError.new(body) if response.status_code >= 400
+          raise Crig::TranscriptionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 
           parsed = JSON.parse(body)
           envelope = ApiResponse(TranscriptionResponse).from_json_value(parsed) { |value| TranscriptionResponse.from_json(value.to_json) }

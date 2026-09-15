@@ -49,7 +49,7 @@ module Crig
 
           response = @client.post_json(route, payload.to_json, "application/octet-stream")
           body = response.body
-          raise Crig::ImageGenerationError.new("#{response.status_code}: #{body}") if response.status_code >= 400
+          raise Crig::ImageGenerationError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 
           ImageGenerationResponse.new(body.to_slice).to_crig_response
         end
