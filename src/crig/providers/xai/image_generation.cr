@@ -58,7 +58,7 @@ module Crig
 
           response = @client.post_json("/v1/images/generations", merged_payload.to_json)
           unless response.status_code < 400
-            raise Crig::ImageGenerationError.provider_error("#{response.status}: #{response.body}")
+            raise Crig::ImageGenerationError.from_http_response(response.status_code, response.body, response.headers)
           end
 
           payload_text = response.body

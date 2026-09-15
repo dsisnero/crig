@@ -2778,7 +2778,7 @@ src/providers/xai/api.rs::test::xai_request_uses_responses_tool_choice_for_speci
 src/providers/xai/api.rs::test::xai_stream_request_sets_stream_without_additional_params	test	missing	-	auto-generated
 src/providers/xai/api.rs::test::xai_strict_mode_normalizes_function_tools_from_every_source	test	missing	-	auto-generated
 src/providers/xai/audio_generation.rs::const::TTS_1	const	ported	src/crig/providers/xai/audio_generation.cr,spec/crig_spec.cr	Ported as the xAI TTS model constant used by the new audio-generation client helper.
-src/providers/xai/audio_generation.rs::type::AudioGenerationModel	type	missing	-	auto-generated
+src/providers/xai/audio_generation.rs::type::AudioGenerationModel	type	ported	src/crig/providers/xai/audio_generation.cr,spec/crig/providers/xai/client_spec.cr	Ports xAI's TTS payload and non-success status/body/header preservation.
 src/providers/xai/client.rs::struct::XAiExt	struct	ported	src/crig/providers/xai/client.cr	Ported as `Crig::Providers::XAI::XAiExt`.
 src/providers/xai/client.rs::struct::XAiExtBuilder	struct	ported	src/crig/providers/xai/client.cr	Ported as `Crig::Providers::XAI::XAiExtBuilder`.
 src/providers/xai/client.rs::test::test_client_initialization	test	ported	spec/crig_spec.cr	The Crystal xAI client spec covers builder-based initialization.
@@ -2799,7 +2799,7 @@ src/providers/xai/image_generation.rs::const::GROK_IMAGINE_IMAGE	const	ported	sr
 src/providers/xai/image_generation.rs::const::GROK_IMAGINE_IMAGE_PRO	const	ported	src/crig/providers/xai/image_generation.cr	Ported as the xAI image-generation model constant for the pro Grok image model.
 src/providers/xai/image_generation.rs::struct::ImageGenerationData	struct	ported	src/crig/providers/xai/image_generation.cr	Ported as the xAI image payload wrapper exposing `b64_json` image data.
 src/providers/xai/image_generation.rs::struct::ImageGenerationResponse	struct	ported	src/crig/providers/xai/image_generation.cr,spec/crig_spec.cr	Ported as the xAI image-generation response wrapper with decoded-image conversion coverage.
-src/providers/xai/image_generation.rs::type::ImageGenerationModel	type	missing	-	auto-generated
+src/providers/xai/image_generation.rs::type::ImageGenerationModel	type	ported	src/crig/providers/xai/image_generation.cr,spec/crig/providers/xai/client_spec.cr	Ports xAI image payload decoding and non-success status/body/header preservation.
 src/providers/xiaomimimo.rs::const::ANTHROPIC_API_BASE_URL	const	ported	src/crig/providers/xiaomimimo.cr::const::ANTHROPIC_API_BASE_URL	-
 src/providers/xiaomimimo.rs::const::API_BASE_URL	const	ported	src/crig/providers/xiaomimimo.cr::const::API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/xiaomimimo.rs::const::MIMO_V2_5	const	ported	src/crig/providers/xiaomimimo.cr::const::MIMO_V2_5	-

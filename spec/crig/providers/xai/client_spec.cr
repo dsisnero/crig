@@ -107,6 +107,29 @@ describe Crig::Providers::XAI::Client do
     http_server.close
   end
 
+  it "preserves non-success xai audio status, body, and headers" do
+    http_server = HTTP::Server.new do |context|
+      context.response.status_code = 503
+      context.response.headers["Retry-After"] = "20"
+      context.response.content_type = "application/json"
+      context.response.print(%({"error":"boom","code":"503"}))
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    error = expect_raises(Crig::AudioGenerationError) do
+      client.audio_generation_model(Crig::Providers::XAI::TTS_1)
+        .audio_generation(Crig::AudioGenerationRequest.new("hello", "eve", 1.0_f32))
+    end
+
+    error.kind.http_error?.should be_true
+    error.provider_response_status.should eq(503)
+    error.provider_response_body.should eq(%({"error":"boom","code":"503"}))
+    error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
+    http_server.close
+  end
+
   it "posts xai image generation requests and decodes base64 image bytes" do
     encoded = Base64.strict_encode("png-bytes")
     server = FakeXAIImageGenerationServer.new do |_request|
@@ -133,6 +156,29 @@ describe Crig::Providers::XAI::Client do
     posted["response_format"].as_s.should eq("b64_json")
     posted["style"].as_s.should eq("comic")
 
+    http_server.close
+  end
+
+  it "preserves non-success xai image status, body, and headers" do
+    http_server = HTTP::Server.new do |context|
+      context.response.status_code = 503
+      context.response.headers["Retry-After"] = "20"
+      context.response.content_type = "application/json"
+      context.response.print(%({"error":"boom","code":"503"}))
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    error = expect_raises(Crig::ImageGenerationError) do
+      client.image_generation_model(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
+        .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
+    end
+
+    error.kind.http_error?.should be_true
+    error.provider_response_status.should eq(503)
+    error.provider_response_body.should eq(%({"error":"boom","code":"503"}))
+    error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
     http_server.close
   end
 end

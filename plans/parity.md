@@ -70,6 +70,7 @@
   - [x] Add the shared provider-response funnel for all seven capability errors, including status/body helpers, request IDs, first-captured headers, empty-body handling, invalid-JSON propagation, and OpenAI-compatible embedding transport coverage.
   - [x] Preserve the declared request-ID contract through the shared completion transport, including Mistral's `mistral-correlation-id` on failed requests.
   - [x] Route direct completion and embedding HTTP failures through the shared header-preserving funnel; fixture coverage includes Mistral's non-success embedding response.
+  - [x] Preserve xAI image and audio non-success status, body, and rate-limit headers through the shared media-error funnel.
 - [ ] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
 
 ### Phase 5 — Provider conformance sweep (XL)
