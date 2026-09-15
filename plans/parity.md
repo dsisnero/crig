@@ -68,6 +68,7 @@
 - [ ] Preserve HTTP status, headers, body, and request ID for non-success responses at every completion, embedding, image, audio, and transcription boundary.
 - [ ] Align provider-response helpers and error display/classification with upstream's common error funnel.
   - [x] Add the shared provider-response funnel for all seven capability errors, including status/body helpers, request IDs, first-captured headers, empty-body handling, invalid-JSON propagation, and OpenAI-compatible embedding transport coverage.
+  - [x] Preserve the declared request-ID contract through the shared completion transport, including Mistral's `mistral-correlation-id` on failed requests.
 - [ ] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
 
 ### Phase 5 — Provider conformance sweep (XL)

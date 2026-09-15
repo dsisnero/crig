@@ -138,6 +138,32 @@ describe "v0.42 response metadata through AgentRun" do
     response.metadata.raw_body.should eq(raw_body)
   end
 
+  it "preserves a generic completion failure's request ID and headers when its provider declares the header contract" do
+    client = Phase2GenericClient.new(Phase2HTTPResponse.new(
+      429,
+      %({"error":"rate limited"}),
+      HTTP::Headers{"x-request-id" => "req_transport_429", "Retry-After" => "20"},
+    ))
+
+    error = expect_raises(Crig::Completion::CompletionError) do
+      Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
+        client,
+        "/completion",
+        "{}",
+        "openai",
+        "gpt-test",
+        nil,
+        request_id_header: "x-request-id",
+      ) { |_parsed| raise "the error response must not decode" }
+    end
+
+    error.kind.provider_response?.should be_true
+    error.provider_response_status.should eq(429)
+    error.provider_response_body.should eq(%({"error":"rate limited"}))
+    error.provider_request_id.should eq("req_transport_429")
+    error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
+  end
+
   it "retains the terminal provider record on streaming completion calls" do
     agent = Crig::AgentBuilder(FakeCompletionClientModel).new(FakeCompletionClientModel.new("gpt-test")).build
 

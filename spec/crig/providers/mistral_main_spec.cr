@@ -376,6 +376,29 @@ describe Crig::Providers::Mistral do
     http_server.close
   end
 
+  it "preserves Mistral's correlation ID on a failed completion response" do
+    http_server = HTTP::Server.new do |context|
+      context.response.status_code = 429
+      context.response.headers["mistral-correlation-id"] = "req-mistral-429"
+      context.response.headers["Retry-After"] = "20"
+      context.response.content_type = "application/json"
+      context.response.print(%({"message":"slow down"}))
+    end
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    model = Crig::Providers::Mistral::Client.new("key", "http://127.0.0.1:#{address.port}")
+      .completion_model("mistral-small-latest")
+    error = expect_raises(Crig::Completion::CompletionError) do
+      model.completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hi").build)
+    end
+
+    error.kind.provider_response?.should be_true
+    error.provider_request_id.should eq("req-mistral-429")
+    error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
+    http_server.close
+  end
+
   it "errors when all request messages are filtered out" do
     request = Crig::Completion::Request::CompletionRequest.new(
       Crig::OneOrMany(Crig::Completion::Message).one(

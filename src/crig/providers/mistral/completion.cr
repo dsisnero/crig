@@ -710,6 +710,7 @@ module Crig
             "mistral",
             @model,
             request.preamble,
+            request_id_header: "mistral-correlation-id",
           ) do |parsed|
             body = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json(value.to_json) }
             if error = body.error
