@@ -32,6 +32,8 @@ module Crig::Examples::RequestHook
         Crig::Flow.cont
       in .text_delta?
         Crig::Flow.cont
+      in .reasoning_delta?
+        Crig::Flow.cont
       in .tool_call_delta?
         Crig::Flow.cont
       in .stream_response_finish?

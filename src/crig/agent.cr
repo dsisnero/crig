@@ -268,7 +268,8 @@ module Crig
     # runners retain the model value captured when `runner` constructed them.
     # Runtime-erased `ModelHandle` agents can therefore change providers
     # without changing their Crystal type.
-    def set_model(model : M) : self
+    # Fluent mutation mirrors the mutable upstream `set_model` API.
+    def set_model(model : M) : self # ameba:disable Naming/AccessorMethodName
       @model = model
       self
     end
