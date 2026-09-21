@@ -223,7 +223,11 @@ module Crig
           )
           response = @client.post_json("/chat/completions", payload.to_json_value.to_json, {"openai-intent" => @intent.to_header})
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
+          unless response.success?
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+              .with_response_headers(response.headers)
+          end
 
           parsed = JSON.parse(text)
           chat_response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(parsed)
@@ -238,7 +242,11 @@ module Crig
           )
           response = @client.post_json("/responses", payload.to_json_value.to_json, {"openai-intent" => @intent.to_header})
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
+          unless response.success?
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+              .with_response_headers(response.headers)
+          end
 
           Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text).to_completion_response
         end
@@ -257,7 +265,11 @@ module Crig
             {"Accept" => "text/event-stream", "openai-intent" => @intent.to_header},
           )
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
+          unless response.success?
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+              .with_response_headers(response.headers)
+          end
 
           raw_choices = parse_chat_stream(text, response.headers["x-request-id"]?)
           Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
@@ -276,7 +288,11 @@ module Crig
             {"Accept" => "text/event-stream", "openai-intent" => @intent.to_header},
           )
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
+          unless response.success?
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+              .with_response_headers(response.headers)
+          end
 
           raw_choices = parse_responses_stream(text, response.headers["x-request-id"]?)
           Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)

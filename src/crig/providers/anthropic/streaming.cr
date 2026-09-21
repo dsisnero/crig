@@ -385,7 +385,11 @@ module Crig
 
           response = @client.post_json("/v1/messages", JSON.parse(stream_payload.to_json).to_json)
           body = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, body, response.headers["request-id"]?)
+              .with_response_headers(response.headers)
+          end
 
           raw_choices = [] of Crig::RawStreamingChoice(StreamingCompletionResponse)
           current_tool_call = nil.as(ToolCallState?)

@@ -1464,12 +1464,16 @@ module Crig
           response = @client.post_json("/v1/messages", payload.to_json_value.to_json)
           body = response.body
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers)
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, body, response.headers["request-id"]?)
+              .with_response_headers(response.headers)
           end
 
           parsed = JSON.parse(body)
           if parsed["error"]?
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers)
+            raise Crig::Completion::CompletionError
+              .from_http_response_with_request_id(response.status_code, body, response.headers["request-id"]?)
+              .with_response_headers(response.headers)
           end
 
           provider_response = CompletionResponse.from_json_value(parsed)

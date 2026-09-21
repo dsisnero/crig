@@ -569,7 +569,7 @@ src/providers/anthropic/completion.rs::struct::AnthropicRequestParams	struct	por
 src/providers/anthropic/completion.rs::struct::CacheCreation	struct	missing	-	auto-generated
 src/providers/anthropic/completion.rs::struct::CharLocationCitation	struct	missing	-	auto-generated
 src/providers/anthropic/completion.rs::struct::CitationsConfig	struct	missing	-	auto-generated
-src/providers/anthropic/completion.rs::struct::CompletionResponse	struct	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
+src/providers/anthropic/completion.rs::struct::CompletionResponse	struct	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/phase_4_request_id_spec.cr	Ported with declared `request-id` transport metadata retained on non-success completion and stream responses.
 src/providers/anthropic/completion.rs::struct::ContentBlockLocationCitation	struct	missing	-	auto-generated
 src/providers/anthropic/completion.rs::struct::GenericCompletionModel	struct	intentional_divergence	-	Crystal uses concrete CompletionModel instead of Rust's GenericCompletionModel<C>
 src/providers/anthropic/completion.rs::struct::Message	struct	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
@@ -959,7 +959,7 @@ src/providers/copilot/mod.rs::method::ChatApiErrorResponse.error_message	method	
 src/providers/copilot/mod.rs::method::CompletionModel.new	method	ported	src/crig/providers/copilot.cr:139-142	-
 src/providers/copilot/mod.rs::method::EmbeddingModel.new	method	ported	src/crig/providers/copilot.cr:345	-
 src/providers/copilot/mod.rs::struct::ChatApiErrorResponse	struct	ported	src/crig/providers/copilot.cr:454-465	Crystal uses ApiErrorResponse in copilot.cr
-src/providers/copilot/mod.rs::struct::CompletionModel	struct	ported	src/crig/providers/copilot.cr:133	-
+src/providers/copilot/mod.rs::struct::CompletionModel	struct	ported	src/crig/providers/copilot.cr,spec/crig/providers/phase_4_request_id_spec.cr	Copilot's declared `x-request-id` transport metadata is retained on non-success completion routes.
 src/providers/copilot/mod.rs::struct::CopilotBuilder	struct	ported	src/crig/providers/copilot.cr:34	-
 src/providers/copilot/mod.rs::struct::CopilotExt	struct	ported	src/crig/providers/copilot.cr:398-399	Crystal uses CopilotBuilder as extension; copilot.cr:34
 src/providers/copilot/mod.rs::struct::CopilotModelLister	struct	ported	src/crig/providers/copilot.cr:460-482	Model listing through shared infrastructure; Crystal uses model constants directly
@@ -1374,8 +1374,8 @@ src/providers/groq.rs::test::nested_error_object_parses_as_the_error_envelope	te
 src/providers/groq.rs::test::test_client_initialization	test	ported	/Users/dominic/repos/github.com/dsisnero/crig/spec/crig_spec.cr	ported as Crystal spec
 src/providers/groq.rs::type::Client	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as concrete Crystal client instead of Rust type alias
 src/providers/groq.rs::type::ClientBuilder	type	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as concrete Crystal builder instead of Rust type alias
-src/providers/groq.rs::type::CompletionModel	type	missing	-	auto-generated
-src/providers/groq.rs::type::StreamingCompletionResponse	type	missing	-	auto-generated
+src/providers/groq.rs::type::CompletionModel	type	ported	src/crig/providers/groq.cr,spec/crig/providers/phase_4_request_id_spec.cr	Ported with Groq's declared `x-request-id` metadata retained on failed streaming requests.
+src/providers/groq.rs::type::StreamingCompletionResponse	type	ported	src/crig/providers/groq.cr,spec/crig/providers/phase_4_request_id_spec.cr	Ported with Groq's declared `x-request-id` metadata retained on failed streaming requests.
 src/providers/groq.rs::type::TranscriptionModel	type	missing	-	auto-generated
 src/providers/huggingface/client.rs::enum::SubProvider	enum	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/client.cr	ported as Crystal struct plus enum discriminator to preserve Rust route variants
 src/providers/huggingface/client.rs::func::completion_endpoint	func	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/huggingface/client.cr	ported as SubProvider helper
@@ -1948,7 +1948,7 @@ src/providers/openai/completion/mod.rs::test::truncated_tool_call_with_a_compoun
 src/providers/openai/completion/mod.rs::test::video_data_uri_with_known_mime_decomposes_to_base64	test	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::test::video_data_uri_with_unrecognized_mime_round_trips_as_url	test	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::trait::OpenAICompatibleProvider	trait	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::type::CompletionModel	type	ported	src/crig/providers/openai/completion.cr:1153	-
+src/providers/openai/completion/mod.rs::type::CompletionModel	type	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/phase_4_request_id_spec.cr	OpenAI Chat completion and streaming errors retain status/body/headers and declared `x-request-id` metadata.
 src/providers/openai/completion/streaming.rs::enum::FinishReason	enum	ported	src/crig/providers/openai/completion.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::Chat::Streaming::FinishReason` with preserved unknown raw values; the remaining difference is payload-enum representation only.
 src/providers/openai/completion/streaming.rs::func::new	func	missing	-	auto-generated
 src/providers/openai/completion/streaming.rs::method::StreamingCompletionResponse.new	method	missing	-	auto-generated
@@ -2183,7 +2183,7 @@ src/providers/openai/responses_api/mod.rs::test::url_pdf_in_full_completion_requ
 src/providers/openai/responses_api/mod.rs::test::url_pdf_via_input_item_path_omits_filename	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::trait::ConfigurableSystemInstructionsPlacement	trait	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::trait::ResponsesProviderExt	trait	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::type::ResponsesCompletionModel	type	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/phase_4_media_error_spec.cr	Responses completion and streaming non-success replies use the shared HTTP status/body/header funnel.
+src/providers/openai/responses_api/mod.rs::type::ResponsesCompletionModel	type	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/phase_4_request_id_spec.cr	Responses completion and streaming non-success replies retain shared status/body/header metadata and declared `x-request-id`.
 src/providers/openai/responses_api/streaming.rs::enum::ContentPartChunkPart	enum	ported	src/crig/providers/openai/responses_api/streaming.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::ContentPartChunkPart` with typed parsing and coverage; the remaining difference is payload-enum representation only.
 src/providers/openai/responses_api/streaming.rs::enum::ItemChunkKind	enum	ported	src/crig/providers/openai/responses_api/streaming.cr,spec/crig_spec.cr	Ported as the `ItemChunkKind` union alias over typed wrapper structs with direct streaming coverage; the remaining difference is Crystal enum representation.
 src/providers/openai/responses_api/streaming.rs::enum::ResponseChunkKind	enum	ported	src/crig/providers/openai/responses_api/streaming.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::ResponseChunkKind` with explicit wire conversion helpers.
