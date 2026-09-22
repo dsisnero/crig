@@ -311,12 +311,7 @@ module Crig
           final_response = Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse.new
           message_id : String? = nil
 
-          io.each_line do |line|
-            next unless line.starts_with?("data:")
-            data = line.lchop("data:").strip
-            next if data.empty?
-            break if data == "[DONE]"
-
+          Crig::Providers::Internal::OpenAICompatible.each_sse_data_line(io) do |data|
             chunk_json = JSON.parse(data)
             if id = chunk_json["id"]?.try(&.as_s?)
               unless message_id

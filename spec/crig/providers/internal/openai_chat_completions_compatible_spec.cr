@@ -73,3 +73,16 @@ describe "OpenAICompatible should_evict_distinct_named_tool_call" do
     mod.should_evict_distinct_named_tool_call(existing, incoming).should be_true
   end
 end
+
+describe "OpenAICompatible SSE data decoding" do
+  it "yields meaningful data frames and stops at the terminal sentinel" do
+    frames = [] of String
+    stream = IO::Memory.new("event: ignored\n\ndata:  {\"id\":\"first\"}  \n\ndata: \n\ndata: [DONE]\n\ndata: {\"id\":\"after\"}\n")
+
+    Crig::Providers::Internal::OpenAICompatible.each_sse_data_line(stream) do |data|
+      frames << data
+    end
+
+    frames.should eq([%({"id":"first"})])
+  end
+end

@@ -74,7 +74,8 @@
   - [x] Preserve Azure, HuggingFace, Hyperbolic, and OpenRouter direct media/transcription non-success status, body, and headers through the shared capability-error funnel.
   - [x] Route the remaining direct completion streaming and embedding non-success paths through that same status/body/header funnel.
   - [x] Preserve the declared Anthropic (`request-id`) and OpenAI-family (`x-request-id`) contracts on failed completion and streaming requests, including Groq and Copilot.
-- [ ] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
+- [x] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
+  - [x] Share strict OpenAI-compatible SSE framing for MiniMax, ZAI, and XiaomiMimo after adding sentinel/blank-frame coverage and preserving Xiaomi's provider-level stream fixture.
 
 ### Phase 5 — Provider conformance sweep (XL)
 

@@ -190,6 +190,22 @@ module Crig
         # Returns an array of intermediate StreamItems plus the accumulated usage
         # value.  Callers convert StreamItems to their concrete RawStreamingChoice(T)
         # and append build_final_response(usage) as the final response.
+        #
+        # This deliberately handles only the SSE framing common to the
+        # OpenAI-compatible endpoints. Provider profiles remain responsible for
+        # parsing their JSON payloads and deciding malformed-payload policy.
+        def self.each_sse_data_line(io : IO, & : String -> Nil) : Nil
+          io.each_line do |line|
+            next unless line.starts_with?("data:")
+
+            data = line.lchop("data:").strip
+            next if data.empty?
+            break if data == "[DONE]"
+
+            yield data
+          end
+        end
+
         # ameba:disable Metrics/CyclomaticComplexity
         def self.process_compatible_sse_stream(
           text : String,

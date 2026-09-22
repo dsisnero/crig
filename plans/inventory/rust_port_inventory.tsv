@@ -2810,7 +2810,7 @@ src/providers/xiaomimimo.rs::const::MIMO_V2_PRO	const	ported	src/crig/providers/
 src/providers/xiaomimimo.rs::test::anthropic_primary_override_wins	test	ported	spec/crig/providers/small_providers_spec.cr	Explicit Anthropic base override wins over the derived OpenAI-compatible base.
 src/providers/xiaomimimo.rs::test::normalize_openai_bases_to_anthropic_bases	test	ported	spec/crig/providers/small_providers_spec.cr	The Xiaomi and arbitrary OpenAI `/v1` bases derive the expected Anthropic endpoint.
 src/providers/xiaomimimo.rs::test::normalize_preserves_existing_anthropic_base	test	ported	spec/crig/providers/small_providers_spec.cr	An existing Anthropic base remains unchanged.
-src/providers/xiaomimimo.rs::test::test_client_initialization	test	ported	spec/crig/providers/small_providers_spec.cr	OpenAI and Anthropic client builders initialize with the vendor endpoints.
+src/providers/xiaomimimo.rs::test::test_client_initialization	test	ported	spec/crig/providers/small_providers_spec.cr,spec/crig/providers/internal/openai_chat_completions_compatible_spec.cr	OpenAI and Anthropic client builders initialize with the vendor endpoints; the provider stream fixture and shared SSE framing fixture protect sentinel/blank-frame decoding.
 src/providers/zai.rs::const::ANTHROPIC_API_BASE_URL	const	ported	src/crig/providers/zai.cr::const::ANTHROPIC_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/zai.rs::const::CODING_API_BASE_URL	const	ported	src/crig/providers/zai.cr::const::CODING_API_BASE_URL	-
 src/providers/zai.rs::const::GENERAL_API_BASE_URL	const	ported	src/crig/providers/zai.cr::const::GENERAL_API_BASE_URL	-
