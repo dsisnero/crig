@@ -511,13 +511,13 @@ src/provider_response.rs::method::ProviderResponseError.new	method	ported	src/cr
 src/provider_response.rs::struct::ProviderResponseError	struct	ported	src/crig/provider_response.cr	Shared preserved-provider-response value.
 src/provider_response.rs::test::attaching_headers_never_overwrites_an_earlier_capture	test	ported	spec/crig/provider_response_funnel_spec.cr	First response header capture is retained.
 src/provider_response.rs::test::attaching_headers_to_a_slotless_variant_is_a_no_op	test	ported	spec/crig/provider_response_funnel_spec.cr	Generated diagnostics remain unchanged when headers are attached.
-src/provider_response.rs::test::attaching_headers_upgrades_the_transport_variant_in_place	test	missing	-	auto-generated
-src/provider_response.rs::test::display_goldens_for_error_shapes	test	missing	-	auto-generated
+src/provider_response.rs::test::attaching_headers_upgrades_the_transport_variant_in_place	test	ported	spec/crig/provider_response_funnel_spec.cr	Contract-less HTTP errors retain their classification, body, status, and attached response headers.
+src/provider_response.rs::test::display_goldens_for_error_shapes	test	ported	spec/crig/provider_response_funnel_spec.cr	Transport and request-ID error messages retain HTTP status descriptions and raw bodies.
 src/provider_response.rs::test::funnel_preserves_status_and_body_for_every_capability_error	test	ported	spec/crig/provider_response_funnel_spec.cr	All capability errors retain status, body, request ID, and headers.
 src/provider_response.rs::test::metadata_less_funnel_classification_is_unchanged	test	ported	spec/crig/provider_response_funnel_spec.cr	Header-aware transport funnel remains HTTP-shaped without a request ID contract.
 src/provider_response.rs::test::request_id_and_headers_coexist_on_one_error	test	ported	spec/crig/provider_response_funnel_spec.cr	Request IDs and Retry-After coexist on metadata-aware errors.
 src/provider_response.rs::test::with_request_id_funnel_preserves_non_success_as_provider_response	test	ported	spec/crig/provider_response_funnel_spec.cr	Metadata-aware non-success completion errors classify as provider responses.
-src/provider_response.rs::test::with_request_id_funnel_tolerates_absent_id	test	missing	-	auto-generated
+src/provider_response.rs::test::with_request_id_funnel_tolerates_absent_id	test	ported	spec/crig/provider_response_funnel_spec.cr	Request-ID-aware paths remain provider responses even when a provider omits the ID header.
 src/providers/anthropic/client.rs::func::anthropic_beta	func	ported	-	ported in `src/crig/providers/anthropic/client.cr`
 src/providers/anthropic/client.rs::func::anthropic_betas	func	ported	-	ported in `src/crig/providers/anthropic/client.cr`
 src/providers/anthropic/client.rs::func::anthropic_version	func	ported	-	ported in `src/crig/providers/anthropic/client.cr`

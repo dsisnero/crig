@@ -50,9 +50,9 @@ module Crig
       def self.from_http_response(status : Int32, body : String, headers : HTTP::Headers? = nil) : self
         pr = ProviderResponseError.new(status: status, body: body, headers: headers)
         if 200 <= status && status < 300
-          new("ProviderResponseError", Kind::ProviderResponse, provider_response: pr)
+          new("ProviderResponseError: #{pr}", Kind::ProviderResponse, provider_response: pr)
         else
-          new("HttpError: #{status} #{body}", Kind::HttpError, provider_response: pr)
+          new("HttpError: Invalid status code #{status} #{ProviderResponseError.status_description(status)} with message: #{body}", Kind::HttpError, provider_response: pr)
         end
       end
 

@@ -46,6 +46,27 @@ describe "provider response error funnel" do
     expect_raises(JSON::ParseException) { invalid.provider_response_json }
   end
 
+  it "keeps the upstream display shapes for transport and request-ID errors" do
+    with_id = Crig::Completion::CompletionError
+      .from_http_response_with_request_id(404, %({"error":"nope"}), "req_abc")
+    with_id.message.should eq(%(ProviderResponseError: status 404 Not Found: {"error":"nope"} (request id: req_abc)))
+
+    without_id = Crig::Completion::CompletionError
+      .from_http_response_with_request_id(404, %({"error":"nope"}), nil)
+    without_id.message.should eq(%(ProviderResponseError: status 404 Not Found: {"error":"nope"}))
+
+    contract_less = Crig::Completion::CompletionError.from_http_response(404, %({"error":"nope"}))
+    contract_less.message.should eq(%(HttpError: Invalid status code 404 Not Found with message: {"error":"nope"}))
+  end
+
+  it "keeps metadata-aware classification when the provider omits its request ID" do
+    error = Crig::Completion::CompletionError.from_http_response_with_request_id(400, "bad", nil)
+
+    error.kind.provider_response?.should be_true
+    error.provider_request_id.should be_nil
+    error.message.not_nil!.should_not contain("request id")
+  end
+
   it "applies the metadata-aware funnel uniformly across capability errors" do
     headers = HTTP::Headers{"Retry-After" => "20"}
     body = %({"error":"slow down"})

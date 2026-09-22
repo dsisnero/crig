@@ -42,9 +42,13 @@ module Crig
       )
     end
 
+    def self.status_description(status : Int32) : String
+      HTTP::Status.new(status).description || "Unknown Status"
+    end
+
     def to_s(io : IO) : Nil
       if s = @status
-        io << "status " << s << ": " << @body
+        io << "status " << s << ' ' << self.class.status_description(s) << ": " << @body
       else
         io << @body
       end
