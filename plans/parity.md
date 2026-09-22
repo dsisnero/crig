@@ -65,8 +65,8 @@
 
 ### Phase 4 — Transport and error fidelity (L)
 
-- [ ] Preserve HTTP status, headers, body, and request ID for non-success responses at every completion, embedding, image, audio, and transcription boundary.
-- [ ] Align provider-response helpers and error display/classification with upstream's common error funnel.
+- [x] Preserve HTTP status, headers, body, and request ID for non-success responses at every completion, embedding, image, audio, and transcription boundary.
+- [x] Align provider-response helpers and error display/classification with upstream's common error funnel.
   - [x] Add the shared provider-response funnel for all seven capability errors, including status/body helpers, request IDs, first-captured headers, empty-body handling, invalid-JSON propagation, and OpenAI-compatible embedding transport coverage.
   - [x] Preserve the declared request-ID contract through the shared completion transport, including Mistral's `mistral-correlation-id` on failed requests.
   - [x] Route direct completion and embedding HTTP failures through the shared header-preserving funnel; fixture coverage includes Mistral's non-success embedding response.
