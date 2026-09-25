@@ -1186,6 +1186,7 @@ module Crig
             include JSON::Serializable
 
             getter content : String?
+            getter refusal : String?
             @[JSON::Field(key: "reasoning_content")]
             getter reasoning_content : String?
             @[JSON::Field(ignore: true)]
@@ -1193,15 +1194,28 @@ module Crig
 
             def initialize(
               @content : String? = nil,
+              @refusal : String? = nil,
               @reasoning_content : String? = nil,
               @tool_calls : Array(ToolCall) = [] of ToolCall,
             )
+            end
+
+            # Chat Completions emits structured-output refusal text beside a
+            # null content delta. A real content delta remains authoritative;
+            # an empty opening refusal is a no-op frame.
+            def visible_text : String?
+              if content = @content
+                return content unless content.empty?
+              end
+
+              @refusal.try { |value| value.empty? ? @content : value } || @content
             end
 
             def self.from_json_value(value : JSON::Any) : self
               hash = value.as_h
               new(
                 hash["content"]?.try(&.as_s?),
+                hash["refusal"]?.try(&.as_s?),
                 hash["reasoning_content"]?.try(&.as_s?),
                 hash["tool_calls"]?.try(&.as_a?).try(&.map { |entry| ToolCall.from_json(entry.to_json) }) || [] of ToolCall,
               )
@@ -1425,7 +1439,7 @@ module Crig
             next unless choice
             delta = choice.delta
 
-            if message = delta.content
+            if message = delta.visible_text
               raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(message)
             end
 

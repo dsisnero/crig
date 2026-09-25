@@ -81,6 +81,7 @@
 
 - [ ] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
+  - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.

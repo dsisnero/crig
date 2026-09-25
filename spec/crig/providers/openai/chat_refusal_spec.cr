@@ -62,4 +62,35 @@ describe "OpenAI chat refusal normalization" do
       empty.to_completion_response(JSON.parse(empty.to_json))
     end
   end
+
+  it "streams refusal deltas while ignoring the opening empty refusal frame" do
+    server = FakeOpenAIChatServer.new do |_request|
+      {
+        content_type: "text/event-stream",
+        body:         <<-SSE,
+data: {"id":"chatcmpl-refusal-stream","choices":[{"delta":{"content":null,"refusal":""}}]}
+
+data: {"id":"chatcmpl-refusal-stream","choices":[{"delta":{"content":null,"refusal":"blocked"}}]}
+
+data: [DONE]
+
+SSE
+      }
+    end
+    http_server = server.http_server
+    address = http_server.bind_tcp("127.0.0.1", 0)
+    spawn { http_server.listen }
+
+    client = Crig::Providers::OpenAI::CompletionsClient.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    response = client.completion_model(Crig::Providers::OpenAI::GPT_4O).stream(
+      Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Refuse this").build
+    )
+    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    response.each_item { |item| items << item }
+
+    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["blocked"])
+    response.message_id.should eq("chatcmpl-refusal-stream")
+
+    http_server.close
+  end
 end

@@ -1953,10 +1953,10 @@ src/providers/openai/completion/streaming.rs::enum::FinishReason	enum	ported	src
 src/providers/openai/completion/streaming.rs::func::new	func	missing	-	auto-generated
 src/providers/openai/completion/streaming.rs::method::StreamingCompletionResponse.new	method	missing	-	auto-generated
 src/providers/openai/completion/streaming.rs::struct::StreamingCompletionResponse	struct	ported	src/crig/providers/openai/completion.cr,spec/crig_spec.cr	Ported as `Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse` and used by the chat-completions SSE parser before conversion into the generic Crystal streaming final response.
-src/providers/openai/completion/streaming.rs::test::delta_text_ignores_the_opening_empty_refusal	test	missing	-	auto-generated
-src/providers/openai/completion/streaming.rs::test::delta_text_prefers_content_and_leaves_it_unchanged	test	missing	-	auto-generated
-src/providers/openai/completion/streaming.rs::test::delta_text_prefers_content_over_a_simultaneous_refusal	test	missing	-	auto-generated
-src/providers/openai/completion/streaming.rs::test::delta_text_takes_the_refusal_when_content_is_null	test	missing	-	auto-generated
+src/providers/openai/completion/streaming.rs::test::delta_text_ignores_the_opening_empty_refusal	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	An empty opening refusal SSE delta is a no-op.
+src/providers/openai/completion/streaming.rs::test::delta_text_prefers_content_and_leaves_it_unchanged	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Nonempty content remains the visible streaming text.
+src/providers/openai/completion/streaming.rs::test::delta_text_prefers_content_over_a_simultaneous_refusal	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	A simultaneous nonempty content delta wins over refusal text.
+src/providers/openai/completion/streaming.rs::test::delta_text_takes_the_refusal_when_content_is_null	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	A refusal delta beside null content is emitted as visible text.
 src/providers/openai/completion/streaming.rs::test::empty_and_null_streamed_logprobs_canonicalize_to_absence	test	missing	-	auto-generated
 src/providers/openai/completion/streaming.rs::test::non_object_streamed_logprobs_remain_loud	test	missing	-	auto-generated
 src/providers/openai/completion/streaming.rs::test::test_finish_reason_mapping_covers_every_wire_value	test	missing	-	auto-generated
