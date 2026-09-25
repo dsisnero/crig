@@ -2109,24 +2109,24 @@ src/providers/openai/responses_api/mod.rs::test::completion_history_idless_reaso
 src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_null_metadata	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_reasoning_only_response	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_top_level_reasoning_string	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::completion_response_carries_the_message_id_not_the_response_id	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::completion_response_carries_the_message_id_not_the_response_id	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Responses normalization keeps the assistant message ID distinct from the response ID, and records the model and terminal state.
 src/providers/openai/responses_api/mod.rs::test::completion_response_completed_with_tool_call_reports_tool_calls	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_priority_service_tier	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_standard_service_tier	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/responses_api/mod.rs::test::completion_response_does_not_duplicate_structured_reasoning	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_ignores_unsupported_reasoning_shapes	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::completion_response_incomplete_reports_the_truncation_reason	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::completion_response_incomplete_reports_the_truncation_reason	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Incomplete Responses turns preserve partial content and normalize `max_output_tokens` to `Length`.
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_context_without_treating_config_as_text	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_reasoning_metadata_and_nulls	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_service_tier	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/responses_api/mod.rs::test::completion_response_provider_name_is_an_input	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_reasoning_serialization_precedence_is_stable	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_rejects_empty_response_without_reasoning	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::completion_response_with_unknown_output_keeps_usage	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::completion_response_with_unknown_output_keeps_usage	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Unknown hosted output items do not prevent response normalization or discard token usage.
 src/providers/openai/responses_api/mod.rs::test::each_known_tag_decodes_to_its_modeled_variant	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::file_id_document_serializes_as_input_item_content	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/openai/responses_api/mod.rs::test::finish_reason_maps_every_documented_terminal_state	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::finish_reason_preserves_unknown_values_verbatim	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::finish_reason_maps_every_documented_terminal_state	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Responses status and incomplete-details fields map to normalized stop, length, content-filter, or in-flight states.
+src/providers/openai/responses_api/mod.rs::test::finish_reason_preserves_unknown_values_verbatim	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Unknown provider statuses and incomplete reasons remain verbatim `Other` finish reasons.
 src/providers/openai/responses_api/mod.rs::test::idless_completion_assistant_text_replays_as_easy_input_message	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::idless_reasoning_only_is_skipped_without_empty_input_item	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	test	missing	-	auto-generated
@@ -2141,9 +2141,9 @@ src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_pre
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_none_optionals_serialize_as_explicit_null	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_round_trips_value_equal	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::output_text_extras_survive_generic_conversion_and_replay	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::output_unknown_round_trips_value_equal	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::output_without_usable_type_tag_decodes_to_unknown	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/output_unknown_spec.cr	Unknown hosted-tool output retains its original payload.
+src/providers/openai/responses_api/mod.rs::test::output_unknown_round_trips_value_equal	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/output_unknown_spec.cr	Unknown output JSON round-trips unchanged.
+src/providers/openai/responses_api/mod.rs::test::output_without_usable_type_tag_decodes_to_unknown	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/output_unknown_spec.cr	Output without a usable type tag is retained as unknown JSON.
 src/providers/openai/responses_api/mod.rs::test::reasoning_context_values_survive_request_conversion	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::reasoning_effort_max_survives_request_conversion	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::reasoning_mode_pro_composes_with_independent_effort	test	missing	-	auto-generated
@@ -2178,7 +2178,7 @@ src/providers/openai/responses_api/mod.rs::test::structured_reasoning_with_id_st
 src/providers/openai/responses_api/mod.rs::test::tool_result_file_id_image_uses_the_native_wire_field	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::tool_result_images_and_text_preserve_order_as_rich_function_output	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::tool_result_literal_text_and_structured_json_render_without_reparsing	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::truncated_incomplete_response_surfaces_length_not_an_error	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::truncated_incomplete_response_surfaces_length_not_an_error	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Contentless incomplete turns remain valid so their truncation finish reason is observable.
 src/providers/openai/responses_api/mod.rs::test::url_pdf_in_full_completion_request_omits_filename	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::url_pdf_via_input_item_path_omits_filename	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::trait::ConfigurableSystemInstructionsPlacement	trait	missing	-	auto-generated

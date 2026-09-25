@@ -564,7 +564,7 @@ module Crig
 
       module ResponseStatusConverter
         def self.from_json(pull : JSON::PullParser) : ResponseStatus
-          ResponseStatus.parse(pull.read_string.camelcase)
+          ResponseStatus.from_wire(pull.read_string)
         end
 
         def self.to_json(value : ResponseStatus, json : JSON::Builder)
@@ -590,29 +590,80 @@ module Crig
         end
       end
 
-      enum ResponseStatus
-        InProgress
-        Completed
-        Failed
-        Cancelled
-        Queued
-        Incomplete
+      struct ResponseStatus
+        enum Kind
+          InProgress
+          Completed
+          Failed
+          Cancelled
+          Queued
+          Incomplete
+          Other
+        end
+
+        InProgress = new(Kind::InProgress)
+        Completed  = new(Kind::Completed)
+        Failed     = new(Kind::Failed)
+        Cancelled  = new(Kind::Cancelled)
+        Queued     = new(Kind::Queued)
+        Incomplete = new(Kind::Incomplete)
+
+        getter kind : Kind
+        getter other : String?
+
+        def initialize(@kind : Kind, @other : String? = nil)
+        end
+
+        def self.from_wire(value : String) : self
+          case value
+          when "in_progress" then InProgress
+          when "completed"   then Completed
+          when "failed"      then Failed
+          when "cancelled"   then Cancelled
+          when "queued"      then Queued
+          when "incomplete"  then Incomplete
+          else                    new(Kind::Other, value)
+          end
+        end
 
         def to_wire : String
-          case self
-          in .in_progress?
-            "in_progress"
-          in .completed?
-            "completed"
-          in .failed?
-            "failed"
-          in .cancelled?
-            "cancelled"
-          in .queued?
-            "queued"
-          in .incomplete?
-            "incomplete"
+          case @kind
+          in .in_progress? then "in_progress"
+          in .completed?   then "completed"
+          in .failed?      then "failed"
+          in .cancelled?   then "cancelled"
+          in .queued?      then "queued"
+          in .incomplete?  then "incomplete"
+          in .other?       then @other || ""
           end
+        end
+
+        def in_progress? : Bool
+          @kind.in_progress?
+        end
+
+        def completed? : Bool
+          @kind.completed?
+        end
+
+        def failed? : Bool
+          @kind.failed?
+        end
+
+        def cancelled? : Bool
+          @kind.cancelled?
+        end
+
+        def queued? : Bool
+          @kind.queued?
+        end
+
+        def incomplete? : Bool
+          @kind.incomplete?
+        end
+
+        def other? : Bool
+          @kind.other?
         end
       end
 
@@ -622,6 +673,26 @@ module Crig
         getter reason : String
 
         def initialize(@reason : String = "")
+        end
+      end
+
+      def self.finish_reason_for(
+        status : ResponseStatus,
+        incomplete_details : IncompleteDetailsReason?,
+      ) : Crig::Completion::FinishReason?
+        return Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop) if status.completed?
+        return unless status.failed? || status.cancelled? || status.incomplete? || status.other?
+
+        reason = if status.incomplete?
+                   incomplete_details.try(&.reason).try(&.presence) || status.to_wire
+                 else
+                   status.to_wire
+                 end
+        case reason
+        when "max_output_tokens"
+          Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+        else
+          Crig::Completion::FinishReason.from_wire(reason)
         end
       end
 
@@ -687,17 +758,19 @@ module Crig
         end
 
         def to_completion_response : Crig::Completion::CompletionResponse(JSON::Any)
-          raise Crig::Completion::CompletionError.new("Response contained no parts") if @output.empty?
+          raise Crig::Completion::CompletionError.new("Response contained no parts") if @output.empty? && !@status.incomplete?
 
           content = @output.flat_map(&.to_assistant_content)
-          raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") if content.empty?
+          raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") if content.empty? && !@status.incomplete?
 
           Crig::Completion::CompletionResponse(JSON::Any).new(
-            Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
+            content,
             @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
             to_json_value,
             message_id: @output.compact_map(&.message_id).first?,
             response_id: @id,
+            model: @model.presence,
+            finish_reason: OpenAI.finish_reason_for(@status, @incomplete_details),
             provider: "openai",
           )
         end
