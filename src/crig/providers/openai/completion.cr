@@ -502,6 +502,17 @@ module Crig
             new(Kind::ToolResult, tool_call_id: tool_call_id, tool_result_content: content)
           end
 
+          # OpenAI Chat Completions reports a structured-output refusal beside
+          # `content: null`. Treat it as visible assistant text only when no
+          # content part is already visible; otherwise the wire's text wins and
+          # the refusal must not be duplicated during replay or normalization.
+          def self.assistant_refusal_fallback(content : Array(AssistantContent), refusal : String?) : String?
+            return if refusal.nil? || refusal.empty?
+            return if content.any? { |part| !part.text.empty? }
+
+            refusal
+          end
+
           def self.from_json_value(value : JSON::Any) : self
             hash = value.as_h
             case hash["role"].as_s
@@ -655,8 +666,12 @@ module Crig
               Crig::Completion::Message.new(Crig::Completion::Message::Role::User, content_one_or_many)
             in .assistant?
               content = [] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-              @assistant_content.each do |entry|
-                content << entry.to_completion_content
+              if refusal = self.class.assistant_refusal_fallback(@assistant_content, @refusal)
+                content << Crig::Completion::AssistantContent.text(refusal)
+              else
+                @assistant_content.each do |entry|
+                  content << entry.to_completion_content
+                end
               end
               @tool_calls.each do |tool_call|
                 content << Crig::Completion::AssistantContent.tool_call(
@@ -901,7 +916,11 @@ module Crig
             texts = @choices.compact_map do |choice|
               case msg = choice.message
               when Message
-                msg.assistant_content.map(&.text).compact_map(&.text).join('\n')
+                content = msg.assistant_content.map(&.text).reject(&.empty?)
+                if refusal = Message.assistant_refusal_fallback(msg.assistant_content, msg.refusal)
+                  content << refusal
+                end
+                content.join('\n')
               end
             end
             joined = texts.join('\n')
@@ -941,6 +960,9 @@ module Crig
                        entry.text
                      end
               content << Crig::Completion::AssistantContent.text(text) unless text.to_s.empty?
+            end
+            if refusal = Message.assistant_refusal_fallback(message.assistant_content, message.refusal)
+              content << Crig::Completion::AssistantContent.text(refusal)
             end
             message.tool_calls.each do |tool_call|
               content << Crig::Completion::AssistantContent.tool_call(
@@ -1552,7 +1574,11 @@ module Crig
             texts = @choices.compact_map do |choice|
               case msg = choice.message
               when Chat::Message
-                msg.assistant_content.map(&.text).compact_map(&.text).join('\n')
+                content = msg.assistant_content.map(&.text).reject(&.empty?)
+                if refusal = Chat::Message.assistant_refusal_fallback(msg.assistant_content, msg.refusal)
+                  content << refusal
+                end
+                content.join('\n')
               end
             end
             joined = texts.join('\n')

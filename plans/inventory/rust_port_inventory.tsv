@@ -1892,7 +1892,7 @@ src/providers/openai/completion/mod.rs::test::completion_response_tolerates_null
 src/providers/openai/completion/mod.rs::test::deserialize_llama_cpp_response_with_reasoning_content	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/completion/mod.rs::test::deserialize_llama_cpp_tool_call	test	ported	src/crig/providers/openai/completion.cr	tool-call argument parsing covered in spec/crig/providers/openai/completion_spec.cr
 src/providers/openai/completion/mod.rs::test::deserialize_openai_stringified_tool_call	test	ported	src/crig/providers/openai/completion.cr	tool-call argument parsing covered in spec/crig/providers/openai/completion_spec.cr
-src/providers/openai/completion/mod.rs::test::empty_refusal_is_not_content	test	missing	-	auto-generated
+src/providers/openai/completion/mod.rs::test::empty_refusal_is_not_content	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Empty top-level refusals do not fabricate visible assistant text.
 src/providers/openai/completion/mod.rs::test::file_id_document_serializes_as_file_content_part	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/completion/mod.rs::test::file_user_content_deserializes_from_wire_json	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/completion/mod.rs::test::file_variant_round_trips_back_to_pdf_document	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
@@ -1912,18 +1912,18 @@ src/providers/openai/completion/mod.rs::test::output_length_drops_a_tool_call_wi
 src/providers/openai/completion/mod.rs::test::pdf_base64_document_serializes_as_file_content_part	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/completion/mod.rs::test::pdf_raw_document_returns_conversion_error	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/completion/mod.rs::test::pdf_url_document_returns_conversion_error	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
-src/providers/openai/completion/mod.rs::test::provider_response_text_response_falls_back_to_assistant_refusal_field	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
+src/providers/openai/completion/mod.rs::test::provider_response_text_response_falls_back_to_assistant_refusal_field	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Raw chat response text falls back to a nonempty top-level refusal.
 src/providers/openai/completion/mod.rs::test::provider_response_text_response_reads_assistant_multipart_output	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/completion/mod.rs::test::raw_completion_response_retains_service_tier	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_beside_an_empty_content_string_converts_to_the_refusal_alone	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_beside_non_empty_content_does_not_duplicate	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_beside_real_content_converts_to_the_content_alone	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_beside_tool_calls_keeps_both	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_content_part_still_maps_to_text_without_the_fallback	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_only_message_converts_into_rig_history	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_only_message_with_empty_refusal_still_fails_conversion	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_raw_and_normalized_views_agree	test	missing	-	auto-generated
-src/providers/openai/completion/mod.rs::test::refusal_sibling_of_null_content_becomes_assistant_text	test	missing	-	auto-generated
+src/providers/openai/completion/mod.rs::test::refusal_beside_an_empty_content_string_converts_to_the_refusal_alone	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Empty content does not suppress a nonempty sibling refusal.
+src/providers/openai/completion/mod.rs::test::refusal_beside_non_empty_content_does_not_duplicate	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Visible content wins over a sibling refusal without duplication.
+src/providers/openai/completion/mod.rs::test::refusal_beside_real_content_converts_to_the_content_alone	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Replay retains visible assistant content instead of the sibling refusal.
+src/providers/openai/completion/mod.rs::test::refusal_beside_tool_calls_keeps_both	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	A refusal fallback and tool calls coexist in normalized output.
+src/providers/openai/completion/mod.rs::test::refusal_content_part_still_maps_to_text_without_the_fallback	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	A nonempty refusal content part suppresses the sibling fallback.
+src/providers/openai/completion/mod.rs::test::refusal_only_message_converts_into_rig_history	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Refusal-only assistant messages replay as core text history.
+src/providers/openai/completion/mod.rs::test::refusal_only_message_with_empty_refusal_still_fails_conversion	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	An empty refusal-only completion remains an empty-response error.
+src/providers/openai/completion/mod.rs::test::refusal_raw_and_normalized_views_agree	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	Raw and normalized views agree on refusal-only output.
+src/providers/openai/completion/mod.rs::test::refusal_sibling_of_null_content_becomes_assistant_text	test	ported	spec/crig/providers/openai/chat_refusal_spec.cr	A refusal beside null content normalizes as assistant text.
 src/providers/openai/completion/mod.rs::test::request_body_keeps_a_caller_supplied_modern_cap	test	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::test::request_body_keeps_the_legacy_cap_when_the_endpoint_wants_it	test	missing	-	auto-generated
 src/providers/openai/completion/mod.rs::test::request_body_moves_nothing_but_the_cap	test	missing	-	auto-generated
