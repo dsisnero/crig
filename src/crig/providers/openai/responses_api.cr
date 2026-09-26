@@ -1874,25 +1874,7 @@ module Crig
               if blocks.size == 1 && (single = blocks.first.text)
                 new(InputContent.function_call_output(ToolResult.new(call_id, output: single.text)))
               else
-                output_content = blocks.map do |entry|
-                  if text_block = entry.text
-                    Crig::Providers::OpenAI.build_json_any do |json|
-                      json.object do
-                        json.field "type", "input_text"
-                        json.field "text", text_block.text
-                      end
-                    end
-                  elsif entry.json_value
-                    Crig::Providers::OpenAI.build_json_any do |json|
-                      json.object do
-                        json.field "type", "input_text"
-                        json.field "text", entry.json_value.to_json
-                      end
-                    end
-                  else
-                    raise Crig::Completion::CompletionError.new("Unsupported tool result content type in Responses API")
-                  end
-                end
+                output_content = blocks.map { |entry| tool_result_content_to_output(entry) }
                 new(InputContent.function_call_output(ToolResult.new(call_id, output_content: output_content)))
               end
             end
@@ -1901,43 +1883,81 @@ module Crig
 
         private def self.from_assistant_message(message : Crig::Completion::Message) : Array(self)
           assistant_id = message.id || ""
-          assistant_content = message.content.to_a.first?.try(&.as?(Crig::Completion::AssistantContent))
-          return [] of self unless assistant_content
+          items = [] of self
+          message.content.to_a.each do |content|
+            assistant_content = content.as?(Crig::Completion::AssistantContent)
+            next unless assistant_content
 
-          item = case assistant_content.kind
-                 in .text?
-                   text = assistant_content.text
-                   return [] of self unless text
-                   return [] of self if text.text.empty?
-                   new(
-                     InputContent.message(
-                       Message.assistant([AssistantContentType.text(AssistantContent.output_text(text.text))], assistant_id)
-                     ),
-                     Role::Assistant
-                   )
-                 in .tool_call?
-                   tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
-                   call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
-                   new(
-                     InputContent.function_call(
-                       OutputFunctionCall.new(
-                         tool_call.function.arguments,
-                         call_id,
-                         tool_call.id,
-                         tool_call.function.name
-                       )
-                     )
-                   )
-                 in .reasoning?
-                   reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
-                   if openai_reasoning = OpenAIReasoning.from_core(reasoning)
-                     new(InputContent.reasoning(openai_reasoning))
-                   end
-                 in .image?
-                   raise Crig::Completion::CompletionError.new("Assistant image content is not supported in OpenAI Responses API")
-                 end
+            case assistant_content.kind
+            in .text?
+              text = assistant_content.text
+              next unless text
+              next if text.text.empty?
+              items << new(
+                InputContent.message(
+                  Message.assistant([AssistantContentType.text(AssistantContent.output_text(text.text))], assistant_id)
+                ),
+                Role::Assistant
+              )
+            in .tool_call?
+              tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
+              call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
+              items << new(
+                InputContent.function_call(
+                  OutputFunctionCall.new(
+                    tool_call.function.arguments,
+                    call_id,
+                    tool_call.id,
+                    tool_call.function.name
+                  )
+                )
+              )
+            in .reasoning?
+              reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
+              if openai_reasoning = OpenAIReasoning.from_core(reasoning)
+                items << new(InputContent.reasoning(openai_reasoning))
+              end
+            in .image?
+              raise Crig::Completion::CompletionError.new("Assistant image content is not supported in OpenAI Responses API")
+            end
+          end
+          items
+        end
 
-          item ? [item] : [] of self
+        private def self.tool_result_content_to_output(entry : Crig::Completion::ToolResultContent) : JSON::Any
+          if text = entry.text
+            return input_text_output(text.text)
+          end
+          if value = entry.json_value
+            return input_text_output(value.to_json)
+          end
+
+          image = entry.image || raise Crig::Completion::CompletionError.new("Unsupported tool result content type in Responses API")
+          image_url = case image.data.kind
+                      in .base64?
+                        media_type = image.media_type.try { |image_media_type| Crig::Completion::MimeType.image_to_mime_type(image_media_type) } || ""
+                        "data:#{media_type};base64,#{image.data.string_value}"
+                      in .url?
+                        image.data.string_value || ""
+                      in .raw?, .string?, .file_id?, .unknown?
+                        raise Crig::Completion::CompletionError.new("Unsupported tool result image source in Responses API")
+                      end
+          OpenAI.build_json_any do |json|
+            json.object do
+              json.field "type", "input_image"
+              json.field "image_url", image_url
+              json.field "detail", image.detail.try(&.to_s.downcase) || "auto"
+            end
+          end
+        end
+
+        private def self.input_text_output(text : String) : JSON::Any
+          OpenAI.build_json_any do |json|
+            json.object do
+              json.field "type", "input_text"
+              json.field "text", text
+            end
+          end
         end
 
         def self.convert_user_content(content : Crig::Completion::UserContent) : UserContent

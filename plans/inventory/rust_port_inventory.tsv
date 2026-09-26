@@ -2102,7 +2102,7 @@ src/providers/openai/responses_api/mod.rs::struct::TextConfig	struct	ported	src/
 src/providers/openai/responses_api/mod.rs::struct::ToolResult	struct	ported	src/crig/providers/openai/responses_api.cr,spec/crig_spec.cr	Ported as the typed function-call-output wrapper with JSON serialization used by the current Responses request path.
 src/providers/openai/responses_api/mod.rs::test::all_instructions_system_only_input_reports_non_system_requirement	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::all_instructions_whitespace_only_system_input_reports_non_system_requirement	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::assistant_reasoning_text_tool_call_convert_in_responses_replay_order	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::assistant_reasoning_text_tool_call_convert_in_responses_replay_order	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_replay_spec.cr	Responses replay emits reasoning, assistant text, and function calls in their original assistant-content order.
 src/providers/openai/responses_api/mod.rs::test::assistant_text_without_idless_reasoning_replays_as_output_text	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::base64_pdf_via_input_item_path_keeps_filename	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_history_idless_reasoning_plus_text_preserves_text_input_item	test	missing	-	auto-generated
@@ -2131,7 +2131,7 @@ src/providers/openai/responses_api/mod.rs::test::idless_completion_assistant_tex
 src/providers/openai/responses_api/mod.rs::test::idless_reasoning_only_is_skipped_without_empty_input_item	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::mocked_second_turn_request_omits_unreplayable_reasoning	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::multiple_text_and_json_tool_result_blocks_preserve_boundaries	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::multiple_text_and_json_tool_result_blocks_preserve_boundaries	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_replay_spec.cr	Multi-block tool results preserve distinct text and JSON boundaries as Responses rich output parts.
 src/providers/openai/responses_api/mod.rs::test::multiple_text_tool_result_blocks_preserve_order_as_rich_function_output	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::output_known_variant_round_trips_value_equal	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::output_known_variant_with_bad_body_errors	test	missing	-	auto-generated
@@ -2176,7 +2176,7 @@ src/providers/openai/responses_api/mod.rs::test::responses_usage_token_usage_pre
 src/providers/openai/responses_api/mod.rs::test::service_tier_serializes_expected_strings	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openai/responses_api/mod.rs::test::structured_reasoning_with_id_still_converts_to_input_item	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::tool_result_file_id_image_uses_the_native_wire_field	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::tool_result_images_and_text_preserve_order_as_rich_function_output	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::tool_result_images_and_text_preserve_order_as_rich_function_output	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_replay_spec.cr	Responses rich function output preserves text, base64 image, and JSON ordering.
 src/providers/openai/responses_api/mod.rs::test::tool_result_literal_text_and_structured_json_render_without_reparsing	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::truncated_incomplete_response_surfaces_length_not_an_error	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Contentless incomplete turns remain valid so their truncation finish reason is observable.
 src/providers/openai/responses_api/mod.rs::test::url_pdf_in_full_completion_request_omits_filename	test	missing	-	auto-generated
