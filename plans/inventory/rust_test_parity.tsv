@@ -238,8 +238,8 @@ src/providers/anthropic/completion.rs::test::test_tool_definition_cache_control_
 src/providers/anthropic/completion.rs::test::test_tool_result_content_in_message_roundtrip	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_typed_automatic_caching_ttl_errors_on_conflicting_raw_top_level_ttl	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_unsupported_document_type_returns_error	missing	-	baseline
-src/providers/anthropic/completion.rs::test::test_usage_parses_per_ttl_cache_creation_breakdown	missing	-	baseline
-src/providers/anthropic/completion.rs::test::test_usage_without_cache_creation_breakdown_parses_as_none	missing	-	baseline
+src/providers/anthropic/completion.rs::test::test_usage_parses_per_ttl_cache_creation_breakdown	ported	spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage preserves cache-creation per-TTL breakdown and normalized accounting.
+src/providers/anthropic/completion.rs::test::test_usage_without_cache_creation_breakdown_parses_as_none	ported	spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage keeps an absent cache-creation breakdown unset.
 src/providers/anthropic/completion.rs::test::text_deserializes_char_location_citation	missing	-	baseline
 src/providers/anthropic/completion.rs::test::text_deserializes_search_result_location_citation	missing	-	baseline
 src/providers/anthropic/completion.rs::test::text_deserializes_unknown_citation_without_failing	missing	-	baseline

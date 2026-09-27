@@ -1417,17 +1417,45 @@ module Crig
         include JSON::Serializable
         include Crig::Completion::GetTokenUsage
 
+        struct CacheCreation
+          include JSON::Serializable
+
+          getter ephemeral_5m_input_tokens : Int64
+          getter ephemeral_1h_input_tokens : Int64
+
+          def initialize(@ephemeral_5m_input_tokens : Int64 = 0_i64, @ephemeral_1h_input_tokens : Int64 = 0_i64)
+          end
+        end
+
+        struct OutputTokensDetails
+          include JSON::Serializable
+
+          getter thinking_tokens : Int64
+
+          def initialize(@thinking_tokens : Int64 = 0_i64)
+          end
+        end
+
         getter input_tokens : Int64
         getter cache_read_input_tokens : Int64?
         getter cache_creation_input_tokens : Int64?
+        getter cache_creation : CacheCreation?
         getter output_tokens : Int64
+        getter output_tokens_details : OutputTokensDetails?
 
-        def initialize(@input_tokens : Int64, @output_tokens : Int64, @cache_read_input_tokens : Int64? = nil, @cache_creation_input_tokens : Int64? = nil)
+        def initialize(@input_tokens : Int64, @output_tokens : Int64, @cache_read_input_tokens : Int64? = nil, @cache_creation_input_tokens : Int64? = nil, @cache_creation : CacheCreation? = nil, @output_tokens_details : OutputTokensDetails? = nil)
         end
 
         def token_usage : Crig::Completion::Usage?
           input = @input_tokens + (@cache_creation_input_tokens || 0_i64) + (@cache_read_input_tokens || 0_i64)
-          Crig::Completion::Usage.new(input, @output_tokens, input + @output_tokens, @cache_read_input_tokens || 0_i64)
+          Crig::Completion::Usage.new(
+            input_tokens: input,
+            output_tokens: @output_tokens,
+            total_tokens: input + @output_tokens,
+            cached_input_tokens: @cache_read_input_tokens || 0_i64,
+            cache_creation_input_tokens: @cache_creation_input_tokens || 0_i64,
+            reasoning_tokens: @output_tokens_details.try(&.thinking_tokens) || 0_i64,
+          )
         end
       end
 
