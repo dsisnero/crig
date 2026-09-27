@@ -413,7 +413,7 @@ module Crig
               usage = event.usage || PartialUsage.new
               if stop_reason = delta.stop_reason
                 final_usage = PartialUsage.new(usage.output_tokens, input_tokens)
-                finish_reason = Crig::Completion::FinishReason.from_wire(stop_reason)
+                finish_reason = Anthropic.finish_reason_from_stop_reason(stop_reason)
               end
             end
 

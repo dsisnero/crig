@@ -1064,6 +1064,23 @@ module Crig
         calculate_max_tokens(model) || 2_048_i64
       end
 
+      def self.finish_reason_from_stop_reason(reason : String?) : Crig::Completion::FinishReason?
+        reason.try do |value|
+          case value
+          when "end_turn", "stop_sequence"
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
+          when "max_tokens"
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+          when "tool_use"
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls)
+          when "refusal"
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ContentFilter)
+          else
+            Crig::Completion::FinishReason.from_wire(value)
+          end
+        end
+      end
+
       def self.sanitize_schema(schema : JSON::Any) : JSON::Any
         sanitize_schema_value(schema)
       end
@@ -1449,23 +1466,6 @@ module Crig
 
         private EMPTY_RESPONSE_ERROR = "Response contained no message or tool call (empty)"
 
-        private def normalized_finish_reason : Crig::Completion::FinishReason?
-          @stop_reason.try do |reason|
-            case reason
-            when "end_turn", "stop_sequence"
-              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
-            when "max_tokens"
-              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
-            when "tool_use"
-              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls)
-            when "refusal"
-              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ContentFilter)
-            else
-              Crig::Completion::FinishReason.from_wire(reason)
-            end
-          end
-        end
-
         def to_crig_response : Crig::Completion::CompletionResponse(self)
           converted = @content.map(&.to_core_assistant_content)
           choice = if converted.empty?
@@ -1484,7 +1484,7 @@ module Crig
             self,
             message_id: @id,
             model: @model,
-            finish_reason: normalized_finish_reason,
+            finish_reason: Anthropic.finish_reason_from_stop_reason(@stop_reason),
             provider: "anthropic",
           )
         end
