@@ -1,6 +1,8 @@
 module Crig
   module Providers
     module OpenAI
+      OPENAI_RESPONSES_EXTRAS_KEY = "openai_responses"
+
       def self.require_call_id(call_id : String?, context : String) : String
         call_id || raise Crig::Completion::CompletionError.new("#{context} `call_id` is required for OpenAI Responses API")
       end
@@ -9,6 +11,24 @@ module Crig
         JSON.parse(JSON.build do |json|
           yield json
         end)
+      end
+
+      def self.output_text_extras(additional_params : JSON::Any?) : JSON::Any?
+        return unless additional_params
+
+        additional_fields = additional_params.as_h?
+        return unless additional_fields
+
+        extras = additional_fields[OPENAI_RESPONSES_EXTRAS_KEY]?
+        return unless extras
+
+        fields = extras.as_h?
+        return unless fields
+
+        retained = fields.reject { |key, _| key == "type" || key == "text" }
+        return if retained.empty?
+
+        JSON.parse(retained.to_json)
       end
 
       enum Include
@@ -1359,40 +1379,37 @@ module Crig
 
         getter kind : Kind
         getter text : String
+        getter extras : JSON::Any?
 
-        def initialize(@kind : Kind, @text : String)
+        def initialize(@kind : Kind, @text : String, @extras : JSON::Any? = nil)
         end
 
         def initialize(pull : JSON::PullParser)
-          kind = nil.as(Kind?)
-          text = nil.as(String?)
-
-          pull.read_object do |key|
-            case key
-            when "type"
-              kind = case pull.read_string
-                     when "output_text"
-                       Kind::OutputText
-                     when "refusal"
-                       Kind::Refusal
-                     else
-                       raise Crig::Completion::CompletionError.new("Unsupported OpenAI assistant content type")
-                     end
-            when "text"
-              text = pull.read_string
-            when "refusal"
-              text = pull.read_string
-            else
-              pull.skip
-            end
-          end
-
-          @kind = kind || raise Crig::Completion::CompletionError.new("Missing OpenAI assistant content type")
-          @text = text || ""
+          fields = JSON::Any.new(pull).as_h
+          @kind = case fields["type"]?.try(&.as_s?)
+                  when "output_text"
+                    Kind::OutputText
+                  when "refusal"
+                    Kind::Refusal
+                  when nil
+                    raise Crig::Completion::CompletionError.new("Missing OpenAI assistant content type")
+                  else
+                    raise Crig::Completion::CompletionError.new("Unsupported OpenAI assistant content type")
+                  end
+          @text = case @kind
+                  in .output_text?
+                    fields["text"]?.try(&.as_s?) || ""
+                  in .refusal?
+                    fields["refusal"]?.try(&.as_s?) || ""
+                  end
+          @extras = if @kind.output_text?
+                      retained = fields.reject { |key, _| key == "type" || key == "text" }
+                      retained.empty? ? nil : JSON.parse(retained.to_json)
+                    end
         end
 
-        def self.output_text(text : String) : self
-          new(Kind::OutputText, text)
+        def self.output_text(text : String, extras : JSON::Any? = nil) : self
+          new(Kind::OutputText, text, extras)
         end
 
         def self.refusal(text : String) : self
@@ -1406,7 +1423,10 @@ module Crig
         def to_completion_content : Crig::Completion::AssistantContent
           case @kind
           in .output_text?
-            Crig::Completion::AssistantContent.text(@text)
+            additional_params = @extras.try do |extras|
+              JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => extras}.to_json)
+            end
+            Crig::Completion::AssistantContent.text(@text, additional_params)
           in .refusal?
             Crig::Completion::AssistantContent.text(@text)
           end
@@ -1415,12 +1435,17 @@ module Crig
         def to_json_value : JSON::Any
           case @kind
           in .output_text?
-            OpenAI.build_json_any do |json|
-              json.object do
-                json.field "type", "output_text"
-                json.field "text", @text
+            output = {
+              "type" => JSON::Any.new("output_text"),
+              "text" => JSON::Any.new(@text),
+            }
+            additional_params = @extras.try { |extras| JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => extras}.to_json) }
+            if output_text_extras = OpenAI.output_text_extras(additional_params)
+              if fields = output_text_extras.as_h?
+                fields.each { |key, value| output[key] = value }
               end
             end
+            JSON.parse(output.to_json)
           in .refusal?
             OpenAI.build_json_any do |json|
               json.object do
@@ -1497,6 +1522,7 @@ module Crig
           System
           User
           Assistant
+          AssistantInput
           ToolResult
         end
 
@@ -1504,6 +1530,7 @@ module Crig
         getter system_content : Array(SystemContent)?
         getter user_content : Array(UserContent)?
         getter assistant_content : Array(AssistantContentType)?
+        getter assistant_input : String?
         getter tool_call_id : String?
         getter output : String?
         getter id : String?
@@ -1515,6 +1542,7 @@ module Crig
           @system_content : Array(SystemContent)? = nil,
           @user_content : Array(UserContent)? = nil,
           @assistant_content : Array(AssistantContentType)? = nil,
+          @assistant_input : String? = nil,
           @tool_call_id : String? = nil,
           @output : String? = nil,
           @id : String? = nil,
@@ -1533,6 +1561,10 @@ module Crig
 
         def self.assistant(content : Array(AssistantContentType), id : String, status : ToolStatus = ToolStatus::Completed) : self
           new(Kind::Assistant, assistant_content: content, id: id, status: status)
+        end
+
+        def self.assistant_input(content : String) : self
+          new(Kind::AssistantInput, assistant_input: content)
         end
 
         def self.tool_result(tool_call_id : String, output : String) : self
@@ -1572,6 +1604,8 @@ module Crig
             Role::User
           in .assistant?
             Role::Assistant
+          in .assistant_input?
+            Role::Assistant
           in .tool_result?
             Role::User
           end
@@ -1596,6 +1630,8 @@ module Crig
             build_message_json(Role::User, (@user_content || [] of UserContent).map(&.to_json_value))
           in .assistant?
             build_message_json(Role::Assistant, (@assistant_content || [] of AssistantContentType).map(&.to_json_value))
+          in .assistant_input?
+            JSON.parse((@assistant_input || "").to_json)
           in .tool_result?
             JSON.parse({
               "type"         => "tool",
@@ -1811,6 +1847,8 @@ module Crig
             assistant_content = message.assistant_content || [] of AssistantContentType
             role = assistant_content.any?(&.kind.reasoning?) ? nil : Role::Assistant
             new(InputContent.message(message), role)
+          in .assistant_input?
+            new(InputContent.message(message), Role::Assistant)
           in .tool_result?
             new(
               InputContent.function_call_output(
@@ -1882,7 +1920,7 @@ module Crig
         end
 
         private def self.from_assistant_message(message : Crig::Completion::Message) : Array(self)
-          assistant_id = message.id || ""
+          assistant_id = message.id
           items = [] of self
           message.content.to_a.each do |content|
             assistant_content = content.as?(Crig::Completion::AssistantContent)
@@ -1892,11 +1930,18 @@ module Crig
             in .text?
               text = assistant_content.text
               next unless text
-              next if text.text.empty?
+              extras = OpenAI.output_text_extras(text.additional_params)
+              next if text.text.empty? && (extras.nil? || assistant_id.nil?)
+              wire_message = if assistant_id
+                               Message.assistant(
+                                 [AssistantContentType.text(AssistantContent.output_text(text.text, extras))],
+                                 assistant_id
+                               )
+                             else
+                               Message.assistant_input(text.text)
+                             end
               items << new(
-                InputContent.message(
-                  Message.assistant([AssistantContentType.text(AssistantContent.output_text(text.text))], assistant_id)
-                ),
+                InputContent.message(wire_message),
                 Role::Assistant
               )
             in .tool_call?

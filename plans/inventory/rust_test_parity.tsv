@@ -809,7 +809,7 @@ src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_omi
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_preserves_non_empty_encrypted_content	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_none_optionals_serialize_as_explicit_null	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_round_trips_value_equal	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::output_text_extras_survive_generic_conversion_and_replay	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::output_text_extras_survive_generic_conversion_and_replay	ported	spec/crig/providers/openai/responses_text_extras_spec.cr	OpenAI Responses output_text sibling extras round-trip through generic text content and replay safely.
 src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_unknown_round_trips_value_equal	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_without_usable_type_tag_decodes_to_unknown	missing	-	baseline
