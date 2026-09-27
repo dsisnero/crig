@@ -541,7 +541,7 @@ describe Crig::Providers::Anthropic do
     Crig::Providers::Anthropic.calculate_max_tokens("claude-unknown").should be_nil
     Crig::Providers::Anthropic.calculate_max_tokens_custom("claude-unknown").should eq(2_048_i64)
   end
-  it "normalizes empty end_turn response to empty text choice" do
+  it "normalizes empty end_turn response to an empty choice" do
     response = Crig::Providers::Anthropic::CompletionResponse.new(
       id: "msg_123",
       model: Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
@@ -551,9 +551,7 @@ describe Crig::Providers::Anthropic do
       usage: Crig::Providers::Anthropic::Usage.new(input_tokens: 7, output_tokens: 2),
     )
     parsed = response.to_crig_response
-    parsed.choice.size.should eq(1)
-    first = parsed.choice.first
-    first.kind.text?.should be_true
+    parsed.choice.should be_empty
   end
 
   it "errors on empty non-end_turn response" do

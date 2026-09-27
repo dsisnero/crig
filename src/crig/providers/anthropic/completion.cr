@@ -1449,19 +1449,33 @@ module Crig
 
         private EMPTY_RESPONSE_ERROR = "Response contained no message or tool call (empty)"
 
+        private def normalized_finish_reason : Crig::Completion::FinishReason?
+          @stop_reason.try do |reason|
+            case reason
+            when "end_turn", "stop_sequence"
+              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
+            when "max_tokens"
+              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+            when "tool_use"
+              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls)
+            when "refusal"
+              Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ContentFilter)
+            else
+              Crig::Completion::FinishReason.from_wire(reason)
+            end
+          end
+        end
+
         def to_crig_response : Crig::Completion::CompletionResponse(self)
           converted = @content.map(&.to_core_assistant_content)
           choice = if converted.empty?
-                     if @stop_reason == "end_turn"
-                       Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                         Crig::Completion::AssistantContent.text("")
-                       )
+                     if @stop_reason == "end_turn" || (@stop_reason == "stop_sequence" && !@stop_sequence.nil?)
+                       [] of Crig::Completion::AssistantContent
                      else
                        raise Crig::Completion::CompletionError.new(EMPTY_RESPONSE_ERROR)
                      end
                    else
-                     Crig::OneOrMany(Crig::Completion::AssistantContent).many(converted) ||
-                       raise Crig::Completion::CompletionError.new(EMPTY_RESPONSE_ERROR)
+                     converted
                    end
           usage = token_usage || Crig::Completion::Usage.new
           Crig::Completion::CompletionResponse(self).new(
@@ -1470,7 +1484,7 @@ module Crig
             self,
             message_id: @id,
             model: @model,
-            finish_reason: @stop_reason.try { |reason| Crig::Completion::FinishReason.from_wire(reason) },
+            finish_reason: normalized_finish_reason,
             provider: "anthropic",
           )
         end
