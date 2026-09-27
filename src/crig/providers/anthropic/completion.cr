@@ -949,8 +949,9 @@ module Crig
         getter description : String?
         getter input_schema : JSON::Any
         getter cache_control : CacheControl?
+        getter? strict : Bool
 
-        def initialize(@name : String, @input_schema : JSON::Any, @description : String? = nil, @cache_control : CacheControl? = nil)
+        def initialize(@name : String, @input_schema : JSON::Any, @description : String? = nil, @cache_control : CacheControl? = nil, @strict : Bool = false)
         end
 
         def to_json(json : JSON::Builder) : Nil
@@ -958,6 +959,7 @@ module Crig
             json.field "name", @name
             json.field "description", @description unless @description.nil?
             json.field "input_schema" { @input_schema.to_json(json) }
+            json.field "strict", true if @strict
             json.field "cache_control" { @cache_control.not_nil!.to_json(json) } if @cache_control # ameba:disable Lint/NotNil
           end
         end
@@ -1065,6 +1067,90 @@ module Crig
       def self.sanitize_schema(schema : JSON::Any) : JSON::Any
         sanitize_schema_value(schema)
       end
+
+      # Anthropic strict tool inputs retain declared optional properties, unlike
+      # structured output schemas where every property becomes required. The
+      # constrained decoder accepts a smaller JSON Schema subset, so unsupported
+      # validation keywords are retained as description guidance.
+      def self.sanitize_strict_tool_schema(schema : JSON::Any) : JSON::Any
+        transform_strict_tool_schema(schema)
+      end
+
+      # ameba:disable Metrics/CyclomaticComplexity
+      private def self.transform_strict_tool_schema(schema : JSON::Any) : JSON::Any
+        source = schema.as_h?
+        return schema unless source
+
+        source = source.dup
+        strict = {} of String => JSON::Any
+
+        {"$defs", "definitions"}.each do |key|
+          definitions = source.delete(key)
+          next unless definitions
+          if entries = definitions.as_h?
+            strict[key] = JSON::Any.new(entries.transform_values { |value| transform_strict_tool_schema(value) })
+          else
+            strict[key] = definitions
+          end
+        end
+
+        if reference = source.delete("$ref")
+          strict["$ref"] = reference
+          return JSON.parse(strict.to_json)
+        end
+
+        schema_type = source.delete("type")
+        has_properties = source.has_key?("properties")
+        is_object = schema_type.try(&.as_s?) == "object" || has_properties
+        is_string = schema_type.try(&.as_s?) == "string"
+        is_array = schema_type.try(&.as_s?) == "array"
+        strict["type"] = schema_type if schema_type
+        strict["type"] = JSON::Any.new("object") if has_properties && schema_type.nil?
+
+        {"enum", "const", "title"}.each do |key|
+          value = source.delete(key)
+          strict[key] = value if value
+        end
+        description = source.delete("description").try(&.as_s?)
+
+        if is_object
+          properties = source.delete("properties")
+          strict["properties"] = if entries = properties.try(&.as_h?)
+                                   JSON::Any.new(entries.transform_values { |value| transform_strict_tool_schema(value) })
+                                 else
+                                   JSON::Any.new({} of String => JSON::Any)
+                                 end
+          source.delete("additionalProperties")
+          strict["additionalProperties"] = JSON::Any.new(false)
+          required = source.delete("required")
+          strict["required"] = required if required && required.as_a?
+        end
+
+        if is_string
+          format = source.delete("format")
+          if format.try(&.as_s?).try { |value| {"date-time", "time", "date", "duration", "email", "hostname", "uri", "ipv4", "ipv6", "uuid"}.includes?(value) }
+            strict["format"] = format if format
+          end
+        end
+
+        if is_array
+          items = source.delete("items")
+          strict["items"] = transform_strict_tool_schema(items) if items
+        end
+
+        source.delete("additionalProperties") if !is_object
+        if source.empty?
+          strict["description"] = JSON::Any.new(description) if description
+        else
+          hints = source.map { |key, value| "#{key}: #{value.as_s? || value.to_json}" }.join(", ")
+          suffix = "{#{hints}}"
+          strict["description"] = JSON::Any.new(description ? "#{description}\n\n#{suffix}" : suffix)
+        end
+
+        JSON.parse(strict.to_json)
+      end
+
+      # ameba:enable Metrics/CyclomaticComplexity
 
       private def self.sanitize_schema_value(schema : JSON::Any) : JSON::Any
         object = schema.as_h?
@@ -1233,7 +1319,10 @@ module Crig
           history_system_messages, chat_messages = Anthropic.split_system_messages_from_history(full_history, preserve_mid_conversation)
 
           messages = chat_messages.map { |entry| Message.from_core_message(entry) }
-          tools = req.tools.map { |tool| ToolDefinition.new(tool.name, tool.parameters, tool.description) }
+          tools = req.tools.map do |tool|
+            schema = params.strict_tools? ? Anthropic.sanitize_strict_tool_schema(tool.parameters) : tool.parameters
+            ToolDefinition.new(tool.name, schema, tool.description, strict: params.strict_tools?)
+          end
 
           system = if preamble = req.preamble
                      contents = preamble.empty? ? [] of SystemContent : [SystemContent.text(preamble)]
@@ -1296,7 +1385,11 @@ module Crig
           end
 
           if additional_params = @additional_params
-            JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
+            merged = Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h)
+            if provider_tools = additional_params["tools"]?.try(&.as_a?)
+              merged["tools"] = JSON::Any.new((payload["tools"]?.try(&.as_a?) || [] of JSON::Any) + provider_tools)
+            end
+            JSON.parse(merged.to_json)
           else
             payload
           end
@@ -1450,8 +1543,9 @@ module Crig
         getter default_max_tokens : Int64?
         getter? prompt_caching : Bool
         getter automatic_caching_ttl : CacheTtl?
+        getter? strict_tools : Bool
 
-        def initialize(@client : Client, @model : String, @default_max_tokens : Int64? = nil, @prompt_caching : Bool = false, @automatic_caching_ttl : CacheTtl? = nil)
+        def initialize(@client : Client, @model : String, @default_max_tokens : Int64? = nil, @prompt_caching : Bool = false, @automatic_caching_ttl : CacheTtl? = nil, @strict_tools : Bool = false)
           @default_max_tokens ||= Anthropic.calculate_max_tokens(@model)
         end
 
@@ -1464,15 +1558,19 @@ module Crig
         end
 
         def with_prompt_caching : self
-          self.class.new(@client, @model, @default_max_tokens, true, @automatic_caching_ttl)
+          self.class.new(@client, @model, @default_max_tokens, true, @automatic_caching_ttl, @strict_tools)
         end
 
         def with_automatic_caching : self
-          self.class.new(@client, @model, @default_max_tokens, true, nil)
+          self.class.new(@client, @model, @default_max_tokens, true, nil, @strict_tools)
         end
 
         def with_automatic_caching_1h : self
-          self.class.new(@client, @model, @default_max_tokens, true, CacheTtl::OneHour)
+          self.class.new(@client, @model, @default_max_tokens, true, CacheTtl::OneHour, @strict_tools)
+        end
+
+        def with_strict_tools : self
+          self.class.new(@client, @model, @default_max_tokens, @prompt_caching, @automatic_caching_ttl, true)
         end
 
         def composes_native_output_with_tools? : Bool
@@ -1513,7 +1611,7 @@ module Crig
                     end
 
           payload = AnthropicCompletionRequest.from_params(
-            AnthropicRequestParams.new(@model, request, @prompt_caching)
+            AnthropicRequestParams.new(@model, request, @prompt_caching, @strict_tools)
           )
           response = @client.post_json("/v1/messages", payload.to_json_value.to_json)
           body = response.body
@@ -1548,7 +1646,9 @@ module Crig
         getter request : Crig::Completion::Request::CompletionRequest
         getter? prompt_caching : Bool
 
-        def initialize(@model : String, @request : Crig::Completion::Request::CompletionRequest, @prompt_caching : Bool = false)
+        getter? strict_tools : Bool
+
+        def initialize(@model : String, @request : Crig::Completion::Request::CompletionRequest, @prompt_caching : Bool = false, @strict_tools : Bool = false)
         end
       end
 

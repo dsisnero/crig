@@ -178,7 +178,7 @@ src/providers/anthropic/completion.rs::test::provider_text_response_concatenates
 src/providers/anthropic/completion.rs::test::rig_tools_are_non_strict_by_default	missing	-	baseline
 src/providers/anthropic/completion.rs::test::stop_reason_maps_onto_the_normalized_vocabulary	missing	-	baseline
 src/providers/anthropic/completion.rs::test::strict_tool_hook_is_a_noop_for_anthropic_compatible_gateways	missing	-	baseline
-src/providers/anthropic/completion.rs::test::strict_tools_opt_in_marks_and_sanitizes_rig_tools_only	missing	-	baseline
+src/providers/anthropic/completion.rs::test::strict_tools_opt_in_marks_and_sanitizes_rig_tools_only	ported	spec/crig/providers/anthropic/strict_tools_spec.cr	Anthropic strict-tools opt-in sanitizes generated tool schemas and leaves provider-supplied tools unchanged.
 src/providers/anthropic/completion.rs::test::system_role_message_deserializes_and_round_trips	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_apply_tool_cache_control_marks_only_final_tool	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_assistant_encrypted_reasoning_maps_to_redacted_thinking	missing	-	baseline
