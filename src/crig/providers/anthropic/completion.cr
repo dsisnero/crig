@@ -425,7 +425,32 @@ module Crig
                  else
                    Kind::Unknown
                  end
+          validate_known_payload!(kind, raw)
           new(kind, raw)
+        end
+
+        private def self.validate_known_payload!(kind : Kind, raw : JSON::Any) : Nil
+          return if kind.unknown?
+
+          fields = raw.as_h? || raise Crig::Completion::MessageError.new("Citation payload must be an object")
+          required = case kind
+                     in .char_location?
+                       {"cited_text", "document_index", "start_char_index", "end_char_index"}
+                     in .page_location?
+                       {"cited_text", "document_index", "start_page_number", "end_page_number"}
+                     in .content_block_location?
+                       {"cited_text", "document_index", "start_block_index", "end_block_index"}
+                     in .search_result_location?
+                       {"cited_text", "source", "search_result_index", "start_block_index", "end_block_index"}
+                     in .web_search_result_location?
+                       {"cited_text", "url", "encrypted_index"}
+                     in .unknown?
+                       return
+                     end
+          missing = required.reject { |field| fields.has_key?(field) }
+          return if missing.empty?
+
+          raise Crig::Completion::MessageError.new("Citation payload is missing required fields: #{missing.join(", ")}")
         end
       end
 
@@ -482,8 +507,8 @@ module Crig
         )
         end
 
-        def self.text(text : String, cache_control : CacheControl? = nil) : self
-          new(Kind::Text, text: text, cache_control: cache_control)
+        def self.text(text : String, cache_control : CacheControl? = nil, citations : Array(Citation)? = nil) : self
+          new(Kind::Text, text: text, cache_control: cache_control, citations: citations)
         end
 
         def self.image(source : ImageSource, cache_control : CacheControl? = nil) : self
@@ -583,6 +608,13 @@ module Crig
             in .text?
               json.field "type", "text"
               json.field "text", @text
+              if citations = @citations
+                unless citations.empty?
+                  json.field "citations" do
+                    json.array { citations.each(&.raw.to_json(json)) }
+                  end
+                end
+              end
               emit_cache_control(json)
             in .image?
               json.field "type", "image"
@@ -639,7 +671,10 @@ module Crig
         # ameba:disable Metrics/CyclomaticComplexity
         def to_core_assistant_content : Crig::Completion::AssistantContent
           if @kind.text?
-            Crig::Completion::AssistantContent.text(@text || "")
+            additional_params = @citations.try do |citations|
+              citations.empty? ? nil : JSON.parse({"citations" => citations.map(&.raw)}.to_json)
+            end
+            Crig::Completion::AssistantContent.text(@text || "", additional_params)
           elsif @kind.tool_use?
             Crig::Completion::AssistantContent.tool_call(@id || "", @name || "", @input || JSON::Any.new(nil))
           elsif @kind.thinking?
@@ -737,7 +772,7 @@ module Crig
           json.object do
             json.field "role", @role.to_wire
             json.field "content" do
-              if @content.size == 1 && @content.first.kind.text? && @content.first.cache_control.nil?
+              if @content.size == 1 && @content.first.kind.text? && @content.first.cache_control.nil? && @content.first.citations.try(&.empty?) != false
                 json.string(@content.first.text || "")
               else
                 json.array { @content.each(&.to_json(json)) }
@@ -865,7 +900,8 @@ module Crig
         def self.anthropic_content_from_assistant_content(content : Crig::Completion::AssistantContent) : Array(Content)
           case content.kind
           in .text?
-            [Content.text(content.text.try(&.text) || "")]
+            text = content.text || raise Crig::Completion::MessageError.new("Missing assistant text")
+            [Content.text(text.text, citations: citations_from_text(text))]
           in .image?
             raise Crig::Completion::MessageError.new("Anthropic currently doesn't support images.")
           in .tool_call?
@@ -886,6 +922,24 @@ module Crig
             end
             raise Crig::Completion::MessageError.new("Cannot convert empty reasoning content to Anthropic format") if converted.empty?
             converted
+          end
+        end
+
+        private def self.citations_from_text(text : Crig::Completion::Text) : Array(Citation)?
+          params = text.additional_params
+          return unless params
+
+          fields = params.as_h?
+          return unless fields
+
+          citations = fields["citations"]?
+          return unless citations
+
+          values = citations.as_a? || raise Crig::Completion::MessageError.new("Text `additional_params.citations` is not valid Anthropic citations")
+          values.map do |citation|
+            Citation.from_json(citation.to_json)
+          rescue JSON::ParseException | Crig::Completion::MessageError
+            raise Crig::Completion::MessageError.new("Text `additional_params.citations` is not valid Anthropic citations")
           end
         end
       end

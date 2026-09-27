@@ -580,18 +580,18 @@ src/providers/anthropic/completion.rs::struct::SearchResultLocationCitation	stru
 src/providers/anthropic/completion.rs::struct::ToolDefinition	struct	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
 src/providers/anthropic/completion.rs::struct::Usage	struct	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
 src/providers/anthropic/completion.rs::struct::WebSearchResultLocationCitation	struct	missing	-	auto-generated
-src/providers/anthropic/completion.rs::test::anthropic_citations_extracts_from_additional_params	test	missing	-	auto-generated
-src/providers/anthropic/completion.rs::test::anthropic_citations_returns_empty_when_absent	test	missing	-	auto-generated
+src/providers/anthropic/completion.rs::test::anthropic_citations_extracts_from_additional_params	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/citations_spec.cr	Anthropic text citations survive generic additional_params conversion.
+src/providers/anthropic/completion.rs::test::anthropic_citations_returns_empty_when_absent	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/citations_spec.cr	Plain Anthropic text omits citation metadata.
 src/providers/anthropic/completion.rs::test::anthropic_document_empty_metadata_stays_none_on_reverse_conversion	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::anthropic_document_metadata_survives_reverse_conversion_for_all_sources	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::anthropic_document_metadata_survives_reverse_round_trip	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::assistant_text_citations_survive_anthropic_request_conversion	test	missing	-	auto-generated
-src/providers/anthropic/completion.rs::test::assistant_text_invalid_known_citations_are_rejected_for_anthropic_request_conversion	test	missing	-	auto-generated
+src/providers/anthropic/completion.rs::test::assistant_text_invalid_known_citations_are_rejected_for_anthropic_request_conversion	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/citations_spec.cr	Malformed known citation payloads fail Anthropic request conversion.
 src/providers/anthropic/completion.rs::test::code_execution_tool_result_is_preserved_and_round_trips	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::code_execution_tool_result_variants_deserialize	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::coerce_tool_input_normalizes_non_object_arguments	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::content_block_location_citation_roundtrips	test	missing	-	auto-generated
-src/providers/anthropic/completion.rs::test::content_text_with_citations_survives_assistant_conversion	test	missing	-	auto-generated
+src/providers/anthropic/completion.rs::test::content_text_with_citations_survives_assistant_conversion	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/citations_spec.cr	Anthropic text citations round-trip through generic assistant content.
 src/providers/anthropic/completion.rs::test::current_model_default_max_tokens_match_anthropic_limits	test	ported	spec/crig_spec.cr:12719-12725	-
 src/providers/anthropic/completion.rs::test::document_additional_params_forward_to_anthropic_document	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::document_serializes_citations_and_metadata	test	missing	-	auto-generated

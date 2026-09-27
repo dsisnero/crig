@@ -86,6 +86,7 @@
   - [x] OpenAI Responses replay and rich tool output: preserve assistant reasoning/text/function-call ordering plus text, image, and JSON result boundaries.
   - [x] OpenAI Responses output-text extras: retain annotations and future sibling fields across generic replay while rejecting stored type/text overrides and id-less empty output.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
+  - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.

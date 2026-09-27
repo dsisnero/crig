@@ -146,18 +146,18 @@ src/provider_response.rs::test::with_request_id_funnel_tolerates_absent_id	missi
 src/providers/anthropic/client.rs::test::from_env_uses_anthropic_base_url	missing	-	baseline
 src/providers/anthropic/client.rs::test::from_env_uses_default_base_url_when_anthropic_base_url_is_unset	missing	-	baseline
 src/providers/anthropic/client.rs::test::test_client_initialization	missing	-	baseline
-src/providers/anthropic/completion.rs::test::anthropic_citations_extracts_from_additional_params	missing	-	baseline
-src/providers/anthropic/completion.rs::test::anthropic_citations_returns_empty_when_absent	missing	-	baseline
+src/providers/anthropic/completion.rs::test::anthropic_citations_extracts_from_additional_params	ported	spec/crig/providers/anthropic/citations_spec.cr	Anthropic text citations survive generic additional_params conversion.
+src/providers/anthropic/completion.rs::test::anthropic_citations_returns_empty_when_absent	ported	spec/crig/providers/anthropic/citations_spec.cr	Plain Anthropic text omits citation metadata.
 src/providers/anthropic/completion.rs::test::anthropic_document_empty_metadata_stays_none_on_reverse_conversion	missing	-	baseline
 src/providers/anthropic/completion.rs::test::anthropic_document_metadata_survives_reverse_conversion_for_all_sources	missing	-	baseline
 src/providers/anthropic/completion.rs::test::anthropic_document_metadata_survives_reverse_round_trip	missing	-	baseline
 src/providers/anthropic/completion.rs::test::assistant_text_citations_survive_anthropic_request_conversion	missing	-	baseline
-src/providers/anthropic/completion.rs::test::assistant_text_invalid_known_citations_are_rejected_for_anthropic_request_conversion	missing	-	baseline
+src/providers/anthropic/completion.rs::test::assistant_text_invalid_known_citations_are_rejected_for_anthropic_request_conversion	ported	spec/crig/providers/anthropic/citations_spec.cr	Malformed known citation payloads fail Anthropic request conversion.
 src/providers/anthropic/completion.rs::test::code_execution_tool_result_is_preserved_and_round_trips	missing	-	baseline
 src/providers/anthropic/completion.rs::test::code_execution_tool_result_variants_deserialize	missing	-	baseline
 src/providers/anthropic/completion.rs::test::coerce_tool_input_normalizes_non_object_arguments	missing	-	baseline
 src/providers/anthropic/completion.rs::test::content_block_location_citation_roundtrips	missing	-	baseline
-src/providers/anthropic/completion.rs::test::content_text_with_citations_survives_assistant_conversion	missing	-	baseline
+src/providers/anthropic/completion.rs::test::content_text_with_citations_survives_assistant_conversion	ported	spec/crig/providers/anthropic/citations_spec.cr	Anthropic text citations round-trip through generic assistant content.
 src/providers/anthropic/completion.rs::test::current_model_default_max_tokens_match_anthropic_limits	missing	-	baseline
 src/providers/anthropic/completion.rs::test::document_additional_params_forward_to_anthropic_document	missing	-	baseline
 src/providers/anthropic/completion.rs::test::document_serializes_citations_and_metadata	missing	-	baseline
