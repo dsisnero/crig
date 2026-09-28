@@ -1327,7 +1327,7 @@ module Crig
       end
 
       def self.supports_mid_conversation_system_messages?(model : String) : Bool
-        model.starts_with?("claude-opus-4-")
+        model.starts_with?("claude-opus-4-8")
       end
 
       def self.split_system_messages_from_history(history : Array(Crig::Completion::Message), preserve_mid_conversation : Bool) : Tuple(Array(String), Array(Crig::Completion::Message))
@@ -1339,12 +1339,10 @@ module Crig
           if msg.role.system?
             text = msg.rag_text
             if text
-              if !found_non_system || (preserve_mid_conversation && found_non_system)
-                if preserve_mid_conversation
-                  chat << msg
-                else
-                  system_texts << text
-                end
+              if !found_non_system
+                system_texts << text
+              elsif preserve_mid_conversation
+                chat << msg
               else
                 system_texts << text
               end
@@ -1389,16 +1387,16 @@ module Crig
           req = params.request
           max_tokens = req.max_tokens || raise Crig::Completion::CompletionError.new("`max_tokens` must be set for Anthropic")
 
+          preserve_mid_conversation = Anthropic.supports_mid_conversation_system_messages?(params.model)
+          history_system_messages, chat_messages = Anthropic.split_system_messages_from_history(req.chat_history, preserve_mid_conversation)
+
           full_history = [] of Crig::Completion::Message
           if docs = req.normalized_documents
             full_history << docs
           end
-          req.chat_history.each { |entry| full_history << entry }
+          chat_messages.each { |entry| full_history << entry }
 
-          preserve_mid_conversation = Anthropic.supports_mid_conversation_system_messages?(params.model)
-          history_system_messages, chat_messages = Anthropic.split_system_messages_from_history(full_history, preserve_mid_conversation)
-
-          messages = chat_messages.map { |entry| Message.from_core_message(entry) }
+          messages = full_history.map { |entry| Message.from_core_message(entry) }
           tools = req.tools.map do |tool|
             schema = params.strict_tools? ? Anthropic.sanitize_strict_tool_schema(tool.parameters) : tool.parameters
             ToolDefinition.new(tool.name, schema, tool.description, strict: params.strict_tools?)

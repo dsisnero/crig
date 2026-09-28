@@ -707,7 +707,7 @@ src/providers/anthropic/streaming.rs::test::streaming_body_applies_strict_tool_o
 src/providers/anthropic/streaming.rs::test::streaming_body_drops_tool_choice_when_no_tools_are_advertised	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::streaming_body_is_blocking_body_plus_stream_flag_and_carries_output_schema	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::streaming_body_keeps_explicit_tool_choice_auto_when_tools_present_but_unset	test	missing	-	auto-generated
-src/providers/anthropic/streaming.rs::test::streaming_request_keeps_documents_after_leading_system_messages	test	missing	-	auto-generated
+src/providers/anthropic/streaming.rs::test::streaming_request_keeps_documents_after_leading_system_messages	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/streaming_request_spec.cr	Anthropic streaming request construction keeps documents after extracted leading system messages.
 src/providers/anthropic/streaming.rs::test::test_citations_delta_streaming_event_deserialization	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::test_code_execution_tool_result_block_is_preserved	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::test_handle_citations_delta_event_preserves_metadata	test	missing	-	auto-generated

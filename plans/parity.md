@@ -97,6 +97,7 @@
   - [x] Anthropic automatic caching: expose typed top-level controls and reject conflicting raw TTL configuration.
   - [x] Anthropic streaming compatibility: accept body-less `message_start` frames as no-ops.
   - [x] Anthropic streaming errors: surface top-level provider error envelopes instead of skipping them as unknown events.
+  - [x] Anthropic streaming request order: retain leading system messages ahead of documents and conversation turns.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.
