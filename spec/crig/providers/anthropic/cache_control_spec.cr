@@ -36,5 +36,23 @@ module Crig::Providers::Anthropic
       payload["tools"].as_a.last["name"].as_s.should eq("provider_tool")
       payload["tools"].as_a.last["cache_control"]["type"].as_s.should eq("ephemeral")
     end
+
+    it "rejects a raw TTL that conflicts with typed automatic caching" do
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+        .max_tokens(64_i64)
+        .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral"}})))
+        .build
+
+      expect_raises(Crig::Completion::CompletionError, "conflicts with the typed automatic caching TTL") do
+        AnthropicCompletionRequest.from_params(
+          AnthropicRequestParams.new(
+            CLAUDE_SONNET_4_6,
+            request,
+            automatic_caching: true,
+            automatic_caching_ttl: CacheTtl::OneHour,
+          ),
+        )
+      end
+    end
   end
 end

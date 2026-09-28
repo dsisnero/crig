@@ -13,11 +13,13 @@ describe Crig::Providers::Anthropic::CompletionModel do
     model = Crig::Providers::Anthropic::CompletionModel.new(client, Crig::Providers::Anthropic::CLAUDE_3_5_HAIKU)
 
     cached = model.with_automatic_caching
-    cached.prompt_caching?.should be_true
+    cached.prompt_caching?.should be_false
+    cached.automatic_caching?.should be_true
     cached.automatic_caching_ttl.should be_nil
 
     cached_1h = model.with_automatic_caching_1h
-    cached_1h.prompt_caching?.should be_true
+    cached_1h.prompt_caching?.should be_false
+    cached_1h.automatic_caching?.should be_true
     cached_1h.automatic_caching_ttl.should eq(Crig::Providers::Anthropic::CacheTtl::OneHour)
   end
 end

@@ -389,7 +389,14 @@ module Crig
                     end
 
           payload = AnthropicCompletionRequest.from_params(
-            AnthropicRequestParams.new(@model, request, @prompt_caching)
+            AnthropicRequestParams.new(
+              @model,
+              request,
+              @prompt_caching,
+              @strict_tools,
+              @automatic_caching,
+              @automatic_caching_ttl,
+            )
           ).to_json_value
 
           stream_payload = payload.as_h.dup

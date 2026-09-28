@@ -236,7 +236,7 @@ src/providers/anthropic/completion.rs::test::test_static_prefix_ttl_with_automat
 src/providers/anthropic/completion.rs::test::test_static_prefix_ttl_with_manual_caching_splits_prefix_and_tail	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_tool_definition_cache_control_serialization	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_tool_result_content_in_message_roundtrip	missing	-	baseline
-src/providers/anthropic/completion.rs::test::test_typed_automatic_caching_ttl_errors_on_conflicting_raw_top_level_ttl	missing	-	baseline
+src/providers/anthropic/completion.rs::test::test_typed_automatic_caching_ttl_errors_on_conflicting_raw_top_level_ttl	ported	spec/crig/providers/anthropic/cache_control_spec.cr	Anthropic typed automatic-cache TTL rejects conflicting raw top-level cache control.
 src/providers/anthropic/completion.rs::test::test_unsupported_document_type_returns_error	missing	-	baseline
 src/providers/anthropic/completion.rs::test::test_usage_parses_per_ttl_cache_creation_breakdown	ported	spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage preserves cache-creation per-TTL breakdown and normalized accounting.
 src/providers/anthropic/completion.rs::test::test_usage_without_cache_creation_breakdown_parses_as_none	ported	spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage keeps an absent cache-creation breakdown unset.
