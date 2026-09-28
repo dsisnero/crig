@@ -641,6 +641,13 @@ module Crig
             in .document?
               json.field "type", "document"
               json.field "source" { (@source.as?(DocumentSource) || raise "Missing document source").to_json(json) }
+              json.field "title", @document_title unless @document_title.nil?
+              json.field "context", @document_context unless @document_context.nil?
+              if enabled = @document_citations_enabled
+                json.field "citations" do
+                  json.object { json.field "enabled", enabled }
+                end
+              end
               emit_cache_control(json)
             in .thinking?
               json.field "type", "thinking"
@@ -694,6 +701,16 @@ module Crig
           else
             raise Crig::Completion::MessageError.new("Content did not contain a message, tool call, or reasoning")
           end
+        end
+
+        def document_additional_params : JSON::Any?
+          fields = {} of String => JSON::Any
+          fields["title"] = JSON::Any.new(@document_title) if @document_title
+          fields["context"] = JSON::Any.new(@document_context) if @document_context
+          if enabled = @document_citations_enabled
+            fields["citations"] = JSON.parse({"enabled" => enabled}.to_json)
+          end
+          fields.empty? ? nil : JSON.parse(fields.to_json)
         end
 
         private def emit_cache_control(json : JSON::Builder) : Nil
@@ -833,6 +850,9 @@ module Crig
             Content.image(source)
           in .document?
             document = content.document || raise Crig::Completion::MessageError.new("Missing document content")
+            title = document.additional_params.try(&.[]?("title")).try(&.as_s?)
+            context = document.additional_params.try(&.[]?("context")).try(&.as_s?)
+            citations_enabled = document.additional_params.try(&.[]?("citations")).try(&.as_h?).try(&.[]?("enabled")).try(&.as_bool?)
             source = if document.data.kind.file_id?
                        DocumentSource.file(document.data.string_value || "")
                      elsif document.data.kind.base64? || document.data.kind.string?
@@ -849,7 +869,13 @@ module Crig
                      else
                        raise Crig::Completion::MessageError.new("Only base64 encoded data is supported for PDF documents")
                      end
-            Content.document(source)
+            Content.new(
+              Content::Kind::Document,
+              source: source,
+              document_title: title,
+              document_context: context,
+              document_citations_enabled: citations_enabled,
+            )
           in .audio?
             raise Crig::Completion::MessageError.new("Audio is not supported in Anthropic")
           in .video?
@@ -880,15 +906,28 @@ module Crig
             end
           elsif content.kind.document?
             source = content.source.as(DocumentSource)
+            additional_params = content.document_additional_params
             case source.kind
             in .base64?
-              Crig::Completion::UserContent.document(source.data || "", Crig::Completion::DocumentMediaType::PDF)
+              Crig::Completion::UserContent.new(
+                Crig::Completion::UserContent::Kind::Document,
+                document: Crig::Completion::Document.new(Crig::Completion::DocumentSourceKind.base64(source.data || ""), Crig::Completion::DocumentMediaType::PDF, additional_params),
+              )
             in .text?
-              Crig::Completion::UserContent.document(source.data || "", Crig::Completion::DocumentMediaType::TXT)
+              Crig::Completion::UserContent.new(
+                Crig::Completion::UserContent::Kind::Document,
+                document: Crig::Completion::Document.new(Crig::Completion::DocumentSourceKind.string(source.data || ""), Crig::Completion::DocumentMediaType::TXT, additional_params),
+              )
             in .url?
-              Crig::Completion::UserContent.document_url(source.url || "", nil)
+              Crig::Completion::UserContent.new(
+                Crig::Completion::UserContent::Kind::Document,
+                document: Crig::Completion::Document.new(Crig::Completion::DocumentSourceKind.url(source.url || ""), nil, additional_params),
+              )
             in .file?
-              Crig::Completion::UserContent.document_file_id(source.file_id || "")
+              Crig::Completion::UserContent.new(
+                Crig::Completion::UserContent::Kind::Document,
+                document: Crig::Completion::Document.new(Crig::Completion::DocumentSourceKind.file_id(source.file_id || ""), nil, additional_params),
+              )
             end
           else
             raise Crig::Completion::MessageError.new("Unsupported content type for User role")
