@@ -166,7 +166,11 @@ module Crig
           hash = value.as_h
           case hash["type"].as_s
           when "message_start"
-            new(StreamingEventKind::MessageStart, message: MessageStart.from_json_value(hash["message"]))
+            message = hash["message"]?
+            new(
+              StreamingEventKind::MessageStart,
+              message: message.try { |entry| entry.as_h? ? MessageStart.from_json_value(entry) : nil },
+            )
           when "content_block_start"
             new(
               StreamingEventKind::ContentBlockStart,
@@ -429,7 +433,7 @@ module Crig
           Anthropic.parse_sse_events(body).each do |event|
             case event.kind
             when StreamingEventKind::MessageStart
-              message = event.message || raise Crig::Completion::CompletionError.new("Missing Anthropic message start")
+              next unless message = event.message
               input_tokens = message.usage.input_tokens
               cache_creation = message.usage.cache_creation
               message_id = message.id
