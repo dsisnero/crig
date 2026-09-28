@@ -64,6 +64,23 @@ module Crig
           new(Kind::Ephemeral, CacheTtl::OneHour)
         end
 
+        def self.from_json_value(value : JSON::Any) : self
+          fields = value.as_h? || raise Crig::Completion::CompletionError.new("Invalid Anthropic cache_control payload")
+          unless fields["type"]?.try(&.as_s?) == "ephemeral"
+            raise Crig::Completion::CompletionError.new("Invalid Anthropic cache_control payload")
+          end
+
+          ttl = case fields["ttl"]?.try(&.as_s?)
+                when nil
+                  nil
+                when "1h"
+                  CacheTtl::OneHour
+                else
+                  raise Crig::Completion::CompletionError.new("Invalid Anthropic cache_control payload")
+                end
+          new(Kind::Ephemeral, ttl)
+        end
+
         def to_json(json : JSON::Builder) : Nil
           json.object do
             json.field "type", "ephemeral"
@@ -1007,6 +1024,10 @@ module Crig
           JSON.parse(to_json_build)
         end
 
+        def with_cache_control(cache_control : CacheControl?) : self
+          self.class.new(@name, @input_schema, @description, cache_control, @strict)
+        end
+
         private def to_json_build : String
           JSON.build do |json|
             to_json(json)
@@ -1346,6 +1367,7 @@ module Crig
         getter tool_choice : ToolChoice?
         getter tools : Array(ToolDefinition)
         getter output_config : OutputConfig?
+        getter cache_control : CacheControl?
         getter additional_params : JSON::Any?
 
         def initialize(
@@ -1357,6 +1379,7 @@ module Crig
           @tool_choice : ToolChoice? = nil,
           @tools : Array(ToolDefinition) = [] of ToolDefinition,
           @output_config : OutputConfig? = nil,
+          @cache_control : CacheControl? = nil,
           @additional_params : JSON::Any? = nil,
         )
         end
@@ -1380,6 +1403,14 @@ module Crig
             ToolDefinition.new(tool.name, schema, tool.description, strict: params.strict_tools?)
           end
 
+          additional_params = req.additional_params
+          unless additional_params.nil? || additional_params.as_h?
+            raise Crig::Completion::CompletionError.new("Anthropic additional_params must be a JSON object")
+          end
+          additional_fields = additional_params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
+          cache_control = additional_fields.delete("cache_control").try { |value| CacheControl.from_json_value(value) }
+          additional_params = additional_fields.empty? ? nil : JSON.parse(additional_fields.to_json)
+
           system = if preamble = req.preamble
                      contents = preamble.empty? ? [] of SystemContent : [SystemContent.text(preamble)]
                      contents + history_system_messages.map { |text| SystemContent.text(text) }
@@ -1387,17 +1418,13 @@ module Crig
                      history_system_messages.map { |text| SystemContent.text(text) }
                    end
 
-          Anthropic.apply_cache_control(system, messages) if params.prompt_caching?
+          Anthropic.apply_cache_control(system, messages, tools, cache_control) if params.prompt_caching?
 
           output_config = req.output_schema.try do |schema|
             OutputConfig.new(OutputFormat.new(Anthropic.sanitize_schema(schema)))
           end
 
           tool_choice = req.tool_choice.try { |choice| ToolChoice.from_core(choice) }
-
-          unless (additional_params = req.additional_params).nil? || additional_params.as_h?
-            raise Crig::Completion::CompletionError.new("Anthropic additional_params must be a JSON object")
-          end
 
           new(
             params.model,
@@ -1408,6 +1435,7 @@ module Crig
             tool_choice,
             tools,
             output_config,
+            cache_control,
             additional_params,
           )
         end
@@ -1436,6 +1464,9 @@ module Crig
               end
               if output_config = @output_config
                 json.field "output_config" { output_config.to_json(json) }
+              end
+              if cache_control = @cache_control
+                json.field "cache_control" { cache_control.to_json(json) }
               end
             end
           end
@@ -1559,11 +1590,23 @@ module Crig
         delegate token_usage, to: @usage
       end
 
-      def self.apply_cache_control(system : Array(SystemContent), messages : Array(Message)) : Nil
+      def self.apply_cache_control(
+        system : Array(SystemContent),
+        messages : Array(Message),
+        tools : Array(ToolDefinition) = [] of ToolDefinition,
+        top_level_cache_control : CacheControl? = nil,
+      ) : Nil
+        cache_control = top_level_cache_control || CacheControl.ephemeral
+
+        unless tools.empty?
+          tool_index = tools.size - 1
+          tools[tool_index] = tools[tool_index].with_cache_control(cache_control)
+        end
+
         unless system.empty?
           system_index = system.size - 1
           last_system = system[system_index]
-          last_system.cache_control = CacheControl.ephemeral
+          last_system.cache_control = cache_control
           system[system_index] = last_system
         end
 
@@ -1577,12 +1620,12 @@ module Crig
           messages[index] = Message.new(message.role, Crig::OneOrMany(Content).many(cleared_content))
         end
 
-        unless messages.empty?
+        unless messages.empty? || top_level_cache_control
           message_index = messages.size - 1
           last_message = messages[message_index]
           content = last_message.content.to_a
           last_content = content.pop
-          last_content.cache_control = CacheControl.ephemeral
+          last_content.cache_control = cache_control
           content << last_content
           messages[message_index] = Message.new(last_message.role, Crig::OneOrMany(Content).many(content))
         end

@@ -720,7 +720,7 @@ src/providers/anthropic/streaming.rs::test::test_handle_thinking_delta_event	tes
 src/providers/anthropic/streaming.rs::test::test_search_result_citations_delta_streaming_event_deserialization	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::test_signature_delta_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/anthropic/streaming.rs::test::test_signature_delta_streaming_event_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
-src/providers/anthropic/streaming.rs::test::test_streaming_prompt_cache_control_uses_raw_top_level_ttl	test	missing	-	auto-generated
+src/providers/anthropic/streaming.rs::test::test_streaming_prompt_cache_control_uses_raw_top_level_ttl	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/cache_control_spec.cr	Anthropic stream requests parse raw top-level cache TTLs and apply them to static cache markers.
 src/providers/anthropic/streaming.rs::test::test_streaming_tool_build_marks_final_combined_tool	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::test_text_content_block_start_allows_null_citations	test	missing	-	auto-generated
 src/providers/anthropic/streaming.rs::test::test_thinking_delta_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
