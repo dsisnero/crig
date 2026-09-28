@@ -91,6 +91,7 @@
   - [x] Anthropic terminal response normalization: preserve legal empty end-turn/stop-sequence turns and share provider finish-reason mapping across unary and streaming paths.
   - [x] Anthropic unary usage accounting: retain cache-write totals/per-TTL details and reasoning-token breakdowns without double-counting output.
   - [x] Anthropic document metadata: preserve title, context, and citation configuration through generic conversion and wire replay.
+  - [x] Anthropic streaming usage: carry message-start per-TTL cache-creation details into terminal stream usage.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.

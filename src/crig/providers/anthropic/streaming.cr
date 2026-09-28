@@ -114,13 +114,31 @@ module Crig
 
         getter output_tokens : Int64
         getter input_tokens : Int64?
+        getter cache_creation_input_tokens : Int64?
+        getter cache_creation : Usage::CacheCreation?
+        getter cache_read_input_tokens : Int64?
+        getter output_tokens_details : Usage::OutputTokensDetails?
 
-        def initialize(@output_tokens : Int64 = 0_i64, @input_tokens : Int64? = nil)
+        def initialize(
+          @output_tokens : Int64 = 0_i64,
+          @input_tokens : Int64? = nil,
+          @cache_creation_input_tokens : Int64? = nil,
+          @cache_creation : Usage::CacheCreation? = nil,
+          @cache_read_input_tokens : Int64? = nil,
+          @output_tokens_details : Usage::OutputTokensDetails? = nil,
+        )
         end
 
         def token_usage : Crig::Completion::Usage?
           input = @input_tokens || 0_i64
-          Crig::Completion::Usage.new(input, @output_tokens, input + @output_tokens, 0_i64)
+          Usage.new(
+            input,
+            @output_tokens,
+            @cache_read_input_tokens,
+            @cache_creation_input_tokens,
+            @cache_creation,
+            @output_tokens_details,
+          ).token_usage
         end
       end
 
@@ -395,6 +413,7 @@ module Crig
           current_tool_call = nil.as(ToolCallState?)
           current_thinking = nil.as(ThinkingState?)
           input_tokens = 0_i64
+          cache_creation = nil.as(Usage::CacheCreation?)
           final_usage = PartialUsage.new
           message_id = nil.as(String?)
           response_model = nil.as(String?)
@@ -405,6 +424,7 @@ module Crig
             when StreamingEventKind::MessageStart
               message = event.message || raise Crig::Completion::CompletionError.new("Missing Anthropic message start")
               input_tokens = message.usage.input_tokens
+              cache_creation = message.usage.cache_creation
               message_id = message.id
               response_model = message.model
               raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message_id(message.id)
@@ -412,7 +432,14 @@ module Crig
               delta = event.message_delta || raise Crig::Completion::CompletionError.new("Missing Anthropic message delta")
               usage = event.usage || PartialUsage.new
               if stop_reason = delta.stop_reason
-                final_usage = PartialUsage.new(usage.output_tokens, input_tokens)
+                final_usage = PartialUsage.new(
+                  usage.output_tokens,
+                  usage.input_tokens.try { |tokens| tokens > 0_i64 ? tokens : input_tokens } || input_tokens,
+                  usage.cache_creation_input_tokens,
+                  usage.cache_creation || cache_creation,
+                  usage.cache_read_input_tokens,
+                  usage.output_tokens_details,
+                )
                 finish_reason = Anthropic.finish_reason_from_stop_reason(stop_reason)
               end
             end

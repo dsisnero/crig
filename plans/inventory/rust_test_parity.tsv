@@ -256,7 +256,7 @@ src/providers/anthropic/streaming.rs::test::delta_missing_its_type_is_corrupt_no
 src/providers/anthropic/streaming.rs::test::known_nested_delta_tag_with_defective_payload_is_corrupt	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::message_start_with_null_message_is_a_known_noop	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::novel_nested_delta_type_is_a_known_noop	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::per_ttl_cache_creation_split_carries_from_message_start_to_terminal	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::per_ttl_cache_creation_split_carries_from_message_start_to_terminal	ported	spec/crig/providers/anthropic/streaming_usage_spec.cr	Anthropic terminal stream usage carries the message-start per-TTL cache-creation split.
 src/providers/anthropic/streaming.rs::test::signature_delivered_only_on_content_block_start_is_kept	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::signature_deltas_supersede_the_opening_signature	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::signature_only_thinking_block_survives_content_block_stop	missing	-	baseline
