@@ -11,6 +11,7 @@ module Crig
         MessageDelta
         MessageStop
         Ping
+        Error
         Unknown
       end
 
@@ -150,6 +151,7 @@ module Crig
         getter delta : ContentDelta?
         getter message_delta : MessageDelta?
         getter usage : PartialUsage?
+        getter error : JSON::Any?
 
         def initialize(
           @kind : StreamingEventKind,
@@ -159,6 +161,7 @@ module Crig
           @delta : ContentDelta? = nil,
           @message_delta : MessageDelta? = nil,
           @usage : PartialUsage? = nil,
+          @error : JSON::Any? = nil,
         )
         end
 
@@ -195,6 +198,8 @@ module Crig
             new(StreamingEventKind::MessageStop)
           when "ping"
             new(StreamingEventKind::Ping)
+          when "error"
+            new(StreamingEventKind::Error, error: hash["error"])
           else
             new(StreamingEventKind::Unknown)
           end
@@ -453,6 +458,9 @@ module Crig
                 )
                 finish_reason = Anthropic.finish_reason_from_stop_reason(stop_reason)
               end
+            when StreamingEventKind::Error
+              error = event.error || raise Crig::Completion::CompletionError.new("Missing Anthropic streaming error body")
+              raise Crig::Completion::CompletionError.from_provider_body(error.to_json)
             end
 
             choice, current_tool_call, current_thinking = Anthropic.handle_event(event, current_tool_call, current_thinking)
