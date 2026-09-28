@@ -93,6 +93,7 @@
   - [x] Anthropic document metadata: preserve title, context, and citation configuration through generic conversion and wire replay.
   - [x] Anthropic streaming usage: carry message-start per-TTL cache-creation details into terminal stream usage.
   - [x] Anthropic raw cache TTL: parse top-level controls and apply their TTL to static prompt-cache breakpoints in shared request construction.
+  - [x] Anthropic combined tools: assign manual prompt-cache control to the final combined provider tool.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.

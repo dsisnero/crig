@@ -1409,7 +1409,6 @@ module Crig
           end
           additional_fields = additional_params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
           cache_control = additional_fields.delete("cache_control").try { |value| CacheControl.from_json_value(value) }
-          additional_params = additional_fields.empty? ? nil : JSON.parse(additional_fields.to_json)
 
           system = if preamble = req.preamble
                      contents = preamble.empty? ? [] of SystemContent : [SystemContent.text(preamble)]
@@ -1418,7 +1417,14 @@ module Crig
                      history_system_messages.map { |text| SystemContent.text(text) }
                    end
 
-          Anthropic.apply_cache_control(system, messages, tools, cache_control) if params.prompt_caching?
+          Anthropic.apply_cache_control(
+            system,
+            messages,
+            tools,
+            cache_control,
+            additional_fields["tools"]?.try(&.as_a?),
+          ) if params.prompt_caching?
+          additional_params = additional_fields.empty? ? nil : JSON.parse(additional_fields.to_json)
 
           output_config = req.output_schema.try do |schema|
             OutputConfig.new(OutputFormat.new(Anthropic.sanitize_schema(schema)))
@@ -1595,10 +1601,18 @@ module Crig
         messages : Array(Message),
         tools : Array(ToolDefinition) = [] of ToolDefinition,
         top_level_cache_control : CacheControl? = nil,
+        provider_tools : Array(JSON::Any)? = nil,
       ) : Nil
         cache_control = top_level_cache_control || CacheControl.ephemeral
 
-        unless tools.empty?
+        if provider_tools && !provider_tools.empty?
+          tool_index = provider_tools.size - 1
+          tool = provider_tools[tool_index].as_h?.try(&.dup)
+          if tool && !tool.has_key?("cache_control")
+            tool["cache_control"] = JSON.parse(cache_control.to_json)
+            provider_tools[tool_index] = JSON.parse(tool.to_json)
+          end
+        elsif !tools.empty?
           tool_index = tools.size - 1
           tools[tool_index] = tools[tool_index].with_cache_control(cache_control)
         end
