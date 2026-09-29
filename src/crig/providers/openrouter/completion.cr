@@ -1309,6 +1309,7 @@ module Crig
         getter model : String
         getter messages : Array(Message)
         getter temperature : Float64?
+        getter max_tokens : Int64?
         getter tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition)
         getter tool_choice : ToolChoice?
         getter additional_params : JSON::Any?
@@ -1317,6 +1318,7 @@ module Crig
           @model : String,
           @messages : Array(Message),
           @temperature : Float64? = nil,
+          @max_tokens : Int64? = nil,
           @tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition) = [] of Crig::Providers::OpenAI::Chat::ToolDefinition,
           @tool_choice : ToolChoice? = nil,
           @additional_params : JSON::Any? = nil,
@@ -1329,6 +1331,7 @@ module Crig
               json.field "model", @model
               json.field "messages" { json.array { @messages.each(&.to_json_value.to_json(json)) } }
               json.field "temperature", @temperature unless @temperature.nil?
+              json.field "max_tokens", @max_tokens unless @max_tokens.nil?
               unless @tools.empty?
                 json.field "tools" { json.array { @tools.each(&.to_json_value.to_json(json)) } }
               end
@@ -1408,7 +1411,7 @@ module Crig
                    else
                      JSON.parse(%({"stream":true}))
                    end
-          request_payload = OpenrouterCompletionRequest.new(payload.model, payload.messages, payload.temperature, payload.tools, payload.tool_choice, params)
+          request_payload = OpenrouterCompletionRequest.new(payload.model, payload.messages, payload.temperature, payload.max_tokens, payload.tools, payload.tool_choice, params)
 
           Crig::Providers::Internal::GenericCompletionModel.send_streaming_request(
             @client,
@@ -1452,6 +1455,7 @@ module Crig
             request_model,
             full_history,
             req.temperature,
+            req.max_tokens,
             tools,
             tool_choice,
             req.additional_params,

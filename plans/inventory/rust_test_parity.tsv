@@ -930,7 +930,7 @@ src/providers/openrouter/completion.rs::test::openrouter_length_preserves_an_emp
 src/providers/openrouter/completion.rs::test::openrouter_malformed_completed_tool_arguments_remain_loud	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_native_length_fallback_tolerates_truncated_tool_arguments	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_params_include_direct_request_documents	missing	-	baseline
-src/providers/openrouter/completion.rs::test::openrouter_request_carries_caller_max_tokens	missing	-	baseline
+src/providers/openrouter/completion.rs::test::openrouter_request_carries_caller_max_tokens	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter completion and streaming request payloads retain caller max_tokens.
 src/providers/openrouter/completion.rs::test::openrouter_stop_with_tool_call_reports_tool_calls	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_truncated_tool_arguments_do_not_destroy_the_response	missing	-	baseline
 src/providers/openrouter/completion.rs::test::raw_completion_choice_retains_logprobs	missing	-	baseline

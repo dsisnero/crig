@@ -88,6 +88,7 @@
   - [x] xAI strict tools: sanitize schemas and emit strict function definitions from request and additional parameters.
   - [x] OpenRouter app metadata: retain identity and zero-to-two marketplace categories through builder configuration.
   - [x] OpenRouter completion usage: retain reasoning-token detail, fallback output totals, and sparse-wire serialization.
+  - [x] OpenRouter request limits: retain caller max_tokens across unary and streaming payload construction.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.

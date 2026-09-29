@@ -744,6 +744,18 @@ describe Crig::Providers::OpenRouter::CompletionResponse do
 end
 
 describe Crig::Providers::OpenRouter::CompletionModel do
+  it "serializes caller max tokens in completion requests" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+      .max_tokens(512_i64)
+      .build
+
+    payload = Crig::Providers::OpenRouter::CompletionModel
+      .build_request("openai/gpt-4o-mini", request, false)
+      .to_json_value
+
+    payload["max_tokens"].as_i.should eq(512)
+  end
+
   it "uses the request model override when present and the default model when absent" do
     override_request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("Hello")),
