@@ -1082,7 +1082,7 @@ src/providers/xai/api.rs::test::serialized_message_type_tags_are_snake_case	miss
 src/providers/xai/api.rs::test::user_tool_result_without_call_id_replays_the_minted_handle	missing	-	baseline
 src/providers/xai/api.rs::test::xai_direct_request_keeps_documents_after_system_messages	missing	-	baseline
 src/providers/xai/api.rs::test::xai_request_includes_normalized_documents	missing	-	baseline
-src/providers/xai/api.rs::test::xai_request_uses_responses_tool_choice_for_specific_tool	missing	-	baseline
+src/providers/xai/api.rs::test::xai_request_uses_responses_tool_choice_for_specific_tool	ported	spec/crig/providers/xai/api_spec.cr	xAI serializes a specific tool choice as a Responses function selector.
 src/providers/xai/api.rs::test::xai_stream_request_sets_stream_without_additional_params	missing	-	baseline
 src/providers/xai/api.rs::test::xai_strict_mode_normalizes_function_tools_from_every_source	missing	-	baseline
 src/providers/xai/client.rs::test::test_client_initialization	missing	-	baseline

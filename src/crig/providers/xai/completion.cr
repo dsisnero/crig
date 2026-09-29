@@ -55,7 +55,7 @@ module Crig
         getter temperature : Float64?
         getter max_output_tokens : Int64?
         getter tools : Array(ToolDefinition)
-        getter tool_choice : Crig::Providers::OpenAI::Chat::ToolChoice?
+        getter tool_choice : JSON::Any?
         getter additional_params : JSON::Any?
 
         def initialize(
@@ -64,7 +64,7 @@ module Crig
           @temperature : Float64? = nil,
           @max_output_tokens : Int64? = nil,
           @tools : Array(ToolDefinition) = [] of ToolDefinition,
-          @tool_choice : Crig::Providers::OpenAI::Chat::ToolChoice? = nil,
+          @tool_choice : JSON::Any? = nil,
           @additional_params : JSON::Any? = nil,
         )
         end
@@ -81,11 +81,12 @@ module Crig
 
           tool_choice = request.tool_choice.try do |choice|
             case choice.kind
-            when .auto?     then Crig::Providers::OpenAI::Chat::ToolChoice::Auto
-            when .none?     then Crig::Providers::OpenAI::Chat::ToolChoice::None
-            when .required? then Crig::Providers::OpenAI::Chat::ToolChoice::Required
+            when .auto?     then JSON::Any.new("auto")
+            when .none?     then JSON::Any.new("none")
+            when .required? then JSON::Any.new("required")
             when .specific?
-              raise Crig::Completion::CompletionError.new("xAI does not support named tool-choice functions")
+              name = choice.function_names.first? || raise Crig::Completion::CompletionError.new("xAI requires a function name for a specific tool choice")
+              OpenAI.build_json_any { |json| json.object { json.field "type", "function"; json.field "name", name } }
             end
           end
 
@@ -123,7 +124,9 @@ module Crig
                 end
               end
               if tool_choice = @tool_choice
-                json.field "tool_choice", tool_choice.to_wire
+                json.field "tool_choice" do
+                  tool_choice.to_json(json)
+                end
               end
             end
           end

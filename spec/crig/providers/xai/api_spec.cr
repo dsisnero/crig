@@ -133,3 +133,15 @@ describe Crig::Providers::XAI::Content do
     array.as_a.map { |entry| entry["type"].as_s }.should eq(["input_text", "input_image"])
   end
 end
+
+describe Crig::Providers::XAI::XAICompletionRequest do
+  it "serializes a specific tool choice in Responses format" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Use a tool.")
+      .tool(Crig::Completion::ToolDefinition.new("alpha", "Alpha", JSON.parse(%({"type":"object"}))))
+      .tool_choice(Crig::Completion::ToolChoice.specific(["alpha"]))
+      .build
+
+    payload = Crig::Providers::XAI::XAICompletionRequest.from_request(Crig::Providers::XAI::GROK_4, request).to_json_value
+    payload["tool_choice"].should eq(JSON.parse(%({"type":"function","name":"alpha"})))
+  end
+end
