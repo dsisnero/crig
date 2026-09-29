@@ -852,7 +852,7 @@ src/providers/cohere/completion.rs::test::test_convert_completion_message_to_mes
 src/providers/cohere/completion.rs::test::test_convert_message_to_completion_message_and_back	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/completion.rs::test::test_deserialize_completion_response	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/completion.rs::test::tool_call_response_normalizes_to_tool_calls_finish_reason	test	missing	-	auto-generated
-src/providers/cohere/completion.rs::test::tool_choice_is_omitted_when_unset	test	missing	-	auto-generated
+src/providers/cohere/completion.rs::test::tool_choice_is_omitted_when_unset	test	ported	src/crig/providers/cohere/completion.cr,spec/crig/providers/cohere/main_spec.cr	Cohere request serialization omits tool_choice when callers leave it unset.
 src/providers/cohere/completion.rs::test::tool_choice_serializes_as_a_bare_cohere_string	test	missing	-	auto-generated
 src/providers/cohere/completion.rs::test::tool_result_content_is_type_tagged	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Text and document tool results emit Cohere's required type tag and nested object shape.
 src/providers/cohere/completion.rs::test::unknown_finish_reason_survives_verbatim	test	ported	spec/crig/providers/cohere/completion_response_spec.cr	Unknown Cohere finish reasons remain available through FinishReason#to_wire.

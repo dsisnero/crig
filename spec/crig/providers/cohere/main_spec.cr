@@ -269,6 +269,16 @@ describe Crig::Providers::Cohere::CompletionModel do
       .to_json_value["max_tokens"]?.should be_nil
   end
 
+  it "omits tool_choice when unset" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build
+
+    payload = Crig::Providers::Cohere::CohereCompletionRequest
+      .from_request(Crig::Providers::Cohere::COMMAND_R, request)
+      .to_json_value
+
+    payload["tool_choice"]?.should be_nil
+  end
+
   it "posts cohere chat requests and parses responses" do
     requests = [] of JSON::Any
     http_server = HTTP::Server.new do |context|

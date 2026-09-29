@@ -315,7 +315,7 @@ src/providers/cohere/completion.rs::test::test_convert_completion_message_to_mes
 src/providers/cohere/completion.rs::test::test_convert_message_to_completion_message_and_back	missing	-	baseline
 src/providers/cohere/completion.rs::test::test_deserialize_completion_response	missing	-	baseline
 src/providers/cohere/completion.rs::test::tool_call_response_normalizes_to_tool_calls_finish_reason	missing	-	baseline
-src/providers/cohere/completion.rs::test::tool_choice_is_omitted_when_unset	missing	-	baseline
+src/providers/cohere/completion.rs::test::tool_choice_is_omitted_when_unset	ported	spec/crig/providers/cohere/main_spec.cr	Cohere request serialization omits tool_choice when callers leave it unset.
 src/providers/cohere/completion.rs::test::tool_choice_serializes_as_a_bare_cohere_string	missing	-	baseline
 src/providers/cohere/completion.rs::test::tool_result_content_is_type_tagged	missing	-	baseline
 src/providers/cohere/completion.rs::test::unknown_finish_reason_survives_verbatim	missing	-	baseline
