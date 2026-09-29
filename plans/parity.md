@@ -112,6 +112,7 @@
   - [x] Anthropic provider-block replay: retain raw assistant server-tool blocks in 4.8 histories.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Cohere request tool choice: omit the field when no selection is requested.
+  - [x] Cohere request tool choice: reject unsupported automatic and specific values locally.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.
   - [x] Mistral multimodal completion, response/usage normalization, embedding dimensions, model listing, and transcription regressions.

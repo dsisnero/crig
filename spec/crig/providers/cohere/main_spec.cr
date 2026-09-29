@@ -279,6 +279,21 @@ describe Crig::Providers::Cohere::CompletionModel do
     payload["tool_choice"]?.should be_nil
   end
 
+  it "rejects unsupported automatic and specific tool choices" do
+    [
+      Crig::Completion::ToolChoice.auto,
+      Crig::Completion::ToolChoice.specific(["ping"]),
+    ].each do |choice|
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+        .tool_choice(choice)
+        .build
+
+      expect_raises(Crig::Completion::CompletionError) do
+        Crig::Providers::Cohere::CohereCompletionRequest.from_request(Crig::Providers::Cohere::COMMAND_R, request)
+      end
+    end
+  end
+
   it "posts cohere chat requests and parses responses" do
     requests = [] of JSON::Any
     http_server = HTTP::Server.new do |context|
