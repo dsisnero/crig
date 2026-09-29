@@ -144,4 +144,38 @@ describe Crig::Providers::XAI::XAICompletionRequest do
     payload = Crig::Providers::XAI::XAICompletionRequest.from_request(Crig::Providers::XAI::GROK_4, request).to_json_value
     payload["tool_choice"].should eq(JSON.parse(%({"type":"function","name":"alpha"})))
   end
+
+  it "includes normalized documents in request input" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What does glarb-glarb mean?")
+      .document(Crig::Completion::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool."))
+      .build
+
+    input = Crig::Providers::XAI::XAICompletionRequest
+      .from_request(Crig::Providers::XAI::GROK_4, request)
+      .to_json_value["input"].as_a
+
+    input.any? { |message| message.to_json.includes?("glarb-glarb") }.should be_true
+  end
+
+  it "places normalized documents after leading system messages" do
+    document = Crig::Completion::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool.")
+    request = Crig::Completion::Request::CompletionRequest.new(
+      [
+        Crig::Completion::Message.system("System prompt"),
+        Crig::Completion::Message.assistant("Earlier assistant turn"),
+        Crig::Completion::Message.system("Mid-conversation instruction"),
+        Crig::Completion::Message.user("What is glarb-glarb?"),
+      ],
+      documents: [document],
+    )
+
+    input = Crig::Providers::XAI::XAICompletionRequest
+      .from_request(Crig::Providers::XAI::GROK_4, request)
+      .to_json_value["input"].as_a
+
+    input.size.should eq(5)
+    input.map { |message| message["role"].as_s }.should eq(["system", "user", "assistant", "system", "user"])
+    input[1].to_json.should contain("<file id: doc_1>")
+    input.count { |message| message.to_json.includes?("<file id: doc_1>") }.should eq(1)
+  end
 end

@@ -261,7 +261,7 @@ module Crig
           in .assistant?
             convert_assistant_message(msg)
           in .system?
-            raise Crig::Completion::CompletionError.new("xAI does not support System messages in chat history")
+            [system(system_text(msg))]
           end
         end
 
@@ -360,6 +360,13 @@ module Crig
         private def self.require_user_text(content : Crig::Completion::UserContent) : String
           text = content.text || raise Crig::Completion::CompletionError.new("Missing user text content")
           text.text
+        end
+
+        private def self.system_text(message : Crig::Completion::Message) : String
+          message.content.map do |content|
+            user_content = content.as?(Crig::Completion::UserContent) || raise Crig::Completion::CompletionError.new("xAI system messages require text content")
+            require_user_text(user_content)
+          end.join('\n')
         end
 
         private def self.require_tool_result_text(content : Crig::Completion::ToolResultContent) : String
