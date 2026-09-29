@@ -261,7 +261,7 @@ src/providers/anthropic/streaming.rs::test::signature_delivered_only_on_content_
 src/providers/anthropic/streaming.rs::test::signature_deltas_supersede_the_opening_signature	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic signature deltas replace rather than prefix-concatenate opening signatures.
 src/providers/anthropic/streaming.rs::test::signature_only_thinking_block_survives_content_block_stop	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic signature-only thinking blocks survive content-block completion.
 src/providers/anthropic/streaming.rs::test::streaming_body_applies_strict_tool_opt_in	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::streaming_body_drops_tool_choice_when_no_tools_are_advertised	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::streaming_body_drops_tool_choice_when_no_tools_are_advertised	ported	spec/crig/providers/anthropic/streaming_request_spec.cr	Anthropic streaming omits tool_choice when no tools are advertised.
 src/providers/anthropic/streaming.rs::test::streaming_body_is_blocking_body_plus_stream_flag_and_carries_output_schema	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::streaming_body_keeps_explicit_tool_choice_auto_when_tools_present_but_unset	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::streaming_request_keeps_documents_after_leading_system_messages	ported	spec/crig/providers/anthropic/streaming_request_spec.cr	Anthropic streaming request construction keeps documents after extracted leading system messages.

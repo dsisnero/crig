@@ -2,6 +2,44 @@ require "../../../spec_helper"
 
 module Crig::Providers::Anthropic
   describe "streaming request construction" do
+    it "drops tool choice when no tools are advertised" do
+      requests = [] of JSON::Any
+      http_server = HTTP::Server.new do |context|
+        requests << JSON.parse(context.request.body.not_nil!.gets_to_end)
+        context.response.content_type = "text/event-stream"
+        context.response.print <<-SSE
+data: {"type":"message_start","message":{"id":"msg_stream_1","role":"assistant","content":[],"model":"claude-opus-4-6","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":0}}}
+
+data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":1}}
+
+data: {"type":"message_stop"}
+
+SSE
+      end
+
+      begin
+        address = http_server.bind_tcp("127.0.0.1", 0)
+      rescue ex : Socket::BindError
+        ex.to_s.should contain("Operation not permitted")
+        http_server.close
+        next
+      end
+      spawn { http_server.listen }
+
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+        .max_tokens(64_i64)
+        .tool_choice(Crig::Completion::ToolChoice.auto)
+        .build
+      client = Client.new("test-key", "http://127.0.0.1:#{address.port}")
+      client.completion_model(CLAUDE_OPUS_4_6).stream(request).each_item { |_| }
+
+      requests.size.should eq(1)
+      requests.first.as_h.has_key?("tool_choice").should be_false
+      requests.first.as_h.has_key?("tools").should be_false
+
+      http_server.close
+    end
+
     it "keeps documents after leading system messages" do
       request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
         .message(Crig::Completion::Message.system("System prompt"))
