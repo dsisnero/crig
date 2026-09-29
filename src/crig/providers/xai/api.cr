@@ -2,17 +2,42 @@ module Crig
   module Providers
     module XAI
       struct ToolDefinition
-        include JSON::Serializable
-
-        @[JSON::Field(key: "type")]
         getter type : String
         getter function : Crig::Completion::ToolDefinition
+        getter? strict : Bool
 
-        def initialize(@function : Crig::Completion::ToolDefinition, @type : String = "function")
+        def initialize(@function : Crig::Completion::ToolDefinition, @type : String = "function", @strict : Bool = false)
         end
 
         def self.from(tool : Crig::Completion::ToolDefinition) : self
           new(tool)
+        end
+
+        def with_strict : self
+          self.class.new(Crig::Completion::ToolDefinition.new(@function.name, @function.description, OpenAI.sanitize_schema(@function.parameters)), @type, true)
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "type", @type
+            json.field "name", @function.name
+            json.field "description", @function.description
+            json.field "parameters" do
+              @function.parameters.to_json(json)
+            end
+            json.field "strict", true if @strict
+          end
+        end
+
+        def self.normalize_strict(value : JSON::Any) : JSON::Any
+          tool = value.as_h? || return value
+          return value unless tool["type"]?.try(&.as_s?) == "function"
+          normalized = tool.dup
+          if parameters = normalized["parameters"]?
+            normalized["parameters"] = OpenAI.sanitize_schema(parameters)
+          end
+          normalized["strict"] = JSON::Any.new(true)
+          JSON.parse(normalized.to_json)
         end
       end
 

@@ -34,6 +34,7 @@ describe Crig::Providers::XAI::Client do
     instance_level = class_level.with_model(Crig::Providers::XAI::GROK_3_MINI)
     instance_level.client.should eq(client)
     instance_level.model.should eq(Crig::Providers::XAI::GROK_3_MINI)
+    instance_level.with_strict_tools.strict_tools?.should be_true
   end
 
   it "keeps structured output separate from tool composition" do

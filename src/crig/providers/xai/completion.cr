@@ -57,6 +57,7 @@ module Crig
         getter tools : Array(ToolDefinition)
         getter tool_choice : JSON::Any?
         getter additional_params : JSON::Any?
+        getter? strict_tools : Bool
 
         def initialize(
           @model : String,
@@ -66,10 +67,11 @@ module Crig
           @tools : Array(ToolDefinition) = [] of ToolDefinition,
           @tool_choice : JSON::Any? = nil,
           @additional_params : JSON::Any? = nil,
+          @strict_tools : Bool = false,
         )
         end
 
-        def self.from_request(default_model : String, request : Crig::Completion::Request::CompletionRequest) : self
+        def self.from_request(default_model : String, request : Crig::Completion::Request::CompletionRequest, strict_tools : Bool = false) : self
           model = request.model || default_model
           input = [] of Message
           if preamble = request.preamble
@@ -95,9 +97,10 @@ module Crig
             input,
             request.temperature,
             request.max_tokens,
-            request.tools.map { |tool| ToolDefinition.from(tool) },
+            request.tools.map { |tool| definition = ToolDefinition.from(tool); strict_tools ? definition.with_strict : definition },
             tool_choice,
             request.additional_params,
+            strict_tools,
           )
         end
 
@@ -141,7 +144,12 @@ module Crig
           end
 
           if additional_params = @additional_params
-            JSON.parse(OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
+            extra = additional_params.as_h.dup
+            additional_tools = extra.delete("tools").try { |tools| tools.as_a? } || [] of JSON::Any
+            tools = @tools.map { |tool| JSON.parse(tool.to_json) } + additional_tools.map { |tool| @strict_tools ? ToolDefinition.normalize_strict(tool) : tool }
+            merged = OpenAI.merge_json_hashes(payload.as_h, extra)
+            merged["tools"] = JSON.parse(tools.to_json) unless tools.empty?
+            JSON.parse(merged.to_json)
           else
             payload
           end
@@ -153,8 +161,9 @@ module Crig
 
         getter client : Client
         getter model : String
+        getter? strict_tools : Bool
 
-        def initialize(@client : Client, @model : String)
+        def initialize(@client : Client, @model : String, @strict_tools : Bool = false)
         end
 
         def self.make(client : Client, model : String) : self
@@ -166,7 +175,11 @@ module Crig
         end
 
         def with_model(model : String) : self
-          self.class.new(@client, model)
+          self.class.new(@client, model, @strict_tools)
+        end
+
+        def with_strict_tools : self
+          self.class.new(@client, @model, true)
         end
 
         def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -174,7 +187,7 @@ module Crig
         end
 
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = XAICompletionRequest.from_request(@model, request).to_json_value
+          payload = XAICompletionRequest.from_request(@model, request, @strict_tools).to_json_value
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
@@ -194,7 +207,7 @@ module Crig
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          XAI.send_xai_streaming_request(@client, @model, XAICompletionRequest.from_request(@model, request))
+          XAI.send_xai_streaming_request(@client, @model, XAICompletionRequest.from_request(@model, request, @strict_tools))
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

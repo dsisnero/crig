@@ -211,4 +211,24 @@ describe Crig::Providers::XAI::XAICompletionRequest do
     input[1].to_json.should contain("<file id: doc_1>")
     input.count { |message| message.to_json.includes?("<file id: doc_1>") }.should eq(1)
   end
+
+  it "normalizes strict function tools from request and additional parameters" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Use one of the tools.")
+      .tool(Crig::Completion::ToolDefinition.new("request_tool", "Request tool", JSON.parse(%({"type":"object","properties":{"request":{"type":"string"}}}))))
+      .additional_params(JSON.parse(%({"tools":[{"type":"function","name":"additional_tool","description":"Additional tool","parameters":{"type":"object","properties":{"additional":{"type":"string"}}}},{"type":"web_search"}]})))
+      .build
+
+    tools = Crig::Providers::XAI::XAICompletionRequest
+      .from_request(Crig::Providers::XAI::GROK_4, request, strict_tools: true)
+      .to_json_value["tools"].as_a
+
+    tools.size.should eq(3)
+    tools.select { |tool| tool["type"].as_s == "function" }.each do |tool|
+      tool["strict"].as_bool.should be_true
+      parameters = tool["parameters"]
+      parameters["additionalProperties"].as_bool.should be_false
+      parameters["required"].as_a.size.should eq(1)
+    end
+    tools[2].should eq(JSON.parse(%({"type":"web_search"})))
+  end
 end
