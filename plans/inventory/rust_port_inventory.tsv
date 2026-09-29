@@ -604,7 +604,7 @@ src/providers/anthropic/completion.rs::test::older_anthropic_models_hoist_mid_co
 src/providers/anthropic/completion.rs::test::opus_4_8_hoists_leading_system_message_when_documents_are_present	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::opus_4_8_hoists_system_message_in_invalid_mid_conversation_position	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/streaming_request_spec.cr	Claude Opus 4.8 hoists invalid user-system-user history positions.
 src/providers/anthropic/completion.rs::test::opus_4_8_preserves_mid_conversation_system_message	test	missing	-	auto-generated
-src/providers/anthropic/completion.rs::test::opus_4_8_preserves_mid_conversation_system_message_before_assistant_turn	test	missing	-	auto-generated
+src/providers/anthropic/completion.rs::test::opus_4_8_preserves_mid_conversation_system_message_before_assistant_turn	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/streaming_request_spec.cr	Claude Opus 4.8 retains system messages immediately before assistant turns.
 src/providers/anthropic/completion.rs::test::opus_4_8_preserves_system_message_after_assistant_server_tool_result	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::opus_4_8_preserves_system_message_after_assistant_server_tool_use	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::page_location_citation_roundtrips	test	missing	-	auto-generated

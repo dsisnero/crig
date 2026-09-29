@@ -17,6 +17,20 @@ module Crig::Providers::Anthropic
       payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "user"])
     end
 
+    it "keeps Claude 4.8 system messages immediately before assistant turns" do
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Ignored")
+        .message(Crig::Completion::Message.user("Review this code."))
+        .message(Crig::Completion::Message.system("Require explicit type annotations."))
+        .message(Crig::Completion::Message.assistant("I will enforce explicit type annotations."))
+        .max_tokens(64_i64)
+        .build
+
+      payload = AnthropicCompletionRequest.from_params(AnthropicRequestParams.new("claude-opus-4-8", request)).to_json_value
+
+      payload["system"]?.should be_nil
+      payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "system", "assistant", "user"])
+    end
+
     it "drops tool choice when no tools are advertised" do
       requests = [] of JSON::Any
       http_server = HTTP::Server.new do |context|
