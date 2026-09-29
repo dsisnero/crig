@@ -328,6 +328,12 @@ module Crig
                        tool_call,
                        current_thinking,
                      }
+                   when Content::Kind::Text
+                     {
+                       Crig::RawStreamingChoice(StreamingCompletionResponse).text_start,
+                       current_tool_call,
+                       current_thinking,
+                     }
                    when Content::Kind::Thinking
                      thinking_state = ThinkingState.new(content_block.thinking || "", content_block.signature || "")
                      if thinking_state.thinking.empty?

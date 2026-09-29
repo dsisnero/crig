@@ -64,6 +64,19 @@ module Crig::Providers::Anthropic
       raw["content"]["stdout"].as_s.should eq("42\n")
     end
 
+    it "opens text blocks as text starts" do
+      choice, _, _ = Anthropic.handle_event(
+        StreamingEvent.new(
+          StreamingEventKind::ContentBlockStart,
+          content_block: Content.text(""),
+        ),
+        nil,
+        nil,
+      )
+
+      choice.not_nil!.kind.text_start?.should be_true
+    end
+
     it "preserves a thinking signature delivered on content block start" do
       start = StreamingEvent.new(
         StreamingEventKind::ContentBlockStart,

@@ -271,7 +271,7 @@ src/providers/anthropic/streaming.rs::test::test_handle_citations_delta_event_pr
 src/providers/anthropic/streaming.rs::test::test_handle_input_json_delta_event	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_handle_redacted_thinking_content_block_start_event	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_handle_signature_delta_event	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::test_handle_text_block_start_event	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::test_handle_text_block_start_event	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic text content-block starts open normalized text parts.
 src/providers/anthropic/streaming.rs::test::test_handle_text_delta_event	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_handle_thinking_delta_event	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_search_result_citations_delta_streaming_event_deserialization	missing	-	baseline
