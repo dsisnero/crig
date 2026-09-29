@@ -36,6 +36,13 @@ describe Crig::Providers::XAI::Client do
     instance_level.model.should eq(Crig::Providers::XAI::GROK_3_MINI)
   end
 
+  it "keeps structured output separate from tool composition" do
+    client = Crig::Providers::XAI::Client.new("dummy-key")
+
+    client.completion_model(Crig::Providers::XAI::GROK_4)
+      .composes_native_output_with_tools?.should be_false
+  end
+
   it "exposes xai audio and image generation model helpers" do
     client = Crig::Providers::XAI::Client.new("dummy-key")
 

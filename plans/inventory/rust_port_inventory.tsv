@@ -2781,7 +2781,7 @@ src/providers/xai/audio_generation.rs::const::TTS_1	const	ported	src/crig/provid
 src/providers/xai/audio_generation.rs::type::AudioGenerationModel	type	ported	src/crig/providers/xai/audio_generation.cr,spec/crig/providers/xai/client_spec.cr	Ports xAI's TTS payload and non-success status/body/header preservation.
 src/providers/xai/client.rs::struct::XAiExt	struct	ported	src/crig/providers/xai/client.cr	Ported as `Crig::Providers::XAI::XAiExt`.
 src/providers/xai/client.rs::struct::XAiExtBuilder	struct	ported	src/crig/providers/xai/client.cr	Ported as `Crig::Providers::XAI::XAiExtBuilder`.
-src/providers/xai/client.rs::test::test_client_initialization	test	ported	spec/crig_spec.cr	The Crystal xAI client spec covers builder-based initialization.
+src/providers/xai/client.rs::test::test_client_initialization	test	ported	src/crig/providers/xai/client.cr,spec/crig/providers/xai/client_spec.cr	xAI client builder initializes with its configured API base URL.
 src/providers/xai/client.rs::type::Client	type	ported	src/crig/providers/xai/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::XAI::Client` struct; the remaining difference is generic alias shape only.
 src/providers/xai/client.rs::type::ClientBuilder	type	ported	src/crig/providers/xai/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::XAI::ClientBuilder` struct; the remaining difference is generic alias shape only.
 src/providers/xai/completion.rs::const::GROK_2_1212	const	ported	src/crig/providers/xai/completion.cr	Ported xAI model constant.
@@ -2792,7 +2792,7 @@ src/providers/xai/completion.rs::const::GROK_3_FAST	const	ported	src/crig/provid
 src/providers/xai/completion.rs::const::GROK_3_MINI	const	ported	src/crig/providers/xai/completion.cr	Ported xAI model constant.
 src/providers/xai/completion.rs::const::GROK_3_MINI_FAST	const	ported	src/crig/providers/xai/completion.cr	Ported xAI model constant.
 src/providers/xai/completion.rs::const::GROK_4	const	ported	src/crig/providers/xai/completion.cr	Ported xAI model constant.
-src/providers/xai/completion.rs::test::completion_keeps_xai_structured_output_capability	test	missing	-	auto-generated
+src/providers/xai/completion.rs::test::completion_keeps_xai_structured_output_capability	test	ported	src/crig/completion.cr,spec/crig/providers/xai/client_spec.cr	xAI leaves native structured output separate from tool composition.
 src/providers/xai/completion.rs::test::raw_stream_does_not_require_default_or_debug_transport_bounds	test	missing	-	auto-generated
 src/providers/xai/completion.rs::type::CompletionModel	type	missing	-	auto-generated
 src/providers/xai/image_generation.rs::const::GROK_IMAGINE_IMAGE	const	ported	src/crig/providers/xai/image_generation.cr,spec/crig_spec.cr	Ported as the xAI image-generation model constant for the standard Grok image model.
