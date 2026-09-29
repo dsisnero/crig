@@ -79,6 +79,30 @@ describe Crig::Providers::XAI::Client do
     http_server.close
   end
 
+  it "sets stream without requiring additional parameters" do
+    requests = [] of JSON::Any
+    http_server = HTTP::Server.new do |context|
+      requests << JSON.parse(context.request.body.not_nil!.gets_to_end)
+      context.response.content_type = "text/event-stream"
+      context.response.print("data: [DONE]\n\n")
+    end
+    begin
+      address = http_server.bind_tcp("127.0.0.1", 0)
+    rescue ex : Socket::BindError
+      ex.to_s.should contain("Operation not permitted")
+      http_server.close
+      next
+    end
+    spawn { http_server.listen }
+
+    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client.completion_model(Crig::Providers::XAI::GROK_4)
+      .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+
+    requests.first["stream"].as_bool.should be_true
+    http_server.close
+  end
+
   it "posts xai audio generation requests and returns binary audio bytes" do
     server = FakeXAIAudioGenerationServer.new do |_request|
       {

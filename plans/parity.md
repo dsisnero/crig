@@ -81,6 +81,7 @@
 
 - [ ] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
   - [x] xAI specific tool choice: emit the Responses function-selector object rather than Chat Completions syntax.
+  - [x] xAI streaming request shape: set stream independently of raw additional parameters.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.
