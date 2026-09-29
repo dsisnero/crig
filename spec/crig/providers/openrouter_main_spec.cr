@@ -744,6 +744,19 @@ describe Crig::Providers::OpenRouter::CompletionResponse do
 end
 
 describe Crig::Providers::OpenRouter::CompletionModel do
+  it "includes normalized direct documents in request messages" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      [Crig::Completion::Message.user("What is glarb-glarb?")],
+      documents: [Crig::Completion::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool.")],
+    )
+
+    payload = Crig::Providers::OpenRouter::CompletionModel
+      .build_request("openai/gpt-4o-mini", request, false)
+      .to_json_value
+
+    payload["messages"].to_json.should contain("glarb-glarb")
+  end
+
   it "serializes caller max tokens in completion requests" do
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
       .max_tokens(512_i64)
