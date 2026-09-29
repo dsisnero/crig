@@ -643,6 +643,15 @@ describe Crig::Providers::OpenRouter::Message do
 end
 
 describe Crig::Providers::OpenRouter::CompletionResponse do
+  it "upgrades stop to tool calls when the response contains a tool call" do
+    response = Crig::Providers::OpenRouter::CompletionResponse.from_json(%({
+      "id":"gen-tool","object":"chat.completion","created":1,"model":"test",
+      "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"","tool_calls":[{"id":"call_1","type":"function","function":{"name":"search","arguments":"{}"}}]}}]
+    }))
+
+    response.to_completion_response.finish_reason.not_nil!.kind.tool_calls?.should be_true
+  end
+
   it "maps normalized and native finish reasons while preserving unknown values" do
     {
       {"stop", nil, Crig::Completion::FinishReason::Kind::Stop},
