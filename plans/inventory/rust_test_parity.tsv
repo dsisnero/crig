@@ -252,10 +252,10 @@ src/providers/anthropic/completion.rs::test::url_pdf_with_or_without_media_type_
 src/providers/anthropic/completion.rs::test::web_search_response_preserves_raw_blocks_and_citations	missing	-	baseline
 src/providers/anthropic/completion.rs::test::web_search_tool_result_error_object_is_preserved_raw	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::classify_dispatches_on_the_known_event_list	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::delta_missing_its_type_is_corrupt_not_skipped	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::known_nested_delta_tag_with_defective_payload_is_corrupt	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::delta_missing_its_type_is_corrupt_not_skipped	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Malformed untagged Anthropic deltas fail rather than silently completing.
+src/providers/anthropic/streaming.rs::test::known_nested_delta_tag_with_defective_payload_is_corrupt	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Malformed payloads for known Anthropic deltas fail rather than becoming unknown no-ops.
 src/providers/anthropic/streaming.rs::test::message_start_with_null_message_is_a_known_noop	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic-compatible null message-start frames parse and stream as no-ops.
-src/providers/anthropic/streaming.rs::test::novel_nested_delta_type_is_a_known_noop	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::novel_nested_delta_type_is_a_known_noop	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Novel Anthropic delta types remain forward-compatible no-ops.
 src/providers/anthropic/streaming.rs::test::per_ttl_cache_creation_split_carries_from_message_start_to_terminal	ported	spec/crig/providers/anthropic/streaming_usage_spec.cr	Anthropic terminal stream usage carries the message-start per-TTL cache-creation split.
 src/providers/anthropic/streaming.rs::test::signature_delivered_only_on_content_block_start_is_kept	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic opening thinking signatures survive stream block completion.
 src/providers/anthropic/streaming.rs::test::signature_deltas_supersede_the_opening_signature	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic signature deltas replace rather than prefix-concatenate opening signatures.

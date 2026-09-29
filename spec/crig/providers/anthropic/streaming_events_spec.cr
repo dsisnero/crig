@@ -17,6 +17,23 @@ module Crig::Providers::Anthropic
       event.error.not_nil!["message"].as_s.should eq("Overloaded")
     end
 
+    it "rejects malformed known content deltas" do
+      expect_raises(KeyError) do
+        StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"text":"hello"}})))
+      end
+      expect_raises(TypeCastError) do
+        StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":42}})))
+      end
+    end
+
+    it "treats a novel nested delta type as a no-op" do
+      event = StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"type":"banana_delta","x":1}})))
+
+      event.delta.not_nil!.kind.unknown?.should be_true
+      choice, _, _ = Anthropic.handle_event(event, nil, nil)
+      choice.should be_nil
+    end
+
     it "preserves citation delta metadata as text additional params" do
       event = StreamingEvent.from_json_value(JSON.parse(%({
         "type":"content_block_delta",
