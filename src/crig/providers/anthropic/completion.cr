@@ -1343,13 +1343,13 @@ module Crig
         chat = [] of Crig::Completion::Message
         found_non_system = false
 
-        history.each do |msg|
+        history.each_with_index do |msg, index|
           if msg.role.system?
             text = msg.rag_text
             if text
               if !found_non_system
                 system_texts << text
-              elsif preserve_mid_conversation
+              elsif preserve_mid_conversation && (history[index - 1]?.try(&.role.assistant?) || history[index + 1]?.try(&.role.assistant?))
                 chat << msg
               else
                 system_texts << text

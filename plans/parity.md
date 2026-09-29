@@ -108,6 +108,7 @@
   - [x] Anthropic streaming server tools: accumulate provider-owned tool input and preserve it as raw metadata.
   - [x] Anthropic streaming delta validation: reject malformed known deltas while ignoring novel types.
   - [x] Anthropic streaming search citations: retain search and web-search variants, including nullable titles.
+  - [x] Anthropic Opus 4.8 system history: preserve only assistant-adjacent mid-conversation system messages.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.

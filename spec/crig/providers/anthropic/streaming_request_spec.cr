@@ -2,6 +2,21 @@ require "../../../spec_helper"
 
 module Crig::Providers::Anthropic
   describe "streaming request construction" do
+    it "hoists invalid Claude 4.8 mid-conversation system positions" do
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Now review this other file.")
+        .message(Crig::Completion::Message.user("Review this code."))
+        .message(Crig::Completion::Message.system("Require explicit type annotations."))
+        .max_tokens(64_i64)
+        .build
+
+      payload = AnthropicCompletionRequest.from_params(
+        AnthropicRequestParams.new("claude-opus-4-8", request),
+      ).to_json_value
+
+      payload["system"].as_a.first["text"].as_s.should eq("Require explicit type annotations.")
+      payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "user"])
+    end
+
     it "drops tool choice when no tools are advertised" do
       requests = [] of JSON::Any
       http_server = HTTP::Server.new do |context|
