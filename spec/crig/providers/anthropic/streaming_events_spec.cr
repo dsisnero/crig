@@ -56,6 +56,15 @@ module Crig::Providers::Anthropic
       citation["document_title"].as_s.should eq("Example")
     end
 
+    it "preserves search and web-search citation delta metadata" do
+      search = StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"search_result_location","cited_text":"API requests require a key.","source":"https://docs.example.com/api-reference","title":"API Reference","search_result_index":0,"start_block_index":0,"end_block_index":1}}})))
+      web = StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","cited_text":"Claude Shannon was a mathematician.","url":"https://example.com/shannon","title":null,"encrypted_index":"encrypted-reference"}}})))
+
+      search.delta.not_nil!.citation.not_nil!.kind.search_result_location?.should be_true
+      web.delta.not_nil!.citation.not_nil!.kind.web_search_result_location?.should be_true
+      web.delta.not_nil!.citation.not_nil!.raw["title"].raw.should be_nil
+    end
+
     it "preserves code execution tool results as raw text metadata" do
       event = StreamingEvent.from_json_value(JSON.parse(%({
         "type":"content_block_start",
