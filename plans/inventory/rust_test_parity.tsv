@@ -307,18 +307,18 @@ src/providers/chatgpt/mod.rs::test::test_merge_instructions_uses_default_when_mi
 src/providers/chatgpt/mod.rs::test::test_parse_chatgpt_sse_completion	missing	-	baseline
 src/providers/cohere/client.rs::test::test_client_initialization	missing	-	baseline
 src/providers/cohere/completion.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	missing	-	baseline
-src/providers/cohere/completion.rs::test::finish_reason_maps_every_documented_wire_value	missing	-	baseline
+src/providers/cohere/completion.rs::test::finish_reason_maps_every_documented_wire_value	ported	spec/crig/providers/cohere/completion_response_spec.cr	Cohere's documented completion finish reasons map to canonical stop, length, tool-call, or other values.
 src/providers/cohere/completion.rs::test::max_tokens_is_forwarded_and_omitted_when_unset	missing	-	baseline
 src/providers/cohere/completion.rs::test::required_tool_choice_accepts_raw_tools_from_additional_params	missing	-	baseline
 src/providers/cohere/completion.rs::test::response_usage_matches_the_canonical_mapping	missing	-	baseline
 src/providers/cohere/completion.rs::test::test_convert_completion_message_to_message_and_back	missing	-	baseline
 src/providers/cohere/completion.rs::test::test_convert_message_to_completion_message_and_back	missing	-	baseline
-src/providers/cohere/completion.rs::test::test_deserialize_completion_response	missing	-	baseline
-src/providers/cohere/completion.rs::test::tool_call_response_normalizes_to_tool_calls_finish_reason	missing	-	baseline
+src/providers/cohere/completion.rs::test::test_deserialize_completion_response	ported	spec/crig/providers/cohere/main_spec.cr	Cohere completion responses deserialize tool calls, usage, and wire finish reasons.
+src/providers/cohere/completion.rs::test::tool_call_response_normalizes_to_tool_calls_finish_reason	ported	spec/crig/providers/cohere/completion_response_spec.cr	Cohere tool-call responses retain their response ID and normalize to the tool-calls finish reason.
 src/providers/cohere/completion.rs::test::tool_choice_is_omitted_when_unset	ported	spec/crig/providers/cohere/main_spec.cr	Cohere request serialization omits tool_choice when callers leave it unset.
 src/providers/cohere/completion.rs::test::tool_choice_serializes_as_a_bare_cohere_string	ported	spec/crig/providers/cohere/main_spec.cr	Cohere encodes supported required and none tool choices as bare API strings.
 src/providers/cohere/completion.rs::test::tool_result_content_is_type_tagged	missing	-	baseline
-src/providers/cohere/completion.rs::test::unknown_finish_reason_survives_verbatim	missing	-	baseline
+src/providers/cohere/completion.rs::test::unknown_finish_reason_survives_verbatim	ported	spec/crig/providers/cohere/completion_response_spec.cr	Unknown Cohere finish reasons remain available through normalized metadata.
 src/providers/cohere/completion.rs::test::unsupported_tool_choices_are_rejected_before_the_request_is_sent	ported	spec/crig/providers/cohere/main_spec.cr	Cohere rejects automatic and specific tool choices before serializing a request.
 src/providers/cohere/completion.rs::test::usage_is_mapped_from_tokens_and_carries_cached_input	missing	-	baseline
 src/providers/cohere/completion.rs::test::usage_without_token_counts_maps_to_zero	missing	-	baseline

@@ -832,8 +832,22 @@ module Crig
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(choice.to_a),
             @usage.try(&.completion_usage) || Crig::Completion::Usage.new,
             self,
+            response_id: @id,
+            finish_reason: normalized_finish_reason,
             provider: "cohere",
           )
+        end
+
+        private def normalized_finish_reason : Crig::Completion::FinishReason
+          kind = case @finish_reason.kind
+                 when .complete?, .stop_sequence? then Crig::Completion::FinishReason::Kind::Stop
+                 when .max_tokens?                then Crig::Completion::FinishReason::Kind::Length
+                 when .tool_call?                 then Crig::Completion::FinishReason::Kind::ToolCalls
+                 when .error?, .other?            then Crig::Completion::FinishReason::Kind::Other
+                 else                                  Crig::Completion::FinishReason::Kind::Other
+                 end
+          other = kind.other? ? @finish_reason.value : nil
+          Crig::Completion::FinishReason.new(kind, other)
         end
       end
 

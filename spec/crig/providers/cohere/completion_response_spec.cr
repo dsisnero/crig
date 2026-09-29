@@ -1,6 +1,44 @@
 require "../../../spec_helper"
 
 describe Crig::Providers::Cohere::Usage do
+  it "normalizes a tool-call response with its identity and finish reason" do
+    response = Crig::Providers::Cohere::CompletionResponse.from_json_value(JSON.parse(%({
+      "id":"abc123",
+      "message":{"role":"assistant","tool_calls":[{
+        "id":"subtract_1",
+        "type":"function",
+        "function":{"name":"subtract","arguments":"{\\"x\\":5,\\"y\\":2}"}
+      }]},
+      "finish_reason":"TOOL_CALL",
+      "usage":{"tokens":{"input_tokens":10,"output_tokens":4}}
+    })))
+
+    normalized = response.to_crig_response
+
+    normalized.provider.should eq("cohere")
+    normalized.response_id.should eq("abc123")
+    normalized.model.should be_nil
+    normalized.finish_reason.not_nil!.kind.tool_calls?.should be_true
+    normalized.usage.should eq(Crig::Completion::Usage.new(input_tokens: 10, output_tokens: 4, total_tokens: 14))
+  end
+
+  it "maps every documented Cohere finish reason" do
+    {
+      "COMPLETE"      => Crig::Completion::FinishReason::Kind::Stop,
+      "STOP_SEQUENCE" => Crig::Completion::FinishReason::Kind::Stop,
+      "MAX_TOKENS"    => Crig::Completion::FinishReason::Kind::Length,
+      "ERROR"         => Crig::Completion::FinishReason::Kind::Other,
+    }.each do |wire_reason, expected_kind|
+      response = Crig::Providers::Cohere::CompletionResponse.from_json_value(JSON.parse(%({
+        "id":"response-1",
+        "finish_reason":"#{wire_reason}",
+        "message":{"role":"assistant","content":[{"type":"text","text":"hi"}]}
+      })))
+
+      response.to_crig_response.finish_reason.not_nil!.kind.should eq(expected_kind)
+    end
+  end
+
   it "normalizes token usage and carries Cohere cached input tokens" do
     usage = Crig::Providers::Cohere::Usage.from_json(%({
       "billed_units":{"input_tokens":135,"output_tokens":24},
@@ -30,6 +68,7 @@ describe Crig::Providers::Cohere::Usage do
 
     response.finish_reason.to_wire.should eq("ERROR_TOXIC")
     response.finish_reason.other?.should be_true
+    response.to_crig_response.finish_reason.not_nil!.to_wire.should eq("ERROR_TOXIC")
   end
 end
 
