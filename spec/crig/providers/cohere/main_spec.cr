@@ -217,6 +217,18 @@ describe Crig::Providers::Cohere::CompletionModel do
     Crig::Providers::Cohere.model_dimensions_from_identifier(Crig::Providers::Cohere::EMBED_V4).should eq(1536)
   end
 
+  it "maps every live Cohere embedding model to its documented dimension" do
+    {
+      Crig::Providers::Cohere::EMBED_V4                    => 1536,
+      Crig::Providers::Cohere::EMBED_ENGLISH_V3            => 1024,
+      Crig::Providers::Cohere::EMBED_MULTILINGUAL_V3       => 1024,
+      Crig::Providers::Cohere::EMBED_ENGLISH_LIGHT_V3      => 384,
+      Crig::Providers::Cohere::EMBED_MULTILINGUAL_LIGHT_V3 => 384,
+    }.each do |model, dimension|
+      Crig::Providers::Cohere.model_dimensions_from_identifier(model).should eq(dimension)
+    end
+  end
+
   it "supports direct constructor parity" do
     client = Crig::Providers::Cohere::Client.new("dummy-key")
     model = Crig::Providers::Cohere::CompletionModel.new(client, Crig::Providers::Cohere::COMMAND_R)

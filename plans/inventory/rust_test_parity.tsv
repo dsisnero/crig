@@ -325,7 +325,7 @@ src/providers/cohere/completion.rs::test::usage_without_token_counts_maps_to_zer
 src/providers/cohere/embeddings.rs::test::image_data_url_rejects_unsupported_and_oversized_inputs	ported	spec/crig/providers/cohere/image_embedding_model_spec.cr	Cohere rejects unsupported and oversized image inputs before transport.
 src/providers/cohere/embeddings.rs::test::image_data_urls_detect_every_cohere_image_format	ported	spec/crig/providers/cohere/image_embedding_model_spec.cr	Cohere detects PNG, JPEG, GIF, and WebP image bytes and emits matching data URLs.
 src/providers/cohere/embeddings.rs::test::image_documents_are_stable_without_retaining_image_bytes	ported	spec/crig/providers/cohere/image_embedding_model_spec.cr	Cohere image documents use stable opaque media-type and SHA-256 identifiers.
-src/providers/cohere/mod.rs::test::embedding_dimensions_cover_every_live_embed_model	missing	-	baseline
+src/providers/cohere/mod.rs::test::embedding_dimensions_cover_every_live_embed_model	ported	spec/crig/providers/cohere/main_spec.cr	Every live Cohere embedding model maps to its documented vector dimension.
 src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	ported	spec/crig/providers/cohere/main_spec.cr	Cohere rejects malformed streaming JSON rather than silently skipping it.
 src/providers/cohere/streaming.rs::test::classify_known_event_decodes	ported	spec/crig/providers/cohere/main_spec.cr	Known Cohere streaming event tags decode through the classifier.
 src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	ported	spec/crig/providers/cohere/main_spec.cr	Known Cohere event tags with schema-defective payloads fail locally.

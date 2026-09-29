@@ -118,6 +118,7 @@
   - [x] Cohere completion normalization: retain response IDs and map documented or unknown finish reasons.
   - [x] Cohere stream terminal lifecycle: require message-end and retain a terminal with an empty delta.
   - [x] Cohere image embeddings: validate supported formats and limits before transport, with opaque stable document IDs.
+  - [x] Cohere embedding dimensions: cover every live v4 and v3 model identifier.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.
   - [x] Mistral multimodal completion, response/usage normalization, embedding dimensions, model listing, and transcription regressions.
