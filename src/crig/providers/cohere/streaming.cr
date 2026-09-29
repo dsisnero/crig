@@ -68,6 +68,18 @@ module Crig
         end
 
         struct StreamingEvent
+          KNOWN_EVENT_TYPES = [
+            "message-start",
+            "content-start",
+            "content-delta",
+            "content-end",
+            "tool-plan",
+            "tool-call-start",
+            "tool-call-delta",
+            "tool-call-end",
+            "message-end",
+          ]
+
           enum Kind
             MessageStart
             ContentStart
@@ -85,6 +97,21 @@ module Crig
           getter message_end_delta : MessageEndDelta?
 
           def initialize(@kind : Kind, @delta : Delta? = nil, @message_end_delta : MessageEndDelta? = nil)
+          end
+
+          # Returns nil for a provider event introduced after this client version.
+          # A malformed frame, or malformed payload for an event this client knows,
+          # remains an error so callers do not silently lose valid protocol data.
+          def self.classify(data : String) : self?
+            value = JSON.parse(data)
+            event_type = value.as_h["type"]?.try(&.as_s?)
+            raise Crig::Completion::CompletionError.new("Cohere streaming event is missing a string type") unless event_type
+            return unless KNOWN_EVENT_TYPES.includes?(event_type)
+
+            from_json_value(value)
+          rescue ex
+            raise ex if ex.is_a?(Crig::Completion::CompletionError)
+            raise Crig::Completion::CompletionError.new("Invalid Cohere streaming event: #{ex.message}")
           end
 
           def self.from_json_value(value : JSON::Any) : self
@@ -136,7 +163,8 @@ module Crig
               data_str = line[5..].to_s.strip
               next if data_str.empty? || data_str == "[DONE]"
 
-              event = StreamingEvent.from_json_value(JSON.parse(data_str))
+              event = StreamingEvent.classify(data_str)
+              next unless event
               case event.kind
               in .content_delta?
                 content = event.delta.try(&.message).try(&.content)

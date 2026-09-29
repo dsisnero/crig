@@ -326,10 +326,10 @@ src/providers/cohere/embeddings.rs::test::image_data_url_rejects_unsupported_and
 src/providers/cohere/embeddings.rs::test::image_data_urls_detect_every_cohere_image_format	missing	-	baseline
 src/providers/cohere/embeddings.rs::test::image_documents_are_stable_without_retaining_image_bytes	missing	-	baseline
 src/providers/cohere/mod.rs::test::embedding_dimensions_cover_every_live_embed_model	missing	-	baseline
-src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	missing	-	baseline
-src/providers/cohere/streaming.rs::test::classify_known_event_decodes	missing	-	baseline
-src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	missing	-	baseline
-src/providers/cohere/streaming.rs::test::classify_unknown_event_type_is_unknown	missing	-	baseline
+src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	ported	spec/crig/providers/cohere/main_spec.cr	Cohere rejects malformed streaming JSON rather than silently skipping it.
+src/providers/cohere/streaming.rs::test::classify_known_event_decodes	ported	spec/crig/providers/cohere/main_spec.cr	Known Cohere streaming event tags decode through the classifier.
+src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	ported	spec/crig/providers/cohere/main_spec.cr	Known Cohere event tags with schema-defective payloads fail locally.
+src/providers/cohere/streaming.rs::test::classify_unknown_event_type_is_unknown	ported	spec/crig/providers/cohere/main_spec.cr	Future Cohere streaming event tags are skipped without failing the stream.
 src/providers/cohere/streaming.rs::test::test_message_content_delta_deserialization	missing	-	baseline
 src/providers/cohere/streaming.rs::test::test_message_end_with_usage_deserialization	missing	-	baseline
 src/providers/cohere/streaming.rs::test::test_streaming_event_order	missing	-	baseline

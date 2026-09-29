@@ -357,6 +357,23 @@ describe Crig::Providers::Cohere::CompletionModel do
 end
 
 describe Crig::Providers::Cohere::Streaming::StreamingEvent do
+  it "classifies known streaming frames and skips future event types" do
+    event = Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"content-delta","delta":{"message":{"content":{"text":"hi"}}}}))
+
+    event.not_nil!.kind.content_delta?.should be_true
+    Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"citation-start"})).should be_nil
+  end
+
+  it "rejects malformed and schema-defective known streaming frames" do
+    expect_raises(Crig::Completion::CompletionError) do
+      Crig::Providers::Cohere::Streaming::StreamingEvent.classify("{not json")
+    end
+
+    expect_raises(Crig::Completion::CompletionError) do
+      Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"content-delta","delta":42}))
+    end
+  end
+
   it "deserializes a content delta event" do
     event = Crig::Providers::Cohere::Streaming::StreamingEvent.from_json_value(JSON.parse(%({
       "type":"content-delta",
