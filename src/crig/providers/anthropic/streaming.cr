@@ -224,8 +224,9 @@ module Crig
       struct ThinkingState
         property thinking : String
         property signature : String
+        property? signature_from_delta : Bool
 
-        def initialize(@thinking : String = "", @signature : String = "")
+        def initialize(@thinking : String = "", @signature : String = "", @signature_from_delta : Bool = false)
         end
       end
 
@@ -288,7 +289,12 @@ module Crig
                      }
                    when ContentDeltaKind::SignatureDelta
                      thinking_state = current_thinking || ThinkingState.new
-                     thinking_state.signature += delta.signature || ""
+                     if thinking_state.signature_from_delta?
+                       thinking_state.signature += delta.signature || ""
+                     else
+                       thinking_state.signature = delta.signature || ""
+                       thinking_state.signature_from_delta = true
+                     end
                      {nil, current_tool_call, thinking_state}
                    end
                  when StreamingEventKind::ContentBlockStart
@@ -309,7 +315,11 @@ module Crig
                        current_thinking,
                      }
                    when Content::Kind::Thinking
-                     {nil, current_tool_call, ThinkingState.new}
+                     {
+                       nil,
+                       current_tool_call,
+                       ThinkingState.new(content_block.thinking || "", content_block.signature || ""),
+                     }
                    when Content::Kind::RedactedThinking
                      {
                        Crig::RawStreamingChoice(StreamingCompletionResponse).reasoning(
@@ -324,7 +334,7 @@ module Crig
                    end
                  when StreamingEventKind::ContentBlockStop
                    if thinking_state = current_thinking
-                     unless thinking_state.thinking.empty?
+                     unless thinking_state.thinking.empty? && thinking_state.signature.empty?
                        signature = thinking_state.signature.empty? ? nil : thinking_state.signature
                        return {
                          Crig::RawStreamingChoice(StreamingCompletionResponse).reasoning(

@@ -16,5 +16,53 @@ module Crig::Providers::Anthropic
       event.error.not_nil!["type"].as_s.should eq("overloaded_error")
       event.error.not_nil!["message"].as_s.should eq("Overloaded")
     end
+
+    it "preserves a thinking signature delivered on content block start" do
+      start = StreamingEvent.new(
+        StreamingEventKind::ContentBlockStart,
+        content_block: Content.thinking("", "up_front_signature"),
+      )
+      _, _, thinking_state = Anthropic.handle_event(start, nil, nil)
+
+      choice, _, _ = Anthropic.handle_event(
+        StreamingEvent.new(StreamingEventKind::ContentBlockStop),
+        nil,
+        thinking_state,
+      )
+
+      choice.not_nil!.reasoning_content.not_nil!.signature.should eq("up_front_signature")
+    end
+
+    it "uses signature deltas instead of concatenating them with the opening signature" do
+      start = StreamingEvent.new(
+        StreamingEventKind::ContentBlockStart,
+        content_block: Content.thinking("reasoning", "opening"),
+      )
+      _, _, thinking_state = Anthropic.handle_event(start, nil, nil)
+
+      _, _, thinking_state = Anthropic.handle_event(
+        StreamingEvent.new(
+          StreamingEventKind::ContentBlockDelta,
+          delta: ContentDelta.new(ContentDeltaKind::SignatureDelta, signature: "delta_"),
+        ),
+        nil,
+        thinking_state,
+      )
+      _, _, thinking_state = Anthropic.handle_event(
+        StreamingEvent.new(
+          StreamingEventKind::ContentBlockDelta,
+          delta: ContentDelta.new(ContentDeltaKind::SignatureDelta, signature: "assembled"),
+        ),
+        nil,
+        thinking_state,
+      )
+      choice, _, _ = Anthropic.handle_event(
+        StreamingEvent.new(StreamingEventKind::ContentBlockStop),
+        nil,
+        thinking_state,
+      )
+
+      choice.not_nil!.reasoning_content.not_nil!.signature.should eq("delta_assembled")
+    end
   end
 end

@@ -257,8 +257,8 @@ src/providers/anthropic/streaming.rs::test::known_nested_delta_tag_with_defectiv
 src/providers/anthropic/streaming.rs::test::message_start_with_null_message_is_a_known_noop	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic-compatible null message-start frames parse and stream as no-ops.
 src/providers/anthropic/streaming.rs::test::novel_nested_delta_type_is_a_known_noop	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::per_ttl_cache_creation_split_carries_from_message_start_to_terminal	ported	spec/crig/providers/anthropic/streaming_usage_spec.cr	Anthropic terminal stream usage carries the message-start per-TTL cache-creation split.
-src/providers/anthropic/streaming.rs::test::signature_delivered_only_on_content_block_start_is_kept	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::signature_deltas_supersede_the_opening_signature	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::signature_delivered_only_on_content_block_start_is_kept	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic opening thinking signatures survive stream block completion.
+src/providers/anthropic/streaming.rs::test::signature_deltas_supersede_the_opening_signature	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic signature deltas replace rather than prefix-concatenate opening signatures.
 src/providers/anthropic/streaming.rs::test::signature_only_thinking_block_survives_content_block_stop	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::streaming_body_applies_strict_tool_opt_in	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::streaming_body_drops_tool_choice_when_no_tools_are_advertised	missing	-	baseline
