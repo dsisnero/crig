@@ -502,6 +502,7 @@ module Crig
         getter document_title : String?
         getter document_context : String?
         getter document_citations_enabled : Bool?
+        getter raw_provider_content : JSON::Any?
 
         def initialize(
           @kind : Kind,
@@ -521,6 +522,7 @@ module Crig
           @document_title : String? = nil,
           @document_context : String? = nil,
           @document_citations_enabled : Bool? = nil,
+          @raw_provider_content : JSON::Any? = nil,
         )
         end
 
@@ -560,8 +562,9 @@ module Crig
           new(Kind::WebSearchToolResult, tool_use_id: tool_use_id)
         end
 
-        def self.code_execution_tool_result(tool_use_id : String, content : Array(ToolResultContent)) : self
-          new(Kind::CodeExecutionToolResult, tool_use_id: tool_use_id, tool_result_content: Crig::OneOrMany(ToolResultContent).many(content))
+        def self.code_execution_tool_result(tool_use_id : String, content : Array(ToolResultContent), raw_provider_content : JSON::Any? = nil) : self
+          result_content = content.empty? ? nil : Crig::OneOrMany(ToolResultContent).many(content)
+          new(Kind::CodeExecutionToolResult, tool_use_id: tool_use_id, tool_result_content: result_content, raw_provider_content: raw_provider_content)
         end
 
         def self.from_json_value(value : JSON::Any) : self # ameba:disable Metrics/CyclomaticComplexity
@@ -611,8 +614,8 @@ module Crig
             web_search_tool_result(hash["tool_use_id"].as_s)
           when "code_execution_tool_result"
             raw_content = hash["content"]
-            content = raw_content.as_a.compact_map { |entry| ToolResultContent.from_json_value(entry) rescue nil }
-            code_execution_tool_result(hash["tool_use_id"].as_s, content)
+            content = raw_content.as_a?.try(&.compact_map { |entry| ToolResultContent.from_json_value(entry) rescue nil }) || [] of ToolResultContent
+            code_execution_tool_result(hash["tool_use_id"].as_s, content, value)
           else
             raise Crig::Completion::MessageError.new("Unsupported Anthropic content type: #{hash["type"].as_s}")
           end
@@ -620,6 +623,11 @@ module Crig
 
         # ameba:disable Metrics/CyclomaticComplexity
         def to_json(json : JSON::Builder) : Nil
+          if @kind.code_execution_tool_result? && (raw = @raw_provider_content)
+            raw.to_json(json)
+            return
+          end
+
           json.object do
             case @kind
             in .text?

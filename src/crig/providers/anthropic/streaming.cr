@@ -348,6 +348,18 @@ module Crig
                        current_tool_call,
                        current_thinking,
                      }
+                   when Content::Kind::CodeExecutionToolResult
+                     raw_content = content_block.raw_provider_content || JSON.parse(content_block.to_json)
+                     additional_params = Crig::Providers::OpenAI.build_json_any do |json|
+                       json.object do
+                         json.field(ANTHROPIC_RAW_CONTENT_KEY) { raw_content.to_json(json) }
+                       end
+                     end
+                     {
+                       Crig::RawStreamingChoice(StreamingCompletionResponse).text_start(additional_params),
+                       current_tool_call,
+                       current_thinking,
+                     }
                    else
                      {nil, current_tool_call, current_thinking}
                    end

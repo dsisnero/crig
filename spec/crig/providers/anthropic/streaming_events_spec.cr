@@ -39,6 +39,31 @@ module Crig::Providers::Anthropic
       citation["document_title"].as_s.should eq("Example")
     end
 
+    it "preserves code execution tool results as raw text metadata" do
+      event = StreamingEvent.from_json_value(JSON.parse(%({
+        "type":"content_block_start",
+        "index":1,
+        "content_block":{
+          "type":"code_execution_tool_result",
+          "tool_use_id":"srvtoolu_01",
+          "content":{
+            "type":"code_execution_result",
+            "return_code":0,
+            "stdout":"42\\n",
+            "stderr":"",
+            "content":[]
+          }
+        }
+      })))
+
+      choice, _, _ = Anthropic.handle_event(event, nil, nil)
+
+      choice.not_nil!.kind.text_start?.should be_true
+      raw = choice.not_nil!.additional_params.not_nil![ANTHROPIC_RAW_CONTENT_KEY]
+      raw["type"].as_s.should eq("code_execution_tool_result")
+      raw["content"]["stdout"].as_s.should eq("42\n")
+    end
+
     it "preserves a thinking signature delivered on content block start" do
       start = StreamingEvent.new(
         StreamingEventKind::ContentBlockStart,
