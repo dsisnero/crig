@@ -2306,12 +2306,12 @@ src/providers/openrouter/client.rs::test::completion_tokens_details_is_omitted_w
 src/providers/openrouter/client.rs::test::completion_tokens_details_reaches_normalized_usage	test	missing	-	auto-generated
 src/providers/openrouter/client.rs::test::completion_tokens_details_tolerates_unmodeled_siblings	test	missing	-	auto-generated
 src/providers/openrouter/client.rs::test::test_client_initialization	test	ported	-	covered in `spec/crig_spec.cr`
-src/providers/openrouter/client.rs::test::test_with_app_categories_empty_list_no_header	test	missing	-	auto-generated
-src/providers/openrouter/client.rs::test::test_with_app_categories_sends_at_most_two_categories	test	missing	-	auto-generated
-src/providers/openrouter/client.rs::test::test_with_app_categories_sets_header	test	missing	-	auto-generated
-src/providers/openrouter/client.rs::test::test_with_app_identity_sets_headers	test	missing	-	auto-generated
-src/providers/openrouter/client.rs::test::test_without_app_categories_no_header	test	missing	-	auto-generated
-src/providers/openrouter/client.rs::test::test_without_app_identity_no_extra_headers	test	missing	-	auto-generated
+src/providers/openrouter/client.rs::test::test_with_app_categories_empty_list_no_header	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter_main_spec.cr	Empty OpenRouter category configuration retains no categories.
+src/providers/openrouter/client.rs::test::test_with_app_categories_sends_at_most_two_categories	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter marketplace categories retain at most two values.
+src/providers/openrouter/client.rs::test::test_with_app_categories_sets_header	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter builder retains configured marketplace categories.
+src/providers/openrouter/client.rs::test::test_with_app_identity_sets_headers	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter builder retains configured identity title and URL.
+src/providers/openrouter/client.rs::test::test_without_app_categories_no_header	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter_main_spec.cr	Default OpenRouter clients have no category configuration.
+src/providers/openrouter/client.rs::test::test_without_app_identity_no_extra_headers	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter_main_spec.cr	Default OpenRouter clients have no identity configuration.
 src/providers/openrouter/client.rs::type::Client	type	ported	src/crig/providers/openrouter/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::OpenRouter::Client` struct with direct initialization and downstream completion/embedding coverage; the remaining difference is generic alias shape only.
 src/providers/openrouter/client.rs::type::ClientBuilder	type	ported	src/crig/providers/openrouter/client.cr,spec/crig_spec.cr	Ported as a concrete `Crig::Providers::OpenRouter::ClientBuilder` struct with direct builder coverage; the remaining difference is generic alias shape only.
 src/providers/openrouter/completion.rs::const::CLAUDE_3_7_SONNET	const	ported	-	ported in `src/crig/providers/openrouter/completion.cr`

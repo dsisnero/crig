@@ -913,13 +913,13 @@ src/providers/openrouter/client.rs::test::completion_tokens_details_does_not_dis
 src/providers/openrouter/client.rs::test::completion_tokens_details_is_omitted_when_absent	missing	-	baseline
 src/providers/openrouter/client.rs::test::completion_tokens_details_reaches_normalized_usage	missing	-	baseline
 src/providers/openrouter/client.rs::test::completion_tokens_details_tolerates_unmodeled_siblings	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_client_initialization	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_with_app_categories_empty_list_no_header	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_with_app_categories_sends_at_most_two_categories	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_with_app_categories_sets_header	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_with_app_identity_sets_headers	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_without_app_categories_no_header	missing	-	baseline
-src/providers/openrouter/client.rs::test::test_without_app_identity_no_extra_headers	missing	-	baseline
+src/providers/openrouter/client.rs::test::test_client_initialization	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter clients initialize from direct and builder APIs.
+src/providers/openrouter/client.rs::test::test_with_app_categories_empty_list_no_header	ported	spec/crig/providers/openrouter_main_spec.cr	Empty OpenRouter category configuration retains no categories.
+src/providers/openrouter/client.rs::test::test_with_app_categories_sends_at_most_two_categories	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter marketplace categories retain at most two values.
+src/providers/openrouter/client.rs::test::test_with_app_categories_sets_header	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter builder retains configured marketplace categories.
+src/providers/openrouter/client.rs::test::test_with_app_identity_sets_headers	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter builder retains configured identity title and URL.
+src/providers/openrouter/client.rs::test::test_without_app_categories_no_header	ported	spec/crig/providers/openrouter_main_spec.cr	Default OpenRouter clients have no category configuration.
+src/providers/openrouter/client.rs::test::test_without_app_identity_no_extra_headers	ported	spec/crig/providers/openrouter_main_spec.cr	Default OpenRouter clients have no identity configuration.
 src/providers/openrouter/completion.rs::test::final_request_body_serializes_assistant_reasoning_under_openrouter_key	missing	-	baseline
 src/providers/openrouter/completion.rs::test::id_less_encrypted_reasoning_replays_with_a_null_wire_id	missing	-	baseline
 src/providers/openrouter/completion.rs::test::mixed_user_content_preserves_order_around_tool_results	missing	-	baseline

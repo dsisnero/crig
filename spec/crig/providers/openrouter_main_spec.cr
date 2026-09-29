@@ -9,6 +9,23 @@ describe Crig::Providers::OpenRouter::Client do
     client.api_key.token.should eq("dummy-key")
     builder_client.api_key.token.should eq("dummy-key")
   end
+
+  it "retains app identity and at most two marketplace categories" do
+    client = Crig::Providers::OpenRouter::Client.builder
+      .api_key("dummy-key")
+      .with_app_identity("My App", "https://myapp.example.com")
+      .with_app_categories(["cli-agent", "ide-extension", "chat"])
+      .build
+
+    client.app_title.should eq("My App")
+    client.app_url.should eq("https://myapp.example.com")
+    client.app_categories.should eq(["cli-agent", "ide-extension"])
+
+    plain = Crig::Providers::OpenRouter::Client.builder.api_key("dummy-key").with_app_categories([] of String).build
+    plain.app_title.should be_nil
+    plain.app_url.should be_nil
+    plain.app_categories.should eq([] of String)
+  end
 end
 
 describe Crig::Providers::OpenRouter::ProviderPreferences do
