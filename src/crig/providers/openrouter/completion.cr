@@ -1202,6 +1202,9 @@ module Crig
           end
 
           content = message.assistant_content.map(&.to_completion_content)
+          if refusal = Crig::Providers::OpenAI::Chat::Message.assistant_refusal_fallback(message.assistant_content, message.refusal)
+            content << Crig::Completion::AssistantContent.text(refusal)
+          end
           message.tool_calls.each do |call|
             content << Crig::Completion::AssistantContent.tool_call(
               call.id,

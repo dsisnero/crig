@@ -93,6 +93,7 @@
   - [x] OpenRouter finish reasons: normalize documented and native terminal values while retaining unknown spellings.
   - [x] OpenRouter tool terminals: upgrade stop to tool_calls for assistant function-call output.
   - [x] OpenRouter raw metadata: retain documented choice logprobs plus provider routing and service-tier fields.
+  - [x] OpenRouter top-level refusals: surface refusal-only turns without duplicating visible content and preserve tools and reasoning.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.

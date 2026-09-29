@@ -935,16 +935,16 @@ src/providers/openrouter/completion.rs::test::openrouter_stop_with_tool_call_rep
 src/providers/openrouter/completion.rs::test::openrouter_truncated_tool_arguments_do_not_destroy_the_response	missing	-	baseline
 src/providers/openrouter/completion.rs::test::raw_completion_choice_retains_logprobs	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter raw choices retain documented logprobs payloads.
 src/providers/openrouter/completion.rs::test::raw_completion_response_retains_routing_metadata	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter raw responses retain provider routing and service-tier metadata.
-src/providers/openrouter/completion.rs::test::refusal_fallback_applies_beside_reasoning_details	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_coexists_with_tool_calls	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_defers_to_non_empty_content	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_does_not_double_up_with_a_refusal_content_part	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_ignores_an_empty_refusal	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_keeps_raw_and_normalized_text_in_step	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_leaves_a_tool_call_turn_alone	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_missing_content_refusal	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_null_content_refusal	missing	-	baseline
-src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_refusal_beside_empty_content	missing	-	baseline
+src/providers/openrouter/completion.rs::test::refusal_fallback_applies_beside_reasoning_details	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter preserves top-level refusal text beside reasoning details.
+src/providers/openrouter/completion.rs::test::refusal_fallback_coexists_with_tool_calls	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter preserves top-level refusal text beside tool calls.
+src/providers/openrouter/completion.rs::test::refusal_fallback_defers_to_non_empty_content	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter leaves visible assistant text ahead of a sibling refusal.
+src/providers/openrouter/completion.rs::test::refusal_fallback_does_not_double_up_with_a_refusal_content_part	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter retains a refusal content part without duplicating the sibling refusal.
+src/providers/openrouter/completion.rs::test::refusal_fallback_ignores_an_empty_refusal	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter does not synthesize visible output for an empty refusal.
+src/providers/openrouter/completion.rs::test::refusal_fallback_keeps_raw_and_normalized_text_in_step	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter keeps the raw refusal field and normalized visible text aligned.
+src/providers/openrouter/completion.rs::test::refusal_fallback_leaves_a_tool_call_turn_alone	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter preserves tool-only assistant turns.
+src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_missing_content_refusal	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter surfaces a sibling refusal when content is absent.
+src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_null_content_refusal	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter surfaces a sibling refusal when content is null.
+src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_refusal_beside_empty_content	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter retains empty content and adds the visible sibling refusal.
 src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_array_system_message_marks_last_block	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_no_system_message_is_noop	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_preserves_non_text_blocks	missing	-	baseline
