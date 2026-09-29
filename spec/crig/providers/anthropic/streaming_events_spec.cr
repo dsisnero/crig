@@ -77,6 +77,24 @@ module Crig::Providers::Anthropic
       choice.not_nil!.kind.text_start?.should be_true
     end
 
+    it "preserves web search result blocks as raw text metadata" do
+      event = StreamingEvent.from_json_value(JSON.parse(%({
+        "type":"content_block_start",
+        "index":2,
+        "content_block":{
+          "type":"web_search_tool_result",
+          "tool_use_id":"srvtoolu_01",
+          "content":[{"type":"web_search_result","url":"https://example.com/shannon","title":"Claude Shannon","encrypted_content":"encrypted-content"}]
+        }
+      })))
+
+      choice, _, _ = Anthropic.handle_event(event, nil, nil)
+
+      choice.not_nil!.kind.text_start?.should be_true
+      raw = choice.not_nil!.additional_params.not_nil![ANTHROPIC_RAW_CONTENT_KEY]
+      raw["content"].as_a.first["encrypted_content"].as_s.should eq("encrypted-content")
+    end
+
     it "preserves a thinking signature delivered on content block start" do
       start = StreamingEvent.new(
         StreamingEventKind::ContentBlockStart,

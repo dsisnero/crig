@@ -104,6 +104,7 @@
   - [x] Anthropic streaming citation deltas: preserve citation metadata on normalized text.
   - [x] Anthropic streamed code execution: preserve provider-native result blocks for replay.
   - [x] Anthropic streaming text lifecycle: open text parts on content-block starts.
+  - [x] Anthropic streaming web-search results: preserve provider-native result blocks for replay.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.

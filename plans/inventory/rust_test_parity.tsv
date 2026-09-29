@@ -284,7 +284,7 @@ src/providers/anthropic/streaming.rs::test::test_thinking_delta_deserialization	
 src/providers/anthropic/streaming.rs::test::test_thinking_delta_does_not_interfere_with_tool_calls	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_thinking_delta_streaming_event_deserialization	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_tool_call_accumulation_with_multiple_deltas	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::test_web_search_content_block_start_events_deserialize	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::test_web_search_content_block_start_events_deserialize	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic streamed web-search result blocks retain their raw provider payload.
 src/providers/anthropic/streaming.rs::test::test_web_search_result_citations_delta_allows_null_title	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_web_search_result_citations_delta_streaming_event_deserialization	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::thinking_block_start_text_streams_as_the_first_delta	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic opening thinking text is emitted as the first reasoning stream delta.

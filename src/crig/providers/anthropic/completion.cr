@@ -558,8 +558,8 @@ module Crig
           new(Kind::ServerToolUse, id: id, name: name, input: input)
         end
 
-        def self.web_search_tool_result(tool_use_id : String) : self
-          new(Kind::WebSearchToolResult, tool_use_id: tool_use_id)
+        def self.web_search_tool_result(tool_use_id : String, raw_provider_content : JSON::Any? = nil) : self
+          new(Kind::WebSearchToolResult, tool_use_id: tool_use_id, raw_provider_content: raw_provider_content)
         end
 
         def self.code_execution_tool_result(tool_use_id : String, content : Array(ToolResultContent), raw_provider_content : JSON::Any? = nil) : self
@@ -611,7 +611,7 @@ module Crig
           when "server_tool_use"
             server_tool_use(hash["id"].as_s, hash["name"].as_s, hash["input"]? || JSON.parse(%({})))
           when "web_search_tool_result"
-            web_search_tool_result(hash["tool_use_id"].as_s)
+            web_search_tool_result(hash["tool_use_id"].as_s, value)
           when "code_execution_tool_result"
             raw_content = hash["content"]
             content = raw_content.as_a?.try(&.compact_map { |entry| ToolResultContent.from_json_value(entry) rescue nil }) || [] of ToolResultContent
@@ -623,7 +623,7 @@ module Crig
 
         # ameba:disable Metrics/CyclomaticComplexity
         def to_json(json : JSON::Builder) : Nil
-          if @kind.code_execution_tool_result? && (raw = @raw_provider_content)
+          if (@kind.code_execution_tool_result? || @kind.web_search_tool_result?) && (raw = @raw_provider_content)
             raw.to_json(json)
             return
           end
