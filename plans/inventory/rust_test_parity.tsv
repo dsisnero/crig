@@ -305,10 +305,10 @@ src/providers/chatgpt/mod.rs::test::test_merge_instructions_appends_existing_req
 src/providers/chatgpt/mod.rs::test::test_merge_instructions_avoids_duplicate_default	missing	-	baseline
 src/providers/chatgpt/mod.rs::test::test_merge_instructions_uses_default_when_missing	missing	-	baseline
 src/providers/chatgpt/mod.rs::test::test_parse_chatgpt_sse_completion	missing	-	baseline
-src/providers/cohere/client.rs::test::test_client_initialization	missing	-	baseline
-src/providers/cohere/completion.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	missing	-	baseline
+src/providers/cohere/client.rs::test::test_client_initialization	ported	spec/crig/providers/cohere/main_spec.cr	Cohere client initialization is covered.
+src/providers/cohere/completion.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	ported	spec/crig/providers/cohere/completion_response_spec.cr	Cohere documents serialize in provider shape.
 src/providers/cohere/completion.rs::test::finish_reason_maps_every_documented_wire_value	ported	spec/crig/providers/cohere/completion_response_spec.cr	Cohere's documented completion finish reasons map to canonical stop, length, tool-call, or other values.
-src/providers/cohere/completion.rs::test::max_tokens_is_forwarded_and_omitted_when_unset	missing	-	baseline
+src/providers/cohere/completion.rs::test::max_tokens_is_forwarded_and_omitted_when_unset	ported	spec/crig/providers/cohere/main_spec.cr	Cohere max tokens is conditional.
 src/providers/cohere/completion.rs::test::required_tool_choice_accepts_raw_tools_from_additional_params	missing	-	baseline
 src/providers/cohere/completion.rs::test::response_usage_matches_the_canonical_mapping	missing	-	baseline
 src/providers/cohere/completion.rs::test::test_convert_completion_message_to_message_and_back	missing	-	baseline
