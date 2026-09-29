@@ -315,11 +315,16 @@ module Crig
                        current_thinking,
                      }
                    when Content::Kind::Thinking
-                     {
-                       nil,
-                       current_tool_call,
-                       ThinkingState.new(content_block.thinking || "", content_block.signature || ""),
-                     }
+                     thinking_state = ThinkingState.new(content_block.thinking || "", content_block.signature || "")
+                     if thinking_state.thinking.empty?
+                       {nil, current_tool_call, thinking_state}
+                     else
+                       {
+                         Crig::RawStreamingChoice(StreamingCompletionResponse).reasoning_delta(nil, thinking_state.thinking),
+                         current_tool_call,
+                         thinking_state,
+                       }
+                     end
                    when Content::Kind::RedactedThinking
                      {
                        Crig::RawStreamingChoice(StreamingCompletionResponse).reasoning(

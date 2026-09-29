@@ -64,5 +64,20 @@ module Crig::Providers::Anthropic
 
       choice.not_nil!.reasoning_content.not_nil!.signature.should eq("delta_assembled")
     end
+
+    it "streams opening thinking text as the first reasoning delta" do
+      choice, _, thinking_state = Anthropic.handle_event(
+        StreamingEvent.new(
+          StreamingEventKind::ContentBlockStart,
+          content_block: Content.thinking("opening "),
+        ),
+        nil,
+        nil,
+      )
+
+      choice.not_nil!.kind.reasoning_delta?.should be_true
+      choice.not_nil!.reasoning_delta.should eq("opening ")
+      thinking_state.not_nil!.thinking.should eq("opening ")
+    end
   end
 end
