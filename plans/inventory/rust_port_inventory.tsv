@@ -2378,8 +2378,8 @@ src/providers/openrouter/completion.rs::test::openrouter_params_include_direct_r
 src/providers/openrouter/completion.rs::test::openrouter_request_carries_caller_max_tokens	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter completion and streaming request payloads retain caller max_tokens.
 src/providers/openrouter/completion.rs::test::openrouter_stop_with_tool_call_reports_tool_calls	test	ported	src/crig/completion.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter terminal stop upgrades to tool_calls when assistant output contains a tool call.
 src/providers/openrouter/completion.rs::test::openrouter_truncated_tool_arguments_do_not_destroy_the_response	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::raw_completion_choice_retains_logprobs	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::raw_completion_response_retains_routing_metadata	test	missing	-	auto-generated
+src/providers/openrouter/completion.rs::test::raw_completion_choice_retains_logprobs	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter raw choices retain documented logprobs payloads.
+src/providers/openrouter/completion.rs::test::raw_completion_response_retains_routing_metadata	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter_main_spec.cr	OpenRouter raw responses retain provider routing and service-tier metadata.
 src/providers/openrouter/completion.rs::test::refusal_fallback_applies_beside_reasoning_details	test	missing	-	auto-generated
 src/providers/openrouter/completion.rs::test::refusal_fallback_coexists_with_tool_calls	test	missing	-	auto-generated
 src/providers/openrouter/completion.rs::test::refusal_fallback_defers_to_non_empty_content	test	missing	-	auto-generated

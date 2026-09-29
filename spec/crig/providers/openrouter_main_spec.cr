@@ -643,6 +643,18 @@ describe Crig::Providers::OpenRouter::Message do
 end
 
 describe Crig::Providers::OpenRouter::CompletionResponse do
+  it "retains raw choice logprobs and routing metadata" do
+    response = Crig::Providers::OpenRouter::CompletionResponse.from_json(%({
+      "id":"gen-routing","object":"chat.completion","created":1,"model":"openai/gpt-4o-mini",
+      "provider":"OpenAI","service_tier":"default",
+      "choices":[{"index":0,"finish_reason":"stop","logprobs":{"content":[{"token":"cobalt","logprob":-0.01,"bytes":[99],"top_logprobs":[]}]},"message":{"role":"assistant","content":"ok"}}]
+    }))
+
+    response.provider.should eq("OpenAI")
+    response.service_tier.should eq("default")
+    response.choices.first.logprobs.not_nil!["content"].as_a.first["token"].as_s.should eq("cobalt")
+  end
+
   it "upgrades stop to tool calls when the response contains a tool call" do
     response = Crig::Providers::OpenRouter::CompletionResponse.from_json(%({
       "id":"gen-tool","object":"chat.completion","created":1,"model":"test",

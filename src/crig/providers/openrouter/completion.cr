@@ -1132,8 +1132,9 @@ module Crig
         getter native_finish_reason : String?
         getter message : Message
         getter finish_reason : String?
+        getter logprobs : JSON::Any?
 
-        def initialize(@index : Int32, @message : Message, @native_finish_reason : String? = nil, @finish_reason : String? = nil)
+        def initialize(@index : Int32, @message : Message, @native_finish_reason : String? = nil, @finish_reason : String? = nil, @logprobs : JSON::Any? = nil)
         end
 
         def self.from_json_value(value : JSON::Any) : self
@@ -1143,6 +1144,7 @@ module Crig
             Message.from_json_value(hash["message"]),
             hash["native_finish_reason"]?.try(&.as_s?),
             hash["finish_reason"]?.try(&.as_s?),
+            hash["logprobs"]?,
           )
         end
       end
@@ -1153,6 +1155,8 @@ module Crig
         getter created : Int64
         getter model : String
         getter choices : Array(Choice)
+        getter provider : String?
+        getter service_tier : String?
         @[JSON::Field(key: "system_fingerprint")]
         getter system_fingerprint : String?
         getter usage : Usage?
@@ -1163,6 +1167,8 @@ module Crig
           @created : Int64,
           @model : String,
           @choices : Array(Choice),
+          @provider : String? = nil,
+          @service_tier : String? = nil,
           @system_fingerprint : String? = nil,
           @usage : Usage? = nil,
         )
@@ -1176,6 +1182,8 @@ module Crig
             hash["created"].as_i64,
             hash["model"].as_s,
             hash["choices"].as_a.map { |entry| Choice.from_json_value(entry) },
+            hash["provider"]?.try(&.as_s?),
+            hash["service_tier"]?.try(&.as_s?),
             hash["system_fingerprint"]?.try(&.as_s?),
             hash["usage"]?.try(&.as_h?).try { |usage| Usage.from_json(usage.to_json) },
           )
