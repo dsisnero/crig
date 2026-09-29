@@ -279,6 +279,24 @@ describe Crig::Providers::Cohere::CompletionModel do
     payload["tool_choice"]?.should be_nil
   end
 
+  it "serializes supported tool choices as bare Cohere strings" do
+    {
+      Crig::Completion::ToolChoice.required => "REQUIRED",
+      Crig::Completion::ToolChoice.none     => "NONE",
+    }.each do |choice, expected|
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+        .tool_choice(choice)
+        .additional_params(JSON.parse(%({"tools":[{"type":"function","function":{"name":"ping"}}]})))
+        .build
+
+      payload = Crig::Providers::Cohere::CohereCompletionRequest
+        .from_request(Crig::Providers::Cohere::COMMAND_R, request)
+        .to_json_value
+
+      payload["tool_choice"].as_s.should eq(expected)
+    end
+  end
+
   it "rejects unsupported automatic and specific tool choices" do
     [
       Crig::Completion::ToolChoice.auto,
