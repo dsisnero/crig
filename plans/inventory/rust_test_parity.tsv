@@ -265,9 +265,9 @@ src/providers/anthropic/streaming.rs::test::streaming_body_drops_tool_choice_whe
 src/providers/anthropic/streaming.rs::test::streaming_body_is_blocking_body_plus_stream_flag_and_carries_output_schema	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::streaming_body_keeps_explicit_tool_choice_auto_when_tools_present_but_unset	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::streaming_request_keeps_documents_after_leading_system_messages	ported	spec/crig/providers/anthropic/streaming_request_spec.cr	Anthropic streaming request construction keeps documents after extracted leading system messages.
-src/providers/anthropic/streaming.rs::test::test_citations_delta_streaming_event_deserialization	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::test_citations_delta_streaming_event_deserialization	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic streaming citation deltas deserialize with their provider metadata.
 src/providers/anthropic/streaming.rs::test::test_code_execution_tool_result_block_is_preserved	missing	-	baseline
-src/providers/anthropic/streaming.rs::test::test_handle_citations_delta_event_preserves_metadata	missing	-	baseline
+src/providers/anthropic/streaming.rs::test::test_handle_citations_delta_event_preserves_metadata	ported	spec/crig/providers/anthropic/streaming_events_spec.cr	Anthropic streaming citation deltas become text additional params.
 src/providers/anthropic/streaming.rs::test::test_handle_input_json_delta_event	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_handle_redacted_thinking_content_block_start_event	missing	-	baseline
 src/providers/anthropic/streaming.rs::test::test_handle_signature_delta_event	missing	-	baseline

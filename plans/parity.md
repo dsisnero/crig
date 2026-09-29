@@ -101,6 +101,7 @@
   - [x] Anthropic thinking signatures: retain opening signatures and let signature deltas supersede them.
   - [x] Anthropic thinking starts: stream opening thinking text as its first reasoning delta.
   - [x] Anthropic streaming tool choice: omit tool choice when no tools are advertised.
+  - [x] Anthropic streaming citation deltas: preserve citation metadata on normalized text.
 - [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
   - [x] Mira structured-response identity and finish-reason normalization.

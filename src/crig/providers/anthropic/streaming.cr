@@ -296,6 +296,20 @@ module Crig
                        thinking_state.signature_from_delta = true
                      end
                      {nil, current_tool_call, thinking_state}
+                   when ContentDeltaKind::CitationsDelta
+                     citation = delta.citation || raise Crig::Completion::CompletionError.new("Missing Anthropic citation delta")
+                     additional_params = Crig::Providers::OpenAI.build_json_any do |json|
+                       json.object do
+                         json.field "citations" do
+                           json.array { citation.raw.to_json(json) }
+                         end
+                       end
+                     end
+                     {
+                       Crig::RawStreamingChoice(StreamingCompletionResponse).text_additional_params(additional_params),
+                       current_tool_call,
+                       current_thinking,
+                     }
                    end
                  when StreamingEventKind::ContentBlockStart
                    content_block = event.content_block || raise Crig::Completion::CompletionError.new("Missing Anthropic content block")

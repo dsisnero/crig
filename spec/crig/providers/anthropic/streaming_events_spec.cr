@@ -17,6 +17,28 @@ module Crig::Providers::Anthropic
       event.error.not_nil!["message"].as_s.should eq("Overloaded")
     end
 
+    it "preserves citation delta metadata as text additional params" do
+      event = StreamingEvent.from_json_value(JSON.parse(%({
+        "type":"content_block_delta",
+        "index":0,
+        "delta":{"type":"citations_delta","citation":{
+          "type":"char_location",
+          "cited_text":"The grass is green.",
+          "document_index":0,
+          "document_title":"Example",
+          "start_char_index":0,
+          "end_char_index":20
+        }}
+      })))
+
+      choice, _, _ = Anthropic.handle_event(event, nil, nil)
+
+      choice.not_nil!.kind.text_additional_params?.should be_true
+      citation = choice.not_nil!.additional_params.not_nil!["citations"].as_a.first
+      citation["type"].as_s.should eq("char_location")
+      citation["document_title"].as_s.should eq("Example")
+    end
+
     it "preserves a thinking signature delivered on content block start" do
       start = StreamingEvent.new(
         StreamingEventKind::ContentBlockStart,
