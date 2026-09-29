@@ -1247,8 +1247,21 @@ module Crig
             choice_value,
             @usage.try(&.token_usage) || Crig::Completion::Usage.new,
             self,
+            finish_reason: finish_reason_for(choice),
             provider: "openrouter",
           )
+        end
+
+        private def finish_reason_for(choice : Choice) : Crig::Completion::FinishReason?
+          if reason = choice.finish_reason
+            return Crig::Completion::FinishReason.from_wire(reason)
+          end
+
+          case native = choice.native_finish_reason
+          when "completed"         then Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
+          when "max_output_tokens" then Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+          when String              then Crig::Completion::FinishReason.from_wire(native)
+          end
         end
         # ameba:enable Metrics/CyclomaticComplexity
       end

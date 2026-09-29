@@ -925,7 +925,7 @@ src/providers/openrouter/completion.rs::test::id_less_encrypted_reasoning_replay
 src/providers/openrouter/completion.rs::test::mixed_user_content_preserves_order_around_tool_results	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_client_constructs_a_completion_model	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_content_filter_preserves_an_empty_turn	missing	-	baseline
-src/providers/openrouter/completion.rs::test::openrouter_finish_reasons_map_and_preserve_unknown_values	missing	-	baseline
+src/providers/openrouter/completion.rs::test::openrouter_finish_reasons_map_and_preserve_unknown_values	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter maps normalized and native finish reasons while preserving unknown spellings.
 src/providers/openrouter/completion.rs::test::openrouter_length_preserves_an_empty_turn_after_dropping_its_only_call	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_malformed_completed_tool_arguments_remain_loud	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_native_length_fallback_tolerates_truncated_tool_arguments	missing	-	baseline

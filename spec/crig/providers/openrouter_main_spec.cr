@@ -643,6 +643,25 @@ describe Crig::Providers::OpenRouter::Message do
 end
 
 describe Crig::Providers::OpenRouter::CompletionResponse do
+  it "maps normalized and native finish reasons while preserving unknown values" do
+    {
+      {"stop", nil, Crig::Completion::FinishReason::Kind::Stop},
+      {"length", nil, Crig::Completion::FinishReason::Kind::Length},
+      {"tool_calls", nil, Crig::Completion::FinishReason::Kind::ToolCalls},
+      {"content_filter", nil, Crig::Completion::FinishReason::Kind::ContentFilter},
+      {nil, "completed", Crig::Completion::FinishReason::Kind::Stop},
+      {nil, "max_output_tokens", Crig::Completion::FinishReason::Kind::Length},
+    }.each do |finish_reason, native_reason, expected|
+      response = Crig::Providers::OpenRouter::CompletionResponse.from_json(%({"id":"resp","object":"chat.completion","created":1,"model":"test","choices":[{"index":0,"finish_reason":#{finish_reason.to_json},"native_finish_reason":#{native_reason.to_json},"message":{"role":"assistant","content":"ok"}}]}))
+      response.to_completion_response.finish_reason.not_nil!.kind.should eq(expected)
+    end
+
+    unknown = Crig::Providers::OpenRouter::CompletionResponse.from_json(%({"id":"resp","object":"chat.completion","created":1,"model":"test","choices":[{"index":0,"finish_reason":"error","message":{"role":"assistant","content":"ok"}}]}))
+      .to_completion_response.finish_reason.not_nil!
+    unknown.kind.other?.should be_true
+    unknown.other.should eq("error")
+  end
+
   it "maps reasoning details back into typed core reasoning content with index ordering" do
     response = Crig::Providers::OpenRouter::CompletionResponse.from_json(%({
       "id":"resp_ordering",
