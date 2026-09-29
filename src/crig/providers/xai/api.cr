@@ -283,11 +283,13 @@ module Crig
               flush_user_content(items, text_parts, content_items, has_media)
               has_media = false
               tool_result = user_content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result")
-              call_id = tool_result.call_id || raise Crig::Completion::CompletionError.new("Tool result `call_id` is required for xAI Responses API")
+              call_id = tool_result.wire_call_id
               output = tool_result.content.to_a.map do |result_content|
                 case result_content.kind
                 when .text?
                   require_tool_result_text(result_content)
+                when .json?
+                  result_content.json_value.not_nil!.to_json
                 when .image?
                   raise Crig::Completion::CompletionError.new("xAI does not support images in tool results")
                 end
@@ -336,11 +338,12 @@ module Crig
             in .tool_call?
               flush_assistant_text(items, text_parts)
               tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call")
-              call_id = tool_call.call_id || raise Crig::Completion::CompletionError.new("Assistant tool call `call_id` is required for xAI Responses API")
-              items << function_call(call_id, tool_call.function.name, tool_call.function.arguments.to_json)
+              items << function_call(tool_call.wire_call_id, tool_call.function.name, tool_call.function.arguments.to_json)
             in .reasoning?
               flush_assistant_text(items, text_parts)
-              items << reasoning_item(assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning"))
+              if item = reasoning_item(assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning"))
+                items << item
+              end
             in .image?
               raise Crig::Completion::CompletionError.new("xAI does not support images in assistant content")
             end
@@ -379,8 +382,9 @@ module Crig
           text.text
         end
 
-        private def self.reasoning_item(reasoning : Crig::Completion::Reasoning) : Message
-          id = reasoning.id || raise Crig::Completion::CompletionError.new("Assistant reasoning `id` is required for xAI Responses replay")
+        private def self.reasoning_item(reasoning : Crig::Completion::Reasoning) : Message?
+          id = reasoning.id
+          return unless id
           encrypted_content = nil.as(String?)
           summary = [] of Crig::Providers::OpenAI::ReasoningSummary
 

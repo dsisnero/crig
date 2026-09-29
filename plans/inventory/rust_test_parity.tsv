@@ -1072,14 +1072,14 @@ src/providers/venice/completion.rs::test::completion_response_preserves_venice_b
 src/providers/venice/completion.rs::test::venice_parameters_only_serialize_set_fields	missing	-	baseline
 src/providers/venice/completion.rs::test::venice_parameters_wrap_into_additional_params	missing	-	baseline
 src/providers/voyageai.rs::test::test_client_initialization	missing	-	baseline
-src/providers/xai/api.rs::test::assistant_empty_reasoning_content_roundtrips_without_error	missing	-	baseline
-src/providers/xai/api.rs::test::assistant_reasoning_without_id_is_dropped_from_request_input	missing	-	baseline
-src/providers/xai/api.rs::test::assistant_redacted_reasoning_does_not_leak_into_summary_text	missing	-	baseline
-src/providers/xai/api.rs::test::assistant_redacted_reasoning_is_serialized_as_encrypted_content	missing	-	baseline
-src/providers/xai/api.rs::test::assistant_tool_call_without_call_id_replays_the_minted_handle	missing	-	baseline
-src/providers/xai/api.rs::test::mixed_user_content_preserves_order_without_duplicate_text	missing	-	baseline
-src/providers/xai/api.rs::test::serialized_message_type_tags_are_snake_case	missing	-	baseline
-src/providers/xai/api.rs::test::user_tool_result_without_call_id_replays_the_minted_handle	missing	-	baseline
+src/providers/xai/api.rs::test::assistant_empty_reasoning_content_roundtrips_without_error	ported	spec/crig/providers/xai/api_spec.cr	xAI serializes identified empty reasoning as an empty summary without encrypted content.
+src/providers/xai/api.rs::test::assistant_reasoning_without_id_is_dropped_from_request_input	ported	spec/crig/providers/xai/api_spec.cr	xAI drops id-less replayed reasoning rather than failing or minting a provider identifier.
+src/providers/xai/api.rs::test::assistant_redacted_reasoning_does_not_leak_into_summary_text	ported	spec/crig/providers/xai/api_spec.cr	xAI retains redacted reasoning only as encrypted content.
+src/providers/xai/api.rs::test::assistant_redacted_reasoning_is_serialized_as_encrypted_content	ported	spec/crig/providers/xai/api_spec.cr	xAI serializes redacted reasoning as encrypted content.
+src/providers/xai/api.rs::test::assistant_tool_call_without_call_id_replays_the_minted_handle	ported	spec/crig/providers/xai/api_spec.cr	xAI replays the core-minted assistant tool handle when provider call_id is absent.
+src/providers/xai/api.rs::test::mixed_user_content_preserves_order_without_duplicate_text	ported	spec/crig/providers/xai/api_spec.cr	xAI preserves text/tool-result order and serializes JSON tool results.
+src/providers/xai/api.rs::test::serialized_message_type_tags_are_snake_case	ported	spec/crig/providers/xai/api_spec.cr	xAI request message type tags use snake_case.
+src/providers/xai/api.rs::test::user_tool_result_without_call_id_replays_the_minted_handle	ported	spec/crig/providers/xai/api_spec.cr	xAI replays the core-minted tool-result handle when provider call_id is absent.
 src/providers/xai/api.rs::test::xai_direct_request_keeps_documents_after_system_messages	ported	spec/crig/providers/xai/api_spec.cr	xAI inserts normalized documents after leading system messages without duplication.
 src/providers/xai/api.rs::test::xai_request_includes_normalized_documents	ported	spec/crig/providers/xai/api_spec.cr	xAI forwards normalized documents into Responses request input.
 src/providers/xai/api.rs::test::xai_request_uses_responses_tool_choice_for_specific_tool	ported	spec/crig/providers/xai/api_spec.cr	xAI serializes a specific tool choice as a Responses function selector.

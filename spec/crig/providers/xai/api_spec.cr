@@ -42,7 +42,7 @@ describe Crig::Providers::XAI::Message do
     items.first.encrypted_content.should be_nil
   end
 
-  it "returns an error when assistant reasoning has no id" do
+  it "drops assistant reasoning with no provider id from request input" do
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
@@ -51,9 +51,9 @@ describe Crig::Providers::XAI::Message do
       "assistant_no_reasoning_id"
     )
 
-    expect_raises(Crig::Completion::CompletionError, /Assistant reasoning `id` is required/) do
-      Crig::Providers::XAI::Message.from_completion_message(message)
-    end
+    items = Crig::Providers::XAI::Message.from_completion_message(message)
+
+    items.any?(&.kind.reasoning?).should be_false
   end
 
   it "uses snake_case message type tags" do
@@ -64,15 +64,17 @@ describe Crig::Providers::XAI::Message do
     user_message.to_json_value["type"].as_s.should eq("message")
   end
 
-  it "returns an error when user tool results omit call_id" do
+  it "replays minted handles for user tool results with no provider call id" do
     message = Crig::Completion::Message.tool_result("tool_1", "result payload")
 
-    expect_raises(Crig::Completion::CompletionError, /Tool result `call_id` is required/) do
-      Crig::Providers::XAI::Message.from_completion_message(message)
-    end
+    items = Crig::Providers::XAI::Message.from_completion_message(message)
+
+    items.first.kind.function_call_output?.should be_true
+    items.first.call_id.not_nil!.should_not be_empty
+    items.first.output.should eq("result payload")
   end
 
-  it "returns an error when assistant tool calls omit call_id" do
+  it "replays minted handles for assistant tool calls with no provider call id" do
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
@@ -81,9 +83,40 @@ describe Crig::Providers::XAI::Message do
       "assistant_3"
     )
 
-    expect_raises(Crig::Completion::CompletionError, /Assistant tool call `call_id` is required/) do
-      Crig::Providers::XAI::Message.from_completion_message(message)
-    end
+    items = Crig::Providers::XAI::Message.from_completion_message(message)
+
+    items.first.kind.function_call?.should be_true
+    items.first.call_id.not_nil!.should_not be_empty
+    items.first.name.should eq("my_tool")
+  end
+
+  it "preserves mixed user content order around JSON tool results" do
+    tool_result = Crig::Completion::ToolResult.new(
+      "result-id",
+      "tool",
+      [Crig::Completion::ToolResultContent.json(JSON.parse(%({"ok":true})))],
+      Crig::Completion::ProviderCallId.new("call-id"),
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      [
+        Crig::Completion::UserContent.text("before").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: tool_result).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::UserContent.text("after").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ],
+    )
+
+    items = Crig::Providers::XAI::Message.from_completion_message(message)
+
+    items.map(&.kind).should eq([
+      Crig::Providers::XAI::Message::Kind::Message,
+      Crig::Providers::XAI::Message::Kind::FunctionCallOutput,
+      Crig::Providers::XAI::Message::Kind::Message,
+    ])
+    items[0].content.not_nil!.to_json_value.as_s.should eq("before")
+    items[1].call_id.should eq("call-id")
+    items[1].output.should eq(%({"ok":true}))
+    items[2].content.not_nil!.to_json_value.as_s.should eq("after")
   end
 end
 

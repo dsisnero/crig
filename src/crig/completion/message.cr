@@ -114,6 +114,10 @@ module Crig
         self.class.new(@id, @function, @call_id, @signature, additional_params, @provider)
       end
 
+      def wire_call_id : String
+        @provider.try(&.call_id) || @call_id.presence || @id
+      end
+
       def self.from_dual_wire(item_id : String, call_id : String, function : ToolFunction) : self
         provider = call_id.empty? ? nil : ProviderCallId.new(call_id, item_id.empty? ? nil : item_id)
         new(call_id, function, provider: provider)
