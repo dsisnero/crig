@@ -150,13 +150,14 @@ module Crig
             response = @model.client.post_json("/v2/chat", request_payload.to_json_value.to_json)
             text = response.body
             raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-            Crig::Streaming::StreamingCompletionResponse(StreamingCompletionResponse).from_raw_choices(parse_streaming_choices(text))
+            Crig::StreamingCompletionResponse(StreamingCompletionResponse).from_raw_choices(parse_streaming_choices(text))
           end
 
           private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(StreamingCompletionResponse))
             raw_choices = [] of Crig::RawStreamingChoice(StreamingCompletionResponse)
             current_tool_call : {String, String, String, String}? = nil
             final_usage = nil.as(Usage?)
+            saw_message_end = false
 
             text.each_line do |line|
               next unless line.starts_with?("data:")
@@ -172,6 +173,7 @@ module Crig
                 raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message(text_delta)
               in .message_end?
                 final_usage = event.message_end_delta.try(&.usage)
+                saw_message_end = true
               in .tool_call_start?
                 current_tool_call = parse_tool_call_start(event) || next
                 raw_choices << tool_call_name_delta(current_tool_call)
@@ -196,9 +198,11 @@ module Crig
               end
             end
 
-            raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).final_response(
-              StreamingCompletionResponse.new(final_usage)
-            )
+            if saw_message_end
+              raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).final_response(
+                StreamingCompletionResponse.new(final_usage)
+              )
+            end
             raw_choices
           end
 

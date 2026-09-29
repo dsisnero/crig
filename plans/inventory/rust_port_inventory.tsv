@@ -891,7 +891,7 @@ src/providers/cohere/mod.rs::const::EMBED_MULTILINGUAL_LIGHT_V3	const	ported	-	p
 src/providers/cohere/mod.rs::const::EMBED_MULTILINGUAL_V3	const	ported	-	ported in `src/crig/providers/cohere.cr`
 src/providers/cohere/mod.rs::const::EMBED_V4	const	ported	src/crig/providers/cohere.cr,spec/crig/providers/cohere/main_spec.cr	Ported v0.42 Cohere embedding model identifier and 1536-dimensional default.
 src/providers/cohere/mod.rs::test::embedding_dimensions_cover_every_live_embed_model	test	ported	spec/crig/providers/cohere/main_spec.cr	The v0.42 Embed v4 1536-dimensional lookup is covered alongside the exported model surface.
-src/providers/cohere/streaming.rs::struct::StreamingCompletionResponse	struct	ported	-	ported in `src/crig/providers/cohere/streaming.cr`
+src/providers/cohere/streaming.rs::struct::StreamingCompletionResponse	struct	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Cohere emits a terminal stream record only after message-end and preserves truncated streams without one.
 src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Cohere rejects malformed streaming JSON rather than silently skipping it.
 src/providers/cohere/streaming.rs::test::classify_known_event_decodes	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Known Cohere streaming event tags decode through the classifier.
 src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Known Cohere event tags with schema-defective payloads fail locally.

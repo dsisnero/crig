@@ -354,6 +354,69 @@ describe Crig::Providers::Cohere::CompletionModel do
 
     http_server.close
   end
+
+  it "does not synthesize a terminal response for a truncated Cohere stream" do
+    http_server = HTTP::Server.new do |context|
+      context.response.content_type = "text/event-stream"
+      context.response.print <<-SSE
+data: {"type":"message-start","id":"msg_1"}
+
+data: {"type":"content-delta","delta":{"message":{"content":{"text":"hi"}}}}
+
+SSE
+    end
+
+    begin
+      address = http_server.bind_tcp("127.0.0.1", 0)
+    rescue ex : Socket::BindError
+      ex.to_s.should contain("Operation not permitted")
+      http_server.close
+      next
+    end
+    spawn { http_server.listen }
+
+    model = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+      .completion_model(Crig::Providers::Cohere::COMMAND_R)
+    stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    items = [] of Crig::StreamedAssistantContent(Crig::Providers::Cohere::Streaming::StreamingCompletionResponse)
+    stream.each_item { |item| items << item }
+
+    items.select(&.kind.text?).map { |item| item.text.not_nil!.text }.should eq(["hi"])
+    items.any?(&.kind.final?).should be_false
+    stream.to_completion_response.raw_response.should be_nil
+
+    http_server.close
+  end
+
+  it "emits a terminal response when Cohere sends message-end without a delta" do
+    http_server = HTTP::Server.new do |context|
+      context.response.content_type = "text/event-stream"
+      context.response.print <<-SSE
+data: {"type":"message-end"}
+
+SSE
+    end
+
+    begin
+      address = http_server.bind_tcp("127.0.0.1", 0)
+    rescue ex : Socket::BindError
+      ex.to_s.should contain("Operation not permitted")
+      http_server.close
+      next
+    end
+    spawn { http_server.listen }
+
+    model = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+      .completion_model(Crig::Providers::Cohere::COMMAND_R)
+    stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    items = [] of Crig::StreamedAssistantContent(Crig::Providers::Cohere::Streaming::StreamingCompletionResponse)
+    stream.each_item { |item| items << item }
+
+    items.size.should eq(1)
+    items.first.kind.final?.should be_true
+
+    http_server.close
+  end
 end
 
 describe Crig::Providers::Cohere::Streaming::StreamingEvent do
