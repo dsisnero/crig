@@ -965,6 +965,9 @@ module Crig
           case content.kind
           in .text?
             text = content.text || raise Crig::Completion::MessageError.new("Missing assistant text")
+            if raw_content = text.additional_params.try(&.[]?(ANTHROPIC_RAW_CONTENT_KEY))
+              return [Content.from_json_value(raw_content)]
+            end
             [Content.text(text.text, citations: citations_from_text(text))]
           in .image?
             raise Crig::Completion::MessageError.new("Anthropic currently doesn't support images.")

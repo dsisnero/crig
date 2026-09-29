@@ -172,7 +172,7 @@ src/providers/anthropic/completion.rs::test::opus_4_8_hoists_system_message_in_i
 src/providers/anthropic/completion.rs::test::opus_4_8_preserves_mid_conversation_system_message	missing	-	baseline
 src/providers/anthropic/completion.rs::test::opus_4_8_preserves_mid_conversation_system_message_before_assistant_turn	ported	spec/crig/providers/anthropic/streaming_request_spec.cr	Claude Opus 4.8 retains system messages immediately before assistant turns.
 src/providers/anthropic/completion.rs::test::opus_4_8_preserves_system_message_after_assistant_server_tool_result	missing	-	baseline
-src/providers/anthropic/completion.rs::test::opus_4_8_preserves_system_message_after_assistant_server_tool_use	missing	-	baseline
+src/providers/anthropic/completion.rs::test::opus_4_8_preserves_system_message_after_assistant_server_tool_use	ported	spec/crig/providers/anthropic/streaming_request_spec.cr	Claude Opus 4.8 replays assistant server-tool blocks before valid system messages.
 src/providers/anthropic/completion.rs::test::page_location_citation_roundtrips	missing	-	baseline
 src/providers/anthropic/completion.rs::test::provider_text_response_concatenates_text_blocks_without_inserted_newlines	missing	-	baseline
 src/providers/anthropic/completion.rs::test::rig_tools_are_non_strict_by_default	missing	-	baseline

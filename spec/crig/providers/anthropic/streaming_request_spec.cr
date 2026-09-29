@@ -31,6 +31,28 @@ module Crig::Providers::Anthropic
       payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "system", "assistant", "user"])
     end
 
+    it "keeps Claude 4.8 system messages after assistant server tool replay" do
+      raw_tool = JSON.parse(%({"anthropic_content":{"type":"server_tool_use","id":"srvtoolu_01","name":"web_search","input":{"query":"clear daytime sky color"}}}))
+      assistant_content = [Crig::Completion::AssistantContent.text("", raw_tool)] of Crig::Completion::UserContent | Crig::Completion::AssistantContent
+      assistant = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        assistant_content,
+      )
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Ignored")
+        .message(assistant)
+        .message(Crig::Completion::Message.system("Answer in Spanish."))
+        .message(Crig::Completion::Message.assistant("Entendido."))
+        .max_tokens(64_i64)
+        .build
+
+      payload = AnthropicCompletionRequest.from_params(AnthropicRequestParams.new("claude-opus-4-8", request)).to_json_value
+
+      payload["system"]?.should be_nil
+      messages = payload["messages"].as_a
+      messages[0]["content"].as_a.first["type"].as_s.should eq("server_tool_use")
+      messages[1]["role"].as_s.should eq("system")
+    end
+
     it "drops tool choice when no tools are advertised" do
       requests = [] of JSON::Any
       http_server = HTTP::Server.new do |context|
