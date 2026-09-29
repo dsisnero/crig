@@ -211,12 +211,14 @@ module Crig
         property id : String
         property internal_call_id : String
         property input_json : String
+        property? provider_owned : Bool
 
         def initialize(
           @name : String = "",
           @id : String = "",
           @internal_call_id : String = "",
           @input_json : String = "",
+          @provider_owned : Bool = false,
         )
         end
       end
@@ -267,15 +269,19 @@ module Crig
                    when ContentDeltaKind::InputJsonDelta
                      if tool_call = current_tool_call
                        tool_call.input_json += delta.partial_json || ""
-                       {
-                         Crig::RawStreamingChoice(StreamingCompletionResponse).tool_call_delta(
-                           tool_call.id,
-                           tool_call.internal_call_id,
-                           Crig::ToolCallDeltaContent.delta(delta.partial_json || ""),
-                         ),
-                         tool_call,
-                         current_thinking,
-                       }
+                       if tool_call.provider_owned?
+                         {nil, tool_call, current_thinking}
+                       else
+                         {
+                           Crig::RawStreamingChoice(StreamingCompletionResponse).tool_call_delta(
+                             tool_call.id,
+                             tool_call.internal_call_id,
+                             Crig::ToolCallDeltaContent.delta(delta.partial_json || ""),
+                           ),
+                           tool_call,
+                           current_thinking,
+                         }
+                       end
                      else
                        {nil, current_tool_call, current_thinking}
                      end
@@ -334,6 +340,11 @@ module Crig
                        current_tool_call,
                        current_thinking,
                      }
+                   when Content::Kind::ServerToolUse
+                     initial_input = content_block.input
+                     input_json = initial_input.nil? || initial_input.raw.nil? ? "" : initial_input.to_json
+                     tool_call = ToolCallState.new(content_block.name || "", content_block.id || "", "", input_json, true)
+                     {nil, tool_call, current_thinking}
                    when Content::Kind::Thinking
                      thinking_state = ThinkingState.new(content_block.thinking || "", content_block.signature || "")
                      if thinking_state.thinking.empty?
@@ -397,6 +408,21 @@ module Crig
                    end
 
                    if tool_call = current_tool_call
+                     if tool_call.provider_owned?
+                       input = tool_call.input_json.empty? ? JSON.parse("{}") : JSON.parse(tool_call.input_json)
+                       raw = Crig::Providers::OpenAI.build_json_any do |json|
+                         json.object do
+                           json.field "type", "server_tool_use"
+                           json.field "id", tool_call.id
+                           json.field "name", tool_call.name
+                           json.field "input" { input.to_json(json) }
+                         end
+                       end
+                       params = Crig::Providers::OpenAI.build_json_any do |json|
+                         json.object { json.field(ANTHROPIC_RAW_CONTENT_KEY) { raw.to_json(json) } }
+                       end
+                       return {Crig::RawStreamingChoice(StreamingCompletionResponse).text_start(params), nil, current_thinking}
+                     end
                      json_str = tool_call.input_json.empty? ? "{}" : tool_call.input_json
                      arguments = JSON.parse(json_str)
                      return {

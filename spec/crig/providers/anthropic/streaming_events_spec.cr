@@ -95,6 +95,21 @@ module Crig::Providers::Anthropic
       raw["content"].as_a.first["encrypted_content"].as_s.should eq("encrypted-content")
     end
 
+    it "accumulates server tool input as provider-owned raw metadata" do
+      start = StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_01","name":"web_search","input":null}})))
+      choice, tool_state, thinking_state = Anthropic.handle_event(start, nil, nil)
+      choice.should be_nil
+
+      delta = StreamingEvent.from_json_value(JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"query\\":\\"claude shannon birth date\\"}"}})))
+      choice, tool_state, thinking_state = Anthropic.handle_event(delta, tool_state, thinking_state)
+      choice.should be_nil
+
+      choice, _, _ = Anthropic.handle_event(StreamingEvent.new(StreamingEventKind::ContentBlockStop), tool_state, thinking_state)
+      raw = choice.not_nil!.additional_params.not_nil![ANTHROPIC_RAW_CONTENT_KEY]
+      raw["type"].as_s.should eq("server_tool_use")
+      raw["input"]["query"].as_s.should eq("claude shannon birth date")
+    end
+
     it "preserves a thinking signature delivered on content block start" do
       start = StreamingEvent.new(
         StreamingEventKind::ContentBlockStart,
