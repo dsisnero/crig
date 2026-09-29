@@ -28,6 +28,28 @@ describe Crig::Providers::OpenRouter::Client do
   end
 end
 
+describe Crig::Providers::OpenRouter::Usage do
+  it "preserves completion reasoning details and the output-token fallback" do
+    usage = Crig::Providers::OpenRouter::Usage.from_json(%({
+      "prompt_tokens":10,
+      "total_tokens":30,
+      "completion_tokens_details":{"audio_tokens":0,"reasoning_tokens":12}
+    }))
+
+    normalized = usage.token_usage.not_nil!
+    normalized.output_tokens.should eq(20)
+    normalized.reasoning_tokens.should eq(12)
+
+    [nil, JSON.parse("null"), JSON.parse(%({"reasoning_tokens":0}))].each do |details|
+      body = {"prompt_tokens" => 5, "completion_tokens" => 3, "total_tokens" => 8}.to_json
+      body = JSON.parse(body).as_h
+      body["completion_tokens_details"] = details if details
+      Crig::Providers::OpenRouter::Usage.from_json(body.to_json).token_usage.not_nil!.reasoning_tokens.should eq(0)
+    end
+    Crig::Providers::OpenRouter::Usage.from_json(%({"prompt_tokens":1,"completion_tokens":1,"total_tokens":2})).to_json.should_not contain("completion_tokens_details")
+  end
+end
+
 describe Crig::Providers::OpenRouter::ProviderPreferences do
   it "matches the routing builder helpers and provider wrapper payload" do
     prefs = Crig::Providers::OpenRouter::ProviderPreferences.new

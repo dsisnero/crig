@@ -908,11 +908,11 @@ src/providers/openai/responses_api/websocket.rs::test::websocket_url_converts_ht
 src/providers/openai/responses_api/websocket.rs::test::websocket_url_rejects_unsupported_scheme	missing	-	baseline
 src/providers/openai/responses_api/websocket.rs::test::websocket_url_trims_trailing_slash	missing	-	baseline
 src/providers/openai/transcription.rs::test::usage_decodes_both_billing_shapes_and_keeps_unknown_ones	missing	-	baseline
-src/providers/openrouter/client.rs::test::completion_tokens_details_absent_null_or_zero_all_read_zero	missing	-	baseline
-src/providers/openrouter/client.rs::test::completion_tokens_details_does_not_disturb_the_output_token_fallback	missing	-	baseline
-src/providers/openrouter/client.rs::test::completion_tokens_details_is_omitted_when_absent	missing	-	baseline
-src/providers/openrouter/client.rs::test::completion_tokens_details_reaches_normalized_usage	missing	-	baseline
-src/providers/openrouter/client.rs::test::completion_tokens_details_tolerates_unmodeled_siblings	missing	-	baseline
+src/providers/openrouter/client.rs::test::completion_tokens_details_absent_null_or_zero_all_read_zero	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter absent, null, and zero completion details normalize to zero reasoning tokens.
+src/providers/openrouter/client.rs::test::completion_tokens_details_does_not_disturb_the_output_token_fallback	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter output tokens fall back to total minus prompt independently of detail fields.
+src/providers/openrouter/client.rs::test::completion_tokens_details_is_omitted_when_absent	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter omits absent completion detail fields on serialization.
+src/providers/openrouter/client.rs::test::completion_tokens_details_reaches_normalized_usage	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter completion reasoning details reach normalized usage.
+src/providers/openrouter/client.rs::test::completion_tokens_details_tolerates_unmodeled_siblings	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter completion detail decoding ignores unmodeled provider siblings.
 src/providers/openrouter/client.rs::test::test_client_initialization	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter clients initialize from direct and builder APIs.
 src/providers/openrouter/client.rs::test::test_with_app_categories_empty_list_no_header	ported	spec/crig/providers/openrouter_main_spec.cr	Empty OpenRouter category configuration retains no categories.
 src/providers/openrouter/client.rs::test::test_with_app_categories_sends_at_most_two_categories	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter marketplace categories retain at most two values.

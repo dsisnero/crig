@@ -82,6 +82,15 @@ module Crig
         end
       end
 
+      struct CompletionTokensDetails
+        include JSON::Serializable
+
+        getter reasoning_tokens : Int32 = 0
+
+        def initialize(@reasoning_tokens : Int32 = 0)
+        end
+      end
+
       struct Usage
         include JSON::Serializable
         include Crig::Completion::GetTokenUsage
@@ -95,6 +104,8 @@ module Crig
         getter cost : Float64 = 0.0
         @[JSON::Field(key: "prompt_tokens_details")]
         getter prompt_tokens_details : PromptTokensDetails?
+        @[JSON::Field(key: "completion_tokens_details", emit_null: false)]
+        getter completion_tokens_details : CompletionTokensDetails?
 
         def initialize(
           @prompt_tokens : Int32,
@@ -102,6 +113,7 @@ module Crig
           @completion_tokens : Int32 = 0,
           @cost : Float64 = 0.0,
           @prompt_tokens_details : PromptTokensDetails? = nil,
+          @completion_tokens_details : CompletionTokensDetails? = nil,
         )
         end
 
@@ -113,10 +125,11 @@ module Crig
                                          end
           Crig::Completion::Usage.new(
             input_tokens: @prompt_tokens.to_i64,
-            output_tokens: @completion_tokens.to_i64,
+            output_tokens: @completion_tokens.zero? ? (@total_tokens - @prompt_tokens).to_i64 : @completion_tokens.to_i64,
             total_tokens: @total_tokens.to_i64,
             cached_input_tokens: cached_input,
             cache_creation_input_tokens: cache_creation,
+            reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens.to_i64) || 0_i64,
           )
         end
       end
