@@ -1187,7 +1187,7 @@ src/providers/gemini/embedding.rs::method::EmbeddingModel.new	method	ported	-	po
 src/providers/gemini/embedding.rs::struct::EmbeddingModel	struct	ported	src/crig/providers/gemini/embedding.cr,spec/crig/providers/phase_4_media_error_spec.cr	Ported with shared HTTP status/body/header preservation for non-success responses.
 src/providers/gemini/embedding.rs::struct::EmbeddingResponse	struct	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
 src/providers/gemini/embedding.rs::struct::EmbeddingValues	struct	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
-src/providers/gemini/embedding.rs::test::test_embedding_values_deserializes_without_empty_values_field	test	missing	-	auto-generated
+src/providers/gemini/embedding.rs::test::test_embedding_values_deserializes_without_empty_values_field	test	ported	src/crig/providers/gemini/embedding.cr,spec/crig/providers/gemini/embedding_values_spec.cr	Gemini embedding values accept proto3-omitted empty value arrays.
 src/providers/gemini/embedding.rs::test::test_make_resolves_default_dims	test	ported	src/crig/providers/gemini/embedding.cr	default ndims mapping covered in spec/crig/providers/gemini/embedding_spec.cr
 src/providers/gemini/embedding.rs::test::test_make_respects_explicit_dims	test	ported	src/crig/providers/gemini/embedding.cr	default ndims mapping covered in spec/crig/providers/gemini/embedding_spec.cr
 src/providers/gemini/embedding.rs::test::test_model_default_ndims_lookup	test	ported	src/crig/providers/gemini/embedding.cr	default ndims mapping covered in spec/crig/providers/gemini/embedding_spec.cr

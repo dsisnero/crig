@@ -437,7 +437,7 @@ src/providers/gemini/completion.rs::test::test_vec_schema_conversion	missing	-	b
 src/providers/gemini/completion.rs::test::tool_result_literal_text_and_structured_json_remain_distinct	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini retains literal tool text as text while structured JSON remains structured.
 src/providers/gemini/completion.rs::test::tool_result_rejects_unsupported_image_media_types	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini tool-result images accept only JPEG, PNG, and WEBP media types.
 src/providers/gemini/completion.rs::test::wire_derived_tool_result_keeps_the_provider_id_on_the_wire	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini replays provider-issued function-response IDs.
-src/providers/gemini/embedding.rs::test::test_embedding_values_deserializes_without_empty_values_field	missing	-	baseline
+src/providers/gemini/embedding.rs::test::test_embedding_values_deserializes_without_empty_values_field	ported	spec/crig/providers/gemini/embedding_values_spec.cr	Gemini embedding values accept proto3-omitted empty value arrays.
 src/providers/gemini/embedding.rs::test::test_make_resolves_default_dims	missing	-	baseline
 src/providers/gemini/embedding.rs::test::test_make_respects_explicit_dims	missing	-	baseline
 src/providers/gemini/embedding.rs::test::test_model_default_ndims_lookup	missing	-	baseline

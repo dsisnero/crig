@@ -125,9 +125,9 @@ module Crig
       struct EmbeddingValues
         include JSON::Serializable
 
-        getter values : Array(Float64)
+        getter values : Array(Float64) = [] of Float64
 
-        def initialize(@values : Array(Float64))
+        def initialize(@values : Array(Float64) = [] of Float64)
         end
       end
 
