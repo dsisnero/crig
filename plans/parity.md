@@ -100,7 +100,7 @@
   - [x] OpenRouter generated images: normalize response images as response-only core content, preserve structured text replay around them, and reject ordinary assistant-image history.
   - [x] OpenRouter cache accounting: retain cache-hit and cache-write usage totals with sparse-response defaults.
   - [x] OpenRouter Gemini model role: normalize the gateway's role spelling into assistant content and usage.
-  - [x] OpenRouter assistant replay: omit response artifacts and preserve encrypted, redacted, summary, and signed reasoning details.
+  - [x] OpenRouter assistant replay: omit response artifacts; preserve encrypted, redacted, summary, and signed reasoning details; and normalize indexed reasoning blocks by ID and order.
   - [x] OpenRouter reasoning wire: serialize plain reasoning under the vendor key and retain id-less encrypted streaming blocks.
   - [x] OpenRouter mixed user/tool replay: split ordered user content around tool-result messages and retain provider-issued call IDs.
   - [x] OpenRouter signed tool replay: retain provider wire IDs for encrypted reasoning with minimal or absent metadata.
