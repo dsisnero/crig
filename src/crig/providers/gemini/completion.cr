@@ -1558,8 +1558,8 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "responseId")]
-        getter response_id : String
-        getter candidates : Array(ContentCandidate)
+        getter response_id : String = ""
+        getter candidates : Array(ContentCandidate) = [] of ContentCandidate
         @[JSON::Field(key: "promptFeedback")]
         getter prompt_feedback : PromptFeedback?
         @[JSON::Field(key: "usageMetadata")]
@@ -1568,8 +1568,8 @@ module Crig
         getter model_version : String?
 
         def initialize(
-          @response_id : String,
-          @candidates : Array(ContentCandidate),
+          @response_id : String = "",
+          @candidates : Array(ContentCandidate) = [] of ContentCandidate,
           @prompt_feedback : PromptFeedback? = nil,
           @usage_metadata : UsageMetadata? = nil,
           @model_version : String? = nil,

@@ -406,7 +406,7 @@ src/providers/gemini/completion.rs::test::test_deserialize_message_user	missing	
 src/providers/gemini/completion.rs::test::test_finish_reason_maps_every_wire_variant	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini maps documented STOP, MAX_TOKENS, and safety-filter terminal reasons.
 src/providers/gemini/completion.rs::test::test_finish_reason_wire_spelling_matches_serde	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini finish reasons serialize in their documented wire spelling.
 src/providers/gemini/completion.rs::test::test_flattened_schema	missing	-	baseline
-src/providers/gemini/completion.rs::test::test_generate_content_response_deserializes_without_candidates_or_response_id	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_generate_content_response_deserializes_without_candidates_or_response_id	ported	spec/crig/providers/gemini/blocked_response_spec.cr	Gemini blocked prompt responses accept omitted proto3 response IDs and empty candidate lists, then report the normalized no-candidate error.
 src/providers/gemini/completion.rs::test::test_logprobs_result_deserializes_official_json_field_names	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_markdown_document_conversion_to_text_part	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_markdown_url_document_conversion_to_file_data_part	missing	-	baseline
