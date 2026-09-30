@@ -549,27 +549,27 @@ module Crig
           ) : Array(self)
             case message.role
             in .user?
-              tool_results = [] of self
-              other_content = [] of UserContent
+              messages = [] of self
+              pending_user_content = [] of UserContent
 
               message.content.each do |content|
                 next unless user_content = content.as?(Crig::Completion::UserContent)
                 case user_content.kind
                 in .text?
                   text = user_content.text.try(&.text) || ""
-                  other_content << UserContent.text(text)
+                  pending_user_content << UserContent.text(text)
                 in .image?
                   image = user_content.image || raise Crig::Completion::CompletionError.new("Missing image content")
                   case image.data.kind
                   in .url?
                     url = image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI image URL is missing")
-                    other_content << UserContent.image(url, image.detail.try(&.to_s.downcase) || "auto")
+                    pending_user_content << UserContent.image(url, image.detail.try(&.to_s.downcase) || "auto")
                   in .base64?
                     media_type = image.media_type.try { |value| Crig::Completion::MimeType.image_to_mime_type(value) } ||
                                  raise Crig::Completion::CompletionError.new("OpenAI Image URI must have media type")
                     detail = image.detail || Crig::Completion::ImageDetail::Auto
                     data = image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI base64 image is missing")
-                    other_content << UserContent.image("data:#{media_type};base64,#{data}", detail.to_s.downcase)
+                    pending_user_content << UserContent.image("data:#{media_type};base64,#{data}", detail.to_s.downcase)
                   in .raw?, .string?, .file_id?, .unknown?
                     raise Crig::Completion::CompletionError.new("Unsupported document type: #{image.data.kind}")
                   end
@@ -578,7 +578,7 @@ module Crig
                   case document.data.kind
                   in .base64?, .string?
                     text = document.data.string_value || raise Crig::Completion::CompletionError.new("Document text is missing")
-                    other_content << UserContent.text(text)
+                    pending_user_content << UserContent.text(text)
                   in .url?, .raw?, .file_id?, .unknown?
                     raise Crig::Completion::CompletionError.new("Documents must be base64 or a string")
                   end
@@ -587,7 +587,7 @@ module Crig
                   case audio.data.kind
                   in .base64?
                     data = audio.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI audio data is missing")
-                    other_content << UserContent.audio(
+                    pending_user_content << UserContent.audio(
                       data,
                       Crig::Completion::MimeType.audio_to_mime_type(audio.media_type || Crig::Completion::AudioMediaType::MP3).sub("audio/", ""),
                     )
@@ -596,18 +596,33 @@ module Crig
                   end
                 in .tool_result?
                   tool_result = user_content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
-                  text = tool_result.content.to_a.map(&.text).join('\n')
-                  content_value = ToolResultContentValue.from_string(text, tool_result_array_content)
-                  tool_results << self.tool_result(tool_result.id, content_value)
+                  unless pending_user_content.empty?
+                    messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
+                    pending_user_content = [] of UserContent
+                  end
+                  parts = tool_result.content.to_a.map do |entry|
+                    entry.text.try(&.text) || entry.json_value.try(&.to_json) ||
+                      raise Crig::Completion::CompletionError.new("OpenAI Chat Completions does not support images in tool results")
+                  end
+                  content_value = if tool_result_array_content
+                                    ToolResultContentValue.new(
+                                      ToolResultContentValue::Kind::Array,
+                                      array_value: parts.map { |part| ToolResultContent.from_string(part) },
+                                    )
+                                  else
+                                    ToolResultContentValue.from_string(parts.join('\n'))
+                                  end
+                  messages << self.tool_result(tool_result.wire_call_id, content_value)
                 in .video?
                   raise Crig::Completion::CompletionError.new("Video is in unsupported format")
                 end
               end
 
-              return tool_results unless tool_results.empty?
+              unless pending_user_content.empty?
+                messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
+              end
 
-              content = Crig::OneOrMany(UserContent).many(other_content)
-              [user(content)]
+              messages
             in .system?
               [] of self
             in .assistant?

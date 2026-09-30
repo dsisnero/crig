@@ -107,6 +107,7 @@
   - [x] OpenRouter output usage: prefer reported completion totals and fall back to total-minus-prompt accounting when absent.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
+  - [x] OpenAI Chat Completions tool replay: preserve ordered mixed user content, provider and minted call IDs, and array-format text/JSON result boundaries.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.
   - [x] OpenAI Responses replay and rich tool output: preserve assistant reasoning/text/function-call ordering plus text, image, and JSON result boundaries.
   - [x] OpenAI Responses output-text extras: retain annotations and future sibling fields across generic replay while rejecting stored type/text overrides and id-less empty output.

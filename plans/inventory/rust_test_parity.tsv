@@ -687,11 +687,11 @@ src/providers/openai/completion/mod.rs::test::file_variant_round_trips_back_to_p
 src/providers/openai/completion/mod.rs::test::file_variant_with_file_id_only_round_trips_to_document_file_id	missing	-	baseline
 src/providers/openai/completion/mod.rs::test::flatten_text_content_parts_treats_refusals_as_text	missing	-	baseline
 src/providers/openai/completion/mod.rs::test::malformed_completed_tool_call_is_not_silently_dropped	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::minted_tool_ids_replay_as_a_consistent_pair	missing	-	baseline
+src/providers/openai/completion/mod.rs::test::minted_tool_ids_replay_as_a_consistent_pair	ported	spec/crig/providers/openai/mixed_user_content_spec.cr	OpenAI Chat replays a minted tool ID consistently in assistant calls and user results.
 src/providers/openai/completion/mod.rs::test::mixed_text_and_pdf_user_message_produces_two_content_parts	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	missing	-	baseline
+src/providers/openai/completion/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	ported	spec/crig/providers/openai/mixed_user_content_spec.cr	OpenAI Chat preserves ordered user content around tool-result messages and uses provider call IDs.
 src/providers/openai/completion/mod.rs::test::modern_output_cap_covers_exactly_the_reasoning_families	missing	-	baseline
-src/providers/openai/completion/mod.rs::test::multiple_tool_result_blocks_convert_to_distinct_content_parts	missing	-	baseline
+src/providers/openai/completion/mod.rs::test::multiple_tool_result_blocks_convert_to_distinct_content_parts	ported	spec/crig/providers/openai/mixed_user_content_spec.cr	OpenAI Chat preserves individual text and JSON tool-result blocks in array-format payloads.
 src/providers/openai/completion/mod.rs::test::non_pdf_document_still_serializes_as_text	missing	-	baseline
 src/providers/openai/completion/mod.rs::test::openai_chat_direct_request_keeps_documents_after_system_messages	missing	-	baseline
 src/providers/openai/completion/mod.rs::test::openai_chat_request_keeps_documents_after_system_messages	missing	-	baseline
