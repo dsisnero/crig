@@ -1172,7 +1172,7 @@ src/providers/gemini/completion.rs::test::test_tool_result_with_image_content	te
 src/providers/gemini/completion.rs::test::test_tool_result_with_url_image_is_rejected	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_txt_document_conversion_to_text_part	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_unary_response_with_unknown_finish_reason_stays_parseable	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown unary terminal reasons remain parseable and normalize verbatim.
-src/providers/gemini/completion.rs::test::test_unknown_block_reason_deserializes_verbatim	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::test_unknown_block_reason_deserializes_verbatim	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/block_reason_spec.cr	Gemini prompt feedback retains unknown block-reason wire spellings without decoder failure.
 src/providers/gemini/completion.rs::test::test_unknown_finish_reason_round_trips_verbatim	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown terminal reasons retain their exact wire spelling through reserialization.
 src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini proto3-JSON accepts an omitted zero total token count.
 src/providers/gemini/completion.rs::test::test_vec_schema_conversion	test	ported	-	covered in `spec/crig_spec.cr`.
