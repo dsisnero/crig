@@ -840,8 +840,8 @@ src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_
 src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_single_name_serializes_as_named_function	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::responses_tool_definitions_accept_nullable_strict	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::responses_usage_add_preserves_rhs_details_when_lhs_details_are_absent	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::responses_usage_deserializes_without_output_token_details	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::responses_usage_token_usage_preserves_reasoning_tokens	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::responses_usage_deserializes_without_output_token_details	ported	spec/crig/providers/openai/responses_usage_spec.cr	OpenAI Responses usage accepts omitted output-token details and normalizes zero reasoning tokens.
+src/providers/openai/responses_api/mod.rs::test::responses_usage_token_usage_preserves_reasoning_tokens	ported	spec/crig/providers/openai/responses_usage_spec.cr	OpenAI Responses usage retains provider reasoning-token detail in core usage.
 src/providers/openai/responses_api/mod.rs::test::service_tier_serializes_expected_strings	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::structured_reasoning_with_id_still_converts_to_input_item	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::tool_result_file_id_image_uses_the_native_wire_field	missing	-	baseline

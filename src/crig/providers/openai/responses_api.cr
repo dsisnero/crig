@@ -531,6 +531,7 @@ module Crig
             output_tokens: @output_tokens,
             total_tokens: @total_tokens,
             cached_input_tokens: @input_tokens_details.try(&.cached_tokens) || 0_i64,
+            reasoning_tokens: @output_tokens_details.try(&.reasoning_tokens) || 0_i64,
           )
         end
       end
