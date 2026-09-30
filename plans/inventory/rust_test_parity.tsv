@@ -398,7 +398,7 @@ src/providers/gemini/completion.rs::test::test_array_with_inline_items	missing	-
 src/providers/gemini/completion.rs::test::test_array_without_items_gets_default	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_completion_response_carries_normalized_metadata	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unary responses retain normalized terminal reasons.
 src/providers/gemini/completion.rs::test::test_completion_response_upgrades_stop_to_tool_calls	ported	spec/crig/providers/gemini/function_call_response_spec.cr	Gemini STOP terminals with function calls normalize to tool_calls.
-src/providers/gemini/completion.rs::test::test_completion_response_usage_preserves_cached_and_reasoning_tokens	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_completion_response_usage_preserves_cached_and_reasoning_tokens	ported	spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini normalized usage keeps provider total, cache, and reasoning counts separate.
 src/providers/gemini/completion.rs::test::test_create_request_body_with_documents	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_create_request_body_without_documents	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_deserialize_message_model	missing	-	baseline
@@ -413,7 +413,7 @@ src/providers/gemini/completion.rs::test::test_markdown_url_document_conversion_
 src/providers/gemini/completion.rs::test::test_message_conversion_model	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_message_conversion_tool_call	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_message_conversion_user	missing	-	baseline
-src/providers/gemini/completion.rs::test::test_modality_token_count_deserializes_without_zero_token_count	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_modality_token_count_deserializes_without_zero_token_count	ported	spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini proto3-JSON accepts omitted zero modality token counts.
 src/providers/gemini/completion.rs::test::test_object_schema	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_reasoning_signature_is_emitted_in_gemini_part	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_resolve_request_model_uses_default_when_unset	missing	-	baseline
@@ -432,7 +432,7 @@ src/providers/gemini/completion.rs::test::test_txt_document_conversion_to_text_p
 src/providers/gemini/completion.rs::test::test_unary_response_with_unknown_finish_reason_stays_parseable	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown unary terminal reasons remain parseable and normalize verbatim.
 src/providers/gemini/completion.rs::test::test_unknown_block_reason_deserializes_verbatim	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_unknown_finish_reason_round_trips_verbatim	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown terminal reasons retain their exact wire spelling through reserialization.
-src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	ported	spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini proto3-JSON accepts an omitted zero total token count.
 src/providers/gemini/completion.rs::test::test_vec_schema_conversion	missing	-	baseline
 src/providers/gemini/completion.rs::test::tool_result_literal_text_and_structured_json_remain_distinct	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini retains literal tool text as text while structured JSON remains structured.
 src/providers/gemini/completion.rs::test::tool_result_rejects_unsupported_image_media_types	missing	-	baseline

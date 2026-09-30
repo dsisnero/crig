@@ -1140,7 +1140,7 @@ src/providers/gemini/completion.rs::test::test_array_with_inline_items	test	port
 src/providers/gemini/completion.rs::test::test_array_without_items_gets_default	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_completion_response_carries_normalized_metadata	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unary responses retain normalized terminal reasons.
 src/providers/gemini/completion.rs::test::test_completion_response_upgrades_stop_to_tool_calls	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/function_call_response_spec.cr	Gemini STOP terminals with function calls normalize to tool_calls.
-src/providers/gemini/completion.rs::test::test_completion_response_usage_preserves_cached_and_reasoning_tokens	test	intentional_divergence	-	Gemini usage parsing test; needs mock response setup
+src/providers/gemini/completion.rs::test::test_completion_response_usage_preserves_cached_and_reasoning_tokens	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini normalized usage keeps provider total, cache, and reasoning counts separate.
 src/providers/gemini/completion.rs::test::test_create_request_body_with_documents	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_create_request_body_without_documents	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_deserialize_message_model	test	ported	-	covered in `spec/crig_spec.cr`.
@@ -1155,7 +1155,7 @@ src/providers/gemini/completion.rs::test::test_markdown_url_document_conversion_
 src/providers/gemini/completion.rs::test::test_message_conversion_model	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_message_conversion_tool_call	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_message_conversion_user	test	ported	-	covered in `spec/crig_spec.cr`.
-src/providers/gemini/completion.rs::test::test_modality_token_count_deserializes_without_zero_token_count	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::test_modality_token_count_deserializes_without_zero_token_count	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini proto3-JSON accepts omitted zero modality token counts.
 src/providers/gemini/completion.rs::test::test_object_schema	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_reasoning_signature_is_emitted_in_gemini_part	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_resolve_request_model_uses_default_when_unset	test	ported	-	covered in `spec/crig_spec.cr`
@@ -1174,7 +1174,7 @@ src/providers/gemini/completion.rs::test::test_txt_document_conversion_to_text_p
 src/providers/gemini/completion.rs::test::test_unary_response_with_unknown_finish_reason_stays_parseable	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown unary terminal reasons remain parseable and normalize verbatim.
 src/providers/gemini/completion.rs::test::test_unknown_block_reason_deserializes_verbatim	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_unknown_finish_reason_round_trips_verbatim	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown terminal reasons retain their exact wire spelling through reserialization.
-src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini proto3-JSON accepts an omitted zero total token count.
 src/providers/gemini/completion.rs::test::test_vec_schema_conversion	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::tool_result_literal_text_and_structured_json_remain_distinct	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini retains literal tool text as text while structured JSON remains structured.
 src/providers/gemini/completion.rs::test::tool_result_rejects_unsupported_image_media_types	test	missing	-	auto-generated

@@ -1393,13 +1393,13 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "promptTokenCount")]
-        getter prompt_token_count : Int32
+        getter prompt_token_count : Int32 = 0
         @[JSON::Field(key: "cachedContentTokenCount")]
         getter cached_content_token_count : Int32?
         @[JSON::Field(key: "candidatesTokenCount")]
         getter candidates_token_count : Int32?
         @[JSON::Field(key: "totalTokenCount")]
-        getter total_token_count : Int32
+        getter total_token_count : Int32 = 0
         @[JSON::Field(key: "thoughtsTokenCount")]
         getter thoughts_token_count : Int32?
         @[JSON::Field(key: "toolUsePromptTokenCount")]
@@ -1417,14 +1417,13 @@ module Crig
 
         def token_usage : Crig::Completion::Usage
           input_tokens = @prompt_token_count.to_i64
-          output_tokens = (@cached_content_token_count || 0).to_i64 +
-                          (@candidates_token_count || 0).to_i64 +
-                          (@thoughts_token_count || 0).to_i64
+          output_tokens = (@candidates_token_count || 0).to_i64
           Crig::Completion::Usage.new(
             input_tokens: input_tokens,
             output_tokens: output_tokens,
-            total_tokens: input_tokens + output_tokens,
+            total_tokens: @total_token_count.to_i64,
             cached_input_tokens: (@cached_content_token_count || 0).to_i64,
+            reasoning_tokens: (@thoughts_token_count || 0).to_i64,
             tool_use_prompt_tokens: (@tool_use_prompt_token_count || 0).to_i64,
           )
         end
@@ -1436,9 +1435,9 @@ module Crig
         @[JSON::Field(key: "modality")]
         getter modality : Modality
         @[JSON::Field(key: "tokenCount")]
-        getter token_count : Int32
+        getter token_count : Int32 = 0
 
-        def initialize(@modality : Modality, @token_count : Int32)
+        def initialize(@modality : Modality, @token_count : Int32 = 0)
         end
       end
 
