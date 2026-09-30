@@ -152,6 +152,7 @@
   - [x] Mistral raw request-finalization edge cases: refusal retagging, text flattening, fail-closed unsupported content, and idempotence.
   - [x] Mistral streaming response lifecycle and provider-native terminal usage regression.
   - [x] Gemini tool-result replay: retain literal versus JSON output types, replay provider IDs, and omit minted local IDs.
+  - [x] Gemini terminals: normalize the full documented finish-reason vocabulary and preserve unknown wire values through unary and streaming parsing.
   - [x] Copilot trusted token routing, panel/edits intent headers, typed Responses normalization, and streaming request-ID terminals.
 - [ ] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
 
