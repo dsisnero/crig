@@ -98,6 +98,7 @@
   - [x] OpenRouter streaming truncation: use native max-output fallback to drop partial calls, while an explicit tool_calls terminal remains loud.
   - [x] OpenRouter prompt caching: expose the opt-in model setting and mark the first system prompt with an ephemeral cache boundary.
   - [x] OpenRouter generated images: normalize response images as response-only core content and exclude them from replayed history.
+  - [x] OpenRouter cache accounting: retain cache-hit and cache-write usage totals with sparse-response defaults.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.

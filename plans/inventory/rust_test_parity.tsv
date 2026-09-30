@@ -952,12 +952,12 @@ src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_string_s
 src/providers/openrouter/completion.rs::test::test_assistant_images_not_serialized_in_request	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_assistant_reasoning_emits_openrouter_reasoning_details	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_assistant_redacted_reasoning_emits_encrypted_detail_not_text	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_completion_response_cache_tokens_absent_defaults_to_zero	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_completion_response_cache_tokens_absent_defaults_to_zero	ported	spec/crig/providers/openrouter/usage_spec.cr	OpenRouter defaults missing cache-accounting totals to zero.
 src/providers/openrouter/completion.rs::test::test_completion_response_deserialization_gemini_flash	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_deserialization_gemini_model_role	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter response data URLs normalize to response-only base64 images.
 src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images_url	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter response image URLs normalize to response-only URL images.
-src/providers/openrouter/completion.rs::test::test_completion_response_maps_cache_token_accounting	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_completion_response_maps_cache_token_accounting	ported	spec/crig/providers/openrouter/usage_spec.cr	OpenRouter retains cached-input and cache-creation token accounting.
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_respects_index_ordering	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_with_multiple_ids_stay_separate	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_usage_falls_back_when_completion_tokens_missing	missing	-	baseline
