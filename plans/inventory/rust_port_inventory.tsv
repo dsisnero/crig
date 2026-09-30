@@ -1167,7 +1167,7 @@ src/providers/gemini/completion.rs::test::test_thought_signature_is_preserved_fr
 src/providers/gemini/completion.rs::test::test_tool_parameters_to_schema_handles_nullable_type_arrays	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_tool_parameters_to_schema_maps_no_arg_tool_to_none	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_tool_parameters_to_schema_resolves_defs_ref	test	missing	-	auto-generated
-src/providers/gemini/completion.rs::test::test_tool_protocol_finish_reason_returns_response_error	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::test_tool_protocol_finish_reason_returns_response_error	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_protocol_error_spec.cr	Gemini tool-protocol terminal reasons surface provider response errors with the finish message.
 src/providers/gemini/completion.rs::test::test_tool_result_with_image_content	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_tool_result_with_url_image_is_rejected	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_txt_document_conversion_to_text_part	test	ported	-	covered in `spec/crig_spec.cr`.
