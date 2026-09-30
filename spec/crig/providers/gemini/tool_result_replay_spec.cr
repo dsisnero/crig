@@ -38,4 +38,29 @@ describe "Gemini tool-result replay" do
 
     JSON.parse(response.to_json)["id"]?.should be_nil
   end
+
+  it "rejects unsupported tool-result image media types" do
+    [
+      Crig::Completion::ImageMediaType::GIF,
+      Crig::Completion::ImageMediaType::HEIC,
+      Crig::Completion::ImageMediaType::HEIF,
+      Crig::Completion::ImageMediaType::SVG,
+    ].each do |media_type|
+      message = Crig::Completion::Message.from(
+        Crig::Completion::UserContent.new(
+          Crig::Completion::UserContent::Kind::ToolResult,
+          tool_result: Crig::Completion::ToolResult.new(
+            "image_tool",
+            Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
+              Crig::Completion::ToolResultContent.image_base64("image-data", media_type)
+            )
+          ),
+        )
+      )
+
+      expect_raises(Crig::Completion::MessageError, /supported types are JPEG, PNG, and WEBP/) do
+        Crig::Providers::Gemini::Content.from_message(message)
+      end
+    end
+  end
 end

@@ -435,7 +435,7 @@ src/providers/gemini/completion.rs::test::test_unknown_finish_reason_round_trips
 src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	ported	spec/crig/providers/gemini/usage_metadata_spec.cr	Gemini proto3-JSON accepts an omitted zero total token count.
 src/providers/gemini/completion.rs::test::test_vec_schema_conversion	missing	-	baseline
 src/providers/gemini/completion.rs::test::tool_result_literal_text_and_structured_json_remain_distinct	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini retains literal tool text as text while structured JSON remains structured.
-src/providers/gemini/completion.rs::test::tool_result_rejects_unsupported_image_media_types	missing	-	baseline
+src/providers/gemini/completion.rs::test::tool_result_rejects_unsupported_image_media_types	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini tool-result images accept only JPEG, PNG, and WEBP media types.
 src/providers/gemini/completion.rs::test::wire_derived_tool_result_keeps_the_provider_id_on_the_wire	ported	spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini replays provider-issued function-response IDs.
 src/providers/gemini/embedding.rs::test::test_embedding_values_deserializes_without_empty_values_field	missing	-	baseline
 src/providers/gemini/embedding.rs::test::test_make_resolves_default_dims	missing	-	baseline

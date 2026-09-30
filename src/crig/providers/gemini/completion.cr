@@ -525,6 +525,9 @@ module Crig
           case image.data.kind
           in .base64?
             media_type = image.media_type || raise Crig::Completion::MessageError.new("Image media type is required for Gemini tool results")
+            unless media_type.jpeg? || media_type.png? || media_type.webp?
+              raise Crig::Completion::MessageError.new("Gemini tool-result image supported types are JPEG, PNG, and WEBP")
+            end
             FunctionResponsePart.new(
               inline_data: FunctionResponseInlineData.new(
                 Crig::Completion::MimeType.image_to_mime_type(media_type),
