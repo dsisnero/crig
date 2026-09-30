@@ -50,6 +50,25 @@ describe "OpenRouter generated response images" do
     replay = Crig::Providers::OpenRouter::Message.from_core_message(mixed)
     replay.size.should eq(1)
     replay.first.assistant_content.map(&.text).should eq(["Here is your image."])
+    replay.first.to_json_value.should eq(JSON.parse(%({
+      "role":"assistant",
+      "content":[{"type":"text","text":"Here is your image."}]
+    })))
     Crig::Providers::OpenRouter::Message.from_core_message(image_only).should eq([] of Crig::Providers::OpenRouter::Message)
+  end
+
+  it "rejects ordinary assistant images in replayed history" do
+    image = Crig::Completion::AssistantContent.image_base64(
+      "abc",
+      Crig::Completion::ImageMediaType::PNG,
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(image),
+    )
+
+    expect_raises(Crig::Completion::CompletionError, /OpenRouter does not support assistant image content/) do
+      Crig::Providers::OpenRouter::Message.from_core_message(message)
+    end
   end
 end

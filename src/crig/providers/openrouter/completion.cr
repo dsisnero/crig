@@ -836,6 +836,7 @@ module Crig
         getter reasoning : String?
         getter reasoning_details : Array(ReasoningDetails)
         getter images : Array(ResponseImage)
+        getter assistant_content_as_array : Bool
         getter tool_call_id : String?
         getter tool_result_content : String?
 
@@ -851,6 +852,7 @@ module Crig
           @reasoning : String? = nil,
           @reasoning_details : Array(ReasoningDetails) = [] of ReasoningDetails,
           @images : Array(ResponseImage) = [] of ResponseImage,
+          @assistant_content_as_array : Bool = false,
           @tool_call_id : String? = nil,
           @tool_result_content : String? = nil,
         )
@@ -869,8 +871,9 @@ module Crig
           tool_calls : Array(Crig::Providers::OpenAI::Chat::ToolCall) = [] of Crig::Providers::OpenAI::Chat::ToolCall,
           reasoning : String? = nil,
           reasoning_details : Array(ReasoningDetails) = [] of ReasoningDetails,
+          assistant_content_as_array : Bool = false,
         ) : self
-          new(Kind::Assistant, assistant_content: content, tool_calls: tool_calls, reasoning: reasoning, reasoning_details: reasoning_details)
+          new(Kind::Assistant, assistant_content: content, tool_calls: tool_calls, reasoning: reasoning, reasoning_details: reasoning_details, assistant_content_as_array: assistant_content_as_array)
         end
 
         def self.tool_result(tool_call_id : String, content : String) : self
@@ -1041,13 +1044,13 @@ module Crig
                   response_only_images = true
                   next
                 end
-                raise Crig::Completion::CompletionError.new("OpenRouter currently doesn't support non-generated images.")
+                raise Crig::Completion::CompletionError.new("OpenRouter does not support assistant image content in request history; pass images as user image inputs instead")
               end
             end
 
             return [] of self if response_only_images && text_content.empty? && tool_calls.empty? && reasoning.nil? && reasoning_details.empty?
 
-            [assistant(text_content, tool_calls, reasoning, reasoning_details)]
+            [assistant(text_content, tool_calls, reasoning, reasoning_details, response_only_images)]
           end
         end
 
@@ -1081,7 +1084,7 @@ module Crig
               in .assistant?
                 json.field "role", "assistant"
                 content = @assistant_content
-                if content.size == 1 && content.first.kind.text?
+                if content.size == 1 && content.first.kind.text? && !@assistant_content_as_array
                   json.field "content", content.first.text
                 else
                   json.field "content" do

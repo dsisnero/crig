@@ -2426,7 +2426,7 @@ src/providers/openrouter/completion.rs::test::test_message_user_with_file_serial
 src/providers/openrouter/completion.rs::test::test_message_user_with_mixed_content_serialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_message_user_with_text_serialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_message_user_with_video_serialization	test	ported	-	covered in `spec/crig_spec.cr`
-src/providers/openrouter/completion.rs::test::test_mixed_text_and_generated_image_replays_text_only_for_openrouter	test	missing	-	auto-generated
+src/providers/openrouter/completion.rs::test::test_mixed_text_and_generated_image_replays_text_only_for_openrouter	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter omits generated image artifacts while retaining structured assistant text replay.
 src/providers/openrouter/completion.rs::test::test_openai_file_id_content_round_trips_through_rig_to_openrouter_error	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openrouter/completion.rs::test::test_openrouter_request_maps_output_schema_to_response_format	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
 src/providers/openrouter/completion.rs::test::test_openrouter_request_merges_output_schema_with_provider_preferences	test	intentional_divergence	-	Provider integration test requiring HTTP/SSE mock infrastructure; will be ported in targeted test pass
@@ -2463,7 +2463,7 @@ src/providers/openrouter/completion.rs::test::test_throughput_threshold_percenti
 src/providers/openrouter/completion.rs::test::test_throughput_threshold_simple	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_tool_call_minimal_params_fall_back_to_wire_id	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/assistant_replay_spec.cr	OpenRouter signed tool calls retain minimal format metadata and their provider wire ID.
 src/providers/openrouter/completion.rs::test::test_tool_call_signature_without_params_uses_wire_id_for_encrypted_detail	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/assistant_replay_spec.cr	OpenRouter signed tool calls without metadata retain their provider wire ID.
-src/providers/openrouter/completion.rs::test::test_unmarked_assistant_image_history_errors_for_openrouter	test	missing	-	auto-generated
+src/providers/openrouter/completion.rs::test::test_unmarked_assistant_image_history_errors_for_openrouter	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter rejects ordinary assistant-image history rather than replaying it.
 src/providers/openrouter/completion.rs::test::test_user_content_audio_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_user_content_audio_serialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_user_content_file_base64_serialization	test	ported	-	covered in `spec/crig_spec.cr`
