@@ -1130,7 +1130,7 @@ src/providers/gemini/completion.rs::struct::Tool	struct	ported	-	ported in `src/
 src/providers/gemini/completion.rs::struct::ToolConfig	struct	ported	-	ported in `src/crig/providers/gemini/completion.cr`.
 src/providers/gemini/completion.rs::struct::TopCandidate	struct	ported	src/crig/providers/gemini/completion.cr,spec/crig_spec.cr	Ported as `Crig::Providers::Gemini::TopCandidate`.
 src/providers/gemini/completion.rs::struct::UsageMetadata	struct	ported	-	ported in `src/crig/providers/gemini/completion.cr`.
-src/providers/gemini/completion.rs::test::echoed_minted_handle_never_reaches_the_function_response_id	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::echoed_minted_handle_never_reaches_the_function_response_id	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini omits local minted handles from function-response IDs.
 src/providers/gemini/completion.rs::test::ingested_nameless_results_resolve_their_name_at_request_assembly	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::mixed_inline_image_and_json_keep_structured_value_and_media_part	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::mixed_inline_images_and_text_keep_text_response_and_ordered_parts	test	missing	-	auto-generated
@@ -1176,9 +1176,9 @@ src/providers/gemini/completion.rs::test::test_unknown_block_reason_deserializes
 src/providers/gemini/completion.rs::test::test_unknown_finish_reason_round_trips_verbatim	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_usage_metadata_deserializes_without_total_token_count	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::test_vec_schema_conversion	test	ported	-	covered in `spec/crig_spec.cr`.
-src/providers/gemini/completion.rs::test::tool_result_literal_text_and_structured_json_remain_distinct	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::tool_result_literal_text_and_structured_json_remain_distinct	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini retains literal tool text as text while structured JSON remains structured.
 src/providers/gemini/completion.rs::test::tool_result_rejects_unsupported_image_media_types	test	missing	-	auto-generated
-src/providers/gemini/completion.rs::test::wire_derived_tool_result_keeps_the_provider_id_on_the_wire	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::wire_derived_tool_result_keeps_the_provider_id_on_the_wire	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini replays provider-issued function-response IDs.
 src/providers/gemini/embedding.rs::const::EMBEDDING_001	const	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
 src/providers/gemini/embedding.rs::const::EMBEDDING_004	const	ported	-	ported in `src/crig/providers/gemini/embedding.cr`.
 src/providers/gemini/embedding.rs::func::new	func	ported	src/crig/providers/gemini/embedding.cr,spec/crig_spec.cr	Gemini embedding helper construction is ported through native Crystal constructors with direct model/runtime coverage.

@@ -121,10 +121,12 @@ module Crig
         include JSON::Serializable
 
         getter name : String
+        @[JSON::Field(emit_null: false)]
+        getter id : String?
         getter response : JSON::Any?
         getter parts : Array(FunctionResponsePart)?
 
-        def initialize(@name : String, @response : JSON::Any? = nil, @parts : Array(FunctionResponsePart)? = nil)
+        def initialize(@name : String, @id : String? = nil, @response : JSON::Any? = nil, @parts : Array(FunctionResponsePart)? = nil)
         end
       end
 
@@ -480,7 +482,7 @@ module Crig
             case item.kind
             in .text?
               text = item.text.try(&.text) || ""
-              parsed = parse_tool_result_text(text)
+              parsed = JSON::Any.new(text)
               response_json = if existing = response_json
                                 merge_tool_result_response(existing, parsed)
                               else
@@ -489,8 +491,7 @@ module Crig
             in .image?
               parts << function_response_part_for_image(item.image.as(Crig::Completion::Image))
             in .json?
-              json_str = item.json_value.try(&.to_json) || "{}"
-              parsed = parse_tool_result_text(json_str)
+              parsed = item.json_value || JSON::Any.new(nil)
               response_json = if existing = response_json
                                 merge_tool_result_response(existing, parsed)
                               else
@@ -502,7 +503,8 @@ module Crig
           new(
             PartKind.function_response(
               FunctionResponse.new(
-                tool_result.id,
+                tool_result.name,
+                tool_result.call_id,
                 response: response_json,
                 parts: parts.empty? ? nil : parts,
               )
@@ -515,12 +517,6 @@ module Crig
           object = existing.as_h.dup
           object["text"] = parsed
           JSON.parse(object.to_json)
-        end
-
-        private def self.parse_tool_result_text(text : String) : JSON::Any
-          JSON.parse(text)
-        rescue JSON::ParseException
-          JSON.parse(text.to_json)
         end
 
         private def self.function_response_part_for_image(image : Crig::Completion::Image) : FunctionResponsePart
