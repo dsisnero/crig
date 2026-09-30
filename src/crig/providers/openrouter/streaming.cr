@@ -244,6 +244,11 @@ module Crig
                 next unless current[0] == encrypted_id
                 tool_calls[index] = {current[0], current[1], current[2], detail.data, detail.to_json_value}
               end
+            else
+              raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).reasoning(
+                nil,
+                Crig::Completion::ReasoningContent.encrypted(detail.data || ""),
+              )
             end
           end
 
