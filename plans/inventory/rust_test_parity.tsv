@@ -955,8 +955,8 @@ src/providers/openrouter/completion.rs::test::test_assistant_redacted_reasoning_
 src/providers/openrouter/completion.rs::test::test_completion_response_cache_tokens_absent_defaults_to_zero	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_deserialization_gemini_flash	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_deserialization_gemini_model_role	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images_url	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter response data URLs normalize to response-only base64 images.
+src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images_url	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter response image URLs normalize to response-only URL images.
 src/providers/openrouter/completion.rs::test::test_completion_response_maps_cache_token_accounting	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_respects_index_ordering	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_with_multiple_ids_stay_separate	missing	-	baseline
@@ -967,8 +967,8 @@ src/providers/openrouter/completion.rs::test::test_data_collection_default	missi
 src/providers/openrouter/completion.rs::test::test_data_collection_serialization	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_final_request_body_applies_prompt_caching_to_converted_completion_request	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_final_request_body_preserves_stream_flag_when_prompt_caching_enabled	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_generated_images_do_not_break_assistant_history_conversion	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_image_only_assistant_history_is_omitted_for_openrouter	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_generated_images_do_not_break_assistant_history_conversion	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter excludes response-only images while retaining assistant text during replay.
+src/providers/openrouter/completion.rs::test::test_image_only_assistant_history_is_omitted_for_openrouter	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter omits image-only response artifacts from assistant replay.
 src/providers/openrouter/completion.rs::test::test_latency_threshold_percentile	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_latency_threshold_simple	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_max_price_all_fields	missing	-	baseline

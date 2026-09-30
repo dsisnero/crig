@@ -835,6 +835,7 @@ module Crig
         getter tool_calls : Array(Crig::Providers::OpenAI::Chat::ToolCall)
         getter reasoning : String?
         getter reasoning_details : Array(ReasoningDetails)
+        getter images : Array(ResponseImage)
         getter tool_call_id : String?
         getter tool_result_content : String?
 
@@ -849,6 +850,7 @@ module Crig
           @tool_calls : Array(Crig::Providers::OpenAI::Chat::ToolCall) = [] of Crig::Providers::OpenAI::Chat::ToolCall,
           @reasoning : String? = nil,
           @reasoning_details : Array(ReasoningDetails) = [] of ReasoningDetails,
+          @images : Array(ResponseImage) = [] of ResponseImage,
           @tool_call_id : String? = nil,
           @tool_result_content : String? = nil,
         )
@@ -938,6 +940,7 @@ module Crig
               tool_calls: hash["tool_calls"]?.try(&.as_a?).try(&.compact_map { |entry| parse_tool_call(entry, tolerate_truncated_tool_arguments) }) || [] of Crig::Providers::OpenAI::Chat::ToolCall,
               reasoning: hash["reasoning"]?.try(&.as_s?),
               reasoning_details: hash["reasoning_details"]?.try(&.as_a?).try(&.map { |entry| ReasoningDetails.from_json_value(entry) }) || [] of ReasoningDetails,
+              images: hash["images"]?.try(&.as_a?).try(&.map { |entry| ResponseImage.from_json_value(entry) }) || [] of ResponseImage,
             )
           when "tool"
             tool_result(hash["tool_call_id"].as_s, hash["content"].as_s)
@@ -977,6 +980,7 @@ module Crig
             tool_calls = [] of Crig::Providers::OpenAI::Chat::ToolCall
             reasoning = nil
             reasoning_details = [] of ReasoningDetails
+            response_only_images = false
 
             message.content.each do |entry|
               next unless assistant_content = entry.as?(Crig::Completion::AssistantContent)
@@ -1019,10 +1023,15 @@ module Crig
                 end
               in .image?
                 image = assistant_content.image
-                next if image && OpenRouter.openrouter_response_image?(image)
+                if image && OpenRouter.openrouter_response_image?(image)
+                  response_only_images = true
+                  next
+                end
                 raise Crig::Completion::CompletionError.new("OpenRouter currently doesn't support non-generated images.")
               end
             end
+
+            return [] of self if response_only_images && text_content.empty? && tool_calls.empty? && reasoning.nil? && reasoning_details.empty?
 
             [assistant(text_content, tool_calls, reasoning, reasoning_details)]
           end
@@ -1224,6 +1233,7 @@ module Crig
               call.function.arguments,
             )
           end
+          message.images.each { |image| content << image.to_completion_content }
 
           grouped = {} of String? => Array({Int32, Int32, Crig::Completion::ReasoningContent})
           order = [] of String?

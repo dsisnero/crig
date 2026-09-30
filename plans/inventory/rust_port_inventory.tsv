@@ -2400,8 +2400,8 @@ src/providers/openrouter/completion.rs::test::test_assistant_redacted_reasoning_
 src/providers/openrouter/completion.rs::test::test_completion_response_cache_tokens_absent_defaults_to_zero	test	missing	-	auto-generated
 src/providers/openrouter/completion.rs::test::test_completion_response_deserialization_gemini_flash	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_completion_response_deserialization_gemini_model_role	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images_url	test	missing	-	auto-generated
+src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images	test	ported	src/crig/providers/openrouter/response_image.cr,src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter response data URLs normalize to response-only base64 images.
+src/providers/openrouter/completion.rs::test::test_completion_response_extracts_generated_images_url	test	ported	src/crig/providers/openrouter/response_image.cr,src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter response image URLs normalize to response-only URL images.
 src/providers/openrouter/completion.rs::test::test_completion_response_maps_cache_token_accounting	test	missing	-	auto-generated
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_respects_index_ordering	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_with_multiple_ids_stay_separate	test	ported	-	covered in `spec/crig_spec.cr`
@@ -2412,8 +2412,8 @@ src/providers/openrouter/completion.rs::test::test_data_collection_default	test	
 src/providers/openrouter/completion.rs::test::test_data_collection_serialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_final_request_body_applies_prompt_caching_to_converted_completion_request	test	missing	-	auto-generated
 src/providers/openrouter/completion.rs::test::test_final_request_body_preserves_stream_flag_when_prompt_caching_enabled	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::test_generated_images_do_not_break_assistant_history_conversion	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::test_image_only_assistant_history_is_omitted_for_openrouter	test	missing	-	auto-generated
+src/providers/openrouter/completion.rs::test::test_generated_images_do_not_break_assistant_history_conversion	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter excludes response-only images while retaining assistant text during replay.
+src/providers/openrouter/completion.rs::test::test_image_only_assistant_history_is_omitted_for_openrouter	test	ported	src/crig/providers/openrouter/completion.cr,spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter omits image-only response artifacts from assistant replay.
 src/providers/openrouter/completion.rs::test::test_latency_threshold_percentile	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_latency_threshold_simple	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_max_price_all_fields	test	ported	-	covered in `spec/crig_spec.cr`

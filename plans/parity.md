@@ -96,6 +96,7 @@
   - [x] OpenRouter top-level refusals: surface refusal-only turns without duplicating visible content and preserve tools and reasoning.
   - [x] OpenRouter truncated tools: drop malformed calls only on output-length terminals while preserving text, usage, and empty diagnostics.
   - [x] OpenRouter prompt caching: expose the opt-in model setting and mark the first system prompt with an ephemeral cache boundary.
+  - [x] OpenRouter generated images: normalize response images as response-only core content and exclude them from replayed history.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.

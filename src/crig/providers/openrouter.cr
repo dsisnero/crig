@@ -7,6 +7,7 @@ module Crig
 end
 
 require "./openrouter/client"
+require "./openrouter/response_image"
 require "./openrouter/completion"
 require "./openrouter/embedding"
 require "./openrouter/streaming"
