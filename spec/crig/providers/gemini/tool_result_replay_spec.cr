@@ -14,6 +14,15 @@ private def gemini_tool_response(
   Crig::Providers::Gemini::Content.from_message(message).parts.first.part.function_response.not_nil!
 end
 
+private def gemini_tool_result_message(contents : Array(Crig::Completion::ToolResultContent))
+  Crig::Completion::Message.from(
+    Crig::Completion::UserContent.new(
+      Crig::Completion::UserContent::Kind::ToolResult,
+      tool_result: Crig::Completion::ToolResult.new("mixed-call", "mixed_tool", contents),
+    )
+  )
+end
+
 describe "Gemini tool-result replay" do
   it "keeps literal text and structured JSON results distinct" do
     literal = gemini_tool_response(Crig::Completion::ToolResultContent.text(%({"status":"ok"})))
@@ -62,5 +71,30 @@ describe "Gemini tool-result replay" do
         Crig::Providers::Gemini::Content.from_message(message)
       end
     end
+  end
+
+  it "rejects a URL image even when a tool result also has a response value" do
+    message = gemini_tool_result_message([
+      Crig::Completion::ToolResultContent.image_url(
+        "https://example.com/image.png",
+        Crig::Completion::ImageMediaType::PNG,
+      ),
+      Crig::Completion::ToolResultContent.text("after-image"),
+    ])
+
+    expect_raises(Crig::Completion::MessageError, /URL-backed images are not supported/) do
+      Crig::Providers::Gemini::Content.from_message(message)
+    end
+  end
+
+  it "preserves literal JSON refs beside unreferenced inline image parts" do
+    message = gemini_tool_result_message([
+      Crig::Completion::ToolResultContent.json(JSON.parse(%({"literal":{"$ref":"tool_result_image_0"}}))),
+      Crig::Completion::ToolResultContent.image_base64("image-data", Crig::Completion::ImageMediaType::PNG),
+    ])
+
+    response = Crig::Providers::Gemini::Content.from_message(message).parts.first.part.function_response.not_nil!
+    response.response.not_nil!["result"]["literal"]["$ref"].as_s.should eq("tool_result_image_0")
+    response.parts.not_nil!.first.inline_data.not_nil!.display_name.should be_nil
   end
 end

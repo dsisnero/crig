@@ -1134,8 +1134,8 @@ src/providers/gemini/completion.rs::test::echoed_minted_handle_never_reaches_the
 src/providers/gemini/completion.rs::test::ingested_nameless_results_resolve_their_name_at_request_assembly	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::mixed_inline_image_and_json_keep_structured_value_and_media_part	test	missing	-	auto-generated
 src/providers/gemini/completion.rs::test::mixed_inline_images_and_text_keep_text_response_and_ordered_parts	test	missing	-	auto-generated
-src/providers/gemini/completion.rs::test::mixed_url_image_and_response_value_is_rejected	test	missing	-	auto-generated
-src/providers/gemini/completion.rs::test::structured_json_refs_remain_literal_with_unreferenced_image_parts	test	missing	-	auto-generated
+src/providers/gemini/completion.rs::test::mixed_url_image_and_response_value_is_rejected	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini rejects URL-backed tool-result images even alongside a response value.
+src/providers/gemini/completion.rs::test::structured_json_refs_remain_literal_with_unreferenced_image_parts	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/tool_result_replay_spec.cr	Gemini preserves literal JSON $ref values beside inline tool-result image parts.
 src/providers/gemini/completion.rs::test::test_array_with_inline_items	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_array_without_items_gets_default	test	ported	-	covered in `spec/crig_spec.cr`.
 src/providers/gemini/completion.rs::test::test_completion_response_carries_normalized_metadata	test	ported	src/crig/providers/gemini/completion.cr,spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unary responses retain normalized terminal reasons.

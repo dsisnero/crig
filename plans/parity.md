@@ -163,6 +163,7 @@
   - [x] Gemini tool schemas: omit no-argument parameters, resolve local definitions, and preserve nullable type arrays.
   - [x] Gemini tool-result images: reject URL-backed images while retaining supported inline image replay.
   - [x] Gemini tool-result media: reject unsupported GIF, HEIC, HEIF, and SVG image types.
+  - [x] Gemini mixed tool results: reject URL images regardless of neighboring content and retain literal JSON references.
   - [x] Copilot trusted token routing, panel/edits intent headers, typed Responses normalization, and streaming request-ID terminals.
 - [ ] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
 
