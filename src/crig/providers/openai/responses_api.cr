@@ -493,6 +493,10 @@ module Crig
 
           def initialize(@cached_tokens : Int64 = 0_i64)
           end
+
+          def +(other : self) : self
+            self.class.new(@cached_tokens + other.cached_tokens)
+          end
         end
 
         struct OutputTokensDetails
@@ -502,6 +506,10 @@ module Crig
           getter reasoning_tokens : Int64
 
           def initialize(@reasoning_tokens : Int64 = 0_i64)
+          end
+
+          def +(other : self) : self
+            self.class.new(@reasoning_tokens + other.reasoning_tokens)
           end
         end
 
@@ -533,6 +541,26 @@ module Crig
             cached_input_tokens: @input_tokens_details.try(&.cached_tokens) || 0_i64,
             reasoning_tokens: @output_tokens_details.try(&.reasoning_tokens) || 0_i64,
           )
+        end
+
+        def +(other : self) : self
+          self.class.new(
+            input_tokens: @input_tokens + other.input_tokens,
+            input_tokens_details: add_optional_details(@input_tokens_details, other.input_tokens_details),
+            output_tokens: @output_tokens + other.output_tokens,
+            output_tokens_details: add_optional_details(@output_tokens_details, other.output_tokens_details),
+            total_tokens: @total_tokens + other.total_tokens,
+          )
+        end
+
+        private def add_optional_details(left : T?, right : T?) : T? forall T
+          case {left, right}
+          when {T, T}   then left.not_nil! + right.not_nil!
+          when {T, Nil} then left
+          when {Nil, T} then right
+          when {Nil, Nil}
+            nil
+          end
         end
       end
 
