@@ -1016,8 +1016,8 @@ src/providers/openrouter/completion.rs::test::test_quantization_serialization	mi
 src/providers/openrouter/completion.rs::test::test_sort_partition_serialization	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_throughput_threshold_percentile	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_throughput_threshold_simple	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_tool_call_minimal_params_fall_back_to_wire_id	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_tool_call_signature_without_params_uses_wire_id_for_encrypted_detail	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_tool_call_minimal_params_fall_back_to_wire_id	ported	spec/crig/providers/openrouter/assistant_replay_spec.cr	OpenRouter signed tool calls retain minimal format metadata and their provider wire ID.
+src/providers/openrouter/completion.rs::test::test_tool_call_signature_without_params_uses_wire_id_for_encrypted_detail	ported	spec/crig/providers/openrouter/assistant_replay_spec.cr	OpenRouter signed tool calls without metadata retain their provider wire ID.
 src/providers/openrouter/completion.rs::test::test_unmarked_assistant_image_history_errors_for_openrouter	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_user_content_audio_deserialization	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_user_content_audio_serialization	missing	-	baseline

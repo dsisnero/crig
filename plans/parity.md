@@ -103,6 +103,7 @@
   - [x] OpenRouter assistant replay: omit response artifacts and preserve encrypted, redacted, summary, and signed reasoning details.
   - [x] OpenRouter reasoning wire: serialize plain reasoning under the vendor key and retain id-less encrypted streaming blocks.
   - [x] OpenRouter mixed user/tool replay: split ordered user content around tool-result messages and retain provider-issued call IDs.
+  - [x] OpenRouter signed tool replay: retain provider wire IDs for encrypted reasoning with minimal or absent metadata.
   - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
   - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.

@@ -41,4 +41,55 @@ describe "OpenRouter assistant replay" do
     details[2].data.should eq("enc_blob")
     details[3].data.should eq("redacted_blob")
   end
+
+  it "uses the wire tool ID for signed tool calls with format-only metadata" do
+    tool_call = Crig::Completion::ToolCall.new(
+      "minted-id",
+      Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({}))),
+      "call-wire",
+      "sig-data",
+      JSON.parse(%({"format":"anthropic"})),
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::ToolCall,
+          tool_call: tool_call,
+        )
+      ),
+    )
+
+    detail = Crig::Providers::OpenRouter::Message.from_core_message(message).first.reasoning_details.first
+
+    detail.kind.encrypted?.should be_true
+    detail.id.should eq("call-wire")
+    detail.format.should eq("anthropic")
+    detail.data.should eq("sig-data")
+  end
+
+  it "uses the wire tool ID for signed tool calls without metadata" do
+    tool_call = Crig::Completion::ToolCall.new(
+      "minted-id",
+      Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({}))),
+      "call-wire",
+      "sig-data",
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::ToolCall,
+          tool_call: tool_call,
+        )
+      ),
+    )
+
+    detail = Crig::Providers::OpenRouter::Message.from_core_message(message).first.reasoning_details.first
+
+    detail.kind.encrypted?.should be_true
+    detail.id.should eq("call-wire")
+    detail.format.should be_nil
+    detail.data.should eq("sig-data")
+  end
 end

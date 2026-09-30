@@ -996,12 +996,21 @@ module Crig
               in .tool_call?
                 tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
                 if additional_params = tool_call.additional_params
-                  detail = ReasoningDetails.from_json_value(additional_params)
-                  if detail.kind.encrypted?
-                    reasoning_details << detail
+                  params = additional_params.as_h?
+                  if params && params["type"]?
+                    detail = ReasoningDetails.from_json_value(additional_params)
+                    if detail.kind.encrypted?
+                      reasoning_details << detail
+                    end
+                  elsif signature = tool_call.signature
+                    reasoning_details << ReasoningDetails.encrypted(
+                      signature,
+                      params.try(&.["id"]?).try(&.as_s?) || tool_call.wire_call_id,
+                      params.try(&.["format"]?).try(&.as_s?),
+                    )
                   end
                 elsif signature = tool_call.signature
-                  reasoning_details << ReasoningDetails.encrypted(signature, tool_call.call_id)
+                  reasoning_details << ReasoningDetails.encrypted(signature, tool_call.wire_call_id)
                 end
                 tool_calls << Crig::Providers::OpenAI::Chat::ToolCall.new(
                   tool_call.id,
