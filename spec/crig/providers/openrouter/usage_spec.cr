@@ -29,4 +29,16 @@ describe "OpenRouter completion usage" do
     usage.cached_input_tokens.should eq(0)
     usage.cache_creation_input_tokens.should eq(0)
   end
+
+  it "prefers reported completion tokens over inconsistent totals" do
+    response = openrouter_usage_response(%({"prompt_tokens":500,"completion_tokens":10,"total_tokens":505}))
+
+    response.to_completion_response.usage.output_tokens.should eq(10)
+  end
+
+  it "falls back to total minus prompt when completion tokens are omitted" do
+    response = openrouter_usage_response(%({"prompt_tokens":100,"total_tokens":110}))
+
+    response.to_completion_response.usage.output_tokens.should eq(10)
+  end
 end

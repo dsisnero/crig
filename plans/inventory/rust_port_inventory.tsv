@@ -2405,8 +2405,8 @@ src/providers/openrouter/completion.rs::test::test_completion_response_extracts_
 src/providers/openrouter/completion.rs::test::test_completion_response_maps_cache_token_accounting	test	ported	src/crig/providers/openrouter/client.cr,spec/crig/providers/openrouter/usage_spec.cr	OpenRouter retains cached-input and cache-creation token accounting.
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_respects_index_ordering	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_completion_response_reasoning_details_with_multiple_ids_stay_separate	test	ported	-	covered in `spec/crig_spec.cr`
-src/providers/openrouter/completion.rs::test::test_completion_response_usage_falls_back_when_completion_tokens_missing	test	missing	-	auto-generated
-src/providers/openrouter/completion.rs::test::test_completion_response_usage_prefers_reported_completion_tokens	test	missing	-	auto-generated
+src/providers/openrouter/completion.rs::test::test_completion_response_usage_falls_back_when_completion_tokens_missing	test	ported	spec/crig/providers/openrouter/usage_spec.cr	OpenRouter derives output tokens from total minus prompt when the completion total is absent or zero.
+src/providers/openrouter/completion.rs::test::test_completion_response_usage_prefers_reported_completion_tokens	test	ported	spec/crig/providers/openrouter/usage_spec.cr	OpenRouter retains reported completion tokens even when total accounting differs.
 src/providers/openrouter/completion.rs::test::test_completion_response_with_reasoning_details_maps_to_typed_reasoning	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_data_collection_default	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/openrouter/completion.rs::test::test_data_collection_serialization	test	ported	-	covered in `spec/crig_spec.cr`
