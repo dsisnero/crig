@@ -427,7 +427,7 @@ src/providers/gemini/completion.rs::test::test_tool_parameters_to_schema_maps_no
 src/providers/gemini/completion.rs::test::test_tool_parameters_to_schema_resolves_defs_ref	ported	spec/crig/providers/gemini/tool_schema_spec.cr	Gemini resolves local $defs references before producing function schemas.
 src/providers/gemini/completion.rs::test::test_tool_protocol_finish_reason_returns_response_error	ported	spec/crig/providers/gemini/tool_protocol_error_spec.cr	Gemini tool-protocol terminal reasons surface provider response errors with the finish message.
 src/providers/gemini/completion.rs::test::test_tool_result_with_image_content	missing	-	baseline
-src/providers/gemini/completion.rs::test::test_tool_result_with_url_image_is_rejected	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_tool_result_with_url_image_is_rejected	ported	spec/crig/providers/gemini/main_spec.cr	Gemini rejects URL-backed images in tool results rather than emitting file-data parts.
 src/providers/gemini/completion.rs::test::test_txt_document_conversion_to_text_part	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_unary_response_with_unknown_finish_reason_stays_parseable	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unknown unary terminal reasons remain parseable and normalize verbatim.
 src/providers/gemini/completion.rs::test::test_unknown_block_reason_deserializes_verbatim	ported	spec/crig/providers/gemini/block_reason_spec.cr	Gemini prompt feedback retains unknown block-reason wire spellings without decoder failure.

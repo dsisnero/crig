@@ -279,29 +279,25 @@ describe Crig::Providers::Gemini::Content do
     function_response.parts.not_nil!.first.inline_data.not_nil!.mime_type.should eq("image/png")
   end
 
-  it "converts tool results with url images into file data parts" do
-    content = Crig::Providers::Gemini::Content.from_message(
-      Crig::Completion::Message.from(
-        Crig::Completion::UserContent.new(
-          Crig::Completion::UserContent::Kind::ToolResult,
-          tool_result: Crig::Completion::ToolResult.new(
-            "screenshot_tool",
-            Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-              Crig::Completion::ToolResultContent.image_url(
-                "https://example.com/image.png",
-                Crig::Completion::ImageMediaType::PNG,
-              )
+  it "rejects URL-backed tool result images" do
+    message = Crig::Completion::Message.from(
+      Crig::Completion::UserContent.new(
+        Crig::Completion::UserContent::Kind::ToolResult,
+        tool_result: Crig::Completion::ToolResult.new(
+          "screenshot_tool",
+          Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
+            Crig::Completion::ToolResultContent.image_url(
+              "https://example.com/image.png",
+              Crig::Completion::ImageMediaType::PNG,
             )
-          ),
-        )
+          )
+        ),
       )
     )
 
-    function_response = content.parts.first.part.function_response.not_nil!
-    function_response.name.should eq("screenshot_tool")
-    file_data = function_response.parts.not_nil!.first.file_data.not_nil!
-    file_data.file_uri.should eq("https://example.com/image.png")
-    file_data.mime_type.should eq("image/png")
+    expect_raises(Crig::Completion::MessageError, /URL-backed images are not supported/) do
+      Crig::Providers::Gemini::Content.from_message(message)
+    end
   end
 end
 

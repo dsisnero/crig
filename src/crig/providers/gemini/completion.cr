@@ -532,13 +532,7 @@ module Crig
               )
             )
           in .url?
-            mime_type = image.media_type.try { |type| Crig::Completion::MimeType.image_to_mime_type(type) }
-            FunctionResponsePart.new(
-              file_data: FileData.new(
-                image.data.string_value || "",
-                mime_type: mime_type,
-              )
-            )
+            raise Crig::Completion::MessageError.new("URL-backed images are not supported in Gemini tool results")
           in .raw?, .string?, .file_id?, .unknown?
             raise Crig::Completion::MessageError.new("Unsupported image source kind for tool results")
           end
