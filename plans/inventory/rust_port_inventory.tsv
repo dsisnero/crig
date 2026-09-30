@@ -2129,7 +2129,7 @@ src/providers/openai/responses_api/mod.rs::test::finish_reason_maps_every_docume
 src/providers/openai/responses_api/mod.rs::test::finish_reason_preserves_unknown_values_verbatim	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Unknown provider statuses and incomplete reasons remain verbatim `Other` finish reasons.
 src/providers/openai/responses_api/mod.rs::test::idless_completion_assistant_text_replays_as_easy_input_message	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::idless_reasoning_only_is_skipped_without_empty_input_item	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_replay_spec.cr	OpenAI Responses preserves ordered user input around function-call outputs.
 src/providers/openai/responses_api/mod.rs::test::mocked_second_turn_request_omits_unreplayable_reasoning	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::multiple_text_and_json_tool_result_blocks_preserve_boundaries	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_replay_spec.cr	Multi-block tool results preserve distinct text and JSON boundaries as Responses rich output parts.
 src/providers/openai/responses_api/mod.rs::test::multiple_text_tool_result_blocks_preserve_order_as_rich_function_output	test	missing	-	auto-generated

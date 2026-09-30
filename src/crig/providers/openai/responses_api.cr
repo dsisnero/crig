@@ -1898,25 +1898,36 @@ module Crig
 
         private def self.from_user_message(message : Crig::Completion::Message) : Array(self)
           user_contents = message.content.to_a.compact_map(&.as?(Crig::Completion::UserContent))
-          tool_results, other_contents = user_contents.partition(&.kind.tool_result?)
+          items = [] of self
+          pending_user_content = [] of Crig::Completion::UserContent
 
-          if tool_results.empty?
-            converted = other_contents.map { |content| convert_user_content(content) }
-            return [] of self if converted.empty?
-            [new(InputContent.message(Message.user(converted)), Role::User)]
-          else
-            tool_results.flat_map do |content|
+          user_contents.each do |content|
+            if content.kind.tool_result?
+              unless pending_user_content.empty?
+                converted = pending_user_content.map { |entry| convert_user_content(entry) }
+                items << new(InputContent.message(Message.user(converted)), Role::User) unless converted.empty?
+                pending_user_content = [] of Crig::Completion::UserContent
+              end
               tool_result = content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
               call_id = OpenAI.require_call_id(tool_result.call_id, "Tool result")
               blocks = tool_result.content.to_a
               if blocks.size == 1 && (single = blocks.first.text)
-                new(InputContent.function_call_output(ToolResult.new(call_id, output: single.text)))
+                items << new(InputContent.function_call_output(ToolResult.new(call_id, output: single.text)))
               else
                 output_content = blocks.map { |entry| tool_result_content_to_output(entry) }
-                new(InputContent.function_call_output(ToolResult.new(call_id, output_content: output_content)))
+                items << new(InputContent.function_call_output(ToolResult.new(call_id, output_content: output_content)))
               end
+            else
+              pending_user_content << content
             end
           end
+
+          unless pending_user_content.empty?
+            converted = pending_user_content.map { |content| convert_user_content(content) }
+            items << new(InputContent.message(Message.user(converted)), Role::User) unless converted.empty?
+          end
+
+          items
         end
 
         private def self.from_assistant_message(message : Crig::Completion::Message) : Array(self)

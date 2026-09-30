@@ -56,5 +56,24 @@ module Crig::Providers::OpenAI
       output[1]["image_url"].as_s.should eq("data:image/png;base64,aW1hZ2U=")
       output[2]["text"].as_s.should eq(%({"after":true}))
     end
+
+    it "preserves mixed user and tool-result order" do
+      content = [
+        Crig::Completion::UserContent.text("before"),
+        Crig::Completion::UserContent.tool_result_with_call_id("result-id", "call-id", "tool output"),
+        Crig::Completion::UserContent.text("after"),
+      ] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent)
+      message = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::User,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(content),
+      )
+
+      items = InputItem.from_completion_message(message).map(&.to_json_value)
+
+      items.map { |item| item["type"].as_s }.should eq(["message", "function_call_output", "message"])
+      items[0]["content"].as_a.first["text"].as_s.should eq("before")
+      items[1]["call_id"].as_s.should eq("call-id")
+      items[2]["content"].as_a.first["text"].as_s.should eq("after")
+    end
   end
 end

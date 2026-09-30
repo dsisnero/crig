@@ -798,7 +798,7 @@ src/providers/openai/responses_api/mod.rs::test::finish_reason_maps_every_docume
 src/providers/openai/responses_api/mod.rs::test::finish_reason_preserves_unknown_values_verbatim	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::idless_completion_assistant_text_replays_as_easy_input_message	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::idless_reasoning_only_is_skipped_without_empty_input_item	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	ported	spec/crig/providers/openai/responses_replay_spec.cr	OpenAI Responses preserves ordered user input around function-call outputs.
 src/providers/openai/responses_api/mod.rs::test::mocked_second_turn_request_omits_unreplayable_reasoning	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::multiple_text_and_json_tool_result_blocks_preserve_boundaries	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::multiple_text_tool_result_blocks_preserve_order_as_rich_function_output	missing	-	baseline
