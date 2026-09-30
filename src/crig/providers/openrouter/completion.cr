@@ -899,7 +899,7 @@ module Crig
           end
         end
 
-        def self.from_json_value(value : JSON::Any) : self
+        def self.from_json_value(value : JSON::Any, tolerate_truncated_tool_arguments : Bool = false) : self
           hash = value.as_h
           role = hash["role"].as_s
           case role
@@ -935,7 +935,7 @@ module Crig
               refusal: hash["refusal"]?.try(&.as_s?),
               audio: hash["audio"]?.try(&.as_h?).try { |audio| Crig::Providers::OpenAI::Chat::AudioAssistant.from_json(audio.to_json) },
               name: hash["name"]?.try(&.as_s?),
-              tool_calls: hash["tool_calls"]?.try(&.as_a?).try(&.map { |entry| parse_tool_call(entry) }) || [] of Crig::Providers::OpenAI::Chat::ToolCall,
+              tool_calls: hash["tool_calls"]?.try(&.as_a?).try(&.compact_map { |entry| parse_tool_call(entry, tolerate_truncated_tool_arguments) }) || [] of Crig::Providers::OpenAI::Chat::ToolCall,
               reasoning: hash["reasoning"]?.try(&.as_s?),
               reasoning_details: hash["reasoning_details"]?.try(&.as_a?).try(&.map { |entry| ReasoningDetails.from_json_value(entry) }) || [] of ReasoningDetails,
             )
@@ -1108,22 +1108,26 @@ module Crig
           end
         end
 
-        private def self.parse_tool_call(value : JSON::Any) : Crig::Providers::OpenAI::Chat::ToolCall
+        private def self.parse_tool_call(value : JSON::Any, tolerate_truncated_tool_arguments : Bool) : Crig::Providers::OpenAI::Chat::ToolCall?
           hash = value.as_h
           function = hash["function"]
+          arguments = if raw = function["arguments"].as_s?
+                        begin
+                          JSON.parse(raw)
+                        rescue error : JSON::ParseException
+                          return if tolerate_truncated_tool_arguments
+                          raise error
+                        end
+                      else
+                        function["arguments"]
+                      end
           Crig::Providers::OpenAI::Chat::ToolCall.new(
             hash["id"].as_s,
             Crig::Providers::OpenAI::Chat::Function.new(
               function["name"].as_s,
-              parse_json_or_string(function["arguments"].as_s),
+              arguments,
             ),
           )
-        end
-
-        private def self.parse_json_or_string(value : String) : JSON::Any
-          JSON.parse(value)
-        rescue
-          JSON::Any.new(value)
         end
       end
 
@@ -1139,13 +1143,21 @@ module Crig
 
         def self.from_json_value(value : JSON::Any) : self
           hash = value.as_h
+          finish_reason = hash["finish_reason"]?.try(&.as_s?)
+          native_finish_reason = hash["native_finish_reason"]?.try(&.as_s?)
           new(
             hash["index"].as_i,
-            Message.from_json_value(hash["message"]),
-            hash["native_finish_reason"]?.try(&.as_s?),
-            hash["finish_reason"]?.try(&.as_s?),
+            Message.from_json_value(hash["message"], truncation_terminal?(finish_reason, native_finish_reason)),
+            native_finish_reason,
+            finish_reason,
             hash["logprobs"]?,
           )
+        end
+
+        private def self.truncation_terminal?(finish_reason : String?, native_finish_reason : String?) : Bool
+          return finish_reason == "length" unless finish_reason.nil?
+
+          native_finish_reason == "max_output_tokens"
         end
       end
 
@@ -1251,14 +1263,16 @@ module Crig
             end
           end
 
-          choice_value = Crig::OneOrMany(Crig::Completion::AssistantContent).many(content)
-          raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") unless choice_value
+          finish_reason = finish_reason_for(choice)
+          if content.empty? && !(finish_reason.try(&.kind.length?) || finish_reason.try(&.kind.content_filter?))
+            raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)")
+          end
 
           Crig::Completion::CompletionResponse(self).new(
-            choice_value,
+            content,
             @usage.try(&.token_usage) || Crig::Completion::Usage.new,
             self,
-            finish_reason: finish_reason_for(choice),
+            finish_reason: finish_reason,
             provider: "openrouter",
           )
         end

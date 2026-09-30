@@ -924,15 +924,15 @@ src/providers/openrouter/completion.rs::test::final_request_body_serializes_assi
 src/providers/openrouter/completion.rs::test::id_less_encrypted_reasoning_replays_with_a_null_wire_id	missing	-	baseline
 src/providers/openrouter/completion.rs::test::mixed_user_content_preserves_order_around_tool_results	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_client_constructs_a_completion_model	missing	-	baseline
-src/providers/openrouter/completion.rs::test::openrouter_content_filter_preserves_an_empty_turn	missing	-	baseline
+src/providers/openrouter/completion.rs::test::openrouter_content_filter_preserves_an_empty_turn	ported	spec/crig/providers/openrouter/truncation_spec.cr	OpenRouter preserves empty content-filter terminals.
 src/providers/openrouter/completion.rs::test::openrouter_finish_reasons_map_and_preserve_unknown_values	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter maps normalized and native finish reasons while preserving unknown spellings.
-src/providers/openrouter/completion.rs::test::openrouter_length_preserves_an_empty_turn_after_dropping_its_only_call	missing	-	baseline
-src/providers/openrouter/completion.rs::test::openrouter_malformed_completed_tool_arguments_remain_loud	missing	-	baseline
-src/providers/openrouter/completion.rs::test::openrouter_native_length_fallback_tolerates_truncated_tool_arguments	missing	-	baseline
+src/providers/openrouter/completion.rs::test::openrouter_length_preserves_an_empty_turn_after_dropping_its_only_call	ported	spec/crig/providers/openrouter/truncation_spec.cr	OpenRouter retains empty output-length diagnostics after dropping incomplete calls.
+src/providers/openrouter/completion.rs::test::openrouter_malformed_completed_tool_arguments_remain_loud	ported	spec/crig/providers/openrouter/truncation_spec.cr	OpenRouter rejects malformed tool arguments outside output-length terminals.
+src/providers/openrouter/completion.rs::test::openrouter_native_length_fallback_tolerates_truncated_tool_arguments	ported	spec/crig/providers/openrouter/truncation_spec.cr	OpenRouter accepts native max_output_tokens as a fallback truncation terminal.
 src/providers/openrouter/completion.rs::test::openrouter_params_include_direct_request_documents	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter request construction normalizes direct documents into chat messages.
 src/providers/openrouter/completion.rs::test::openrouter_request_carries_caller_max_tokens	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter completion and streaming request payloads retain caller max_tokens.
 src/providers/openrouter/completion.rs::test::openrouter_stop_with_tool_call_reports_tool_calls	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter terminal stop upgrades to tool_calls when assistant output contains a tool call.
-src/providers/openrouter/completion.rs::test::openrouter_truncated_tool_arguments_do_not_destroy_the_response	missing	-	baseline
+src/providers/openrouter/completion.rs::test::openrouter_truncated_tool_arguments_do_not_destroy_the_response	ported	spec/crig/providers/openrouter/truncation_spec.cr	OpenRouter discards malformed length-truncated calls without losing text or usage.
 src/providers/openrouter/completion.rs::test::raw_completion_choice_retains_logprobs	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter raw choices retain documented logprobs payloads.
 src/providers/openrouter/completion.rs::test::raw_completion_response_retains_routing_metadata	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter raw responses retain provider routing and service-tier metadata.
 src/providers/openrouter/completion.rs::test::refusal_fallback_applies_beside_reasoning_details	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter preserves top-level refusal text beside reasoning details.
