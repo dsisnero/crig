@@ -791,7 +791,7 @@ module Crig
             schema_type,
             format: object["format"]?.try(&.as_s?),
             description: object["description"]?.try(&.as_s?),
-            nullable: object["nullable"]?.try(&.as_bool?),
+            nullable: object["nullable"]?.try(&.as_bool?) || Gemini.nullable_type?(object["type"]?),
             enum_values: object["enum"]?.try(&.as_a?).try { |entries| entries.compact_map(&.as_s?) },
             max_items: object["maxItems"]?.try(&.as_i?).try(&.to_i32),
             min_items: object["minItems"]?.try(&.as_i?).try(&.to_i32),
@@ -1842,8 +1842,18 @@ module Crig
         if value = type_value.as_s?
           value
         elsif values = type_value.as_a?
+          values.each do |entry|
+            type = entry.as_s?
+            return type if type && type != "null"
+          end
           values.first?.try(&.as_s?)
         end
+      end
+
+      def self.nullable_type?(type_value : JSON::Any?) : Bool
+        type_value.try(&.as_a?).try do |types|
+          types.any? { |type| type.as_s? == "null" }
+        end || false
       end
 
       def self.extract_type_from_composition(composition : JSON::Any?) : String?
