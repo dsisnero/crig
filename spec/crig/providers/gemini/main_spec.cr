@@ -427,10 +427,10 @@ describe Crig::Providers::Gemini::GenerateContentResponse do
           "avgLogprobs":-0.25,
           "logprobsResult":{
             "topCandidates":[
-              {"candidates":[{"token":"hello","tokenId":"1","logProbability":-0.25}]}
+              {"candidates":[{"token":"hello","tokenId":1,"logProbability":-0.25}]}
             ],
             "chosenCandidates":[
-              {"token":"hello","tokenId":"1","logProbability":-0.25}
+              {"token":"hello","tokenId":1,"logProbability":-0.25}
             ]
           },
           "index":0,

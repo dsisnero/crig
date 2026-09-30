@@ -156,6 +156,7 @@
   - [x] Gemini function-call responses: retain provider correlation IDs and normalize STOP tool turns as tool_calls.
   - [x] Gemini usage metadata: accept omitted proto3 zero counts and retain provider total, cache, and reasoning accounting.
   - [x] Gemini blocked prompts: accept omitted proto3 response IDs and candidate lists before surfacing the no-candidate response error.
+  - [x] Gemini response metadata: parse official logprobs fields and default omitted proto3 repeated fields.
   - [x] Copilot trusted token routing, panel/edits intent headers, typed Responses normalization, and streaming request-ID terminals.
 - [ ] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
 

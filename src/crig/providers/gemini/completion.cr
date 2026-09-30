@@ -1313,31 +1313,31 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "citationSources")]
-        getter citation_sources : Array(CitationSource)
+        getter citation_sources : Array(CitationSource) = [] of CitationSource
 
-        def initialize(@citation_sources : Array(CitationSource))
+        def initialize(@citation_sources : Array(CitationSource) = [] of CitationSource)
         end
       end
 
       struct LogProbCandidate
         include JSON::Serializable
 
-        getter token : String
+        getter token : String?
         @[JSON::Field(key: "tokenId")]
-        getter token_id : String
+        getter token_id : Int32?
         @[JSON::Field(key: "logProbability")]
-        getter log_probability : Float64
+        getter log_probability : Float64?
 
-        def initialize(@token : String, @token_id : String, @log_probability : Float64)
+        def initialize(@token : String? = nil, @token_id : Int32? = nil, @log_probability : Float64? = nil)
         end
       end
 
       struct TopCandidate
         include JSON::Serializable
 
-        getter candidates : Array(LogProbCandidate)
+        getter candidates : Array(LogProbCandidate) = [] of LogProbCandidate
 
-        def initialize(@candidates : Array(LogProbCandidate))
+        def initialize(@candidates : Array(LogProbCandidate) = [] of LogProbCandidate)
         end
       end
 
@@ -1345,11 +1345,17 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "topCandidates")]
-        getter top_candidates : Array(TopCandidate)
+        getter top_candidates : Array(TopCandidate) = [] of TopCandidate
+        @[JSON::Field(key: "logProbabilitySum")]
+        getter log_probability_sum : Float64?
         @[JSON::Field(key: "chosenCandidates")]
-        getter chosen_candidates : Array(LogProbCandidate)
+        getter chosen_candidates : Array(LogProbCandidate) = [] of LogProbCandidate
 
-        def initialize(@top_candidates : Array(TopCandidate), @chosen_candidates : Array(LogProbCandidate))
+        def initialize(
+          @top_candidates : Array(TopCandidate) = [] of TopCandidate,
+          @log_probability_sum : Float64? = nil,
+          @chosen_candidates : Array(LogProbCandidate) = [] of LogProbCandidate,
+        )
         end
       end
 
