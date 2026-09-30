@@ -954,25 +954,30 @@ module Crig
           case message.role
           in .user?
             user_items = message.content.compact_map(&.as?(Crig::Completion::UserContent))
-            tool_results = [] of self
-            other_content = [] of UserContent
+            messages = [] of self
+            pending_user_content = [] of UserContent
 
             user_items.each do |content|
               if content.kind.tool_result?
                 tool_result = content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
-                tool_results << self.tool_result(
-                  tool_result.id,
+                unless pending_user_content.empty?
+                  messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
+                  pending_user_content = [] of UserContent
+                end
+                messages << self.tool_result(
+                  tool_result.wire_call_id,
                   tool_result.content.to_a.map { |entry| entry.text.try(&.text) || "[Image content not supported in tool results]" }.join('\n')
                 )
               else
-                other_content << UserContent.from_core(content)
+                pending_user_content << UserContent.from_core(content)
               end
             end
 
-            return tool_results unless tool_results.empty?
+            unless pending_user_content.empty?
+              messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
+            end
 
-            user_content = Crig::OneOrMany(UserContent).many(other_content)
-            [user(user_content)]
+            messages
           in .system?
             [] of self
           in .assistant?

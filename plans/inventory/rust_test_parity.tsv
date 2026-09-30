@@ -922,7 +922,7 @@ src/providers/openrouter/client.rs::test::test_without_app_categories_no_header	
 src/providers/openrouter/client.rs::test::test_without_app_identity_no_extra_headers	ported	spec/crig/providers/openrouter_main_spec.cr	Default OpenRouter clients have no identity configuration.
 src/providers/openrouter/completion.rs::test::final_request_body_serializes_assistant_reasoning_under_openrouter_key	ported	spec/crig/providers/openrouter/idless_reasoning_spec.cr	OpenRouter serializes plain assistant reasoning under its documented wire key.
 src/providers/openrouter/completion.rs::test::id_less_encrypted_reasoning_replays_with_a_null_wire_id	ported	spec/crig/providers/openrouter/idless_reasoning_spec.cr	OpenRouter emits id-less encrypted reasoning without fabricating a wire id.
-src/providers/openrouter/completion.rs::test::mixed_user_content_preserves_order_around_tool_results	missing	-	baseline
+src/providers/openrouter/completion.rs::test::mixed_user_content_preserves_order_around_tool_results	ported	spec/crig/providers/openrouter/mixed_user_content_spec.cr	OpenRouter preserves user/tool-result ordering and sends provider-issued tool call IDs.
 src/providers/openrouter/completion.rs::test::openrouter_client_constructs_a_completion_model	missing	-	baseline
 src/providers/openrouter/completion.rs::test::openrouter_content_filter_preserves_an_empty_turn	ported	spec/crig/providers/openrouter/truncation_spec.cr	OpenRouter preserves empty content-filter terminals.
 src/providers/openrouter/completion.rs::test::openrouter_finish_reasons_map_and_preserve_unknown_values	ported	spec/crig/providers/openrouter_main_spec.cr	OpenRouter maps normalized and native finish reasons while preserving unknown spellings.
