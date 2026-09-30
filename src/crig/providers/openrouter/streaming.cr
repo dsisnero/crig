@@ -6,8 +6,9 @@ module Crig
         include Crig::Completion::GetTokenUsage
 
         getter usage : Usage
+        getter finish_reason : Crig::Completion::FinishReason?
 
-        def initialize(@usage : Usage = Usage.new(0, 0, 0))
+        def initialize(@usage : Usage = Usage.new(0, 0, 0), @finish_reason : Crig::Completion::FinishReason? = nil)
         end
 
         def token_usage : Crig::Completion::Usage?
@@ -165,6 +166,9 @@ module Crig
         tool_calls = {} of Int32 => {String, String, JSON::Any, String?, JSON::Any?}
         final_usage = Usage.new(0, 0, 0)
         message_id : String? = nil
+        terminal_finish_reason : Crig::Completion::FinishReason? = nil
+        terminal_raw = JSON.parse("null")
+        terminal_model : String? = nil
 
         text.each_line do |line|
           next unless line.starts_with?("data:")
@@ -172,6 +176,8 @@ module Crig
           next if data.empty? || data == "[DONE]"
 
           chunk = StreamingCompletionChunk.from_json_value(JSON.parse(data))
+          terminal_raw = JSON.parse(data)
+          terminal_model = chunk.model
           unless message_id
             message_id = chunk.id
             raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).message_id(chunk.id)
@@ -182,6 +188,12 @@ module Crig
           choice = chunk.choices.first?
           next unless choice
           delta = choice.delta
+
+          if finish_reason = choice.finish_reason
+            terminal_finish_reason = Crig::Completion::FinishReason.from_wire(finish_reason.value)
+          elsif choice.native_finish_reason == "max_output_tokens"
+            terminal_finish_reason = Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+          end
 
           if reasoning = delta.reasoning
             unless reasoning.empty?
@@ -238,6 +250,13 @@ module Crig
           if choice.finish_reason.try(&.tool_calls?)
             tool_calls.keys.sort!.each do |index|
               id, name, arguments, signature, additional_params = tool_calls[index]
+              if raw_arguments = arguments.as_s?
+                begin
+                  arguments = JSON.parse(raw_arguments)
+                rescue JSON::ParseException
+                  raise Crig::Completion::CompletionError.new("OpenRouter completed tool call contains malformed JSON arguments")
+                end
+              end
               raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).tool_call(
                 Crig::RawStreamingToolCall.new(
                   id,
@@ -254,25 +273,37 @@ module Crig
           end
         end
 
-        tool_calls.keys.sort!.each do |index|
-          id, name, arguments, signature, additional_params = tool_calls[index]
-          raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).tool_call(
-            Crig::RawStreamingToolCall.new(
-              id,
-              name,
-              arguments,
-              id.empty? ? index.to_s : id,
-              nil,
-              signature,
-              additional_params,
+        unless terminal_finish_reason.try(&.kind.length?)
+          tool_calls.keys.sort!.each do |index|
+            id, name, arguments, signature, additional_params = tool_calls[index]
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).tool_call(
+              Crig::RawStreamingToolCall.new(
+                id,
+                name,
+                arguments,
+                id.empty? ? index.to_s : id,
+                nil,
+                signature,
+                additional_params,
+              )
             )
-          )
+          end
         end
 
+        final_response = StreamingCompletionResponse.new(final_usage, terminal_finish_reason)
         raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).final_response(
-          StreamingCompletionResponse.new(final_usage)
+          final_response
         )
-        Crig::StreamingCompletionResponse(Crig::Providers::OpenRouter::StreamingCompletionResponse).stream_raw_choices(raw_choices)
+        stream_final = Crig::StreamFinal.new(
+          "openrouter",
+          terminal_raw,
+          final_usage.token_usage || Crig::Completion::Usage.new,
+          message_id: message_id,
+          response_id: message_id,
+          model: terminal_model,
+          finish_reason: terminal_finish_reason,
+        )
+        Crig::StreamingCompletionResponse(Crig::Providers::OpenRouter::StreamingCompletionResponse).stream_raw_choices(raw_choices, stream_final)
       end
       # ameba:enable Metrics/CyclomaticComplexity
     end
