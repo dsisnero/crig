@@ -83,12 +83,14 @@ module Crig
 
         getter name : String
         getter args : JSON::Any
+        @[JSON::Field(emit_null: false)]
+        getter id : String?
 
-        def initialize(@name : String, @args : JSON::Any)
+        def initialize(@name : String, @args : JSON::Any, @id : String? = nil)
         end
 
         def self.from_tool_call(tool_call : Crig::Completion::ToolCall) : self
-          new(tool_call.function.name, tool_call.function.arguments)
+          new(tool_call.function.name, tool_call.function.arguments, tool_call.provider.try(&.call_id))
         end
       end
 
@@ -1624,10 +1626,11 @@ module Crig
               Crig::Completion::AssistantContent.new(
                 Crig::Completion::AssistantContent::Kind::ToolCall,
                 tool_call: Crig::Completion::ToolCall.new(
-                  function_call.name,
+                  function_call.id || function_call.name,
                   Crig::Completion::ToolFunction.new(function_call.name, function_call.args),
-                  nil,
+                  function_call.id,
                   part.thought_signature,
+                  provider: function_call.id.try { |id| Crig::Completion::ProviderCallId.new(id) },
                 ),
               )
             in .function_response?, .file_data?, .executable_code?, .code_execution_result?

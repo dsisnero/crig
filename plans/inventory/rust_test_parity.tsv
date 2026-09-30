@@ -397,7 +397,7 @@ src/providers/gemini/completion.rs::test::structured_json_refs_remain_literal_wi
 src/providers/gemini/completion.rs::test::test_array_with_inline_items	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_array_without_items_gets_default	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_completion_response_carries_normalized_metadata	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini unary responses retain normalized terminal reasons.
-src/providers/gemini/completion.rs::test::test_completion_response_upgrades_stop_to_tool_calls	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_completion_response_upgrades_stop_to_tool_calls	ported	spec/crig/providers/gemini/function_call_response_spec.cr	Gemini STOP terminals with function calls normalize to tool_calls.
 src/providers/gemini/completion.rs::test::test_completion_response_usage_preserves_cached_and_reasoning_tokens	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_create_request_body_with_documents	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_create_request_body_without_documents	missing	-	baseline
@@ -418,7 +418,7 @@ src/providers/gemini/completion.rs::test::test_object_schema	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_reasoning_signature_is_emitted_in_gemini_part	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_resolve_request_model_uses_default_when_unset	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_resolve_request_model_uses_override	missing	-	baseline
-src/providers/gemini/completion.rs::test::test_response_function_call_preserves_correlation_id	missing	-	baseline
+src/providers/gemini/completion.rs::test::test_response_function_call_preserves_correlation_id	ported	spec/crig/providers/gemini/function_call_response_spec.cr	Gemini response function calls retain their provider correlation ID.
 src/providers/gemini/completion.rs::test::test_response_metadata_repeated_fields_deserialize_when_omitted	missing	-	baseline
 src/providers/gemini/completion.rs::test::test_streaming_candidate_with_unknown_finish_reason_stays_parseable	ported	spec/crig/providers/gemini/finish_reason_spec.cr	Gemini streaming candidates retain unknown terminal spellings without decoder failure.
 src/providers/gemini/completion.rs::test::test_thought_signature_is_preserved_from_response_reasoning_part	missing	-	baseline
