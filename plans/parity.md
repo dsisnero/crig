@@ -113,6 +113,7 @@
   - [x] OpenAI Responses output-text extras: retain annotations and future sibling fields across generic replay while rejecting stored type/text overrides and id-less empty output.
   - [x] OpenAI Responses usage: preserve reasoning tokens and accept sparse output-token details.
   - [x] OpenAI Responses usage addition: preserve optional cache and reasoning details when partial stream records merge.
+  - [x] OpenAI Responses service tiers: parse standard and priority values while preserving unknown provider values.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
   - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
   - [x] Anthropic strict tools: expose model opt-in, sanitize generated schemas for constrained decoding, and preserve provider-supplied tool payloads.

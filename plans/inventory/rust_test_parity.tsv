@@ -780,14 +780,14 @@ src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_rea
 src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_top_level_reasoning_string	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_carries_the_message_id_not_the_response_id	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_completed_with_tool_call_reports_tool_calls	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_priority_service_tier	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_standard_service_tier	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_priority_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses retains priority service tiers.
+src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_standard_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses retains standard service tiers.
 src/providers/openai/responses_api/mod.rs::test::completion_response_does_not_duplicate_structured_reasoning	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_ignores_unsupported_reasoning_shapes	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_incomplete_reports_the_truncation_reason	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_context_without_treating_config_as_text	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_reasoning_metadata_and_nulls	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_service_tier	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses preserves unknown service-tier spellings.
 src/providers/openai/responses_api/mod.rs::test::completion_response_provider_name_is_an_input	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_reasoning_serialization_precedence_is_stable	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_response_rejects_empty_response_without_reasoning	missing	-	baseline

@@ -74,25 +74,47 @@ module Crig
         end
       end
 
-      enum OpenAIServiceTier
-        Auto
-        Default
-        Flex
+      struct OpenAIServiceTier
+        enum Kind
+          Auto
+          Default
+          Flex
+          Standard
+          Priority
+          Other
+        end
+
+        getter kind : Kind
+        getter raw : String?
+
+        Auto     = new(Kind::Auto)
+        Default  = new(Kind::Default)
+        Flex     = new(Kind::Flex)
+        Standard = new(Kind::Standard)
+        Priority = new(Kind::Priority)
+
+        def initialize(@kind : Kind, @raw : String? = nil)
+        end
 
         def to_wire : String
-          to_s.downcase
+          case @kind
+          in .auto?     then "auto"
+          in .default?  then "default"
+          in .flex?     then "flex"
+          in .standard? then "standard"
+          in .priority? then "priority"
+          in .other?    then @raw || "other"
+          end
         end
 
         def self.from_wire(value : String) : self
           case value.downcase
-          when "auto"
-            Auto
-          when "default"
-            Default
-          when "flex"
-            Flex
-          else
-            raise ArgumentError.new("Unknown OpenAI service tier: #{value}")
+          when "auto"     then Auto
+          when "default"  then Default
+          when "flex"     then Flex
+          when "standard" then Standard
+          when "priority" then Priority
+          else                 new(Kind::Other, value)
           end
         end
       end
