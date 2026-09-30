@@ -1406,8 +1406,9 @@ module Crig
         getter client : Client
         getter model : String
         getter? strict_tools : Bool
+        getter? prompt_caching : Bool
 
-        def initialize(@client : Client, @model : String, @strict_tools : Bool = false)
+        def initialize(@client : Client, @model : String, @strict_tools : Bool = false, @prompt_caching : Bool = false)
         end
 
         def self.make(client : Client, model : String) : self
@@ -1415,7 +1416,11 @@ module Crig
         end
 
         def with_strict_tools : self
-          self.class.new(@client, @model, true)
+          self.class.new(@client, @model, true, @prompt_caching)
+        end
+
+        def with_prompt_caching : self
+          self.class.new(@client, @model, @strict_tools, true)
         end
 
         def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1428,7 +1433,7 @@ module Crig
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
             "/chat/completions",
-            payload.to_json,
+            finalized_request_body(payload),
             "openrouter",
             @model,
             request.preamble,
@@ -1454,7 +1459,7 @@ module Crig
           Crig::Providers::Internal::GenericCompletionModel.send_streaming_request(
             @client,
             "/chat/completions",
-            request_payload.to_json_value.to_json,
+            finalized_request_body(request_payload),
             "openrouter",
             @model,
             request.preamble,
@@ -1498,6 +1503,12 @@ module Crig
             tool_choice,
             req.additional_params,
           )
+        end
+
+        private def finalized_request_body(payload : OpenrouterCompletionRequest) : String
+          body = payload.to_json_value
+          Crig::Providers::OpenRouter.apply_prompt_caching(body) if @prompt_caching
+          body.to_json
         end
       end
 

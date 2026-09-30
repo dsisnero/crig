@@ -945,10 +945,10 @@ src/providers/openrouter/completion.rs::test::refusal_fallback_leaves_a_tool_cal
 src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_missing_content_refusal	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter surfaces a sibling refusal when content is absent.
 src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_null_content_refusal	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter surfaces a sibling refusal when content is null.
 src/providers/openrouter/completion.rs::test::refusal_fallback_surfaces_a_refusal_beside_empty_content	ported	spec/crig/providers/openrouter/refusal_spec.cr	OpenRouter retains empty content and adds the visible sibling refusal.
-src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_array_system_message_marks_last_block	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_no_system_message_is_noop	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_preserves_non_text_blocks	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_string_system_message	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_array_system_message_marks_last_block	ported	spec/crig/providers/openrouter/prompt_caching_spec.cr	OpenRouter marks only the final structured system block as the cache boundary.
+src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_no_system_message_is_noop	ported	spec/crig/providers/openrouter/prompt_caching_spec.cr	OpenRouter leaves request bodies without a system message unchanged.
+src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_preserves_non_text_blocks	ported	spec/crig/providers/openrouter/prompt_caching_spec.cr	OpenRouter preserves non-text system blocks while marking the final block.
+src/providers/openrouter/completion.rs::test::test_apply_prompt_caching_string_system_message	ported	spec/crig/providers/openrouter/prompt_caching_spec.cr	OpenRouter converts a string system prompt to an ephemeral cache block.
 src/providers/openrouter/completion.rs::test::test_assistant_images_not_serialized_in_request	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_assistant_reasoning_emits_openrouter_reasoning_details	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_assistant_redacted_reasoning_emits_encrypted_detail_not_text	missing	-	baseline
