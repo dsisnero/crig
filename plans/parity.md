@@ -96,7 +96,7 @@
   - [x] OpenRouter top-level refusals: surface refusal-only turns without duplicating visible content and preserve tools and reasoning.
   - [x] OpenRouter truncated tools: drop malformed calls only on output-length terminals while preserving text, usage, and empty diagnostics.
   - [x] OpenRouter streaming truncation: use native max-output fallback to drop partial calls, while an explicit tool_calls terminal remains loud.
-  - [x] OpenRouter prompt caching: expose the opt-in model setting and mark the first system prompt with an ephemeral cache boundary.
+  - [x] OpenRouter prompt caching: expose the opt-in model setting, mark the first system prompt after request conversion with an ephemeral cache boundary, and retain streaming flags.
   - [x] OpenRouter generated images: normalize response images as response-only core content, preserve structured text replay around them, and reject ordinary assistant-image history.
   - [x] OpenRouter cache accounting: retain cache-hit and cache-write usage totals with sparse-response defaults.
   - [x] OpenRouter Gemini model role: normalize the gateway's role spelling into assistant content and usage.

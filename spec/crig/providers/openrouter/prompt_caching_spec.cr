@@ -45,4 +45,37 @@ describe "OpenRouter prompt caching" do
     cached.with_strict_tools.prompt_caching?.should be_true
     cached.with_strict_tools.strict_tools?.should be_true
   end
+
+  it "applies caching after converting a completion request" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      [Crig::Completion::Message.user("Hello")],
+      preamble: "You are a helpful assistant.",
+    )
+    body = Crig::Providers::OpenRouter::CompletionModel
+      .build_request("anthropic/claude-3.5-sonnet", request, false)
+      .to_json_value
+
+    Crig::Providers::OpenRouter.apply_prompt_caching(body)
+
+    block = body["messages"].as_a.first["content"].as_a.first
+    block["type"].as_s.should eq("text")
+    block["text"].as_s.should eq("You are a helpful assistant.")
+    block["cache_control"]["type"].as_s.should eq("ephemeral")
+  end
+
+  it "retains the stream flag when applying caching to a converted request" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      [Crig::Completion::Message.user("Hello")],
+      preamble: "You are a helpful assistant.",
+      additional_params: JSON.parse(%({"stream":true})),
+    )
+    body = Crig::Providers::OpenRouter::CompletionModel
+      .build_request("anthropic/claude-3.5-sonnet", request, false)
+      .to_json_value
+
+    Crig::Providers::OpenRouter.apply_prompt_caching(body)
+
+    body["stream"].as_bool.should be_true
+    body["messages"].as_a.first["content"].as_a.first["cache_control"]["type"].as_s.should eq("ephemeral")
+  end
 end

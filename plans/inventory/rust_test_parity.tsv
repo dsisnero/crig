@@ -965,8 +965,8 @@ src/providers/openrouter/completion.rs::test::test_completion_response_usage_pre
 src/providers/openrouter/completion.rs::test::test_completion_response_with_reasoning_details_maps_to_typed_reasoning	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_data_collection_default	missing	-	baseline
 src/providers/openrouter/completion.rs::test::test_data_collection_serialization	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_final_request_body_applies_prompt_caching_to_converted_completion_request	missing	-	baseline
-src/providers/openrouter/completion.rs::test::test_final_request_body_preserves_stream_flag_when_prompt_caching_enabled	missing	-	baseline
+src/providers/openrouter/completion.rs::test::test_final_request_body_applies_prompt_caching_to_converted_completion_request	ported	spec/crig/providers/openrouter/prompt_caching_spec.cr	OpenRouter applies an ephemeral cache marker after completion-request conversion.
+src/providers/openrouter/completion.rs::test::test_final_request_body_preserves_stream_flag_when_prompt_caching_enabled	ported	spec/crig/providers/openrouter/prompt_caching_spec.cr	OpenRouter preserves the stream flag while applying its cache marker.
 src/providers/openrouter/completion.rs::test::test_generated_images_do_not_break_assistant_history_conversion	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter excludes response-only images while retaining assistant text during replay.
 src/providers/openrouter/completion.rs::test::test_image_only_assistant_history_is_omitted_for_openrouter	ported	spec/crig/providers/openrouter/response_image_spec.cr	OpenRouter omits image-only response artifacts from assistant replay.
 src/providers/openrouter/completion.rs::test::test_latency_threshold_percentile	missing	-	baseline
