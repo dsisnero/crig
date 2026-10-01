@@ -771,7 +771,7 @@ src/providers/openai/mod.rs::test::test_sanitize_recurses_into_nested_objects	mi
 src/providers/openai/mod.rs::test::test_sanitize_strips_ref_sibling_keywords	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::all_instructions_system_only_input_reports_non_system_requirement	ported	spec/crig/providers/openai/responses_api_spec.cr	Responses system-only input reports the non-system-item requirement after instruction lifting.
 src/providers/openai/responses_api/mod.rs::test::all_instructions_whitespace_only_system_input_reports_non_system_requirement	ported	spec/crig/providers/openai/responses_api_spec.cr	Responses whitespace-only system input reports the non-system-item requirement after instruction lifting.
-src/providers/openai/responses_api/mod.rs::test::assistant_reasoning_text_tool_call_convert_in_responses_replay_order	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::assistant_reasoning_text_tool_call_convert_in_responses_replay_order	ported	spec/crig/providers/openai/responses_replay_spec.cr	Responses replays assistant reasoning, text, and function calls in source order.
 src/providers/openai/responses_api/mod.rs::test::assistant_text_without_idless_reasoning_replays_as_output_text	ported	spec/crig/providers/openai/responses_replay_spec.cr	Responses replays identified assistant text as output text.
 src/providers/openai/responses_api/mod.rs::test::base64_pdf_via_input_item_path_keeps_filename	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::completion_history_idless_reasoning_plus_text_preserves_text_input_item	ported	spec/crig/providers/openai/responses_replay_spec.cr	Responses drops id-less reasoning while retaining following identified assistant text.
