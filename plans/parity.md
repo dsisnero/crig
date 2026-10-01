@@ -124,6 +124,7 @@
   - [x] OpenAI Responses unknown output replay: retain hosted payloads and value-equal fallback for absent or non-string type tags.
   - [x] OpenAI Responses reasoning output: omit empty encrypted content, preserve ciphertext, and emit absent wire optionals as nulls.
   - [x] OpenAI Responses terminal reasons: map documented terminals, leave queued work unset, and preserve provider-added reasons verbatim.
+  - [x] OpenAI Responses system instructions: default leading-message lifting, all-instructions and input-message modes, client/model immutable configuration, and system-only validation.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
   - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
   - [x] Anthropic strict tools: expose model opt-in, sanitize generated schemas for constrained decoding, and preserve provider-supplied tool payloads.
