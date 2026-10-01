@@ -42,6 +42,31 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
     end
   end
 
+  it "keeps system messages in input when configured for compatibility" do
+    model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
+      .with_system_instructions_as_messages
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+      .message(Crig::Completion::Message.system("Be concise."))
+      .build
+
+    payload = model.create_completion_request(request).to_json_value
+    payload["instructions"]?.should be_nil
+    payload["input"].as_a.any? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
+  end
+
+  it "lifts mid-conversation system messages with all-instructions placement" do
+    model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
+      .with_system_instructions_placement(Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions)
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+      .message(Crig::Completion::Message.user("Earlier"))
+      .message(Crig::Completion::Message.system("Mid-conversation"))
+      .build
+
+    payload = model.create_completion_request(request).to_json_value
+    payload["instructions"].as_s.should eq("Mid-conversation")
+    payload["input"].as_a.none? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
+  end
+
   it "serializes specific tool choices as Responses selectors" do
     model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")

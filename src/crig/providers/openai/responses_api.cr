@@ -2406,13 +2406,20 @@ module Crig
         end
       end
 
+      enum SystemInstructionsPlacement
+        Instructions
+        AllInstructions
+        InputSystemMessages
+      end
+
       struct ResponsesCompletionModel
         include Crig::Completion::CompletionModel
 
         getter client : Client
         getter model : String
+        getter system_instructions_placement : SystemInstructionsPlacement
 
-        def initialize(@client : Client, @model : String)
+        def initialize(@client : Client, @model : String, @system_instructions_placement : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions)
         end
 
         def self.with_model(client : Client, model : String) : self
@@ -2420,7 +2427,15 @@ module Crig
         end
 
         def with_model(model : String) : self
-          self.class.new(@client, model)
+          self.class.new(@client, model, @system_instructions_placement)
+        end
+
+        def with_system_instructions_placement(placement : SystemInstructionsPlacement) : self
+          self.class.new(@client, @model, placement)
+        end
+
+        def with_system_instructions_as_messages : self
+          with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
         end
 
         def completions_api : Crig::Providers::OpenAI::CompletionModel
@@ -2481,7 +2496,11 @@ module Crig
           input_items = [] of InputItem
           instructions = [] of String
           if preamble = request.preamble
-            instructions << preamble
+            if @system_instructions_placement.input_system_messages?
+              input_items << InputItem.system_message(preamble)
+            else
+              instructions << preamble
+            end
           end
 
           if documents = request.normalized_documents
@@ -2490,7 +2509,15 @@ module Crig
 
           lifting_system_messages = true
           request.chat_history.each do |message|
-            if lifting_system_messages && message.role.system?
+            lift_system_message = case @system_instructions_placement
+                                  in .instructions?
+                                    lifting_system_messages && message.role.system?
+                                  in .all_instructions?
+                                    message.role.system?
+                                  in .input_system_messages?
+                                    false
+                                  end
+            if lift_system_message
               instructions << (message.rag_text || "")
               next
             end
