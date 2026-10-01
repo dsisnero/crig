@@ -2,6 +2,12 @@ require "../../../spec_helper"
 
 module Crig::Providers::OpenAI
   describe Output do
+    it "decodes every modeled output tag to its typed variant" do
+      Output.from_json_value(JSON.parse(%({"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[{"type":"output_text","text":"hi","annotations":[]}]}))).kind.message?.should be_true
+      Output.from_json_value(JSON.parse(%({"type":"function_call","id":"call_1","arguments":"{}","call_id":"c1","name":"f","status":"completed"}))).kind.function_call?.should be_true
+      Output.from_json_value(JSON.parse(%({"type":"reasoning","id":"r1","summary":[]}))).kind.reasoning?.should be_true
+    end
+
     it "parses known message output type" do
       json = JSON.parse(%({"type":"message","id":"msg_1","role":"assistant","status":"completed","content":[]}))
       output = Output.from_json_value(json)

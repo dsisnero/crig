@@ -119,6 +119,7 @@
   - [x] OpenAI Responses reasoning metadata: retain object-shaped future fields and nulls, suppress unsupported wire shapes, and avoid duplicate structured reasoning.
   - [x] OpenAI Responses GPT-5.6 reasoning options: retain `max` effort, `pro` mode, all context values, and vendor wire ordering.
   - [x] OpenAI Responses completed-turn integrity: reject empty output without reasoning while retaining usage beside unknown hosted output.
+  - [x] OpenAI Responses output dispatch: decode each modeled wire tag to its typed output variant before retaining unknown payloads.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
   - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
   - [x] Anthropic strict tools: expose model opt-in, sanitize generated schemas for constrained decoding, and preserve provider-supplied tool payloads.
