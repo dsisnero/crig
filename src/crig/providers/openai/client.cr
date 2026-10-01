@@ -69,8 +69,13 @@ module Crig
       struct Client
         getter api_key : Crig::BearerAuth
         getter base_url : String
+        getter system_instructions_placement : SystemInstructionsPlacement
 
-        def initialize(@api_key : Crig::BearerAuth, @base_url : String = OPENAI_API_BASE_URL)
+        def initialize(
+          @api_key : Crig::BearerAuth,
+          @base_url : String = OPENAI_API_BASE_URL,
+          @system_instructions_placement : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions,
+        )
         end
 
         def self.new(api_key : String, base_url : String = OPENAI_API_BASE_URL) : self
@@ -156,7 +161,15 @@ module Crig
         end
 
         def responses_api : Client
-          Client.new(@api_key, @base_url)
+          Client.new(@api_key, @base_url, @system_instructions_placement)
+        end
+
+        def with_system_instructions_placement(placement : SystemInstructionsPlacement) : Client
+          Client.new(@api_key, @base_url, placement)
+        end
+
+        def with_system_instructions_as_messages : Client
+          with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
         end
 
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response

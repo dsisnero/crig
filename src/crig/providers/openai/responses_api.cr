@@ -2624,8 +2624,16 @@ module Crig
       struct Client
         include Crig::CompletionClient(Crig::Providers::OpenAI::ResponsesCompletionModel)
 
+        def with_system_instructions_placement(placement : SystemInstructionsPlacement) : Client
+          Client.new(@api_key, @base_url, placement)
+        end
+
+        def with_system_instructions_as_messages : Client
+          with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
+        end
+
         def completion_model(model : String) : Crig::Providers::OpenAI::ResponsesCompletionModel
-          Crig::Providers::OpenAI::ResponsesCompletionModel.new(self, model)
+          Crig::Providers::OpenAI::ResponsesCompletionModel.new(self, model, @system_instructions_placement)
         end
 
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response

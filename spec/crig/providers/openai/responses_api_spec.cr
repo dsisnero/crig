@@ -67,6 +67,19 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
     payload["input"].as_a.none? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
   end
 
+  it "captures client instruction placement when a model is created" do
+    client = Crig::Providers::OpenAI::Client.new("test-key")
+    existing = client.completion_model("gpt")
+    configured = client.with_system_instructions_as_messages.completion_model("gpt")
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+      .message(Crig::Completion::Message.system("Be concise."))
+      .build
+
+    existing.create_completion_request(request).to_json_value["instructions"].as_s.should eq("Be concise.")
+    configured.create_completion_request(request).to_json_value["input"].as_a
+      .any? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
+  end
+
   it "serializes specific tool choices as Responses selectors" do
     model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
