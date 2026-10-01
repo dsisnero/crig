@@ -31,9 +31,8 @@ module Crig::Providers::OpenAI
         "reasoning": "step by step reasoning"
       }))
       payload = CompletionResponsePayload.from_json(json.to_json)
-      metadata = payload.reasoning_metadata
-      metadata.should be_truthy
-      metadata.not_nil!.raw.should eq("step by step reasoning")
+      payload.reasoning_metadata.should be_nil
+      payload.provider_reasoning.should eq("step by step reasoning")
     end
 
     it "returns nil when reasoning field is absent" do

@@ -821,7 +821,12 @@ module Crig
         end
 
         def reasoning_metadata : JSON::Any?
-          json_unmapped["reasoning"]?
+          reasoning = json_unmapped["reasoning"]?
+          reasoning if reasoning.try(&.as_h?)
+        end
+
+        def provider_reasoning : String?
+          json_unmapped["reasoning"]?.try(&.as_s?)
         end
 
         def to_json_value : JSON::Any
@@ -829,9 +834,13 @@ module Crig
         end
 
         def to_completion_response : Crig::Completion::CompletionResponse(JSON::Any)
-          raise Crig::Completion::CompletionError.new("Response contained no parts") if @output.empty? && !@status.incomplete?
-
           content = @output.flat_map(&.to_assistant_content)
+          has_structured_reasoning = @output.any?(&.kind.reasoning?)
+          if reasoning = provider_reasoning
+            content.unshift(Crig::Completion::AssistantContent.reasoning(reasoning)) unless reasoning.empty? || has_structured_reasoning
+          end
+
+          raise Crig::Completion::CompletionError.new("Response contained no parts") if content.empty? && !@status.incomplete?
           raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") if content.empty? && !@status.incomplete?
 
           Crig::Completion::CompletionResponse(JSON::Any).new(

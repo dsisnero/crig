@@ -2106,9 +2106,9 @@ src/providers/openai/responses_api/mod.rs::test::assistant_reasoning_text_tool_c
 src/providers/openai/responses_api/mod.rs::test::assistant_text_without_idless_reasoning_replays_as_output_text	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::base64_pdf_via_input_item_path_keeps_filename	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_history_idless_reasoning_plus_text_preserves_text_input_item	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_null_metadata	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_reasoning_only_response	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_top_level_reasoning_string	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_null_metadata	test	ported	spec/crig/providers/openai/responses_top_level_reasoning_spec.cr	Responses treats null metadata as an empty map.
+src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_reasoning_only_response	test	ported	spec/crig/providers/openai/responses_top_level_reasoning_spec.cr	Responses normalizes a reasoning-only provider response.
+src/providers/openai/responses_api/mod.rs::test::completion_response_accepts_top_level_reasoning_string	test	ported	spec/crig/providers/openai/responses_top_level_reasoning_spec.cr	Responses preserves and normalizes top-level provider reasoning strings.
 src/providers/openai/responses_api/mod.rs::test::completion_response_carries_the_message_id_not_the_response_id	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_terminal_spec.cr	Responses normalization keeps the assistant message ID distinct from the response ID, and records the model and terminal state.
 src/providers/openai/responses_api/mod.rs::test::completion_response_completed_with_tool_call_reports_tool_calls	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_priority_service_tier	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_service_tier_spec.cr	Responses retains priority service tiers.
