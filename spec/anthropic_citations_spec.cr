@@ -20,15 +20,32 @@ describe "Anthropic Citation" do
   end
 
   it "deserializes search_result_location citation" do
-    json = %({"type":"search_result_location","cited_text":"hello","document_index":0,"url":"https://example.com"})
-    citation = Crig::Providers::Anthropic::Citation.from_json(json)
+    json = %({"type":"text","text":"API keys are required.","citations":[{"type":"search_result_location","cited_text":"All API requests must include an API key.","source":"https://docs.example.com/api-reference","title":"API Reference","search_result_index":0,"start_block_index":0,"end_block_index":1}]})
+    content = Crig::Providers::Anthropic::Content.from_json_value(JSON.parse(json))
+    citation = content.citations.not_nil!.first
+
     citation.kind.should eq(Crig::Providers::Anthropic::Citation::Kind::SearchResultLocation)
+    citation.raw["source"].as_s.should eq("https://docs.example.com/api-reference")
+    citation.raw["title"].as_s.should eq("API Reference")
   end
 
   it "deserializes web_search_result_location citation" do
-    json = %({"type":"web_search_result_location","cited_text":"hello","url":"https://example.com"})
-    citation = Crig::Providers::Anthropic::Citation.from_json(json)
+    json = %({"type":"text","text":"Claude Shannon worked at Bell Labs.","citations":[{"type":"web_search_result_location","cited_text":"Claude Shannon was a mathematician.","url":"https://example.com/shannon","title":"Claude Shannon","encrypted_index":"encrypted-reference"}]})
+    content = Crig::Providers::Anthropic::Content.from_json_value(JSON.parse(json))
+    citation = content.citations.not_nil!.first
+
     citation.kind.should eq(Crig::Providers::Anthropic::Citation::Kind::WebSearchResultLocation)
+    citation.raw["url"].as_s.should eq("https://example.com/shannon")
+    citation.raw["encrypted_index"].as_s.should eq("encrypted-reference")
+  end
+
+  it "accepts a null title on web_search_result_location citations" do
+    json = %({"type":"text","text":"Claude Shannon worked at Bell Labs.","citations":[{"type":"web_search_result_location","cited_text":"Claude Shannon was a mathematician.","url":"https://example.com/shannon","title":null,"encrypted_index":"encrypted-reference"}]})
+    content = Crig::Providers::Anthropic::Content.from_json_value(JSON.parse(json))
+    citation = content.citations.not_nil!.first
+
+    citation.kind.should eq(Crig::Providers::Anthropic::Citation::Kind::WebSearchResultLocation)
+    citation.raw["title"]?.try(&.raw).should be_nil
   end
 
   it "falls back to unknown for unrecognized citation types" do

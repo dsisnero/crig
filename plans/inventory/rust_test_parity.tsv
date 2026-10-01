@@ -241,10 +241,10 @@ src/providers/anthropic/completion.rs::test::test_unsupported_document_type_retu
 src/providers/anthropic/completion.rs::test::test_usage_parses_per_ttl_cache_creation_breakdown	ported	spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage preserves cache-creation per-TTL breakdown and normalized accounting.
 src/providers/anthropic/completion.rs::test::test_usage_without_cache_creation_breakdown_parses_as_none	ported	spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage keeps an absent cache-creation breakdown unset.
 src/providers/anthropic/completion.rs::test::text_deserializes_char_location_citation	missing	-	baseline
-src/providers/anthropic/completion.rs::test::text_deserializes_search_result_location_citation	missing	-	baseline
+src/providers/anthropic/completion.rs::test::text_deserializes_search_result_location_citation	ported	spec/anthropic_citations_spec.cr	Anthropic search-result citations retain their documented source, title, and block ranges.
 src/providers/anthropic/completion.rs::test::text_deserializes_unknown_citation_without_failing	missing	-	baseline
-src/providers/anthropic/completion.rs::test::text_deserializes_web_search_result_location_citation	missing	-	baseline
-src/providers/anthropic/completion.rs::test::text_deserializes_web_search_result_location_citation_with_null_title	missing	-	baseline
+src/providers/anthropic/completion.rs::test::text_deserializes_web_search_result_location_citation	ported	spec/anthropic_citations_spec.cr	Anthropic web-search citations retain URL, title, and encrypted index metadata.
+src/providers/anthropic/completion.rs::test::text_deserializes_web_search_result_location_citation_with_null_title	ported	spec/anthropic_citations_spec.cr	Anthropic web-search citations accept an explicit null title.
 src/providers/anthropic/completion.rs::test::text_serializes_without_citations_when_empty	missing	-	baseline
 src/providers/anthropic/completion.rs::test::unknown_model_uses_conservative_default_max_tokens_fallback	missing	-	baseline
 src/providers/anthropic/completion.rs::test::unknown_stop_reason_is_preserved_verbatim	missing	-	baseline
