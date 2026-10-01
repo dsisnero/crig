@@ -101,6 +101,16 @@ module Crig::Providers::OpenAI
       response.finish_reason.not_nil!.kind.length?.should be_true
     end
 
+    it "rejects a completed response with neither output nor reasoning" do
+      payload = CompletionResponsePayload.from_json(%({
+        "id":"resp_empty","object":"response","created_at":0,"status":"completed","model":"gpt-5.4","tools":[],"output":[]
+      }))
+
+      expect_raises(Crig::Completion::CompletionError, /Response contained no parts/) do
+        payload.to_completion_response
+      end
+    end
+
     it "keeps usage when an unknown hosted output accompanies an assistant message" do
       payload = CompletionResponsePayload.from_json(%({
         "id":"resp_123", "object":"response", "created_at":0,

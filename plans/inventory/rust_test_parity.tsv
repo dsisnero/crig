@@ -790,8 +790,8 @@ src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_u
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses preserves unknown service-tier spellings.
 src/providers/openai/responses_api/mod.rs::test::completion_response_provider_name_is_an_input	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Responses normalization accepts the OpenAI-compatible provider name as input.
 src/providers/openai/responses_api/mod.rs::test::completion_response_reasoning_serialization_precedence_is_stable	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_rejects_empty_response_without_reasoning	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_with_unknown_output_keeps_usage	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::completion_response_rejects_empty_response_without_reasoning	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Responses rejects completed responses without output or reasoning.
+src/providers/openai/responses_api/mod.rs::test::completion_response_with_unknown_output_keeps_usage	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Unknown hosted output items retain normalized response usage.
 src/providers/openai/responses_api/mod.rs::test::each_known_tag_decodes_to_its_modeled_variant	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::file_id_document_serializes_as_input_item_content	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::finish_reason_maps_every_documented_terminal_state	missing	-	baseline
