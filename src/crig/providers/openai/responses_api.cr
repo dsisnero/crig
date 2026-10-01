@@ -2479,19 +2479,26 @@ module Crig
 
         def create_completion_request(request : Crig::Completion::Request::CompletionRequest) : CompletionRequest
           input_items = [] of InputItem
+          instructions = [] of String
           if preamble = request.preamble
-            input_items << InputItem.system_message(preamble)
+            instructions << preamble
           end
 
           if documents = request.normalized_documents
             input_items.concat(InputItem.from_completion_message(documents))
           end
 
+          lifting_system_messages = true
           request.chat_history.each do |message|
+            if lifting_system_messages && message.role.system?
+              instructions << (message.rag_text || "")
+              next
+            end
+            lifting_system_messages = false
             input_items.concat(InputItem.from_completion_message(message))
           end
 
-          raise Crig::Completion::CompletionError.new("OpenAI Responses request input must contain at least one item") if input_items.empty?
+          raise Crig::Completion::CompletionError.new("OpenAI Responses request input must contain at least one non-system item") if input_items.empty?
 
           additional_parameters = if additional_params = request.additional_params
                                     parse_additional_parameters(additional_params)
@@ -2503,6 +2510,7 @@ module Crig
           completion_request = CompletionRequest.new(
             input: Crig::OneOrMany(InputItem).many(input_items),
             model: request.model || @model,
+            instructions: instructions.empty? ? nil : instructions.join("\n"),
             max_output_tokens: request.max_tokens,
             temperature: request.temperature,
             tool_choice: convert_tool_choice(request.tool_choice),

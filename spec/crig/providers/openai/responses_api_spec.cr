@@ -18,6 +18,30 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
 end
 
 describe Crig::Providers::OpenAI::ResponsesCompletionModel do
+  it "defaults system instructions to the top-level instructions field" do
+    model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+      .message(Crig::Completion::Message.system("Be concise."))
+      .build
+
+    payload = model.create_completion_request(request).to_json_value
+    payload["instructions"].as_s.should eq("Be concise.")
+    payload["input"].as_a.none? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
+  end
+
+  {"System only", "   "}.each do |instruction|
+    it "rejects system-only #{instruction.inspect} input after lifting instructions" do
+      model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
+      request = Crig::Completion::Request::CompletionRequest.new([
+        Crig::Completion::Message.system(instruction),
+      ])
+
+      expect_raises(Crig::Completion::CompletionError, /non-system item/) do
+        model.create_completion_request(request)
+      end
+    end
+  end
+
   it "serializes specific tool choices as Responses selectors" do
     model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
