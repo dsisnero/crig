@@ -2231,7 +2231,16 @@ module Crig
 
         private def self.convert_document_content(document : Crig::Completion::Document) : UserContent
           case document.data.kind
-          in .base64?, .string?
+          in .base64?
+            if document.media_type == Crig::Completion::DocumentMediaType::PDF
+              UserContent.file(
+                file_data: "data:application/pdf;base64,#{document.data.string_value || ""}",
+                filename: "document.pdf"
+              )
+            else
+              UserContent.text(document.data.string_value || "")
+            end
+          in .string?
             if document.media_type == Crig::Completion::DocumentMediaType::PDF
               UserContent.file(file_url: document.data.string_value || "", filename: "document.pdf")
             else

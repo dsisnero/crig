@@ -13,5 +13,20 @@ module Crig::Providers::OpenAI
       content["file_url"].as_s.should eq("https://example.com/doc.pdf")
       content["filename"]?.try(&.raw).should be_nil
     end
+
+    it "keeps the default filename for base64 PDF input" do
+      doc = Crig::Completion::Document.base64("dGVzdA==", Crig::Completion::DocumentMediaType::PDF)
+      content = Crig::Completion::UserContent.new(
+        Crig::Completion::UserContent::Kind::Document,
+        document: doc,
+      )
+      items = InputItem.from_completion_message(Crig::Completion::Message.from(content))
+      json = items.first.to_json_value
+      input_file = json["content"].as_a.first
+
+      input_file["file_data"].as_s.should eq("data:application/pdf;base64,dGVzdA==")
+      input_file["filename"].as_s.should eq("document.pdf")
+      input_file["file_url"]?.should be_nil
+    end
   end
 end
