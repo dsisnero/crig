@@ -28,5 +28,19 @@ module Crig::Providers::OpenAI
       input_file["filename"].as_s.should eq("document.pdf")
       input_file["file_url"]?.should be_nil
     end
+
+    it "serializes file-ID documents as input-file content" do
+      content = Crig::Completion::UserContent.document_file_id("file_abc")
+      items = InputItem.from_completion_message(Crig::Completion::Message.from(content))
+      json = items.first.to_json_value
+      input_file = json["content"].as_a.first
+
+      json["type"].as_s.should eq("message")
+      json["role"].as_s.should eq("user")
+      input_file["type"].as_s.should eq("input_file")
+      input_file["file_id"].as_s.should eq("file_abc")
+      input_file["file_data"]?.should be_nil
+      input_file["file_url"]?.should be_nil
+    end
   end
 end

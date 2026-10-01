@@ -1441,6 +1441,7 @@ module Crig
         getter detail : String?
         getter file_url : String?
         getter file_data : String?
+        getter file_id : String?
         getter filename : String?
         getter input_audio : InputAudio?
         getter tool_call_id : String?
@@ -1453,6 +1454,7 @@ module Crig
           @detail : String? = nil,
           @file_url : String? = nil,
           @file_data : String? = nil,
+          @file_id : String? = nil,
           @filename : String? = nil,
           @input_audio : InputAudio? = nil,
           @tool_call_id : String? = nil,
@@ -1472,8 +1474,8 @@ module Crig
           new(Kind::InputImage, image_url: image_url, detail: detail)
         end
 
-        def self.file(file_url : String? = nil, file_data : String? = nil, filename : String? = nil) : self
-          new(Kind::InputFile, file_url: file_url, file_data: file_data, filename: filename)
+        def self.file(file_url : String? = nil, file_data : String? = nil, file_id : String? = nil, filename : String? = nil) : self
+          new(Kind::InputFile, file_url: file_url, file_data: file_data, file_id: file_id, filename: filename)
         end
 
         def self.audio(input_audio : InputAudio) : self
@@ -1494,6 +1496,7 @@ module Crig
             file(
               file_url: value["file_url"]?.try(&.as_s?),
               file_data: value["file_data"]?.try(&.as_s?),
+              file_id: value["file_id"]?.try(&.as_s?),
               filename: value["filename"]?.try(&.as_s?),
             )
           when "audio"
@@ -1532,6 +1535,7 @@ module Crig
                 json.field "type", "input_file"
                 json.field "file_url", @file_url unless @file_url.nil?
                 json.field "file_data", @file_data unless @file_data.nil?
+                json.field "file_id", @file_id unless @file_id.nil?
                 json.field "filename", @filename unless @filename.nil?
               end
             end
@@ -2252,7 +2256,9 @@ module Crig
             else
               raise Crig::Completion::CompletionError.new("Unsupported document type: #{document.data.kind}")
             end
-          in .raw?, .file_id?, .unknown?
+          in .file_id?
+            UserContent.file(file_id: document.data.string_value || "")
+          in .raw?, .unknown?
             raise Crig::Completion::CompletionError.new("Raw file data not supported, encode as base64 first")
           end
         end
@@ -2517,6 +2523,7 @@ module Crig
           end
 
           lifting_system_messages = true
+          lifted_system_messages = false
           request.chat_history.each do |message|
             lift_system_message = case @system_instructions_placement
                                   in .instructions?
@@ -2528,13 +2535,21 @@ module Crig
                                   end
             if lift_system_message
               instructions << (message.rag_text || "")
+              lifted_system_messages = true
               next
             end
             lifting_system_messages = false
             input_items.concat(InputItem.from_completion_message(message))
           end
 
-          raise Crig::Completion::CompletionError.new("OpenAI Responses request input must contain at least one non-system item") if input_items.empty?
+          if input_items.empty?
+            message = if lifted_system_messages
+                        "OpenAI Responses request input must contain at least one non-system item (system messages were lifted into the top-level `instructions` field)"
+                      else
+                        "OpenAI Responses request input must contain at least one item"
+                      end
+            raise Crig::Completion::CompletionError.new(message)
+          end
 
           additional_parameters = if additional_params = request.additional_params
                                     parse_additional_parameters(additional_params)

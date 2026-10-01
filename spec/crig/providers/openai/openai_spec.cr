@@ -283,8 +283,8 @@ SSE
       chat_history: Crig::OneOrMany(Crig::Completion::Message).one(assistant_message),
     )
 
-    # Reasoning without ID is now skipped (matches upstream behavior)
-    # The request has no valid items, so it errors with "must contain at least one item"
+    # Reasoning without ID is skipped (matches upstream behavior), so no input
+    # items remain and v0.42 reports the generic empty-input error.
     expect_raises(Crig::Completion::CompletionError, /must contain at least one item/) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
