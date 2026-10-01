@@ -45,6 +45,17 @@ module Crig::Providers::OpenAI
       raw["data"].as_s.should eq("some value")
     end
 
+    it "retains absent and non-string type tags value-equally as unknown" do
+      [
+        JSON.parse(%({"id":"x","note":"no type field"})),
+        JSON.parse(%({"type":7,"id":"x"})),
+      ].each do |item|
+        output = Output.from_json_value(item)
+        output.kind.unknown?.should be_true
+        output.to_json_value.should eq(item)
+      end
+    end
+
     it "round-trips Unknown through to_json_value" do
       json = JSON.parse(%({"type":"code_interpreter_call","id":"ci_1","input":"test"}))
       output = Output.from_json_value(json)

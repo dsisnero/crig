@@ -810,9 +810,9 @@ src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_pre
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_none_optionals_serialize_as_explicit_null	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_round_trips_value_equal	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_text_extras_survive_generic_conversion_and_replay	ported	spec/crig/providers/openai/responses_text_extras_spec.cr	OpenAI Responses output_text sibling extras round-trip through generic text content and replay safely.
-src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::output_unknown_round_trips_value_equal	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::output_without_usable_type_tag_decodes_to_unknown	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	ported	spec/crig/providers/openai/output_unknown_spec.cr	Unknown hosted output payloads remain intact.
+src/providers/openai/responses_api/mod.rs::test::output_unknown_round_trips_value_equal	ported	spec/crig/providers/openai/output_unknown_spec.cr	Unknown output values replay value-equally.
+src/providers/openai/responses_api/mod.rs::test::output_without_usable_type_tag_decodes_to_unknown	ported	spec/crig/providers/openai/output_unknown_spec.cr	Absent and non-string output tags fall back to unknown values.
 src/providers/openai/responses_api/mod.rs::test::reasoning_context_values_survive_request_conversion	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses preserves all documented reasoning context values.
 src/providers/openai/responses_api/mod.rs::test::reasoning_effort_max_survives_request_conversion	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses preserves max reasoning effort in request parameters.
 src/providers/openai/responses_api/mod.rs::test::reasoning_mode_pro_composes_with_independent_effort	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses composes pro reasoning mode with independent effort.
