@@ -813,10 +813,10 @@ src/providers/openai/responses_api/mod.rs::test::output_text_extras_survive_gene
 src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_unknown_round_trips_value_equal	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_without_usable_type_tag_decodes_to_unknown	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::reasoning_context_values_survive_request_conversion	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::reasoning_effort_max_survives_request_conversion	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::reasoning_mode_pro_composes_with_independent_effort	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::reasoning_omits_unset_optional_fields	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::reasoning_context_values_survive_request_conversion	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses preserves all documented reasoning context values.
+src/providers/openai/responses_api/mod.rs::test::reasoning_effort_max_survives_request_conversion	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses preserves max reasoning effort in request parameters.
+src/providers/openai/responses_api/mod.rs::test::reasoning_mode_pro_composes_with_independent_effort	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses composes pro reasoning mode with independent effort.
+src/providers/openai/responses_api/mod.rs::test::reasoning_omits_unset_optional_fields	ported	spec/crig/providers/openai/reasoning_options_spec.cr	Responses omits unset reasoning options while preserving vendor order.
 src/providers/openai/responses_api/mod.rs::test::responses_client_can_fallback_to_system_messages_in_input	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::responses_client_placement_survives_completions_api_round_trip	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::responses_direct_request_keeps_mid_conversation_system_messages_in_input	missing	-	baseline

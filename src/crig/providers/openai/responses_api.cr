@@ -126,6 +126,7 @@ module Crig
         Medium
         High
         Xhigh
+        Max
 
         def to_wire : String
           to_s.downcase
@@ -145,8 +146,47 @@ module Crig
             High
           when "xhigh"
             Xhigh
+          when "max"
+            Max
           else
             raise ArgumentError.new("Unknown reasoning effort: #{value}")
+          end
+        end
+      end
+
+      enum ReasoningMode
+        Pro
+
+        def to_wire : String
+          "pro"
+        end
+
+        def self.from_wire(value : String) : self
+          return Pro if value == "pro"
+
+          raise ArgumentError.new("Unknown reasoning mode: #{value}")
+        end
+      end
+
+      enum ReasoningContext
+        Auto
+        AllTurns
+        CurrentTurn
+
+        def to_wire : String
+          case self
+          in .auto?         then "auto"
+          in .all_turns?    then "all_turns"
+          in .current_turn? then "current_turn"
+          end
+        end
+
+        def self.from_wire(value : String) : self
+          case value
+          when "auto"         then Auto
+          when "all_turns"    then AllTurns
+          when "current_turn" then CurrentTurn
+          else                     raise ArgumentError.new("Unknown reasoning context: #{value}")
           end
         end
       end
@@ -263,16 +303,31 @@ module Crig
       struct Reasoning
         getter effort : ReasoningEffort?
         getter summary : ReasoningSummaryLevel?
+        getter mode : ReasoningMode?
+        getter context : ReasoningContext?
 
-        def initialize(@effort : ReasoningEffort? = nil, @summary : ReasoningSummaryLevel? = nil)
+        def initialize(
+          @effort : ReasoningEffort? = nil,
+          @summary : ReasoningSummaryLevel? = nil,
+          @mode : ReasoningMode? = nil,
+          @context : ReasoningContext? = nil,
+        )
         end
 
         def with_effort(reasoning_effort : ReasoningEffort) : self
-          self.class.new(reasoning_effort, @summary)
+          self.class.new(reasoning_effort, @summary, @mode, @context)
         end
 
         def with_summary_level(reasoning_summary_level : ReasoningSummaryLevel) : self
-          self.class.new(@effort, reasoning_summary_level)
+          self.class.new(@effort, reasoning_summary_level, @mode, @context)
+        end
+
+        def with_mode(reasoning_mode : ReasoningMode) : self
+          self.class.new(@effort, @summary, reasoning_mode, @context)
+        end
+
+        def with_context(reasoning_context : ReasoningContext) : self
+          self.class.new(@effort, @summary, @mode, reasoning_context)
         end
 
         def to_json_value : JSON::Any
@@ -280,6 +335,12 @@ module Crig
             json.object do
               if effort = @effort
                 json.field "effort", effort.to_wire
+              end
+              if mode = @mode
+                json.field "mode", mode.to_wire
+              end
+              if context = @context
+                json.field "context", context.to_wire
               end
               if summary = @summary
                 json.field "summary", summary.to_wire
@@ -332,6 +393,12 @@ module Crig
             end
             if summary = reasoning_hash["summary"]?.try(&.as_s?)
               reasoning_value = reasoning_value.with_summary_level(ReasoningSummaryLevel.from_wire(summary))
+            end
+            if mode = reasoning_hash["mode"]?.try(&.as_s?)
+              reasoning_value = reasoning_value.with_mode(ReasoningMode.from_wire(mode))
+            end
+            if context = reasoning_hash["context"]?.try(&.as_s?)
+              reasoning_value = reasoning_value.with_context(ReasoningContext.from_wire(context))
             end
             reasoning_value
           end
