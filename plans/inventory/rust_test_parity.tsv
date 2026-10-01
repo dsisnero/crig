@@ -782,11 +782,11 @@ src/providers/openai/responses_api/mod.rs::test::completion_response_carries_the
 src/providers/openai/responses_api/mod.rs::test::completion_response_completed_with_tool_call_reports_tool_calls	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Responses upgrades completed function calls to tool-call terminals.
 src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_priority_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses retains priority service tiers.
 src/providers/openai/responses_api/mod.rs::test::completion_response_deserializes_standard_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses retains standard service tiers.
-src/providers/openai/responses_api/mod.rs::test::completion_response_does_not_duplicate_structured_reasoning	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_ignores_unsupported_reasoning_shapes	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::completion_response_does_not_duplicate_structured_reasoning	ported	spec/crig/providers/openai/reasoning_metadata_spec.cr	Responses prefers structured reasoning over duplicate top-level provider text.
+src/providers/openai/responses_api/mod.rs::test::completion_response_ignores_unsupported_reasoning_shapes	ported	spec/crig/providers/openai/reasoning_metadata_spec.cr	Responses tolerates unsupported reasoning values but omits them on replay.
 src/providers/openai/responses_api/mod.rs::test::completion_response_incomplete_reports_the_truncation_reason	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_context_without_treating_config_as_text	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_reasoning_metadata_and_nulls	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_context_without_treating_config_as_text	ported	spec/crig/providers/openai/reasoning_metadata_spec.cr	Responses preserves object reasoning context without converting it to assistant text.
+src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_reasoning_metadata_and_nulls	ported	spec/crig/providers/openai/reasoning_metadata_spec.cr	Responses retains unknown object reasoning fields and null members.
 src/providers/openai/responses_api/mod.rs::test::completion_response_preserves_unknown_service_tier	ported	spec/crig/providers/openai/responses_service_tier_spec.cr	Responses preserves unknown service-tier spellings.
 src/providers/openai/responses_api/mod.rs::test::completion_response_provider_name_is_an_input	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Responses normalization accepts the OpenAI-compatible provider name as input.
 src/providers/openai/responses_api/mod.rs::test::completion_response_reasoning_serialization_precedence_is_stable	missing	-	baseline

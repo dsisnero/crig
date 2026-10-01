@@ -829,8 +829,62 @@ module Crig
           json_unmapped["reasoning"]?.try(&.as_s?)
         end
 
+        # A Responses reply's top-level `reasoning` field is provider output,
+        # not the similarly named request configuration. Compatible providers
+        # may send either a string or an object. Keep only those documented
+        # shapes on replay; JSON scalars and arrays are tolerated on input but
+        # deliberately omitted when serializing, matching rig-core.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "id", @id
+            json.field "object", @object.to_wire
+            json.field "created_at", @created_at
+            json.field "status", @status.to_wire
+            write_optional_json_field(json, "error", @error)
+            write_optional_json_field(json, "incomplete_details", @incomplete_details)
+            json.field "instructions", @instructions
+            json.field "max_output_tokens", @max_output_tokens
+            json.field "model", @model
+            if reasoning = provider_reasoning
+              json.field "reasoning", reasoning
+            elsif metadata = reasoning_metadata
+              json.field "reasoning" do
+                metadata.to_json(json)
+              end
+            end
+            write_optional_json_field(json, "usage", @usage)
+            json.field "output" do
+              json.array do
+                @output.each { |item| item.to_json_value.to_json(json) }
+              end
+            end
+            json.field "tools" do
+              json.array do
+                @tools.each { |tool| tool.to_json_value.to_json(json) }
+              end
+            end
+            json_unmapped.each do |key, value|
+              next if key == "reasoning"
+
+              json.field key do
+                value.to_json(json)
+              end
+            end
+          end
+        end
+
         def to_json_value : JSON::Any
           JSON.parse(to_json)
+        end
+
+        private def write_optional_json_field(json : JSON::Builder, key : String, value : JSON::Serializable?)
+          json.field key do
+            if value
+              value.to_json(json)
+            else
+              json.null
+            end
+          end
         end
 
         def to_completion_response(provider : String = "openai") : Crig::Completion::CompletionResponse(JSON::Any)

@@ -116,6 +116,7 @@
   - [x] OpenAI Responses service tiers: parse standard and priority values while preserving unknown provider values.
   - [x] OpenAI Responses top-level reasoning: distinguish provider strings from object metadata, normalize string-only turns, and accept null metadata.
   - [x] OpenAI-compatible Responses identity: retain assistant versus response IDs, accept the provider descriptor as input, and reconcile completed function calls to tool-call terminals.
+  - [x] OpenAI Responses reasoning metadata: retain object-shaped future fields and nulls, suppress unsupported wire shapes, and avoid duplicate structured reasoning.
 - [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
   - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
   - [x] Anthropic strict tools: expose model opt-in, sanitize generated schemas for constrained decoding, and preserve provider-supplied tool payloads.
