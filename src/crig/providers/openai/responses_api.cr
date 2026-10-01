@@ -2539,7 +2539,18 @@ module Crig
           in .required?
             JSON::Any.new("required")
           in .specific?
-            raise Crig::Completion::CompletionError.new("Provider doesn't support only using specific tools")
+            names = tool_choice.function_names
+            raise Crig::Completion::CompletionError.new("OpenAI Responses specific tool choice requires at least one function name") if names.empty?
+
+            if names.size == 1
+              JSON.parse(%({"type":"function","name":#{names.first.to_json}}))
+            else
+              JSON.parse({
+                "type"  => "allowed_tools",
+                "mode"  => "required",
+                "tools" => names.map { |name| {"type" => "function", "name" => name} },
+              }.to_json)
+            end
           end
         end
 
