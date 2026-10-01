@@ -1104,10 +1104,10 @@ src/providers/openai/audio_generation.rs::type::CompletionsAudioGenerationModel	
 src/providers/openai/client.rs::func::completions_api	missing	-	baseline
 src/providers/openai/client.rs::func::responses_api	missing	-	baseline
 src/providers/openai/client.rs::func::responses_websocket_builder	missing	-	baseline
-src/providers/openai/client.rs::func::with_system_instructions_as_messages	missing	-	baseline
-src/providers/openai/client.rs::func::with_system_instructions_placement	missing	-	baseline
+src/providers/openai/client.rs::func::with_system_instructions_as_messages	ported	src/crig/providers/openai/responses_api.cr	Client compatibility helper selects input-system-message placement.
+src/providers/openai/client.rs::func::with_system_instructions_placement	ported	src/crig/providers/openai/responses_api.cr	Client placement override is immutable and captured by new models.
 src/providers/openai/client.rs::method::Client.responses_websocket_builder	missing	-	baseline
-src/providers/openai/client.rs::method::Client.with_system_instructions_placement	missing	-	baseline
+src/providers/openai/client.rs::method::Client.with_system_instructions_placement	ported	src/crig/providers/openai/responses_api.cr	Client placement override is immutable and captured by new models.
 src/providers/openai/client.rs::method::CompletionsClient.responses_api	missing	-	baseline
 src/providers/openai/client.rs::struct::ApiErrorResponse	missing	-	baseline
 src/providers/openai/client.rs::struct::OpenAICompletionsExt	missing	-	baseline
@@ -1260,7 +1260,7 @@ src/providers/openai/responses_api/mod.rs::enum::ResponseObject	missing	-	baseli
 src/providers/openai/responses_api/mod.rs::enum::ResponseStatus	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::enum::Role	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::enum::SystemContent	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::enum::SystemInstructionsPlacement	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::enum::SystemInstructionsPlacement	ported	src/crig/providers/openai/responses_api.cr	Responses instruction placement enum.
 src/providers/openai/responses_api/mod.rs::enum::TextFormat	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::enum::ToolChoice	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::enum::ToolChoiceDefinition	missing	-	baseline
