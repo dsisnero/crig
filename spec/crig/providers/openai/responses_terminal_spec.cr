@@ -89,6 +89,15 @@ module Crig::Providers::OpenAI
       OpenAI.finish_reason_for(ResponseStatus::Queued, nil).should be_nil
     end
 
+    it "preserves unknown incomplete reasons and terminal statuses verbatim" do
+      OpenAI.finish_reason_for(
+        ResponseStatus::Incomplete,
+        IncompleteDetailsReason.new("MAX_TOOL_CALLS"),
+      ).not_nil!.to_wire.should eq("MAX_TOOL_CALLS")
+      OpenAI.finish_reason_for(ResponseStatus::Cancelled, nil).not_nil!.to_wire.should eq("cancelled")
+      OpenAI.finish_reason_for(ResponseStatus.from_wire("throttled"), nil).not_nil!.to_wire.should eq("throttled")
+    end
+
     it "keeps a contentless truncated turn so its length diagnosis survives" do
       payload = CompletionResponsePayload.from_json(%({
         "id":"resp_truncated", "object":"response", "created_at":0,
