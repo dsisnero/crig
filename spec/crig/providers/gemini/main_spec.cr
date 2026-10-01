@@ -273,7 +273,7 @@ describe Crig::Providers::Gemini::Content do
     function_response = content.parts.first.part.function_response.not_nil!
     function_response.name.should eq("test_tool")
     function_response.response.should_not be_nil
-    function_response.response.not_nil!["result"]["status"].as_s.should eq("success")
+    function_response.response.not_nil!["result"].as_s.should eq(%({"status":"success"}))
     function_response.parts.should_not be_nil
     function_response.parts.not_nil!.size.should eq(1)
     function_response.parts.not_nil!.first.inline_data.not_nil!.mime_type.should eq("image/png")
