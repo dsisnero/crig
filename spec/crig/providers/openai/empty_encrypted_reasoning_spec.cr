@@ -24,5 +24,13 @@ module Crig::Providers::OpenAI
       content.reasoning.try { |r| r.content.size.should eq(1) }
       content.reasoning.try { |r| r.content.first.kind.summary?.should be_true }
     end
+
+    it "serializes absent reasoning optionals as explicit nulls" do
+      output = Output.new(Output::Kind::Reasoning, reasoning: OutputReasoning.new("r_01", [] of ReasoningSummary))
+      json = output.to_json_value
+      json["encrypted_content"].raw.should be_nil
+      json.as_h.has_key?("encrypted_content").should be_true
+      json.as_h.has_key?("status").should be_true
+    end
   end
 end

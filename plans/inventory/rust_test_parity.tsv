@@ -805,9 +805,9 @@ src/providers/openai/responses_api/mod.rs::test::multiple_text_tool_result_block
 src/providers/openai/responses_api/mod.rs::test::output_known_variant_round_trips_value_equal	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_known_variant_with_bad_body_errors	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_message_round_trips_value_equal	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_omits_empty_encrypted_content	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_preserves_non_empty_encrypted_content	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::output_reasoning_none_optionals_serialize_as_explicit_null	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_omits_empty_encrypted_content	ported	spec/crig/providers/openai/empty_encrypted_reasoning_spec.cr	Responses reasoning omits empty encrypted content.
+src/providers/openai/responses_api/mod.rs::test::output_reasoning_conversion_preserves_non_empty_encrypted_content	ported	spec/crig/providers/openai/empty_encrypted_reasoning_spec.cr	Responses reasoning preserves non-empty encrypted content.
+src/providers/openai/responses_api/mod.rs::test::output_reasoning_none_optionals_serialize_as_explicit_null	ported	spec/crig/providers/openai/empty_encrypted_reasoning_spec.cr	Responses reasoning emits absent optionals as explicit nulls.
 src/providers/openai/responses_api/mod.rs::test::output_reasoning_round_trips_value_equal	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::output_text_extras_survive_generic_conversion_and_replay	ported	spec/crig/providers/openai/responses_text_extras_spec.cr	OpenAI Responses output_text sibling extras round-trip through generic text content and replay safely.
 src/providers/openai/responses_api/mod.rs::test::output_unknown_preserves_hosted_tool_payload	ported	spec/crig/providers/openai/output_unknown_spec.cr	Unknown hosted output payloads remain intact.
