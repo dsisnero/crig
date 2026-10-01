@@ -2,6 +2,34 @@ require "../../../spec_helper"
 
 module Crig::Providers::OpenAI
   describe InputItem do
+    it "keeps text when id-less reasoning precedes an identified assistant response" do
+      assistant = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
+          Crig::Completion::AssistantContent.reasoning("provider reasoning").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+          Crig::Completion::AssistantContent.text("final answer").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        ]),
+        "msg_123",
+      )
+
+      json = InputItem.from_completion_message(assistant).first.to_json_value
+      json["content"].as_a.first["text"].as_s.should eq("final answer")
+    end
+
+    it "replays identified assistant text as output text" do
+      assistant = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+          Crig::Completion::AssistantContent.text("final answer").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
+        ),
+        "msg_123",
+      )
+
+      json = InputItem.from_completion_message(assistant).first.to_json_value
+      json["content"].as_a.first["type"].as_s.should eq("output_text")
+      json["content"].as_a.first["text"].as_s.should eq("final answer")
+    end
+
     it "degrades id-less assistant text to a simple assistant input message" do
       assistant = Crig::Completion::Message.new(
         Crig::Completion::Message::Role::Assistant,
