@@ -248,7 +248,7 @@ module Crig
               .with_response_headers(response.headers)
           end
 
-          Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text).to_completion_response
+          Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text).to_completion_response("copilot")
         end
 
         private def stream_chat(request : Crig::Completion::Request::CompletionRequest)

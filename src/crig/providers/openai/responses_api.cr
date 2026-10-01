@@ -833,7 +833,7 @@ module Crig
           JSON.parse(to_json)
         end
 
-        def to_completion_response : Crig::Completion::CompletionResponse(JSON::Any)
+        def to_completion_response(provider : String = "openai") : Crig::Completion::CompletionResponse(JSON::Any)
           content = @output.flat_map(&.to_assistant_content)
           has_structured_reasoning = @output.any?(&.kind.reasoning?)
           if reasoning = provider_reasoning
@@ -851,7 +851,7 @@ module Crig
             response_id: @id,
             model: @model.presence,
             finish_reason: OpenAI.finish_reason_for(@status, @incomplete_details),
-            provider: "openai",
+            provider: provider,
           )
         end
       end

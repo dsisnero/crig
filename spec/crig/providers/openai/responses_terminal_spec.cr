@@ -19,6 +19,30 @@ module Crig::Providers::OpenAI
       response.finish_reason.not_nil!.kind.stop?.should be_true
     end
 
+    it "uses the supplied provider name for OpenAI-compatible Responses payloads" do
+      payload = CompletionResponsePayload.from_json(%({
+        "id":"resp_123","object":"response","created_at":0,"status":"completed","model":"gpt-5.4","tools":[],
+        "output":[{"type":"message","id":"msg_456","status":"completed","role":"assistant",
+                    "content":[{"type":"output_text","annotations":[],"text":"done"}]}]
+      }))
+
+      response = payload.to_completion_response("chatgpt")
+      response.provider.should eq("chatgpt")
+      response.message_id.should eq("msg_456")
+      response.response_id.should eq("resp_123")
+    end
+
+    it "upgrades a completed Responses function call to a tool-call terminal" do
+      payload = CompletionResponsePayload.from_json(%({
+        "id":"resp_123","object":"response","created_at":0,"status":"completed","model":"gpt-5.4","tools":[],
+        "output":[{"type":"function_call","id":"fc_1","call_id":"call_1","name":"get_weather",
+                    "arguments":"{\\"city\\":\\"London\\"}","status":"completed"}]
+      }))
+
+      response = payload.to_completion_response
+      response.finish_reason.not_nil!.kind.tool_calls?.should be_true
+    end
+
     it "normalizes incomplete reasons without losing a partial response" do
       payload = CompletionResponsePayload.from_json(%({
         "id":"resp_123", "object":"response", "created_at":0,
