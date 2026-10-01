@@ -2166,9 +2166,9 @@ src/providers/openai/responses_api/mod.rs::test::responses_request_with_only_sys
 src/providers/openai/responses_api/mod.rs::test::responses_request_with_specific_tool_choice_serializes_named_function	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::responses_strict_function_tools_sanitize_schema	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_modes_serialize_as_plain_strings	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_empty_names_error	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_multiple_names_serialize_as_allowed_tools	test	missing	-	auto-generated
-src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_single_name_serializes_as_named_function	test	missing	-	auto-generated
+src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_empty_names_error	test	ported	spec/crig/providers/openai/responses_api_spec.cr	Responses rejects specific tool choices without function names.
+src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_multiple_names_serialize_as_allowed_tools	test	ported	spec/crig/providers/openai/responses_api_spec.cr	Responses serializes multiple specific tools as required allowed_tools.
+src/providers/openai/responses_api/mod.rs::test::responses_tool_choice_specific_single_name_serializes_as_named_function	test	ported	spec/crig/providers/openai/responses_api_spec.cr	Responses serializes one specific tool as a function selector.
 src/providers/openai/responses_api/mod.rs::test::responses_tool_definitions_accept_nullable_strict	test	missing	-	auto-generated
 src/providers/openai/responses_api/mod.rs::test::responses_usage_add_preserves_rhs_details_when_lhs_details_are_absent	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_usage_spec.cr	OpenAI Responses usage addition retains optional cache and reasoning details from the right-hand side.
 src/providers/openai/responses_api/mod.rs::test::responses_usage_deserializes_without_output_token_details	test	ported	src/crig/providers/openai/responses_api.cr,spec/crig/providers/openai/responses_usage_spec.cr	OpenAI Responses usage accepts omitted output-token details and normalizes zero reasoning tokens.
