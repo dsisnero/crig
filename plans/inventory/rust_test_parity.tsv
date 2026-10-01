@@ -796,8 +796,8 @@ src/providers/openai/responses_api/mod.rs::test::each_known_tag_decodes_to_its_m
 src/providers/openai/responses_api/mod.rs::test::file_id_document_serializes_as_input_item_content	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::finish_reason_maps_every_documented_terminal_state	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Responses maps documented terminal statuses and leaves in-flight states unset.
 src/providers/openai/responses_api/mod.rs::test::finish_reason_preserves_unknown_values_verbatim	ported	spec/crig/providers/openai/responses_terminal_spec.cr	Responses preserves unknown incomplete reasons and statuses verbatim.
-src/providers/openai/responses_api/mod.rs::test::idless_completion_assistant_text_replays_as_easy_input_message	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::idless_reasoning_only_is_skipped_without_empty_input_item	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::idless_completion_assistant_text_replays_as_easy_input_message	ported	spec/crig/providers/openai/responses_replay_spec.cr	Responses replays id-less assistant text as a plain assistant input message without output identifiers.
+src/providers/openai/responses_api/mod.rs::test::idless_reasoning_only_is_skipped_without_empty_input_item	ported	spec/crig/providers/openai/responses_replay_spec.cr	Responses drops id-less reasoning rather than emitting an empty replay item.
 src/providers/openai/responses_api/mod.rs::test::mixed_user_content_preserves_order_around_tool_results	ported	spec/crig/providers/openai/responses_replay_spec.cr	OpenAI Responses preserves ordered user input around function-call outputs.
 src/providers/openai/responses_api/mod.rs::test::mocked_second_turn_request_omits_unreplayable_reasoning	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::multiple_text_and_json_tool_result_blocks_preserve_boundaries	missing	-	baseline
@@ -843,7 +843,7 @@ src/providers/openai/responses_api/mod.rs::test::responses_usage_add_preserves_r
 src/providers/openai/responses_api/mod.rs::test::responses_usage_deserializes_without_output_token_details	ported	spec/crig/providers/openai/responses_usage_spec.cr	OpenAI Responses usage accepts omitted output-token details and normalizes zero reasoning tokens.
 src/providers/openai/responses_api/mod.rs::test::responses_usage_token_usage_preserves_reasoning_tokens	ported	spec/crig/providers/openai/responses_usage_spec.cr	OpenAI Responses usage retains provider reasoning-token detail in core usage.
 src/providers/openai/responses_api/mod.rs::test::service_tier_serializes_expected_strings	missing	-	baseline
-src/providers/openai/responses_api/mod.rs::test::structured_reasoning_with_id_still_converts_to_input_item	missing	-	baseline
+src/providers/openai/responses_api/mod.rs::test::structured_reasoning_with_id_still_converts_to_input_item	ported	spec/crig/providers/openai/responses_replay_spec.cr	Responses retains structured reasoning carrying a provider-issued ID.
 src/providers/openai/responses_api/mod.rs::test::tool_result_file_id_image_uses_the_native_wire_field	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::tool_result_images_and_text_preserve_order_as_rich_function_output	missing	-	baseline
 src/providers/openai/responses_api/mod.rs::test::tool_result_literal_text_and_structured_json_render_without_reparsing	missing	-	baseline

@@ -2,6 +2,60 @@ require "../../../spec_helper"
 
 module Crig::Providers::OpenAI
   describe InputItem do
+    it "degrades id-less assistant text to a simple assistant input message" do
+      assistant = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+          Crig::Completion::AssistantContent.text("final answer").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
+        ),
+      )
+
+      items = InputItem.from_completion_message(assistant)
+
+      items.size.should eq(1)
+      json = items.first.to_json_value
+      json["type"].as_s.should eq("message")
+      json["role"].as_s.should eq("assistant")
+      json["content"].as_s.should eq("final answer")
+      json.as_h.has_key?("id").should be_false
+      json.as_h.has_key?("status").should be_false
+    end
+
+    it "skips id-less reasoning without creating an empty input item" do
+      assistant = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+          Crig::Completion::AssistantContent.reasoning("provider reasoning").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
+        ),
+      )
+
+      InputItem.from_completion_message(assistant).should be_empty
+    end
+
+    it "converts structured reasoning with an ID to a reasoning input item" do
+      assistant = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+          Crig::Completion::AssistantContent.new(
+            Crig::Completion::AssistantContent::Kind::Reasoning,
+            reasoning: Crig::Completion::Reasoning.new(
+              [Crig::Completion::ReasoningContent.summary("structured summary")],
+              "rs_123",
+            ),
+          ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
+        ),
+        "msg_123",
+      )
+
+      items = InputItem.from_completion_message(assistant)
+
+      items.size.should eq(1)
+      json = items.first.to_json_value
+      json["type"].as_s.should eq("reasoning")
+      json["id"].as_s.should eq("rs_123")
+      json.as_h.has_key?("role").should be_false
+    end
+
     it "replays reasoning, text, and function calls in assistant-content order" do
       assistant = Crig::Completion::Message.new(
         Crig::Completion::Message::Role::Assistant,

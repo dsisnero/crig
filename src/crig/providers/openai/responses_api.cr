@@ -865,7 +865,7 @@ module Crig
         getter usage : ResponsesUsage?
         @[JSON::Field(converter: JSON::ArrayConverter(Crig::Providers::OpenAI::OutputConverter))]
         getter output : Array(Output)
-        getter tools : Array(ResponsesToolDefinition)
+        getter tools : Array(ResponsesToolDefinition) = [] of ResponsesToolDefinition
 
         def initialize(
           @id : String,
@@ -2067,6 +2067,18 @@ module Crig
 
         def to_json_value : JSON::Any
           if role = @role
+            if message = @input.message
+              if message.kind.assistant_input?
+                return OpenAI.build_json_any do |json|
+                  json.object do
+                    json.field "type", "message"
+                    json.field "role", role.to_wire
+                    json.field "content", message.assistant_input || ""
+                  end
+                end
+              end
+            end
+
             value = @input.to_json_value.as_h
             unless value.has_key?("role")
               value = value.merge({"role" => JSON::Any.new(role.to_wire)})

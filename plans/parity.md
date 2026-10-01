@@ -110,6 +110,7 @@
   - [x] OpenAI Chat Completions tool replay: preserve ordered mixed user content, provider and minted call IDs, and array-format text/JSON result boundaries.
   - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.
   - [x] OpenAI Responses replay and rich tool output: preserve assistant reasoning/text/function-call ordering, user/tool-result input ordering, and text, image, and JSON result boundaries.
+  - [x] OpenAI Responses assistant replay identity: degrade id-less text to assistant input, drop id-less reasoning, and retain structured reasoning IDs.
   - [x] OpenAI Responses output-text extras: retain annotations and future sibling fields across generic replay while rejecting stored type/text overrides and id-less empty output.
   - [x] OpenAI Responses usage: preserve reasoning tokens and accept sparse output-token details.
   - [x] OpenAI Responses usage addition: preserve optional cache and reasoning details when partial stream records merge.
