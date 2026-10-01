@@ -500,6 +500,8 @@ module Crig
             stream_payload["tool_choice"] = Crig::Providers::OpenAI.build_json_any do |json|
               ToolChoice.auto.to_json(json)
             end
+          elsif request.tools.empty?
+            stream_payload.delete("tool_choice")
           end
 
           response = @client.post_json("/v1/messages", JSON.parse(stream_payload.to_json).to_json)
