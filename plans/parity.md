@@ -3,7 +3,7 @@
 - **Repository**: `https://github.com/0xPlaygrounds/rig.git`
 - **Crates**: `crates/rig-core` + `crates/rig-agent`
 - **Pinned upstream**: `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (rig-core v0.42.0)
-- **Crystal tag**: `v0.41.0`; v0.42.0 vendor baseline and parity manifests are refreshed, with new items tracked as `missing` pending port work.
+- **Crystal release target**: `v0.42.0`; the vendor baseline and parity manifests are refreshed, with the curated port inventory reconciled (3,024 ported, 289 intentional divergences, 2 partial mappings).
 
 ## v0.42.0 Parity Plan
 
@@ -290,7 +290,7 @@ Key findings from [release discussion #2225](https://github.com/0xPlaygrounds/ri
 
 ## Remaining Gaps
 
-- `rust_source_parity.tsv` (2089 items) and `rust_test_parity.tsv` (1226 items) are regenerated against the v0.42.0 layout; the curated `rust_port_inventory.tsv` tracks 3315 upstream items, including newly introduced work as `missing`.
+- `rust_source_parity.tsv` (2089 items) and `rust_test_parity.tsv` (1226 items) are regenerated against the v0.42.0 layout; the curated `rust_port_inventory.tsv` reconciles all 3,315 upstream items with explicit implementation or divergence evidence.
 - Upstream `rig-core` test parity not yet re-verified via `cargo test` side-by-side (adversarial harness available)
 
 ## Companion Crates Ported

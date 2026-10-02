@@ -1,3 +1,20 @@
+## v0.42.0 (2026-10-02)
+
+### Added
+- **Venice provider** — native client, completion, streaming, embeddings, image generation, audio generation, and transcription models, registered with the default provider set.
+- **VoyageAI reranking** — request options, reranking model, response decoding, and provider error handling aligned with Rig v0.42.
+- **Cohere image embeddings** — Embed v3 image inputs and dimensions are supported alongside the existing text embedding surface.
+- **v0.42 parity inventory** — all 3,315 tracked Rig items have implementation or explicit divergence evidence.
+
+### Changed
+- **Provider conformance** — OpenAI Responses, OpenRouter, Anthropic, Gemini, Cohere, Mistral, Together, and compatible-provider request and streaming behavior now match the pinned Rig v0.42 baseline.
+- **Completion and streaming compatibility** — preserves response identities, reasoning metadata, usage details, stream lifecycle information, and raw provider payloads through the shared model interfaces.
+- **Transport errors** — direct provider failures retain HTTP status, request IDs, headers, and response bodies for callers.
+
+### Fixed
+- **OpenAI Responses replay** — preserves mixed input order, assistant identities, document file IDs and base64-PDF filenames.
+- **Tool-choice encoding** — provider-specific specific-tool and required-tool constraints are validated and serialized according to upstream capability rules.
+
 ## v0.39.1 (2026-07-31)
 
 ### Added
