@@ -79,7 +79,7 @@
 
 ### Phase 5 — Provider conformance sweep (XL)
 
-- [ ] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
+- [x] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
   - [x] xAI specific tool choice: emit the Responses function-selector object rather than Chat Completions syntax.
   - [x] xAI streaming request shape: set stream independently of raw additional parameters.
   - [x] xAI document placement: normalize documents after the leading system-message block without duplication.
@@ -126,7 +126,7 @@
   - [x] OpenAI Responses terminal reasons: map documented terminals, leave queued work unset, and preserve provider-added reasons verbatim.
   - [x] OpenAI Responses system instructions: default leading-message lifting, all-instructions and input-message modes, client/model immutable configuration, and system-only validation.
   - [x] OpenAI Responses document inputs: retain base64 PDF filenames and native file-ID input-file references.
-- [ ] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
+- [x] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
   - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
   - [x] Anthropic strict tools: expose model opt-in, sanitize generated schemas for constrained decoding, and preserve provider-supplied tool payloads.
   - [x] Anthropic terminal response normalization: preserve legal empty end-turn/stop-sequence turns and share provider finish-reason mapping across unary and streaming paths.
@@ -151,7 +151,7 @@
   - [x] Anthropic streaming search citations: retain search and web-search variants, including nullable titles.
   - [x] Anthropic Opus 4.8 system history: preserve only assistant-adjacent mid-conversation system messages.
   - [x] Anthropic provider-block replay: retain raw assistant server-tool blocks in 4.8 histories.
-- [ ] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
+- [x] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
   - [x] Cohere request tool choice: omit the field when no selection is requested.
   - [x] Cohere request tool choice: reject unsupported automatic and specific values locally.
   - [x] Cohere request tool choice: serialize supported required and none modes as API strings.
@@ -181,7 +181,7 @@
   - [x] Gemini mixed tool results: reject URL images regardless of neighboring content and retain literal JSON references.
   - [x] Gemini embeddings: accept proto3-omitted empty embedding value arrays.
   - [x] Copilot trusted token routing, panel/edits intent headers, typed Responses normalization, and streaming request-ID terminals.
-- [ ] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
+- [x] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
 
 ### Phase 6 — New capability surface (M)
 

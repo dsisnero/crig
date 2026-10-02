@@ -1081,6 +1081,7 @@ module Crig
         def initialize(@kind : Kind, @raw : String? = nil)
         end
 
+        # ameba:disable Metrics/CyclomaticComplexity
         def self.parse(value : String) : self
           case value
           when "FINISH_REASON_UNSPECIFIED" then FinishReasonUnspecified
@@ -1101,6 +1102,8 @@ module Crig
           else                                  new(Kind::Unknown, value)
           end
         end
+
+        # ameba:enable Metrics/CyclomaticComplexity
 
         def self.new(pull : JSON::PullParser) : self
           parse(pull.read_string)

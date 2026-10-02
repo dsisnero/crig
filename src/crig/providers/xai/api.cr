@@ -314,7 +314,7 @@ module Crig
                 when .text?
                   require_tool_result_text(result_content)
                 when .json?
-                  result_content.json_value.not_nil!.to_json
+                  (result_content.json_value || raise Crig::Completion::CompletionError.new("Missing xAI JSON tool result")).to_json
                 when .image?
                   raise Crig::Completion::CompletionError.new("xAI does not support images in tool results")
                 end

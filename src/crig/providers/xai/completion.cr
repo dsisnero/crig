@@ -145,7 +145,7 @@ module Crig
 
           if additional_params = @additional_params
             extra = additional_params.as_h.dup
-            additional_tools = extra.delete("tools").try { |tools| tools.as_a? } || [] of JSON::Any
+            additional_tools = extra.delete("tools").try(&.as_a?) || [] of JSON::Any
             tools = @tools.map { |tool| JSON.parse(tool.to_json) } + additional_tools.map { |tool| @strict_tools ? ToolDefinition.normalize_strict(tool) : tool }
             merged = OpenAI.merge_json_hashes(payload.as_h, extra)
             merged["tools"] = JSON.parse(tools.to_json) unless tools.empty?

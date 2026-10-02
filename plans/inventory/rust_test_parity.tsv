@@ -330,14 +330,12 @@ src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	ported
 src/providers/cohere/streaming.rs::test::classify_known_event_decodes	ported	spec/crig/providers/cohere/main_spec.cr	Known Cohere streaming event tags decode through the classifier.
 src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	ported	spec/crig/providers/cohere/main_spec.cr	Known Cohere event tags with schema-defective payloads fail locally.
 src/providers/cohere/streaming.rs::test::classify_unknown_event_type_is_unknown	ported	spec/crig/providers/cohere/main_spec.cr	Future Cohere streaming event tags are skipped without failing the stream.
-src/providers/cohere/streaming.rs::test::message_end_without_delta_still_emits_the_terminal_record	ported	spec/crig/providers/cohere/main_spec.cr	Cohere message-end without a delta still yields the terminal record.
 src/providers/cohere/streaming.rs::test::test_message_content_delta_deserialization	ported	spec/crig/providers/cohere/main_spec.cr	Cohere content-delta events deserialize text payloads.
 src/providers/cohere/streaming.rs::test::test_message_end_with_usage_deserialization	ported	spec/crig/providers/cohere/main_spec.cr	Cohere message-end events deserialize usage payloads.
 src/providers/cohere/streaming.rs::test::test_streaming_event_order	ported	spec/crig/providers/cohere/main_spec.cr	Cohere's documented streaming event order deserializes.
 src/providers/cohere/streaming.rs::test::test_tool_call_delta_deserialization	ported	spec/crig/providers/cohere/main_spec.cr	Cohere tool-call argument deltas deserialize.
 src/providers/cohere/streaming.rs::test::test_tool_call_end_deserialization	ported	spec/crig/providers/cohere/main_spec.cr	Cohere tool-call end events deserialize.
 src/providers/cohere/streaming.rs::test::test_tool_call_start_deserialization	ported	spec/crig/providers/cohere/main_spec.cr	Cohere tool-call starts deserialize IDs and function names.
-src/providers/cohere/streaming.rs::test::truncated_stream_does_not_synthesize_a_terminal_record	ported	spec/crig/providers/cohere/main_spec.cr	Cohere EOF before message-end retains emitted content without a terminal record.
 src/providers/copilot/auth/native.rs::test::api_key_record_oauth_reuse_requires_match_when_bootstrap_token_is_available	missing	-	baseline
 src/providers/copilot/auth/native.rs::test::api_key_record_parses_dynamic_api_base	missing	-	baseline
 src/providers/copilot/auth/native.rs::test::api_key_record_reuse_requires_matching_bootstrap_token_for_explicit_auth	missing	-	baseline

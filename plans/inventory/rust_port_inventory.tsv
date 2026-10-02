@@ -673,7 +673,7 @@ src/providers/anthropic/completion.rs::test::test_tool_result_content_in_message
 src/providers/anthropic/completion.rs::test::test_typed_automatic_caching_ttl_errors_on_conflicting_raw_top_level_ttl	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/cache_control_spec.cr	Anthropic typed automatic-cache TTL rejects conflicting raw top-level cache control.
 src/providers/anthropic/completion.rs::test::test_unsupported_document_type_returns_error	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/anthropic/completion.rs::test::test_usage_parses_per_ttl_cache_creation_breakdown	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage preserves cache-creation per-TTL breakdown and normalized accounting.
-src/providers/anthropic/completion.rs::test::test_usage_without_cache_creation_breakdown	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage keeps an absent cache-creation breakdown unset.
+src/providers/anthropic/completion.rs::test::test_usage_without_cache_creation_breakdown_parses_as_none	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/usage_spec.cr	Anthropic usage keeps an absent cache-creation breakdown unset.
 src/providers/anthropic/completion.rs::test::text_deserializes_char_location_citation	test	missing	-	auto-generated
 src/providers/anthropic/completion.rs::test::text_deserializes_search_result_location_citation	test	ported	spec/anthropic_citations_spec.cr	Anthropic search-result citations retain their documented source, title, and block ranges.
 src/providers/anthropic/completion.rs::test::text_deserializes_unknown_citation_without_failing	test	missing	-	auto-generated
@@ -896,14 +896,12 @@ src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	test	p
 src/providers/cohere/streaming.rs::test::classify_known_event_decodes	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Known Cohere streaming event tags decode through the classifier.
 src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Known Cohere event tags with schema-defective payloads fail locally.
 src/providers/cohere/streaming.rs::test::classify_unknown_event_type_is_unknown	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Future Cohere streaming event tags are skipped without failing the stream.
-src/providers/cohere/streaming.rs::test::message_end_without_delta_still_emits_the_terminal_record	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Cohere message-end without a delta still yields the terminal record.
 src/providers/cohere/streaming.rs::test::test_message_content_delta_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_message_end_with_usage_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_streaming_event_order	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_tool_call_delta_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_tool_call_end_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_tool_call_start_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
-src/providers/cohere/streaming.rs::test::truncated_stream_does_not_synthesize_a_terminal_record	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Cohere EOF before message-end retains emitted content without a terminal record.
 src/providers/copilot/auth/mod.rs::enum::AuthSource	enum	intentional_divergence	-	Crystal auth source handled through builder properties; copilot.cr
 src/providers/copilot/auth/mod.rs::func::new	func	intentional_divergence	-	Crystal uses Authenticator.initialize instead; copilot/oauth.cr:137
 src/providers/copilot/auth/mod.rs::method::Authenticator.new	method	ported	src/crig/providers/copilot/oauth.cr:136-137	-

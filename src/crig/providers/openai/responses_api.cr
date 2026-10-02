@@ -644,7 +644,10 @@ module Crig
 
         private def add_optional_details(left : T?, right : T?) : T? forall T
           case {left, right}
-          when {T, T}   then left.not_nil! + right.not_nil!
+          when {T, T}
+            left_value = left || raise "unreachable: left details missing"
+            right_value = right || raise "unreachable: right details missing"
+            left_value + right_value
           when {T, Nil} then left
           when {Nil, T} then right
           when {Nil, Nil}
@@ -922,12 +925,12 @@ module Crig
             write_optional_json_field(json, "usage", @usage)
             json.field "output" do
               json.array do
-                @output.each { |item| item.to_json_value.to_json(json) }
+                @output.each(&.to_json_value.to_json(json))
               end
             end
             json.field "tools" do
               json.array do
-                @tools.each { |tool| tool.to_json_value.to_json(json) }
+                @tools.each(&.to_json_value.to_json(json))
               end
             end
             json_unmapped.each do |key, value|
@@ -2507,6 +2510,7 @@ module Crig
           Crig::StreamingCompletionResponse(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).stream_raw_choices(raw_choices)
         end
 
+        # ameba:disable Metrics/CyclomaticComplexity
         def create_completion_request(request : Crig::Completion::Request::CompletionRequest) : CompletionRequest
           input_items = [] of InputItem
           instructions = [] of String
@@ -2578,6 +2582,8 @@ module Crig
 
           completion_request
         end
+
+        # ameba:enable Metrics/CyclomaticComplexity
 
         private def parse_additional_parameters(value : JSON::Any) : AdditionalParameters
           unless value.raw.is_a?(Hash)

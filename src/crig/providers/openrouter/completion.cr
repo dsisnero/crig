@@ -836,7 +836,7 @@ module Crig
         getter reasoning : String?
         getter reasoning_details : Array(ReasoningDetails)
         getter images : Array(ResponseImage)
-        getter assistant_content_as_array : Bool
+        getter? assistant_content_as_array : Bool
         getter tool_call_id : String?
         getter tool_result_content : String?
 
@@ -904,6 +904,7 @@ module Crig
           end
         end
 
+        # ameba:disable Metrics/CyclomaticComplexity
         def self.from_json_value(value : JSON::Any, tolerate_truncated_tool_arguments : Bool = false) : self
           hash = value.as_h
           role = hash["role"].as_s
@@ -951,6 +952,8 @@ module Crig
             raise Crig::Completion::CompletionError.new("Unsupported OpenRouter message role: #{role}")
           end
         end
+
+        # ameba:enable Metrics/CyclomaticComplexity
 
         # ameba:disable Metrics/CyclomaticComplexity
         def self.from_core_message(message : Crig::Completion::Message) : Array(self)
