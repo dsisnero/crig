@@ -150,7 +150,7 @@ module Crig
             response = @model.client.post_json("/v2/chat", request_payload.to_json_value.to_json)
             text = response.body
             raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-            Crig::StreamingCompletionResponse(StreamingCompletionResponse).from_raw_choices(parse_streaming_choices(text))
+            Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(parse_streaming_choices(text))
           end
 
           private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(StreamingCompletionResponse))

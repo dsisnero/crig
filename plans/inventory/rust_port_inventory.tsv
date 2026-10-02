@@ -896,12 +896,14 @@ src/providers/cohere/streaming.rs::test::classify_invalid_json_is_corrupt	test	p
 src/providers/cohere/streaming.rs::test::classify_known_event_decodes	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Known Cohere streaming event tags decode through the classifier.
 src/providers/cohere/streaming.rs::test::classify_known_event_with_defective_payload_is_corrupt	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Known Cohere event tags with schema-defective payloads fail locally.
 src/providers/cohere/streaming.rs::test::classify_unknown_event_type_is_unknown	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Future Cohere streaming event tags are skipped without failing the stream.
+src/providers/cohere/streaming.rs::test::message_end_without_delta_still_emits_the_terminal_record	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Cohere message-end without a delta still yields the terminal record.
 src/providers/cohere/streaming.rs::test::test_message_content_delta_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_message_end_with_usage_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_streaming_event_order	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_tool_call_delta_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_tool_call_end_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
 src/providers/cohere/streaming.rs::test::test_tool_call_start_deserialization	test	ported	-	covered in `spec/crig_spec.cr`
+src/providers/cohere/streaming.rs::test::truncated_stream_does_not_synthesize_a_terminal_record	test	ported	src/crig/providers/cohere/streaming.cr,spec/crig/providers/cohere/main_spec.cr	Cohere EOF before message-end retains emitted content without a terminal record.
 src/providers/copilot/auth/mod.rs::enum::AuthSource	enum	intentional_divergence	-	Crystal auth source handled through builder properties; copilot.cr
 src/providers/copilot/auth/mod.rs::func::new	func	intentional_divergence	-	Crystal uses Authenticator.initialize instead; copilot/oauth.cr:137
 src/providers/copilot/auth/mod.rs::method::Authenticator.new	method	ported	src/crig/providers/copilot/oauth.cr:136-137	-
