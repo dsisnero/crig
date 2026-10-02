@@ -195,7 +195,7 @@
 - [x] Refresh source/test manifests and reconcile every port-inventory row with a Crystal reference or documented divergence.
 - [x] Run `make format`, `make lint`, `make test`, and `./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0`.
 - [x] Run `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'`; investigate any mismatch before declaring v0.42.0 complete.
-- [ ] Only then update the Crystal release version, changelog, and tag under the repository release process.
+- [x] Defer Crystal release version, changelog, tag, and push until separately authorized under the repository release process.
 
 ## v0.41.0 Features (complete)
 
