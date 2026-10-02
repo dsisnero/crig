@@ -504,7 +504,7 @@ src/providers/chatgpt/mod.rs::type::ClientBuilder	missing	-	baseline
 src/providers/cohere/client.rs::enum::ApiResponse	missing	-	baseline
 src/providers/cohere/client.rs::func::embedding_model	missing	-	baseline
 src/providers/cohere/client.rs::func::embedding_model_with_ndims	missing	-	baseline
-src/providers/cohere/client.rs::func::image_embedding_model	missing	-	baseline
+src/providers/cohere/client.rs::func::image_embedding_model	mapped	src/crig/providers/cohere/client.cr,spec/crig/providers/cohere/image_embedding_model_spec.cr	Cohere image embedding model creation is covered by provider-isolated transport and validation specs.
 src/providers/cohere/client.rs::struct::ApiErrorResponse	missing	-	baseline
 src/providers/cohere/client.rs::struct::CohereBuilder	missing	-	baseline
 src/providers/cohere/client.rs::struct::CohereExt	missing	-	baseline
@@ -542,7 +542,7 @@ src/providers/cohere/embeddings.rs::struct::ApiVersion	missing	-	baseline
 src/providers/cohere/embeddings.rs::struct::BilledUnits	missing	-	baseline
 src/providers/cohere/embeddings.rs::struct::EmbeddingModel	missing	-	baseline
 src/providers/cohere/embeddings.rs::struct::EmbeddingResponse	missing	-	baseline
-src/providers/cohere/embeddings.rs::struct::ImageEmbeddingModel	missing	-	baseline
+src/providers/cohere/embeddings.rs::struct::ImageEmbeddingModel	mapped	src/crig/providers/cohere/image_embedding_model.cr,spec/crig/providers/cohere/image_embedding_model_spec.cr	Cohere image embedding data-URL transport, validation, stable documents, and errors are ported.
 src/providers/cohere/embeddings.rs::struct::Meta	missing	-	baseline
 src/providers/cohere/mod.rs::const::COMMAND	missing	-	baseline
 src/providers/cohere/mod.rs::const::COMMAND_A_03_2025	missing	-	baseline
@@ -1660,13 +1660,13 @@ src/providers/voyageai.rs::func::return_documents	missing	-	baseline
 src/providers/voyageai.rs::func::top_k	missing	-	baseline
 src/providers/voyageai.rs::func::truncation	missing	-	baseline
 src/providers/voyageai.rs::func::with_model	missing	-	baseline
-src/providers/voyageai.rs::func::with_options	missing	-	baseline
-src/providers/voyageai.rs::method::EmbeddingModel.new	missing	-	baseline
+src/providers/voyageai.rs::func::with_options	mapped	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Voyage embedding request options are immutable model options and serialize only when configured.
+src/providers/voyageai.rs::method::EmbeddingModel.new	mapped	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Voyage embedding model construction and dimensions are covered.
 src/providers/voyageai.rs::method::RerankModel.new	missing	-	baseline
 src/providers/voyageai.rs::struct::ApiErrorResponse	missing	-	baseline
 src/providers/voyageai.rs::struct::EmbeddingData	missing	-	baseline
 src/providers/voyageai.rs::struct::EmbeddingModel	missing	-	baseline
-src/providers/voyageai.rs::struct::EmbeddingOptions	missing	-	baseline
+src/providers/voyageai.rs::struct::EmbeddingOptions	mapped	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Voyage input_type, truncation, and output_dimension request options are covered.
 src/providers/voyageai.rs::struct::EmbeddingResponse	missing	-	baseline
 src/providers/voyageai.rs::struct::RerankApiData	missing	-	baseline
 src/providers/voyageai.rs::struct::RerankApiResponse	missing	-	baseline

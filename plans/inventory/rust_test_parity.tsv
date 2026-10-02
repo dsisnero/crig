@@ -1071,7 +1071,7 @@ src/providers/venice/client.rs::test::test_client_initialization	ported	spec/cri
 src/providers/venice/completion.rs::test::completion_response_preserves_venice_blocks	ported	spec/crig/providers/venice/completion_spec.cr	Venice completion response blocks and citations are covered.
 src/providers/venice/completion.rs::test::venice_parameters_only_serialize_set_fields	ported	spec/crig/providers/venice/completion_spec.cr	Only explicit Venice parameters serialize.
 src/providers/venice/completion.rs::test::venice_parameters_wrap_into_additional_params	ported	spec/crig/providers/venice/completion_spec.cr	Venice parameter wrapping is covered.
-src/providers/voyageai.rs::test::test_client_initialization	missing	-	baseline
+src/providers/voyageai.rs::test::test_client_initialization	ported	spec/crig/providers/small_providers_spec.cr	Voyage direct and builder client initialization are covered.
 src/providers/xai/api.rs::test::assistant_empty_reasoning_content_roundtrips_without_error	ported	spec/crig/providers/xai/api_spec.cr	xAI serializes identified empty reasoning as an empty summary without encrypted content.
 src/providers/xai/api.rs::test::assistant_reasoning_without_id_is_dropped_from_request_input	ported	spec/crig/providers/xai/api_spec.cr	xAI drops id-less replayed reasoning rather than failing or minting a provider identifier.
 src/providers/xai/api.rs::test::assistant_redacted_reasoning_does_not_leak_into_summary_text	ported	spec/crig/providers/xai/api_spec.cr	xAI retains redacted reasoning only as encrypted content.
