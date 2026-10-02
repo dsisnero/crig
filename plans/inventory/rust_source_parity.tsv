@@ -1577,70 +1577,70 @@ src/providers/together/embedding.rs::const::M2_BERT_80M_8K_RETRIEVAL	mapped	src/
 src/providers/together/embedding.rs::const::SENTENCE_BERT	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::const::UAE_LARGE_V1	mapped	src/crig/providers/together/embedding.cr	ported in `src/crig/providers/together/embedding.cr`
 src/providers/together/embedding.rs::type::EmbeddingModel	mapped	src/crig/providers/together/embedding.cr	Ported as a concrete Crystal embedding model over Together's OpenAI-compatible endpoint.
-src/providers/venice/audio_generation.rs::const::TTS_ELEVENLABS_TURBO_V2_5	missing	-	baseline
-src/providers/venice/audio_generation.rs::const::TTS_INWORLD_1_5_MAX	missing	-	baseline
-src/providers/venice/audio_generation.rs::const::TTS_KOKORO	missing	-	baseline
-src/providers/venice/audio_generation.rs::const::TTS_XAI_V1	missing	-	baseline
-src/providers/venice/audio_generation.rs::type::AudioGenerationModel	missing	-	baseline
-src/providers/venice/client.rs::const::VENICE_API_BASE_URL	missing	-	baseline
-src/providers/venice/client.rs::struct::VeniceBuilder	missing	-	baseline
-src/providers/venice/client.rs::struct::VeniceExt	missing	-	baseline
-src/providers/venice/client.rs::type::Client	missing	-	baseline
-src/providers/venice/client.rs::type::ClientBuilder	missing	-	baseline
-src/providers/venice/completion.rs::const::GEMINI_3_6_FLASH	missing	-	baseline
-src/providers/venice/completion.rs::const::GLM_4_7	missing	-	baseline
-src/providers/venice/completion.rs::const::GLM_5_2	missing	-	baseline
-src/providers/venice/completion.rs::const::GROK_4_6	missing	-	baseline
-src/providers/venice/completion.rs::const::MISTRAL_SMALL_2603	missing	-	baseline
-src/providers/venice/completion.rs::const::MISTRAL_SMALL_3_2_24B	missing	-	baseline
-src/providers/venice/completion.rs::const::QWEN3_235B_A22B_THINKING	missing	-	baseline
-src/providers/venice/completion.rs::const::QWEN3_5_397B_A17B	missing	-	baseline
-src/providers/venice/completion.rs::const::QWEN3_5_9B	missing	-	baseline
-src/providers/venice/completion.rs::const::QWEN3_CODER_480B	missing	-	baseline
-src/providers/venice/completion.rs::const::QWEN3_VL_235B_A22B	missing	-	baseline
-src/providers/venice/completion.rs::const::VENICE_UNCENSORED_1_2	missing	-	baseline
-src/providers/venice/completion.rs::enum::WebSearchMode	missing	-	baseline
-src/providers/venice/completion.rs::func::character_slug	missing	-	baseline
-src/providers/venice/completion.rs::func::disable_thinking	missing	-	baseline
-src/providers/venice/completion.rs::func::enable_web_citations	missing	-	baseline
-src/providers/venice/completion.rs::func::enable_web_scraping	missing	-	baseline
-src/providers/venice/completion.rs::func::enable_web_search	missing	-	baseline
-src/providers/venice/completion.rs::func::enable_x_search	missing	-	baseline
-src/providers/venice/completion.rs::func::include_search_results_in_stream	missing	-	baseline
-src/providers/venice/completion.rs::func::include_venice_system_prompt	missing	-	baseline
-src/providers/venice/completion.rs::func::into_additional_params	missing	-	baseline
-src/providers/venice/completion.rs::func::new	missing	-	baseline
-src/providers/venice/completion.rs::func::prompt_cache_key	missing	-	baseline
-src/providers/venice/completion.rs::func::return_search_results_as_documents	missing	-	baseline
-src/providers/venice/completion.rs::func::strip_thinking_response	missing	-	baseline
-src/providers/venice/completion.rs::func::web_search_citations	missing	-	baseline
-src/providers/venice/completion.rs::method::CompletionResponse.web_search_citations	missing	-	baseline
-src/providers/venice/completion.rs::method::VeniceParameters.new	missing	-	baseline
-src/providers/venice/completion.rs::struct::CompletionResponse	missing	-	baseline
-src/providers/venice/completion.rs::struct::Cost	missing	-	baseline
-src/providers/venice/completion.rs::struct::VeniceParameters	missing	-	baseline
-src/providers/venice/completion.rs::struct::VeniceParametersEcho	missing	-	baseline
-src/providers/venice/completion.rs::struct::WebSearchCitation	missing	-	baseline
-src/providers/venice/completion.rs::type::CompletionModel	missing	-	baseline
-src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_BGE_EN_ICL	missing	-	baseline
-src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_BGE_M3	missing	-	baseline
-src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_MULTILINGUAL_E5_LARGE_INSTRUCT	missing	-	baseline
-src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_QWEN3_0_6B	missing	-	baseline
-src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_QWEN3_8B	missing	-	baseline
-src/providers/venice/embedding.rs::type::EmbeddingModel	missing	-	baseline
-src/providers/venice/image_generation.rs::const::FLUX_2_PRO	missing	-	baseline
-src/providers/venice/image_generation.rs::const::HUNYUAN_IMAGE_V3	missing	-	baseline
-src/providers/venice/image_generation.rs::const::QWEN_IMAGE	missing	-	baseline
-src/providers/venice/image_generation.rs::const::VENICE_SD35	missing	-	baseline
-src/providers/venice/image_generation.rs::const::Z_IMAGE_TURBO	missing	-	baseline
-src/providers/venice/image_generation.rs::struct::ImageGenerationResponse	missing	-	baseline
-src/providers/venice/image_generation.rs::struct::ImageGenerationTiming	missing	-	baseline
-src/providers/venice/image_generation.rs::type::ImageGenerationModel	missing	-	baseline
-src/providers/venice/transcription.rs::const::PARAKEET_TDT_0_6B_V3	missing	-	baseline
-src/providers/venice/transcription.rs::const::SCRIBE_V2	missing	-	baseline
-src/providers/venice/transcription.rs::const::WHISPER_LARGE_V3	missing	-	baseline
-src/providers/venice/transcription.rs::const::WIZPER	missing	-	baseline
-src/providers/venice/transcription.rs::type::TranscriptionModel	missing	-	baseline
+src/providers/venice/audio_generation.rs::const::TTS_ELEVENLABS_TURBO_V2_5	mapped	src/crig/providers/venice/constants.cr	Venice TTS constants are ported.
+src/providers/venice/audio_generation.rs::const::TTS_INWORLD_1_5_MAX	mapped	src/crig/providers/venice/constants.cr	Venice TTS constants are ported.
+src/providers/venice/audio_generation.rs::const::TTS_KOKORO	mapped	src/crig/providers/venice/constants.cr	Venice TTS constants are ported.
+src/providers/venice/audio_generation.rs::const::TTS_XAI_V1	mapped	src/crig/providers/venice/constants.cr	Venice TTS constants are ported.
+src/providers/venice/audio_generation.rs::type::AudioGenerationModel	mapped	src/crig/providers/venice/audio_generation_model.cr	Venice native TTS model is ported.
+src/providers/venice/client.rs::const::VENICE_API_BASE_URL	mapped	src/crig/providers/venice/constants.cr	Venice API URL is ported.
+src/providers/venice/client.rs::struct::VeniceBuilder	mapped	src/crig/providers/venice/client_builder.cr	Crystal client builder is ported.
+src/providers/venice/client.rs::struct::VeniceExt	mapped	src/crig/providers/venice/client.cr	Crystal client carries the provider capability wiring directly.
+src/providers/venice/client.rs::type::Client	mapped	src/crig/providers/venice/client.cr	Venice client is ported.
+src/providers/venice/client.rs::type::ClientBuilder	mapped	src/crig/providers/venice/client_builder.cr	Venice client builder is ported.
+src/providers/venice/completion.rs::const::GEMINI_3_6_FLASH	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::GLM_4_7	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::GLM_5_2	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::GROK_4_6	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::MISTRAL_SMALL_2603	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::MISTRAL_SMALL_3_2_24B	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::QWEN3_235B_A22B_THINKING	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::QWEN3_5_397B_A17B	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::QWEN3_5_9B	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::QWEN3_CODER_480B	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::QWEN3_VL_235B_A22B	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::const::VENICE_UNCENSORED_1_2	mapped	src/crig/providers/venice/constants.cr	Venice completion constants are ported.
+src/providers/venice/completion.rs::enum::WebSearchMode	mapped	src/crig/providers/venice/web_search_mode.cr	Venice web-search modes are ported.
+src/providers/venice/completion.rs::func::character_slug	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::disable_thinking	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::enable_web_citations	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::enable_web_scraping	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::enable_web_search	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::enable_x_search	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::include_search_results_in_stream	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::include_venice_system_prompt	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::into_additional_params	mapped	src/crig/providers/venice/venice_parameters.cr	Venice request wrapper is ported.
+src/providers/venice/completion.rs::func::new	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter defaults are ported.
+src/providers/venice/completion.rs::func::prompt_cache_key	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::return_search_results_as_documents	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::strip_thinking_response	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter builder is ported.
+src/providers/venice/completion.rs::func::web_search_citations	mapped	src/crig/providers/venice/completion_response.cr	Venice citations accessor is ported.
+src/providers/venice/completion.rs::method::CompletionResponse.web_search_citations	mapped	src/crig/providers/venice/completion_response.cr	Venice citations accessor is ported.
+src/providers/venice/completion.rs::method::VeniceParameters.new	mapped	src/crig/providers/venice/venice_parameters.cr	Venice parameter defaults are ported.
+src/providers/venice/completion.rs::struct::CompletionResponse	mapped	src/crig/providers/venice/completion_response.cr	Venice response blocks are preserved.
+src/providers/venice/completion.rs::struct::Cost	mapped	src/crig/providers/venice/cost.cr	Venice cost response is ported.
+src/providers/venice/completion.rs::struct::VeniceParameters	mapped	src/crig/providers/venice/venice_parameters.cr	Venice request parameters are ported.
+src/providers/venice/completion.rs::struct::VeniceParametersEcho	mapped	src/crig/providers/venice/venice_parameters_echo.cr	Venice resolved parameter response is ported.
+src/providers/venice/completion.rs::struct::WebSearchCitation	mapped	src/crig/providers/venice/web_search_citation.cr	Venice search citations are ported.
+src/providers/venice/completion.rs::type::CompletionModel	mapped	src/crig/providers/venice/client.cr	Venice uses the shared OpenAI-compatible completion model.
+src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_BGE_EN_ICL	mapped	src/crig/providers/venice/constants.cr	Venice embedding constants are ported.
+src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_BGE_M3	mapped	src/crig/providers/venice/constants.cr	Venice embedding constants are ported.
+src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_MULTILINGUAL_E5_LARGE_INSTRUCT	mapped	src/crig/providers/venice/constants.cr	Venice embedding constants are ported.
+src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_QWEN3_0_6B	mapped	src/crig/providers/venice/constants.cr	Venice embedding constants are ported.
+src/providers/venice/embedding.rs::const::TEXT_EMBEDDING_QWEN3_8B	mapped	src/crig/providers/venice/constants.cr	Venice embedding constants are ported.
+src/providers/venice/embedding.rs::type::EmbeddingModel	mapped	src/crig/providers/venice/client.cr	Venice uses the shared OpenAI-compatible embedding model.
+src/providers/venice/image_generation.rs::const::FLUX_2_PRO	mapped	src/crig/providers/venice/constants.cr	Venice image constants are ported.
+src/providers/venice/image_generation.rs::const::HUNYUAN_IMAGE_V3	mapped	src/crig/providers/venice/constants.cr	Venice image constants are ported.
+src/providers/venice/image_generation.rs::const::QWEN_IMAGE	mapped	src/crig/providers/venice/constants.cr	Venice image constants are ported.
+src/providers/venice/image_generation.rs::const::VENICE_SD35	mapped	src/crig/providers/venice/constants.cr	Venice image constants are ported.
+src/providers/venice/image_generation.rs::const::Z_IMAGE_TURBO	mapped	src/crig/providers/venice/constants.cr	Venice image constants are ported.
+src/providers/venice/image_generation.rs::struct::ImageGenerationResponse	mapped	src/crig/providers/venice/image_generation_response.cr	Venice image response is ported.
+src/providers/venice/image_generation.rs::struct::ImageGenerationTiming	mapped	src/crig/providers/venice/image_generation_timing.cr	Venice timing response is ported.
+src/providers/venice/image_generation.rs::type::ImageGenerationModel	mapped	src/crig/providers/venice/image_generation_model.cr	Venice native image model is ported.
+src/providers/venice/transcription.rs::const::PARAKEET_TDT_0_6B_V3	mapped	src/crig/providers/venice/constants.cr	Venice ASR constants are ported.
+src/providers/venice/transcription.rs::const::SCRIBE_V2	mapped	src/crig/providers/venice/constants.cr	Venice ASR constants are ported.
+src/providers/venice/transcription.rs::const::WHISPER_LARGE_V3	mapped	src/crig/providers/venice/constants.cr	Venice ASR constants are ported.
+src/providers/venice/transcription.rs::const::WIZPER	mapped	src/crig/providers/venice/constants.cr	Venice ASR constants are ported.
+src/providers/venice/transcription.rs::type::TranscriptionModel	mapped	src/crig/providers/venice/client.cr	Venice uses the shared OpenAI-compatible transcription model.
 src/providers/voyageai.rs::const::RERANK_1	missing	-	baseline
 src/providers/voyageai.rs::const::RERANK_2	missing	-	baseline
 src/providers/voyageai.rs::const::RERANK_2_5	missing	-	baseline
