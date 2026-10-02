@@ -1,4 +1,8 @@
 require "http/client"
+require "./voyageai/rerank_api_data"
+require "./voyageai/rerank_api_usage"
+require "./voyageai/rerank_api_response"
+require "./voyageai/rerank_model"
 
 module Crig
   module Providers
@@ -12,6 +16,13 @@ module Crig
       VOYAGE_FINANCE_2 = "voyage-finance-2"
       VOYAGE_LAW_2     = "voyage-law-2"
       VOYAGE_CODE_2    = "voyage-code-2"
+
+      RERANK_2_5      = "rerank-2.5"
+      RERANK_2_5_LITE = "rerank-2.5-lite"
+      RERANK_2        = "rerank-2"
+      RERANK_2_LITE   = "rerank-2-lite"
+      RERANK_1        = "rerank-1"
+      RERANK_LITE_1   = "rerank-lite-1"
 
       struct VoyageExt
       end

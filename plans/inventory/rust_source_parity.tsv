@@ -1641,12 +1641,12 @@ src/providers/venice/transcription.rs::const::SCRIBE_V2	mapped	src/crig/provider
 src/providers/venice/transcription.rs::const::WHISPER_LARGE_V3	mapped	src/crig/providers/venice/constants.cr	Venice ASR constants are ported.
 src/providers/venice/transcription.rs::const::WIZPER	mapped	src/crig/providers/venice/constants.cr	Venice ASR constants are ported.
 src/providers/venice/transcription.rs::type::TranscriptionModel	mapped	src/crig/providers/venice/client.cr	Venice uses the shared OpenAI-compatible transcription model.
-src/providers/voyageai.rs::const::RERANK_1	missing	-	baseline
-src/providers/voyageai.rs::const::RERANK_2	missing	-	baseline
-src/providers/voyageai.rs::const::RERANK_2_5	missing	-	baseline
-src/providers/voyageai.rs::const::RERANK_2_5_LITE	missing	-	baseline
-src/providers/voyageai.rs::const::RERANK_2_LITE	missing	-	baseline
-src/providers/voyageai.rs::const::RERANK_LITE_1	missing	-	baseline
+src/providers/voyageai.rs::const::RERANK_1	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::const::RERANK_2	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::const::RERANK_2_5	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::const::RERANK_2_5_LITE	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::const::RERANK_2_LITE	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::const::RERANK_LITE_1	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
 src/providers/voyageai.rs::const::VOYAGE_3_5	missing	-	baseline
 src/providers/voyageai.rs::const::VOYAGE_3_5_LITE	missing	-	baseline
 src/providers/voyageai.rs::const::VOYAGE_3_LARGE	missing	-	baseline
@@ -1656,22 +1656,22 @@ src/providers/voyageai.rs::const::VOYAGE_FINANCE_2	missing	-	baseline
 src/providers/voyageai.rs::const::VOYAGE_LAW_2	missing	-	baseline
 src/providers/voyageai.rs::func::model_dimensions_from_identifier	missing	-	baseline
 src/providers/voyageai.rs::func::new	missing	-	baseline
-src/providers/voyageai.rs::func::return_documents	missing	-	baseline
-src/providers/voyageai.rs::func::top_k	missing	-	baseline
-src/providers/voyageai.rs::func::truncation	missing	-	baseline
+src/providers/voyageai.rs::func::return_documents	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::func::top_k	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::func::truncation	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
 src/providers/voyageai.rs::func::with_model	missing	-	baseline
 src/providers/voyageai.rs::func::with_options	mapped	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Voyage embedding request options are immutable model options and serialize only when configured.
 src/providers/voyageai.rs::method::EmbeddingModel.new	mapped	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Voyage embedding model construction and dimensions are covered.
-src/providers/voyageai.rs::method::RerankModel.new	missing	-	baseline
+src/providers/voyageai.rs::method::RerankModel.new	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
 src/providers/voyageai.rs::struct::ApiErrorResponse	missing	-	baseline
 src/providers/voyageai.rs::struct::EmbeddingData	missing	-	baseline
 src/providers/voyageai.rs::struct::EmbeddingModel	missing	-	baseline
 src/providers/voyageai.rs::struct::EmbeddingOptions	mapped	src/crig/providers/voyageai.cr,spec/crig/providers/small_providers_spec.cr	Voyage input_type, truncation, and output_dimension request options are covered.
 src/providers/voyageai.rs::struct::EmbeddingResponse	missing	-	baseline
-src/providers/voyageai.rs::struct::RerankApiData	missing	-	baseline
-src/providers/voyageai.rs::struct::RerankApiResponse	missing	-	baseline
-src/providers/voyageai.rs::struct::RerankApiUsage	missing	-	baseline
-src/providers/voyageai.rs::struct::RerankModel	missing	-	baseline
+src/providers/voyageai.rs::struct::RerankApiData	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::struct::RerankApiResponse	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::struct::RerankApiUsage	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
+src/providers/voyageai.rs::struct::RerankModel	mapped	src/crig/providers/voyageai,spec/crig/providers/voyageai_rerank_spec.cr	Voyage reranking contract and transport are ported with focused specs.
 src/providers/voyageai.rs::struct::Usage	missing	-	baseline
 src/providers/voyageai.rs::struct::VoyageBuilder	missing	-	baseline
 src/providers/voyageai.rs::struct::VoyageExt	missing	-	baseline
@@ -1731,9 +1731,9 @@ src/providers/zai.rs::func::coding	missing	-	baseline
 src/providers/zai.rs::func::general	missing	-	baseline
 src/providers/zai.rs::method::AnthropicClientBuilder.general	missing	-	baseline
 src/providers/zai.rs::method::ClientBuilder.general	missing	-	baseline
-src/rerank.rs::struct::RerankResponse	missing	-	baseline
-src/rerank.rs::struct::RerankResult	missing	-	baseline
-src/rerank.rs::trait::RerankModel	missing	-	baseline
+src/rerank.rs::struct::RerankResponse	mapped	src/crig/rerank.cr,spec/crig/providers/voyageai_rerank_spec.cr	Provider-agnostic rerank contract is exercised by VoyageAI's focused transport spec.
+src/rerank.rs::struct::RerankResult	mapped	src/crig/rerank.cr,spec/crig/providers/voyageai_rerank_spec.cr	Provider-agnostic rerank contract is exercised by VoyageAI's focused transport spec.
+src/rerank.rs::trait::RerankModel	mapped	src/crig/rerank.cr,spec/crig/providers/voyageai_rerank_spec.cr	Provider-agnostic rerank contract is exercised by VoyageAI's focused transport spec.
 src/streaming/identity.rs::enum::MintKind	missing	-	baseline
 src/streaming/identity.rs::func::as_str	missing	-	baseline
 src/streaming/identity.rs::func::for_wire_index	missing	-	baseline
