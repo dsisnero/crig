@@ -1,9 +1,35 @@
 ## Upstream Baseline
 
 - **Repository**: `https://github.com/0xPlaygrounds/rig.git`
-- **Crates**: `crates/rig-core` + `crates/rig-agent`
-- **Pinned upstream**: `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (rig-core v0.42.0)
-- **Crystal release target**: `v0.42.0`; the vendor baseline and parity manifests are refreshed, with the curated port inventory reconciled (3,024 ported, 289 intentional divergences, 2 partial mappings).
+- **Crates**: `crates/rig-core` (v0.43.0 also splits out `rig-agent` and satellites tracked in Phase 12)
+- **Pinned upstream**: `654567eb64274fca00cab86cdd32c86b9913769e` (rig-core v0.43.0); previous baseline `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (v0.42.0)
+- **Crystal release target**: `v0.43.0` (in progress); the v0.42.0 baseline is fully reconciled (3,024 ported, 289 intentional divergences, 2 partial mappings).
+
+## v0.43.0 Parity Plan
+
+**Target:** behavioral parity with Rig `v0.43.0` without claiming a Crystal release until every phase and the full parity gates are green. v0.43.0 is a large breaking architecture release (~385 changed `rig-core` paths: 191 added, 128 modified, 66 deleted). The detailed plan is [plans/v43.md](./v43.md); the delta triage is [plans/v43_phase_0_triage.md](./v43_phase_0_triage.md) with its 385-row [`v43_delta_triage.tsv`](./inventory/v43_delta_triage.tsv). Each phase is a separate red-green unit.
+
+| Phase | Size | Focus | Exit condition |
+|-------|------|-------|----------------|
+| 0 | S | Delta triage and regression corpus | Every changed v0.43.0 path is assigned to one later phase and the manifests are regenerated for the new layout. |
+| 1 | L | Collection and usage semantics | `NonEmpty`→`Vec` behavior and optional `Usage` counters are ported with empty-turn/absent-counter regression specs. |
+| 2 | L | Wire model and transport ownership | One typed decoder and fold per wire, transport separated from decode, driver-written identity fields written exactly once. |
+| 3 | L | Client collapse to `Provider` + `Has*` | Capability-trait construction stays behavior-identical after the alias tree is deleted. |
+| 4 | L | Operations and unified errors | The unified operation error and request-error classification cover status, headers, body, and request id with credential redaction. |
+| 5 | M | Transcripts, ids, reasoning provenance | Transcript validation, stateful id round-trips, and reasoning provenance cross record/replay/tool loops without loss. |
+| 6 | M | Observe scrub and telemetry spans | Retryable truncated streams and GenAI spans for every non-completion modality are restored. |
+| 7 | L | OpenAI-family wire parity | OpenAI/ChatGPT/Copilot/Ollama/Llamafile/OpenRouter diffs and refreshed provider constants are ported with fixture specs. |
+| 8 | M | Gemini caching and usage mapping | Explicit/automatic context caching and the usage-mapping fixes pass Gemini fixture specs. |
+| 9 | L | Anthropic, Cohere, remaining providers | New model families plus Anthropic/Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice/typesafeai deltas are ported or recorded. |
+| 10 | M | Vector stores, embeddings, loaders | Store/request/LSH diffs and embedding/loader changes are ported with order-sensitive specs. |
+| 11 | M | Media modalities | Audio/image/transcription builders and provider-response normalization are ported. |
+| 12 | S | Non-core crate splits and ECS scope | Packaging decisions for `rig-cassette`/`rig-ecs`/`rig-http`/`rig-reqwest`/`rig-rmcp`/`rig-tungstenite`/`rig-typesafeai` are recorded; reachable behavior stays internal to `crig`. |
+| 13 | M | Regression corpus, inventory, release gate | Inventory is reconciled, the new upstream test corpus is adopted, and local plus adversarial parity gates pass. |
+
+### Phase 7 — OpenAI-family wire parity (in progress)
+
+- [x] Refresh the Ollama model catalog (upstream #2156, part of #2530): expose the current embedding constants (`mxbai-embed-large`, `bge-m3`, `embeddinggemma`, `qwen3-embedding`) and completion constants (current Llama, Mistral, Gemma, Qwen, DeepSeek, gpt-oss, and Phi families), and extend `model_dimensions_from_identifier` with `mxbai-embed-large`→1024, `bge-m3`→1024, and `embeddinggemma`→768. Coverage: `spec/crig/providers/ollama/model_catalog_spec.cr`.
+- [ ] Remaining Phase 7 items (assistant message phase, reasoning/citations across decoding, malformed streamed tool arguments, lenient Responses `top_p`, explicit `strict:false`, the OpenAI/ChatGPT/Copilot/Llamafile/OpenRouter diffs, and WebSocket handshake rejection) are still pending.
 
 ## v0.42.0 Parity Plan
 
