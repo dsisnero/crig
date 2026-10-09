@@ -5,7 +5,7 @@
 - This repository ports Rust upstream behavior from `https://github.com/0xPlaygrounds/rig.git`.
 - The pinned upstream checkout lives at `vendor/rig`.
 - Current parity work targets the Rust crate at `vendor/rig/crates/rig-core`.
-- The pinned upstream commit for this baseline is `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (tag `v0.42.0`).
+- The pinned upstream commit for this baseline is `654567eb64274fca00cab86cdd32c86b9913769e` (tag `v0.43.0`).
 
 ## Required Workflow
 
