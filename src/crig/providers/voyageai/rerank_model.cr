@@ -32,7 +32,7 @@ module Crig::Providers::VoyageAI
       raise Crig::RerankError.from_http_response(response.status_code, text, response.headers) unless response.success?
 
       envelope = ApiResponse(RerankApiResponse).from_json_value(JSON.parse(text)) { |value| RerankApiResponse.from_json(value.to_json) }
-      if error = envelope.error
+      if envelope.error
         raise Crig::RerankError.from_http_response(response.status_code, text, response.headers)
       end
       parsed = envelope.ok || raise Crig::RerankError.response_error("VoyageAI response did not include a success payload")
