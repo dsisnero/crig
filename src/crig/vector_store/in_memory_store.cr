@@ -102,6 +102,7 @@ module Crig
     struct InMemoryVectorStore(D)
       getter embeddings : Hash(String, Tuple(D, Crig::OneOrMany(Crig::Embeddings::Embedding)))
       getter index_strategy : IndexStrategy
+      getter lsh_index : LSHIndex?
       @lsh_index : LSHIndex?
 
       def initialize(
@@ -142,11 +143,16 @@ module Crig
       end
 
       def add_documents(documents : Enumerable(Tuple(D, Crig::OneOrMany(Crig::Embeddings::Embedding)))) : self
-        offset = @embeddings.size
-        documents.each_with_index do |(document, embeddings), index|
-          id = "doc#{index + offset}"
+        index = @embeddings.size
+        documents.each do |document, embeddings|
+          id = "doc#{index}"
+          while @embeddings.has_key?(id)
+            index += 1
+            id = "doc#{index}"
+          end
           @embeddings[id] = {document, embeddings}
           update_lsh_index(id, embeddings)
+          index += 1
         end
         self
       end
@@ -191,6 +197,12 @@ module Crig
         end
       end
 
+      private def sort_ranked(results : Array(SearchResult(D))) : Array(SearchResult(D))
+        # Descending score, then ascending id for ties: retrieval stays
+        # independent of the underlying hash/pivot iteration order.
+        results.sort_by! { |result| {-result.score, result.id} }
+      end
+
       private def vector_search_brute_force(
         prompt_embedding : Crig::Embeddings::Embedding,
         n : Int,
@@ -198,8 +210,7 @@ module Crig
         threshold : Float64?,
       ) : Array(SearchResult(D))
         results = ranked_results(@embeddings.each, prompt_embedding, filter, threshold)
-        results.sort_by! { |result| -result.score }
-        results.first(n)
+        sort_ranked(results).first(n)
       end
 
       private def vector_search_lsh(
@@ -218,8 +229,7 @@ module Crig
         end
 
         results = ranked_results(candidates.each, prompt_embedding, filter, threshold)
-        results.sort_by! { |result| -result.score }
-        results.first(n)
+        sort_ranked(results).first(n)
       end
 
       private def ranked_results(

@@ -17,12 +17,19 @@ module Crig
         self.class.new(@embeddings.dup, index_strategy)
       end
 
-      # Add documents and assign generated ids in insertion order.
+      # Add documents and assign generated ids, skipping ids already occupied so
+      # existing documents are never overwritten.
       def documents(documents : Enumerable(Tuple(D, Crig::OneOrMany(Crig::Embeddings::Embedding)))) : self
         updated = @embeddings.dup
-        offset = updated.size
-        documents.each_with_index do |(document, embeddings), index|
-          updated["doc#{index + offset}"] = {document, embeddings}
+        index = updated.size
+        documents.each do |document, embeddings|
+          id = "doc#{index}"
+          while updated.has_key?(id)
+            index += 1
+            id = "doc#{index}"
+          end
+          updated[id] = {document, embeddings}
+          index += 1
         end
         self.class.new(updated, @index_strategy_value)
       end

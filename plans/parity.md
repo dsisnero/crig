@@ -39,7 +39,8 @@
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 
 - [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).
-- [ ] Vector-store WASM bounds, builder/request/LSH diffs, and embedding/loader changes are still pending.
+- [x] Port the in-memory store determinism fixes (upstream #2561): generated `doc{n}` ids skip occupied ids in `add_documents` and the builder, and ranked results order by descending score then ascending id so equal-score cutoffs are independent of insertion/candidate order. Coverage: `spec/crig/vector_store/determinism_spec.cr` (ported first from `vector_store/in_memory_store/tests.rs`).
+- [ ] Vector-store WASM bounds, builder/request/LSH diffs, in-memory store ranking beyond determinism, and embedding/loader changes are still pending.
 
 ## v0.42.0 Parity Plan
 
