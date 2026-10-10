@@ -615,3 +615,5 @@ end
 
 require "./completion/message"
 require "./completion/request"
+require "./completion/cache_rates"
+require "./completion/cache_cost"
