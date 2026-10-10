@@ -2,6 +2,7 @@ require "./embeddings/embedding"
 require "./embeddings/builder"
 require "./embeddings/distance"
 require "./embeddings/tool"
+require "./embeddings/image_document"
 
 module Crig
   module Embeddings

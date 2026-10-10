@@ -39,6 +39,7 @@
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 
 - [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).
+- [x] Promote the shared image helpers to the public embeddings surface (upstream #2626): `image_media_type` magic-byte sniffing and `image_document` (URL-safe, unpadded SHA-256 digest; unknown formats default to `application/octet-stream`) now live on `Crig::Embeddings`, and the Cohere image-embedding model reuses them. Coverage: `spec/crig/embeddings/image_document_spec.cr` (with the in-memory store determinism port below).
 - [x] Port the in-memory store determinism fixes (upstream #2561): generated `doc{n}` ids skip occupied ids in `add_documents` and the builder, and ranked results order by descending score then ascending id so equal-score cutoffs are independent of insertion/candidate order. Coverage: `spec/crig/vector_store/determinism_spec.cr` (ported first from `vector_store/in_memory_store/tests.rs`).
 - [ ] Vector-store WASM bounds, builder/request/LSH diffs, in-memory store ranking beyond determinism, and embedding/loader changes are still pending.
 

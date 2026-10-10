@@ -1,5 +1,4 @@
 require "base64"
-require "digest/sha256"
 
 module Crig
   module Providers
@@ -28,7 +27,7 @@ module Crig
         def embed_images(images : Enumerable(Bytes)) : Array(Crig::Embeddings::Embedding)
           validated_images = images.map do |bytes|
             media_type = validate_image(bytes)
-            {bytes, media_type, image_document(bytes, media_type)}
+            {bytes, media_type, Crig::Embeddings.image_document(bytes)}
           end.to_a
 
           validated_images.map do |bytes, media_type, document|
@@ -44,34 +43,14 @@ module Crig
             )
           end
 
-          image_media_type(bytes) || raise Crig::Embeddings::EmbeddingError.new(
+          Crig::Embeddings.image_media_type(bytes) || raise Crig::Embeddings::EmbeddingError.new(
             Crig::Embeddings::EmbeddingError::Kind::DocumentError,
             "Cohere image embeddings support PNG, JPEG, WebP, or GIF file bytes"
           )
         end
 
-        private def image_media_type(bytes : Bytes) : String?
-          if starts_with_bytes?(bytes, Bytes[0x89_u8, 0x50_u8, 0x4e_u8, 0x47_u8, 0x0d_u8, 0x0a_u8, 0x1a_u8, 0x0a_u8])
-            "image/png"
-          elsif starts_with_bytes?(bytes, Bytes[0xff_u8, 0xd8_u8, 0xff_u8])
-            "image/jpeg"
-          elsif starts_with_bytes?(bytes, "GIF87a".to_slice) || starts_with_bytes?(bytes, "GIF89a".to_slice)
-            "image/gif"
-          elsif starts_with_bytes?(bytes, "RIFF".to_slice) && bytes.size >= 12 && bytes[8, 4] == "WEBP".to_slice
-            "image/webp"
-          end
-        end
-
-        private def starts_with_bytes?(bytes : Bytes, prefix : Bytes) : Bool
-          bytes.size >= prefix.size && bytes[0, prefix.size] == prefix
-        end
-
         private def image_data_url(bytes : Bytes, media_type : String) : String
           "data:#{media_type};base64,#{Base64.strict_encode(bytes)}"
-        end
-
-        private def image_document(bytes : Bytes, media_type : String) : String
-          "#{media_type};sha256=#{Base64.urlsafe_encode(Digest::SHA256.digest(bytes), false)}"
         end
 
         private def embed_image_data_url(data_url : String, document : String) : Crig::Embeddings::Embedding
