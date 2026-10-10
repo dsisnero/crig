@@ -34,7 +34,8 @@
 ### Phase 7 — OpenAI-family wire parity (in progress)
 
 - [x] Refresh the Ollama model catalog (upstream #2156, part of #2530): expose the current embedding constants (`mxbai-embed-large`, `bge-m3`, `embeddinggemma`, `qwen3-embedding`) and completion constants (current Llama, Mistral, Gemma, Qwen, DeepSeek, gpt-oss, and Phi families), and extend `model_dimensions_from_identifier` with `mxbai-embed-large`→1024, `bge-m3`→1024, and `embeddinggemma`→768. Coverage: `spec/crig/providers/ollama/model_catalog_spec.cr`.
-- [ ] Remaining Phase 7 items (assistant message phase, reasoning/citations across decoding, malformed streamed tool arguments, lenient Responses `top_p`, explicit `strict:false`, the OpenAI/ChatGPT/Copilot/Llamafile/OpenRouter diffs, and WebSocket handshake rejection) are still pending.
+- [x] Replace `Llamafile` with `Crig::Providers::Llamacpp` (upstream #2382): the `LLaMA_CPP` identifier, `LLAMACPP_API_BASE_URL`/`LLAMACPP_API_KEY` config over an OpenAI-compatible `/v1` client, and the typed `Timings`/`CompletionResponse` that keep llama.cpp server timings beside the flattened OpenAI-shaped payload. Coverage: `spec/crig/providers/llamacpp_spec.cr`, `spec/crig/providers/llamacpp/completion_spec.cr` (ported first from `providers/llamacpp/completion/tests.rs`); the old `Llamafile` module and spec are removed.
+- [ ] Remaining Phase 7 items (assistant message phase, reasoning/citations across decoding, malformed streamed tool arguments, lenient Responses `top_p`, explicit `strict:false`, the OpenAI/ChatGPT/Copilot/OpenRouter diffs, and WebSocket handshake rejection) are still pending.
 
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 

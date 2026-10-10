@@ -183,7 +183,7 @@ puts
 | Groq | ✓ | ✓ | — | — | — | — |
 | Hugging Face | ✓ | ✓ | — | ✓ | ✓ | — |
 | Hyperbolic | ✓ | ✓ | — | — | ✓ | ✓ |
-| Llamafile | ✓ | ✓ | — | — | — | — |
+| llama.cpp | ✓ | ✓ | — | — | — | — |
 | MiniMax | ✓ | ✓ | — | — | — | — |
 | Mira | ✓ | ✓ | — | — | — | — |
 | Mistral | ✓ | ✓ | ✓ | ✓ | — | — |

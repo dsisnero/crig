@@ -1565,18 +1565,18 @@ src/providers/internal/wire.rs::test::tagged_typeless_frame_is_corrupt	test	port
 src/providers/internal/wire.rs::test::tagged_unknown_type_is_unknown	test	ported	src/crig/providers	Reconciled against the completed provider conformance implementation and focused specs.
 src/providers/internal/wire.rs::test::typed_event_triage_maps_onto_the_shared_policy	test	ported	src/crig/providers	Reconciled against the completed provider conformance implementation and focused specs.
 src/providers/internal/wire.rs::test::untyped_line_is_known_or_corrupt	test	ported	src/crig/providers	Reconciled against the completed provider conformance implementation and focused specs.
-src/providers/llamafile.rs::const::LLAMA_CPP	const	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::func::from_url	func	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::method::Client.from_url	method	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::struct::LlamafileBuilder	struct	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::struct::LlamafileExt	struct	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::test::test_build_uri_routes_through_v1	test	ported	spec/crig/providers/llamafile_spec.cr	Client construction routes bare Llamafile hosts through `/v1` for completion and embedding endpoints.
-src/providers/llamafile.rs::test::test_client_from_url	test	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::test::test_client_initialization	test	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::type::Client	type	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::type::ClientBuilder	type	ported	src/crig/providers/llamafile.cr	llamafile provider surface covered in spec/crig/providers/llamafile_spec.cr
-src/providers/llamafile.rs::type::CompletionModel	type	ported	src/crig/providers/llamafile.cr,spec/crig/providers/llamafile_spec.cr	Ported as a concrete OpenAI-compatible completion wrapper over the `/v1` client.
-src/providers/llamafile.rs::type::EmbeddingModel	type	ported	src/crig/providers/llamafile.cr,spec/crig/providers/llamafile_spec.cr	Ported as a concrete OpenAI-compatible embedding wrapper over the `/v1` client.
+src/providers/llamafile.rs::const::LLAMA_CPP	const	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::func::from_url	func	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::method::Client.from_url	method	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::struct::LlamafileBuilder	struct	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::struct::LlamafileExt	struct	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::test::test_build_uri_routes_through_v1	test	ported	spec/crig/providers/llamacpp_spec.cr	Client construction routes bare Llamafile hosts through `/v1` for completion and embedding endpoints.
+src/providers/llamafile.rs::test::test_client_from_url	test	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::test::test_client_initialization	test	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::type::Client	type	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::type::ClientBuilder	type	ported	src/crig/providers/llamacpp.cr	llama.cpp provider surface (upstream llamacpp, v0.43 #2382) covered in spec/crig/providers/llamacpp_spec.cr
+src/providers/llamafile.rs::type::CompletionModel	type	ported	src/crig/providers/llamacpp.cr,spec/crig/providers/llamacpp_spec.cr	Ported as a concrete OpenAI-compatible completion wrapper over the `/v1` client.
+src/providers/llamafile.rs::type::EmbeddingModel	type	ported	src/crig/providers/llamacpp.cr,spec/crig/providers/llamacpp_spec.cr	Ported as a concrete OpenAI-compatible embedding wrapper over the `/v1` client.
 src/providers/minimax.rs::const::CHINA_ANTHROPIC_API_BASE_URL	const	ported	src/crig/providers/minimax.cr:10	-
 src/providers/minimax.rs::const::CHINA_API_BASE_URL	const	ported	src/crig/providers/minimax.cr	-
 src/providers/minimax.rs::const::GLOBAL_ANTHROPIC_API_BASE_URL	const	ported	src/crig/providers/minimax.cr:9	-

@@ -82,7 +82,7 @@ src/
 │   │   ├── ollama.cr               #   Ollama (flat file)
 │   │   ├── azure.cr                #   Azure OpenAI (flat file)
 │   │   ├── hyperbolic.cr           #   Hyperbolic (flat file)
-│   │   ├── llamafile.cr            #   Llamafile (flat file)
+│   │   ├── llamacpp.cr             #   llama.cpp (client + completion/ types)
 │   │   ├── minimax.cr, mira.cr     #   MiniMax, Mira (flat files)
 │   │   ├── moonshot.cr             #   Moonshot (flat file)
 │   │   ├── voyageai.cr             #   VoyageAI embedding (flat file)

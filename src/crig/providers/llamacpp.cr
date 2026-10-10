@@ -1,13 +1,15 @@
+require "./llamacpp/completion"
+
 module Crig
   module Providers
-    module Llamafile
-      LLAMAFILE_API_BASE_URL = "http://localhost:8080"
-      LLAMA_CPP              = "LLaMA_CPP"
+    module Llamacpp
+      LLAMACPP_API_BASE_URL = "http://localhost:8080"
+      LLAMA_CPP             = "LLaMA_CPP"
 
-      struct LlamafileExt
+      struct LlamacppExt
       end
 
-      struct LlamafileBuilder
+      struct LlamacppBuilder
       end
 
       struct Client
@@ -26,7 +28,7 @@ module Crig
         end
 
         def self.from_env : self
-          from_url(ENV["LLAMAFILE_API_BASE_URL"]? || LLAMAFILE_API_BASE_URL)
+          from_url(ENV["LLAMACPP_API_BASE_URL"]? || LLAMACPP_API_BASE_URL)
         end
 
         def completion_model(model : String) : CompletionModel
@@ -45,7 +47,7 @@ module Crig
       struct ClientBuilder
         getter base_url : String
 
-        def initialize(@base_url : String = LLAMAFILE_API_BASE_URL)
+        def initialize(@base_url : String = LLAMACPP_API_BASE_URL)
         end
 
         def base_url(base_url : String) : self
@@ -53,8 +55,8 @@ module Crig
         end
 
         def build : Client
-          completions = Crig::Providers::OpenAI::CompletionsClient.new("llamafile", "#{@base_url.rstrip('/')}/v1")
-          responses = Crig::Providers::OpenAI::Client.new("llamafile", "#{@base_url.rstrip('/')}/v1")
+          completions = Crig::Providers::OpenAI::CompletionsClient.new("llamacpp", "#{@base_url.rstrip('/')}/v1")
+          responses = Crig::Providers::OpenAI::Client.new("llamacpp", "#{@base_url.rstrip('/')}/v1")
           Client.new(completions, responses)
         end
       end
@@ -77,7 +79,7 @@ module Crig
         end
 
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          span = Crig::Span.chat_span("llamafile", @model, request.preamble, nil)
+          span = Crig::Span.chat_span("llamacpp", @model, request.preamble, nil)
 
           result = @client.completions_client.completion_model(@model).completion(request)
           if response = result.raw_response
@@ -90,20 +92,6 @@ module Crig
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
           @client.completions_client.completion_model(@model).stream(request)
-        end
-      end
-
-      struct StreamingCompletionResponse
-        include JSON::Serializable
-        include Crig::Completion::GetTokenUsage
-
-        getter usage : Crig::Providers::OpenAI::OpenAIUsage
-
-        def initialize(@usage : Crig::Providers::OpenAI::OpenAIUsage = Crig::Providers::OpenAI::OpenAIUsage.new)
-        end
-
-        def token_usage : Crig::Completion::Usage?
-          @usage.to_crig_usage
         end
       end
 
