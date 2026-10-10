@@ -36,6 +36,11 @@
 - [x] Refresh the Ollama model catalog (upstream #2156, part of #2530): expose the current embedding constants (`mxbai-embed-large`, `bge-m3`, `embeddinggemma`, `qwen3-embedding`) and completion constants (current Llama, Mistral, Gemma, Qwen, DeepSeek, gpt-oss, and Phi families), and extend `model_dimensions_from_identifier` with `mxbai-embed-large`→1024, `bge-m3`→1024, and `embeddinggemma`→768. Coverage: `spec/crig/providers/ollama/model_catalog_spec.cr`.
 - [ ] Remaining Phase 7 items (assistant message phase, reasoning/citations across decoding, malformed streamed tool arguments, lenient Responses `top_p`, explicit `strict:false`, the OpenAI/ChatGPT/Copilot/Llamafile/OpenRouter diffs, and WebSocket handshake rejection) are still pending.
 
+### Phase 10 — Vector stores, embeddings, loaders (in progress)
+
+- [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).
+- [ ] Vector-store WASM bounds, builder/request/LSH diffs, and embedding/loader changes are still pending.
+
 ## v0.42.0 Parity Plan
 
 **Target:** behavioral parity with Rig `v0.42.0` without claiming a Crystal release until the phases below and the full parity gates are green. The baseline contains 3,315 tracked upstream items (2,089 API items and 1,226 tests). Each phase is a separate red-green unit: add the focused failing Crystal spec(s), implement the smallest compatible change, then update the curated inventory rows.

@@ -153,48 +153,6 @@ describe Crig::Embeddings do
     embedding.vec.should eq([3.0, 1.0])
   end
 
-  it "computes dot product" do
-    embedding_1 = Crig::Embeddings::Embedding.new("test", [1.0, 2.0, 3.0])
-    embedding_2 = Crig::Embeddings::Embedding.new("test", [1.0, 5.0, 7.0])
-
-    embedding_1.dot_product(embedding_2).should eq(32.0)
-  end
-
-  it "computes cosine similarity" do
-    embedding_1 = Crig::Embeddings::Embedding.new("test", [1.0, 2.0, 3.0])
-    embedding_2 = Crig::Embeddings::Embedding.new("test", [1.0, 5.0, 7.0])
-
-    embedding_1.cosine_similarity(embedding_2, false).should eq(0.9875414397573881)
-  end
-
-  it "computes angular distance" do
-    embedding_1 = Crig::Embeddings::Embedding.new("test", [1.0, 2.0, 3.0])
-    embedding_2 = Crig::Embeddings::Embedding.new("test", [1.0, 5.0, 7.0])
-
-    embedding_1.angular_distance(embedding_2, false).should eq(0.0502980301830343)
-  end
-
-  it "computes euclidean distance" do
-    embedding_1 = Crig::Embeddings::Embedding.new("test", [1.0, 2.0, 3.0])
-    embedding_2 = Crig::Embeddings::Embedding.new("test", [1.0, 5.0, 7.0])
-
-    embedding_1.euclidean_distance(embedding_2).should eq(5.0)
-  end
-
-  it "computes manhattan distance" do
-    embedding_1 = Crig::Embeddings::Embedding.new("test", [1.0, 2.0, 3.0])
-    embedding_2 = Crig::Embeddings::Embedding.new("test", [1.0, 5.0, 7.0])
-
-    embedding_1.manhattan_distance(embedding_2).should eq(7.0)
-  end
-
-  it "computes chebyshev distance" do
-    embedding_1 = Crig::Embeddings::Embedding.new("test", [1.0, 2.0, 3.0])
-    embedding_2 = Crig::Embeddings::Embedding.new("test", [1.0, 5.0, 7.0])
-
-    embedding_1.chebyshev_distance(embedding_2).should eq(4.0)
-  end
-
   it "builds a tool schema from a dynamic tool embedding" do
     schema = Crig::Embeddings::ToolSchema.try_from(FakeToolEmbedding.new)
 
