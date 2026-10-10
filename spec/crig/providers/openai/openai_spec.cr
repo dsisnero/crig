@@ -971,7 +971,7 @@ describe Crig::Providers::OpenAI::OutputReasoning do
 end
 
 describe Crig::Providers::OpenAI::ResponsesToolDefinition do
-  it "sanitizes and serializes tool definitions through the typed wrapper" do
+  it "converts tool definitions non-strict without sanitizing their schema" do
     tool = Crig::Completion::ToolDefinition.new(
       "lookup_weather",
       "Look up weather by city",
@@ -984,8 +984,9 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
     response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool)
 
     response_tool.kind.should eq("function")
-    response_tool.strict?.should be_true
-    response_tool.to_json_value["parameters"]["additionalProperties"].as_bool.should be_false
+    response_tool.strict?.should be_false
+    response_tool.to_json_value["strict"].should eq(JSON::Any.new(false))
+    response_tool.to_json_value["parameters"]["additionalProperties"]?.should be_nil
   end
 
   it "sanitizes nested object schemas recursively" do
@@ -1028,7 +1029,7 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
       })),
     )
 
-    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool)
+    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
   end
@@ -1069,7 +1070,7 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
       })),
     )
 
-    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool)
+    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
   end
@@ -1113,7 +1114,7 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
       })),
     )
 
-    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool)
+    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
   end

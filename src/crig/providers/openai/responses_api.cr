@@ -983,13 +983,13 @@ module Crig
       struct ResponsesToolDefinition
         include JSON::Serializable
 
-        getter name : String
-        getter parameters : JSON::Any
+        getter name : String = ""
+        getter parameters : JSON::Any = JSON.parse("null")
         @[JSON::Field(key: "strict")]
         getter strict_raw : JSON::Any?
         @[JSON::Field(key: "type")]
-        getter kind : String
-        getter description : String
+        getter kind : String = "function"
+        getter description : String = ""
         include JSON::Serializable::Unmapped
 
         def strict? : Bool
@@ -1004,7 +1004,7 @@ module Crig
           @name : String,
           @parameters : JSON::Any,
           @description : String,
-          strict : Bool = true,
+          strict : Bool = false,
           @kind : String = "function",
           @strict_raw : JSON::Any? = nil,
         )
@@ -1014,7 +1014,7 @@ module Crig
         def self.from_tool_definition(tool : Crig::Completion::ToolDefinition) : self
           new(
             name: tool.name,
-            parameters: OpenAI.sanitize_schema(tool.parameters),
+            parameters: tool.parameters,
             description: tool.description,
           )
         end
@@ -1022,11 +1022,34 @@ module Crig
         def self.function(name : String, description : String, parameters : JSON::Any) : self
           new(
             name: name,
-            parameters: OpenAI.sanitize_schema(parameters),
+            parameters: parameters,
             description: description,
-            strict: true,
+            strict: false,
             kind: "function",
           )
+        end
+
+        # Creates a strict function tool: the schema is sanitized to OpenAI's
+        # strict subset and `strict: true` is explicitly serialized.
+        def self.strict_function(name : String, description : String, parameters : JSON::Any) : self
+          function(name, description, parameters).with_strict
+        end
+
+        # Enables strict mode for this function tool, sanitizing its schema to
+        # OpenAI's strict subset. Hosted tools are returned unchanged because
+        # strict mode only applies to function tools.
+        def with_strict : self
+          if @kind == "function"
+            self.class.new(
+              name: @name,
+              parameters: OpenAI.sanitize_schema(@parameters),
+              description: @description,
+              strict: true,
+              kind: @kind,
+            )
+          else
+            self
+          end
         end
 
         def self.hosted(kind : String) : self
@@ -1057,6 +1080,30 @@ module Crig
           copy = self.class.from_json(to_json_value.to_json)
           mapped.each { |config_key, config_value| copy.json_unmapped[config_key] = config_value }
           copy
+        end
+
+        # Mirrors rig-core's manual serializer: `strict` is always present on
+        # function tools (the Responses API treats an omitted `strict` as
+        # "attempt strict mode", so `false` must reach the wire explicitly)
+        # and is never present on hosted tools, which answer the field with a
+        # 400. Empty names, null parameters and empty descriptions are omitted.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "type", @kind
+            json.field "name", @name unless @name.empty?
+            unless @parameters.raw.nil?
+              json.field "parameters" do
+                @parameters.to_json(json)
+              end
+            end
+            json.field "strict", strict? if @kind == "function"
+            json.field "description", @description unless @description.empty?
+            json_unmapped.each do |key, value|
+              json.field key do
+                value.to_json(json)
+              end
+            end
+          end
         end
 
         def to_json_value : JSON::Any
@@ -2436,8 +2483,9 @@ module Crig
         getter client : Client
         getter model : String
         getter system_instructions_placement : SystemInstructionsPlacement
+        getter? strict_tools : Bool
 
-        def initialize(@client : Client, @model : String, @system_instructions_placement : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions)
+        def initialize(@client : Client, @model : String, @system_instructions_placement : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions, @strict_tools : Bool = false)
         end
 
         def self.with_model(client : Client, model : String) : self
@@ -2445,15 +2493,21 @@ module Crig
         end
 
         def with_model(model : String) : self
-          self.class.new(@client, model, @system_instructions_placement)
+          self.class.new(@client, model, @system_instructions_placement, @strict_tools)
         end
 
         def with_system_instructions_placement(placement : SystemInstructionsPlacement) : self
-          self.class.new(@client, @model, placement)
+          self.class.new(@client, @model, placement, @strict_tools)
         end
 
         def with_system_instructions_as_messages : self
           with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
+        end
+
+        # Sanitize every request's function schemas and send `strict: true`.
+        # Mirrors the Responses wire's `with_strict_tools` opt-in.
+        def with_strict_tools : self
+          self.class.new(@client, @model, @system_instructions_placement, true)
         end
 
         def completions_api : Crig::Providers::OpenAI::CompletionModel
@@ -2569,7 +2623,10 @@ module Crig
             max_output_tokens: request.max_tokens,
             temperature: request.temperature,
             tool_choice: convert_tool_choice(request.tool_choice),
-            tools: request.tools.map { |tool| ResponsesToolDefinition.from_tool_definition(tool) },
+            tools: request.tools.map do |tool|
+              definition = ResponsesToolDefinition.from_tool_definition(tool)
+              @strict_tools ? definition.with_strict : definition
+            end,
             additional_parameters: additional_parameters,
           )
 
