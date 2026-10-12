@@ -46,7 +46,8 @@
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)
 
-- [x] Classify Gemini blocked prompts (upstream #2500): a `SAFETY`, `BLOCKLIST`, or `PROHIBITED_CONTENT` block is a final refusal; `OTHER` and an unknown reason travel as a retryable, code-carrying provider response; `BLOCK_REASON_UNSPECIFIED` names no block. `ProviderResponseError` gains `code`/`transient`/`refusal` and `CompletionError` gains `retryable?`/`refusal?`. Coverage: `spec/crig/providers/gemini/blocked_prompt_spec.cr` (ported first from `providers/gemini/completion/tests.rs`). Retrying a transient provider failure inside an agent run remains pending.
+- [x] Classify Gemini blocked prompts (upstream #2500): a `SAFETY`, `BLOCKLIST`, or `PROHIBITED_CONTENT` block is a final refusal; `OTHER` and an unknown reason travel as a retryable, code-carrying provider response; `BLOCK_REASON_UNSPECIFIED` names no block. `ProviderResponseError` gains `code`/`transient`/`refusal` and `CompletionError` gains `retryable?`/`refusal?`. Coverage: `spec/crig/providers/gemini/blocked_prompt_spec.cr` (ported first from `providers/gemini/completion/tests.rs`).
+- [x] Retry a transient provider failure inside a run (upstream #2500): the agent runner re-issues a completion that ended in a retryable provider failure over the same request, up to a configurable budget (default 3), without spending a turn, re-dispatching hooks, or rewriting history. Upstream places this retry in the Bevy ECS runtime (Phase 12); Crystal implements the observable contract in `AgentRunner#call_model`. Coverage: `spec/crig/agent/provider_retry_spec.cr`.
 - [ ] Gemini explicit/automatic context caching, the three usage-mapping fixes, and Gemini fixture specs are still pending.
 
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)

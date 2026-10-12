@@ -5,6 +5,7 @@ module Crig
     @model : M
     @max_turns : Int32 = 1
     @max_invalid_tool_call_retries : Int32 = 0
+    @provider_retries : Int32 = 3
     @agent_name : String? = nil
     @preamble : String? = nil
     @static_context : Array(Completion::Request::Document) = [] of Completion::Request::Document
@@ -51,6 +52,12 @@ module Crig
 
     def max_invalid_tool_call_retries(v : Int32) : self
       @max_invalid_tool_call_retries = v; self
+    end
+
+    # How many times a completion that ended in a retryable provider failure is
+    # re-issued inside the run (upstream #2500). Defaults to 3.
+    def provider_retries(v : Int32) : self
+      @provider_retries = v; self
     end
 
     def tool_concurrency(v : Int32) : self
@@ -237,7 +244,7 @@ module Crig
           # Trace: chat span (matching upstream source.open_chat_span)
           span = open_chat_span(builder, request)
 
-          response = model.completion(request)
+          response = call_model(model, request)
           @previous_model = model
           choice = response.choice
 
@@ -299,7 +306,7 @@ module Crig
       span = open_chat_span(builder, request)
 
       # 3. Call model
-      response = model.completion(request)
+      response = call_model(model, request)
       @previous_model = model
 
       # Record response on span
@@ -324,6 +331,22 @@ module Crig
       calls = step.calls || raise "Bug: call_tools step without calls"
       results = execute_tools(ctx, calls, error_history)
       run.tool_results(results)
+    end
+
+    # Re-issue a completion that ended in a retryable provider failure over the
+    # same request, up to `provider_retries` times (upstream #2500). Nothing is
+    # re-dispatched and no turn is spent: the lost attempt leaves no utterance.
+    # A non-retryable failure, or an exhausted budget, is raised unchanged.
+    private def call_model(model : M, request)
+      retries = 0
+      loop do
+        return model.completion(request)
+      rescue ex : Completion::CompletionError
+        raise ex unless ex.retryable?
+
+        retries += 1
+        raise ex if retries > @provider_retries
+      end
     end
 
     private def build_input_messages_json(messages : Array(Completion::Message)) : String
