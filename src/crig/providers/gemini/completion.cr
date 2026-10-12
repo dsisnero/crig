@@ -995,6 +995,13 @@ module Crig
         end
       end
 
+      # Both spellings Gemini accepts for `cachedContent`.
+      CACHED_CONTENT = ["cachedContent", "cached_content"]
+      # Both spellings a caller can smuggle the conflicting fields under.
+      SYSTEM_INSTRUCTION = ["systemInstruction", "system_instruction"]
+      TOOLS              = ["tools"]
+      TOOL_CONFIG        = ["toolConfig", "tool_config"]
+
       struct GenerateContentRequest
         getter contents : Array(Content)
         getter tools : Array(Tool)?
@@ -1002,6 +1009,7 @@ module Crig
         getter generation_config : GenerationConfig?
         getter system_instruction : Content?
         getter additional_params : JSON::Any?
+        getter cached_content : String?
 
         def initialize(
           @contents : Array(Content),
@@ -1010,7 +1018,75 @@ module Crig
           @generation_config : GenerationConfig? = nil,
           @system_instruction : Content? = nil,
           @additional_params : JSON::Any? = nil,
+          @cached_content : String? = nil,
         )
+        end
+
+        # Set an explicit cache handle, requiring the `cachedContents/` prefix.
+        # Rejects a different existing handle, or system instructions, tools, or
+        # tool configuration in typed or additional fields — the cache owns all
+        # three, and Gemini's 400 does not say which conflicted (upstream
+        # #2375).
+        # ameba:disable Metrics/CyclomaticComplexity
+        def with_cached_content(name : String) : Nil
+          unless name.starts_with?("cachedContents/")
+            raise Crig::Completion::CompletionError.new(
+              "gemini cached content handle should look like `cachedContents/<id>`, got `#{name}`",
+              Crig::Completion::CompletionError::Kind::RequestError)
+          end
+
+          if (existing = @cached_content) && existing != name
+            raise Crig::Completion::CompletionError.new(
+              "a Gemini request set cached content twice, to `#{existing}` and `#{name}` — set it one way or the other",
+              Crig::Completion::CompletionError::Kind::RequestError)
+          end
+
+          conflicts = [] of String
+          conflicts << "a system instruction (preamble)" if @system_instruction || smuggled_additional(SYSTEM_INSTRUCTION)
+          smuggled_tools = smuggled_additional(TOOLS)
+          conflicts << "tools" if @tools || smuggled_tools
+          conflicts << "a tool choice" if @tool_config || smuggled_additional(TOOL_CONFIG)
+
+          unless conflicts.empty?
+            has_declarations = (@tools || [] of Tool).any? { |tool| !tool.function_declarations.empty? }
+            if tools_value = smuggled_tools.try(&.as_a?)
+              has_declarations ||= tools_value.any? do |tool|
+                tool.as_h?.try do |fields|
+                  ["functionDeclarations", "function_declarations"].any? do |spelling|
+                    fields[spelling]?.try(&.as_a?).try { |declarations| !declarations.empty? } || false
+                  end
+                end || false
+              end
+            end
+            caveat = if has_declarations
+                       " Note that function declarations in a cache are declarations only — rig's " \
+                       "`Agent` can only dispatch tools it advertised, so a cached function tool set is " \
+                       "never executable from an agent; it is usable only when you drive " \
+                       "`GenerateContent` yourself and run the tool loop. (Provider-hosted tools such " \
+                       "as `codeExecution` run on Gemini's side and are fine to keep in the cache.)"
+                     else
+                       ""
+                     end
+            raise Crig::Completion::CompletionError.new(
+              "a Gemini request using cached content `#{name}` also set #{conflicts.join(" and ")}. " \
+              "The cached content already owns the system instruction, tools and tool choice for every " \
+              "request that uses it — move them into the cache, or drop the cache handle.#{caveat}",
+              Crig::Completion::CompletionError::Kind::RequestError)
+          end
+
+          @cached_content = name
+        end
+
+        private def smuggled_additional(spellings : Array(String)) : JSON::Any?
+          blob = @additional_params.try(&.as_h?)
+          return unless blob
+
+          spellings.each do |key|
+            if value = blob[key]?
+              return value
+            end
+          end
+          nil
         end
 
         def to_json(json : JSON::Builder) : Nil
@@ -1028,8 +1104,13 @@ module Crig
             if system_instruction = @system_instruction
               json.field "systemInstruction", system_instruction
             end
+            if cached_content = @cached_content
+              json.field "cachedContent", cached_content
+            end
             if additional_params = @additional_params
               additional_params.as_h.each do |key, value|
+                next if CACHED_CONTENT.includes?(key)
+
                 json.field key do
                   value.to_json(json)
                 end
