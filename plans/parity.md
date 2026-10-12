@@ -44,6 +44,11 @@
 - [x] Refresh the Anthropic model families and their defaults (upstream #2530, part of #2505/#2506): add the `CLAUDE_FABLE_5_1`, `CLAUDE_FABLE_5`, `CLAUDE_OPUS_5`, `CLAUDE_SONNET_5`, and `CLAUDE_OPUS_4_8` constants, treat `claude-sonnet-4-6` as a 128K model, and extend mid-conversation system-role support to Fable 5.x, Opus 5, and Opus 4.8 (Sonnet 5 excluded). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr` (ported first from `providers/anthropic/completion/tests.rs`).
 - [ ] Remaining Phase 7 items (malformed streamed tool arguments, lenient Responses metadata `top_p`, and the OpenAI/ChatGPT/Copilot/OpenRouter diffs) are still pending.
 
+### Phase 8 — Gemini caching and usage mapping (in progress)
+
+- [x] Classify Gemini blocked prompts (upstream #2500): a `SAFETY`, `BLOCKLIST`, or `PROHIBITED_CONTENT` block is a final refusal; `OTHER` and an unknown reason travel as a retryable, code-carrying provider response; `BLOCK_REASON_UNSPECIFIED` names no block. `ProviderResponseError` gains `code`/`transient`/`refusal` and `CompletionError` gains `retryable?`/`refusal?`. Coverage: `spec/crig/providers/gemini/blocked_prompt_spec.cr` (ported first from `providers/gemini/completion/tests.rs`). Retrying a transient provider failure inside an agent run remains pending.
+- [ ] Gemini explicit/automatic context caching, the three usage-mapping fixes, and Gemini fixture specs are still pending.
+
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 
 - [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).

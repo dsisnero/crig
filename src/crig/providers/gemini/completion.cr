@@ -1628,8 +1628,45 @@ module Crig
           end
         end
 
+        # `PROHIBITED_CONTENT`, `SAFETY` and `BLOCKLIST` judge the prompt's
+        # content: a final refusal. `OTHER` is Google's "blocked due to
+        # unknown reasons" — the same prompt is answered on the next call — and
+        # a reason this version does not know is by definition unknown too, so
+        # both travel as a retryable provider response carrying the reason as
+        # the code. `BLOCK_REASON_UNSPECIFIED` names no block (upstream #2500).
+        def self.blocked_prompt_error(feedback : PromptFeedback) : Crig::Completion::CompletionError?
+          block_reason = feedback.block_reason
+          return unless block_reason
+          return if block_reason.kind.block_reason_unspecified?
+
+          reason = block_reason.to_wire
+          message = "Gemini blocked the prompt: block_reason=#{reason}"
+          response = case block_reason.kind
+                     in .safety?, .blocklist?, .prohibited_content?
+                       Crig::ProviderResponseError.without_status(message).with_code(reason).with_refusal(true)
+                     in .other?, .unknown?
+                       Crig::ProviderResponseError.without_status(message).with_code(reason).with_transient(true)
+                     in .block_reason_unspecified?
+                       return
+                     end
+          Crig::Completion::CompletionError.new(
+            "ProviderResponseError: #{response}",
+            Crig::Completion::CompletionError::Kind::ProviderResponse,
+            provider_response: response,
+          )
+        end
+
+        private def no_candidate_error : NoReturn
+          if feedback = @prompt_feedback
+            if error = GenerateContentResponse.blocked_prompt_error(feedback)
+              raise error
+            end
+          end
+          raise Crig::Completion::CompletionError.new("No response candidates in response")
+        end
+
         def to_completion_response : Crig::Completion::CompletionResponse(self) # ameba:disable Metrics/CyclomaticComplexity
-          candidate = @candidates.first? || raise Crig::Completion::CompletionError.new("No response candidates in response")
+          candidate = @candidates.first? || no_candidate_error
 
           if error = GenerateContentResponse.tool_protocol_error?(candidate.finish_reason, candidate.finish_message)
             raise error

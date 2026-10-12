@@ -108,6 +108,17 @@ module Crig
           @provider_response.try(&.provider_request_id)
         end
       end
+
+      # Whether the transport marked this failure transient and worth a retry
+      # (upstream #2500). False when no provider response carried a verdict.
+      def retryable? : Bool
+        @provider_response.try(&.transient) == true
+      end
+
+      # Whether this is the provider's final verdict on the content.
+      def refusal? : Bool
+        @provider_response.try(&.refusal) == true
+      end
     end
 
     class PromptError < Exception
