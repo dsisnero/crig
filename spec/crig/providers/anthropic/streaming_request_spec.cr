@@ -2,7 +2,7 @@ require "../../../spec_helper"
 
 module Crig::Providers::Anthropic
   describe "streaming request construction" do
-    it "hoists invalid Claude 4.8 mid-conversation system positions" do
+    it "moves invalid Claude 4.8 mid-conversation system positions after the next user turn" do
       request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Now review this other file.")
         .message(Crig::Completion::Message.user("Review this code."))
         .message(Crig::Completion::Message.system("Require explicit type annotations."))
@@ -13,8 +13,9 @@ module Crig::Providers::Anthropic
         AnthropicRequestParams.new("claude-opus-4-8", request),
       ).to_json_value
 
-      payload["system"].as_a.first["text"].as_s.should eq("Require explicit type annotations.")
-      payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "user"])
+      payload["system"]?.should be_nil
+      payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "user", "system"])
+      payload["messages"].as_a[2]["content"].as_s.should eq("Require explicit type annotations.")
     end
 
     it "keeps Claude 4.8 system messages immediately before assistant turns" do

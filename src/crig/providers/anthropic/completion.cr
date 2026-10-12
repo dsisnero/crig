@@ -1395,27 +1395,73 @@ module Crig
       def self.split_system_messages_from_history(history : Array(Crig::Completion::Message), preserve_mid_conversation : Bool) : Tuple(Array(String), Array(Crig::Completion::Message))
         system_texts = [] of String
         chat = [] of Crig::Completion::Message
-        found_non_system = false
+        deferred = [] of String
 
         history.each_with_index do |msg, index|
           if msg.role.system?
             text = msg.rag_text
-            if text
-              if !found_non_system
-                system_texts << text
-              elsif preserve_mid_conversation && (history[index - 1]?.try(&.role.assistant?) || history[index + 1]?.try(&.role.assistant?))
+            next unless text
+            if preserve_mid_conversation
+              if valid_mid_conversation_system_message?(history, index)
                 chat << msg
-              else
-                system_texts << text
+                next
+              end
+              if index > 0 && next_system_message_slot(history, index)
+                deferred << text
+                next
               end
             end
+            system_texts << text
           else
-            found_non_system = true
             chat << msg
+            if !deferred.empty? && system_message_slot?(history, index)
+              chat << Crig::Completion::Message.system(deferred.join("\n\n"))
+              deferred.clear
+            end
           end
         end
 
         {system_texts, chat}
+      end
+
+      # The first index after `index` a misplaced system message can follow.
+      private def self.next_system_message_slot(history : Array(Crig::Completion::Message), index : Int32) : Int32?
+        ((index + 1)...history.size).each do |slot|
+          return slot if system_message_slot?(history, slot)
+        end
+        nil
+      end
+
+      # Whether a system message may sit right after `history[index]`: it is a
+      # user turn, and what follows is the end of the array or an assistant
+      # turn (upstream #2632).
+      private def self.system_message_slot?(history : Array(Crig::Completion::Message), index : Int32) : Bool
+        return false unless index < history.size
+        return false unless history[index].role.user?
+
+        index + 1 >= history.size || history[index + 1].role.assistant?
+      end
+
+      private def self.valid_mid_conversation_system_message?(history : Array(Crig::Completion::Message), index : Int32) : Bool
+        follows_valid_turn = index > 0 &&
+                             (history[index - 1].role.user? || assistant_ends_in_server_tool_block?(history[index - 1]))
+        is_last_or_precedes_assistant = index + 1 >= history.size || history[index + 1].role.assistant?
+        follows_valid_turn && is_last_or_precedes_assistant
+      end
+
+      private def self.assistant_ends_in_server_tool_block?(message : Crig::Completion::Message) : Bool
+        return false unless message.role.assistant?
+
+        assistant_content = message.content.to_a.last?.try(&.as?(Crig::Completion::AssistantContent))
+        text = assistant_content.try(&.text)
+        return false unless text
+
+        raw_type = text.additional_params.try do |params|
+          params[ANTHROPIC_RAW_CONTENT_KEY]?.try(&.["type"]?).try(&.as_s?)
+        end
+        return false unless raw_type
+
+        ["server_tool_use", "web_search_tool_result", "code_execution_tool_result"].includes?(raw_type)
       end
 
       struct AnthropicCompletionRequest
