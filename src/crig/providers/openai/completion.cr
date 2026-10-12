@@ -532,7 +532,7 @@ module Crig
                 audio: hash["audio"]?.try { |audio| AudioAssistant.from_json(audio.to_json) },
                 name: hash["name"]?.try(&.as_s?),
                 tool_calls: tool_calls,
-                reasoning_content: hash["reasoning_content"]?.try(&.as_s?),
+                reasoning_content: hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
               )
             when "tool"
               content = parse_tool_result_content(hash["content"])
@@ -1231,7 +1231,7 @@ module Crig
               new(
                 hash["content"]?.try(&.as_s?),
                 hash["refusal"]?.try(&.as_s?),
-                hash["reasoning_content"]?.try(&.as_s?),
+                hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
                 hash["tool_calls"]?.try(&.as_a?).try(&.map { |entry| ToolCall.from_json(entry.to_json) }) || [] of ToolCall,
               )
             end
