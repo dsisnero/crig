@@ -6,6 +6,7 @@ src/audio_generation.rs::func::new	func	ported	src/crig/audio_generation.cr:47-5
 src/audio_generation.rs::func::speed	func	ported	src/crig/audio_generation.cr:64-66,spec/crig_spec.cr:416-427	Audio-generation builder speed setter is ported.
 src/audio_generation.rs::func::text	func	ported	src/crig/audio_generation.cr:56-58,spec/crig_spec.cr:418-442	Audio-generation builder text setter is ported.
 src/audio_generation.rs::func::voice	func	ported	src/crig/audio_generation.cr:60-62,spec/crig_spec.cr:419-443	Audio-generation builder voice setter is ported.
+src/audio_generation.rs::method::AudioGenerationRequestBuilder.additional_params	method	ported	src/crig/audio_generation.cr,spec/crig/audio_generation_spec.cr	Ported as `additional_params` (merge) plus `additional_params_opt` (replace/clear), matching the completion/transcription builders (upstream #2583).
 src/audio_generation.rs::method::AudioGenerationRequestBuilder.build	method	ported	src/crig/audio_generation.cr:119	-
 src/audio_generation.rs::method::AudioGenerationRequestBuilder.new	method	ported	src/crig/audio_generation.cr:47-53,spec/crig_spec.cr:418-437	Audio-generation builder constructor method is ported.
 src/audio_generation.rs::method::AudioGenerationRequestBuilder.text	method	ported	src/crig/audio_generation.cr:103	-
@@ -17,6 +18,8 @@ src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_
 src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_with_preserved_json_body	test	ported	src/crig/audio_generation.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/audio_generation.rs::test::audio_generation_error_provider_response_helpers_with_unrelated_variant	test	ported	src/crig/audio_generation.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/audio_generation.rs::trait::AudioGenerationModel	trait	ported	src/crig/audio_generation.cr,spec/crig_spec.cr	Ported as a Crystal model contract with direct generation and `audio_generation_async` coverage; associated response/client typing is intentionally adapted to Crystal modules and channels.
+src/audio_generation/builder_tests.rs::test::additional_params_merge_and_none_clears	test	ported	spec/crig/audio_generation_spec.cr	Repeated audio `additional_params` merge key by key and `additional_params_opt(nil)` clears (upstream #2583).
+src/audio_generation/builder_tests.rs::test::builds_the_requests_the_typestate_builder_built	test	ported	spec/crig/audio_generation_spec.cr	Audio default request shape (text, voice, speed 1.0, no additional params) and speed override (upstream #2583; the Crystal builder carries a model slot).
 src/client/audio_generation.rs::trait::AudioGenerationClient	trait	ported	src/crig/client/audio_generation.cr,spec/crig_spec.cr	Ported as a Crystal generic module whose type parameter models the Rust associated audio-generation model type.
 src/client/completion.rs::test::external_extension_reaches_the_blanket_completion_client_impl	test	ported	src/crig/client.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/client/completion.rs::test::external_model_is_usable_without_a_client	test	ported	src/crig/client.cr	Reconciled against the completed Crystal core implementation and focused specs.
@@ -357,6 +360,7 @@ src/image_generation.rs::func::height	func	ported	src/crig/image_generation.cr:6
 src/image_generation.rs::func::new	func	ported	src/crig/image_generation.cr:44-50,spec/crig_spec.cr:371-391	Image-generation request-builder constructor is ported through Crystal `initialize`.
 src/image_generation.rs::func::prompt	func	ported	src/crig/image_generation.cr:53-55,spec/crig_spec.cr:371-391	Image-generation builder prompt setter is ported.
 src/image_generation.rs::func::width	func	ported	src/crig/image_generation.cr:57-59,spec/crig_spec.cr:371-384	Image-generation builder width setter is ported.
+src/image_generation.rs::method::ImageGenerationRequestBuilder.additional_params	method	ported	src/crig/image_generation.cr,spec/crig/image_generation_spec.cr	Ported as `additional_params` (merge) plus `additional_params_opt` (replace/clear), matching the completion/transcription builders (upstream #2583).
 src/image_generation.rs::method::ImageGenerationRequestBuilder.build	method	ported	src/crig/image_generation.cr:116	-
 src/image_generation.rs::method::ImageGenerationRequestBuilder.new	method	ported	src/crig/image_generation.cr:44-50,spec/crig_spec.cr:371-391	Image-generation builder constructor method is ported.
 src/image_generation.rs::method::ImageGenerationRequestBuilder.prompt	method	ported	src/crig/image_generation.cr:100	-
@@ -368,6 +372,8 @@ src/image_generation.rs::test::image_generation_error_provider_response_helpers_
 src/image_generation.rs::test::image_generation_error_provider_response_helpers_with_preserved_json_body	test	ported	src/crig/image_generation.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/image_generation.rs::test::image_generation_error_provider_response_helpers_with_unrelated_variant	test	ported	src/crig/image_generation.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/image_generation.rs::trait::ImageGenerationModel	trait	ported	src/crig/image_generation.cr,spec/crig_spec.cr	Ported as a Crystal model contract with direct generation and `image_generation_async` coverage; associated response/client typing is intentionally adapted to Crystal modules and channels.
+src/image_generation/builder_tests.rs::test::additional_params_merge_and_none_clears	test	ported	spec/crig/image_generation_spec.cr	Repeated image `additional_params` merge key by key and `additional_params_opt(nil)` clears (upstream #2583).
+src/image_generation/builder_tests.rs::test::builds_the_requests_the_typestate_builder_built	test	ported	spec/crig/image_generation_spec.cr	Image default request shape (prompt, width/height 256, no additional params) and width/height override (upstream #2583; the Crystal builder carries a model slot).
 src/json_utils.rs::func::merge	func	ported	src/crig/json_utils.cr:7-17,spec/crig_spec.cr:293-300	Top-level JSON object merge helper is ported.
 src/json_utils.rs::func::merge_inplace	func	ported	src/crig/json_utils.cr:19-27,spec/crig_spec.cr:303-310	In-place top-level JSON object merge helper is ported.
 src/json_utils.rs::func::parse_tool_arguments	func	ported	src/crig/json_utils.cr,spec/crig_spec.cr	Ported as a shared JSON helper that normalizes empty streamed tool-argument payloads to `{}` and parses non-empty JSON strings.

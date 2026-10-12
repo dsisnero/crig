@@ -161,7 +161,15 @@ module Crig
       self.class.new(@model, @prompt_value, @width_value, height, @additional_params_value)
     end
 
+    # Merges provider-specific parameters over earlier ones, key by key
+    # (upstream #2583).
     def additional_params(params : JSON::Any) : self
+      merged = @additional_params_value ? Crig::JSONUtils.merge(@additional_params_value.as(JSON::Any), params) : params
+      self.class.new(@model, @prompt_value, @width_value, @height_value, merged)
+    end
+
+    # Replaces the whole parameter object; `nil` clears it.
+    def additional_params_opt(params : JSON::Any?) : self
       self.class.new(@model, @prompt_value, @width_value, @height_value, params)
     end
 

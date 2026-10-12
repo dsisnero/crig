@@ -67,6 +67,11 @@
 - [x] Port the in-memory store determinism fixes (upstream #2561): generated `doc{n}` ids skip occupied ids in `add_documents` and the builder, and ranked results order by descending score then ascending id so equal-score cutoffs are independent of insertion/candidate order. Coverage: `spec/crig/vector_store/determinism_spec.cr` (ported first from `vector_store/in_memory_store/tests.rs`).
 - [ ] Vector-store WASM bounds, builder/request/LSH diffs, in-memory store ranking beyond determinism, and embedding/loader changes are still pending.
 
+### Phase 11 — Media modalities (in progress)
+
+- [x] Audio- and image-generation builder `additional_params` merge and clear (upstream #2583): repeated `additional_params` calls merge key by key and `additional_params_opt(nil)` clears, matching the completion and transcription builders; default request shapes and `speed`/`width`/`height` overrides are pinned. Coverage: `spec/crig/audio_generation_spec.cr` and `spec/crig/image_generation_spec.cr` (ported first from `audio_generation/builder_tests.rs` and `image_generation/builder_tests.rs`).
+- [ ] The transcription builder standardization, provider-response normalization for media modalities, and the remaining builder specs are still pending.
+
 ## v0.42.0 Parity Plan
 
 **Target:** behavioral parity with Rig `v0.42.0` without claiming a Crystal release until the phases below and the full parity gates are green. The baseline contains 3,315 tracked upstream items (2,089 API items and 1,226 tests). Each phase is a separate red-green unit: add the focused failing Crystal spec(s), implement the smallest compatible change, then update the curated inventory rows.
