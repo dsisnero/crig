@@ -48,7 +48,8 @@
 
 - [x] Classify Gemini blocked prompts (upstream #2500): a `SAFETY`, `BLOCKLIST`, or `PROHIBITED_CONTENT` block is a final refusal; `OTHER` and an unknown reason travel as a retryable, code-carrying provider response; `BLOCK_REASON_UNSPECIFIED` names no block. `ProviderResponseError` gains `code`/`transient`/`refusal` and `CompletionError` gains `retryable?`/`refusal?`. Coverage: `spec/crig/providers/gemini/blocked_prompt_spec.cr` (ported first from `providers/gemini/completion/tests.rs`).
 - [x] Retry a transient provider failure inside a run (upstream #2500): the agent runner re-issues a completion that ended in a retryable provider failure over the same request, up to a configurable budget (default 3), without spending a turn, re-dispatching hooks, or rewriting history. Upstream places this retry in the Bevy ECS runtime (Phase 12); Crystal implements the observable contract in `AgentRunner#call_model`. Coverage: `spec/crig/agent/provider_retry_spec.cr`.
-- [ ] Gemini explicit/automatic context caching, the three usage-mapping fixes, and Gemini fixture specs are still pending.
+- [x] Gemini Interactions usage mapping (upstream #2375): `InteractionUsage` carries `total_cached_tokens`, `total_thought_tokens`, and `total_tool_use_tokens`, maps thinking into output plus `reasoning_tokens` and tool use into input plus `tool_use_prompt_tokens`, and computes the total from every component. Coverage: `spec/crig/providers/gemini/interaction_usage_spec.cr`. The sibling Vertex AI reasoning-token fix is out of scope (rig-vertexai is a separate crate).
+- [ ] Gemini explicit/automatic context caching and Gemini fixture specs are still pending.
 
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 

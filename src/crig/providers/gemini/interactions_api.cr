@@ -1355,17 +1355,40 @@ module Crig
           getter total_output_tokens : Int64?
           @[JSON::Field(key: "total_tokens")]
           getter total_tokens : Int64?
+          # Input tokens served from Gemini's cache.
+          @[JSON::Field(key: "total_cached_tokens")]
+          getter total_cached_tokens : Int64?
+          # Thinking tokens, reported separately from `total_output_tokens`.
+          @[JSON::Field(key: "total_thought_tokens")]
+          getter total_thought_tokens : Int64?
+          # Prompt tokens attributed to built-in tool use.
+          @[JSON::Field(key: "total_tool_use_tokens")]
+          getter total_tool_use_tokens : Int64?
 
-          def initialize(@total_input_tokens : Int64? = nil, @total_output_tokens : Int64? = nil, @total_tokens : Int64? = nil)
+          def initialize(
+            @total_input_tokens : Int64? = nil,
+            @total_output_tokens : Int64? = nil,
+            @total_tokens : Int64? = nil,
+            @total_cached_tokens : Int64? = nil,
+            @total_thought_tokens : Int64? = nil,
+            @total_tool_use_tokens : Int64? = nil,
+          )
           end
 
+          # Rig's input is `total_input_tokens` plus the tool-use tokens, its
+          # output `total_output_tokens` plus the thought tokens, and its total
+          # their sum. A base counter the wire never sent maps to zero rather
+          # than dropping the component beside it (upstream #2375).
           def token_usage : Crig::Completion::Usage
-            input = @total_input_tokens || 0_i64
-            output = @total_output_tokens || 0_i64
+            input = @total_input_tokens.try { |value| value + (@total_tool_use_tokens || 0_i64) } || 0_i64
+            output = @total_output_tokens.try { |value| value + (@total_thought_tokens || 0_i64) } || 0_i64
             Crig::Completion::Usage.new(
               input_tokens: input,
               output_tokens: output,
-              total_tokens: @total_tokens || (input + output),
+              total_tokens: input + output,
+              cached_input_tokens: @total_cached_tokens || 0_i64,
+              reasoning_tokens: @total_thought_tokens || 0_i64,
+              tool_use_prompt_tokens: @total_tool_use_tokens || 0_i64,
             )
           end
         end
