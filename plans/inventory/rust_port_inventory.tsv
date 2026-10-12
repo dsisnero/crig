@@ -534,11 +534,15 @@ src/providers/anthropic/client.rs::type::ClientBuilder	type	ported	src/crig/prov
 src/providers/anthropic/completion.rs::const::ANTHROPIC_VERSION_2023_01_01	const	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
 src/providers/anthropic/completion.rs::const::ANTHROPIC_VERSION_2023_06_01	const	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
 src/providers/anthropic/completion.rs::const::ANTHROPIC_VERSION_LATEST	const	ported	-	ported in `src/crig/providers/anthropic/client.cr`
+src/providers/anthropic/completion.rs::const::CLAUDE_FABLE_5	const	ported	src/crig/providers/anthropic/completion.cr	Claude Fable 5 model constant (upstream #2530).
+src/providers/anthropic/completion.rs::const::CLAUDE_FABLE_5_1	const	ported	src/crig/providers/anthropic/completion.cr	Claude Fable 5.1 model constant (upstream #2530).
 src/providers/anthropic/completion.rs::const::CLAUDE_HAIKU_4_5	const	ported	src/crig/providers/anthropic/completion.cr	-
 src/providers/anthropic/completion.rs::const::CLAUDE_OPUS_4_6	const	ported	src/crig/providers/anthropic/completion.cr	-
 src/providers/anthropic/completion.rs::const::CLAUDE_OPUS_4_7	const	ported	src/crig/providers/anthropic/completion.cr	-
-src/providers/anthropic/completion.rs::const::CLAUDE_OPUS_4_8	const	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
+src/providers/anthropic/completion.rs::const::CLAUDE_OPUS_4_8	const	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/model_families_spec.cr	Model constant added with the Claude 5 families (upstream #2530).
+src/providers/anthropic/completion.rs::const::CLAUDE_OPUS_5	const	ported	src/crig/providers/anthropic/completion.cr	Claude Opus 5 model constant (upstream #2530).
 src/providers/anthropic/completion.rs::const::CLAUDE_SONNET_4_6	const	ported	src/crig/providers/anthropic/completion.cr	-
+src/providers/anthropic/completion.rs::const::CLAUDE_SONNET_5	const	ported	src/crig/providers/anthropic/completion.cr	Claude Sonnet 5 model constant (upstream #2530).
 src/providers/anthropic/completion.rs::enum::CacheControl	enum	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
 src/providers/anthropic/completion.rs::enum::CacheTtl	enum	ported	src/crig/providers/anthropic/completion.cr	cache ttl helpers covered in spec/crig/providers/anthropic/completion_spec.cr
 src/providers/anthropic/completion.rs::enum::Citation	enum	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
@@ -554,9 +558,12 @@ src/providers/anthropic/completion.rs::enum::SystemContent	enum	ported	src/crig/
 src/providers/anthropic/completion.rs::enum::ToolChoice	enum	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
 src/providers/anthropic/completion.rs::enum::ToolResultContent	enum	ported	src/crig/providers/anthropic/completion.cr,spec/crig_spec.cr	Ported as a kind-tagged struct with explicit parse/emit helpers and direct tool-result conversion coverage; the remaining difference is enum representation only.
 src/providers/anthropic/completion.rs::func::anthropic_citations	func	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
+src/providers/anthropic/completion.rs::func::default_max_tokens_for_model	func	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/model_families_spec.cr	Ported as `Anthropic.calculate_max_tokens`: 128K for the current families, 64K for Opus/Sonnet 4 and Haiku 4.5, none for unknown models (upstream #2530).
 src/providers/anthropic/completion.rs::func::ephemeral	func	ported	src/crig/providers/anthropic/completion.cr	cache ttl helpers covered in spec/crig/providers/anthropic/completion_spec.cr
 src/providers/anthropic/completion.rs::func::ephemeral_1h	func	ported	src/crig/providers/anthropic/completion.cr	cache ttl helpers covered in spec/crig/providers/anthropic/completion_spec.cr
+src/providers/anthropic/completion.rs::func::is_model	func	ported	src/crig/providers/anthropic/completion.cr	Ported as `Anthropic.model_matches?` (Crystal predicate naming): matches a model id or its dated snapshot, not a later id that merely starts with it.
 src/providers/anthropic/completion.rs::func::new	func	ported	src/crig/providers/anthropic/completion.cr,spec/crig_spec.cr	Representative constructor behavior is ported through Crystal `initialize`, including direct `CompletionModel.new` coverage.
+src/providers/anthropic/completion.rs::func::supports_mid_conversation_system_messages	func	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/model_families_spec.cr	Ported as `Anthropic.supports_mid_conversation_system_messages?`: Fable 5.x, Opus 5 and Opus 4.8 only, not Sonnet 5 (upstream #2530).
 src/providers/anthropic/completion.rs::func::with_automatic_caching	func	ported	src/crig/providers/anthropic/completion.cr	cache ttl helpers covered in spec/crig/providers/anthropic/completion_spec.cr
 src/providers/anthropic/completion.rs::func::with_automatic_caching_1h	func	ported	src/crig/providers/anthropic/completion.cr	cache ttl helpers covered in spec/crig/providers/anthropic/completion_spec.cr
 src/providers/anthropic/completion.rs::func::with_model	func	ported	-	ported in `src/crig/providers/anthropic/completion.cr`
@@ -592,7 +599,7 @@ src/providers/anthropic/completion.rs::test::code_execution_tool_result_variants
 src/providers/anthropic/completion.rs::test::coerce_tool_input_normalizes_non_object_arguments	test	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
 src/providers/anthropic/completion.rs::test::content_block_location_citation_roundtrips	test	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
 src/providers/anthropic/completion.rs::test::content_text_with_citations_survives_assistant_conversion	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/citations_spec.cr	Anthropic text citations round-trip through generic assistant content.
-src/providers/anthropic/completion.rs::test::current_model_default_max_tokens_match_anthropic_limits	test	ported	spec/crig_spec.cr:12719-12725	-
+src/providers/anthropic/completion.rs::test::current_model_default_max_tokens_match_anthropic_limits	test	ported	spec/crig/providers/anthropic/model_families_spec.cr	Current Claude 5 and Opus 4.8 families resolve to their published 128K limit; Haiku 4.5 stays 64K (upstream #2530).
 src/providers/anthropic/completion.rs::test::document_additional_params_forward_to_anthropic_document	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/document_metadata_spec.cr	Generic document parameters forward to Anthropic metadata fields.
 src/providers/anthropic/completion.rs::test::document_serializes_citations_and_metadata	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/document_metadata_spec.cr	Anthropic document title, context, and citations serialize on the wire.
 src/providers/anthropic/completion.rs::test::empty_end_turn_response_normalizes_to_an_empty_choice	test	ported	src/crig/providers/anthropic/completion.cr,spec/crig/providers/anthropic/terminal_response_spec.cr	Legal empty end_turn responses remain empty choices.
@@ -680,7 +687,7 @@ src/providers/anthropic/completion.rs::test::text_deserializes_unknown_citation_
 src/providers/anthropic/completion.rs::test::text_deserializes_web_search_result_location_citation	test	ported	spec/anthropic_citations_spec.cr	Anthropic web-search citations retain URL, title, and encrypted index metadata.
 src/providers/anthropic/completion.rs::test::text_deserializes_web_search_result_location_citation_with_null_title	test	ported	spec/anthropic_citations_spec.cr	Anthropic web-search citations accept an explicit null title.
 src/providers/anthropic/completion.rs::test::text_serializes_without_citations_when_empty	test	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
-src/providers/anthropic/completion.rs::test::unknown_model_uses_conservative_default_max_tokens_fallback	test	ported	spec/crig_spec.cr:12727-12730	-
+src/providers/anthropic/completion.rs::test::unknown_model_uses_conservative_default_max_tokens_fallback	test	ported	spec/crig/providers/anthropic/model_families_spec.cr	An unknown model has no documented default and falls back to 2048 (upstream #2530).
 src/providers/anthropic/completion.rs::test::unknown_stop_reason_is_preserved_verbatim	test	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
 src/providers/anthropic/completion.rs::test::url_pdf_with_or_without_media_type_converts_to_url_document_source	test	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.
 src/providers/anthropic/completion.rs::test::web_search_response_preserves_raw_blocks_and_citations	test	ported	src/crig/providers/anthropic.cr	Reconciled against the completed v0.42 providers/anthropic implementation and focused specs.

@@ -533,7 +533,7 @@ describe Crig::Providers::Anthropic do
   it "matches max tokens for current anthropic models" do
     Crig::Providers::Anthropic.calculate_max_tokens(Crig::Providers::Anthropic::CLAUDE_OPUS_4_7).should eq(128_000_i64)
     Crig::Providers::Anthropic.calculate_max_tokens(Crig::Providers::Anthropic::CLAUDE_OPUS_4_6).should eq(128_000_i64)
-    Crig::Providers::Anthropic.calculate_max_tokens(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6).should eq(64_000_i64)
+    Crig::Providers::Anthropic.calculate_max_tokens(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6).should eq(128_000_i64)
     Crig::Providers::Anthropic.calculate_max_tokens(Crig::Providers::Anthropic::CLAUDE_HAIKU_4_5).should eq(64_000_i64)
   end
 

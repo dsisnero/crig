@@ -6,8 +6,13 @@ module Crig
       CLAUDE_3_7_SONNET = "claude-3-7-sonnet-latest"
       CLAUDE_3_5_SONNET = "claude-3-5-sonnet-latest"
       CLAUDE_3_5_HAIKU  = "claude-3-5-haiku-latest"
+      CLAUDE_FABLE_5_1  = "claude-fable-5-1"
+      CLAUDE_FABLE_5    = "claude-fable-5"
+      CLAUDE_OPUS_5     = "claude-opus-5"
+      CLAUDE_SONNET_5   = "claude-sonnet-5"
       CLAUDE_OPUS_4_6   = "claude-opus-4-6"
       CLAUDE_OPUS_4_7   = "claude-opus-4-7"
+      CLAUDE_OPUS_4_8   = "claude-opus-4-8"
       CLAUDE_SONNET_4_6 = "claude-sonnet-4-6"
       CLAUDE_HAIKU_4_5  = "claude-haiku-4-5"
 
@@ -1116,19 +1121,38 @@ module Crig
         end
       end
 
+      # Models whose published synchronous output limit is 128K tokens
+      # (upstream #2530). `claude-sonnet-4-6` is 128K, not 64K.
+      OUTPUT_128K = [
+        CLAUDE_FABLE_5_1,
+        CLAUDE_FABLE_5,
+        CLAUDE_OPUS_5,
+        CLAUDE_SONNET_5,
+        CLAUDE_OPUS_4_8,
+        CLAUDE_OPUS_4_7,
+        CLAUDE_OPUS_4_6,
+        CLAUDE_SONNET_4_6,
+      ]
+
       def self.calculate_max_tokens(model : String) : Int64?
-        case model
-        when CLAUDE_OPUS_4_7, CLAUDE_OPUS_4_6
+        if OUTPUT_128K.any? { |id| model_matches?(model, id) }
           128_000_i64
-        when CLAUDE_SONNET_4_6, CLAUDE_HAIKU_4_5
+        elsif model.starts_with?("claude-opus-4") || model.starts_with?("claude-sonnet-4") || model.starts_with?("claude-haiku-4-5")
           64_000_i64
-        when .starts_with?("claude-sonnet-4"), .starts_with?("claude-3-7-sonnet")
+        elsif model.starts_with?("claude-3-7-sonnet")
           64_000_i64
-        when .starts_with?("claude-3-5-sonnet"), .starts_with?("claude-3-5-haiku")
+        elsif model.starts_with?("claude-3-5-sonnet") || model.starts_with?("claude-3-5-haiku")
           8_192_i64
-        when .starts_with?("claude-3-opus"), .starts_with?("claude-3-sonnet"), .starts_with?("claude-3-haiku")
+        elsif model.starts_with?("claude-3-opus") || model.starts_with?("claude-3-sonnet") || model.starts_with?("claude-3-haiku")
           4_096_i64
         end
+      end
+
+      # Whether `model` is `id` or one of its dated snapshots (`<id>-YYYYMMDD`),
+      # and not a later model whose ID merely starts with `id`.
+      def self.model_matches?(model : String, id : String) : Bool
+        rest = model.starts_with?(id) ? model[id.size..] : nil
+        !rest.nil? && (rest.empty? || rest.starts_with?("-20"))
       end
 
       def self.calculate_max_tokens_custom(model : String) : Int64
@@ -1337,8 +1361,17 @@ module Crig
         end
       end
 
+      # Models that accept `role: "system"` inside `messages` (upstream #2530).
+      # Claude Sonnet 5 does not.
+      MID_CONVERSATION_SYSTEM = [
+        CLAUDE_FABLE_5_1,
+        CLAUDE_FABLE_5,
+        CLAUDE_OPUS_5,
+        CLAUDE_OPUS_4_8,
+      ]
+
       def self.supports_mid_conversation_system_messages?(model : String) : Bool
-        model.starts_with?("claude-opus-4-8")
+        MID_CONVERSATION_SYSTEM.any? { |id| model_matches?(model, id) }
       end
 
       def self.split_system_messages_from_history(history : Array(Crig::Completion::Message), preserve_mid_conversation : Bool) : Tuple(Array(String), Array(Crig::Completion::Message))
