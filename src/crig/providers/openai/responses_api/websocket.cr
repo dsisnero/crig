@@ -184,11 +184,83 @@ module Crig
         @failed = false
 
         def self.connect(model : ResponsesCompletionModel, event_timeout : Time::Span?) : self
-          url = websocket_url(model.client.base_url)
+          url = Crig::Providers::OpenAI.websocket_url(model.client.base_url)
           headers = HTTP::Headers{
             "Authorization" => "Bearer #{model.client.api_key.token}",
           }
-          new(model, HTTP::WebSocket.new(URI.parse(url), headers), event_timeout)
+          new(model, open_upgrade(url, headers), event_timeout)
+        end
+
+        # Performs the websocket upgrade by hand so a refused handshake keeps
+        # the status, headers, body, and request id of the ordinary HTTP
+        # refusal response (upstream #2314, #2315, #2210). Crystal's
+        # `HTTP::WebSocket.new` discards that response before raising.
+        def self.open_upgrade(url : String, headers : HTTP::Headers) : HTTP::WebSocket
+          uri = URI.parse(url)
+          host = uri.hostname || raise Crig::Completion::CompletionError.new("OpenAI websocket URL has no host")
+          tls = uri.scheme.in?("https", "wss")
+          port = uri.port || (tls ? 443 : 80)
+          path = uri.request_target
+
+          transport = begin
+            TCPSocket.new(host, port)
+          rescue ex : Socket::Error
+            # A failure that never reached a provider has no response to
+            # preserve and must not pretend otherwise.
+            raise Crig::Completion::CompletionError.new("OpenAI websocket connection failed: #{ex.message}")
+          end
+          socket = if tls
+                     context = OpenSSL::SSL::Context::Client.new
+                     OpenSSL::SSL::Socket::Client.new(transport, context: context, sync_close: true, hostname: host)
+                   else
+                     transport
+                   end
+
+          begin
+            key = Base64.strict_encode(Random::Secure.random_bytes(16))
+            handshake_headers = headers.dup
+            handshake_headers["Host"] = "#{host}:#{port}"
+            handshake_headers["Connection"] = "Upgrade"
+            handshake_headers["Upgrade"] = "websocket"
+            handshake_headers["Sec-WebSocket-Version"] = "13"
+            handshake_headers["Sec-WebSocket-Key"] = key
+
+            HTTP::Request.new("GET", path, handshake_headers).to_io(socket)
+            socket.flush
+
+            response = HTTP::Client::Response.from_io(socket, ignore_body: true)
+            unless response.status.switching_protocols?
+              body = read_refusal_body(socket, response.headers)
+              raise Crig::Completion::CompletionError
+                .from_http_response_with_request_id(response.status_code, body, refusal_request_id(response.headers))
+                .with_response_headers(response.headers)
+            end
+
+            unless response.headers["Sec-WebSocket-Accept"]? == HTTP::WebSocket::Protocol.key_challenge(key)
+              raise Crig::Completion::CompletionError.new("OpenAI websocket handshake did not verify the challenge")
+            end
+
+            HTTP::WebSocket.new(HTTP::WebSocket::Protocol.new(socket, masked: true))
+          rescue ex
+            socket.close rescue nil
+            raise ex
+          end
+        end
+
+        private def self.read_refusal_body(socket : IO, headers : HTTP::Headers) : String
+          if length = headers["Content-Length"]?.try(&.to_i?)
+            buffer = Bytes.new(length)
+            socket.read_fully(buffer)
+            String.new(buffer)
+          else
+            socket.gets_to_end
+          end
+        rescue IO::Error
+          ""
+        end
+
+        private def self.refusal_request_id(headers : HTTP::Headers) : String?
+          headers["x-request-id"]? || headers["request-id"]?
         end
 
         def initialize(@model : ResponsesCompletionModel, @socket : HTTP::WebSocket, @event_timeout : Time::Span? = nil)
