@@ -3,6 +3,14 @@ require "http/client"
 module Crig
   module Providers
     module OpenAI
+      GPT_6_ASTRA                = "gpt-6-astra"
+      GPT_6_1_SOL                = "gpt-6.1-sol"
+      GPT_6_SOL                  = "gpt-6-sol"
+      GPT_6_LUNA                 = "gpt-6-luna"
+      GPT_5_4                    = "gpt-5.4"
+      GPT_5_4_MINI               = "gpt-5.4-mini"
+      GPT_5_4_NANO               = "gpt-5.4-nano"
+      GPT_5_2_PRO                = "gpt-5.2-pro"
       GPT_5_2                    = "gpt-5.2"
       GPT_5_1                    = "gpt-5.1"
       GPT_5_6                    = "gpt-5.6"
@@ -46,6 +54,41 @@ module Crig
       GPT_4_1_NANO               = "gpt-4.1-nano"
       GPT_4_1_2025_04_14         = "gpt-4.1-2025-04-14"
       GPT_4_1                    = "gpt-4.1"
+
+      # GPT-6 models that call function tools on Chat Completions only at
+      # `reasoning_effort: "none"`, and those that do not support "none" at all,
+      # so never call tools there (upstream #2632).
+      TOOLS_ONLY_WITHOUT_REASONING = [GPT_6_SOL, GPT_6_LUNA]
+      NO_TOOLS_ON_CHAT             = [GPT_6_ASTRA, GPT_6_1_SOL]
+
+      # Whether `model` is `id` or one of its dated snapshots (`<id>-YYYY-MM-DD`).
+      def self.model_matches?(model : String, id : String) : Bool
+        rest = model.starts_with?(id) ? model[id.size..] : nil
+        !rest.nil? && (rest.empty? || rest.starts_with?("-20"))
+      end
+
+      # Refuse a Chat Completions request with function tools on a GPT-6 model
+      # that would answer it with a 400, naming the fix. A caller who already
+      # sends `reasoning_effort: "none"` where the model takes it is not refused
+      # (upstream #2632).
+      def self.refuse_tools_on_reasoning_chat!(model : String, tools : Array, additional_params : JSON::Any?) : Nil
+        return if tools.empty?
+
+        if NO_TOOLS_ON_CHAT.any? { |id| model_matches?(model, id) }
+          raise Crig::Completion::CompletionError.new(
+            "#{model} cannot call function tools on Chat Completions: it takes them there only " \
+            "at reasoning_effort \"none\", which it does not support. Use the Responses wire.",
+            Crig::Completion::CompletionError::Kind::RequestError)
+        end
+
+        effort_none = additional_params.try { |params| params["reasoning_effort"]?.try(&.as_s?) } == "none"
+        if !effort_none && TOOLS_ONLY_WITHOUT_REASONING.any? { |id| model_matches?(model, id) }
+          raise Crig::Completion::CompletionError.new(
+            "#{model} calls function tools on Chat Completions only at reasoning_effort \"none\": " \
+            "send `\"reasoning_effort\": \"none\"` in additional_params, or use the Responses wire.",
+            Crig::Completion::CompletionError::Kind::RequestError)
+        end
+      end
 
       struct OpenAIUsage
         include JSON::Serializable
@@ -1072,6 +1115,8 @@ module Crig
                 raise Crig::Completion::CompletionError.new("Provider doesn't support only using specific tools")
               end
             end
+
+            OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
 
             tools = request.tools.map do |tool|
               definition = ToolDefinition.from_tool(tool)

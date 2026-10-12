@@ -55,7 +55,8 @@
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 
 - [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`. Wiring the capability into the agent output-tool flow remains pending.
-- [ ] The OpenAI model-family surface, Anthropic-compatible streaming, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the typesafeai provider are still pending.
+- [x] OpenAI GPT-6 / GPT-5.4 model families and Chat tool routing (upstream #2632): add `GPT_6_ASTRA`, `GPT_6_1_SOL`, `GPT_6_SOL`, `GPT_6_LUNA`, `GPT_5_4`, `GPT_5_4_MINI`, `GPT_5_4_NANO`, and `GPT_5_2_PRO`, and refuse a Chat Completions request with function tools on the GPT-6 models that would answer it with a 400 (gpt-6-astra/gpt-6.1-sol never take tools on Chat; gpt-6-sol/gpt-6-luna need `reasoning_effort: "none"`). Coverage: `spec/crig/providers/openai/gpt6_chat_tools_spec.cr` (ported first from `openai/wire/chat/tests.rs`). The refusal is keyed on the model id rather than an OpenAI-dialect flag (documented divergence).
+- [ ] Anthropic-compatible streaming, the Anthropic mid-conversation system hoisting / OpenAI Responses `input_file.file_url` fixes, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the typesafeai provider are still pending.
 
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 

@@ -1845,6 +1845,10 @@ src/providers/openai/completion/mod.rs::const::GPT_4_VISION_PREVIEW	const	ported
 src/providers/openai/completion/mod.rs::const::GPT_5	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
 src/providers/openai/completion/mod.rs::const::GPT_5_1	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
 src/providers/openai/completion/mod.rs::const::GPT_5_2	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
+src/providers/openai/completion/mod.rs::const::GPT_5_2_PRO	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-5.2 Pro constant, Responses-only (upstream #2632).
+src/providers/openai/completion/mod.rs::const::GPT_5_4	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-5.4 model constant (upstream #2632).
+src/providers/openai/completion/mod.rs::const::GPT_5_4_MINI	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-5.4 mini model constant (upstream #2632).
+src/providers/openai/completion/mod.rs::const::GPT_5_4_NANO	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-5.4 nano model constant (upstream #2632).
 src/providers/openai/completion/mod.rs::const::GPT_5_5	const	ported	src/crig/providers/openai/completion.cr	-
 src/providers/openai/completion/mod.rs::const::GPT_5_6	const	ported	src/crig/providers/openai.cr	Reconciled against the completed v0.42 providers/openai implementation and focused specs.
 src/providers/openai/completion/mod.rs::const::GPT_5_6_LUNA	const	ported	src/crig/providers/openai.cr	Reconciled against the completed v0.42 providers/openai implementation and focused specs.
@@ -1852,6 +1856,10 @@ src/providers/openai/completion/mod.rs::const::GPT_5_6_SOL	const	ported	src/crig
 src/providers/openai/completion/mod.rs::const::GPT_5_6_TERRA	const	ported	src/crig/providers/openai.cr	Reconciled against the completed v0.42 providers/openai implementation and focused specs.
 src/providers/openai/completion/mod.rs::const::GPT_5_MINI	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
 src/providers/openai/completion/mod.rs::const::GPT_5_NANO	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
+src/providers/openai/completion/mod.rs::const::GPT_6_1_SOL	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-6.1 Sol constant; Chat Completions rejects function tools (upstream #2632).
+src/providers/openai/completion/mod.rs::const::GPT_6_ASTRA	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-6 Astra constant; Chat Completions rejects function tools (upstream #2632).
+src/providers/openai/completion/mod.rs::const::GPT_6_LUNA	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-6 Luna constant; Chat tools need reasoning_effort none (upstream #2632).
+src/providers/openai/completion/mod.rs::const::GPT_6_SOL	const	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-6 Sol constant; Chat tools need reasoning_effort none (upstream #2632).
 src/providers/openai/completion/mod.rs::const::O1	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
 src/providers/openai/completion/mod.rs::const::O1_2024_12_17	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
 src/providers/openai/completion/mod.rs::const::O1_MINI	const	ported	src/crig/providers/openai/completion.cr	Ported OpenAI model constant.
@@ -2341,6 +2349,9 @@ src/providers/openai/transcription.rs::struct::TranscriptionResponse	struct	port
 src/providers/openai/transcription.rs::test::usage_decodes_both_billing_shapes_and_keeps_unknown_ones	test	ported	src/crig/providers/openai.cr	Reconciled against the completed v0.42 providers/openai implementation and focused specs.
 src/providers/openai/transcription.rs::type::CompletionsTranscriptionModel	type	ported	src/crig/providers/openai.cr	Reconciled against the completed v0.42 providers/openai implementation and focused specs.
 src/providers/openai/transcription.rs::type::TranscriptionModel	type	ported	src/crig/providers/openai.cr	Reconciled against the completed v0.42 providers/openai implementation and focused specs.
+src/providers/openai/wire/chat.rs::func::is_model	func	ported	src/crig/providers/openai/completion.cr	Ported as `OpenAI.model_matches?` (matches a model id or its dated snapshot).
+src/providers/openai/wire/chat.rs::func::refuse_tools_while_reasoning	func	ported	src/crig/providers/openai/completion.cr,spec/crig/providers/openai/gpt6_chat_tools_spec.cr	Ported as `OpenAI.refuse_tools_on_reasoning_chat!`, called by the shared Chat request builder: GPT-6 models that never take function tools on Chat Completions are refused, and gpt-6-sol/gpt-6-luna are refused unless additional_params carries reasoning_effort "none" (upstream #2632).
+src/providers/openai/wire/chat/tests.rs::test::gpt_6_chat_tools_need_effort_none_or_the_responses_wire	test	ported	spec/crig/providers/openai/gpt6_chat_tools_spec.cr	GPT-6 Chat tool routing: gpt-6-astra and gpt-6.1-sol never take tools, gpt-6-sol and gpt-6-luna need reasoning_effort "none" (upstream #2632).
 src/providers/openrouter/audio_generation.rs::const::GPT_4O_MINI_TTS	const	ported	src/crig/providers/openrouter/audio_generation.cr	-
 src/providers/openrouter/audio_generation.rs::const::KOKORO_82M	const	ported	src/crig/providers/openrouter/audio_generation.cr	-
 src/providers/openrouter/audio_generation.rs::const::VOXTRAL_MINI_TTS	const	ported	src/crig/providers/openrouter/audio_generation.cr	-
