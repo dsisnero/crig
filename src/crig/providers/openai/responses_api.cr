@@ -2456,7 +2456,9 @@ module Crig
               UserContent.text(document.data.string_value || "")
             end
           in .url?
-            if document.media_type == Crig::Completion::DocumentMediaType::PDF
+            if document.media_type.nil? || document.media_type == Crig::Completion::DocumentMediaType::PDF
+              # A URL whose type the caller did not name: `input_file` fetches it
+              # and reads the type itself (upstream #2632).
               UserContent.file(file_url: document.data.string_value || "")
             else
               raise Crig::Completion::CompletionError.new("Unsupported document type: #{document.data.kind}")
