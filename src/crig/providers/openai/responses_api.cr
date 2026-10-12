@@ -958,7 +958,17 @@ module Crig
         end
 
         def to_completion_response(provider : String = "openai") : Crig::Completion::CompletionResponse(JSON::Any)
-          content = @output.flat_map(&.to_assistant_content)
+          several_message_items = @output.count(&.kind.message?) > 1
+          content = [] of Crig::Completion::AssistantContent
+          @output.each do |item|
+            if message = item.message
+              message.content.each do |wire_content|
+                content << stamp_message_phase(wire_content.to_completion_content, message, several_message_items)
+              end
+            else
+              content.concat(item.to_assistant_content)
+            end
+          end
           has_structured_reasoning = @output.any?(&.kind.reasoning?)
           if reasoning = provider_reasoning
             content.unshift(Crig::Completion::AssistantContent.reasoning(reasoning)) unless reasoning.empty? || has_structured_reasoning
@@ -976,6 +986,40 @@ module Crig
             model: @model.presence,
             finish_reason: OpenAI.finish_reason_for(@status, @incomplete_details),
             provider: provider,
+          )
+        end
+
+        # Stamp a message item's `phase`, and its `message_id` when the reply
+        # carries several message items, onto each text block's own-wire
+        # extras so a follow-up replay can resend each item as itself
+        # (upstream #2269, #2639).
+        private def stamp_message_phase(
+          block : Crig::Completion::AssistantContent,
+          message : OutputMessage,
+          several_message_items : Bool,
+        ) : Crig::Completion::AssistantContent
+          return block unless block.kind.text?
+
+          text = block.text
+          return block unless text
+
+          inner = text.additional_params.try do |params|
+            params.as_h?.try { |fields| fields[OPENAI_RESPONSES_EXTRAS_KEY]?.try(&.as_h?) }
+          end || {} of String => JSON::Any
+          inner = inner.dup
+          if phase = message.phase
+            inner["phase"] = JSON::Any.new(phase)
+          end
+          if several_message_items && !message.id.empty?
+            inner["message_id"] = JSON::Any.new(message.id)
+          end
+          return block if inner.empty?
+
+          merged = text.additional_params.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
+          merged[OPENAI_RESPONSES_EXTRAS_KEY] = JSON.parse(inner.to_json)
+          Crig::Completion::AssistantContent.new(
+            Crig::Completion::AssistantContent::Kind::Text,
+            text: Crig::Completion::Text.new(text.text, JSON.parse(merged.to_json)),
           )
         end
       end
@@ -1138,12 +1182,14 @@ module Crig
         @[JSON::Field(converter: Crig::Providers::OpenAI::ResponseStatusConverter)]
         getter status : ResponseStatus
         getter content : Array(AssistantContent)
+        getter phase : String?
 
         def initialize(
           @id : String,
           @role : OutputRole,
           @status : ResponseStatus,
           @content : Array(AssistantContent),
+          @phase : String? = nil,
         )
         end
       end
@@ -1185,6 +1231,7 @@ module Crig
           Message
           FunctionCall
           Reasoning
+          Compaction
           Unknown
         end
 
@@ -1192,6 +1239,7 @@ module Crig
         getter message : OutputMessage?
         getter function_call : OutputFunctionCall?
         getter reasoning : OutputReasoning?
+        getter compaction : JSON::Any?
         getter raw_value : JSON::Any?
 
         def initialize(
@@ -1199,6 +1247,7 @@ module Crig
           @message : OutputMessage? = nil,
           @function_call : OutputFunctionCall? = nil,
           @reasoning : OutputReasoning? = nil,
+          @compaction : JSON::Any? = nil,
           @raw_value : JSON::Any? = nil,
         )
         end
@@ -1211,9 +1260,20 @@ module Crig
             new(Kind::FunctionCall, function_call: OutputFunctionCall.from_json(value.to_json))
           when "reasoning"
             new(Kind::Reasoning, reasoning: OutputReasoning.from_json(value.to_json))
+          when "compaction"
+            new(Kind::Compaction, compaction: compaction_fields(value))
           else
             new(Kind::Unknown, raw_value: value)
           end
+        end
+
+        # An opaque compaction item, as returned by `/responses/compact`.
+        # Every field other than `type` is preserved verbatim so a stateless
+        # client can replay the compacted window (upstream #2269).
+        private def self.compaction_fields(value : JSON::Any) : JSON::Any
+          fields = value.as_h?.try(&.dup) || {} of String => JSON::Any
+          fields.delete("type")
+          JSON.parse(fields.to_json)
         end
 
         def to_json_value : JSON::Any
@@ -1226,6 +1286,9 @@ module Crig
                 json.field "id", message.id
                 json.field "role", message.role.to_wire
                 json.field "status", message.status.to_wire
+                if phase = message.phase
+                  json.field "phase", phase
+                end
                 json.field "content" do
                   json.array do
                     message.content.each do |content|
@@ -1255,6 +1318,10 @@ module Crig
                 json.field "status", reasoning.status.try(&.to_wire)
               end
             end
+          in .compaction?
+            fields = (@compaction || JSON.parse("{}")).as_h?.try(&.dup) || {} of String => JSON::Any
+            fields["type"] = JSON::Any.new("compaction")
+            JSON.parse(fields.to_json)
           in .unknown?
             raw_value = @raw_value || raise Crig::Completion::CompletionError.new("Missing raw value for unknown output")
             raw_value
@@ -1277,7 +1344,7 @@ module Crig
           in .reasoning?
             reasoning = @reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI output reasoning")
             [reasoning.to_completion_content]
-          in .unknown?
+          in .compaction?, .unknown?
             [] of Crig::Completion::AssistantContent
           end
         end
@@ -1771,6 +1838,7 @@ module Crig
         getter id : String?
         getter name : String?
         getter status : ToolStatus?
+        getter phase : String?
 
         def initialize(
           @kind : Kind,
@@ -1783,6 +1851,7 @@ module Crig
           @id : String? = nil,
           @name : String? = nil,
           @status : ToolStatus? = nil,
+          @phase : String? = nil,
         )
         end
 
@@ -1794,8 +1863,8 @@ module Crig
           new(Kind::User, user_content: content)
         end
 
-        def self.assistant(content : Array(AssistantContentType), id : String, status : ToolStatus = ToolStatus::Completed) : self
-          new(Kind::Assistant, assistant_content: content, id: id, status: status)
+        def self.assistant(content : Array(AssistantContentType), id : String, status : ToolStatus = ToolStatus::Completed, phase : String? = nil) : self
+          new(Kind::Assistant, assistant_content: content, id: id, status: status, phase: phase)
         end
 
         def self.assistant_input(content : String) : self
@@ -1823,6 +1892,7 @@ module Crig
               id: value["id"]?.try(&.as_s?),
               name: value["name"]?.try(&.as_s?),
               status: value["status"]?.try(&.as_s?).try { |wire| ToolStatus.parse(wire.camelcase) },
+              phase: value["phase"]?.try(&.as_s?),
             )
           when "tool"
             tool_result(value["tool_call_id"].as_s, value["output"].as_s)
@@ -1889,13 +1959,16 @@ module Crig
                 end
               end
               if id = @id
-                json.field "id", id
+                json.field "id", id unless id.empty?
               end
               if name = @name
                 json.field "name", name
               end
               if status = @status
                 json.field "status", status.to_wire
+              end
+              if phase = @phase
+                json.field "phase", phase
               end
             end
           end
@@ -1984,6 +2057,7 @@ module Crig
           Reasoning
           FunctionCall
           FunctionCallOutput
+          Compaction
         end
 
         getter kind : Kind
@@ -1991,6 +2065,7 @@ module Crig
         getter reasoning : OpenAIReasoning?
         getter function_call : OutputFunctionCall?
         getter function_call_output : ToolResult?
+        getter compaction : JSON::Any?
 
         def initialize(
           @kind : Kind,
@@ -1998,6 +2073,7 @@ module Crig
           @reasoning : OpenAIReasoning? = nil,
           @function_call : OutputFunctionCall? = nil,
           @function_call_output : ToolResult? = nil,
+          @compaction : JSON::Any? = nil,
         )
         end
 
@@ -2017,6 +2093,14 @@ module Crig
           new(Kind::FunctionCallOutput, function_call_output: function_call_output)
         end
 
+        # An opaque compaction item, as returned by `/responses/compact` and
+        # by a response whose context was compacted. Every field other than
+        # `type` is preserved verbatim so a stateless client can replay the
+        # compacted window (upstream #2269).
+        def self.compaction(fields : JSON::Any) : self
+          new(Kind::Compaction, compaction: fields)
+        end
+
         def self.from_json_value(value : JSON::Any) : self
           case value["type"].as_s
           when "message"
@@ -2027,6 +2111,10 @@ module Crig
             function_call(OutputFunctionCall.from_json(value.to_json))
           when "function_call_output"
             function_call_output(ToolResult.from_json(value.to_json))
+          when "compaction"
+            fields = value.as_h?.try(&.dup) || {} of String => JSON::Any
+            fields.delete("type")
+            compaction(JSON.parse(fields.to_json))
           else
             raise Crig::Completion::CompletionError.new("Unsupported OpenAI input content type: #{value["type"].as_s}")
           end
@@ -2046,6 +2134,10 @@ module Crig
           in .function_call_output?
             function_call_output = @function_call_output || raise Crig::Completion::CompletionError.new("Missing OpenAI function call output input content")
             function_call_output.to_json_value
+          in .compaction?
+            fields = (@compaction || JSON.parse("{}")).as_h?.try(&.dup) || {} of String => JSON::Any
+            fields["type"] = JSON::Any.new("compaction")
+            JSON.parse(fields.to_json)
           end
         end
       end
@@ -2180,6 +2272,11 @@ module Crig
         private def self.from_assistant_message(message : Crig::Completion::Message) : Array(self)
           assistant_id = message.id
           items = [] of self
+          # Each message item's position, by id. Text blocks of one item join
+          # it as more content parts, because duplicate input item ids are
+          # rejected; blocks of distinct items keep their own item, id and
+          # `phase` (upstream #2639).
+          message_items = {} of String => Int32
           message.content.to_a.each do |content|
             assistant_content = content.as?(Crig::Completion::AssistantContent)
             next unless assistant_content
@@ -2188,20 +2285,15 @@ module Crig
             in .text?
               text = assistant_content.text
               next unless text
-              extras = OpenAI.output_text_extras(text.additional_params)
-              next if text.text.empty? && (extras.nil? || assistant_id.nil?)
-              wire_message = if assistant_id
-                               Message.assistant(
-                                 [AssistantContentType.text(AssistantContent.output_text(text.text, extras))],
-                                 assistant_id
-                               )
-                             else
-                               Message.assistant_input(text.text)
-                             end
-              items << new(
-                InputContent.message(wire_message),
-                Role::Assistant
-              )
+              wire_message = assistant_text_replay_message(assistant_id, text)
+              next unless wire_message
+              item_id = replay_message_item_id(wire_message)
+              if item_id && (at = message_items[item_id]?)
+                items[at] = append_replay_content(items[at], wire_message)
+              else
+                items << new(InputContent.message(wire_message), Role::Assistant)
+                message_items[item_id] = items.size - 1 if item_id
+              end
             in .tool_call?
               tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
               call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
@@ -2225,6 +2317,69 @@ module Crig
             end
           end
           items
+        end
+
+        # Builds the assistant input one text block replays as, using only
+        # Responses-owned extras (upstream #2639). The item is the block's own
+        # message item when its extras name one, and `id` otherwise; its
+        # `phase` comes from the extras. Empty text is skipped unless the item
+        # has an id and owned extras. Without an id the text replays id-less:
+        # `phase` rides it, content-part extras do not.
+        private def self.assistant_text_replay_message(assistant_id : String?, text : Crig::Completion::Text) : Message?
+          own_extras = OpenAI.output_text_extras(text.additional_params)
+          phase = own_extras.try { |extras| replay_message_field(extras, "phase") }
+          item_id = own_extras.try { |extras| replay_message_field(extras, "message_id") } || assistant_id
+          content_extras = own_extras.try do |extras|
+            fields = extras.as_h? || {} of String => JSON::Any
+            retained = fields.reject { |key, _| key == "phase" || key == "message_id" }
+            retained.empty? ? nil : JSON.parse(retained.to_json)
+          end
+
+          return if text.text.empty? && !(own_extras && item_id)
+
+          if id = item_id
+            Message.assistant(
+              [AssistantContentType.text(AssistantContent.output_text(text.text, content_extras))],
+              id,
+              phase: phase,
+            )
+          elsif phase
+            # The id-less input message form has no `phase`; an output message
+            # without its id carries one.
+            Message.assistant(
+              [AssistantContentType.text(AssistantContent.output_text(text.text))],
+              "",
+              phase: phase,
+            )
+          else
+            Message.assistant_input(text.text)
+          end
+        end
+
+        private def self.replay_message_field(extras : JSON::Any, key : String) : String?
+          extras[key]?.try(&.as_s?).presence
+        end
+
+        private def self.replay_message_item_id(message : Message) : String?
+          return unless message.kind.assistant?
+
+          id = message.id
+          id if id && !id.empty?
+        end
+
+        private def self.append_replay_content(item : InputItem, message : Message) : InputItem
+          existing = item.input.message || return item
+          more = message.assistant_content || [] of AssistantContentType
+          combined = (existing.assistant_content || [] of AssistantContentType) + more
+          merged = Message.new(
+            Message::Kind::Assistant,
+            assistant_content: combined,
+            id: existing.id,
+            name: existing.name,
+            status: existing.status,
+            phase: existing.phase,
+          )
+          new(InputContent.message(merged), Role::Assistant)
         end
 
         private def self.tool_result_content_to_output(entry : Crig::Completion::ToolResultContent) : JSON::Any

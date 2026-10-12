@@ -473,6 +473,11 @@ module Crig
           final_usage = ResponsesUsage.new
           tool_calls = [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse)
           tool_call_internal_ids = {} of String => String
+          streamed_text_items = Set(String).new
+          attached_extras_items = Set(String).new
+          attached_extras_slots = Set(Int64).new
+          pending_extras = [] of JSON::Any
+          message_item_phases = {} of String => String
 
           text.each_line do |line|
             next unless line.starts_with?("data:")
@@ -488,12 +493,28 @@ module Crig
                 if usage = response_chunk.response.usage
                   final_usage = usage
                 end
+                response_chunk.response.output.each_with_index do |output, index|
+                  message = output.message
+                  next unless message
+                  record_message_phase(message, message_item_phases)
+                  extras = attachable_message_extras(
+                    message,
+                    index.to_i64,
+                    message.phase.presence || message_item_phases[message.id]?,
+                    streamed_text_items,
+                    attached_extras_items,
+                    attached_extras_slots,
+                  )
+                  pending_extras << extras if extras
+                end
               end
             when StreamingDeltaChunk
               case item_data = parsed_chunk.chunk.data
               when OutputItemAdded
                 item = item_data.message.item
                 case item.kind
+                when .message?
+                  record_message_phase(require_message(item), message_item_phases)
                 when .function_call?
                   function_call = require_function_call(item)
                   internal_call_id = tool_call_internal_ids[function_call.id]? || Random::Secure.hex(8).tap { |value| tool_call_internal_ids[function_call.id] = value }
@@ -529,9 +550,29 @@ module Crig
                   )
                 when .message?
                   message = require_message(item)
+                  record_message_phase(message, message_item_phases)
+                  if extras = attachable_message_extras(
+                       message,
+                       parsed_chunk.chunk.output_index,
+                       message.phase.presence || message_item_phases[message.id]?,
+                       streamed_text_items,
+                       attached_extras_items,
+                       attached_extras_slots,
+                     )
+                    raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
+                  end
                   raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id)
+                when .compaction?, .unknown?
+                  # An unmodeled item (a hosted-tool result) or an opaque
+                  # compaction item reaches the consumer verbatim, as the
+                  # non-streaming decode preserves it on the response output
+                  # (upstream #2532).
+                  raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).unknown(item.to_json_value)
                 end
               when OutputTextDelta
+                if text_item_id = parsed_chunk.chunk.item_id
+                  streamed_text_items << text_item_id
+                end
                 raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(item_data.chunk.delta)
               when RefusalDelta
                 raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(item_data.chunk.delta)
@@ -553,6 +594,9 @@ module Crig
             next
           end
 
+          pending_extras.each do |extras|
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
+          end
           raw_choices.concat(tool_calls)
           raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).final_response(
             ResponsesStreamingCompletionResponse.new(final_usage)
@@ -581,6 +625,64 @@ module Crig
 
         private def require_message(item : Output) : OutputMessage
           item.message || raise Crig::Completion::CompletionError.new("Missing OpenAI message output")
+        end
+
+        # A message item's `phase`, from whichever statement last stated it
+        # (upstream #2639). An empty or absent phase erases nothing.
+        private def record_message_phase(message : OutputMessage, phases : Hash(String, String)) : Nil
+          return if message.id.empty?
+          if phase = message.phase.presence
+            phases[message.id] = phase
+          end
+        end
+
+        # A message item's streamed extras, such as its citation annotations
+        # and its `phase`, to attach to the text part its deltas built. Empty
+        # extra values are dropped, as the unary path does, so empty
+        # annotations never change the text. Records the item so no later
+        # snapshot attaches it again.
+        private def attachable_message_extras(
+          message : OutputMessage,
+          output_index : Int64,
+          phase : String?,
+          streamed_text_items : Set(String),
+          attached_extras_items : Set(String),
+          attached_extras_slots : Set(Int64),
+        ) : JSON::Any?
+          return if message.id.empty?
+          return unless streamed_text_items.includes?(message.id)
+          return if attached_extras_slots.includes?(output_index)
+          return if attached_extras_items.includes?(message.id)
+
+          extras = message_stream_extras(message, phase)
+          return unless extras
+
+          attached_extras_slots << output_index
+          attached_extras_items << message.id
+          extras
+        end
+
+        private def message_stream_extras(message : OutputMessage, phase : String?) : JSON::Any?
+          inner = {} of String => JSON::Any
+          if phase
+            inner["phase"] = JSON::Any.new(phase)
+          end
+          message.content.each do |content|
+            extras = content.extras
+            next unless extras
+            fields = extras.as_h?
+            next unless fields
+
+            fields.each do |key, value|
+              next if value.raw.nil?
+              next if value.as_a?.try(&.empty?)
+              next if value.as_h?.try(&.empty?)
+              inner[key] = value
+            end
+          end
+          return if inner.empty?
+
+          JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => inner}.to_json)
         end
       end
     end
