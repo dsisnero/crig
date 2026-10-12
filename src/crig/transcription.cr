@@ -200,9 +200,8 @@ module Crig
       self.class.new(@model, @data_value, @filename_value, @language_value, @prompt_value, @temperature_value, additional_params)
     end
 
+    # The audio is not validated for format or nonemptiness (upstream #2583).
     def build : TranscriptionRequest
-      raise TranscriptionError.new("Data cannot be empty!") if @data_value.empty?
-
       TranscriptionRequest.new(
         @data_value,
         @filename_value || "file",

@@ -3270,7 +3270,7 @@ src/tool/result.rs::test::skip_refusal_and_permission_failure_are_distinct	test	
 src/tool/result.rs::test::success_preserves_multiline_output_verbatim	test	ported	src/crig/tool.cr	Reconciled against the completed v0.42 tool implementation and focused specs.
 src/transcription.rs::func::additional_params	func	ported	src/crig/transcription.cr:89-92,spec/crig_spec.cr:483-494	Transcription builder additional params setter is ported with JSON merge behavior.
 src/transcription.rs::func::additional_params_opt	func	ported	src/crig/transcription.cr:94-96	Optional transcription additional params setter is ported.
-src/transcription.rs::func::build	func	ported	src/crig/transcription.cr:98-109,spec/crig_spec.cr:463-494	Transcription builder request build step is ported, including non-empty data validation.
+src/transcription.rs::func::build	func	ported	src/crig/transcription.cr,spec/crig/transcription_spec.cr	The build step is ported without format or nonemptiness validation; v0.43 removed the v0.42 empty-data panic (upstream #2583).
 src/transcription.rs::func::data	func	ported	src/crig/transcription.cr:73-75,spec/crig_spec.cr:465-500	Transcription builder data setter is ported.
 src/transcription.rs::func::filename	func	ported	src/crig/transcription.cr:69-71,spec/crig_spec.cr:467-507	Transcription builder filename setter is ported.
 src/transcription.rs::func::language	func	ported	src/crig/transcription.cr:77-79,spec/crig_spec.cr:468-476	Transcription builder language setter is ported.
@@ -3289,6 +3289,9 @@ src/transcription.rs::test::transcription_error_provider_response_helpers_with_p
 src/transcription.rs::test::transcription_error_provider_response_helpers_with_preserved_plain_text_body	test	ported	src/crig/transcription.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/transcription.rs::test::transcription_error_provider_response_helpers_with_unrelated_variant	test	ported	src/crig/transcription.cr	Reconciled against the completed Crystal core implementation and focused specs.
 src/transcription.rs::trait::TranscriptionModel	trait	ported	src/crig/transcription.cr,spec/crig_spec.cr	Ported as a Crystal model contract with direct transcription and `transcription_async` coverage; associated response/client typing is intentionally adapted to Crystal modules and channels.
+src/transcription/builder_tests.rs::test::a_missing_file_reports_the_read_error	test	ported	spec/crig/transcription_spec.cr	`load_file` raises the read error (Crystal's idiom for the upstream `io::Result`) when the file is missing (upstream #2583).
+src/transcription/builder_tests.rs::test::additional_params_none_clears	test	ported	spec/crig/transcription_spec.cr	`additional_params_opt(nil)` clears the transcription parameters (upstream #2583).
+src/transcription/builder_tests.rs::test::builds_the_requests_the_typestate_builder_built	test	ported	spec/crig/transcription_spec.cr	Transcription defaults (filename "file", no data validation, no additional params) and the filename/additional-params/load_file builders (upstream #2583; the Crystal builder carries a model slot).
 src/vector_store/builder.rs::func::build	func	ported	src/crig/vector_store/builder.cr:45-47,spec/crig_spec.cr:715-757	Builder-to-store construction is ported.
 src/vector_store/builder.rs::func::documents	func	ported	src/crig/vector_store/builder.cr:17-24,spec/crig_spec.cr:730-746	Auto-ID builder insertion parity is covered.
 src/vector_store/builder.rs::func::documents_with_ids	func	ported	src/crig/vector_store/builder.cr:26-32,spec/crig_spec.cr:715-727	Explicit-ID builder insertion is ported.

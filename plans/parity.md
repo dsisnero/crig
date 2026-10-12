@@ -70,7 +70,8 @@
 ### Phase 11 — Media modalities (in progress)
 
 - [x] Audio- and image-generation builder `additional_params` merge and clear (upstream #2583): repeated `additional_params` calls merge key by key and `additional_params_opt(nil)` clears, matching the completion and transcription builders; default request shapes and `speed`/`width`/`height` overrides are pinned. Coverage: `spec/crig/audio_generation_spec.cr` and `spec/crig/image_generation_spec.cr` (ported first from `audio_generation/builder_tests.rs` and `image_generation/builder_tests.rs`).
-- [ ] The transcription builder standardization, provider-response normalization for media modalities, and the remaining builder specs are still pending.
+- [x] Transcription builder nonemptiness (upstream #2583): `build` no longer validates data for format or nonemptiness (the v0.42 builder panicked), matching the audio/image builders; `filename(nil)` restores `"file"`, `additional_params_opt(nil)` clears, and `load_file` raises the read error. Coverage: `spec/crig/transcription_spec.cr` (ported first from `transcription/builder_tests.rs`). The Rust builder's model-free constructor is represented by the Crystal builder's `TranscriptionModel` slot (documented divergence).
+- [ ] Provider-response normalization for media modalities and the remaining builder specs are still pending.
 
 ## v0.42.0 Parity Plan
 
