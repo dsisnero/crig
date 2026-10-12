@@ -8,7 +8,9 @@ module Crig
       CLAUDE_3_5_HAIKU  = "claude-3-5-haiku-latest"
       CLAUDE_FABLE_5_1  = "claude-fable-5-1"
       CLAUDE_FABLE_5    = "claude-fable-5"
+      CLAUDE_OPUS_5_5   = "claude-opus-5-5"
       CLAUDE_OPUS_5     = "claude-opus-5"
+      CLAUDE_SONNET_5_5 = "claude-sonnet-5-5"
       CLAUDE_SONNET_5   = "claude-sonnet-5"
       CLAUDE_OPUS_4_6   = "claude-opus-4-6"
       CLAUDE_OPUS_4_7   = "claude-opus-4-7"
@@ -1126,7 +1128,9 @@ module Crig
       OUTPUT_128K = [
         CLAUDE_FABLE_5_1,
         CLAUDE_FABLE_5,
+        CLAUDE_OPUS_5_5,
         CLAUDE_OPUS_5,
+        CLAUDE_SONNET_5_5,
         CLAUDE_SONNET_5,
         CLAUDE_OPUS_4_8,
         CLAUDE_OPUS_4_7,
@@ -1366,12 +1370,26 @@ module Crig
       MID_CONVERSATION_SYSTEM = [
         CLAUDE_FABLE_5_1,
         CLAUDE_FABLE_5,
+        CLAUDE_OPUS_5_5,
         CLAUDE_OPUS_5,
+        CLAUDE_SONNET_5_5,
         CLAUDE_OPUS_4_8,
       ]
 
       def self.supports_mid_conversation_system_messages?(model : String) : Bool
         MID_CONVERSATION_SYSTEM.any? { |id| model_matches?(model, id) }
+      end
+
+      # Models that answer a forced `tool_choice` (`any` or `tool`) with a 400,
+      # per their what's-new pages (upstream #2632).
+      REJECTS_FORCED_TOOL_CHOICE = [
+        CLAUDE_OPUS_5_5,
+        CLAUDE_SONNET_5_5,
+        CLAUDE_FABLE_5_1,
+      ]
+
+      def self.rejects_forced_tool_choice?(model : String) : Bool
+        REJECTS_FORCED_TOOL_CHOICE.any? { |id| model_matches?(model, id) }
       end
 
       def self.split_system_messages_from_history(history : Array(Crig::Completion::Message), preserve_mid_conversation : Bool) : Tuple(Array(String), Array(Crig::Completion::Message))

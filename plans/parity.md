@@ -51,6 +51,11 @@
 - [x] Gemini Interactions usage mapping (upstream #2375): `InteractionUsage` carries `total_cached_tokens`, `total_thought_tokens`, and `total_tool_use_tokens`, maps thinking into output plus `reasoning_tokens` and tool use into input plus `tool_use_prompt_tokens`, and computes the total from every component. Coverage: `spec/crig/providers/gemini/interaction_usage_spec.cr`. The sibling Vertex AI reasoning-token fix is out of scope (rig-vertexai is a separate crate).
 - [ ] Gemini explicit/automatic context caching and Gemini fixture specs are still pending.
 
+### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
+
+- [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`. Wiring the capability into the agent output-tool flow remains pending.
+- [ ] The OpenAI model-family surface, Anthropic-compatible streaming, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the typesafeai provider are still pending.
+
 ### Phase 10 — Vector stores, embeddings, loaders (in progress)
 
 - [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).
