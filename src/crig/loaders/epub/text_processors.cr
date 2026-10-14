@@ -53,13 +53,24 @@ module Crig
         end
 
         def process(text : String) : String
-          reader = XML::Reader.new(text.strip)
+          # quick-xml reads fragments (bare text, several roots); libxml2 wants
+          # a single root, so wrap the fragment and drop any XML declaration
+          # that would be illegal inside it (upstream #2561).
+          fragment = text.strip.sub(/\A<\?xml[^>]*\?>/, "")
+          # libxml2 coalesces adjacent CDATA sections into one node; quick-xml
+          # emits them separately and joins them with a space. A whitespace
+          # text node between them keeps the two sections distinct, and the
+          # whitespace itself is dropped as blank while text adjacency is
+          # preserved (upstream #2561).
+          fragment = fragment.gsub("]]><![CDATA[", "]]> <![CDATA[")
+          reader = XML::Reader.new("<crig-fragment>#{fragment}</crig-fragment>")
           result = String.build do |io|
             last_was_text = false
 
             while reader.read
               case reader.node_type
-              when XML::Reader::Type::TEXT, XML::Reader::Type::CDATA
+              when XML::Reader::Type::TEXT, XML::Reader::Type::CDATA,
+                   XML::Reader::Type::SIGNIFICANT_WHITESPACE
                 text = reader.value
                 next if text.strip.empty?
 
