@@ -17,6 +17,45 @@ describe Crig::Providers::OpenAI::ResponsesUsage do
     usage.total_tokens.should eq(150)
   end
 
+  it "maps input cache-write tokens to cache-creation input" do
+    usage = Crig::Providers::OpenAI::ResponsesUsage.new(
+      input_tokens: 100,
+      input_tokens_details: Crig::Providers::OpenAI::ResponsesUsage::InputTokensDetails.new(25, 40),
+      output_tokens: 50,
+      total_tokens: 150,
+    ).to_crig_usage
+
+    usage.cached_input_tokens.should eq(25)
+    usage.cache_creation_input_tokens.should eq(40)
+  end
+
+  it "sums cache-write tokens, preserving a lone value" do
+    both = Crig::Providers::OpenAI::ResponsesUsage.new(
+      input_tokens: 10,
+      input_tokens_details: Crig::Providers::OpenAI::ResponsesUsage::InputTokensDetails.new(1, 3),
+      output_tokens: 20,
+      total_tokens: 30,
+    ) + Crig::Providers::OpenAI::ResponsesUsage.new(
+      input_tokens: 3,
+      input_tokens_details: Crig::Providers::OpenAI::ResponsesUsage::InputTokensDetails.new(2, 4),
+      output_tokens: 5,
+      total_tokens: 8,
+    )
+    both.to_crig_usage.cache_creation_input_tokens.should eq(7)
+
+    lone = Crig::Providers::OpenAI::ResponsesUsage.new(
+      input_tokens: 10,
+      output_tokens: 20,
+      total_tokens: 30,
+    ) + Crig::Providers::OpenAI::ResponsesUsage.new(
+      input_tokens: 3,
+      input_tokens_details: Crig::Providers::OpenAI::ResponsesUsage::InputTokensDetails.new(2, 4),
+      output_tokens: 5,
+      total_tokens: 8,
+    )
+    lone.to_crig_usage.cache_creation_input_tokens.should eq(4)
+  end
+
   it "accepts usage payloads without output token details" do
     usage = Crig::Providers::OpenAI::ResponsesUsage.from_json(%({
       "input_tokens":100,"input_tokens_details":{"cached_tokens":25},

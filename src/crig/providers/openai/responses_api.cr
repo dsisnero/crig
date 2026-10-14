@@ -593,12 +593,21 @@ module Crig
 
           @[JSON::Field(key: "cached_tokens")]
           getter cached_tokens : Int64
+          # Input tokens written to the prompt cache, part of `input_tokens`;
+          # absent when the model reports no cache writes (upstream #2631).
+          @[JSON::Field(key: "cache_write_tokens")]
+          getter cache_write_tokens : Int64? = nil
 
-          def initialize(@cached_tokens : Int64 = 0_i64)
+          def initialize(@cached_tokens : Int64 = 0_i64, @cache_write_tokens : Int64? = nil)
           end
 
           def +(other : self) : self
-            self.class.new(@cached_tokens + other.cached_tokens)
+            writes = if (lhs = @cache_write_tokens) && (rhs = other.cache_write_tokens)
+                       lhs + rhs
+                     else
+                       @cache_write_tokens || other.cache_write_tokens
+                     end
+            self.class.new(@cached_tokens + other.cached_tokens, writes)
           end
         end
 
@@ -642,6 +651,7 @@ module Crig
             output_tokens: @output_tokens,
             total_tokens: @total_tokens,
             cached_input_tokens: @input_tokens_details.try(&.cached_tokens) || 0_i64,
+            cache_creation_input_tokens: @input_tokens_details.try(&.cache_write_tokens) || 0_i64,
             reasoning_tokens: @output_tokens_details.try(&.reasoning_tokens) || 0_i64,
           )
         end
