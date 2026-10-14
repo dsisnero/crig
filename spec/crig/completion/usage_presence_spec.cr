@@ -42,4 +42,31 @@ describe "Completion::Usage counter presence (v0.43)" do
     reparsed.input_tokens.should eq(10)
     reparsed.total_tokens.should be_nil
   end
+
+  it "carries absent counters through a completion response" do
+    usage = Crig::Completion::Usage.new(input_tokens: 10, output_tokens: 5)
+    choice = [Crig::Completion::AssistantContent.text("hi")]
+    response = Crig::Completion::CompletionResponse(JSON::Any).new(choice, usage, JSON.parse("{}"))
+
+    response.usage.total_tokens.should be_nil
+    response.usage.input_tokens.should eq(10)
+    response.metadata.usage.total_tokens.should be_nil
+  end
+
+  it "carries absent counters through a streamed terminal" do
+    terminal = Crig::StreamFinal.new(
+      provider: "openai",
+      raw: JSON.parse(%({"id":"chatcmpl_1"})),
+      usage: Crig::Completion::Usage.new(total_tokens: 7),
+    )
+    stream = Crig::StreamingCompletionResponse(Crig::StreamFinal).stream_raw_choices([
+      Crig::RawStreamingChoice(Crig::StreamFinal).message("done"),
+      Crig::RawStreamingChoice(Crig::StreamFinal).final_response(terminal),
+    ])
+    stream.consume
+    response = stream.to_completion_response
+
+    response.usage.total_tokens.should eq(7)
+    response.usage.input_tokens.should be_nil
+  end
 end
