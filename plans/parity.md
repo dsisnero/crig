@@ -48,6 +48,10 @@ completed history and must not be used to choose new work.
 
 - [x] Port the transcript validator (upstream #2403): `Transcript.validate_canonical` rejects consecutive assistant messages, unanswered tool-call ids, and orphan tool results with the offending index and call id; system messages reset the consecutive-assistant check but retain pending calls, and duplicate call ids count once. `Transcript.tool_result_output`/`tool_result_message` shape real and synthetic tool results. Coverage: `spec/crig/transcript_spec.cr` (ported from `transcript/validator_tests.rs`).
 
+### Phase 6 — Observe scrub and telemetry spans (in progress)
+
+- [x] Restore the observe scrub helpers (upstream #2502): `Crig::Observe.diagnostic_url_secrets` extracts a URL's credentials (userinfo and named query secrets, raw and percent-decoded) and `Crig::Observe.scrub_diagnostic` redacts a diagnostic carrying a secret or sensitive marker, truncates one over 512 characters, and strips control characters. Coverage: `spec/crig/observe_spec.cr` (ported from `observe/adapter/tests.rs`). Treating a truncated stream as retryable remains pending.
+
 ### Phase 7 — OpenAI-family wire parity (in progress)
 
 - [x] Refresh the Ollama model catalog (upstream #2156, part of #2530): expose the current embedding constants (`mxbai-embed-large`, `bge-m3`, `embeddinggemma`, `qwen3-embedding`) and completion constants (current Llama, Mistral, Gemma, Qwen, DeepSeek, gpt-oss, and Phi families), and extend `model_dimensions_from_identifier` with `mxbai-embed-large`→1024, `bge-m3`→1024, and `embeddinggemma`→768. Coverage: `spec/crig/providers/ollama/model_catalog_spec.cr`.
