@@ -173,18 +173,23 @@ module Crig
           end
         end
 
-        def to_crig_usage : Crig::Completion::Usage
+        # `reliable_reasoning_count` mirrors the dialect quirk of the same
+        # name (upstream #2631): a dialect whose reasoning count cannot be
+        # trusted leaves it unreported.
+        def to_crig_usage(reliable_reasoning_count : Bool = true) : Crig::Completion::Usage
           input_tokens = adjusted_input_tokens
           output_tokens = @completion_tokens || (@total_tokens - input_tokens)
           cached = @prompt_tokens_details.try(&.cached_tokens)
           cached = @num_cached_tokens if cached.nil?
+          reasoning = @completion_tokens_details.try(&.reasoning_tokens.to_i64) || 0_i64
+          reasoning = 0_i64 unless reliable_reasoning_count
           Crig::Completion::Usage.new(
             input_tokens: input_tokens.to_i64,
             output_tokens: output_tokens.to_i64,
             total_tokens: @total_tokens.to_i64,
             cached_input_tokens: (cached || 0).to_i64,
             cache_creation_input_tokens: (@prompt_tokens_details.try(&.cache_write_tokens) || 0).to_i64,
-            reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens.to_i64) || 0_i64,
+            reasoning_tokens: reasoning,
           )
         end
       end
@@ -1030,7 +1035,7 @@ module Crig
             )
           end
 
-          def to_completion_response(raw_response : JSON::Any, provider : String = "openai") : Crig::Completion::CompletionResponse(JSON::Any)
+          def to_completion_response(raw_response : JSON::Any, provider : String = "openai", reliable_reasoning_count : Bool = true) : Crig::Completion::CompletionResponse(JSON::Any)
             choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
             message = choice.message
             unless message.kind.assistant?
@@ -1064,7 +1069,7 @@ module Crig
 
             Crig::Completion::CompletionResponse(JSON::Any).new(
               Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
-              @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
+              @usage.try(&.to_crig_usage(reliable_reasoning_count)) || Crig::Completion::Usage.new,
               raw_response,
               response_id: @id,
               model: @model,

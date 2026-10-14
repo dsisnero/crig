@@ -99,7 +99,7 @@ module Crig
         end
 
         def token_usage : Crig::Completion::Usage?
-          @usage.to_crig_usage
+          @usage.to_crig_usage(reliable_reasoning_count: false)
         end
       end
 
@@ -136,7 +136,7 @@ module Crig
             end
             envelope = ApiResponse(Crig::Providers::OpenAI::Chat::CompletionResponse).from_json_value(parsed) { |value| Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(value) }
             completion_response = envelope.ok || raise Crig::Completion::CompletionError.new("Doubleword response did not include a success payload")
-            completion_response.to_completion_response(parsed, "doubleword")
+            completion_response.to_completion_response(parsed, "doubleword", reliable_reasoning_count: false)
           end
         end
 
