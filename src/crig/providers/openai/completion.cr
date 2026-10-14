@@ -1002,11 +1002,12 @@ module Crig
 
           def self.from_json_value(value : JSON::Any) : self
             hash = value.as_h
+            # Vendor Copilot fronts may omit the choice index and finish reason.
             new(
-              hash["index"].as_i,
+              hash["index"]?.try(&.as_i?) || 0,
               Message.from_json_value(hash["message"]),
               hash["logprobs"]?,
-              hash["finish_reason"].as_s,
+              hash["finish_reason"]?.try(&.as_s?) || "",
             )
           end
         end
@@ -1069,10 +1070,11 @@ module Crig
 
           def self.from_json_value(value : JSON::Any) : self
             hash = value.as_h
+            # Copilot fronts may omit the envelope `object` and `created`.
             new(
               hash["id"].as_s,
-              hash["object"].as_s,
-              hash["created"].as_i64,
+              hash["object"]?.try(&.as_s?) || "",
+              hash["created"]?.try(&.as_i64?) || 0_i64,
               hash["model"].as_s,
               hash["choices"].as_a.map { |choice| Choice.from_json_value(choice) },
               hash["usage"]?.try { |usage| OpenAIUsage.from_json(usage.to_json) },
