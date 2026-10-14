@@ -35,16 +35,16 @@ describe "OpenRouter PromptTokensDetails" do
     rig_usage = usage.token_usage.not_nil!
     rig_usage.cached_input_tokens.should eq(5)
     rig_usage.cache_creation_input_tokens.should eq(3)
-    rig_usage.tool_use_prompt_tokens.should eq(0)
+    rig_usage.tool_use_prompt_tokens.should be_nil
   end
 
-  it "defaults cache tokens to 0 when prompt_tokens_details is absent" do
+  it "leaves cache tokens absent when prompt_tokens_details is absent" do
     json = %({"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30})
     usage = Crig::Providers::OpenRouter::Usage.from_json(json)
     usage.prompt_tokens_details.should be_nil
     rig_usage = usage.token_usage.not_nil!
-    rig_usage.cached_input_tokens.should eq(0)
-    rig_usage.cache_creation_input_tokens.should eq(0)
+    rig_usage.cached_input_tokens.should be_nil
+    rig_usage.cache_creation_input_tokens.should be_nil
   end
 end
 

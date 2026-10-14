@@ -34,9 +34,9 @@ module Crig
       # reads and writes above `input_tokens` leave no uncached input rather
       # than a negative one.
       def self.from_usage(usage : Usage) : self
-        input = usage.input_tokens
-        cache_reads = usage.cached_input_tokens
-        cache_writes = usage.cache_creation_input_tokens
+        input = usage.input_tokens || 0_i64
+        cache_reads = usage.cached_input_tokens || 0_i64
+        cache_writes = usage.cache_creation_input_tokens || 0_i64
         new(
           uncached_input: {input - cache_reads - cache_writes, 0_i64}.max,
           cache_reads: cache_reads,

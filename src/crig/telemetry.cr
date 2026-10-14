@@ -168,12 +168,16 @@ module Crig
         return if disabled?
         return unless tu = usage.token_usage
 
-        record_field(GEN_AI_USAGE_INPUT_TOKENS, tu.input_tokens)
-        record_field(GEN_AI_USAGE_OUTPUT_TOKENS, tu.output_tokens)
-        record_field(GEN_AI_USAGE_CACHED_INPUT, tu.cached_input_tokens)
-        record_field(GEN_AI_USAGE_CACHE_CREATION, tu.cache_creation_input_tokens)
-        record_field(GEN_AI_USAGE_TOOL_USE_PROMPT, tu.tool_use_prompt_tokens)
-        record_field(GEN_AI_USAGE_REASONING, tu.reasoning_tokens)
+        record_counter(GEN_AI_USAGE_INPUT_TOKENS, tu.input_tokens)
+        record_counter(GEN_AI_USAGE_OUTPUT_TOKENS, tu.output_tokens)
+        record_counter(GEN_AI_USAGE_CACHED_INPUT, tu.cached_input_tokens)
+        record_counter(GEN_AI_USAGE_CACHE_CREATION, tu.cache_creation_input_tokens)
+        record_counter(GEN_AI_USAGE_TOOL_USE_PROMPT, tu.tool_use_prompt_tokens)
+        record_counter(GEN_AI_USAGE_REASONING, tu.reasoning_tokens)
+      end
+
+      private def record_counter(key : String, value : Int64?) : Nil
+        record_field(key, value) if value
       end
 
       def record_response_metadata(response) : Nil

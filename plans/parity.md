@@ -49,7 +49,8 @@ completed history and must not be used to choose new work.
 - [x] One meaning for `Usage` on the OpenAI Responses wire (upstream #2631): `ResponsesUsage::InputTokensDetails` carries `cache_write_tokens` and maps it to `cache_creation_input_tokens`, summing write counts across merged stream records. Coverage: `spec/crig/providers/openai/responses_usage_spec.cr`.
 - [x] One meaning for `Usage` on the Doubleword dialect (upstream #2631): the `reliable_reasoning_count: false` quirk leaves `reasoning_tokens` unreported on the unary and streamed paths. Coverage: `spec/crig/providers/doubleword_usage_spec.cr`.
 - [x] Anthropic streaming carries `message_start`'s cache counters onto a sparse terminal (upstream #2631): an output-only `message_delta` keeps `message_start`'s create/read counts, while an explicit terminal zero overrides them. Coverage: `spec/crig/providers/anthropic/streaming_usage_spec.cr`.
-- [ ] `NonEmpty`→`Vec` empty-turn validation and the remaining optional `Usage` counters are still pending.
+- [x] Represent absent `Usage` counters explicitly (upstream #2535, #2631): `Crig::Completion::Usage` holds `Int64?` counters so a missing counter is distinct from a reported zero, `is_reported?` follows upstream presence, serialization omits absent counters, and `+`/`add!` preserve presence via `add_counter`. Affected provider mappings (Cohere, OpenRouter) stop defaulting absent cache counters to zero. Coverage: `spec/crig/completion/usage_presence_spec.cr`.
+- [ ] `NonEmpty`→`Vec` empty-turn validation and the v0.43 assistant-content/streaming data shape are still pending.
 
 ### Phase 5 — Transcripts, ids, and reasoning provenance (in progress)
 

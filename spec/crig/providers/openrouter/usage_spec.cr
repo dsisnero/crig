@@ -22,12 +22,12 @@ describe "OpenRouter completion usage" do
     usage.cache_creation_input_tokens.should eq(50)
   end
 
-  it "defaults absent cache-accounting fields to zero" do
+  it "leaves absent cache-accounting fields unreported" do
     response = openrouter_usage_response(%({"prompt_tokens":100,"completion_tokens":10,"total_tokens":110}))
 
     usage = response.to_completion_response.usage
-    usage.cached_input_tokens.should eq(0)
-    usage.cache_creation_input_tokens.should eq(0)
+    usage.cached_input_tokens.should be_nil
+    usage.cache_creation_input_tokens.should be_nil
   end
 
   it "prefers reported completion tokens over inconsistent totals" do

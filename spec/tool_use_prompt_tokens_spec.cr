@@ -8,9 +8,9 @@ describe "Usage.tool_use_prompt_tokens" do
     usage.output_tokens.should eq(50)
   end
 
-  it "defaults tool_use_prompt_tokens to 0 when absent from JSON" do
+  it "leaves tool_use_prompt_tokens absent when absent from JSON" do
     usage = Crig::Completion::Usage.from_json(%({"input_tokens":10,"output_tokens":20,"total_tokens":30}))
-    usage.tool_use_prompt_tokens.should eq(0)
+    usage.tool_use_prompt_tokens.should be_nil
   end
 
   it "includes tool_use_prompt_tokens in addition" do
@@ -24,9 +24,9 @@ describe "Usage.tool_use_prompt_tokens" do
     combined.tool_use_prompt_tokens.should eq(10)
   end
 
-  it "creates default Usage with all fields zero" do
+  it "creates a default Usage with every counter absent" do
     usage = Crig::Completion::Usage.new
-    usage.tool_use_prompt_tokens.should eq(0)
-    usage.input_tokens.should eq(0)
+    usage.tool_use_prompt_tokens.should be_nil
+    usage.input_tokens.should be_nil
   end
 end

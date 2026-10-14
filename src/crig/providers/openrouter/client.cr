@@ -121,7 +121,7 @@ module Crig
           cached_input, cache_creation = if details = @prompt_tokens_details
                                            {details.cached_tokens.to_i64, details.cache_write_tokens.to_i64}
                                          else
-                                           {0_i64, 0_i64}
+                                           {nil, nil}
                                          end
           Crig::Completion::Usage.new(
             input_tokens: @prompt_tokens.to_i64,
@@ -129,7 +129,7 @@ module Crig
             total_tokens: @total_tokens.to_i64,
             cached_input_tokens: cached_input,
             cache_creation_input_tokens: cache_creation,
-            reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens.to_i64) || 0_i64,
+            reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens.to_i64),
           )
         end
       end

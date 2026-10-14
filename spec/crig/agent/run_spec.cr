@@ -244,7 +244,7 @@ module Crig
 
     it "exposes usage before completion" do
       run = AgentRun.new(Completion::Message.user("hello"))
-      run.usage.total_tokens.should eq(0)
+      run.usage.total_tokens.should be_nil
       expect_call_model(run)
       run.model_response(ModelTurn.new(
         choice: OneOrMany(Completion::AssistantContent).one(text_content("hi")),

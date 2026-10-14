@@ -40,12 +40,16 @@ describe Crig::Providers::OpenRouter::Usage do
     normalized.output_tokens.should eq(20)
     normalized.reasoning_tokens.should eq(12)
 
-    [nil, JSON.parse("null"), JSON.parse(%({"reasoning_tokens":0}))].each do |details|
+    [nil, JSON.parse("null")].each do |details|
       body = {"prompt_tokens" => 5, "completion_tokens" => 3, "total_tokens" => 8}.to_json
       body = JSON.parse(body).as_h
       body["completion_tokens_details"] = details if details
-      Crig::Providers::OpenRouter::Usage.from_json(body.to_json).token_usage.not_nil!.reasoning_tokens.should eq(0)
+      Crig::Providers::OpenRouter::Usage.from_json(body.to_json).token_usage.not_nil!.reasoning_tokens.should be_nil
     end
+    zeroed = {"prompt_tokens" => 5, "completion_tokens" => 3, "total_tokens" => 8}.to_json
+    zeroed = JSON.parse(zeroed).as_h
+    zeroed["completion_tokens_details"] = JSON.parse(%({"reasoning_tokens":0}))
+    Crig::Providers::OpenRouter::Usage.from_json(zeroed.to_json).token_usage.not_nil!.reasoning_tokens.should eq(0)
     Crig::Providers::OpenRouter::Usage.from_json(%({"prompt_tokens":1,"completion_tokens":1,"total_tokens":2})).to_json.should_not contain("completion_tokens_details")
   end
 end
@@ -978,7 +982,7 @@ describe Crig::Providers::OpenRouter::EmbeddingModel do
     http_server.close
   end
 
-  it "returns zero usage when the provider omits it" do
+  it "returns unreported usage when the provider omits it" do
     server = FakeOpenRouterEmbeddingServer.new do |_request|
       {
         content_type: "application/json",
@@ -998,7 +1002,7 @@ describe Crig::Providers::OpenRouter::EmbeddingModel do
 
     response = model.embed_texts_with_usage(["hello"])
 
-    response.usage.total_tokens.should eq(0)
+    response.usage.is_reported?.should be_false
 
     http_server.close
   end

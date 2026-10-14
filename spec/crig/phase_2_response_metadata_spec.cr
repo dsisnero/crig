@@ -52,7 +52,7 @@ describe "v0.42 response metadata through AgentRun" do
     response.response_metadata.not_nil!.provider.should eq("openai")
     response.response_metadata.not_nil!.raw.should eq(JSON.parse(%({"id":"chatcmpl_123","model":"gpt-test"})))
     response.response_metadata.not_nil!.identity.provider_request_id.should eq("req_123")
-    response.response_metadata.not_nil!.usage.total_tokens.should eq(0_i64)
+    response.response_metadata.not_nil!.usage.is_reported?.should be_false
     response.completion_calls.first.raw.should eq(JSON.parse(%({"id":"chatcmpl_123","model":"gpt-test"})))
     response.completion_calls.first.response_id.should eq("chatcmpl_123")
   end

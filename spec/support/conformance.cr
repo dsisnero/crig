@@ -147,7 +147,7 @@ module Crig
           last_name.try(&.downcase) == "lovelace" &&
           (job.try(&.downcase).try(&.includes?("mathematician")) || false)
 
-      usage_has_values = usage.input_tokens > 0 || usage.output_tokens > 0 || usage.total_tokens > 0
+      usage_has_values = (usage.input_tokens || 0) > 0 || (usage.output_tokens || 0) > 0 || (usage.total_tokens || 0) > 0
 
       unless fields_match && usage_has_values
         raise "first_name=#{first_name}, last_name=#{last_name}, job=#{job}, usage=#{usage}"

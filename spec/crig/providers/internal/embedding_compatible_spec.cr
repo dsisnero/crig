@@ -82,11 +82,11 @@ module Crig::Providers::Internal
         end
       end
 
-      it "returns zero usage when not required and absent" do
+      it "returns unreported usage when not required and absent" do
         body = %({"object":"list","data":[{"object":"embedding","embedding":[0.1],"index":0}],"model":"test"})
         config = EmbeddingCompatible::Config.new(provider_name: "test", requires_usage: false)
         response = EmbeddingCompatible.parse_response_with_usage(body, ["hello"], config)
-        response.usage.total_tokens.should eq(0)
+        response.usage.is_reported?.should be_false
       end
     end
 

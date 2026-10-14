@@ -343,7 +343,7 @@ describe Crig::PromptResponse do
     response = Crig::PromptResponse.empty
 
     response.output.should eq("")
-    response.usage.total_tokens.should eq(0)
+    response.usage.is_reported?.should be_false
     response.messages.should be_nil
   end
 end
