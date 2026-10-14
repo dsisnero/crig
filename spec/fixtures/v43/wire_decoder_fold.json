@@ -1,0 +1,15 @@
+{
+  "operation": "completion",
+  "wire": "openai_chat",
+  "transport": "reqwest",
+  "frame": {
+    "kind": "bytes",
+    "value": "{\"id\":\"chatcmpl_1\",\"object\":\"chat.completion\",\"choices\":[]}"
+  },
+  "decoded": {
+    "provider": "openai",
+    "response_id": "chatcmpl_1"
+  },
+  "decode_is_transport_independent": true,
+  "fold_once": true
+}

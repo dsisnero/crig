@@ -34,6 +34,13 @@ completed history and must not be used to choose new work.
 | 12 | S | Non-core crate splits and ECS scope | Packaging decisions for `rig-cassette`/`rig-ecs`/`rig-http`/`rig-reqwest`/`rig-rmcp`/`rig-tungstenite`/`rig-typesafeai` are recorded; reachable behavior stays internal to `crig`. |
 | 13 | M | Regression corpus, inventory, release gate | Inventory is reconciled, the new upstream test corpus is adopted, and local plus adversarial parity gates pass. |
 
+### Phase 0 — Delta triage and regression corpus (complete)
+
+- [x] Confirm the `v0.42.0..v0.43.0` `rig-core` delta (385 paths: 191 added, 128 modified, 66 deleted) and assign every changed path to exactly one later phase. Coverage: [`plans/inventory/v43_delta_triage.tsv`](./inventory/v43_delta_triage.tsv) (385 rows) and [`plans/v43_phase_0_triage.md`](./v43_phase_0_triage.md).
+- [x] Regenerate `plans/inventory/rust_source_parity.tsv` and `plans/inventory/rust_test_parity.tsv` for the v0.43.0 layout (`./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 1`). The curated `rust_port_inventory.tsv` is reconciled to v0.43.0 in Phase 13.
+- [x] Seed the provider-neutral regression corpus under `spec/fixtures/v43/` (usage-counter presence, empty-turn boundary, wire decoder/fold, driver-written identity, transcript validator, Responses lifecycle, websocket handshake rejection) and consume it in `spec/crig/v43_phase_0_fixtures_spec.cr`.
+- [x] Enumerate the removed v0.42 compatibility surfaces (`wasm_compat`, `http_client/*`, `providers/internal/*`, duplicated tool/error surface, `llamafile`, `NonEmpty`) with a Crystal disposition for each (see the triage document).
+
 ### Phase 1 — Collection and usage semantics (in progress)
 
 - [x] Port the v0.43 `CacheCost`/`CacheRates` cache-cost arithmetic (upstream #2629, #2631): `from_usage` treats unreported usage counters as zero and never underflows, plus `prompt_tokens`, `usd`/`uncached_usd`/`saving`, and additive run sums. Coverage: `spec/crig/completion/cache_cost_spec.cr`, ported first from upstream `cache_cost/tests.rs`.

@@ -1,0 +1,13 @@
+{
+  "constructible_empty_request": {
+    "chat_history": [],
+    "documents": [],
+    "tools": []
+  },
+  "boundary_errors": {
+    "empty_chat_history": "request has an empty chat history; providers require at least one message",
+    "empty_assistant_content": "assistant message at index 1 has no content; providers reject empty content blocks",
+    "empty_user_content": "user message at index 2 has no content; providers reject empty content blocks",
+    "empty_tool_result": "tool result for `add` at index 0 of the user message at index 3 has no content; providers reject empty content blocks"
+  }
+}

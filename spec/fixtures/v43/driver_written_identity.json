@@ -1,0 +1,15 @@
+{
+  "provider": "openai",
+  "provider_request_id": "req_123",
+  "raw_response": {
+    "id": "chatcmpl_123",
+    "object": "chat.completion",
+    "choices": []
+  },
+  "identity": {
+    "message_id": "msg_1",
+    "response_id": "resp_1",
+    "provider_request_id": "req_123"
+  },
+  "written_once": true
+}

@@ -82,14 +82,37 @@ specs; they are not presented as current Crystal wire compatibility.
 
 These paths existed at v0.42.0 and are deleted at v0.43.0; Crystal must decide
 each as port, replace, or documented divergence rather than silently retain or
-drop it:
+drop it. The disposition column records the Phase 0 decision; the owning phase
+must still produce the implementation/spec evidence before the row is closed.
 
-- `src/wasm_compat.rs` and the WASM-only shims.
-- `src/http_client/{mod,multipart,retry,sse}.rs` (transport moved to
-  `rig-reqwest`/`rig-http`).
-- `src/providers/internal/*` adapters (chunk lifecycle, sequence law,
-  SSE transport, tool-call bridge, envelope, anthropic-compatible) folded into
-  the unified wire model.
-- Duplicated tool and error surface in core (upstream #2589).
-- The `llamafile` provider, replaced by `llamacpp` (upstream #2382).
-- `NonEmpty<T>` as a public collection type (upstream #2640).
+| Removed upstream surface | Crystal disposition | Owning phase |
+| --- | --- | --- |
+| `src/wasm_compat.rs` and the WASM-only shims | **Intentional divergence (retain).** Crystal ships no WASM target in scope; `src/crig/wasm_compat.cr` keeps the `WasmCompatSend`/`WasmCompatSync` seams inert so type signatures read like upstream. Not part of the observable `rig-core` contract. | 2 |
+| `src/http_client/{mod,multipart,retry,sse}.rs` (transport moved to `rig-reqwest`/`rig-http`) | **Internal divergence.** Crystal keeps `src/crig/http_client/{multipart,retry,sse}` as standard-library-backed internals under `Crig::HttpClient`; a physical split is mechanical and deferred (Phase 12). | 2 / 12 |
+| `src/providers/internal/*` adapters (chunk lifecycle, sequence law, SSE transport, tool-call bridge, envelope, anthropic-compatible) folded into the unified wire model | **Partial port / internal divergence.** Crystal keeps `src/crig/providers/internal/{openai_chat_completions_compatible,embedding_compatible,generic_completion_model,model_listing}` as shared adapters; the v0.43 unified wire model supersedes their internal shape but the adapter behavior must stay reachable. | 2 |
+| Duplicated tool and error surface in core (upstream #2589) | **Port the removal.** Delete Crystal's duplicated surface while keeping the public entry points upstream retains; track in the curated inventory. | 4 |
+| The `llamafile` provider, replaced by `llamacpp` (upstream #2382) | **Ported.** `Crig::Providers::Llamacpp` replaces `Llamafile`; the old module and spec are removed (`spec/crig/providers/llamacpp_spec.cr`). | 7 (done) |
+| `NonEmpty<T>` as a public collection type (upstream #2640) | **Replace with ordered `Vec` semantics.** Crystal's `OneOrMany` remains an in-progress compatibility boundary until Phase 1 ports empty-turn validation at the request boundary. | 1 |
+
+## Regression corpus status
+
+The Phase 0 fixtures are seeded under `spec/fixtures/v43/` and consumed by
+`spec/crig/v43_phase_0_fixtures_spec.cr`, mirroring the v0.42 corpus:
+
+- `usage_counter_presence.json` — a missing counter is distinct from a reported
+  zero.
+- `empty_turn_boundary.json` — empty turns are rejected at the request
+  boundary, not at construction.
+- `wire_decoder_fold.json` — decode is independent of the transport that
+  produced the value.
+- `driver_written_identity.json` — provider, request id, and raw response are
+  written exactly once.
+- `transcript_validator.json` — transcript rejection rules for empty and
+  malformed turns.
+- `openai_responses_lifecycle.sse` — message phase and reasoning preservation
+  across streamed turns.
+- `websocket_handshake_rejection.json` — a rejected upgrade retains status,
+  headers, body, and request id.
+
+These records are provider-neutral seeds for later phase specs; they are not
+presented as current Crystal wire compatibility.

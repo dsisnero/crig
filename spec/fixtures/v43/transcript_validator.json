@@ -1,0 +1,22 @@
+{
+  "valid": [
+    { "role": "user", "content": "hello" },
+    { "role": "assistant", "content": "hi" }
+  ],
+  "rejections": {
+    "consecutive_assistant": {
+      "index": 2,
+      "error": "consecutive assistant messages at index 2"
+    },
+    "unanswered_tool_call": {
+      "index": 0,
+      "call_id": "call_1",
+      "error": "tool call `call_1` at index 0 has no result in the following message"
+    },
+    "orphan_tool_result": {
+      "index": 1,
+      "call_id": "call_9",
+      "error": "tool result `call_9` at index 1 answers no call from the preceding assistant message"
+    }
+  }
+}
