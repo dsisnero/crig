@@ -932,7 +932,7 @@ describe Crig::Examples::AgentWithGroq, tags: %w[examples agent_with_groq] do
     client = Crig::Providers::Groq::Client.new("test-key")
     agent = Crig::Examples::AgentWithGroq.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Groq::DEEPSEEK_R1_DISTILL_LLAMA_70B)
+    agent.model.model.should eq(Crig::Providers::Groq::GPT_OSS_120B)
     agent.preamble.should eq(Crig::Examples::AgentWithGroq::PREAMBLE)
   end
 
@@ -980,7 +980,7 @@ describe Crig::Examples::AgentWithMoonshot, tags: %w[examples agent_with_moonsho
     client = Crig::Providers::Moonshot::Client.new("test-key")
     agent = Crig::Examples::AgentWithMoonshot.build_basic_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Moonshot::MOONSHOT_CHAT)
+    agent.model.model.should eq(Crig::Providers::Moonshot::KIMI_K3)
     agent.preamble.should eq(Crig::Examples::AgentWithMoonshot::BASIC_PREAMBLE)
     agent.temperature.should eq(0.5)
     agent.max_tokens.should eq(1024_i64)
@@ -990,7 +990,7 @@ describe Crig::Examples::AgentWithMoonshot, tags: %w[examples agent_with_moonsho
     client = Crig::Providers::Moonshot::Client.new("test-key")
     agent = Crig::Examples::AgentWithMoonshot.build_context_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Moonshot::MOONSHOT_CHAT)
+    agent.model.model.should eq(Crig::Providers::Moonshot::KIMI_K3)
     agent.preamble.should eq(Crig::Examples::AgentWithMoonshot::CONTEXT_PREAMBLE)
   end
 
@@ -1534,7 +1534,7 @@ describe Crig::Examples::GroqStreamingReasoning, tags: %w[examples groq_streamin
     client = Crig::Providers::Groq::Client.new("test-key")
     agent = Crig::Examples::GroqStreamingReasoning.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Groq::DEEPSEEK_R1_DISTILL_LLAMA_70B)
+    agent.model.model.should eq(Crig::Providers::Groq::GPT_OSS_120B)
     agent.preamble.should eq(Crig::Examples::GroqStreamingReasoning::PREAMBLE)
     agent.additional_params.should eq(Crig::Examples::GroqStreamingReasoning.additional_params)
   end

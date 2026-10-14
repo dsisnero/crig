@@ -6,14 +6,14 @@ module Crig::Examples::AgentWithMoonshot
 
   def self.partial_agent(
     client : Crig::Providers::Moonshot::Client,
-    model : String = Crig::Providers::Moonshot::MOONSHOT_CHAT,
+    model : String = Crig::Providers::Moonshot::KIMI_K3,
   ) : Crig::AgentBuilder(Crig::Providers::Moonshot::CompletionModel)
     client.agent(model)
   end
 
   def self.build_basic_agent(
     client : Crig::Providers::Moonshot::Client,
-    model : String = Crig::Providers::Moonshot::MOONSHOT_CHAT,
+    model : String = Crig::Providers::Moonshot::KIMI_K3,
   ) : Crig::Agent(Crig::Providers::Moonshot::CompletionModel)
     partial_agent(client, model)
       .preamble(BASIC_PREAMBLE)
@@ -24,7 +24,7 @@ module Crig::Examples::AgentWithMoonshot
 
   def self.build_context_agent(
     client : Crig::Providers::Moonshot::Client,
-    model : String = Crig::Providers::Moonshot::MOONSHOT_CHAT,
+    model : String = Crig::Providers::Moonshot::KIMI_K3,
   ) : Crig::Agent(Crig::Providers::Moonshot::CompletionModel)
     client.agent(model)
       .preamble(CONTEXT_PREAMBLE)

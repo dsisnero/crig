@@ -1435,22 +1435,28 @@ src/providers/gemini/streaming.rs::test::test_streaming_completion_response_toke
 src/providers/gemini/streaming.rs::test::test_streaming_tool_protocol_finish_reason_returns_response_error	test	ported	src/crig/providers/gemini.cr	Reconciled against the completed v0.42 providers/gemini implementation and focused specs.
 src/providers/gemini/streaming.rs::type::PartialUsage	type	ported	src/crig/providers/gemini.cr	Reconciled against the completed v0.42 providers/gemini implementation and focused specs.
 src/providers/gemini/transcription.rs::type::TranscriptionModel	type	ported	src/crig/providers/gemini.cr	Reconciled against the completed v0.42 providers/gemini implementation and focused specs.
-src/providers/groq.rs::const::DEEPSEEK_R1_DISTILL_LLAMA_70B	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::DISTIL_WHISPER_LARGE_V3_EN	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::GEMMA2_9B_IT	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_1_8B_INSTANT	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_2_11B_VISION_PREVIEW	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_2_1B_PREVIEW	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_2_3B_PREVIEW	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_2_70B_SPECDEC	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_2_70B_VERSATILE	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_2_90B_VISION_PREVIEW	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_70B_8192	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_3_8B_8192	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::LLAMA_GUARD_3_8B	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::MIXTRAL_8X7B_32768	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::WHISPER_LARGE_V3	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
-src/providers/groq.rs::const::WHISPER_LARGE_V3_TURBO	const	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal constant
+src/providers/groq.rs::const::DEEPSEEK_R1_DISTILL_LLAMA_70B	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::DISTIL_WHISPER_LARGE_V3_EN	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::GEMMA2_9B_IT	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_1_8B_INSTANT	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Current Groq catalogue constant (upstream #2424); pinned by provider_model_constants_spec.
+src/providers/groq.rs::const::LLAMA_3_2_11B_VISION_PREVIEW	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_2_1B_PREVIEW	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_2_3B_PREVIEW	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_2_70B_SPECDEC	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_2_70B_VERSATILE	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_2_90B_VISION_PREVIEW	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_70B_8192	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_3_8B_8192	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::LLAMA_GUARD_3_8B	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::MIXTRAL_8X7B_32768	const	skipped	-	Retired by Groq (upstream #2424); removed from Crystal to match the current catalogue.
+src/providers/groq.rs::const::WHISPER_LARGE_V3	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Current Groq catalogue constant (upstream #2424); pinned by provider_model_constants_spec.
+src/providers/groq.rs::const::WHISPER_LARGE_V3_TURBO	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Current Groq catalogue constant (upstream #2424); pinned by provider_model_constants_spec.
+src/providers/groq.rs::const::LLAMA_3_3_70B_VERSATILE	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Groq `llama-3.3-70b-versatile` (upstream #2424).
+src/providers/groq.rs::const::GPT_OSS_120B	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Groq `openai/gpt-oss-120b` (upstream #2424).
+src/providers/groq.rs::const::GPT_OSS_20B	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Groq `openai/gpt-oss-20b` (upstream #2424).
+src/providers/groq.rs::const::GPT_OSS_SAFEGUARD_20B	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Groq `openai/gpt-oss-safeguard-20b` (upstream #2424).
+src/providers/groq.rs::const::QWEN3_8_27B	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Groq `qwen/qwen3.8-27b` (upstream #2424).
+src/providers/groq.rs::const::MINIMAX_M2_7	const	ported	src/crig/providers/groq.cr,spec/crig/providers/provider_model_constants_spec.cr	Groq `minimaxai/minimax-m2.7` (upstream #2424).
 src/providers/groq.rs::enum::ReasoningFormat	enum	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal enum
 src/providers/groq.rs::struct::GroqAdditionalParameters	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal struct with flattened extra fields
 src/providers/groq.rs::struct::GroqBuilder	struct	ported	/Users/dominic/repos/github.com/dsisnero/crig/src/crig/providers/groq.cr	ported as Crystal builder marker
@@ -1769,9 +1775,13 @@ src/providers/mistral/transcription.rs::type::TranscriptionModel	type	ported	src
 src/providers/moonshot.rs::const::ANTHROPIC_API_BASE_URL	const	ported	src/crig/providers/moonshot.cr::const::ANTHROPIC_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::const::CHINA_API_BASE_URL	const	ported	src/crig/providers/moonshot.cr::const::CHINA_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::const::GLOBAL_API_BASE_URL	const	ported	src/crig/providers/moonshot.cr::const::GLOBAL_API_BASE_URL	Provider follows existing Crystal provider patterns; specific items tracked separately
-src/providers/moonshot.rs::const::KIMI_K2	const	ported	-	ported in `src/crig/providers/moonshot.cr`
-src/providers/moonshot.rs::const::KIMI_K2_5	const	ported	-	ported in `src/crig/providers/moonshot.cr`
-src/providers/moonshot.rs::const::MOONSHOT_CHAT	const	ported	-	ported in `src/crig/providers/moonshot.cr`
+src/providers/moonshot.rs::const::KIMI_K2	const	skipped	-	Discontinued by Moonshot (upstream #2459/#2465); removed from Crystal to match the current catalogue.
+src/providers/moonshot.rs::const::KIMI_K2_5	const	skipped	-	Discontinued by Moonshot (upstream #2459/#2465); removed from Crystal to match the current catalogue.
+src/providers/moonshot.rs::const::MOONSHOT_CHAT	const	skipped	-	Discontinued by Moonshot (upstream #2459/#2465); removed from Crystal to match the current catalogue.
+src/providers/moonshot.rs::const::KIMI_K3	const	ported	src/crig/providers/moonshot.cr,spec/crig/providers/provider_model_constants_spec.cr	Moonshot `kimi-k3` (upstream #2459/#2465).
+src/providers/moonshot.rs::const::KIMI_K2_7_CODE	const	ported	src/crig/providers/moonshot.cr,spec/crig/providers/provider_model_constants_spec.cr	Moonshot `kimi-k2.7-code` (upstream #2459/#2465).
+src/providers/moonshot.rs::const::KIMI_K2_7_CODE_HIGHSPEED	const	ported	src/crig/providers/moonshot.cr,spec/crig/providers/provider_model_constants_spec.cr	Moonshot `kimi-k2.7-code-highspeed` (upstream #2459/#2465).
+src/providers/moonshot.rs::const::KIMI_K2_6	const	ported	src/crig/providers/moonshot.cr,spec/crig/providers/provider_model_constants_spec.cr	Moonshot `kimi-k2.6` (upstream #2459/#2465).
 src/providers/moonshot.rs::func::china	func	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::func::global	func	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately
 src/providers/moonshot.rs::method::AnthropicClientBuilder.global	method	intentional_divergence	-	Provider follows existing Crystal provider patterns; specific items tracked separately

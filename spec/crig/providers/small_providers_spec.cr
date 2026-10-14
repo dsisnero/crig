@@ -165,18 +165,18 @@ describe Crig::Providers::Moonshot do
       .build
 
     payload = Crig::Providers::Moonshot::MoonshotCompletionRequest.from_request(
-      Crig::Providers::Moonshot::KIMI_K2_5,
+      Crig::Providers::Moonshot::KIMI_K3,
       request
     ).to_json_value
 
-    payload["model"].as_s.should eq(Crig::Providers::Moonshot::KIMI_K2_5)
+    payload["model"].as_s.should eq(Crig::Providers::Moonshot::KIMI_K3)
     payload["messages"].as_a.first["role"].as_s.should eq("system")
     payload["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
     payload["tool_choice"].as_s.should eq("auto")
 
     expect_raises(Crig::Completion::CompletionError, /Moonshot does not support forcing a specific tool/) do
       Crig::Providers::Moonshot::MoonshotCompletionRequest.from_request(
-        Crig::Providers::Moonshot::KIMI_K2_5,
+        Crig::Providers::Moonshot::KIMI_K3,
         Crig::Completion::Request::CompletionRequestBuilder
           .from_prompt("Hello")
           .tool_choice(Crig::Completion::ToolChoice.specific(["lookup"]))
@@ -210,7 +210,7 @@ SSE
     spawn { http_server.listen }
 
     client = Crig::Providers::Moonshot::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    model = client.completion_model(Crig::Providers::Moonshot::KIMI_K2_5)
+    model = client.completion_model(Crig::Providers::Moonshot::KIMI_K3)
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello").build
 
     sync_response = model.completion(request)

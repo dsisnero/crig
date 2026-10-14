@@ -8,9 +8,13 @@ module Crig
       MOONSHOT_ANTHROPIC_BASE_URL       = "https://api.moonshot.ai/anthropic"
       MOONSHOT_CHINA_ANTHROPIC_BASE_URL = "https://api.moonshot.cn/anthropic"
 
-      MOONSHOT_CHAT = "moonshot-v1-128k"
-      KIMI_K2       = "kimi-k2"
-      KIMI_K2_5     = "kimi-k2.5"
+      # Model ids follow https://platform.kimi.ai/docs/models, which also lists
+      # the discontinued `moonshot-v1-*`, `kimi-k2*` and `kimi-k2.5` ids
+      # (upstream #2459, #2465).
+      KIMI_K3                  = "kimi-k3"
+      KIMI_K2_7_CODE           = "kimi-k2.7-code"
+      KIMI_K2_7_CODE_HIGHSPEED = "kimi-k2.7-code-highspeed"
+      KIMI_K2_6                = "kimi-k2.6"
 
       struct MoonshotExt
       end

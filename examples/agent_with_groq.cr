@@ -5,7 +5,7 @@ module Crig::Examples::AgentWithGroq
 
   def self.build_agent(
     client : Crig::Providers::Groq::Client,
-    model : String = Crig::Providers::Groq::DEEPSEEK_R1_DISTILL_LLAMA_70B,
+    model : String = Crig::Providers::Groq::GPT_OSS_120B,
   ) : Crig::Agent(Crig::Providers::Groq::CompletionModel)
     client.agent(model)
       .preamble(PREAMBLE)

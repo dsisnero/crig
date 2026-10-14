@@ -46,7 +46,7 @@ describe Crig::Providers::Moonshot do
       .build
 
     payload = Crig::Providers::Moonshot::MoonshotCompletionRequest
-      .from_request(Crig::Providers::Moonshot::KIMI_K2_5, request)
+      .from_request(Crig::Providers::Moonshot::KIMI_K3, request)
       .to_json_value
 
     payload["tool_choice"].as_s.should eq("auto")
@@ -62,7 +62,7 @@ describe Crig::Providers::Moonshot do
 
     expect_raises(Crig::Completion::CompletionError, /Moonshot does not support forcing a specific tool/) do
       Crig::Providers::Moonshot::MoonshotCompletionRequest
-        .from_request(Crig::Providers::Moonshot::KIMI_K2_5, request)
+        .from_request(Crig::Providers::Moonshot::KIMI_K3, request)
     end
   end
 end

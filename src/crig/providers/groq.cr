@@ -6,22 +6,20 @@ module Crig
     module Groq
       GROQ_API_BASE_URL = "https://api.groq.com/openai/v1"
 
-      DEEPSEEK_R1_DISTILL_LLAMA_70B = "deepseek-r1-distill-llama-70b"
-      GEMMA2_9B_IT                  = "gemma2-9b-it"
-      LLAMA_3_1_8B_INSTANT          = "llama-3.1-8b-instant"
-      LLAMA_3_2_11B_VISION_PREVIEW  = "llama-3.2-11b-vision-preview"
-      LLAMA_3_2_1B_PREVIEW          = "llama-3.2-1b-preview"
-      LLAMA_3_2_3B_PREVIEW          = "llama-3.2-3b-preview"
-      LLAMA_3_2_90B_VISION_PREVIEW  = "llama-3.2-90b-vision-preview"
-      LLAMA_3_2_70B_SPECDEC         = "llama-3.2-70b-specdec"
-      LLAMA_3_2_70B_VERSATILE       = "llama-3.2-70b-versatile"
-      LLAMA_GUARD_3_8B              = "llama-guard-3-8b"
-      LLAMA_3_70B_8192              = "llama3-70b-8192"
-      LLAMA_3_8B_8192               = "llama3-8b-8192"
-      MIXTRAL_8X7B_32768            = "mixtral-8x7b-32768"
-      WHISPER_LARGE_V3              = "whisper-large-v3"
-      WHISPER_LARGE_V3_TURBO        = "whisper-large-v3-turbo"
-      DISTIL_WHISPER_LARGE_V3_EN    = "distil-whisper-large-v3-en"
+      # Model ids follow https://console.groq.com/docs/models; retired ids are
+      # listed at https://console.groq.com/docs/deprecations (upstream #2424).
+      # `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` left the free and
+      # developer tiers on 2026-08-16 but are still served to enterprise
+      # contracts.
+      LLAMA_3_1_8B_INSTANT    = "llama-3.1-8b-instant"
+      LLAMA_3_3_70B_VERSATILE = "llama-3.3-70b-versatile"
+      GPT_OSS_120B            = "openai/gpt-oss-120b"
+      GPT_OSS_20B             = "openai/gpt-oss-20b"
+      GPT_OSS_SAFEGUARD_20B   = "openai/gpt-oss-safeguard-20b"
+      QWEN3_8_27B             = "qwen/qwen3.8-27b"
+      MINIMAX_M2_7            = "minimaxai/minimax-m2.7"
+      WHISPER_LARGE_V3        = "whisper-large-v3"
+      WHISPER_LARGE_V3_TURBO  = "whisper-large-v3-turbo"
 
       struct GroqExt
       end
