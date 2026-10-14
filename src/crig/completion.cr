@@ -48,6 +48,11 @@ module Crig
         new("RequestError: #{error.message || error.class.name}", Kind::RequestError, error)
       end
 
+      # A request rejected at the send boundary (upstream `ProviderError::Request`).
+      def self.invalid_request(message : String) : self
+        new("RequestError: #{message}", Kind::RequestError)
+      end
+
       def self.response_error(message : String) : self
         new("ResponseError: #{message}", Kind::ResponseError)
       end

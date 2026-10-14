@@ -97,6 +97,52 @@ module Crig
           schema["title"]?.try(&.as_s?) || "response_schema"
         end
 
+        # Reject a request with no messages, a user or assistant message with no
+        # content, or a tool result with no content blocks (upstream
+        # `CompletionRequest::validate_message_content`). The error names the
+        # role and index of the first offending message. Every wire rejects an
+        # empty turn, so this turns a remote 400 into a local request error,
+        # checked at the send boundary rather than at construction. `System`
+        # content is a string and is not checked; a tool result holding one
+        # empty text block is not empty.
+        def validate_message_content : Nil
+          if @chat_history.empty?
+            raise Crig::Completion::CompletionError.invalid_request(
+              "request has an empty chat history; providers require at least one message",
+            )
+          end
+
+          @chat_history.each_with_index do |message, index|
+            case message.role
+            when .system?
+              next
+            when .assistant?
+              if message.content.empty?
+                raise Crig::Completion::CompletionError.invalid_request(
+                  "assistant message at index #{index} has no content; providers reject empty content blocks",
+                )
+              end
+            when .user?
+              if message.content.empty?
+                raise Crig::Completion::CompletionError.invalid_request(
+                  "user message at index #{index} has no content; providers reject empty content blocks",
+                )
+              end
+              message.content.each_with_index do |item, position|
+                user_content = item.as?(Crig::Completion::UserContent)
+                next unless user_content
+                result = user_content.tool_result
+                next unless result
+                next unless result.content.empty?
+
+                raise Crig::Completion::CompletionError.invalid_request(
+                  "tool result for `#{result.name}` at index #{position} of the user message at index #{index} has no content; providers reject empty content blocks",
+                )
+              end
+            end
+          end
+        end
+
         def normalized_documents : Crig::Completion::Message?
           return if @documents.empty?
 
@@ -298,19 +344,27 @@ module Crig
         end
 
         def send(model)
-          model.completion(build)
+          request = build
+          request.validate_message_content
+          model.completion(request)
         end
 
         def send_async(model)
-          model.completion_async(build)
+          request = build
+          request.validate_message_content
+          model.completion_async(request)
         end
 
         def stream(model)
-          model.stream(build)
+          request = build
+          request.validate_message_content
+          model.stream(request)
         end
 
         def stream_async(model)
-          model.stream_async(build)
+          request = build
+          request.validate_message_content
+          model.stream_async(request)
         end
 
         private def merge_json(left : JSON::Any, right : JSON::Any) : JSON::Any
