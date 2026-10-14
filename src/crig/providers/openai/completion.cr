@@ -90,6 +90,51 @@ module Crig
         end
       end
 
+      # GPT-5 and later, and the numeric o-series, reject the legacy
+      # `max_tokens` and take `max_completion_tokens` instead. A multi-digit
+      # GPT major version is not a family match, and a compatible server's
+      # model name (for example `gpt-oss-120b`) is not a family (upstream
+      # `is_openai_reasoning_model`).
+      def self.openai_reasoning_model?(model : String) : Bool
+        numbered_gpt_family?(model, 5) || o_series?(model)
+      end
+
+      private def self.numbered_gpt_family?(model : String, lowest : Int32) : Bool
+        return false unless model.starts_with?("gpt-")
+
+        major = model["gpt-".size..].split(/[.\-]/, 2).first?
+        return false unless major && major.size == 1
+
+        value = major.to_i?
+        !value.nil? && value >= lowest
+      end
+
+      private def self.o_series?(model : String) : Bool
+        chars = model.chars
+        return false unless chars[0]? == 'o'
+        return false unless (digit = chars[1]?) && digit.ascii_number?
+
+        following = chars[2]?
+        following.nil? || following == '-' || following.ascii_number?
+      end
+
+      # Rename a reasoning model's output cap to the modern spelling, moving a
+      # caller-supplied legacy cap and preserving an explicit modern one
+      # (upstream `request_body` with `modern_output_cap`).
+      def self.rename_output_cap(body : JSON::Any) : JSON::Any
+        hash = body.as_h?
+        return body unless hash
+
+        removed = hash["max_tokens"]?
+        return body unless removed
+
+        hash.delete("max_tokens")
+        unless hash.has_key?("max_completion_tokens")
+          hash["max_completion_tokens"] = removed
+        end
+        body
+      end
+
       struct OpenAIUsage
         include JSON::Serializable
         include Crig::Completion::GetTokenUsage
@@ -1218,10 +1263,15 @@ module Crig
                 json.field "max_tokens", @max_tokens unless @max_tokens.nil?
               end
             end
-            if additional_params = @additional_params
-              JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
+            merged = if additional_params = @additional_params
+                       JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
+                     else
+                       payload
+                     end
+            if Crig::Providers::OpenAI.openai_reasoning_model?(@model)
+              Crig::Providers::OpenAI.rename_output_cap(merged)
             else
-              payload
+              merged
             end
           end
         end
