@@ -98,9 +98,13 @@ module Crig
           include JSON::Serializable
 
           @[JSON::Field(key: "cached_tokens")]
-          getter cached_tokens : Int32
+          getter cached_tokens : Int32 = 0
+          @[JSON::Field(key: "audio_tokens")]
+          getter audio_tokens : Int32 = 0
+          @[JSON::Field(key: "cache_write_tokens")]
+          getter cache_write_tokens : Int32? = nil
 
-          def initialize(@cached_tokens : Int32 = 0)
+          def initialize(@cached_tokens : Int32 = 0, @audio_tokens : Int32 = 0, @cache_write_tokens : Int32? = nil)
           end
         end
 
@@ -124,6 +128,10 @@ module Crig
         getter prompt_tokens_details : PromptTokensDetails?
         @[JSON::Field(key: "completion_tokens_details")]
         getter completion_tokens_details : CompletionTokensDetails?
+        # Mistral reports cache hits here, sometimes beside the structured
+        # detail block (which wins when both are present).
+        @[JSON::Field(key: "num_cached_tokens")]
+        getter num_cached_tokens : Int32?
         @[JSON::Field(key: "queue_time")]
         getter queue_time : Float64?
         @[JSON::Field(key: "prompt_time")]
@@ -139,6 +147,7 @@ module Crig
           @completion_tokens : Int32? = nil,
           @prompt_tokens_details : PromptTokensDetails? = nil,
           @completion_tokens_details : CompletionTokensDetails? = nil,
+          @num_cached_tokens : Int32? = nil,
           @queue_time : Float64? = nil,
           @prompt_time : Float64? = nil,
           @completion_time : Float64? = nil,
@@ -150,12 +159,31 @@ module Crig
           to_crig_usage
         end
 
+        # Prompt tokens plus audio only when that sum and the output match the
+        # reported total: a Voxtral turn reports audio beside the prompt, while
+        # an ordinary detail block leaves the prompt untouched (upstream #2631).
+        private def adjusted_input_tokens : Int32
+          audio = @prompt_tokens_details.try(&.audio_tokens) || 0
+          beside = @prompt_tokens + audio
+          accounted = beside + (@completion_tokens || 0)
+          if audio != 0 && accounted == @total_tokens
+            beside
+          else
+            @prompt_tokens
+          end
+        end
+
         def to_crig_usage : Crig::Completion::Usage
+          input_tokens = adjusted_input_tokens
+          output_tokens = @completion_tokens || (@total_tokens - input_tokens)
+          cached = @prompt_tokens_details.try(&.cached_tokens)
+          cached = @num_cached_tokens if cached.nil?
           Crig::Completion::Usage.new(
-            input_tokens: @prompt_tokens.to_i64,
-            output_tokens: (@completion_tokens || (@total_tokens - @prompt_tokens)).to_i64,
+            input_tokens: input_tokens.to_i64,
+            output_tokens: output_tokens.to_i64,
             total_tokens: @total_tokens.to_i64,
-            cached_input_tokens: @prompt_tokens_details.try(&.cached_tokens.to_i64) || 0_i64,
+            cached_input_tokens: (cached || 0).to_i64,
+            cache_creation_input_tokens: (@prompt_tokens_details.try(&.cache_write_tokens) || 0).to_i64,
             reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens.to_i64) || 0_i64,
           )
         end
