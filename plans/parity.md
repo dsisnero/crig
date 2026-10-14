@@ -41,6 +41,7 @@ completed history and must not be used to choose new work.
 - [x] One meaning for `Usage` on the OpenAI-compatible Chat wire (upstream #2631): `cache_write_tokens` maps to cache-creation input, a top-level `num_cached_tokens` is the fallback for cached input (structured wins), and `audio_tokens` beside the prompt fold into input when the parts match the total. Coverage: `spec/crig/providers/openai/chat_usage_spec.cr`.
 - [x] One meaning for `Usage` on the OpenAI Responses wire (upstream #2631): `ResponsesUsage::InputTokensDetails` carries `cache_write_tokens` and maps it to `cache_creation_input_tokens`, summing write counts across merged stream records. Coverage: `spec/crig/providers/openai/responses_usage_spec.cr`.
 - [x] One meaning for `Usage` on the Doubleword dialect (upstream #2631): the `reliable_reasoning_count: false` quirk leaves `reasoning_tokens` unreported on the unary and streamed paths. Coverage: `spec/crig/providers/doubleword_usage_spec.cr`.
+- [x] Anthropic streaming carries `message_start`'s cache counters onto a sparse terminal (upstream #2631): an output-only `message_delta` keeps `message_start`'s create/read counts, while an explicit terminal zero overrides them. Coverage: `spec/crig/providers/anthropic/streaming_usage_spec.cr`.
 - [ ] `NonEmpty`→`Vec` empty-turn validation and the remaining optional `Usage` counters are still pending.
 
 ### Phase 7 — OpenAI-family wire parity (in progress)

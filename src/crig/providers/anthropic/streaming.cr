@@ -517,6 +517,8 @@ module Crig
           current_thinking = nil.as(ThinkingState?)
           input_tokens = 0_i64
           cache_creation = nil.as(Usage::CacheCreation?)
+          message_cache_creation = nil.as(Int64?)
+          message_cache_read = nil.as(Int64?)
           final_usage = PartialUsage.new
           message_id = nil.as(String?)
           response_model = nil.as(String?)
@@ -528,6 +530,8 @@ module Crig
               next unless message = event.message
               input_tokens = message.usage.input_tokens
               cache_creation = message.usage.cache_creation
+              message_cache_creation = message.usage.cache_creation_input_tokens
+              message_cache_read = message.usage.cache_read_input_tokens
               message_id = message.id
               response_model = message.model
               raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message_id(message.id)
@@ -538,9 +542,9 @@ module Crig
                 final_usage = PartialUsage.new(
                   usage.output_tokens,
                   usage.input_tokens.try { |tokens| tokens > 0_i64 ? tokens : input_tokens } || input_tokens,
-                  usage.cache_creation_input_tokens,
+                  usage.cache_creation_input_tokens || message_cache_creation,
                   usage.cache_creation || cache_creation,
-                  usage.cache_read_input_tokens,
+                  usage.cache_read_input_tokens || message_cache_read,
                   usage.output_tokens_details,
                 )
                 finish_reason = Anthropic.finish_reason_from_stop_reason(stop_reason)
