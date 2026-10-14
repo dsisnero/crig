@@ -8,23 +8,53 @@ describe Crig::Providers::Gemini::UsageMetadata do
     usage.total_token_count.should eq(0)
   end
 
-  it "preserves cached and reasoning token accounting in normalized responses" do
+  # Input folds in the hosted-tool prompt, output folds in the thoughts, and
+  # the total is their sum (upstream #2631).
+  it "folds cache and reasoning accounting into the normalized response usage" do
     response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "responseId":"resp_1","candidates":[{
         "content":{"role":"model","parts":[{"text":"answer"}]},"finishReason":"STOP"
       }],"usageMetadata":{
         "promptTokenCount":40,"cachedContentTokenCount":20,"candidatesTokenCount":30,
-        "totalTokenCount":100,"thoughtsTokenCount":10,"toolUsePromptTokenCount":12
+        "totalTokenCount":92,"thoughtsTokenCount":10,"toolUsePromptTokenCount":12
       }
     }))
 
     usage = response.to_completion_response.usage
-    usage.input_tokens.should eq(40)
+    usage.input_tokens.should eq(52)
     usage.cached_input_tokens.should eq(20)
-    usage.output_tokens.should eq(30)
+    usage.output_tokens.should eq(40)
     usage.reasoning_tokens.should eq(10)
     usage.tool_use_prompt_tokens.should eq(12)
-    usage.total_tokens.should eq(100)
+    usage.total_tokens.should eq(92)
+  end
+end
+
+describe Crig::Providers::Gemini::PartialUsage do
+  it "folds tool-use into input and thoughts into output" do
+    usage = Crig::Providers::Gemini::PartialUsage.from_json(%({
+      "promptTokenCount":40,"cachedContentTokenCount":20,"candidatesTokenCount":30,
+      "totalTokenCount":92,"thoughtsTokenCount":10,"toolUsePromptTokenCount":12
+    })).token_usage
+
+    usage.input_tokens.should eq(52)
+    usage.cached_input_tokens.should eq(20)
+    usage.output_tokens.should eq(40)
+    usage.reasoning_tokens.should eq(10)
+    usage.tool_use_prompt_tokens.should eq(12)
+    usage.total_tokens.should eq(92)
+  end
+
+  it "omits absent counters from the sum" do
+    usage = Crig::Providers::Gemini::PartialUsage.from_json(%({
+      "promptTokenCount":20,"candidatesTokenCount":30,"totalTokenCount":50
+    })).token_usage
+
+    usage.input_tokens.should eq(20)
+    usage.cached_input_tokens.should eq(0)
+    usage.output_tokens.should eq(30)
+    usage.reasoning_tokens.should eq(0)
+    usage.total_tokens.should eq(50)
   end
 end
 

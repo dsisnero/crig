@@ -1539,16 +1539,21 @@ module Crig
         )
         end
 
+        # One meaning for every provider: input is the prompt plus the
+        # hosted-tool prompt, output is the candidates plus the thoughts, and
+        # the total is their sum (upstream #2631).
         def token_usage : Crig::Completion::Usage
-          input_tokens = @prompt_token_count.to_i64
-          output_tokens = (@candidates_token_count || 0).to_i64
+          tool_use = (@tool_use_prompt_token_count || 0).to_i64
+          thoughts = (@thoughts_token_count || 0).to_i64
+          input_tokens = @prompt_token_count.to_i64 + tool_use
+          output_tokens = (@candidates_token_count || 0).to_i64 + thoughts
           Crig::Completion::Usage.new(
             input_tokens: input_tokens,
             output_tokens: output_tokens,
-            total_tokens: @total_token_count.to_i64,
+            total_tokens: input_tokens + output_tokens,
             cached_input_tokens: (@cached_content_token_count || 0).to_i64,
-            reasoning_tokens: (@thoughts_token_count || 0).to_i64,
-            tool_use_prompt_tokens: (@tool_use_prompt_token_count || 0).to_i64,
+            reasoning_tokens: thoughts,
+            tool_use_prompt_tokens: tool_use,
           )
         end
       end

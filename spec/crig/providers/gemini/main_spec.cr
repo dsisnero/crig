@@ -634,8 +634,10 @@ describe Crig::Providers::Gemini::PartialUsage do
 
     token_usage = usage.token_usage
     token_usage.input_tokens.should eq(40)
-    token_usage.output_tokens.should eq(60)
-    token_usage.total_tokens.should eq(100)
+    # Output is the candidates plus the thoughts; cached input is reported
+    # beside input, not added to output (upstream #2631).
+    token_usage.output_tokens.should eq(40)
+    token_usage.total_tokens.should eq(80)
   end
 
   it "calculates token usage with missing counts" do

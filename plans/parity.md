@@ -37,7 +37,8 @@ completed history and must not be used to choose new work.
 ### Phase 1 — Collection and usage semantics (in progress)
 
 - [x] Port the v0.43 `CacheCost`/`CacheRates` cache-cost arithmetic (upstream #2629, #2631): `from_usage` treats unreported usage counters as zero and never underflows, plus `prompt_tokens`, `usd`/`uncached_usd`/`saving`, and additive run sums. Coverage: `spec/crig/completion/cache_cost_spec.cr`, ported first from upstream `cache_cost/tests.rs`.
-- [ ] `NonEmpty`→`Vec` empty-turn validation and optional `Usage` counters are still pending.
+- [x] One meaning for `Usage` on Gemini (upstream #2631): unary `generateContent` and streamed usage fold the hosted-tool prompt into input, the thoughts into output, and compute the total as their sum (not the provider's `totalTokenCount`), reporting cached/reasoning beside input/output. Coverage: `spec/crig/providers/gemini/usage_metadata_spec.cr`.
+- [ ] `NonEmpty`→`Vec` empty-turn validation and the remaining optional `Usage` counters are still pending.
 
 ### Phase 7 — OpenAI-family wire parity (in progress)
 
