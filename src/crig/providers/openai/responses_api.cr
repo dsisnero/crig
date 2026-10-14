@@ -357,6 +357,8 @@ module Crig
         getter top_p : Float64?
         getter truncation : TruncationStrategy?
         getter user : String?
+        getter prompt_cache_key : String?
+        getter prompt_cache_retention : String?
         getter metadata : Hash(String, JSON::Any)
         getter parallel_tool_calls : Bool?
         getter previous_response_id : String?
@@ -371,6 +373,8 @@ module Crig
           @top_p : Float64? = nil,
           @truncation : TruncationStrategy? = nil,
           @user : String? = nil,
+          @prompt_cache_key : String? = nil,
+          @prompt_cache_retention : String? = nil,
           @metadata : Hash(String, JSON::Any) = {} of String => JSON::Any,
           @parallel_tool_calls : Bool? = nil,
           @previous_response_id : String? = nil,
@@ -422,6 +426,8 @@ module Crig
             top_p: hash["top_p"]?.try(&.as_f?),
             truncation: hash["truncation"]?.try(&.as_s?).try { |wire_value| TruncationStrategy.from_wire(wire_value) },
             user: hash["user"]?.try(&.as_s?),
+            prompt_cache_key: hash["prompt_cache_key"]?.try(&.as_s?),
+            prompt_cache_retention: hash["prompt_cache_retention"]?.try(&.as_s?),
             metadata: hash["metadata"]?.try(&.as_h?) || {} of String => JSON::Any,
             parallel_tool_calls: hash["parallel_tool_calls"]?.try(&.as_bool?),
             previous_response_id: hash["previous_response_id"]?.try(&.as_s?),
@@ -445,6 +451,8 @@ module Crig
             top_p: @top_p,
             truncation: @truncation,
             user: @user,
+            prompt_cache_key: @prompt_cache_key,
+            prompt_cache_retention: @prompt_cache_retention,
             metadata: @metadata,
             parallel_tool_calls: @parallel_tool_calls,
             previous_response_id: @previous_response_id,
@@ -462,6 +470,8 @@ module Crig
             top_p: @top_p,
             truncation: @truncation,
             user: @user,
+            prompt_cache_key: @prompt_cache_key,
+            prompt_cache_retention: @prompt_cache_retention,
             metadata: @metadata,
             parallel_tool_calls: @parallel_tool_calls,
             previous_response_id: @previous_response_id,
@@ -479,6 +489,8 @@ module Crig
             top_p: @top_p,
             truncation: @truncation,
             user: @user,
+            prompt_cache_key: @prompt_cache_key,
+            prompt_cache_retention: @prompt_cache_retention,
             metadata: @metadata,
             parallel_tool_calls: @parallel_tool_calls,
             previous_response_id: @previous_response_id,
@@ -496,6 +508,8 @@ module Crig
           append_scalar(value, "top_p", @top_p)
           append_wire_enum(value, "truncation", @truncation)
           append_scalar(value, "user", @user)
+          append_scalar(value, "prompt_cache_key", @prompt_cache_key)
+          append_scalar(value, "prompt_cache_retention", @prompt_cache_retention)
           append_metadata(value)
           append_scalar(value, "parallel_tool_calls", @parallel_tool_calls)
           append_scalar(value, "previous_response_id", @previous_response_id)

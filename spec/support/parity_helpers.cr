@@ -276,6 +276,56 @@ end
 # A deliberately route-agnostic server for transport-fidelity examples. These
 # examples exercise provider-specific request construction while keeping the
 # non-success response contract identical across capability boundaries.
+# A scripted `cachedContents` transport: it records the method, request target
+# (path plus query), and body of every request and answers them in order from
+# the scripted queue. Once the queue runs out it answers 501 with an empty body,
+# mirroring upstream's `SequencedHttpClient`.
+struct ScriptedCacheResponse
+  getter status : Int32
+  getter body : String
+
+  def initialize(@status : Int32, @body : String)
+  end
+end
+
+class FakeGeminiCachedContentsServer
+  record Request, method : String, resource : String, body : String
+
+  getter requests = [] of Request
+
+  def initialize(@responses : Array(ScriptedCacheResponse))
+  end
+
+  def http_server : HTTP::Server
+    HTTP::Server.new do |context|
+      body = context.request.body.try(&.gets_to_end) || ""
+      @requests << Request.new(context.request.method, context.request.resource, body)
+      response = @responses.shift? || ScriptedCacheResponse.new(501, "")
+      context.response.status_code = response.status
+      context.response.content_type = "application/json"
+      context.response.print(response.body)
+    end
+  end
+end
+
+def with_cached_contents_client(
+  responses : Array(ScriptedCacheResponse),
+  page_size : Int32 = 1000,
+  &
+)
+  server = FakeGeminiCachedContentsServer.new(responses)
+  http_server = server.http_server
+  address = http_server.bind_tcp("127.0.0.1", 0)
+  spawn { http_server.listen }
+  Fiber.yield
+  client = Crig::Providers::Gemini::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+  begin
+    yield client.cached_contents(page_size), server
+  ensure
+    http_server.close
+  end
+end
+
 class FakeProviderErrorServer
   def initialize(@status_code : Int32, @body : String, @headers : HTTP::Headers = HTTP::Headers.new)
   end

@@ -12,14 +12,23 @@ module Crig
         ResponseError
         ProviderError
         ProviderResponse
+        CacheExpired
         Other
       end
 
       getter kind : Kind
       getter source_error : Exception?
       getter provider_response : ProviderResponseError?
+      # The handle a `CacheExpired` failure named (upstream #2379).
+      getter cache_name : String?
 
-      def initialize(message : String, @kind : Kind = Kind::Other, @source_error : Exception? = nil, @provider_response : ProviderResponseError? = nil)
+      def initialize(
+        message : String,
+        @kind : Kind = Kind::Other,
+        @source_error : Exception? = nil,
+        @provider_response : ProviderResponseError? = nil,
+        @cache_name : String? = nil,
+      )
         super(message)
       end
 
@@ -74,37 +83,56 @@ module Crig
         new("ProviderResponseError: #{pr}", Kind::ProviderResponse, provider_response: pr)
       end
 
+      # A non-success HTTP reply preserved as the provider response, so the
+      # status, body, and headers survive (upstream #2379).
+      def self.from_provider_response(status : Int32, body : String, headers : HTTP::Headers? = nil) : self
+        pr = ProviderResponseError.new(status: status, body: body, headers: headers)
+        new("ProviderResponseError: #{pr}", Kind::ProviderResponse, provider_response: pr)
+      end
+
+      # A request for an existing context-cache handle answered 403 or 404
+      # (upstream #2379). The reply is kept, since it can name a cause other
+      # than expiry.
+      def self.cache_expired(name : String, response : ProviderResponseError) : self
+        new(
+          "cached content `#{name}` is expired or was deleted: #{response.body}",
+          Kind::CacheExpired,
+          provider_response: response,
+          cache_name: name,
+        )
+      end
+
       def with_response_headers(headers : HTTP::Headers?) : self
         return self unless response = @provider_response
 
         captured = response.with_headers(headers)
         return self if captured.same?(response)
 
-        CompletionError.new(message || "", @kind, @source_error, captured)
+        CompletionError.new(message || "", @kind, @source_error, captured, @cache_name)
       end
 
       include Crig::ProviderResponseHelpers
 
       def provider_response_body : String?
-        if @kind.http_error? || @kind.provider_response?
+        if @kind.http_error? || @kind.provider_response? || @kind.cache_expired?
           @provider_response.try(&.body)
         end
       end
 
       def provider_response_status : Int32?
-        if @kind.http_error? || @kind.provider_response?
+        if @kind.http_error? || @kind.provider_response? || @kind.cache_expired?
           @provider_response.try(&.status)
         end
       end
 
       def provider_response_headers : HTTP::Headers?
-        if @kind.http_error? || @kind.provider_response?
+        if @kind.http_error? || @kind.provider_response? || @kind.cache_expired?
           @provider_response.try(&.headers)
         end
       end
 
       def provider_request_id : String?
-        if @kind.http_error? || @kind.provider_response?
+        if @kind.http_error? || @kind.provider_response? || @kind.cache_expired?
           @provider_response.try(&.provider_request_id)
         end
       end
@@ -292,6 +320,13 @@ module Crig
       def composes_native_output_with_tools? : Bool
         false
       end
+
+      # Whether the model answers a forced tool choice (`Required` or
+      # `Specific`) with an error. Rig then does not force the output tool of
+      # its own structured-output flow (upstream #2632).
+      def rejects_forced_tool_choice? : Bool
+        false
+      end
     end
 
     module CompletionModelDyn
@@ -312,6 +347,12 @@ module Crig
       end
 
       def composes_native_output_with_tools? : Bool
+        false
+      end
+
+      # Whether the model answers a forced tool choice with an error
+      # (upstream #2632).
+      def rejects_forced_tool_choice? : Bool
         false
       end
     end

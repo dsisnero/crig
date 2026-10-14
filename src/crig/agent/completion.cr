@@ -45,6 +45,11 @@ module Crig
     end
   end
 
+  # Whether a tool choice forces a specific tool (`Required` or `Specific`).
+  def self.forced_tool_choice?(tool_choice : Completion::ToolChoice?) : Bool
+    tool_choice.try(&.required?) || tool_choice.try(&.specific?) || false
+  end
+
   def self.pick_output_tool_name(executable_tool_names : Set(String)) : String
     name = DEFAULT_OUTPUT_TOOL_NAME
     suffix = 1_u32
@@ -188,11 +193,31 @@ module Crig
                                additional_params
                              end
 
+      # Rig's own structured-output flow (the extractor) forces its output
+      # tool. A model that answers a forced tool choice with an error cannot
+      # take that force, so drop it and tell the model how to answer instead
+      # (upstream #2632, `unforce_output_tool`).
+      unforced_native = false
+      if (output_tool = committed_output_tool) &&
+         model.rejects_forced_tool_choice? &&
+         Crig.forced_tool_choice?(effective_choice) &&
+         output_schema
+        effective_choice = nil
+        if model.composes_native_output_with_tools?
+          unforced_native = true
+          line = "The `#{output_tool}` tool is not available for this model. " \
+                 "Reply with only the JSON object you would have passed to it."
+        else
+          line = "Call the `#{output_tool}` tool with your answer instead of replying in text."
+        end
+        effective_preamble = effective_preamble ? "#{effective_preamble}\n\n#{line}" : line
+      end
+
       # Resolve the effective output mode (upstream resolve_output_mode).
       has_schema = !output_schema.nil?
       has_executable_tools = !tool_defs.empty?
       choice_permits = Crig.tool_choice_permits_output_tool(effective_choice)
-      committed_callable = if oname = committed_output_tool
+      committed_callable = if !unforced_native && (oname = committed_output_tool)
                              Crig.output_tool_callable(effective_choice, oname)
                            else
                              false
@@ -204,10 +229,11 @@ module Crig
         model.composes_native_output_with_tools?,
         output_mode,
       )
+      resolved_mode = OutputMode::Native if unforced_native
 
       # Build tool definitions, adding output tool if configured
       effective_tool_defs = tool_defs.dup
-      output_tool_name = committed_output_tool || begin
+      output_tool_name = (unforced_native ? nil : committed_output_tool) || begin
         if resolved_mode.tool?
           Crig.pick_output_tool_name(effective_tool_defs.map(&.name).to_set)
         end

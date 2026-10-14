@@ -23,5 +23,9 @@ module Crig
     def composes_native_output_with_tools? : Bool
       @inner.composes_native_output_with_tools?
     end
+
+    def rejects_forced_tool_choice? : Bool
+      @inner.rejects_forced_tool_choice?
+    end
   end
 end

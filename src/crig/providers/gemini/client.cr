@@ -123,6 +123,18 @@ module Crig
           HTTP::Client.get(build_uri(path, sse), headers: headers)
         end
 
+        def patch_json(path : String, body : String) : HTTP::Client::Response
+          headers = HTTP::Headers{
+            "Content-Type" => "application/json",
+            "Accept"       => "application/json",
+          }
+          HTTP::Client.exec("PATCH", build_uri(path), headers: headers, body: body)
+        end
+
+        def delete(path : String) : HTTP::Client::Response
+          HTTP::Client.exec("DELETE", build_uri(path))
+        end
+
         def interactions_api : InteractionsClient
           InteractionsClient.new(@ext.api_key, @base_url)
         end

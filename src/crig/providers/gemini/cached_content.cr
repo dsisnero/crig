@@ -1,7 +1,17 @@
+require "log"
+
 module Crig
   module Providers
     module Gemini
       CACHED_CONTENTS_PATH = "/v1beta/cachedContents"
+
+      # Gemini caps a page of `cachedContents` at 1000.
+      MAX_CACHE_PAGE_SIZE = 1000
+
+      # The listing cursor guard: a cursor that keeps changing without making
+      # progress stops here, matching the driver's shared page ceiling
+      # (upstream #2379).
+      MAX_LISTING_PAGES = Crig::Providers::Internal::ModelListing::MAX_LISTING_PAGES
 
       # Qualifies a bare model id to `models/<id>`, idempotently (upstream
       # #2375).
@@ -25,6 +35,18 @@ module Crig
             Crig::Completion::CompletionError::Kind::RequestError)
         end
         "#{CACHED_CONTENTS_PATH}/#{id}"
+      end
+
+      # Converts a 403 or 404 reply for the existing handle `name` to a
+      # `CacheExpired` failure, keeping the reply. Other failures are
+      # unchanged. Call only for existing handles, never for cache creation
+      # (upstream #2379).
+      def self.on_handle(error : Crig::Completion::CompletionError, name : String) : Crig::Completion::CompletionError
+        status = error.provider_response_status
+        return error unless status == 403 || status == 404
+
+        response = error.provider_response || Crig::ProviderResponseError.new
+        Crig::Completion::CompletionError.cache_expired(name, response)
       end
 
       # A relative lifetime or absolute expiry time for cached content.
@@ -182,6 +204,240 @@ module Crig
         getter expire_time : String?
         @[JSON::Field(key: "usageMetadata")]
         getter usage_metadata : CachedContentUsage?
+      end
+
+      # One page of a `cachedContents` listing (upstream #2375). `cachedContents`
+      # is required so the shape is distinguished from a resource during
+      # decoding; a folded reply's `nextPageToken` is always absent.
+      struct CachedContentPage
+        include JSON::Serializable
+
+        @[JSON::Field(key: "cachedContents")]
+        getter cached_contents : Array(CachedContent)
+        @[JSON::Field(key: "nextPageToken")]
+        getter next_page_token : String? = nil
+
+        def initialize(@cached_contents : Array(CachedContent), @next_page_token : String? = nil)
+        end
+      end
+
+      # A resource, listing page, or empty acknowledgement from
+      # `cachedContents`. Malformed bodies fail decoding rather than
+      # representing absent resources (upstream #2375).
+      class CachedContentReply
+        enum Kind
+          Resource
+          Page
+          Acknowledged
+        end
+
+        getter kind : Kind
+        getter resource_value : CachedContent?
+        getter page : CachedContentPage?
+
+        private def initialize(
+          @kind : Kind,
+          @resource_value : CachedContent? = nil,
+          @page : CachedContentPage? = nil,
+        )
+        end
+
+        def self.resource(content : CachedContent) : self
+          new(Kind::Resource, resource_value: content)
+        end
+
+        def self.page_value(page : CachedContentPage) : self
+          new(Kind::Page, page: page)
+        end
+
+        def self.acknowledged : self
+          new(Kind::Acknowledged)
+        end
+
+        # Extract the resource returned by creation, lookup, or expiry update.
+        def resource : CachedContent
+          content = @resource_value
+          return content if @kind.resource? && content
+
+          raise Crig::Completion::CompletionError.response_error(
+            "the reply carried #{carried}, not one cached content")
+        end
+
+        # The cursor of the page after this one. An empty cursor counts as
+        # absent: re-sending an empty `pageToken` returns the same page forever.
+        def next_page_token : String?
+          page = @page
+          return unless page
+
+          token = page.next_page_token
+          token.nil? || token.empty? ? nil : token
+        end
+
+        # The entries of one listing page. An empty collection is answered with
+        # the empty object, which is `Acknowledged`.
+        def entries : Array(CachedContent)
+          case @kind
+          in .page?         then @page.try(&.cached_contents) || [] of CachedContent
+          in .acknowledged? then [] of CachedContent
+          in .resource?
+            raise Crig::Completion::CompletionError.response_error(
+              "the reply carried #{carried}, not a listing page")
+          end
+        end
+
+        private def carried : String
+          case @kind
+          in .resource?     then "one cached content"
+          in .page?         then "a listing page"
+          in .acknowledged? then "nothing to read, only a success status"
+          end
+        end
+      end
+
+      # Classify a page, empty acknowledgement, or resource. Malformed bodies
+      # remain decoding failures (upstream #2375).
+      def self.classify_cached_content_reply(body : String?) : CachedContentReply
+        return CachedContentReply.acknowledged if body.nil? || body.empty?
+
+        if page = try_cached_content_page(body)
+          return CachedContentReply.page_value(page)
+        end
+        if cached_content_acknowledgement?(body)
+          return CachedContentReply.acknowledged
+        end
+        if content = try_cached_content(body)
+          return CachedContentReply.resource(content)
+        end
+
+        begin
+          JSON.parse(body)
+        rescue error : JSON::ParseException
+          raise Crig::Completion::CompletionError.json_error(error)
+        end
+        raise Crig::Completion::CompletionError.json_error(
+          Exception.new("the reply is neither a cached content, a listing page, nor an acknowledgement"))
+      end
+
+      private def self.try_cached_content_page(body : String) : CachedContentPage?
+        CachedContentPage.from_json(body)
+      rescue JSON::ParseException | JSON::SerializableError
+        nil
+      end
+
+      private def self.try_cached_content(body : String) : CachedContent?
+        CachedContent.from_json(body)
+      rescue JSON::ParseException | JSON::SerializableError
+        nil
+      end
+
+      private def self.cached_content_acknowledgement?(body : String) : Bool
+        JSON.parse(body).as_h?.try(&.empty?) == true
+      rescue JSON::ParseException
+        false
+      end
+
+      # The `cachedContents` resource client: the create/get/list/update/delete
+      # lifecycle over a Gemini client (upstream #2375).
+      class CachedContentClient
+        getter client : Client
+        getter page_size : Int32
+
+        def initialize(@client : Client, @page_size : Int32 = MAX_CACHE_PAGE_SIZE)
+        end
+
+        def with_page_size(page_size : Int32) : self
+          self.class.new(@client, page_size)
+        end
+
+        def create(new : NewCachedContent) : CachedContent
+          new.validate
+          response = @client.post_json(CACHED_CONTENTS_PATH, new.to_json_value.to_json)
+          decode(response).resource
+        end
+
+        def get(name : String) : CachedContent
+          path = Gemini.cached_content_resource_path(name)
+          decode(@client.get(path), name).resource
+        end
+
+        # List every cached content, following the pages until the cursor is
+        # absent or empty, a repeated cursor would re-send the same request, or
+        # the page ceiling is reached. Each guard other than normal exhaustion
+        # warns, since the caller only sees the pages fetched so far
+        # (upstream #2379).
+        def list : Array(CachedContent)
+          entries = [] of CachedContent
+          token : String? = nil
+          pages = 0
+          hit_ceiling = false
+          loop do
+            reply = decode(@client.get(list_path(token)))
+            entries.concat(reply.entries)
+            pages += 1
+            next_token = reply.next_page_token
+            break if next_token.nil?
+            if next_token == token
+              Log.warn { "cached content listing repeated its pagination cursor; returning the pages fetched so far" }
+              break
+            end
+            if pages >= MAX_LISTING_PAGES
+              hit_ceiling = true
+              break
+            end
+            token = next_token
+          end
+          if hit_ceiling
+            Log.warn { "cached content listing hit its #{MAX_LISTING_PAGES}-page ceiling with a cursor still advancing; returning the pages fetched so far" }
+          end
+          entries
+        end
+
+        def update_expiry(name : String, expiry : CacheExpiry) : CachedContent
+          path = Gemini.cached_content_resource_path(name)
+          field, value = expiry_field_and_value(expiry)
+          body = {field => value}.to_json
+          decode(@client.patch_json("#{path}?updateMask=#{field}", body), name).resource
+        end
+
+        def delete(name : String) : Nil
+          path = Gemini.cached_content_resource_path(name)
+          decode(@client.delete(path), name).entries
+          nil
+        end
+
+        private def list_path(token : String?) : String
+          params = URI::Params.new
+          params["pageSize"] = @page_size.to_s
+          params["pageToken"] = token if token
+          "#{CACHED_CONTENTS_PATH}?#{params}"
+        end
+
+        private def expiry_field_and_value(expiry : CacheExpiry) : Tuple(String, String)
+          if expiry.kind.ttl?
+            {"ttl", expiry.value}
+          else
+            {"expireTime", expiry.value}
+          end
+        end
+
+        # A non-2xx reply is triaged by status, never deserialized. When
+        # `name` is present its 403/404 becomes a `CacheExpired` failure;
+        # every other status keeps its provider response (upstream #2379).
+        private def decode(response : HTTP::Client::Response, name : String? = nil) : CachedContentReply
+          if response.status_code >= 400
+            error = Crig::Completion::CompletionError.from_provider_response(
+              response.status_code, response.body, response.headers)
+            error = Gemini.on_handle(error, name) if name
+            raise error
+          end
+          Gemini.classify_cached_content_reply(response.body)
+        end
+      end
+
+      struct Client
+        def cached_contents(page_size : Int32 = MAX_CACHE_PAGE_SIZE) : CachedContentClient
+          CachedContentClient.new(self, page_size)
+        end
       end
     end
   end

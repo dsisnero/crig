@@ -1830,6 +1830,10 @@ module Crig
           true
         end
 
+        def rejects_forced_tool_choice? : Bool
+          Anthropic.rejects_forced_tool_choice?(@model)
+        end
+
         def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
           builder = Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
           if max_tokens = @default_max_tokens

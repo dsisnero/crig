@@ -1,3 +1,11 @@
+## Active Work Plan
+
+**All new porting work comes from [plans/v43.md](./v43.md) (Rig `v0.43.0`).** Pick
+the next unchecked feature from that file. The version sections in this document
+are a high-level index only; the `v0.43.0` section below mirrors `v43.md` and is
+the active one, while the `v0.42.0` and earlier sections are retained as
+completed history and must not be used to choose new work.
+
 ## Upstream Baseline
 
 - **Repository**: `https://github.com/0xPlaygrounds/rig.git`
@@ -5,7 +13,7 @@
 - **Pinned upstream**: `654567eb64274fca00cab86cdd32c86b9913769e` (rig-core v0.43.0); previous baseline `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (v0.42.0)
 - **Crystal release target**: `v0.43.0` (in progress); the v0.42.0 baseline is fully reconciled (3,024 ported, 289 intentional divergences, 2 partial mappings).
 
-## v0.43.0 Parity Plan
+## v0.43.0 Parity Plan (ACTIVE — detailed checklist in [plans/v43.md](./v43.md))
 
 **Target:** behavioral parity with Rig `v0.43.0` without claiming a Crystal release until every phase and the full parity gates are green. v0.43.0 is a large breaking architecture release (~385 changed `rig-core` paths: 191 added, 128 modified, 66 deleted). The detailed plan is [plans/v43.md](./v43.md); the delta triage is [plans/v43_phase_0_triage.md](./v43_phase_0_triage.md) with its 385-row [`v43_delta_triage.tsv`](./inventory/v43_delta_triage.tsv). Each phase is a separate red-green unit.
 
@@ -42,6 +50,7 @@
 - [x] Preserve Responses compaction items for stateless replay (upstream #2269, part of #2532): `InputContent::Compaction` and `Output::Compaction` round-trip the opaque `/responses/compact` item verbatim on both sides of the wire (the `type` tag is stripped from the payload and reinserted on serialization), a `compaction` output item contributes no rig-level content, and a streamed `compaction` (or any unmodeled) output item reaches the consumer verbatim as a raw unknown choice. Coverage: `spec/crig/providers/openai/responses_compaction_spec.cr` and `spec/crig/providers/openai/responses_streaming_unknown_spec.cr` (ported first from `responses_api/stateless_replay_tests.rs` and `responses_api/streaming/tests.rs`).
 - [x] Rejected WebSocket upgrades keep status, headers, body, and request id (upstream #2314, #2315, #2210): the Responses websocket session performs the upgrade by hand so a refused handshake surfaces the ordinary HTTP refusal's status, headers, body, and request id, and a connection that never reached a provider reports no provider response. Coverage: `spec/crig/providers/openai/responses_api/websocket_handshake_rejection_spec.cr` (ported first from `tests/websocket_handshake_rejection.rs`).
 - [x] Refresh the Anthropic model families and their defaults (upstream #2530, part of #2505/#2506): add the `CLAUDE_FABLE_5_1`, `CLAUDE_FABLE_5`, `CLAUDE_OPUS_5`, `CLAUDE_SONNET_5`, and `CLAUDE_OPUS_4_8` constants, treat `claude-sonnet-4-6` as a 128K model, and extend mid-conversation system-role support to Fable 5.x, Opus 5, and Opus 4.8 (Sonnet 5 excluded). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr` (ported first from `providers/anthropic/completion/tests.rs`).
+- [x] OpenAI Responses prompt-cache controls (upstream #2531): `AdditionalParameters` carries `prompt_cache_key`/`prompt_cache_retention` so configured cache affinity and retention reach the wire; unset fields are omitted. Coverage: `spec/crig/providers/openai/responses_prompt_caching_spec.cr`.
 - [ ] Remaining Phase 7 items (malformed streamed tool arguments, lenient Responses metadata `top_p`, and the OpenAI/ChatGPT/Copilot/OpenRouter diffs) are still pending.
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)
@@ -51,11 +60,15 @@
 - [x] Gemini Interactions usage mapping (upstream #2375): `InteractionUsage` carries `total_cached_tokens`, `total_thought_tokens`, and `total_tool_use_tokens`, maps thinking into output plus `reasoning_tokens` and tool use into input plus `tool_use_prompt_tokens`, and computes the total from every component. Coverage: `spec/crig/providers/gemini/interaction_usage_spec.cr`. The sibling Vertex AI reasoning-token fix is out of scope (rig-vertexai is a separate crate).
 - [x] Gemini explicit cache handle at the request boundary (upstream #2375): `GenerateContentRequest#with_cached_content` requires the `cachedContents/<id>` prefix, refuses a differing existing handle, and refuses a system instruction, tools, or tool choice in typed or smuggled fields — the cache owns all three — with the function-declaration caveat on the tools conflict only; the handle serializes as `cachedContent`. Coverage: `spec/crig/providers/gemini/cached_content_request_spec.cr` (ported first from `providers/gemini/completion/cached_content_request_tests.rs`).
 - [x] Gemini cached-content request types (upstream #2375): `NewCachedContent` (model/content/system instruction/tools/tool config/display name/expiry, camelCase serialization omitting unset fields), `CacheExpiry` (relative `ttl` or absolute `expireTime`, mutually exclusive, Gemini duration form), `qualify_model`, `cached_content_resource_path` (rejects retargeting ids), and the typed `CachedContent`/`CachedContentUsage` reply. Coverage: `spec/crig/providers/gemini/cached_content_spec.cr` (ported first from `providers/gemini/cached_content/tests.rs`).
-- [ ] The `CachedContentClient` HTTP lifecycle and pagination, automatic caching enablement, the cached-content audit fixes, and Gemini fixture specs are still pending.
+- [x] Gemini `CachedContentClient` HTTP lifecycle and pagination (upstream #2375): create/get/list/expiry-update/delete over `cachedContents`, cursor-following listing that stops on absent/empty/repeated cursors and percent-encodes the cursor, handle validation before any request is built, and page/acknowledgement/resource reply classification with named-shape and decode errors. Coverage: `spec/crig/providers/gemini/cached_content_client_spec.cr`.
+- [x] Cached-content status triage (upstream #2379): a non-2xx `cachedContents` reply is triaged by status, a request naming an existing handle maps 403/404 to `CacheExpired` (keeping the reply and handle name), `create` and other statuses surface a provider response, and an empty body still carries its status. Coverage: `spec/crig/providers/gemini/cached_content_status_triage_spec.cr`.
+- [x] Cached-content audit fixes (upstream #2379): the listing stops at the driver's shared 1000-page ceiling (and on a repeated cursor, with warnings), and the tools-conflict message names only the fields actually set, gated on function declarations. Coverage: `spec/crig/providers/gemini/cached_content_listing_ceiling_spec.cr`, `spec/crig/providers/gemini/cached_content_request_spec.cr`.
+- [ ] Automatic caching enablement and Gemini fixture specs are still pending.
 
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 
-- [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`. Wiring the capability into the agent output-tool flow remains pending.
+- [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`.
+- [x] Wire `rejects_forced_tool_choice?` into the agent output-tool flow (upstream #2632): the model interfaces expose the capability and rig's structured-output flow drops a rejected `Required`/`Specific` force, pointing at native output when the wire composes it and otherwise keeping the output tool at `auto`; a caller's own forced choice is left alone. Coverage: `spec/crig/agent/rejects_forced_tool_choice_spec.cr`.
 - [x] OpenAI GPT-6 / GPT-5.4 model families and Chat tool routing (upstream #2632): add `GPT_6_ASTRA`, `GPT_6_1_SOL`, `GPT_6_SOL`, `GPT_6_LUNA`, `GPT_5_4`, `GPT_5_4_MINI`, `GPT_5_4_NANO`, and `GPT_5_2_PRO`, and refuse a Chat Completions request with function tools on the GPT-6 models that would answer it with a 400 (gpt-6-astra/gpt-6.1-sol never take tools on Chat; gpt-6-sol/gpt-6-luna need `reasoning_effort: "none"`). Coverage: `spec/crig/providers/openai/gpt6_chat_tools_spec.cr` (ported first from `openai/wire/chat/tests.rs`). The refusal is keyed on the model id rather than an OpenAI-dialect flag (documented divergence).
 - [x] OpenAI Responses URL documents without a named media type (upstream #2632): a `Url` document whose media type is absent now serializes as `input_file.file_url` instead of being refused; a URL with an unrecognized named type is still refused. Coverage: `spec/crig/providers/openai/responses_url_document_spec.cr`.
 - [x] Anthropic mid-conversation system-message placement (upstream #2632): a system message Anthropic would reject in place now moves after the next user turn (deferred) instead of into top-level `system`; it stays in place after a user turn (or an assistant server-tool block) and before an assistant turn (or the end), and is hoisted only when no such slot exists. Coverage: `spec/crig/providers/anthropic/mid_conversation_placement_spec.cr` (ported from `providers/anthropic/completion/tests.rs`).
@@ -74,7 +87,7 @@
 - [x] Transcription builder nonemptiness (upstream #2583): `build` no longer validates data for format or nonemptiness (the v0.42 builder panicked), matching the audio/image builders; `filename(nil)` restores `"file"`, `additional_params_opt(nil)` clears, and `load_file` raises the read error. Coverage: `spec/crig/transcription_spec.cr` (ported first from `transcription/builder_tests.rs`). The Rust builder's model-free constructor is represented by the Crystal builder's `TranscriptionModel` slot (documented divergence).
 - [ ] Provider-response normalization for media modalities and the remaining builder specs are still pending.
 
-## v0.42.0 Parity Plan
+## v0.42.0 Parity Plan (historical — complete, do not start new work here)
 
 **Target:** behavioral parity with Rig `v0.42.0` without claiming a Crystal release until the phases below and the full parity gates are green. The baseline contains 3,315 tracked upstream items (2,089 API items and 1,226 tests). Each phase is a separate red-green unit: add the focused failing Crystal spec(s), implement the smallest compatible change, then update the curated inventory rows.
 
