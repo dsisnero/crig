@@ -62,7 +62,10 @@ module Crig
                  Crig::JSONUtils.merge_text_additional_params(current, params)
                  current
                else
-                 params
+                 # Keep the part's own copy: the caller's object may also be a
+                 # part elsewhere, and a later merge into one must not mutate
+                 # the other.
+                 JSON.parse(params.to_json)
                end
       @parts[index] = Completion::AssistantContent.text(existing.text, merged)
     end

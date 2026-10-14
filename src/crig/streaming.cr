@@ -757,9 +757,12 @@ module Crig
       if current = text.additional_params
         Crig::JSONUtils.merge_text_additional_params(current, additional_params)
       else
+        # Keep a copy: the caller's object may also be a part's params in the
+        # canonical accumulator, and a later merge into either must not mutate
+        # the other.
         @assistant_items[index] = Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Text,
-          text: Crig::Completion::Text.new(text.text, additional_params),
+          text: Crig::Completion::Text.new(text.text, JSON.parse(additional_params.to_json)),
         )
       end
     end

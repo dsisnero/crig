@@ -148,6 +148,22 @@ module Crig::Providers::OpenAI
         text.try(&.additional_params).should be_nil
       end
 
+      it "publishes a message stated only by snapshots, with its annotations" do
+        first = ResponsesCitationFixtures.url_citation(0, 4, "https://a.example")
+        second = ResponsesCitationFixtures.url_citation(0, 4, "https://b.example")
+        message = ResponsesCitationFixtures.annotated_message(
+          "msg_1",
+          [{"Part one.", [first]}, {"Part two.", [second]}]
+        )
+        text = ResponsesCitationFixtures.ended_text([
+          ResponsesCitationFixtures.item_done(0, 1, message),
+          ResponsesCitationFixtures.completed_with(2, [message]),
+        ])
+
+        text.try(&.text).should eq("Part one.Part two.")
+        ResponsesCitationFixtures.annotations_of(text).should eq([first, second])
+      end
+
       it "attaches annotations beside an interleaved function call" do
         citation = ResponsesCitationFixtures.url_citation(0, 4, "https://a.example")
         call = JSON.parse(%({

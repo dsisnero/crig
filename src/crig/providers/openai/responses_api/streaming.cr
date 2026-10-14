@@ -477,6 +477,7 @@ module Crig
           attached_extras_items = Set(String).new
           attached_extras_slots = Set(Int64).new
           pending_extras = [] of JSON::Any
+          snapshot_publications = [] of Tuple(OutputMessage, String?)
           message_item_phases = {} of String => String
 
           text.each_line do |line|
@@ -497,15 +498,25 @@ module Crig
                   message = output.message
                   next unless message
                   record_message_phase(message, message_item_phases)
-                  extras = attachable_message_extras(
-                    message,
-                    index.to_i64,
-                    message.phase.presence || message_item_phases[message.id]?,
-                    streamed_text_items,
-                    attached_extras_items,
-                    attached_extras_slots,
-                  )
-                  pending_extras << extras if extras
+                  phase = message.phase.presence || message_item_phases[message.id]?
+                  # A message no delta built (a gateway that states its answer
+                  # only in a snapshot) publishes its text and extras here,
+                  # once, rather than being dropped (upstream #2636).
+                  if !message.id.empty? && !message.content.empty? &&
+                     !streamed_text_items.includes?(message.id) &&
+                     !attached_extras_items.includes?(message.id)
+                    snapshot_publications << {message, phase}
+                  else
+                    extras = attachable_message_extras(
+                      message,
+                      index.to_i64,
+                      phase,
+                      streamed_text_items,
+                      attached_extras_items,
+                      attached_extras_slots,
+                    )
+                    pending_extras << extras if extras
+                  end
                 end
               end
             when StreamingDeltaChunk
@@ -597,6 +608,23 @@ module Crig
           pending_extras.each do |extras|
             raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
           end
+          # Snapshot-only messages publish after the delta extras, so a
+          # `text_additional_params` chunk attaches to the delta's text part
+          # rather than to a snapshot text part minted after it.
+          snapshot_publications.each do |(message, phase)|
+            message.content.each do |content|
+              raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(content.text)
+              if extras = message_content_extras(content)
+                raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
+              end
+            end
+            if phase
+              raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(
+                JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => {"phase" => phase}}.to_json)
+              )
+            end
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id)
+          end
           raw_choices.concat(tool_calls)
           raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).final_response(
             ResponsesStreamingCompletionResponse.new(final_usage)
@@ -683,6 +711,17 @@ module Crig
           return if inner.empty?
 
           JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => inner}.to_json)
+        end
+
+        # One content part's own extras, wrapped for the text part it builds.
+        # Extras of several parts merge onto the one text part their item
+        # publishes, so annotation arrays concatenate in content-part order.
+        private def message_content_extras(content : AssistantContent) : JSON::Any?
+          return unless content.kind.output_text?
+          extras = content.extras
+          return unless extras
+
+          JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => extras}.to_json)
         end
       end
     end
