@@ -429,6 +429,14 @@ src/loaders/epub/loader/tests.rs::test::stripped_xml_preserves_markup_boundaries
 src/loaders/epub/loader/tests.rs::test::stripped_xml_rejects_unknown_references	test	ported	spec/crig/loaders/epub/strip_xml_spec.cr	Unknown references are errors rather than silently deleted text (upstream #2561).
 src/loaders/epub/loader/tests.rs::test::stripped_xml_rejects_invalid_character_references	test	ported	spec/crig/loaders/epub/strip_xml_spec.cr	Invalid character references are errors (upstream #2561).
 src/loaders/epub/loader/tests.rs::test::stripped_xml_rejects_unterminated_references	test	ported	spec/crig/loaders/epub/strip_xml_spec.cr	Unterminated references are errors (upstream #2561).
+src/transcript.rs::enum::TranscriptError	enum	ported	src/crig/transcript.cr,spec/crig/transcript_spec.cr	Ported as `Crig::Transcript::TranscriptError` with kind/index/call_id (upstream #2403).
+src/transcript.rs::func::validate_canonical	func	ported	src/crig/transcript.cr,spec/crig/transcript_spec.cr	Ported as `Crig::Transcript.validate_canonical` (upstream #2403).
+src/transcript.rs::func::tool_result_output	func	ported	src/crig/transcript.cr,spec/crig/transcript_spec.cr	Ported as `Crig::Transcript.tool_result_output` (upstream #2403).
+src/transcript.rs::func::tool_result_message	func	ported	src/crig/transcript.cr,spec/crig/transcript_spec.cr	Ported as `Crig::Transcript.tool_result_message` (upstream #2403).
+src/transcript/validator_tests.rs::test::canonical_transcripts_pass	test	ported	spec/crig/transcript_spec.cr	Canonical transcripts pass (upstream #2403).
+src/transcript/validator_tests.rs::test::consecutive_assistant_is_rejected	test	ported	spec/crig/transcript_spec.cr	Consecutive assistant messages are rejected (upstream #2403).
+src/transcript/validator_tests.rs::test::unanswered_and_orphan_results_are_rejected	test	ported	spec/crig/transcript_spec.cr	Unanswered tool calls and orphan results are rejected (upstream #2403).
+src/transcript/validator_tests.rs::test::a_result_answers_only_its_own_call	test	ported	spec/crig/transcript_spec.cr	A result answers only the call whose id it carries (upstream #2403).
 src/loaders/epub/text_processors.rs::trait::TextProcessor	trait	ported	src/crig/loaders/epub/text_processors.cr,spec/crig_spec.cr	Ported as a Crystal processor contract with matching raw/XML implementations and parity coverage; Rust associated error typing is adapted into raised Crystal exceptions.
 src/loaders/file.rs::enum::FileLoaderError	enum	ported	src/crig/loaders/file.cr,spec/crig_spec.cr	Ported as a Crystal exception class with kind-tagged constructors for invalid glob, IO, glob/pattern, and UTF-8 conversion failures instead of the Rust `thiserror` enum.
 src/loaders/file.rs::func::read	func	ported	src/crig/loaders/file.cr,spec/crig_spec.cr	File and byte-array reading are ported through `FileLoader#read`.
