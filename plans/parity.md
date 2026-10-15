@@ -69,6 +69,7 @@ completed history and must not be used to choose new work.
 ### Phase 4 — Operations and unified errors (in progress)
 
 - [x] Redact `ToolOutput` in its debug rendering (upstream #2589): `Crig::Tool::ToolOutput#inspect` (and `to_s`) reports only the content count and kinds (`text`/`json`/`image`), never the tool content, so a text block, a JSON block, or an image's bytes never leak into logs or failure output. Coverage: `spec/crig/tool/output_debug_spec.cr` (ported from `tool/output/debug_tests.rs`).
+- [x] Redact `ToolExecutionError` in its debug rendering (upstream #2589): `Crig::Tool::ToolExecutionError#inspect` reports kind/retryable/code/http-status/refusal but renders `model_output` as `"<redacted>"` and shows only `source_configured`, never the model feedback, the message, or the source's detail. Coverage: `spec/crig/tool/result_debug_spec.cr` (ported from the `envelope_is_classified_cloneable_downcastable_and_redacted` cell of `tool/result/tests.rs`).
 
 ### Phase 5 — Transcripts, ids, and reasoning provenance (in progress)
 

@@ -164,6 +164,20 @@ module Crig
       def to_s(io : IO) : Nil
         io << @kind.as_str << ": " << @message
       end
+
+      # Diagnostics only: the model-visible output and the source's detail are
+      # redacted, so a tool that echoes a credential into its error never leaks
+      # it through logs or failure output (upstream #2589).
+      def inspect(io : IO) : Nil
+        io << "ToolExecutionError(kind: " << @kind.as_str
+        io << ", retryable: " << @retryable.inspect
+        io << ", code: " << @code.inspect
+        io << ", http_status: " << @http_status.inspect
+        io << ", refusal: " << @refusal
+        io << ", model_output: \"<redacted>\""
+        io << ", source_configured: " << (@source.nil? ? "false" : "true")
+        io << ')'
+      end
     end
 
     struct ToolResult
