@@ -142,10 +142,13 @@ module Crig
         end
       end
 
-      # Whether the transport marked this failure transient and worth a retry
-      # (upstream #2500). False when no provider response carried a verdict.
+      # Whether the provider response's retry verdict is positive (upstream
+      # #2500, #2582): a refusal is never retryable, a non-success status is
+      # classified by `retryable_status`, and otherwise the transport's
+      # `transient` verdict decides. False when no provider response carried a
+      # verdict.
       def retryable? : Bool
-        @provider_response.try(&.transient) == true
+        @provider_response.try(&.retryable?) == true
       end
 
       # Whether this is the provider's final verdict on the content.

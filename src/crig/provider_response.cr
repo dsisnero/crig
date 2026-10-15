@@ -56,6 +56,66 @@ module Crig
       copy(refusal: refusal)
     end
 
+    # Attach the HTTP status a transport reported beside a reply that was first
+    # preserved without one. A status already captured wins.
+    def with_status(status : Int32?) : self
+      return self if @status
+
+      copy(status: status)
+    end
+
+    # The provider's own machine-readable code for the failure: the transport's
+    # explicit code when it gave one, else the code the body names
+    # (`body_code`).
+    def machine_code : String?
+      @code.presence || self.class.body_code(@body)
+    end
+
+    # False for refusals. Otherwise a non-success HTTP status is classified by
+    # `retryable_status`, and an absent or successful status defers to the
+    # transport's `transient` verdict (defaulting to false).
+    def retryable? : Bool
+      return false if @refusal == true
+
+      if (status = @status) && !(200..299).includes?(status)
+        self.class.retryable_status(status)
+      else
+        @transient == true
+      end
+    end
+
+    # Non-success statuses a caller may reasonably retry: 408, 425, 429, and
+    # the 5xx family.
+    def self.retryable_status(status : Int32?) : Bool
+      return false if status.nil?
+
+      case status
+      when 408, 425, 429 then true
+      when 500..599      then true
+      else                    false
+      end
+    end
+
+    # The first nonempty string at `error.code`, `error.status`, or
+    # `error.type`, in that order. Invalid JSON, non-string fields, and missing
+    # envelopes name no code.
+    def self.body_code(body : String) : String?
+      value =
+        begin
+          JSON.parse(body)
+        rescue JSON::ParseException
+          return
+        end
+      error = value.as_h?.try { |object| object["error"]? }
+      return if error.nil?
+
+      {"code", "status", "type"}.each do |field|
+        code = error.as_h?.try { |object| object[field]? }.try(&.as_s?)
+        return code if code && !code.empty?
+      end
+      nil
+    end
+
     private def copy(
       status : Int32? = @status,
       body : String = @body,
