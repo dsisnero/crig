@@ -1397,9 +1397,13 @@ module Crig
 
       enum ToolResultContentType
         Text
+        ImageUrl
 
         def to_wire : String
-          "text"
+          case self
+          in Text     then "text"
+          in ImageUrl then "image_url"
+          end
         end
       end
 

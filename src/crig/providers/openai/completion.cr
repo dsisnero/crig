@@ -397,13 +397,28 @@ module Crig
 
           @[JSON::Field(key: "type")]
           getter type : ToolResultContentType = ToolResultContentType::Text
-          getter text : String
+          @[JSON::Field(emit_null: false)]
+          getter text : String?
+          @[JSON::Field(key: "image_url", emit_null: false)]
+          getter image_url : ImageUrl?
 
-          def initialize(@text : String, @type : ToolResultContentType = ToolResultContentType::Text)
+          def initialize(
+            @text : String? = nil,
+            @type : ToolResultContentType = ToolResultContentType::Text,
+            @image_url : ImageUrl? = nil,
+          )
           end
 
           def self.from_string(text : String) : self
             new(text)
+          end
+
+          def self.image(url : String, detail : String = "auto") : self
+            new(type: ToolResultContentType::ImageUrl, image_url: ImageUrl.new(url, detail))
+          end
+
+          def has_image? : Bool
+            @type.image_url?
           end
         end
 
@@ -428,13 +443,22 @@ module Crig
             end
           end
 
+          def self.from_parts(parts : Array(ToolResultContent)) : self
+            new(Kind::Array, array_value: parts)
+          end
+
           def as_text : String
             case @kind
             in .array?
-              (@array_value || [] of ToolResultContent).map(&.text).join('\n')
+              (@array_value || [] of ToolResultContent).map { |part| part.text || "" }.join('\n')
             in .string?
               @string_value || ""
             end
+          end
+
+          # Whether any block is an image, which cannot be flattened to a string.
+          def has_image? : Bool
+            @kind.array? && (@array_value || [] of ToolResultContent).any?(&.has_image?)
           end
 
           def to_array : self
@@ -663,10 +687,31 @@ module Crig
             end
           end
 
+          # The `image_url` a tool-result image becomes. Error messages never
+          # expose raw image bytes (upstream #2613).
+          private def self.tool_result_image_url(image : Crig::Completion::Image) : String
+            case image.data.kind
+            in .url?
+              image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI tool-result image URL is missing")
+            in .base64?
+              media_type = image.media_type || raise Crig::Completion::CompletionError.new(
+                "a base64 image in a tool result needs a media type to build its data URI")
+              data = image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI tool-result base64 image is missing")
+              "data:#{Crig::Completion::MimeType.image_to_mime_type(media_type)};base64,#{data}"
+            in .raw?
+              raise Crig::Completion::CompletionError.new("raw image bytes are not supported in a tool result; encode as base64 first")
+            in .file_id?
+              raise Crig::Completion::CompletionError.new("a provider-side file id is not supported in a tool result on this surface; use a URL or base64")
+            in .string?, .unknown?
+              raise Crig::Completion::CompletionError.new("this image carries no usable source; use a URL or base64")
+            end
+          end
+
           # ameba:disable Metrics/CyclomaticComplexity
           def self.from_core_message(
             message : Crig::Completion::Message,
             tool_result_array_content : Bool = false,
+            supports_image_tool_results : Bool = false,
           ) : Array(self)
             case message.role
             in .user?
@@ -722,16 +767,35 @@ module Crig
                     pending_user_content = [] of UserContent
                   end
                   parts = tool_result.content.to_a.map do |entry|
-                    entry.text.try(&.text) || entry.json_value.try(&.to_json) ||
-                      raise Crig::Completion::CompletionError.new("OpenAI Chat Completions does not support images in tool results")
+                    if text = entry.text
+                      ToolResultContent.from_string(text.text)
+                    elsif value = entry.json_value
+                      ToolResultContent.from_string(value.to_json)
+                    elsif image = entry.image
+                      if supports_image_tool_results
+                        ToolResultContent.image(tool_result_image_url(image))
+                      else
+                        # Reject unsupported images instead of silently removing
+                        # tool output (upstream #2613).
+                        raise Crig::Completion::CompletionError.invalid_request(
+                          "this provider does not accept an image in a tool result. " \
+                          "Official OpenAI refuses it on Chat Completions (and the GPT-5 " \
+                          "family accepts the request while ignoring the image); use the " \
+                          "Responses API, which carries images in `function_call_output`, " \
+                          "or a server that sets `SUPPORTS_IMAGE_TOOL_RESULTS` " \
+                          "(llama.cpp does)",
+                        )
+                      end
+                    else
+                      raise Crig::Completion::CompletionError.new("OpenAI tool-result content carries no usable value")
+                    end
                   end
-                  content_value = if tool_result_array_content
-                                    ToolResultContentValue.new(
-                                      ToolResultContentValue::Kind::Array,
-                                      array_value: parts.map { |part| ToolResultContent.from_string(part) },
-                                    )
+                  # An image cannot be flattened to a string, so array form is
+                  # forced regardless of `tool_result_array_content`.
+                  content_value = if parts.any?(&.has_image?) || tool_result_array_content
+                                    ToolResultContentValue.from_parts(parts)
                                   else
-                                    ToolResultContentValue.from_string(parts.join('\n'))
+                                    ToolResultContentValue.from_string(parts.map { |part| part.text || "" }.join('\n'))
                                   end
                   messages << self.tool_result(tool_result.wire_call_id, content_value)
                 in .video?
@@ -1131,12 +1195,14 @@ module Crig
           getter request : Crig::Completion::Request::CompletionRequest
           getter? strict_tools : Bool
           getter? tool_result_array_content : Bool
+          getter? supports_image_tool_results : Bool
 
           def initialize(
             @model : String,
             @request : Crig::Completion::Request::CompletionRequest,
             @strict_tools : Bool = false,
             @tool_result_array_content : Bool = false,
+            @supports_image_tool_results : Bool = false,
           )
           end
         end
@@ -1177,7 +1243,11 @@ module Crig
             end
 
             partial_history.each do |message|
-              converted = Message.from_core_message(message, params.tool_result_array_content?)
+              converted = Message.from_core_message(
+                message,
+                params.tool_result_array_content?,
+                params.supports_image_tool_results?,
+              )
               converted.each { |item| full_history << item }
             end
 
@@ -1484,12 +1554,14 @@ module Crig
         getter model : String
         getter? strict_tools : Bool
         getter? tool_result_array_content : Bool
+        getter? supports_image_tool_results : Bool
 
         def initialize(
           @client : CompletionsClient,
           @model : String,
           @strict_tools : Bool = false,
           @tool_result_array_content : Bool = false,
+          @supports_image_tool_results : Bool = false,
         )
         end
 
@@ -1498,15 +1570,21 @@ module Crig
         end
 
         def with_model(model : String) : self
-          self.class.new(@client, model, @strict_tools, @tool_result_array_content)
+          self.class.new(@client, model, @strict_tools, @tool_result_array_content, @supports_image_tool_results)
         end
 
         def with_strict_tools : self
-          self.class.new(@client, @model, true, @tool_result_array_content)
+          self.class.new(@client, @model, true, @tool_result_array_content, @supports_image_tool_results)
         end
 
         def with_tool_result_array_content : self
-          self.class.new(@client, @model, @strict_tools, true)
+          self.class.new(@client, @model, @strict_tools, true, @supports_image_tool_results)
+        end
+
+        # Declare that the endpoint carries images in `role:"tool"` messages
+        # (llama.cpp does; official OpenAI Chat Completions does not).
+        def with_supports_image_tool_results : self
+          self.class.new(@client, @model, @strict_tools, @tool_result_array_content, true)
         end
 
         def composes_native_output_with_tools? : Bool
@@ -1689,7 +1767,7 @@ module Crig
 
         private def build_request_payload(request : Crig::Completion::Request::CompletionRequest) : Hash(String, JSON::Any)
           Chat::CompletionRequest.from_openai_request_params(
-            Chat::OpenAIRequestParams.new(@model, request, @strict_tools, @tool_result_array_content)
+            Chat::OpenAIRequestParams.new(@model, request, @strict_tools, @tool_result_array_content, @supports_image_tool_results)
           ).to_json_value.as_h
         end
 
