@@ -1325,6 +1325,33 @@ module Crig
               @id = fid
               @function = func
             end
+
+            # Whether this fragment names a tool.
+            def has_nonempty_name? : Bool
+              name = function.name
+              !!name && !name.empty?
+            end
+
+            # Whether this one fragment opens a whole call: the shape
+            # llama.cpp-based servers emit.
+            def starts_new_tool_call? : Bool
+              has_nonempty_name? && !!(function.arguments.nil? || function.arguments.try(&.empty?))
+            end
+
+            # Whether this fragment belongs to a different call than the one
+            # open at its index (upstream #2617). Some gateways stream two
+            # distinct calls under one `index`: a new id plus either a
+            # different name or an argument-less opening fragment is a second
+            # call; anything else continues the call already open.
+            def evicts?(existing_id : String, existing_name : String) : Bool
+              return false if existing_id.empty? || existing_name.empty?
+
+              new_id = id
+              return false if new_id.nil? || new_id.empty? || existing_id == new_id
+              return false unless has_nonempty_name?
+
+              existing_name != function.name.as(String) || starts_new_tool_call?
+            end
           end
 
           struct Delta
@@ -1594,11 +1621,16 @@ module Crig
 
             delta.tool_calls.each do |tool_call|
               index = tool_call.index
-              id = tool_call.id || tool_calls[index]?.try(&.[0]) || ""
+              existing = tool_calls[index]?
+              if existing && tool_call.evicts?(existing[0], existing[1])
+                tool_calls.delete(index)
+                existing = nil
+              end
+              id = tool_call.id || existing.try(&.[0]) || ""
               incoming_name = tool_call.function.name
-              name = incoming_name || tool_calls[index]?.try(&.[1]) || ""
+              name = incoming_name || existing.try(&.[1]) || ""
               arguments_delta = tool_call.function.arguments || ""
-              existing_args = tool_calls[index]?.try(&.[2]) || ""
+              existing_args = existing.try(&.[2]) || ""
               combined_arguments = existing_args + arguments_delta
               tool_calls[index] = {id, name, combined_arguments}
 
