@@ -1201,6 +1201,8 @@ module Crig
           getter model : String
           @[JSON::Field(key: "system_fingerprint")]
           getter system_fingerprint : String?
+          @[JSON::Field(key: "service_tier")]
+          getter service_tier : String?
           @[JSON::Field(ignore: true)]
           getter choices : Array(Choice)
           getter usage : OpenAIUsage?
@@ -1213,6 +1215,7 @@ module Crig
             @choices : Array(Choice),
             @usage : OpenAIUsage? = nil,
             @system_fingerprint : String? = nil,
+            @service_tier : String? = nil,
           )
           end
 
@@ -1258,6 +1261,7 @@ module Crig
               hash["choices"].as_a.map { |choice| Choice.from_json_value(choice) },
               hash["usage"]?.try { |usage| OpenAIUsage.from_json(usage.to_json) },
               hash["system_fingerprint"]?.try(&.as_s?),
+              hash["service_tier"]?.try(&.as_s?),
             )
           end
 
