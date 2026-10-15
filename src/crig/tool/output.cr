@@ -65,6 +65,11 @@ module Crig
         io << "ToolOutput(content_count: #{@content.len}, content_kinds: #{kinds})"
       end
 
+      # Shape only: the content kinds and count, never the tool content.
+      def inspect(io : IO) : Nil
+        to_s(io)
+      end
+
       def ==(other : self) : Bool
         @content.to_a == other.content.to_a
       end

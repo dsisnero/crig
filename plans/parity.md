@@ -66,6 +66,10 @@ completed history and must not be used to choose new work.
 - [x] Port the classifier composition helpers (upstream #2617, #2258): `classify_with_repair` retries once after a repair and maps the unrepairable/still-corrupt outcomes, `classify_or` consults a fallback only after a `Corrupt` first pass and preserves the first error when the fallback is `Unknown`, and `classify_or_untagged` only falls back when the frame lacks the tag. Coverage: `spec/crig/providers/internal/wire_repair_spec.cr` (characterization; upstream documents these contracts but has no dedicated test cells).
 - [ ] The wire model that consumes these frames (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport`, one typed decoder and one fold per wire, the `Json` whole-document decoder, `Descriptor`/`Capabilities`) is still pending.
 
+### Phase 4 — Operations and unified errors (in progress)
+
+- [x] Redact `ToolOutput` in its debug rendering (upstream #2589): `Crig::Tool::ToolOutput#inspect` (and `to_s`) reports only the content count and kinds (`text`/`json`/`image`), never the tool content, so a text block, a JSON block, or an image's bytes never leak into logs or failure output. Coverage: `spec/crig/tool/output_debug_spec.cr` (ported from `tool/output/debug_tests.rs`).
+
 ### Phase 5 — Transcripts, ids, and reasoning provenance (in progress)
 
 - [x] Port the counter/newtype ids (upstream #2419): `Crig::RunId` (a nonzero process-local counter with transparent integer serde, decimal `parse`, `RunId(42)` debug, and `from_raw(0)` → nil) and `Crig::ConversationId` (a transparent string key) plus `Crig::ParseIdError`; `HookContext#run_id` now carries the counter `RunId`. Coverage: `spec/crig/id_spec.cr` (ported from `id/tests.rs`). Owned dispatch has no Crystal equivalent (the GC owns the erased model handles).
