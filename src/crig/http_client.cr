@@ -3,6 +3,7 @@ require "http/headers"
 require "http/request"
 require "./http_client/multipart"
 require "./http_client/retry"
+require "./http_client/framing"
 require "./http_client/sse"
 
 module Crig
