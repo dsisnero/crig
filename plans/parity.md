@@ -77,6 +77,7 @@ completed history and must not be used to choose new work.
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)
 
+- [x] Port bounded SSE tail-byte counting (upstream #2502): `Crig::Observe::SseTail` counts bytes after the most recent SSE event delimiter across body chunks without retaining frame data; a leading BOM is ignored even split across chunks, LF/CRLF/bare-CR delimiters and blank lines are chunking-independent, and a partial trailing frame stays counted. Coverage: `spec/crig/observe/sse_tail_spec.cr` (ported from `observe/sse_tail/tests.rs`).
 - [x] Restore the observe scrub helpers (upstream #2502): `Crig::Observe.diagnostic_url_secrets` extracts a URL's credentials (userinfo and named query secrets, raw and percent-decoded) and `Crig::Observe.scrub_diagnostic` redacts a diagnostic carrying a secret or sensitive marker, truncates one over 512 characters, and strips control characters. Coverage: `spec/crig/observe_spec.cr` (ported from `observe/adapter/tests.rs`). Treating a truncated stream as retryable remains pending.
 
 ### Phase 7 — OpenAI-family wire parity (in progress)
