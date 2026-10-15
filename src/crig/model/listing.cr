@@ -11,6 +11,9 @@ module Crig
       getter created_at : Int64?
       getter owned_by : String?
       getter context_length : Int32?
+      # Provider-reported output-token ceiling, or `nil` when unreported.
+      # Distinct from context length and not automatically applied to requests.
+      getter max_output_tokens : Int32?
 
       def initialize(
         @id : String,
@@ -20,6 +23,7 @@ module Crig
         @created_at : Int64? = nil,
         @owned_by : String? = nil,
         @context_length : Int32? = nil,
+        @max_output_tokens : Int32? = nil,
       )
       end
 
