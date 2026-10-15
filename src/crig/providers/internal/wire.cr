@@ -106,6 +106,73 @@ module Crig
           decode_known(String.new(line)) { |json| decode.call(json) }
         end
 
+        # Retry classification once after repairing a `Corrupt` frame. Initial
+        # `Known` and `Unknown` results pass through. No repair returns
+        # `on_unrepairable`'s error; a repaired frame must classify as `Known`
+        # or returns `on_still_corrupt`'s error.
+        def self.classify_with_repair(
+          data : String,
+          classify : String -> ::Crig::Wire::WireEvent(T),
+          repair : String -> String?,
+          on_unrepairable : JSON::ParseException -> JSON::ParseException,
+          on_still_corrupt : -> JSON::ParseException,
+        ) : ::Crig::Wire::WireEvent(T) forall T
+          event = classify.call(data)
+          return event unless event.kind.corrupt?
+
+          error = event.error.as(JSON::ParseException)
+          if repaired = repair.call(data)
+            result = classify.call(repaired)
+            result.kind.known? ? result : ::Crig::Wire::WireEvent(T).corrupt(on_still_corrupt.call)
+          else
+            ::Crig::Wire::WireEvent(T).corrupt(on_unrepairable.call(error))
+          end
+        end
+
+        # Try `then` only when `first` returns `Corrupt`. Return `then`'s known
+        # event or corrupt error. If `then` returns `Unknown`, preserve
+        # `first`'s error. Initial `Known` and `Unknown` results pass through.
+        def self.classify_or(
+          data : String,
+          first : String -> ::Crig::Wire::WireEvent(T),
+          fallback : String -> ::Crig::Wire::WireEvent(T),
+        ) : ::Crig::Wire::WireEvent(T) forall T
+          event = first.call(data)
+          return event unless event.kind.corrupt?
+
+          first_error = event.error.as(JSON::ParseException)
+          result = fallback.call(data)
+          if result.kind.known? || result.kind.corrupt?
+            result
+          else
+            ::Crig::Wire::WireEvent(T).corrupt(first_error)
+          end
+        end
+
+        # `classify_or` for a wire whose events carry `tag`: only a frame without
+        # the tag falls back to `then`. A tagged frame that fails its typed
+        # decode stays corrupt, rather than passing for the fallback's shape.
+        def self.classify_or_untagged(
+          data : String,
+          tag : String,
+          first : String -> ::Crig::Wire::WireEvent(T),
+          fallback : String -> ::Crig::Wire::WireEvent(T),
+        ) : ::Crig::Wire::WireEvent(T) forall T
+          classify_or(data, first, ->(frame : String) do
+            tagged =
+              begin
+                scan_discriminators(frame, [tag], false).try(&.any?(&.present?)) || false
+              rescue JSON::ParseException
+                false
+              end
+            if tagged
+              ::Crig::Wire::WireEvent(T).unknown(tag, ::Crig::Streaming::UnknownPayload.new(JSON.parse(frame)))
+            else
+              fallback.call(frame)
+            end
+          end)
+        end
+
         # Parse the payload for raw passthrough after classifying a frame as
         # unknown.
         private def self.unknown_with_payload(
