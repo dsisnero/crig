@@ -587,6 +587,8 @@ module Crig
           in .audio?
             audio = value.input_audio || raise Crig::Completion::CompletionError.new("Missing OpenAI input audio content")
             new(Kind::InputAudio, input_audio: audio)
+          in .file?
+            raise Crig::Completion::CompletionError.new("OpenRouter does not support OpenAI file content parts")
           end
         end
 

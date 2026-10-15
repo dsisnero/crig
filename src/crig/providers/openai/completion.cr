@@ -336,19 +336,43 @@ module Crig
           end
         end
 
+        # A `file` content part: inline base64 (`file_data` + `filename`) or a
+        # provider-side `file_id`.
+        struct FileData
+          include JSON::Serializable
+
+          @[JSON::Field(key: "file_data", emit_null: false)]
+          getter file_data : String?
+          @[JSON::Field(emit_null: false)]
+          getter filename : String?
+          @[JSON::Field(key: "file_id", emit_null: false)]
+          getter file_id : String?
+
+          def initialize(@file_data : String? = nil, @filename : String? = nil, @file_id : String? = nil)
+          end
+        end
+
         struct UserContent
           enum Kind
             Text
             Image
             Audio
+            File
           end
 
           getter kind : Kind
           getter text : String?
           getter image_url : ImageUrl?
           getter input_audio : InputAudio?
+          getter file : FileData?
 
-          def initialize(@kind : Kind, @text : String? = nil, @image_url : ImageUrl? = nil, @input_audio : InputAudio? = nil)
+          def initialize(
+            @kind : Kind,
+            @text : String? = nil,
+            @image_url : ImageUrl? = nil,
+            @input_audio : InputAudio? = nil,
+            @file : FileData? = nil,
+          )
           end
 
           def self.text(text : String) : self
@@ -361,6 +385,10 @@ module Crig
 
           def self.audio(data : String, format : String) : self
             new(Kind::Audio, input_audio: InputAudio.new(data, format))
+          end
+
+          def self.file(file : FileData) : self
+            new(Kind::File, file: file)
           end
 
           def self.from_string(text : String) : self
@@ -385,6 +413,12 @@ module Crig
                   json.field "type", "input_audio"
                   json.field "input_audio" do
                     audio.to_json(json)
+                  end
+                in .file?
+                  file = @file || raise Crig::Completion::CompletionError.new("Missing OpenAI file content")
+                  json.field "type", "file"
+                  json.field "file" do
+                    file.to_json(json)
                   end
                 end
               end
@@ -745,6 +779,32 @@ module Crig
             end
           end
 
+          # The `file` part a PDF or provider file-id document becomes, or a
+          # literal text part for a non-PDF document (upstream #2613).
+          private def self.document_user_content(document : Crig::Completion::Document) : UserContent
+            data = document.data
+            if data.kind.file_id?
+              return UserContent.file(FileData.new(file_id: data.string_value))
+            end
+            if document.media_type == Crig::Completion::DocumentMediaType::PDF
+              unless data.kind.base64?
+                raise Crig::Completion::CompletionError.new("A PDF document must be base64 or a provider file id")
+              end
+              return UserContent.file(FileData.new(
+                file_data: "data:application/pdf;base64,#{data.string_value || ""}",
+                filename: "document.pdf",
+              ))
+            end
+            case data.kind
+            in .base64?, .string?
+              UserContent.text(data.string_value || raise Crig::Completion::CompletionError.new("Document text is missing"))
+            in .url?, .raw?, .unknown?
+              raise Crig::Completion::CompletionError.new("Documents must be base64 or a string")
+            in .file_id?
+              UserContent.file(FileData.new(file_id: data.string_value))
+            end
+          end
+
           # ameba:disable Metrics/CyclomaticComplexity
           def self.from_core_message(
             message : Crig::Completion::Message,
@@ -779,13 +839,7 @@ module Crig
                   end
                 in .document?
                   document = user_content.document || raise Crig::Completion::CompletionError.new("Missing document content")
-                  case document.data.kind
-                  in .base64?, .string?
-                    text = document.data.string_value || raise Crig::Completion::CompletionError.new("Document text is missing")
-                    pending_user_content << UserContent.text(text)
-                  in .url?, .raw?, .file_id?, .unknown?
-                    raise Crig::Completion::CompletionError.new("Documents must be base64 or a string")
-                  end
+                  pending_user_content << document_user_content(document)
                 in .audio?
                   audio = user_content.audio || raise Crig::Completion::CompletionError.new("Missing audio content")
                   case audio.data.kind
@@ -897,6 +951,15 @@ module Crig
                   audio = content.input_audio || raise Crig::Completion::CompletionError.new("Missing OpenAI audio content")
                   media_type = Crig::Completion::AudioMediaType.parse?(audio.format.upcase) || Crig::Completion::AudioMediaType::MP3
                   Crig::Completion::UserContent.audio(audio.data, media_type)
+                in .file?
+                  file = content.file || raise Crig::Completion::CompletionError.new("Missing OpenAI file content")
+                  if file_id = file.file_id
+                    Crig::Completion::UserContent.document_file_id(file_id)
+                  elsif data = file.file_data
+                    Crig::Completion::UserContent.document(data, Crig::Completion::DocumentMediaType::PDF)
+                  else
+                    raise Crig::Completion::CompletionError.new("OpenAI file content carries neither file_data nor file_id")
+                  end
                 end
               end
               widened_content = user_content.map { |content| content.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) }
@@ -1029,6 +1092,8 @@ module Crig
             when "input_audio"
               audio = hash["input_audio"]
               UserContent.new(UserContent::Kind::Audio, input_audio: InputAudio.from_json(audio.to_json))
+            when "file"
+              UserContent.file(FileData.from_json(hash["file"].to_json))
             else
               raise Crig::Completion::CompletionError.new("Unsupported OpenAI user content type: #{hash["type"].as_s}")
             end
