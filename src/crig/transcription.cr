@@ -96,8 +96,11 @@ module Crig
   struct TranscriptionResponse(T)
     getter text : String
     getter response : T
+    # Provider-reported token usage. Unreported counters remain nil; this field
+    # does not contain audio duration.
+    getter usage : Completion::Usage
 
-    def initialize(@text : String, @response : T)
+    def initialize(@text : String, @response : T, @usage : Completion::Usage = Completion::Usage.new)
     end
   end
 
