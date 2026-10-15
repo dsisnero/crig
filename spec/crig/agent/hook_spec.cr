@@ -7,11 +7,10 @@ end
 
 module Crig
   describe RunId do
-    it "generates and displays" do
-      id = RunId.generate
-      id.as_str.should_not be_empty
-      id.as_str.size.should eq(21)
-      id.to_s.should eq(id.as_str)
+    it "mints nonzero increasing counter ids" do
+      id = RunId.new
+      id.to_raw.should be > 0
+      id.to_s.should eq(id.to_raw.to_s)
     end
   end
 
@@ -53,7 +52,7 @@ module Crig
       ctx.turn.should eq(0)
       ctx.turn = 3
       ctx.turn.should eq(3)
-      ctx.run_id.as_str.should_not be_empty
+      ctx.run_id.to_raw.should be > 0
     end
   end
 

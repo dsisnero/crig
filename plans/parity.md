@@ -68,6 +68,7 @@ completed history and must not be used to choose new work.
 
 ### Phase 5 — Transcripts, ids, and reasoning provenance (in progress)
 
+- [x] Port the counter/newtype ids (upstream #2419): `Crig::RunId` (a nonzero process-local counter with transparent integer serde, decimal `parse`, `RunId(42)` debug, and `from_raw(0)` → nil) and `Crig::ConversationId` (a transparent string key) plus `Crig::ParseIdError`; `HookContext#run_id` now carries the counter `RunId`. Coverage: `spec/crig/id_spec.cr` (ported from `id/tests.rs`). Owned dispatch has no Crystal equivalent (the GC owns the erased model handles).
 - [x] Port the transcript validator (upstream #2403): `Transcript.validate_canonical` rejects consecutive assistant messages, unanswered tool-call ids, and orphan tool results with the offending index and call id; system messages reset the consecutive-assistant check but retain pending calls, and duplicate call ids count once. `Transcript.tool_result_output`/`tool_result_message` shape real and synthetic tool results. Coverage: `spec/crig/transcript_spec.cr` (ported from `transcript/validator_tests.rs`).
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)

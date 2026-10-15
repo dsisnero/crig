@@ -1,25 +1,6 @@
 require "json"
 
 module Crig
-  struct RunId
-    getter value : String
-
-    def self.generate : self
-      new(Crig.generate_id)
-    end
-
-    private def initialize(@value : String)
-    end
-
-    def as_str : String
-      @value
-    end
-
-    def to_s(io : IO) : Nil
-      io << @value
-    end
-  end
-
   class Scratchpad
     @inner : Tool::ToolContext = Tool::ToolContext.new
     @mutex : Mutex = Mutex.new(:reentrant)
@@ -72,7 +53,7 @@ module Crig
     getter scratchpad : Scratchpad
 
     def initialize(@is_streaming : Bool, @agent_name : String? = nil, scratchpad : Scratchpad? = nil)
-      @run_id = RunId.generate
+      @run_id = RunId.new
       @turn = 0
       @scratchpad = scratchpad || Scratchpad.new
     end
