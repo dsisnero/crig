@@ -1196,6 +1196,12 @@ module Crig
           getter? strict_tools : Bool
           getter? tool_result_array_content : Bool
           getter? supports_image_tool_results : Bool
+          # Whether `output_schema` maps to `response_format`.
+          getter? supports_response_format : Bool
+          # Whether `response_format` rides beside advertised tools before any
+          # tool result. When false, the format is deferred until a tool result
+          # exists, so it never suppresses tool calls.
+          getter? response_format_with_tools : Bool
 
           def initialize(
             @model : String,
@@ -1203,6 +1209,8 @@ module Crig
             @strict_tools : Bool = false,
             @tool_result_array_content : Bool = false,
             @supports_image_tool_results : Bool = false,
+            @supports_response_format : Bool = true,
+            @response_format_with_tools : Bool = false,
           )
           end
         end
@@ -1227,6 +1235,46 @@ module Crig
             @max_tokens : Int64? = nil,
             @additional_params : JSON::Any? = nil,
           )
+          end
+
+          # The `response_format` block merged into the request's additional
+          # params, or `additional_params` unchanged when the schema is absent,
+          # unsupported, or deferred until a tool result exists (upstream #2613).
+          private def self.response_format_params(
+            additional_params : JSON::Any?,
+            output_schema : JSON::Any?,
+            params : OpenAIRequestParams,
+            tools : Array(ToolDefinition),
+            history_has_tool_result : Bool,
+          ) : JSON::Any?
+            return additional_params unless output_schema
+            return additional_params unless params.supports_response_format?
+            return additional_params unless params.response_format_with_tools? || tools.empty? || history_has_tool_result
+
+            schema = OpenAI.sanitize_schema(output_schema)
+            response_format = OpenAI.build_json_any do |json|
+              json.object do
+                json.field "response_format" do
+                  json.object do
+                    json.field "type", "json_schema"
+                    json.field "json_schema" do
+                      json.object do
+                        json.field "name", output_schema["title"]?.try(&.as_s?) || "response_schema"
+                        json.field "strict", true
+                        json.field "schema" do
+                          schema.to_json(json)
+                        end
+                      end
+                    end
+                  end
+                end
+              end
+            end
+            if existing = additional_params
+              JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(existing.as_h, response_format.as_h).to_json)
+            else
+              response_format
+            end
           end
 
           def self.from_openai_request_params(params : OpenAIRequestParams) : self
@@ -1273,33 +1321,16 @@ module Crig
               params.strict_tools? ? definition.with_strict : definition
             end
 
-            additional_params = request.additional_params
-            if output_schema = request.output_schema
-              schema = OpenAI.sanitize_schema(output_schema)
-              response_format = OpenAI.build_json_any do |json|
-                json.object do
-                  json.field "response_format" do
-                    json.object do
-                      json.field "type", "json_schema"
-                      json.field "json_schema" do
-                        json.object do
-                          json.field "name", request.output_schema_name || "response_schema"
-                          json.field "strict", true
-                          json.field "schema" do
-                            schema.to_json(json)
-                          end
-                        end
-                      end
-                    end
-                  end
-                end
-              end
-              additional_params = if existing = additional_params
-                                    JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(existing.as_h, response_format.as_h).to_json)
-                                  else
-                                    response_format
-                                  end
-            end
+            # Defer `response_format` until a tool result exists unless the
+            # dialect supports both at once (upstream #2613).
+            history_has_tool_result = full_history.any?(&.kind.tool_result?)
+            additional_params = response_format_params(
+              request.additional_params,
+              request.output_schema,
+              params,
+              tools,
+              history_has_tool_result,
+            )
 
             new(
               request.model || params.model,
@@ -1555,6 +1586,8 @@ module Crig
         getter? strict_tools : Bool
         getter? tool_result_array_content : Bool
         getter? supports_image_tool_results : Bool
+        getter? supports_response_format : Bool
+        getter? response_format_with_tools : Bool
 
         def initialize(
           @client : CompletionsClient,
@@ -1562,6 +1595,8 @@ module Crig
           @strict_tools : Bool = false,
           @tool_result_array_content : Bool = false,
           @supports_image_tool_results : Bool = false,
+          @supports_response_format : Bool = true,
+          @response_format_with_tools : Bool = false,
         )
         end
 
@@ -1570,21 +1605,21 @@ module Crig
         end
 
         def with_model(model : String) : self
-          self.class.new(@client, model, @strict_tools, @tool_result_array_content, @supports_image_tool_results)
+          self.class.new(@client, model, @strict_tools, @tool_result_array_content, @supports_image_tool_results, @supports_response_format, @response_format_with_tools)
         end
 
         def with_strict_tools : self
-          self.class.new(@client, @model, true, @tool_result_array_content, @supports_image_tool_results)
+          self.class.new(@client, @model, true, @tool_result_array_content, @supports_image_tool_results, @supports_response_format, @response_format_with_tools)
         end
 
         def with_tool_result_array_content : self
-          self.class.new(@client, @model, @strict_tools, true, @supports_image_tool_results)
+          self.class.new(@client, @model, @strict_tools, true, @supports_image_tool_results, @supports_response_format, @response_format_with_tools)
         end
 
         # Declare that the endpoint carries images in `role:"tool"` messages
         # (llama.cpp does; official OpenAI Chat Completions does not).
         def with_supports_image_tool_results : self
-          self.class.new(@client, @model, @strict_tools, @tool_result_array_content, true)
+          self.class.new(@client, @model, @strict_tools, @tool_result_array_content, true, @supports_response_format, @response_format_with_tools)
         end
 
         def composes_native_output_with_tools? : Bool
@@ -1767,7 +1802,15 @@ module Crig
 
         private def build_request_payload(request : Crig::Completion::Request::CompletionRequest) : Hash(String, JSON::Any)
           Chat::CompletionRequest.from_openai_request_params(
-            Chat::OpenAIRequestParams.new(@model, request, @strict_tools, @tool_result_array_content, @supports_image_tool_results)
+            Chat::OpenAIRequestParams.new(
+              @model,
+              request,
+              @strict_tools,
+              @tool_result_array_content,
+              @supports_image_tool_results,
+              @supports_response_format,
+              @response_format_with_tools,
+            )
           ).to_json_value.as_h
         end
 
