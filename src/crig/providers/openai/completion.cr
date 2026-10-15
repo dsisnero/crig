@@ -491,8 +491,11 @@ module Crig
         struct Function
           getter name : String
           getter arguments : JSON::Any
+          # The raw string arguments when they were empty or did not parse, so
+          # a truncated turn can drop the call instead of failing the reply.
+          getter arguments_raw : String?
 
-          def initialize(@name : String, @arguments : JSON::Any)
+          def initialize(@name : String, @arguments : JSON::Any, @arguments_raw : String? = nil)
           end
 
           def to_json_value : JSON::Any
@@ -685,6 +688,41 @@ module Crig
             else
               raise Crig::Completion::CompletionError.new("Unsupported OpenAI message role: #{hash["role"].as_s}")
             end
+          end
+
+          # Apply the choice-level tool-call truncation policy (upstream #2532):
+          # under a `length` terminal, a call whose arguments were empty or did
+          # not parse is dropped (the turn was cut off); otherwise the rest of
+          # the turn survives and an unusable call stays loud.
+          def self.apply_tool_call_policy(message : Message, finish_reason : String) : Message
+            return message if message.tool_calls.empty?
+
+            truncated = finish_reason == "length"
+            kept = [] of ToolCall
+            message.tool_calls.each do |call|
+              if raw = call.function.arguments_raw
+                next if truncated
+                unless raw.strip.empty?
+                  raise Crig::Completion::CompletionError.new("OpenAI tool call arguments are not valid JSON")
+                end
+              end
+              kept << call
+            end
+            return message if kept.size == message.tool_calls.size
+
+            Message.new(
+              message.kind,
+              message.system_content,
+              message.user_content,
+              message.assistant_content,
+              message.refusal,
+              message.audio,
+              message.name,
+              kept,
+              message.reasoning_content,
+              message.tool_call_id,
+              message.tool_result_content,
+            )
           end
 
           # The `image_url` a tool-result image becomes. Error messages never
@@ -1018,19 +1056,29 @@ module Crig
 
           private def self.parse_tool_call(value : JSON::Any) : ToolCall
             hash = value.as_h
+            type = hash["type"]?.try(&.as_s?) || "function"
+            unless type == "function"
+              raise Crig::Completion::CompletionError.new("Unsupported OpenAI tool call type: #{type}")
+            end
             function = hash["function"]
-            arguments = if raw = function["arguments"].as_s?
-                          Crig::JSONUtils.parse_tool_arguments(raw)
-                        else
-                          function["arguments"]
-                        end
-            ToolCall.new(
-              hash["id"].as_s,
-              Function.new(
-                function["name"].as_s,
-                arguments,
-              ),
-            )
+            name = function["name"].as_s
+            id = hash["id"].as_s
+            raw = function["arguments"].as_s?
+            if raw.nil?
+              ToolCall.new(id, Function.new(name, function["arguments"]))
+            elsif raw.strip.empty?
+              # An empty string is a parameterless call, but under truncation
+              # it means the turn ended before the first argument token.
+              ToolCall.new(id, Function.new(name, JSON.parse("{}"), raw))
+            else
+              begin
+                ToolCall.new(id, Function.new(name, JSON.parse(raw)))
+              rescue JSON::ParseException
+                # Keep the raw text so the choice can decide, from its
+                # finish reason, whether to drop the truncated call or fail.
+                ToolCall.new(id, Function.new(name, JSON::Any.new(nil), raw))
+              end
+            end
           end
 
           private def self.parse_tool_result_content(value : JSON::Any) : ToolResultContentValue
@@ -1066,12 +1114,14 @@ module Crig
 
           def self.from_json_value(value : JSON::Any) : self
             hash = value.as_h
+            finish_reason = hash["finish_reason"]?.try(&.as_s?) || ""
+            message = Message.apply_tool_call_policy(Message.from_json_value(hash["message"]), finish_reason)
             # Vendor Copilot fronts may omit the choice index and finish reason.
             new(
               hash["index"]?.try(&.as_i?) || 0,
-              Message.from_json_value(hash["message"]),
+              message,
               hash["logprobs"]?,
-              hash["finish_reason"]?.try(&.as_s?) || "",
+              finish_reason,
             )
           end
         end
