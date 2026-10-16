@@ -115,6 +115,7 @@ end
 require "./openai/client"
 require "./openai/audio_generation"
 require "./openai/completion"
+require "./openai/plain_text"
 require "./openai/embedding"
 require "./openai/image_generation"
 require "./openai/responses_api"
