@@ -12,22 +12,23 @@ Status legend: `complete`, `in progress`, `not started`.
 
 ## Where we are
 
-- **Current focus:** **Phases 5 and 7.** Phase 7 landed OpenAI Chat unary
-  wire-conformance features, the lenient Responses metadata decode, the in-band
-  OpenAI-compatible SSE error-envelope detection (upstream #2258-B6), and the
-  Copilot editor-identity headers plus the vision gate (upstream #2632) — all
-  listed under Phase 7 below; the commit log reads `port: ... (upstream
-  #NNNN)`. Phase 5 carries the reasoning-provenance primitives:
-  `Completion::Issuer`, `SealedReasoning` with `Reasoning#sealed`, and the
-  OpenAI-family `upstream_reasoning_issuer`/`replay_reasoning_issuers` helpers
-  (upstream #2580).
-- **Next up:** the remaining Phase 7 leaf — route malformed streamed tool
-  arguments into invalid-tool recovery (upstream #2447) — depends on the new
-  **Phase 2** wire model (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport` plus
-  `Descriptor`/`Capabilities`/`Reply`/`Flow`), since no Crystal provider wire
-  currently selects an unparseable-tool-input policy. So the highest-leverage
-  next step is to start that core wire model, which also unblocks Phase 2,
-  Phase 3, and the `Streamed`/`Relayed` wiring left in Phase 1. On the Phase 5
+- **Current focus:** **Phase 2.** Phase 2 now carries the shared `wire.rs`
+  data-model vocabulary — `Crig::Wire::Mode`/`Flow`/`Reply`/`Capabilities`/
+  `Descriptor`/`Call`, the `Completion::ProviderCapabilities` value type, and
+  the `Telemetry::GenAiOperation` enum — on top of the framing boundary, the
+  frame classifier, `Secret`, `Encoded`/`Body`, and the model-listing corpus.
+  Phase 7 (OpenAI Chat unary wire-conformance, lenient Responses metadata
+  decode, in-band compatible-SSE error detection, Copilot editor-identity
+  headers/vision gate — upstream #2258-B6, #2632) and Phase 5's
+  reasoning-provenance primitives (`Completion::Issuer`, `SealedReasoning`,
+  `Reasoning#sealed`, the OpenAI-family `upstream_reasoning_issuer`/
+  `replay_reasoning_issuers` helpers — upstream #2580) are unchanged; the
+  commit log reads `port: ... (upstream #NNNN)`.
+- **Next up:** the **Phase 2** wire model that consumes this vocabulary — the
+  `Operation`/`Fold`/`Out`/`Decoder`/`Wire`/`Transport` traits and the `Json`
+  whole-document decoder — which unblocks the remaining Phase 7 leaf (route
+  malformed streamed tool arguments into invalid-tool recovery, upstream
+  #2447), Phase 1's `Streamed`/`Relayed` wiring, and Phase 3. On the Phase 5
   side, wiring the sealed values into the message data shape and
   `CompletionRequest#replayable_to`/`Message#replays_to` is the next leaf; the
   remaining OpenAI-family provider diffs
@@ -36,9 +37,9 @@ Status legend: `complete`, `in progress`, `not started`.
   plus the OpenAI family) are the bulk of the release and mostly block the
   others. Phases 8–11 are provider/modality follow-ups that largely do not
   block each other. Phases 12–13 are decisions and the release gate.
-- **Gate baseline (last green):** `crystal spec` = **2391 examples, 0 failures,
+- **Gate baseline (last green):** `crystal spec` = **2413 examples, 0 failures,
   0 errors**; `crystal tool format --check src spec` and `ameba src spec`
-  clean; at commit `728bfda`. Re-run them before editing.
+  clean; at commit `63c5f1e`. Re-run them before editing.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -46,7 +47,7 @@ Status legend: `complete`, `in progress`, `not started`.
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, and the model-listing corpus are done; `Operation`/`Fold`/`Wire`/`Decoder`/`Transport` + `Descriptor`/`Capabilities`/`Reply`/`Flow` are pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, and the `wire.rs` data-model vocabulary (`Mode`/`Flow`/`Reply`/`Capabilities`/`Descriptor`/`Call` + `ProviderCapabilities`/`GenAiOperation`) are done; `Operation`/`Fold`/`Wire`/`Decoder`/`Transport` and the `Json` whole-document decoder are pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, and the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers) are done; stateful handle round-trips, wiring provenance into the message data shape and `replayable_to`/`replays_to`, and signature-slot round-trip specs are pending |
@@ -147,7 +148,8 @@ one to start.
 - [x] Port `Crig::Wire::{Encoded, Body}` (upstream #2613, #2546): `Encoded` is the data-only request a wire builds — method/path, `Framing`, optional request-id header, relaxed content type, route, and body — whose rendering (`inspect`/`to_s`) shows only the request method and URI path, never scheme, authority, query, header values or bodies; `Body` (`Bytes`/`Multipart`/`empty`) renders only its shape and size. Coverage: `spec/crig/wire/encoded_spec.cr` (ported from the `encoded_debug_excludes_every_non_path_request_surface` cell of `wire/secret/tests.rs` plus the `Body` rendering contract). The encode-side builder, the projector/analysis-only hooks, and the `Descriptor`/`Capabilities`/`Reply`/`Flow` model remain pending.
 - [x] Port the v0.43 model-listing corpus and close the `ModelInfo` metadata gap (upstream #2613): `Crig::Model::ModelInfo`/`ModelList` gain the provider-reported `max_output_tokens` (distinct from `context_length`, never applied to requests), and `Crig::ModelListingError`'s response-body preview/parse-error context is pinned. Coverage: `spec/crig/model/listing_spec.cr` (ported from the portable cells of `model/listing/tests.rs`; the `with_route`/`report()` route cells await the unified `ProviderError`/`ErrorReport` surface).
 - [x] Port the classifier composition helpers (upstream #2617, #2258): `classify_with_repair` retries once after a repair and maps the unrepairable/still-corrupt outcomes, `classify_or` consults a fallback only after a `Corrupt` first pass and preserves the first error when the fallback is `Unknown`, and `classify_or_untagged` only falls back when the frame lacks the tag. Coverage: `spec/crig/providers/internal/wire_repair_spec.cr` (characterization; upstream documents these contracts but has no dedicated test cells).
-- [ ] The wire model that consumes these frames (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport`, one typed decoder and one fold per wire, the `Json` whole-document decoder, `Descriptor`/`Capabilities`) is still pending.
+- [x] Port the `wire.rs` data-model vocabulary (upstream #2538, #2613): `Crig::Wire::Mode` (`Unary`/`Streaming`), `Flow` (`More`/`Ended`), `Reply` (`provider`/`raw`/`provider_request_id`), `Capabilities` (`completion`/`embedding`/`rerank`/`declaring`/`honour_declaration`), `Descriptor` (name/model/capabilities/telemetry), and `Call` (wire/mode/instrument), plus the `Crig::Completion::ProviderCapabilities` value type and the `Crig::Telemetry::GenAiOperation` enum they name. `honour_declaration` raises `MismatchedDimensionsError` (the Crystal expression of upstream `ProviderError::MismatchedDimensions`, ahead of the Phase 4 error unification) for the first width differing from a positive caller declaration, treating `nil`/zero as unknown; the Rust `Ended` ownership proof has no Crystal equivalent, so `Flow` is a plain enum. Coverage: `spec/crig/wire/wire_model_spec.cr`, `spec/crig/wire/capabilities_spec.cr`, `spec/crig/completion/provider_capabilities_spec.cr` (ported from `completion/request/tests.rs`), and `spec/crig/telemetry/gen_ai_operation_spec.cr`. The `Operation`/`Fold`/`Out`/`Decoder`/`Wire`/`Transport` traits and the `Json` whole-document decoder remain pending (the next slice).
+- [ ] The wire model that consumes these frames (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport`, one typed decoder and one fold per wire, the `Json` whole-document decoder) is still pending.
 
 ### Phase 4 — Operations and unified errors (in progress)
 

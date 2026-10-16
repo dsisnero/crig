@@ -712,6 +712,7 @@ module Crig
   end
 end
 
+require "./completion/provider_capabilities"
 require "./completion/message"
 require "./completion/issuer"
 require "./completion/sealed_reasoning"
