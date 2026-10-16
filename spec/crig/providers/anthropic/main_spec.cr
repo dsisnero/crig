@@ -130,7 +130,11 @@ describe Crig::Providers::Anthropic::Message do
     assistant_message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::Reasoning,
+          reasoning: reasoning,
+          reasoning_issuer: Crig::Completion::Issuer.new("anthropic"),
+        )
       ),
     )
 

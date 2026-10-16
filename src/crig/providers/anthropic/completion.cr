@@ -720,11 +720,13 @@ module Crig
             Crig::Completion::AssistantContent.new(
               Crig::Completion::AssistantContent::Kind::Reasoning,
               reasoning: Crig::Completion::Reasoning.new_with_signature(@thinking || "", @signature),
+              reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Anthropic::ISSUER),
             )
           elsif @kind.redacted_thinking?
             Crig::Completion::AssistantContent.new(
               Crig::Completion::AssistantContent::Kind::Reasoning,
               reasoning: Crig::Completion::Reasoning.redacted(@data || ""),
+              reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Anthropic::ISSUER),
             )
           elsif @kind.code_execution_tool_result?
             parts = @tool_result_content.try(&.to_a) || [] of ToolResultContent
@@ -968,6 +970,7 @@ module Crig
 
         # ameba:enable Metrics/CyclomaticComplexity
 
+        # ameba:disable Metrics/CyclomaticComplexity
         def self.anthropic_content_from_assistant_content(content : Crig::Completion::AssistantContent) : Array(Content)
           case content.kind
           in .text?
@@ -982,6 +985,11 @@ module Crig
             tool_call = content.tool_call || raise Crig::Completion::MessageError.new("Missing assistant tool call")
             [Content.tool_use(tool_call.id, tool_call.function.name, ::Crig::Providers::Anthropic.coerce_tool_input(tool_call.function.arguments))]
           in .reasoning?
+            # Only reasoning this dialect issued is replayed here; reasoning
+            # sealed to another service (or left unsealed) is dropped.
+            issuer = content.reasoning_issuer
+            return [] of Content unless issuer && Crig::Completion::Issuer.new(Crig::Providers::Anthropic::ISSUER).accepts(issuer)
+
             reasoning = content.reasoning || raise Crig::Completion::MessageError.new("Missing reasoning content")
             converted = [] of Content
             reasoning.content.each do |block|
@@ -998,6 +1006,8 @@ module Crig
             converted
           end
         end
+
+        # ameba:enable Metrics/CyclomaticComplexity
 
         private def self.citations_from_text(text : Crig::Completion::Text) : Array(Citation)?
           params = text.additional_params
@@ -1492,7 +1502,8 @@ module Crig
 
         # ameba:disable Metrics/CyclomaticComplexity
         def self.from_params(params : AnthropicRequestParams) : self
-          req = params.request
+          # Only reasoning this dialect issued is replayed here.
+          req = params.request.replayable_to([Crig::Completion::Issuer.new(Crig::Providers::Anthropic::ISSUER)])
           max_tokens = req.max_tokens || raise Crig::Completion::CompletionError.new("`max_tokens` must be set for Anthropic")
 
           preserve_mid_conversation = Anthropic.supports_mid_conversation_system_messages?(params.model)
