@@ -4,6 +4,13 @@ module Crig
       OPENAI_API_BASE_URL = "https://api.openai.com/v1"
       VARIANT_KEYS        = {"anyOf", "oneOf", "allOf"}
 
+      # The service that issues the OpenAI Chat dialect's reasoning (upstream
+      # #2580): the provider name a decoded reasoning value is sealed to, and
+      # the only issuer a Chat request here replays. Per-gateway upstream
+      # issuers ([`Wire.replay_reasoning_issuers`]) for relaying dialects are
+      # not threaded yet (documented divergence).
+      ISSUER = "openai"
+
       def self.sanitize_schema(schema : JSON::Any) : JSON::Any
         sanitize_schema_value(schema)
       end

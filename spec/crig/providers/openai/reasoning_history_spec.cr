@@ -16,7 +16,7 @@ describe Crig::Providers::OpenAI::Chat::Message do
     assistant = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("hidden").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.reasoning("hidden", Crig::Completion::Issuer.new("openai")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.text("visible").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.tool_call("call_1", "subtract", JSON.parse(%({"x":2,"y":1}))).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
       ])

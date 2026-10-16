@@ -923,6 +923,11 @@ module Crig
                     Function.new(tool_call.function.name, tool_call.function.arguments),
                   )
                 in .reasoning?
+                  # Only reasoning this dialect issued is replayed; reasoning
+                  # sealed to another service (or left unsealed) is dropped.
+                  issuer = assistant_content.reasoning_issuer
+                  next unless issuer && Crig::Completion::Issuer.new(Crig::Providers::OpenAI::ISSUER).accepts(issuer)
+
                   reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
                   display_text = reasoning.display_text
                   reasoning_parts << display_text unless display_text.empty?
@@ -985,7 +990,7 @@ module Crig
                 )
               end
               if reasoning = @reasoning_content
-                content << Crig::Completion::AssistantContent.reasoning(reasoning)
+                content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(Crig::Providers::OpenAI::ISSUER))
               end
               content_one_or_many = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(content)
               Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, content_one_or_many)
@@ -1415,7 +1420,8 @@ module Crig
           end
 
           def self.from_openai_request_params(params : OpenAIRequestParams) : self
-            request = params.request
+            # Only reasoning this dialect issued is replayed here.
+            request = params.request.replayable_to([Crig::Completion::Issuer.new(Crig::Providers::OpenAI::ISSUER)])
             partial_history = request.chat_history.to_a
             # Document context lands after any leading system messages
             # (upstream #2613).

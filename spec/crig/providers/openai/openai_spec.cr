@@ -1389,6 +1389,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,
           reasoning: reasoning,
+          reasoning_issuer: Crig::Completion::Issuer.new("openai"),
         )
       ),
       "assistant_message_id",
