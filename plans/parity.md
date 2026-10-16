@@ -19,20 +19,25 @@ Status legend: `complete`, `in progress`, `not started`.
   `file` parts, truncated tool-call recovery, `service_tier`, `tool_choice`
   gating, system messages + document placement, plain-text history helpers,
   `CompatibleEmbeddingResponse`, and the OpenAI-compatible `model_length`
-  finish reason.
-- **Next up:** continue **Phase 7** — the remaining
-  `providers/openai/completion/tests.rs` cells and the OpenAI-family provider
-  diffs (ChatGPT/Copilot/Ollama/OpenRouter/llamacpp) — **or** start the
-  **Phase 2** core wire model (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport`
-  plus `Descriptor`/`Capabilities`/`Reply`/`Flow`), which unblocks Phase 2,
-  Phase 3, and the `Streamed`/`Relayed` wiring left in Phase 1.
+  finish reason. Most recently, the lenient Responses metadata decode
+  (object-shaped `top_p` and per-key mistyped metadata) was pinned as
+  characterization coverage.
+- **Next up:** the remaining Phase 7 leaf — route malformed streamed tool
+  arguments into invalid-tool recovery (upstream #2447) — depends on the new
+  **Phase 2** wire model (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport` plus
+  `Descriptor`/`Capabilities`/`Reply`/`Flow`), since no Crystal provider wire
+  currently selects an unparseable-tool-input policy. So the highest-leverage
+  next step is to start that core wire model, which also unblocks Phase 2,
+  Phase 3, and the `Streamed`/`Relayed` wiring left in Phase 1; the remaining
+  OpenAI-family provider diffs (ChatGPT/Copilot/Ollama/OpenRouter/llamacpp) can
+  proceed in parallel.
 - **Trajectory:** Phases 1–7 (`rig-core`'s shared data/wire/driver/error layer
   plus the OpenAI family) are the bulk of the release and mostly block the
   others. Phases 8–11 are provider/modality follow-ups that largely do not
   block each other. Phases 12–13 are decisions and the release gate.
-- **Gate baseline (last green):** `crystal spec` = **2362 examples, 0 failures,
+- **Gate baseline (last green):** `crystal spec` = **2367 examples, 0 failures,
   0 errors**; `crystal tool format --check src spec` and `ameba src spec`
-  clean; at commit `43dcc73`. Re-run them before editing.
+  clean; at commit `29b661e`. Re-run them before editing.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -45,7 +50,7 @@ Status legend: `complete`, `in progress`, `not started`.
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids and the transcript validator are done; stateful handle round-trips, signature slots, and provenance round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, and a large batch of OpenAI Chat unary cells are done; the remaining provider diffs and cassette/fixture specs are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, lenient Responses metadata decode, and a large batch of OpenAI Chat unary cells are done; the malformed-streamed-tool-arguments recovery (blocked on the Phase 2 wire model) and the remaining provider diffs/cassette specs are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
@@ -185,7 +190,8 @@ one to start.
 - [x] OpenAI Responses prompt-cache controls (upstream #2531): `AdditionalParameters` carries `prompt_cache_key`/`prompt_cache_retention` so configured cache affinity and retention reach the wire; unset fields are omitted. Coverage: `spec/crig/providers/openai/responses_prompt_caching_spec.cr`.
 - [x] OpenAI Chat output-cap spelling (upstream `is_openai_reasoning_model`): GPT-5+ and the numeric o-series get `max_completion_tokens` instead of the rejected legacy `max_tokens`; other models keep the legacy key, and a caller-supplied modern cap wins. Coverage: `spec/crig/providers/openai/chat_output_cap_spec.cr`.
 - [x] Tolerant OpenAI Chat response decode for Copilot fronts: a missing envelope `object`/`created` and a choice's missing `index`/`finish_reason` default rather than failing. Coverage: `spec/crig/providers/copilot_response_spec.cr`.
-- [ ] Remaining Phase 7 items (malformed streamed tool arguments, lenient Responses metadata `top_p`, and the OpenAI/ChatGPT/Copilot/OpenRouter diffs) are still pending.
+- [x] Lenient OpenAI Responses metadata decode (upstream #2483, #2493, #2531): each echoed response metadata key is decoded on its own so an object-shaped `top_p` reads back as `nil` without discarding the tool call or usage, a mistyped `store` drops only itself, numeric `top_p` still decodes, decoded metadata round-trips, and a streamed `response.completed` terminal keeps its usage beside an object-shaped `top_p`. Coverage: `spec/crig/providers/openai/responses_metadata_decode_spec.cr` (ported from `responses_api/tests.rs` and `responses_api/streaming/tests.rs`).
+- [ ] Remaining Phase 7 items (malformed streamed tool arguments — blocked on the Phase 2 wire model — and the OpenAI/ChatGPT/Copilot/OpenRouter diffs) are still pending.
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)
 
