@@ -97,6 +97,32 @@ module Crig
           schema["title"]?.try(&.as_s?) || "response_schema"
         end
 
+        # This request as a service replaying reasoning `issuers` issued reads
+        # it: assistant messages holding only reasoning none of them opens are
+        # left out ([`Message#replays_to`], upstream #2580). Raises a request
+        # error when nothing is left to send.
+        def replayable_to(issuers : Enumerable(Crig::Completion::Issuer)) : self
+          kept = @chat_history.select(&.replays_to(issuers))
+          if kept.empty?
+            raise Crig::Completion::CompletionError.invalid_request(
+              "no message is left once reasoning another service issued is left out"
+            )
+          end
+          CompletionRequest.new(
+            kept,
+            @model,
+            @preamble,
+            @documents,
+            @tools,
+            @provider_tools,
+            @temperature,
+            @max_tokens,
+            @tool_choice,
+            @additional_params,
+            @output_schema,
+          )
+        end
+
         # Reject a request with no messages, a user or assistant message with no
         # content, or a tool result with no content blocks (upstream
         # `CompletionRequest::validate_message_content`). The error names the

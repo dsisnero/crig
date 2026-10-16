@@ -1276,8 +1276,20 @@ module Crig
       getter tool_call : ToolCall?
       getter reasoning : Reasoning?
       getter image : Image?
+      # The service that issued this reasoning part, when it was sealed
+      # (upstream stores a `Sealed<Reasoning>`; Crystal keeps the value and its
+      # issuer side by side so unsealed, pre-v0.43 reasoning still loads). A
+      # reasoning part with no issuer replays to no service.
+      getter reasoning_issuer : Issuer?
 
-      def initialize(@kind : Kind, @text : Text? = nil, @tool_call : ToolCall? = nil, @reasoning : Reasoning? = nil, @image : Image? = nil)
+      def initialize(
+        @kind : Kind,
+        @text : Text? = nil,
+        @tool_call : ToolCall? = nil,
+        @reasoning : Reasoning? = nil,
+        @image : Image? = nil,
+        @reasoning_issuer : Issuer? = nil,
+      )
       end
 
       def self.text(text : String, additional_params : JSON::Any? = nil) : self
@@ -1300,8 +1312,13 @@ module Crig
         )
       end
 
-      def self.reasoning(reasoning : String) : self
-        new(Kind::Reasoning, reasoning: Reasoning.new(reasoning))
+      def self.reasoning(reasoning : String, issuer : Issuer? = nil) : self
+        new(Kind::Reasoning, reasoning: Reasoning.new(reasoning), reasoning_issuer: issuer)
+      end
+
+      # Reasoning sealed to the service that issued it.
+      def self.sealed_reasoning(sealed : SealedReasoning) : self
+        new(Kind::Reasoning, reasoning: sealed.value, reasoning_issuer: sealed.issuer)
       end
 
       def self.image_base64(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
@@ -1336,6 +1353,9 @@ module Crig
           in .reasoning?
             reasoning = @reasoning || raise MessageError.new("Assistant reasoning content is missing reasoning")
             json.field "type", "reasoning"
+            if issuer = @reasoning_issuer
+              json.field "issuer", issuer.name
+            end
             if id = reasoning.id
               json.field "id", id
             end
@@ -1376,7 +1396,8 @@ module Crig
           contents = object["content"]?.try(&.as_a?).try do |items|
             items.map { |item| ReasoningContent.from_json(item.to_json) }
           end || raise MessageError.new("Tagged assistant reasoning content requires content")
-          new(Kind::Reasoning, reasoning: Reasoning.new(contents, object["id"]?.try(&.as_s?)))
+          issuer = object["issuer"]?.try(&.as_s?).try { |name| Issuer.new(name) }
+          new(Kind::Reasoning, reasoning: Reasoning.new(contents, object["id"]?.try(&.as_s?)), reasoning_issuer: issuer)
         when "image"
           data = object["data"]? || raise MessageError.new("Tagged assistant image content requires data")
           media_type = object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) }
@@ -1407,6 +1428,26 @@ module Crig
       # non-empty wrapper. The canonical message contract is an ordered Array.
       def initialize(role : Role, content : Crig::OneOrMany(UserContent | AssistantContent), id : String? = nil)
         initialize(role, content.to_a, id)
+      end
+
+      # Whether a service replaying reasoning `issuers` issued has anything to
+      # read in this message: false only for an assistant message whose every
+      # part is reasoning none of them opens.
+      def replays_to(issuers : Enumerable(Issuer)) : Bool
+        return true unless @role.assistant?
+
+        @content.any? do |part|
+          content = part.as(AssistantContent)
+          if content.kind.reasoning?
+            if issuer = content.reasoning_issuer
+              issuers.any?(&.accepts(issuer))
+            else
+              false
+            end
+          else
+            true
+          end
+        end
       end
 
       def self.user(text : String) : self
