@@ -526,11 +526,12 @@ module Crig
 
       def self.from_wire(value : String) : self
         case value
-        when "stop", "end_turn"            then new(Kind::Stop)
-        when "length", "max_tokens"        then new(Kind::Length)
-        when "tool_calls", "function_call" then new(Kind::ToolCalls)
-        when "content_filter"              then new(Kind::ContentFilter)
-        else                                    new(Kind::Other, value)
+        when "stop", "end_turn" then new(Kind::Stop)
+          # Context-window exhaustion and output-budget exhaustion both truncate.
+        when "length", "max_tokens", "model_length" then new(Kind::Length)
+        when "tool_calls", "function_call"          then new(Kind::ToolCalls)
+        when "content_filter"                       then new(Kind::ContentFilter)
+        else                                             new(Kind::Other, value)
         end
       end
 
