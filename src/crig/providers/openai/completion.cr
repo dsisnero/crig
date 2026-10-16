@@ -1356,6 +1356,21 @@ module Crig
           )
           end
 
+          # The Chat `tool_choice`, or nil when no tool is advertised: the wire
+          # refuses a choice beside an empty `tools` (upstream #2613).
+          private def self.tool_choice_from(request_choice : Crig::Completion::ToolChoice?, tools : Array(ToolDefinition)) : ToolChoice?
+            return if tools.empty?
+
+            request_choice.try do |choice|
+              case choice.kind
+              in .auto?     then ToolChoice::Auto
+              in .none?     then ToolChoice::None
+              in .required? then ToolChoice::Required
+              in .specific? then raise Crig::Completion::CompletionError.new("Provider doesn't support only using specific tools")
+              end
+            end
+          end
+
           # The `response_format` block merged into the request's additional
           # params, or `additional_params` unchanged when the schema is absent,
           # unsupported, or deferred until a tool result exists (upstream #2613).
@@ -1420,25 +1435,15 @@ module Crig
 
             raise Crig::Completion::CompletionError.new("OpenAI Chat Completions request has no provider-compatible messages after conversion") if full_history.empty?
 
-            tool_choice = request.tool_choice.try do |choice|
-              case choice.kind
-              in .auto?
-                ToolChoice::Auto
-              in .none?
-                ToolChoice::None
-              in .required?
-                ToolChoice::Required
-              in .specific?
-                raise Crig::Completion::CompletionError.new("Provider doesn't support only using specific tools")
-              end
-            end
-
             OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
 
             tools = request.tools.map do |tool|
               definition = ToolDefinition.from_tool(tool)
               params.strict_tools? ? definition.with_strict : definition
             end
+
+            # The wire refuses a `tool_choice` beside an empty `tools`.
+            tool_choice = tool_choice_from(request.tool_choice, tools)
 
             # Defer `response_format` until a tool result exists unless the
             # dialect supports both at once (upstream #2613).
