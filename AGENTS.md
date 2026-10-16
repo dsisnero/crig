@@ -1,5 +1,18 @@
 # AGENTS
 
+## Resuming A Session (read first)
+
+`plans/parity.md` is the single source of truth for where the port stands. Start
+at its **Where we are** block for the current focus and next feature, then:
+
+1. Skim `git log --oneline -10` and `git status` (the tree should be clean apart
+   from an unrelated pre-existing `shard.lock` update).
+2. Confirm a clean baseline: `crystal tool format --check src spec`,
+   `ameba src spec`, `crystal spec`.
+3. Take the next unchecked feature from `plans/v43.md`, port upstream tests
+   first (red → green), satisfy the Required Workflow below, then refresh the
+   **Where we are** block and commit as one atomic commit.
+
 ## Source Of Truth
 
 - This repository ports Rust upstream behavior from `https://github.com/0xPlaygrounds/rig.git`.

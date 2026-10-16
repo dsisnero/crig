@@ -1,10 +1,87 @@
-## Active Work Plan
+# crig Parity Roadmap
 
-**All new porting work comes from [plans/v43.md](./v43.md) (Rig `v0.43.0`).** Pick
-the next unchecked feature from that file. The version sections in this document
-are a high-level index only; the `v0.43.0` section below mirrors `v43.md` and is
-the active one, while the `v0.42.0` and earlier sections are retained as
-completed history and must not be used to choose new work.
+> **Start here.** New session? Read the [Where we are](#where-we-are) block
+> below for the current focus and the next feature, then confirm the working
+> tree and a clean baseline (see [Session continuity](#session-continuity)).
+
+The detailed, feature-sized checklist is [plans/v43.md](./v43.md). This file
+mirrors it at a high level and records where the work stands. Per-symbol state
+lives in `plans/inventory/`, not here.
+
+Status legend: `complete`, `in progress`, `not started`.
+
+## Where we are
+
+- **Current focus:** **Phase 7 — OpenAI-family wire parity.** A run of OpenAI
+  Chat unary wire-conformance features landed (listed under Phase 7 below; the
+  commit log reads `port: ... (upstream #2613)`): streamed tool-call eviction,
+  `response_format` deferral with tools, the image tool-result gate, document
+  `file` parts, truncated tool-call recovery, `service_tier`, `tool_choice`
+  gating, system messages + document placement, plain-text history helpers,
+  `CompatibleEmbeddingResponse`, and the OpenAI-compatible `model_length`
+  finish reason.
+- **Next up:** continue **Phase 7** — the remaining
+  `providers/openai/completion/tests.rs` cells and the OpenAI-family provider
+  diffs (ChatGPT/Copilot/Ollama/OpenRouter/llamacpp) — **or** start the
+  **Phase 2** core wire model (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport`
+  plus `Descriptor`/`Capabilities`/`Reply`/`Flow`), which unblocks Phase 2,
+  Phase 3, and the `Streamed`/`Relayed` wiring left in Phase 1.
+- **Trajectory:** Phases 1–7 (`rig-core`'s shared data/wire/driver/error layer
+  plus the OpenAI family) are the bulk of the release and mostly block the
+  others. Phases 8–11 are provider/modality follow-ups that largely do not
+  block each other. Phases 12–13 are decisions and the release gate.
+- **Gate baseline (last green):** `crystal spec` = **2362 examples, 0 failures,
+  0 errors**; `crystal tool format --check src spec` and `ameba src spec`
+  clean; at commit `43dcc73`. Re-run them before editing.
+
+### Chunk status by phase (detail in [plans/v43.md](./v43.md))
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| 0 | Delta triage and regression corpus | complete |
+| 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, and the model-listing corpus are done; `Operation`/`Fold`/`Wire`/`Decoder`/`Transport` + `Descriptor`/`Capabilities`/`Reply`/`Flow` are pending |
+| 3 | Client collapse to `Provider` + `Has*` | not started |
+| 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
+| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids and the transcript validator are done; stateful handle round-trips, signature slots, and provenance round-trip specs are pending |
+| 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, and a large batch of OpenAI Chat unary cells are done; the remaining provider diffs and cassette/fixture specs are pending |
+| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
+| 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
+| 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
+| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; provider-response normalization and the remaining builder specs are pending |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded; the remaining packaging decisions are pending |
+| 13 | Corpus, inventory, release gate | not started |
+
+## Session continuity
+
+`plans/parity.md` (this file) is the single source of truth for where we are;
+do not re-derive state from git history. At the start of every session:
+
+1. Read the [Where we are](#where-we-are) block above for the current focus and
+   the next feature; open [plans/v43.md](./v43.md) for the unchecked item.
+2. Skim `git log --oneline -10` and `git status`. The last commit should be the
+   previous feature (`port: ...`), committed atomically; `git status` should be
+   clean apart from an unrelated pre-existing `shard.lock` update. Finish or
+   stash anything else before starting.
+3. Confirm a clean baseline: `crystal tool format --check src spec`,
+   `ameba src spec`, `crystal spec` (all green).
+4. Pick the next feature, port the upstream test(s) first (red → green), then
+   satisfy the repository workflow in `AGENTS.md` and the rule below.
+5. After the feature, refresh the **Where we are** block (current focus + next
+   up) and the phase list, update the curated inventory if touched, and commit.
+
+**Definition of done for every feature** (from `AGENTS.md`): upstream behavior
+preserved; upstream tests (or characterization specs) added and passing; gates
+green; parity docs/inventory updated; any intentional divergence documented.
+Commit as one atomic commit whose body names the feature, the changed files,
+the upstream reference (`upstream #NNNN`), and the gate results, so a new
+session can resume from the commit alone.
+
+**If this file grows too large:** split the detailed phase lists into
+`plans/parity/<area>.md`, link each here, and in this file mark each split file
+complete/in-progress and name the file currently being worked in plus the next
+one to start.
 
 ## Upstream Baseline
 
