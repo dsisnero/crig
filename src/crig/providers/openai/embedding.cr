@@ -37,6 +37,24 @@ module Crig
         end
       end
 
+      # Typed raw response from the compatible embedding wire. Missing `object`
+      # and `model` fields default to empty strings; `usage` is optional, unlike
+      # the strict `EmbeddingResponse` (upstream #2613).
+      struct CompatibleEmbeddingResponse
+        include JSON::Serializable
+
+        @[JSON::Field(default: "")]
+        getter object : String
+        getter data : Array(EmbeddingData)
+        @[JSON::Field(default: "")]
+        getter model : String
+        @[JSON::Field(emit_null: false)]
+        getter usage : OpenAIUsage?
+
+        def initialize(@data : Array(EmbeddingData), @object : String = "", @model : String = "", @usage : OpenAIUsage? = nil)
+        end
+      end
+
       struct EmbeddingModel
         include Crig::Embeddings::EmbeddingModel
 
