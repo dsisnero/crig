@@ -391,7 +391,9 @@ module Crig
           end
         end
 
-        def self.from_assistant_content(content : Crig::Completion::AssistantContent) : self
+        # A reasoning part another service issued (or left unsealed) is dropped:
+        # only reasoning Gemini issued is replayed. Every other part converts.
+        def self.from_assistant_content(content : Crig::Completion::AssistantContent) : self?
           case content.kind
           in .text?
             text(content.text.try(&.text) || "")
@@ -405,6 +407,9 @@ module Crig
               thought_signature: tool_call.signature,
             )
           in .reasoning?
+            issuer = content.reasoning_issuer
+            return unless issuer && Crig::Completion::Issuer.new(Crig::Providers::Gemini::ISSUER).accepts(issuer)
+
             reasoning = content.reasoning.as(Crig::Completion::Reasoning)
             new(
               PartKind.text(reasoning.display_text),
@@ -700,7 +705,7 @@ module Crig
             )
           in .assistant?
             new(
-              msg.content.to_a.compact_map { |content| content.as?(Crig::Completion::AssistantContent) }.map { |content| Part.from_assistant_content(content) },
+              msg.content.to_a.compact_map { |content| content.as?(Crig::Completion::AssistantContent) }.compact_map { |content| Part.from_assistant_content(content) },
               role: Role::Model
             )
           in .system?
@@ -1770,6 +1775,7 @@ module Crig
                 Crig::Completion::AssistantContent.new(
                   Crig::Completion::AssistantContent::Kind::Reasoning,
                   reasoning: Crig::Completion::Reasoning.new_with_signature(text, part.thought_signature),
+                  reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Gemini::ISSUER),
                 )
               else
                 Crig::Completion::AssistantContent.text(text)
@@ -1860,6 +1866,8 @@ module Crig
       end
 
       def self.create_request_body(completion_request : Crig::Completion::Request::CompletionRequest) : GenerateContentRequest
+        # Only reasoning this dialect issued is replayed here.
+        completion_request = completion_request.replayable_to([Crig::Completion::Issuer.new(ISSUER)])
         full_history = [] of Crig::Completion::Message
         if documents_message = completion_request.normalized_documents
           full_history << documents_message

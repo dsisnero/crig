@@ -11,6 +11,10 @@ require "./gemini/cached_content"
 module Crig
   module Providers
     module Gemini
+      # The service that issues Gemini reasoning (upstream #2580): the provider
+      # name a decoded thought part is sealed to, and the only issuer a request
+      # here replays.
+      ISSUER = "gemini"
     end
   end
 end
