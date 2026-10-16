@@ -1,0 +1,66 @@
+require "json"
+require "../wire/mode"
+require "../wire/call"
+require "../wire/exchange"
+require "../wire/opened"
+require "../wire/reply"
+require "../wire/shared"
+
+module Crig
+  module Driver
+    # An endpoint of one provider: a wire bound to a transport (upstream
+    # `driver::Model`, #2538). To share one transport across models, pass the
+    # same transport to each.
+    class Model(W, T)
+      # What to send and how to read the reply.
+      getter wire : W
+      # How the payload travels.
+      getter transport : T
+
+      def initialize(@wire : W, @transport : T)
+      end
+
+      # The wire's provider descriptor name (`"anthropic"`).
+      def name : String
+        @wire.describe.name
+      end
+
+      # The model id the wire addresses, when the operation addresses one.
+      def id : String?
+        @wire.describe.model
+      end
+
+      # What a runtime accounts for about this model.
+      def capabilities : Wire::Capabilities
+        @wire.describe.capabilities
+      end
+
+      # Send `request` and fold the whole reply into the operation's response
+      # (upstream `Model::call`): open the reply, read its frames, and fold
+      # them. The driver writes the transport's request id, whole document,
+      # and route onto the reply exactly once, before the fold sees it.
+      def call(request)
+        descriptor = @wire.describe
+        op = W::Op.new
+        call = Wire::Call.new(descriptor, Wire::Mode::Unary)
+        fold = op.fold(request, call)
+        payload = @wire.encode(request, Wire::Mode::Unary)
+        shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
+        opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary)).open
+        shared.request_id = opened.request_id
+        shared.document = opened.document
+        shared.route = opened.route || ""
+        Driver.feed(@wire.decoder, shared, opened.frames)
+        # A whole body is the reply's document; a stream's is what its decoder
+        # recorded.
+        raw = shared.document || JSON::Any.new(nil)
+        reply = Wire::Reply.new(
+          provider: descriptor.name,
+          raw: raw,
+          provider_request_id: shared.request_id,
+        )
+        Driver.settle(shared, reply)
+      end
+    end
+  end
+end

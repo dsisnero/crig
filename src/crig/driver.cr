@@ -5,6 +5,9 @@ require "./wire/shared"
 require "./wire/out"
 require "./wire/decoder"
 require "./wire/json_decoder"
+require "./wire/exchange"
+require "./wire/opened"
+require "./wire/transport"
 require "./streaming/event"
 
 module Crig
@@ -96,3 +99,5 @@ module Crig
     end
   end
 end
+
+require "./driver/model"
