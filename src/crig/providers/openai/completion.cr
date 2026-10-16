@@ -901,7 +901,10 @@ module Crig
 
               messages
             in .system?
-              [] of self
+              text = message.content.compact_map do |entry|
+                entry.as?(Crig::Completion::UserContent).try(&.text.try(&.text))
+              end.join('\n')
+              text.empty? ? ([] of self) : [Message.system(text)]
             in .assistant?
               text_content = [] of AssistantContent
               tool_calls = [] of ToolCall
@@ -1413,11 +1416,13 @@ module Crig
 
           def self.from_openai_request_params(params : OpenAIRequestParams) : self
             request = params.request
-            partial_history = [] of Crig::Completion::Message
+            partial_history = request.chat_history.to_a
+            # Document context lands after any leading system messages
+            # (upstream #2613).
             if docs = request.normalized_documents
-              partial_history << docs
+              insert_at = partial_history.index { |message| !message.role.system? } || partial_history.size
+              partial_history.insert(insert_at, docs)
             end
-            partial_history.concat(request.chat_history.to_a)
 
             full_history = [] of Message
             if preamble = request.preamble
