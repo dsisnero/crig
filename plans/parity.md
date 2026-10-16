@@ -22,7 +22,8 @@ Status legend: `complete`, `in progress`, `not started`.
   `Driver` (`triage`/`step`/`feed`/`settle`/`decode_frames`/`decode_body`), and
   the transport reply vocabulary (`Wire::Exchange`/`Opened`/`Opening`, the
   `Wire::Transport` contract) plus the `Driver::Model` (unary `call` and
-  streaming `stream` with `Streaming::Streamed`) on top of the framing
+  streaming `stream` with `Streaming::Streamed`) and the request-validation
+  boundary (`Operation#validate`/`Wire::RequestError`) on top of the framing
   boundary, the frame classifier, `Secret`, `Encoded`/`Body`, and the
   model-listing corpus. Phase 7 (OpenAI Chat unary wire-conformance, lenient
   Responses metadata decode, in-band compatible-SSE error detection, Copilot
@@ -46,9 +47,9 @@ Status legend: `complete`, `in progress`, `not started`.
   plus the OpenAI family) are the bulk of the release and mostly block the
   others. Phases 8–11 are provider/modality follow-ups that largely do not
   block each other. Phases 12–13 are decisions and the release gate.
-- **Gate baseline (last green):** `crystal spec` = **2445 examples, 0 failures,
+- **Gate baseline (last green):** `crystal spec` = **2448 examples, 0 failures,
   0 errors**; `crystal tool format --check src spec` and `ameba src spec`
-  clean; at commit `568070a`. Re-run them before editing.
+  clean; at commit `e76718e`. Re-run them before editing.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -56,7 +57,7 @@ Status legend: `complete`, `in progress`, `not started`.
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), and `Driver::Model` (`call` + `stream` with `Streaming::Streamed`) are done; the completion-specific `Streamed` surface, `Relayed`, and the observation hooks are pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), and request validation (`Operation#validate`/`Wire::RequestError`) are done; the completion-specific `Streamed` surface, `Relayed`, and the observation hooks are pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, and the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers) are done; stateful handle round-trips, wiring provenance into the message data shape and `replayable_to`/`replays_to`, and signature-slot round-trip specs are pending |
@@ -162,6 +163,7 @@ one to start.
 - [x] Port the `Wire` contract and the frame-fed driver core (upstream #2538, #2613): `Crig::Wire::Wire` (a structural contract — a wire declares `alias Op`/`Frame`/`Payload` and responds to `describe`/`encode`/`decoder`) and `Crig::Driver` (`triage` maps `Known`/`Unknown`/`Corrupt` to an event item / an unknown item / the error that ends the reply; `step` classifies and decodes one in-hand frame; `feed` runs frames until the provider's end and raises `TruncatedError` at EOF; `settle` absorbs event items into the fold and finishes with the provider's end; `decode_frames`/`decode_body` decode a reply without a transport). `settle` keeps the reply's `raw` unless it is null, when the decoder's recorded document stands, and passes the driver's provider/request-id through to the fold's `finish`. The decoder's own event type is threaded separately from the operation's (`DE` vs `E`) because Crystal has no associated types. Coverage: `spec/crig/driver/driver_spec.cr` (characterization; upstream exercises these through the async `Model`/`Streamed`).
 - [x] Port the transport reply vocabulary and the unary `Model` (upstream #2538, #2613): `Crig::Wire::Exchange` (the mode a send reads in), `Wire::Opened` (a reply's frames plus the transport-owned request id/status/headers/route/document; an empty request id is no id), `Wire::Opening` (`ready`/`failed`; nothing is sent until it is read), the `Wire::Transport` structural contract (`send(payload, exchange) : Opening(Frame)`), and `Crig::Driver::Model(W, T)` (`name`/`id`/`capabilities` from the descriptor, and `call`, which opens the reply, writes the transport's request id/document/route onto the shared state exactly once, feeds the frames, and folds — the whole body is the reply's `raw`, else the decoder's record). Coverage: `spec/crig/driver/model_spec.cr` (characterization; upstream exercises `Model` through the async `Streamed`, so the transport is a synchronous test double).
 - [x] Port the streaming driver (upstream #2538, #2613): `Crig::Streaming::Streamed` (a synchronous reading of the upstream async stream — it holds the opening, the shared state, the decoder, and the provider; `next_item` lazily opens the reply on the first read, processes one frame at a time, yields each `Item(Event)`, absorbs events into the fold, and raises the error that ends it; `finish` drains the reply, builds the `Reply` with the driver's provider/raw/request-id, and folds) and `Crig::Driver::Model#stream` (which encodes, sends via the transport in `Streaming` mode, and returns a `Streamed`; nothing is sent until the stream is first read). Coverage: `spec/crig/driver/streamed_spec.cr` (characterization; the transport is a counting test double so the lazy open is observable).
+- [x] Port the operation's request-validation boundary (upstream #2538): `Crig::Wire::Operation#validate(request)` accepts every request by default, and an operation may raise `Crig::Wire::RequestError` (the pre-Phase-4 expression of `ProviderError::Request`, always a request failure); `Driver::Model#call`/`#stream` run it before encoding, so a rejected request reaches no wire or transport. Coverage: `spec/crig/driver/validation_spec.cr` (ported from `driver/tests.rs`'s `a_request_the_operation_rejects_never_reaches_the_transport`).
 - [ ] The completion-specific `Streamed` surface (`partial`/`message_id`/`reasoning_issuer`), `Relayed`, the observation projector/slot hooks, and the unary failure's HTTP-status/header enrichment are still pending.
 
 ### Phase 4 — Operations and unified errors (in progress)

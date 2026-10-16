@@ -43,6 +43,7 @@ module Crig
       def call(request)
         descriptor = @wire.describe
         op = W::Op.new
+        op.validate(request)
         call = Wire::Call.new(descriptor, Wire::Mode::Unary)
         fold = op.fold(request, call)
         payload = @wire.encode(request, Wire::Mode::Unary)
@@ -70,6 +71,7 @@ module Crig
       def stream(request)
         descriptor = @wire.describe
         op = W::Op.new
+        op.validate(request)
         call = Wire::Call.new(descriptor, Wire::Mode::Streaming)
         fold = op.fold(request, call)
         payload = @wire.encode(request, Wire::Mode::Streaming)

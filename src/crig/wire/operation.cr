@@ -18,6 +18,12 @@ module Crig
     # end
     # ```
     abstract class Operation
+      # Reject a request no provider of this operation can answer. The driver
+      # calls it before the request is encoded, so a rejected request reaches
+      # no wire or transport. Accepts every request by default; an operation
+      # that rejects one raises `RequestError`.
+      def validate(request : Object) : Nil
+      end
     end
 
     # The event type of an operation whose decoders write their own events but
