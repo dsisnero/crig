@@ -57,7 +57,7 @@ describe Crig::Providers::Ollama do
     internal_msg = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("Step 1: Consider the problem").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.reasoning("Step 1: Consider the problem", Crig::Completion::Issuer.new("ollama")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.text("The answer is X").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
       ])
     )

@@ -5,6 +5,11 @@ module Crig
     module Ollama
       OLLAMA_API_BASE_URL = "http://localhost:11434"
 
+      # The service that issues Ollama reasoning (upstream #2580): the provider
+      # name a decoded thinking block is sealed to, and the only issuer a
+      # request here replays.
+      ISSUER = "ollama"
+
       ALL_MINILM        = "all-minilm"
       NOMIC_EMBED_TEXT  = "nomic-embed-text"
       MXBAI_EMBED_LARGE = "mxbai-embed-large"
@@ -529,6 +534,11 @@ module Crig
               raise Crig::Completion::CompletionError.new("Ollama assistant tool call missing payload") unless tool_call
               tool_calls << ToolCall.from_core(tool_call)
             in .reasoning?
+              # Only reasoning this dialect issued is replayed; reasoning
+              # sealed to another service (or left unsealed) is dropped.
+              issuer = content.reasoning_issuer
+              next unless issuer && Crig::Completion::Issuer.new(ISSUER).accepts(issuer)
+
               reasoning = content.reasoning
               raise Crig::Completion::CompletionError.new("Ollama assistant reasoning missing payload") unless reasoning
               display = reasoning.display_text
@@ -548,7 +558,7 @@ module Crig
           in .assistant?
             assistant_contents = [] of Crig::Completion::AssistantContent
             if (t = @thinking) && !t.empty?
-              assistant_contents << Crig::Completion::AssistantContent.reasoning(t)
+              assistant_contents << Crig::Completion::AssistantContent.reasoning(t, Crig::Completion::Issuer.new(ISSUER))
             end
             assistant_contents << Crig::Completion::AssistantContent.text(@content)
             @tool_calls.each do |tool_call|
@@ -645,7 +655,7 @@ module Crig
 
           assistant_contents = [] of Crig::Completion::AssistantContent
           if (thinking = @message.thinking) && !thinking.empty?
-            assistant_contents << Crig::Completion::AssistantContent.reasoning(thinking)
+            assistant_contents << Crig::Completion::AssistantContent.reasoning(thinking, Crig::Completion::Issuer.new(ISSUER))
           end
           assistant_contents << Crig::Completion::AssistantContent.text(@message.content) unless @message.content.empty?
           @message.tool_calls.each do |tool_call|
@@ -735,6 +745,8 @@ module Crig
         end
 
         def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self # ameba:disable Metrics/CyclomaticComplexity
+          # Only reasoning this dialect issued is replayed here.
+          req = req.replayable_to([Crig::Completion::Issuer.new(ISSUER)])
           model = req.model || default_model
           partial_history = [] of Crig::Completion::Message
           if docs = req.normalized_documents
