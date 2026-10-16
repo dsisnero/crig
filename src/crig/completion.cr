@@ -713,6 +713,8 @@ module Crig
 end
 
 require "./completion/message"
+require "./completion/issuer"
+require "./completion/sealed_reasoning"
 require "./completion/request"
 require "./completion/cache_rates"
 require "./completion/cache_cost"

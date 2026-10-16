@@ -12,32 +12,31 @@ Status legend: `complete`, `in progress`, `not started`.
 
 ## Where we are
 
-- **Current focus:** **Phase 7 — OpenAI-family wire parity.** A run of OpenAI
-  Chat unary wire-conformance features landed (listed under Phase 7 below; the
-  commit log reads `port: ... (upstream #2613)`): streamed tool-call eviction,
-  `response_format` deferral with tools, the image tool-result gate, document
-  `file` parts, truncated tool-call recovery, `service_tier`, `tool_choice`
-  gating, system messages + document placement, plain-text history helpers,
-  `CompatibleEmbeddingResponse`, and the OpenAI-compatible `model_length`
-  finish reason. Most recently, the lenient Responses metadata decode
-  (object-shaped `top_p` and per-key mistyped metadata) was pinned as
-  characterization coverage.
+- **Current focus:** **Phases 5 and 7.** Phase 7 landed a run of OpenAI Chat
+  unary wire-conformance features and the lenient Responses metadata decode
+  (listed under Phase 7 below; the commit log reads `port: ... (upstream
+  #NNNN)`). Phase 5 now carries the reasoning-provenance primitives:
+  `Completion::Issuer`, `SealedReasoning` with `Reasoning#sealed`, and the
+  OpenAI-family `upstream_reasoning_issuer`/`replay_reasoning_issuers` helpers
+  (upstream #2580).
 - **Next up:** the remaining Phase 7 leaf — route malformed streamed tool
   arguments into invalid-tool recovery (upstream #2447) — depends on the new
   **Phase 2** wire model (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport` plus
   `Descriptor`/`Capabilities`/`Reply`/`Flow`), since no Crystal provider wire
   currently selects an unparseable-tool-input policy. So the highest-leverage
   next step is to start that core wire model, which also unblocks Phase 2,
-  Phase 3, and the `Streamed`/`Relayed` wiring left in Phase 1; the remaining
-  OpenAI-family provider diffs (ChatGPT/Copilot/Ollama/OpenRouter/llamacpp) can
-  proceed in parallel.
+  Phase 3, and the `Streamed`/`Relayed` wiring left in Phase 1. On the Phase 5
+  side, wiring the sealed values into the message data shape and
+  `CompletionRequest#replayable_to`/`Message#replays_to` is the next leaf; the
+  remaining OpenAI-family provider diffs
+  (ChatGPT/Copilot/Ollama/OpenRouter/llamacpp) can proceed in parallel.
 - **Trajectory:** Phases 1–7 (`rig-core`'s shared data/wire/driver/error layer
   plus the OpenAI family) are the bulk of the release and mostly block the
   others. Phases 8–11 are provider/modality follow-ups that largely do not
   block each other. Phases 12–13 are decisions and the release gate.
-- **Gate baseline (last green):** `crystal spec` = **2367 examples, 0 failures,
+- **Gate baseline (last green):** `crystal spec` = **2379 examples, 0 failures,
   0 errors**; `crystal tool format --check src spec` and `ameba src spec`
-  clean; at commit `29b661e`. Re-run them before editing.
+  clean; at commit `9604f42`. Re-run them before editing.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -48,7 +47,7 @@ Status legend: `complete`, `in progress`, `not started`.
 | 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, and the model-listing corpus are done; `Operation`/`Fold`/`Wire`/`Decoder`/`Transport` + `Descriptor`/`Capabilities`/`Reply`/`Flow` are pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
-| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids and the transcript validator are done; stateful handle round-trips, signature slots, and provenance round-trip specs are pending |
+| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, and the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers) are done; stateful handle round-trips, wiring provenance into the message data shape and `replayable_to`/`replays_to`, and signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
 | 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, lenient Responses metadata decode, and a large batch of OpenAI Chat unary cells are done; the malformed-streamed-tool-arguments recovery (blocked on the Phase 2 wire model) and the remaining provider diffs/cassette specs are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
@@ -157,6 +156,7 @@ one to start.
 
 - [x] Port the counter/newtype ids (upstream #2419): `Crig::RunId` (a nonzero process-local counter with transparent integer serde, decimal `parse`, `RunId(42)` debug, and `from_raw(0)` → nil) and `Crig::ConversationId` (a transparent string key) plus `Crig::ParseIdError`; `HookContext#run_id` now carries the counter `RunId`. Coverage: `spec/crig/id_spec.cr` (ported from `id/tests.rs`). Owned dispatch has no Crystal equivalent (the GC owns the erased model handles).
 - [x] Port the transcript validator (upstream #2403): `Transcript.validate_canonical` rejects consecutive assistant messages, unanswered tool-call ids, and orphan tool results with the offending index and call id; system messages reset the consecutive-assistant check but retain pending calls, and duplicate call ids count once. `Transcript.tool_result_output`/`tool_result_message` shape real and synthetic tool results. Coverage: `spec/crig/transcript_spec.cr` (ported from `transcript/validator_tests.rs`).
+- [x] Port the reasoning provenance primitives (upstream #2580): `Crig::Completion::Issuer` accepts a value exactly, or every issuer under a family name ending in `/`; `Crig::Completion::SealedReasoning` seals reasoning to its issuer and `open`/`open_for` gate it through `Issuer#accepts`, serializing the issuer beside the flattened reasoning and requiring it back — so reasoning persisted before it was sealed (naming a `provider`, or no issuer) does not load; `Reasoning#sealed` builds one; and `Crig::Providers::OpenAI::Wire.upstream_reasoning_issuer`/`replay_reasoning_issuers` keep Claude as `anthropic` while scoping every other relayed family to `<gateway>/<vendor>`. Coverage: `spec/crig/completion/reasoning_provenance_spec.cr` and `spec/crig/providers/openai/reasoning_issuer_spec.cr` (ported from `completion/message/identity.rs` and `operation/completion/tests.rs`). Wiring the sealed values into the message data shape and `CompletionRequest#replayable_to`/`Message#replays_to`, plus the stateful handle round-trips, remain pending.
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)
 

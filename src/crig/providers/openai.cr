@@ -113,6 +113,7 @@ module Crig
 end
 
 require "./openai/client"
+require "./openai/wire"
 require "./openai/audio_generation"
 require "./openai/completion"
 require "./openai/plain_text"
