@@ -2,6 +2,12 @@ module Crig
   module Providers
     module OpenRouter
       OPENROUTER_API_BASE_URL = "https://openrouter.ai/api/v1"
+
+      # The gateway name OpenRouter relays under (upstream #2580): decoded
+      # reasoning is sealed to [`OpenAI::Wire.upstream_reasoning_issuer`] under
+      # this gateway, so Claude reasoning is `anthropic` and every other family
+      # is `openrouter/<vendor>`.
+      GATEWAY = "openrouter"
     end
   end
 end

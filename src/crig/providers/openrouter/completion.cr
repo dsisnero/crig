@@ -1277,9 +1277,14 @@ module Crig
             grouped[detail.id] << {detail.index || position, position, parsed}
           end
 
+          # The reasoning this reply relays is sealed to its upstream family,
+          # so only the service that issued it replays it.
+          issuer = Crig::Completion::Issuer.new(
+            Crig::Providers::OpenAI::Wire.upstream_reasoning_issuer(Crig::Providers::OpenRouter::GATEWAY, @model)
+          )
           if grouped.empty?
             if reasoning = message.reasoning
-              content << Crig::Completion::AssistantContent.reasoning(reasoning)
+              content << Crig::Completion::AssistantContent.reasoning(reasoning, issuer)
             end
           else
             order.each do |reasoning_id|
@@ -1291,6 +1296,7 @@ module Crig
                   blocks.map(&.[2]),
                   reasoning_id,
                 ),
+                reasoning_issuer: issuer,
               )
             end
           end
