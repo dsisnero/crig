@@ -1407,48 +1407,100 @@ module Crig
         end
       end
 
+      # A Responses input reasoning item (upstream `OpenAIReasoning`, #2269):
+      # the reasoning's text as `reasoning_text` content, its summaries, the
+      # last text signature, and one opaque encrypted/redacted payload. A
+      # signature-only block replays without any content.
       struct OpenAIReasoning
-        include JSON::Serializable
-
-        @[JSON::Field(key: "type")]
         getter type : String = "reasoning"
         getter id : String
         getter summary : Array(ReasoningSummary)
-        @[JSON::Field(key: "encrypted_content")]
+        getter content : Array(String)
         getter encrypted_content : String?
-        @[JSON::Field(converter: Crig::Providers::OpenAI::ToolStatusConverter)]
+        getter signature : String?
         getter status : ToolStatus?
 
         def initialize(
           @id : String,
-          @summary : Array(ReasoningSummary),
+          @summary : Array(ReasoningSummary) = [] of ReasoningSummary,
+          @content : Array(String) = [] of String,
           @encrypted_content : String? = nil,
+          @signature : String? = nil,
           @status : ToolStatus? = nil,
         )
         end
 
         def to_json_value : JSON::Any
-          JSON.parse(to_json)
+          fields = {} of String => JSON::Any
+          fields["type"] = JSON::Any.new(@type)
+          fields["id"] = JSON::Any.new(@id)
+          fields["summary"] = JSON.parse(@summary.map(&.to_json_value).to_json)
+          unless @content.empty?
+            fields["content"] = JSON.parse(@content.map { |text| {"type" => "reasoning_text", "text" => text} }.to_json)
+          end
+          if encrypted = @encrypted_content
+            fields["encrypted_content"] = JSON::Any.new(encrypted)
+          end
+          if signature = @signature
+            fields["signature"] = JSON::Any.new(signature)
+          end
+          if status = @status
+            fields["status"] = JSON::Any.new(status.to_wire)
+          end
+          JSON.parse(fields.to_json)
+        end
+
+        def self.from_json(string : String) : self
+          from_json_value(JSON.parse(string))
+        end
+
+        def self.from_json_value(value : JSON::Any) : self
+          hash = value.as_h
+          summary = (hash["summary"]?.try(&.as_a?) || [] of JSON::Any).map { |entry| ReasoningSummary.from_json(entry.to_json) }
+          content = (hash["content"]?.try(&.as_a?) || [] of JSON::Any).compact_map do |entry|
+            case entry.raw
+            when String then entry.as_s
+            when Hash   then entry["text"]?.try(&.as_s?)
+            end
+          end
+          status = hash["status"]?.try(&.as_s?).try { |name| ToolStatus.parse(name.camelcase) }
+          new(
+            id: hash["id"].as_s,
+            summary: summary,
+            content: content,
+            encrypted_content: hash["encrypted_content"]?.try(&.as_s?),
+            signature: hash["signature"]?.try(&.as_s?),
+            status: status,
+          )
         end
 
         def self.from_core(reasoning : Crig::Completion::Reasoning) : self?
-          return unless reasoning.id
-          id = reasoning.id.not_nil! # ameba:disable Lint/NotNil
-          summary = [] of ReasoningSummary
-          encrypted_content = nil.as(String?)
+          # Reasoning without a provider item id cannot be replayed.
+          id = reasoning.id
+          return unless id
 
-          reasoning.content.each do |content|
-            case content.kind
+          summary = [] of ReasoningSummary
+          content = [] of String
+          encrypted_content = nil.as(String?)
+          text_signature = nil.as(String?)
+          reasoning.content.each do |block|
+            case block.kind
             in .text?
-              summary << ReasoningSummary.new(content.text || "")
+              text = block.text || ""
+              signature = block.signature
+              # An empty block that only carries the signature adds no text.
+              content << text unless text.empty? && signature
+              # A signature covers the reasoning before it, so the last one is
+              # the item's, matching where decoding puts it.
+              text_signature = signature if signature
             in .summary?
-              summary << ReasoningSummary.new(content.summary || "")
+              summary << ReasoningSummary.new(block.summary || "")
             in .encrypted?, .redacted?
-              encrypted_content ||= content.data
+              encrypted_content ||= block.data
             end
           end
 
-          new(id, summary, encrypted_content)
+          new(id, summary, content, encrypted_content, text_signature)
         end
       end
 

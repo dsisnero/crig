@@ -740,7 +740,10 @@ describe Crig::Providers::OpenAI::InputItem do
     items = Crig::Providers::OpenAI::InputItem.from_completion_message(message)
     json = items.first.to_json_value
 
-    json["summary"].as_a.map { |entry| entry["text"].as_s }.should eq(["step-1", "summary-2"])
+    json["content"].as_a.map { |entry| entry["text"].as_s }.should eq(["step-1"])
+    json["content"].as_a.first["type"].as_s.should eq("reasoning_text")
+    json["signature"].as_s.should eq("sig-1")
+    json["summary"].as_a.map { |entry| entry["text"].as_s }.should eq(["summary-2"])
     json["encrypted_content"].as_s.should eq("ciphertext")
   end
 
@@ -840,7 +843,7 @@ describe Crig::Providers::OpenAI::OpenAIReasoning do
     reasoning = Crig::Providers::OpenAI::OpenAIReasoning.new(
       "rs_1",
       [Crig::Providers::OpenAI::ReasoningSummary.new("step 1")],
-      "enc_blob",
+      encrypted_content: "enc_blob",
     )
 
     json = reasoning.to_json_value
