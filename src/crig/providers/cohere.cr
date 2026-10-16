@@ -7,6 +7,11 @@ require "./cohere/streaming"
 module Crig
   module Providers
     module Cohere
+      # The service that issues Cohere reasoning (upstream #2580): the provider
+      # name a decoded thinking block is sealed to, and the only issuer a
+      # request here replays.
+      ISSUER = "cohere"
+
       COMMAND                     = "command"
       COMMAND_LIGHT               = "command-light"
       COMMAND_LIGHT_NIGHTLY       = "command-light-nightly"

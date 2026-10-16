@@ -700,6 +700,11 @@ module Crig
                 ToolCallFunction.new(tool_call.function.name, tool_call.function.arguments),
               )
             in .reasoning?
+              # Only reasoning this dialect issued is replayed; reasoning
+              # sealed to another service (or left unsealed) is dropped.
+              issuer = assistant_content.reasoning_issuer
+              next unless issuer && Crig::Completion::Issuer.new(ISSUER).accepts(issuer)
+
               reasoning = assistant_content.reasoning || raise Crig::Completion::MessageError.new("Missing assistant reasoning content")
               text_content << AssistantContent.thinking(reasoning.display_text)
             in .image?
@@ -735,6 +740,7 @@ module Crig
               Crig::Completion::AssistantContent.new(
                 Crig::Completion::AssistantContent::Kind::Reasoning,
                 reasoning: Crig::Completion::Reasoning.new(item.thinking || ""),
+                reasoning_issuer: Crig::Completion::Issuer.new(ISSUER),
               )
             end
           end
@@ -820,7 +826,8 @@ module Crig
                                  in .thinking?
                                    Crig::Completion::AssistantContent.new(
                                      Crig::Completion::AssistantContent::Kind::Reasoning,
-                                     reasoning: Crig::Completion::Reasoning.new(item.thinking || "")
+                                     reasoning: Crig::Completion::Reasoning.new(item.thinking || ""),
+                                     reasoning_issuer: Crig::Completion::Issuer.new(ISSUER)
                                    )
                                  end
                                end
@@ -874,6 +881,8 @@ module Crig
         end
 
         def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
+          # Only reasoning this dialect issued is replayed here.
+          req = req.replayable_to([Crig::Completion::Issuer.new(ISSUER)])
           if req.output_schema
             # Rust only warns here; Crystal keeps the request but does not enforce schema conversion.
           end
