@@ -7,6 +7,39 @@ module Crig
           Other
         end
 
+        # Detect an in-band provider error envelope on a compatible Chat
+        # Completions SSE `data:` payload (upstream #2258-B6). A null or empty
+        # `error` (which can accompany a valid terminal usage event) and an
+        # absent one are not errors; a non-empty `choices` array means a live
+        # content chunk that happens to carry an `error`, so the choices guard
+        # wins. Only a non-empty string `error` or an object envelope is a
+        # provider response, preserving the raw body and its (absent) status.
+        # The unified `ProviderError` of upstream is expressed as
+        # `CompletionError` here (documented divergence; Phase 4).
+        def self.provider_response_from_compatible_sse_data(data : String) : Crig::Completion::CompletionError?
+          value = begin
+            JSON.parse(data)
+          rescue JSON::ParseException
+            return
+          end
+          object = value.as_h?
+          return unless object
+
+          error = object["error"]?
+          return unless error
+          is_object = !error.as_h?.nil?
+          is_nonempty_string = error.as_s?.try { |text| !text.empty? } == true
+          return unless is_object || is_nonempty_string
+
+          # Only populated choices establish content; an empty or null
+          # `choices` must not mask an error.
+          if choices = object["choices"]?.try(&.as_a?)
+            return unless choices.empty?
+          end
+
+          Crig::Completion::CompletionError.from_provider_body(data)
+        end
+
         struct CompatibleToolCallChunk
           getter index : Int32
           getter id : String?
@@ -222,6 +255,12 @@ module Crig
             next unless stripped.starts_with?("data:")
             data = stripped.lchop("data:").strip
             next if data.empty? || data == "[DONE]"
+
+            # An in-band error envelope ends the stream with the provider's
+            # own response instead of being silently skipped (upstream #2258-B6).
+            if error = provider_response_from_compatible_sse_data(data)
+              raise error
+            end
 
             chunk = begin
               profile.normalize_chunk(data)
