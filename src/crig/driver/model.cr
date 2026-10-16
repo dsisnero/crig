@@ -5,6 +5,7 @@ require "../wire/exchange"
 require "../wire/opened"
 require "../wire/reply"
 require "../wire/shared"
+require "../streaming/streamed"
 
 module Crig
   module Driver
@@ -60,6 +61,21 @@ module Crig
           provider_request_id: shared.request_id,
         )
         Driver.settle(shared, reply)
+      end
+
+      # Open a streamed reply (upstream `Model::stream`): the reply's items as
+      # a `Streaming::Streamed`. A request that cannot be encoded fails here;
+      # every later failure arrives in-band, as the stream's last item.
+      # Nothing is sent until the stream is first read.
+      def stream(request)
+        descriptor = @wire.describe
+        op = W::Op.new
+        call = Wire::Call.new(descriptor, Wire::Mode::Streaming)
+        fold = op.fold(request, call)
+        payload = @wire.encode(request, Wire::Mode::Streaming)
+        shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
+        opening = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Streaming))
+        Streaming::Streamed.new(opening, shared, @wire.decoder, descriptor.name)
       end
     end
   end
