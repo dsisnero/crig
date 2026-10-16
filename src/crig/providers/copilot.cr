@@ -31,12 +31,72 @@ module Crig
 
       CODEX_MODELS = [GPT_5_3_CODEX, GPT_5_1_CODEX]
 
+      EDITOR_PLUGIN_VERSION = "copilot-chat/0.35.0"
+      USER_AGENT            = "GitHubCopilotChat/0.35.0"
+      EDITOR_VERSION        = "vscode/1.107.0"
+      API_VERSION           = "2025-04-01"
+
       enum Intent
         Panel
         Edits
 
         def to_header : String
           panel? ? "conversation-panel" : "conversation-edits"
+        end
+      end
+
+      # Build the required editor-identity headers, including credentials,
+      # request identity, and the intent the conversation declares
+      # (upstream `default_headers`).
+      def self.default_headers(
+        api_key : String,
+        initiator : String,
+        has_vision : Bool,
+        intent : Intent,
+      ) : Hash(String, String)
+        headers = {
+          "Authorization"                       => "Bearer #{api_key}",
+          "copilot-integration-id"              => "vscode-chat",
+          "editor-version"                      => EDITOR_VERSION,
+          "editor-plugin-version"               => EDITOR_PLUGIN_VERSION,
+          "user-agent"                          => USER_AGENT,
+          "openai-intent"                       => intent.to_header,
+          "x-github-api-version"                => API_VERSION,
+          "x-request-id"                        => Crig.generate_id,
+          "x-vscode-user-agent-library-version" => "electron-fetch",
+          "X-Initiator"                         => initiator,
+        } of String => String
+        headers["copilot-vision-request"] = "true" if has_vision
+        headers
+      end
+
+      # The `X-Initiator` a request declares: `agent` once the turn contains
+      # anything the model itself produced, `user` otherwise.
+      def self.request_initiator(request : Crig::Completion::Request::CompletionRequest) : String
+        request.chat_history.each do |message|
+          case message.role
+          when .assistant?
+            return "agent"
+          when .user?
+            message.content.each do |item|
+              if content = item.as?(Crig::Completion::UserContent)
+                return "agent" if content.kind.tool_result?
+              end
+            end
+          end
+        end
+        "user"
+      end
+
+      # Whether a request carries an image, which Copilot gates behind
+      # `copilot-vision-request`.
+      def self.request_has_vision(request : Crig::Completion::Request::CompletionRequest) : Bool
+        request.chat_history.any? do |message|
+          next false unless message.role.user?
+          message.content.any? do |item|
+            content = item.as?(Crig::Completion::UserContent)
+            content ? content.kind.image? : false
+          end
         end
       end
 
@@ -133,15 +193,21 @@ module Crig
           EmbeddingModel.new(self, model)
         end
 
-        def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
-          all_headers = HTTP::Headers{
-            "Authorization"          => "Bearer #{@access_token}",
-            "Content-Type"           => "application/json",
-            "Accept"                 => "application/json",
-            "Copilot-Integration-Id" => "vscode-chat",
-            "Editor-Plugin-Version"  => "copilot-chat/0.26.7",
-            "User-Agent"             => "GitHubCopilotChat/0.26.7",
-          }
+        def post_json(
+          path : String,
+          body : String,
+          intent : Intent = Intent::Panel,
+          initiator : String = "user",
+          has_vision : Bool = false,
+          accept : String = "application/json",
+          headers : Hash(String, String) = {} of String => String,
+        ) : HTTP::Client::Response
+          all_headers = HTTP::Headers.new
+          Copilot.default_headers(@access_token, initiator, has_vision, intent).each do |key, value|
+            all_headers[key] = value
+          end
+          all_headers["Content-Type"] = "application/json"
+          all_headers["Accept"] = accept
           headers.each { |key, value| all_headers[key] = value }
           HTTP::Client.exec("POST", build_uri(path), headers: all_headers, body: body)
         end
@@ -221,7 +287,13 @@ module Crig
             tools: request.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
             max_tokens: request.max_tokens,
           )
-          response = @client.post_json("/chat/completions", payload.to_json_value.to_json, {"openai-intent" => @intent.to_header})
+          response = @client.post_json(
+            "/chat/completions",
+            payload.to_json_value.to_json,
+            intent: @intent,
+            initiator: Copilot.request_initiator(request),
+            has_vision: Copilot.request_has_vision(request),
+          )
           text = response.body
           unless response.success?
             raise Crig::Completion::CompletionError
@@ -240,7 +312,13 @@ module Crig
             input: Crig::OneOrMany(Crig::Providers::OpenAI::InputItem).many(build_responses_input(request)),
             tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool) },
           )
-          response = @client.post_json("/responses", payload.to_json_value.to_json, {"openai-intent" => @intent.to_header})
+          response = @client.post_json(
+            "/responses",
+            payload.to_json_value.to_json,
+            intent: @intent,
+            initiator: Copilot.request_initiator(request),
+            has_vision: Copilot.request_has_vision(request),
+          )
           text = response.body
           unless response.success?
             raise Crig::Completion::CompletionError
@@ -262,7 +340,10 @@ module Crig
           response = @client.post_json(
             "/chat/completions",
             payload.to_json_value.to_json,
-            {"Accept" => "text/event-stream", "openai-intent" => @intent.to_header},
+            intent: @intent,
+            initiator: Copilot.request_initiator(request),
+            has_vision: Copilot.request_has_vision(request),
+            accept: "text/event-stream",
           )
           text = response.body
           unless response.success?
@@ -285,7 +366,10 @@ module Crig
           response = @client.post_json(
             "/responses",
             payload.to_json_value.to_json,
-            {"Accept" => "text/event-stream", "openai-intent" => @intent.to_header},
+            intent: @intent,
+            initiator: Copilot.request_initiator(request),
+            has_vision: Copilot.request_has_vision(request),
+            accept: "text/event-stream",
           )
           text = response.body
           unless response.success?

@@ -13,14 +13,14 @@ Status legend: `complete`, `in progress`, `not started`.
 ## Where we are
 
 - **Current focus:** **Phases 5 and 7.** Phase 7 landed OpenAI Chat unary
-  wire-conformance features, the lenient Responses metadata decode, and now the
-  in-band OpenAI-compatible SSE error-envelope detection (upstream #2258-B6),
-  wired into the shared compatible stream processor (listed under Phase 7
-  below; the commit log reads `port: ... (upstream #NNNN)`). Phase 5 carries
-  the reasoning-provenance primitives: `Completion::Issuer`, `SealedReasoning`
-  with `Reasoning#sealed`, and the OpenAI-family
-  `upstream_reasoning_issuer`/`replay_reasoning_issuers` helpers (upstream
-  #2580).
+  wire-conformance features, the lenient Responses metadata decode, the in-band
+  OpenAI-compatible SSE error-envelope detection (upstream #2258-B6), and the
+  Copilot editor-identity headers plus the vision gate (upstream #2632) — all
+  listed under Phase 7 below; the commit log reads `port: ... (upstream
+  #NNNN)`. Phase 5 carries the reasoning-provenance primitives:
+  `Completion::Issuer`, `SealedReasoning` with `Reasoning#sealed`, and the
+  OpenAI-family `upstream_reasoning_issuer`/`replay_reasoning_issuers` helpers
+  (upstream #2580).
 - **Next up:** the remaining Phase 7 leaf — route malformed streamed tool
   arguments into invalid-tool recovery (upstream #2447) — depends on the new
   **Phase 2** wire model (`Operation`/`Fold`/`Wire`/`Decoder`/`Transport` plus
@@ -36,9 +36,9 @@ Status legend: `complete`, `in progress`, `not started`.
   plus the OpenAI family) are the bulk of the release and mostly block the
   others. Phases 8–11 are provider/modality follow-ups that largely do not
   block each other. Phases 12–13 are decisions and the release gate.
-- **Gate baseline (last green):** `crystal spec` = **2385 examples, 0 failures,
+- **Gate baseline (last green):** `crystal spec` = **2391 examples, 0 failures,
   0 errors**; `crystal tool format --check src spec` and `ameba src spec`
-  clean; at commit `026d0b7`. Re-run them before editing.
+  clean; at commit `728bfda`. Re-run them before editing.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -51,7 +51,7 @@ Status legend: `complete`, `in progress`, `not started`.
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, and the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers) are done; stateful handle round-trips, wiring provenance into the message data shape and `replayable_to`/`replays_to`, and signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, lenient Responses metadata decode, in-band compatible-SSE error detection, and a large batch of OpenAI Chat unary cells are done; the malformed-streamed-tool-arguments recovery (blocked on the Phase 2 wire model) and the remaining provider diffs/cassette specs are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, and a large batch of OpenAI Chat unary cells are done; the malformed-streamed-tool-arguments recovery (blocked on the Phase 2 wire model) and the remaining provider diffs/cassette specs are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
@@ -194,6 +194,7 @@ one to start.
 - [x] Tolerant OpenAI Chat response decode for Copilot fronts: a missing envelope `object`/`created` and a choice's missing `index`/`finish_reason` default rather than failing. Coverage: `spec/crig/providers/copilot_response_spec.cr`.
 - [x] Lenient OpenAI Responses metadata decode (upstream #2483, #2493, #2531): each echoed response metadata key is decoded on its own so an object-shaped `top_p` reads back as `nil` without discarding the tool call or usage, a mistyped `store` drops only itself, numeric `top_p` still decodes, decoded metadata round-trips, and a streamed `response.completed` terminal keeps its usage beside an object-shaped `top_p`. Coverage: `spec/crig/providers/openai/responses_metadata_decode_spec.cr` (ported from `responses_api/tests.rs` and `responses_api/streaming/tests.rs`).
 - [x] Surface in-band OpenAI-compatible SSE error envelopes (upstream #2258-B6): `OpenAICompatible.provider_response_from_compatible_sse_data` detects a provider error mid-stream — a null/empty/absent `error` is not an error, a non-empty `choices` array (live content) wins over any `error` field, while a non-empty string `error` or an object envelope is the provider's response preserving the raw body and no status — and the shared `process_compatible_sse_stream` now raises it instead of skipping it. Coverage: `spec/crig/providers/internal/openai_compatible_sse_error_spec.cr` (ported from `providers/internal/openai_chat_completions_compatible/tests.rs`).
+- [x] Copilot editor-identity headers and vision gate (upstream #2632): `Copilot.default_headers` builds the full identity header set (bearer, integration id, editor/plugin/user-agent, `openai-intent`, `x-github-api-version`, `x-request-id`, `x-vscode-user-agent-library-version`, `X-Initiator`) and adds `copilot-vision-request: true` only for an image-bearing request; `request_initiator`/`request_has_vision` derive those flags; the Copilot chat/responses and streaming paths build their headers from them (previously omitting the vision gate and `X-Initiator`); `ChatApiErrorResponse#error_message` falls back to `unknown error`. Coverage: `spec/crig/providers/copilot_headers_spec.cr` (ported from `providers/copilot/tests.rs`).
 - [ ] Remaining Phase 7 items (malformed streamed tool arguments — blocked on the Phase 2 wire model — and the OpenAI/ChatGPT/Copilot/OpenRouter diffs) are still pending.
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)
