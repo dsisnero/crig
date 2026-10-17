@@ -33,7 +33,7 @@ describe Crig::Providers::DeepSeek::Message do
     rig_msg = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("thinking about the problem").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.reasoning("thinking about the problem", Crig::Completion::Issuer.new("deepseek")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.text("I'll call the tool").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.tool_call("call_1", "subtract", JSON.parse(%({"x":2,"y":5}))).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
       ])

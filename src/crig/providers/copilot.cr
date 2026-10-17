@@ -388,7 +388,7 @@ module Crig
             messages << Crig::Providers::OpenAI::Chat::Message.system(preamble)
           end
           request.chat_history.each do |msg|
-            Crig::Providers::OpenAI::Chat::Message.from_core_message(msg).each do |item|
+            Crig::Providers::OpenAI::Chat::Message.from_core_message(msg, issuers: ["copilot"]).each do |item|
               messages << item
             end
           end

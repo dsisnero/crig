@@ -137,7 +137,7 @@ module Crig
             full_history << Crig::Providers::OpenAI::Chat::Message.system(preamble)
           end
           partial_history.each do |message|
-            Crig::Providers::OpenAI::Chat::Message.from_core_message(message).each do |item|
+            Crig::Providers::OpenAI::Chat::Message.from_core_message(message, issuers: ["minimax"]).each do |item|
               full_history << item
             end
           end

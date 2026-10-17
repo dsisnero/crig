@@ -7,6 +7,11 @@ module Crig
       DEEPSEEK_V4_FLASH     = "deepseek-v4-flash"
       DEEPSEEK_V4_PRO       = "deepseek-v4-pro"
 
+      # The service that issues DeepSeek's reasoning (upstream #2580): the
+      # provider name a decoded reasoning value is sealed to, and the only
+      # issuer a DeepSeek request replays.
+      ISSUER = "deepseek"
+
       struct DeepSeekExt
       end
 
@@ -323,7 +328,7 @@ module Crig
           in .user?
             convert_user_message(message)
           in .assistant?
-            [convert_assistant_message(message)]
+            [convert_assistant_message(message)].compact
           end
         end
 
@@ -367,7 +372,8 @@ module Crig
           messages
         end
 
-        private def self.convert_assistant_message(message : Crig::Completion::Message) : self
+        # ameba:disable Metrics/CyclomaticComplexity
+        private def self.convert_assistant_message(message : Crig::Completion::Message) : self?
           text_content = String.build do |io|
             message.content.each do |entry|
               assistant_content = entry.as?(Crig::Completion::AssistantContent)
@@ -380,6 +386,10 @@ module Crig
             message.content.each do |entry|
               assistant_content = entry.as?(Crig::Completion::AssistantContent)
               next unless assistant_content && assistant_content.kind.reasoning?
+              # Only reasoning DeepSeek issued is replayed; reasoning sealed to
+              # another service (or left unsealed) is dropped.
+              issuer = assistant_content.reasoning_issuer
+              next unless issuer && Crig::Completion::Issuer.new(ISSUER).accepts(issuer)
               io << (assistant_content.reasoning.try(&.display_text) || "")
             end
           end
@@ -390,6 +400,10 @@ module Crig
             tool_call = assistant_content.tool_call || raise Crig::Completion::MessageError.new("Missing assistant tool call")
             ToolCall.from_core(tool_call)
           end
+
+          # A turn that held nothing but foreign reasoning has no wire shape,
+          # so it is left out rather than sent as an empty assistant message.
+          return if text_content.empty? && tool_calls.empty?
 
           assistant(
             text_content,
@@ -412,7 +426,7 @@ module Crig
               content << Crig::Completion::AssistantContent.tool_call(tool_call.id, tool_call.function.name, tool_call.function.arguments)
             end
             if reasoning = @reasoning_content
-              content << Crig::Completion::AssistantContent.reasoning(reasoning)
+              content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(ISSUER))
             end
             choice = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
               content.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
@@ -500,7 +514,7 @@ module Crig
             content << Crig::Completion::AssistantContent.tool_call(call.id, call.function.name, call.function.arguments)
           end
           if reasoning = choice.message.reasoning_content
-            content << Crig::Completion::AssistantContent.reasoning(reasoning)
+            content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(ISSUER))
           end
           choice_value = Crig::OneOrMany(Crig::Completion::AssistantContent).many(content) || raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)")
 
@@ -560,6 +574,8 @@ module Crig
 
         def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
           model = req.model || default_model
+          # DeepSeek replays only the reasoning it issued (upstream #2580).
+          req = req.replayable_to([Crig::Completion::Issuer.new(ISSUER)])
           full_history = [] of Message
           if preamble = req.preamble
             full_history << Message.system(preamble)

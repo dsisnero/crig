@@ -178,10 +178,10 @@ module Crig
             full_history << Crig::Providers::OpenAI::Chat::Message.system(preamble)
           end
           if docs = req.normalized_documents
-            full_history.concat(Crig::Providers::OpenAI::Chat::Message.from_core_message(docs))
+            full_history.concat(Crig::Providers::OpenAI::Chat::Message.from_core_message(docs, issuers: ["together"]))
           end
           req.chat_history.each do |entry|
-            full_history.concat(Crig::Providers::OpenAI::Chat::Message.from_core_message(entry))
+            full_history.concat(Crig::Providers::OpenAI::Chat::Message.from_core_message(entry, issuers: ["together"]))
           end
 
           raise Crig::Completion::CompletionError.new("Together request has no provider-compatible messages after conversion") if full_history.empty?

@@ -335,7 +335,7 @@ module Crig
         end
 
         def self.from_request(default_model : String, request : Crig::Completion::Request::CompletionRequest) : self
-          params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(default_model, request)
+          params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(default_model, request, gateway: "azure.openai")
           payload = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).to_json_value.as_h
           new(
             payload["model"].as_s,

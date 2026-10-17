@@ -5,7 +5,7 @@ describe Crig::Providers::Moonshot do
     assistant = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("tool planning", Crig::Completion::Issuer.new("openai")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.reasoning("tool planning", Crig::Completion::Issuer.new("moonshot")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({}))).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
       ])
     )
@@ -24,8 +24,8 @@ describe Crig::Providers::Moonshot do
     assistant = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("first thought", Crig::Completion::Issuer.new("openai")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::AssistantContent.reasoning("second thought", Crig::Completion::Issuer.new("openai")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.reasoning("first thought", Crig::Completion::Issuer.new("moonshot")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.reasoning("second thought", Crig::Completion::Issuer.new("moonshot")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
         Crig::Completion::AssistantContent.text("done").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
       ])
     )

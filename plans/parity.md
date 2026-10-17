@@ -20,6 +20,13 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- `fdce378` Phase 5 — relay-front reasoning issuers: `Chat::OpenAIRequestParams`
+  carries a per-dialect `gateway` + `upstream_reasoning_issuer` flag and derives
+  its issuers from `Wire.replay_reasoning_issuers`, so
+  `from_openai_request_params` scopes `replayable_to` and `from_core_message`
+  filters reasoning per issuer; Azure/Groq/Hyperbolic/Doubleword/Moonshot/
+  Minimax/Z.AI/Xiaomi MiMo/Copilot/Perplexity/Together name their own gateway,
+  and DeepSeek gained `DeepSeek::ISSUER` with decode sealing + encode filtering.
 - `a5dc2ed` Phase 5 — OpenRouter request-side reasoning replay:
   `CompletionModel.build_request` derives
   `OpenAI::Wire.replay_reasoning_issuers("openrouter", model, true)`, runs
@@ -30,8 +37,8 @@ against `spec/` before trusting one).
 - `1ecb0a4` Phase 7 — Responses input reasoning item carries `reasoning_text`
   `content` plus the last `signature` (`OpenAIReasoning`).
 - `a995521` Phase 5 — OpenAI Chat: `OpenAI::ISSUER`, decode seals
-  `reasoning_content`, encode filters via `replayable_to`; every OpenAI-Chat
-  dialect currently shares `"openai"`.
+  `reasoning_content`, encode filters via `replayable_to`; each relaying
+  dialect now names its own gateway.
 - `1d26fd4`, `4eaa077`, `dba74d1`, `98aa2b6` Phase 5 — Cohere, Ollama, Gemini,
   Anthropic sealed-reasoning wiring (decode seals to `<provider>`; encode
   `replayable_to` + per-part drop).
@@ -54,36 +61,31 @@ against `spec/` before trusting one).
   `Exchange`/`Opened`/`Opening`/`Transport`, `Driver::Model` (`call` + `stream`
   with `Streaming::Streamed`), and `Operation#validate`/`Wire::RequestError`.
 - **Phase 5 provider wiring is done** for Anthropic, Gemini, Ollama, Cohere,
-  OpenAI Chat, and OpenRouter (decode attribution + request-side replay).
-  Reasoning is a value plus `reasoning_issuer` (not a Rust `Sealed<T>`);
-  unsealed reasoning (issuer nil) never replays.
+  OpenAI Chat, OpenRouter, and the relay fronts (DeepSeek, Moonshot, Azure,
+  Groq, Hyperbolic, Doubleword, Minimax, Z.AI, Xiaomi MiMo, Copilot,
+  Perplexity, Together) — decode attribution + request-side replay. Reasoning
+  is a value plus `reasoning_issuer` (not a Rust `Sealed<T>`); unsealed
+  reasoning (issuer nil) never replays.
 - **Phase 7** gained `WireIds` and the Responses input reasoning item; many
   OpenAI Chat unary cells are already ported.
 
 ### Next up (ordered candidates)
 
-1. **Phase 5 — remaining relay fronts.** DeepSeek, Moonshot, and the other
-   OpenAI-compatible dialects still share the base `"openai"` issuer. Thread a
-   per-dialect gateway + `upstream` flag into `Chat::OpenAIRequestParams` (or
-   the shared codec) and use `replay_reasoning_issuers` on decode and encode.
-   Files: `src/crig/providers/openai/completion.cr`,
-   `src/crig/providers/moonshot.cr`, `src/crig/providers/deepseek.cr`,
-   `src/crig/providers/internal/openai_chat_completions_compatible.cr`.
-   Upstream: `operation/completion/tests.rs`'s
-   `deepseek_replays_only_its_own_reasoning`.
-2. **Phase 2 — completion-specific layer (large; unblocks most of the rest).**
+1. **Phase 2 — completion-specific layer (large; unblocks most of the rest).**
    Port upstream `operation/completion.rs` (`Operation::Completion`, `Finish`,
    `Turn`/`Draft`/`Pending`, `TextPart`/`CallPart`/`ReasoningPart`), then
    `Streamed#partial`/`message_id`/`reasoning_issuer`, `Relayed`, and the
    observation projector/slot hooks. This unblocks Phase 1's stream wiring,
-   Phase 3, and item 3.
-3. **Phase 7 — last leaf: malformed streamed tool arguments** into invalid-tool
+   Phase 3, and item 2.
+2. **Phase 7 — last leaf: malformed streamed tool arguments** into invalid-tool
    recovery (upstream #2447). The wire/driver layer exists, but the tool-part
-   handling item 2 brings is still required.
-4. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+   handling item 1 brings is still required.
+3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment needs. Current stand-ins: `Wire::RequestError`,
    `Wire::TruncatedError`, `CompletionError`.
+4. **Phase 5 — remaining provenance work.** The stateful handle round-trips and
+   the signature-slot round-trip specs behind upstream `Sealed<Reasoning>`.
 
 ### Crystal porting gotchas (learned the hard way; do not rediscover)
 
@@ -141,7 +143,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), and request validation (`Operation#validate`/`Wire::RequestError`) are done; the completion-specific `Streamed` surface, `Relayed`, and the observation hooks are pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
-| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, and OpenRouter encoders (decode attribution and request-side replay) are done; the other relay fronts' issuers, stateful handle round-trips, and signature-slot round-trip specs are pending |
+| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
 | 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), and a large batch of OpenAI Chat unary cells are done; the malformed-streamed-tool-arguments recovery (blocked on the Phase 2 wire model) and the remaining provider diffs/cassette specs are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
@@ -265,9 +267,10 @@ one to start.
 - [x] Wire the sealed reasoning into the Gemini encoder (upstream #2580): `Gemini::ISSUER` (`"gemini"`) is the provider name a decoded thought part is sealed to, and `Gemini.create_request_body` replays the request through `replayable_to([Issuer("gemini")])` while `Content.from_assistant_content` drops any reasoning part sealed to another service (or left unsealed) — so only reasoning Gemini issued reaches its wire. Coverage: `spec/crig/providers/gemini/reasoning_issuer_spec.cr` (ported from `operation/completion/tests.rs`'s `gemini_replays_only_its_own_reasoning`).
 - [x] Wire the sealed reasoning into the Ollama encoder (upstream #2580): `Ollama::ISSUER` (`"ollama"`) is the provider name decoded thinking is sealed to, `OllamaCompletionRequest.from_request` replays the request through `replayable_to([Issuer("ollama")])`, and `Message.from_core_assistant_message` drops a reasoning part sealed to another service (or left unsealed) rather than sending it as `thinking`. Coverage: `spec/crig/providers/ollama/reasoning_issuer_spec.cr` (ported from `operation/completion/tests.rs`'s `a_local_runtime_replays_only_its_own_reasoning` and the Ollama wire's `replayable_to`).
 - [x] Wire the sealed reasoning into the Cohere encoder (upstream #2580): `Cohere::ISSUER` (`"cohere"`) is the provider name a decoded thinking block is sealed to, `CohereCompletionRequest.from_request` replays the request through `replayable_to([Issuer("cohere")])`, and `Message.from_core_assistant_message` skips a reasoning part sealed to another service (or left unsealed) rather than sending it as a thinking block. Coverage: `spec/crig/providers/cohere/reasoning_issuer_spec.cr` (ported from the Cohere wire's `replayable_to` and completion's `reasoning.open(&ISSUER)`).
-- [x] Wire the sealed reasoning into the OpenAI Chat encoder (upstream #2580): `OpenAI::ISSUER` (`"openai"`) is the provider name a decoded `reasoning_content` is sealed to, `Chat::CompletionRequest.from_openai_request_params` replays the request through `replayable_to([Issuer("openai")])`, and `Chat::Message.from_core_message` skips a reasoning part sealed to another service (or left unsealed). Coverage: `spec/crig/providers/openai/chat_reasoning_issuer_spec.cr` (ported from the OpenAI wire's `replayable_to`/`issued_by` and `operation/completion/tests.rs`). The shared OpenAI-Chat codec still uses the `"openai"` issuer for the relay fronts (DeepSeek, Moonshot, and the other OpenAI-compatible dialects); only OpenRouter attributes its relayed reasoning to its upstream family.
+- [x] Wire the sealed reasoning into the OpenAI Chat encoder (upstream #2580): `OpenAI::ISSUER` (`"openai"`) is the provider name a decoded `reasoning_content` is sealed to, `Chat::CompletionRequest.from_openai_request_params` replays the request through `replayable_to`, and `Chat::Message.from_core_message` skips a reasoning part sealed to another service (or left unsealed). Coverage: `spec/crig/providers/openai/chat_reasoning_issuer_spec.cr` (ported from the OpenAI wire's `replayable_to`/`issued_by` and `operation/completion/tests.rs`). The codec's default issuer is `"openai"`; each relaying dialect now names its own gateway (see the relay-front item below).
 - [x] Record an OpenRouter reply's upstream reasoning family (upstream #2580): `OpenRouter::GATEWAY` names the gateway, and `CompletionResponse#to_completion_response` seals each decoded reasoning part (both the `reasoning_details` groups and a plain `reasoning` field) to `OpenAI::Wire.upstream_reasoning_issuer("openrouter", model)` — so Claude reasoning is `anthropic` and every other family is `openrouter/<vendor>`. Coverage: `spec/crig/providers/openrouter/reasoning_issuer_spec.cr` (ported from `operation/completion/tests.rs`'s `openrouter_reasoning_records_its_upstream_family`).
-- [x] Replay only the reasoning an OpenRouter request may send (upstream #2580): `CompletionModel.build_request` derives the issuers from `OpenAI::Wire.replay_reasoning_issuers("openrouter", model, upstream: true)` — the requested model's family plus reasoning stamped with the gateway alone — runs `replayable_to` on the request, and passes the issuers to `Message.from_core_message`, which leaves out a reasoning part sealed to another service (or unsealed). Coverage: `spec/crig/providers/openrouter/reasoning_replay_spec.cr` (ported from `operation/completion/tests.rs`'s `openrouter_replays_only_its_own_reasoning` and its `history`/`assert_scoped` helpers). The other relay fronts (DeepSeek, Moonshot, and the remaining OpenAI-compatible dialects) still share the base `"openai"` issuer.
+- [x] Replay only the reasoning an OpenRouter request may send (upstream #2580): `CompletionModel.build_request` derives the issuers from `OpenAI::Wire.replay_reasoning_issuers("openrouter", model, upstream: true)` — the requested model's family plus reasoning stamped with the gateway alone — runs `replayable_to` on the request, and passes the issuers to `Message.from_core_message`, which leaves out a reasoning part sealed to another service (or unsealed). Coverage: `spec/crig/providers/openrouter/reasoning_replay_spec.cr` (ported from `operation/completion/tests.rs`'s `openrouter_replays_only_its_own_reasoning` and its `history`/`assert_scoped` helpers).
+- [x] Scope the remaining relay fronts to their own issuer (upstream #2580): `Chat::OpenAIRequestParams` carries the dialect's `gateway` (default `"openai"`) and `upstream_reasoning_issuer` flag and derives its issuers from `OpenAI::Wire.replay_reasoning_issuers`, so `from_openai_request_params` replays the request through `replayable_to` and filters reasoning parts with those issuers; `Message.from_core_message` takes the issuers (defaulting to `"openai"`) and `Message#to_core_message` seals a decoded `reasoning_content` to the codec's issuer. Azure (`azure.openai`), Groq, Hyperbolic, Doubleword, and the direct `from_core_message` dialects (Moonshot, Minimax, Z.AI, Xiaomi MiMo, Copilot, Perplexity, Together) now name their own gateway, and DeepSeek gained `DeepSeek::ISSUER` (`"deepseek"`) with decode sealing, encode filtering, and a request `replayable_to` — so reasoning issued by one service (or left unsealed) never reaches another's wire. Coverage: `spec/crig/providers/openai/relay_reasoning_issuer_spec.cr` and `spec/crig/providers/deepseek_reasoning_issuer_spec.cr` (ported from `operation/completion/tests.rs`'s `deepseek_replays_only_its_own_reasoning`).
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)
 

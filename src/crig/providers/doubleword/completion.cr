@@ -38,6 +38,7 @@ module Crig
           params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
             req.model || default_model,
             req,
+            gateway: "doubleword",
           )
           messages = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).messages
 

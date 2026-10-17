@@ -205,7 +205,7 @@ module Crig
 
         def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
           model = req.model || default_model
-          params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(model, req)
+          params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(model, req, gateway: "hyperbolic")
           openai_request = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
 
           new(

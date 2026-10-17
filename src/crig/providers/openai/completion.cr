@@ -810,6 +810,7 @@ module Crig
             message : Crig::Completion::Message,
             tool_result_array_content : Bool = false,
             supports_image_tool_results : Bool = false,
+            issuers : Array(String) = [Crig::Providers::OpenAI::ISSUER],
           ) : Array(self)
             case message.role
             in .user?
@@ -923,10 +924,11 @@ module Crig
                     Function.new(tool_call.function.name, tool_call.function.arguments),
                   )
                 in .reasoning?
-                  # Only reasoning this dialect issued is replayed; reasoning
-                  # sealed to another service (or left unsealed) is dropped.
+                  # Only reasoning this dialect's issuers accept is replayed;
+                  # reasoning sealed to another service (or left unsealed) is
+                  # dropped.
                   issuer = assistant_content.reasoning_issuer
-                  next unless issuer && Crig::Completion::Issuer.new(Crig::Providers::OpenAI::ISSUER).accepts(issuer)
+                  next unless issuer && issuers.any? { |name| Crig::Completion::Issuer.new(name).accepts(issuer) }
 
                   reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
                   display_text = reasoning.display_text
@@ -944,7 +946,7 @@ module Crig
 
           # ameba:enable Metrics/CyclomaticComplexity
 
-          def to_core_message : Crig::Completion::Message # ameba:disable Metrics/CyclomaticComplexity
+          def to_core_message(issuer : String = Crig::Providers::OpenAI::ISSUER) : Crig::Completion::Message # ameba:disable Metrics/CyclomaticComplexity
             case @kind
             in .user?
               user_content = (@user_content || raise Crig::Completion::CompletionError.new("Response did not contain a valid user message")).map do |content|
@@ -990,7 +992,7 @@ module Crig
                 )
               end
               if reasoning = @reasoning_content
-                content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(Crig::Providers::OpenAI::ISSUER))
+                content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(issuer))
               end
               content_one_or_many = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(content)
               Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, content_one_or_many)
@@ -1329,6 +1331,12 @@ module Crig
           # tool result. When false, the format is deferred until a tool result
           # exists, so it never suppresses tool calls.
           getter? response_format_with_tools : Bool
+          # The dialect's gateway name, which owns the reasoning it decodes and
+          # replays (upstream #2580).
+          getter gateway : String
+          # Whether the dialect relays reasoning from the model's upstream
+          # family, as a gateway does (upstream #2580).
+          getter? upstream_reasoning_issuer : Bool
 
           def initialize(
             @model : String,
@@ -1338,7 +1346,20 @@ module Crig
             @supports_image_tool_results : Bool = false,
             @supports_response_format : Bool = true,
             @response_format_with_tools : Bool = false,
+            @gateway : String = Crig::Providers::OpenAI::ISSUER,
+            @upstream_reasoning_issuer : Bool = false,
           )
+          end
+
+          # The issuers the request replays: the dialect's own, or for a gateway
+          # the requested model's upstream family plus its own stamp. A
+          # per-request model override decides the family.
+          def replay_issuers : Array(String)
+            Crig::Providers::OpenAI::Wire.replay_reasoning_issuers(
+              @gateway,
+              @request.model || @model,
+              @upstream_reasoning_issuer,
+            )
           end
         end
 
@@ -1420,8 +1441,9 @@ module Crig
           end
 
           def self.from_openai_request_params(params : OpenAIRequestParams) : self
-            # Only reasoning this dialect issued is replayed here.
-            request = params.request.replayable_to([Crig::Completion::Issuer.new(Crig::Providers::OpenAI::ISSUER)])
+            # Only reasoning this dialect's issuers accept is replayed here.
+            issuers = params.replay_issuers
+            request = params.request.replayable_to(issuers.map { |name| Crig::Completion::Issuer.new(name) })
             partial_history = request.chat_history.to_a
             # Document context lands after any leading system messages
             # (upstream #2613).
@@ -1440,6 +1462,7 @@ module Crig
                 message,
                 params.tool_result_array_content?,
                 params.supports_image_tool_results?,
+                issuers,
               )
               converted.each { |item| full_history << item }
             end

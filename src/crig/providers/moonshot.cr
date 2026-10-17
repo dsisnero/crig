@@ -127,6 +127,9 @@ module Crig
 
         def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
           model = req.model || default_model
+          # Moonshot replays only the reasoning it issued (upstream #2580).
+          issuers = ["moonshot"]
+          req = req.replayable_to(issuers.map { |name| Crig::Completion::Issuer.new(name) })
           partial_history = [] of Crig::Completion::Message
           if docs = req.normalized_documents
             partial_history << docs
@@ -141,7 +144,7 @@ module Crig
           tool_choice_required = false
 
           partial_history.each do |message|
-            Crig::Providers::OpenAI::Chat::Message.from_core_message(message).each do |item|
+            Crig::Providers::OpenAI::Chat::Message.from_core_message(message, issuers: issuers).each do |item|
               full_history << item
             end
           end
@@ -157,7 +160,8 @@ module Crig
 
           if tool_choice_required
             full_history << Crig::Providers::OpenAI::Chat::Message.from_core_message(
-              Crig::Completion::Message.user("Please select a tool to handle the current issue.")
+              Crig::Completion::Message.user("Please select a tool to handle the current issue."),
+              issuers: issuers,
             ).first
           end
 
