@@ -20,7 +20,7 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- `fdce378` Phase 5 — relay-front reasoning issuers: `Chat::OpenAIRequestParams`
+- `9718434` Phase 5 — relay-front reasoning issuers: `Chat::OpenAIRequestParams`
   carries a per-dialect `gateway` + `upstream_reasoning_issuer` flag and derives
   its issuers from `Wire.replay_reasoning_issuers`, so
   `from_openai_request_params` scopes `replayable_to` and `from_core_message`
