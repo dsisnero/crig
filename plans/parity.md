@@ -12,51 +12,125 @@ Status legend: `complete`, `in progress`, `not started`.
 
 ## Where we are
 
-- **Current focus:** **Phase 2.** Phase 2 now carries the shared `wire.rs`
-  data-model vocabulary (`Crig::Wire::Mode`/`Flow`/`Reply`/`Capabilities`/
-  `Descriptor`/`Call` plus `Completion::ProviderCapabilities` and
-  `Telemetry::GenAiOperation`), the synchronous reply-decode core
-  (`Operation`, the structural `Fold` contract, `Operation::Whole`,
-  `Wire::Shared`/`Out`, the abstract `Wire::Decoder`, and the `Wire::Json`
-  whole-document decoder), the `Wire` contract plus the frame-fed
-  `Driver` (`triage`/`step`/`feed`/`settle`/`decode_frames`/`decode_body`), and
-  the transport reply vocabulary (`Wire::Exchange`/`Opened`/`Opening`, the
-  `Wire::Transport` contract) plus the `Driver::Model` (unary `call` and
-  streaming `stream` with `Streaming::Streamed`) and the request-validation
-  boundary (`Operation#validate`/`Wire::RequestError`) on top of the framing
-  boundary, the frame classifier, `Secret`, `Encoded`/`Body`, and the
-  model-listing corpus. Phase 7 added the request-local tool-id spelling
-  (`Providers::Internal::WireIds`, upstream #2613/#2617) and the Responses
-  input reasoning item's text content/signature (upstream #2269/#2532)
-  alongside its OpenAI Chat unary wire-conformance, lenient Responses metadata
-  decode, in-band compatible-SSE error detection, and Copilot editor-identity
-  headers/vision gate (upstream #2258-B6, #2632). Phase 5 now wires the sealed reasoning into
-  the message data shape, the replay scope (`AssistantContent#reasoning_issuer`,
-  `Message#replays_to`, `CompletionRequest#replayable_to`), and the Anthropic,
-  Gemini, Ollama,   Cohere, OpenAI Chat, and OpenRouter provider encoders (decode attribution
-  and request-side replay — upstream #2578, #2580) on top of its
-  reasoning-provenance
-  primitives (`Completion::Issuer`, `SealedReasoning`, `Reasoning#sealed`, the
-  OpenAI-family `upstream_reasoning_issuer`/`replay_reasoning_issuers`
-  helpers). The commit log reads `port: ... (upstream #NNNN)`.
-- **Next up:** the **Phase 2** completion-specific streaming surface
-  (`Streamed#partial`/`message_id`/`reasoning_issuer`), `Relayed`, and the
-  observation projector/slot hooks, plus the unary failure's HTTP-status/header
-  enrichment. The transport/driver layer is now complete enough that the
-  remaining Phase 7 leaf (route malformed streamed tool arguments into
-  invalid-tool recovery, upstream #2447), Phase 1's stream wiring, and Phase 3
-  can build on it. On the Phase 5 side, wiring the sealed values into the
-  message data shape and
-  `CompletionRequest#replayable_to`/`Message#replays_to` is the next leaf; the
-  remaining OpenAI-family provider diffs
-  (ChatGPT/Copilot/Ollama/OpenRouter/llamacpp) can proceed in parallel.
-- **Trajectory:** Phases 1–7 (`rig-core`'s shared data/wire/driver/error layer
-  plus the OpenAI family) are the bulk of the release and mostly block the
-  others. Phases 8–11 are provider/modality follow-ups that largely do not
-  block each other. Phases 12–13 are decisions and the release gate.
-- **Gate baseline (last green):** `crystal spec` = **2486 examples, 0 failures,
-  0 errors**; `crystal tool format --check src spec` and `ameba src spec`
-  clean; at commit `8d2bec3`. Re-run them before editing.
+**Resuming with a small context window?** Read this section top to bottom, then
+run the three commands under [Gate baseline](#gate-baseline). That is enough to
+pick up; [plans/v43.md](./v43.md) has the per-item checkbox detail and
+`plans/inventory/` has per-symbol state (its `missing` rows lag the code — verify
+against `spec/` before trusting one).
+
+### Last landed (newest first; full history in `git log --oneline`)
+
+- `a5dc2ed` Phase 5 — OpenRouter request-side reasoning replay:
+  `CompletionModel.build_request` derives
+  `OpenAI::Wire.replay_reasoning_issuers("openrouter", model, true)`, runs
+  `replayable_to`, and passes those issuers to `Message.from_core_message`.
+- `e458027` Phase 5 — OpenRouter decode seals relayed reasoning to
+  `upstream_reasoning_issuer("openrouter", model)` (Claude → `anthropic`, else
+  `openrouter/<vendor>`).
+- `1ecb0a4` Phase 7 — Responses input reasoning item carries `reasoning_text`
+  `content` plus the last `signature` (`OpenAIReasoning`).
+- `a995521` Phase 5 — OpenAI Chat: `OpenAI::ISSUER`, decode seals
+  `reasoning_content`, encode filters via `replayable_to`; every OpenAI-Chat
+  dialect currently shares `"openai"`.
+- `1d26fd4`, `4eaa077`, `dba74d1`, `98aa2b6` Phase 5 — Cohere, Ollama, Gemini,
+  Anthropic sealed-reasoning wiring (decode seals to `<provider>`; encode
+  `replayable_to` + per-part drop).
+- `404f3ee` Phase 5 — sealed-reasoning message wiring + replay scope
+  (`AssistantContent#reasoning_issuer`, `Message#replays_to`,
+  `CompletionRequest#replayable_to`).
+- `76f7e05` Phase 7 — `Providers::Internal::WireIds` request-local tool-id
+  spelling.
+- `14b906b`, `0f40ad9`, `08ec753`, `7cb9679`, `49e63b6`, `50d4d07` Phase 2 —
+  request validation; streaming `Streamed`/`Model#stream`; transport vocabulary
+  (`Opened`/`Opening`/`Transport`) + unary `Model`; `Wire` contract + frame-fed
+  `Driver`; reply-decode core + `Json`; wire data-model vocabulary.
+
+### Current focus
+
+- **Phase 2 is functionally complete for the shared layer.** Landed: wire data
+  vocabulary (`Mode`/`Flow`/`Reply`/`Capabilities`/`Descriptor`/`Call` +
+  `ProviderCapabilities`/`GenAiOperation`), `Operation`/`Fold`/`Whole`/
+  `Shared`/`Out`/`Decoder`/`Json`, the `Wire` contract + frame-fed `Driver`,
+  `Exchange`/`Opened`/`Opening`/`Transport`, `Driver::Model` (`call` + `stream`
+  with `Streaming::Streamed`), and `Operation#validate`/`Wire::RequestError`.
+- **Phase 5 provider wiring is done** for Anthropic, Gemini, Ollama, Cohere,
+  OpenAI Chat, and OpenRouter (decode attribution + request-side replay).
+  Reasoning is a value plus `reasoning_issuer` (not a Rust `Sealed<T>`);
+  unsealed reasoning (issuer nil) never replays.
+- **Phase 7** gained `WireIds` and the Responses input reasoning item; many
+  OpenAI Chat unary cells are already ported.
+
+### Next up (ordered candidates)
+
+1. **Phase 5 — remaining relay fronts.** DeepSeek, Moonshot, and the other
+   OpenAI-compatible dialects still share the base `"openai"` issuer. Thread a
+   per-dialect gateway + `upstream` flag into `Chat::OpenAIRequestParams` (or
+   the shared codec) and use `replay_reasoning_issuers` on decode and encode.
+   Files: `src/crig/providers/openai/completion.cr`,
+   `src/crig/providers/moonshot.cr`, `src/crig/providers/deepseek.cr`,
+   `src/crig/providers/internal/openai_chat_completions_compatible.cr`.
+   Upstream: `operation/completion/tests.rs`'s
+   `deepseek_replays_only_its_own_reasoning`.
+2. **Phase 2 — completion-specific layer (large; unblocks most of the rest).**
+   Port upstream `operation/completion.rs` (`Operation::Completion`, `Finish`,
+   `Turn`/`Draft`/`Pending`, `TextPart`/`CallPart`/`ReasoningPart`), then
+   `Streamed#partial`/`message_id`/`reasoning_issuer`, `Relayed`, and the
+   observation projector/slot hooks. This unblocks Phase 1's stream wiring,
+   Phase 3, and item 3.
+3. **Phase 7 — last leaf: malformed streamed tool arguments** into invalid-tool
+   recovery (upstream #2447). The wire/driver layer exists, but the tool-part
+   handling item 2 brings is still required.
+4. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+   request-error classification. This is what the unary failure's HTTP
+   status/header enrichment needs. Current stand-ins: `Wire::RequestError`,
+   `Wire::TruncatedError`, `CompletionError`.
+
+### Crystal porting gotchas (learned the hard way; do not rediscover)
+
+- **No associated types.** `Op::X` resolves only inside method bodies — never
+  in instance-variable types, `abstract def` signatures, or
+  superclass/parameter type positions. Thread parts as explicit type params:
+  `Shared(Op, E, EndT, F)`, `Decoder(Op, DE, Frame, OutT)`,
+  `Json(Op, EndT, OutT)`. `W::X` also fails in method signatures (it works in
+  bodies), so pass a wire's parts explicitly.
+- **`next` is a keyword.** The stream method is `next_item`
+  (`src/crig/streaming/streamed.cr`).
+- **`Exception` owns `@message`.** Use a different field name
+  (`WireSlotCount#message_index`).
+- **`Iterator#next` returns `T | Iterator::Stop`**, not nil.
+- **`self` return type on a generic class method fails**; annotate the concrete
+  type (e.g. `Opening(Frame)`).
+- **Folds are structural, not traits.** A fold includes `Wire::Fold` and defines
+  `absorb(event)` / `finish(end, reply)`; `Whole(Op)` requires
+  `End == Response` in Crystal.
+- **OpenAI Chat drops a reasoning-only assistant message** (it needs text or a
+  tool call), so Chat encode specs must include text.
+- **ameba** rejects `not_nil!` in `src` (use `.as(T)`), `return nil` in control
+  expressions (bare `return`), and `else nil` in `case`; it also enforces
+  cyclomatic complexity. Put `# ameba:disable Metrics/CyclomaticComplexity`
+  immediately before the `def` (after any doc comments, not before them).
+- **The full `crystal spec` run can abort mid-way under machine load**; re-run
+  before treating it as a failure.
+- **`shard.lock` is a pre-existing unrelated modification.** Never stage or
+  commit it; stage explicit paths.
+
+### Gate baseline
+
+```bash
+crystal tool format --check src spec   # must be clean
+ameba src spec                         # 239 files, 0 failures (~10 min first compile)
+crystal spec                           # 2486 examples, 0 failures, 0 errors
+```
+
+Last green at commit `a5dc2ed`, the parent of this docs refresh. `ameba` and
+`crystal spec` compile the whole project; give them long timeouts.
+
+### Trajectory
+
+Phases 1–7 (`rig-core`'s shared data/wire/driver/error layer plus the OpenAI
+family) are the bulk of the release and mostly block the others. Phases 8–11
+are provider/modality follow-ups that largely do not block each other. Phases
+12–13 are decisions and the release gate.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -82,8 +156,11 @@ Status legend: `complete`, `in progress`, `not started`.
 `plans/parity.md` (this file) is the single source of truth for where we are;
 do not re-derive state from git history. At the start of every session:
 
-1. Read the [Where we are](#where-we-are) block above for the current focus and
-   the next feature; open [plans/v43.md](./v43.md) for the unchecked item.
+1. Read the [Where we are](#where-we-are) block above: **Last landed**,
+   **Next up**, and the **Crystal porting gotchas**. Open
+   [plans/v43.md](./v43.md) for the unchecked item. The generated inventory's
+   `missing` rows lag the code — verify a candidate against `spec/` before
+   trusting it.
 2. Skim `git log --oneline -10` and `git status`. The last commit should be the
    previous feature (`port: ...`), committed atomically; `git status` should be
    clean apart from an unrelated pre-existing `shard.lock` update. Finish or
