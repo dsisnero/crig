@@ -18,6 +18,8 @@ module Crig
       # written after it.
       def end(end_value : EndT) : Flow
         @shared.end_value = end_value
+        # Every part still open closes first, in the order it opened.
+        @shared.fold.close(@shared.items)
         Flow::Ended
       end
 
@@ -35,6 +37,87 @@ module Crig
       # One event of the reply.
       def event(event : E) : Nil
         @shared.items << Streaming::Item(E).event(event)
+      end
+
+      # Record the provider's assistant message id, for a fold that keeps one
+      # (a completion's reply). Another operation's decoder never calls it.
+      def message_id(id : String) : Nil
+        @shared.fold.record_message_id(id)
+      end
+
+      # Name the issuer of the reply's reasoning, for a fold that keeps one (a
+      # completion's reply). Another operation's decoder never calls it.
+      def issued_by(issuer : Crig::Completion::Issuer) : Nil
+        @shared.fold.issued_by(issuer)
+      end
+
+      # The completion writer (upstream `Out<'id, Completion>`).
+      #
+      # Upstream hands out move-only part handles so a fragment cannot precede
+      # its part's start; Crystal returns the part's slot instead, and the
+      # fold ignores a write to a slot it did not open (documented divergence).
+      def open_text : Int32
+        @shared.fold.open_text
+      end
+
+      def write_text(slot : Int32, text : String) : Nil
+        @shared.fold.write_text(@shared.items, slot, text)
+      end
+
+      def text_params(slot : Int32, additional_params : JSON::Any) : Nil
+        @shared.fold.text_params(@shared.items, slot, additional_params)
+      end
+
+      def end_text(slot : Int32) : Nil
+        @shared.fold.end_text(@shared.items, slot)
+      end
+
+      def open_reasoning : Int32
+        @shared.fold.open_reasoning
+      end
+
+      def write_reasoning(slot : Int32, text : String) : Nil
+        @shared.fold.write_reasoning(@shared.items, slot, text)
+      end
+
+      def end_reasoning(slot : Int32, seal : Crig::Operation::Seal) : Nil
+        @shared.fold.end_reasoning(@shared.items, slot, seal)
+      end
+
+      def reasoning_block(reasoning : Crig::Completion::Reasoning) : Nil
+        @shared.fold.reasoning_block(@shared.items, reasoning)
+      end
+
+      def open_call(id : String, name : String) : Int32
+        @shared.fold.open_call(id, name)
+      end
+
+      def push_arguments(slot : Int32, fragment : String) : Nil
+        @shared.fold.push_arguments(slot, fragment)
+      end
+
+      def decorate_call(slot : Int32, signature : String?, additional_params : JSON::Any?) : Nil
+        @shared.fold.decorate_call(slot, signature, additional_params)
+      end
+
+      def close_call(slot : Int32) : Nil
+        @shared.fold.close_call(@shared.items, slot)
+      end
+
+      def abandon_call(slot : Int32) : Nil
+        @shared.fold.abandon_call(slot)
+      end
+
+      def tool_call(call : Crig::Completion::ToolCall) : Nil
+        @shared.fold.write_call(@shared.items, call)
+      end
+
+      def image(image : Crig::Completion::Image) : Nil
+        @shared.fold.write_image(@shared.items, image)
+      end
+
+      def content(content : Crig::Completion::AssistantContent) : Nil
+        @shared.fold.write_content(@shared.items, content)
       end
     end
   end

@@ -23,6 +23,7 @@ module Crig
       @provider : String
       @frames : Iterator(Frame)?
       @done : Bool
+      @eof : Bool
       @failed : Exception?
 
       def initialize(
@@ -33,6 +34,7 @@ module Crig
       )
         @frames = nil
         @done = false
+        @eof = false
         @failed = nil
       end
 
@@ -43,10 +45,15 @@ module Crig
         return if @done
         loop do
           if item = @shared.items.shift?
-            @shared.fold.absorb(item.event.as(E)) if item.kind.event?
+            if item.kind.event? && (event = item.event)
+              @shared.fold.absorb(event.as(E))
+            end
             return item
           end
-          break unless pull_frame
+          break if @eof
+          # The frame that ends the reply may have written its last items
+          # first; drain them before the stream closes.
+          @eof = true unless pull_frame
         end
         @done = true
         nil
@@ -62,13 +69,38 @@ module Crig
       def finish : Op::Response
         while next_item
         end
-        reply = Crig::Wire::Reply.new(
+        end_value = @shared.end_value || raise Crig::Wire::TruncatedError.new
+        @shared.fold.finish(end_value, current_reply)
+      end
+
+      # What arrived so far (upstream `Streamed::partial`): every part that
+      # ended, the text taken of a text part still open, and the provider's
+      # end once it arrived. Valid after an error, and before the caller read
+      # to the end. Only a completion's fold holds a partial response.
+      def partial : Op::Response
+        end_value = @shared.end_value
+        @shared.fold.partial(end_value, current_reply)
+      end
+
+      # The assistant message id the reply recorded so far (upstream
+      # `Streamed::message_id`).
+      def message_id : String?
+        @shared.fold.message_id
+      end
+
+      # The issuer this reply's reasoning is sealed to (upstream
+      # `Streamed::reasoning_issuer`).
+      def reasoning_issuer : Crig::Completion::Issuer
+        @shared.fold.reasoning_issuer
+      end
+
+      # What the driver learned about the reply so far.
+      private def current_reply : Crig::Wire::Reply
+        Crig::Wire::Reply.new(
           provider: @provider,
-          raw: @shared.document || JSON::Any.new(nil),
+          raw: @shared.document || @shared.raw || JSON::Any.new(nil),
           provider_request_id: @shared.request_id,
         )
-        end_value = @shared.end_value || raise Crig::Wire::TruncatedError.new
-        @shared.fold.finish(end_value, reply)
       end
 
       # Process one frame, or decide at EOF. Returns whether the reply is

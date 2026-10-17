@@ -9,6 +9,10 @@ module Crig
     # learned about the reply). A concrete fold includes this marker to
     # declare the intent.
     module Fold
+      # Close every part a writer left open when the reply ends (upstream
+      # `reply::Closing`). A fold without open parts closes nothing.
+      def close(items) : Nil
+      end
     end
   end
 end

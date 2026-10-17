@@ -20,6 +20,11 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- `XXXXXXX` Phase 2 — completion operation fold + writer: `Operation::Completion`,
+  `Finish`, `Turn` (text/reasoning/call drafts, `Seal`, `IfMalformed`,
+  `MalformedToolInput`), `Out` completion writer pass-throughs, and
+  `Streamed#partial`/`message_id`/`reasoning_issuer`; a frame that ends a reply
+  now drains its last items.
 - `9718434` Phase 5 — relay-front reasoning issuers: `Chat::OpenAIRequestParams`
   carries a per-dialect `gateway` + `upstream_reasoning_issuer` flag and derives
   its issuers from `Wire.replay_reasoning_issuers`, so
@@ -54,12 +59,15 @@ against `spec/` before trusting one).
 
 ### Current focus
 
-- **Phase 2 is functionally complete for the shared layer.** Landed: wire data
-  vocabulary (`Mode`/`Flow`/`Reply`/`Capabilities`/`Descriptor`/`Call` +
+- **Phase 2 is functionally complete for the shared layer and now has the
+  completion operation.** Landed: wire data vocabulary
+  (`Mode`/`Flow`/`Reply`/`Capabilities`/`Descriptor`/`Call` +
   `ProviderCapabilities`/`GenAiOperation`), `Operation`/`Fold`/`Whole`/
   `Shared`/`Out`/`Decoder`/`Json`, the `Wire` contract + frame-fed `Driver`,
   `Exchange`/`Opened`/`Opening`/`Transport`, `Driver::Model` (`call` + `stream`
-  with `Streaming::Streamed`), and `Operation#validate`/`Wire::RequestError`.
+  with `Streaming::Streamed`), `Operation#validate`/`Wire::RequestError`, and
+  `Operation::Completion` (`Finish`, `Turn`, `Seal`, `IfMalformed`,
+  `MalformedToolInput`) with `Streamed#partial`/`message_id`/`reasoning_issuer`.
 - **Phase 5 provider wiring is done** for Anthropic, Gemini, Ollama, Cohere,
   OpenAI Chat, OpenRouter, and the relay fronts (DeepSeek, Moonshot, Azure,
   Groq, Hyperbolic, Doubleword, Minimax, Z.AI, Xiaomi MiMo, Copilot,
@@ -71,19 +79,18 @@ against `spec/` before trusting one).
 
 ### Next up (ordered candidates)
 
-1. **Phase 2 — completion-specific layer (large; unblocks most of the rest).**
-   Port upstream `operation/completion.rs` (`Operation::Completion`, `Finish`,
-   `Turn`/`Draft`/`Pending`, `TextPart`/`CallPart`/`ReasoningPart`), then
-   `Streamed#partial`/`message_id`/`reasoning_issuer`, `Relayed`, and the
-   observation projector/slot hooks. This unblocks Phase 1's stream wiring,
-   Phase 3, and item 2.
+1. **Phase 2 — the completion fold's remaining writer surface.** The buffered
+   pending-call family (`call_fragment`/`announce_pending`/`decorate_*`/
+   `pending_*`/`close_pending`/`drop_pending`), `Relayed` plus `Streamed.relay`/
+   `into_relay`, and the observation projector/slot hooks. This is what the
+   Phase 7 malformed-streamed-arguments leaf needs.
 2. **Phase 7 — last leaf: malformed streamed tool arguments** into invalid-tool
-   recovery (upstream #2447). The wire/driver layer exists, but the tool-part
-   handling item 1 brings is still required.
+   recovery (upstream #2447). The fold's `IfMalformed` policies exist; the
+   buffered-call writer item 1 brings is still required.
 3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment needs. Current stand-ins: `Wire::RequestError`,
-   `Wire::TruncatedError`, `CompletionError`.
+   `Wire::TruncatedError`, `MalformedToolInput`, `CompletionError`.
 4. **Phase 5 — remaining provenance work.** The stateful handle round-trips and
    the signature-slot round-trip specs behind upstream `Sealed<Reasoning>`.
 
@@ -140,7 +147,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), and request validation (`Operation#validate`/`Wire::RequestError`) are done; the completion-specific `Streamed` surface, `Relayed`, and the observation hooks are pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), and the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`) are done; the buffered pending-call writer, `Relayed`, and the observation hooks are pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
@@ -250,7 +257,9 @@ one to start.
 - [x] Port the transport reply vocabulary and the unary `Model` (upstream #2538, #2613): `Crig::Wire::Exchange` (the mode a send reads in), `Wire::Opened` (a reply's frames plus the transport-owned request id/status/headers/route/document; an empty request id is no id), `Wire::Opening` (`ready`/`failed`; nothing is sent until it is read), the `Wire::Transport` structural contract (`send(payload, exchange) : Opening(Frame)`), and `Crig::Driver::Model(W, T)` (`name`/`id`/`capabilities` from the descriptor, and `call`, which opens the reply, writes the transport's request id/document/route onto the shared state exactly once, feeds the frames, and folds — the whole body is the reply's `raw`, else the decoder's record). Coverage: `spec/crig/driver/model_spec.cr` (characterization; upstream exercises `Model` through the async `Streamed`, so the transport is a synchronous test double).
 - [x] Port the streaming driver (upstream #2538, #2613): `Crig::Streaming::Streamed` (a synchronous reading of the upstream async stream — it holds the opening, the shared state, the decoder, and the provider; `next_item` lazily opens the reply on the first read, processes one frame at a time, yields each `Item(Event)`, absorbs events into the fold, and raises the error that ends it; `finish` drains the reply, builds the `Reply` with the driver's provider/raw/request-id, and folds) and `Crig::Driver::Model#stream` (which encodes, sends via the transport in `Streaming` mode, and returns a `Streamed`; nothing is sent until the stream is first read). Coverage: `spec/crig/driver/streamed_spec.cr` (characterization; the transport is a counting test double so the lazy open is observable).
 - [x] Port the operation's request-validation boundary (upstream #2538): `Crig::Wire::Operation#validate(request)` accepts every request by default, and an operation may raise `Crig::Wire::RequestError` (the pre-Phase-4 expression of `ProviderError::Request`, always a request failure); `Driver::Model#call`/`#stream` run it before encoding, so a rejected request reaches no wire or transport. Coverage: `spec/crig/driver/validation_spec.cr` (ported from `driver/tests.rs`'s `a_request_the_operation_rejects_never_reaches_the_transport`).
-- [ ] The completion-specific `Streamed` surface (`partial`/`message_id`/`reasoning_issuer`), `Relayed`, the observation projector/slot hooks, and the unary failure's HTTP-status/header enrichment are still pending.
+- [x] Port the completion operation's fold and writer (upstream #2538): `Crig::Operation::Completion`, `Finish`, `Turn` (text/reasoning/tool-call drafts, argument accumulation bounded by `MAX_TOOL_INPUT_BYTES`, `Seal`, `IfMalformed`, `MalformedToolInput`), the `Out` completion writer pass-throughs (slots instead of move-only handles), and `Wire::Fold#close` so the frame that ends a reply closes its open parts. Coverage: `spec/crig/operation/completion_spec.cr`.
+- [x] Port the completion `Streamed` surface (upstream #2538): `partial`/`message_id`/`reasoning_issuer`, and a frame that ends the reply drains the items it wrote first. Coverage: `spec/crig/operation/completion_spec.cr`.
+- [ ] The buffered pending-call writer (`call_fragment`/`announce_pending`/`decorate_*`/`pending_*`/`close_pending`/`drop_pending`), `Relayed` (`Streamed.relay`/`into_relay`), the observation projector/slot hooks, and the unary failure's HTTP-status/header enrichment are still pending.
 
 ### Phase 4 — Operations and unified errors (in progress)
 
