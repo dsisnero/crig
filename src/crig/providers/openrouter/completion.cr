@@ -957,8 +957,11 @@ module Crig
 
         # ameba:enable Metrics/CyclomaticComplexity
 
+        # The reasoning issuers a request replays, when scoping is requested:
+        # a reasoning part sealed to another service (or left unsealed) is left
+        # out. `nil` replays every reasoning part.
         # ameba:disable Metrics/CyclomaticComplexity
-        def self.from_core_message(message : Crig::Completion::Message) : Array(self)
+        def self.from_core_message(message : Crig::Completion::Message, issuers : Enumerable(Crig::Completion::Issuer)? = nil) : Array(self)
           case message.role
           in .user?
             user_items = message.content.compact_map(&.as?(Crig::Completion::UserContent))
@@ -1025,6 +1028,10 @@ module Crig
                   Crig::Providers::OpenAI::Chat::Function.new(tool_call.function.name, tool_call.function.arguments),
                 )
               in .reasoning?
+                if accepted = issuers
+                  issuer = assistant_content.reasoning_issuer
+                  next unless issuer && accepted.any?(&.accepts(issuer))
+                end
                 reasoning_block = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing reasoning content")
                 if reasoning_block.content.empty?
                   display = reasoning_block.display_text
@@ -1512,15 +1519,21 @@ module Crig
 
         def self.build_request(model : String, req : Crig::Completion::Request::CompletionRequest, strict_tools : Bool) : OpenrouterCompletionRequest
           request_model = req.model || model
+          # OpenRouter scopes reasoning upstream: a request replays the model's
+          # family plus reasoning stamped with the gateway alone.
+          issuers = Crig::Providers::OpenAI::Wire
+            .replay_reasoning_issuers(Crig::Providers::OpenRouter::GATEWAY, request_model, true)
+            .map { |name| Crig::Completion::Issuer.new(name) }
+          req = req.replayable_to(issuers)
           full_history = [] of Message
           if preamble = req.preamble
             full_history << Message.system(preamble)
           end
           if docs = req.normalized_documents
-            full_history.concat(Message.from_core_message(docs))
+            full_history.concat(Message.from_core_message(docs, issuers))
           end
           req.chat_history.each do |entry|
-            full_history.concat(Message.from_core_message(entry))
+            full_history.concat(Message.from_core_message(entry, issuers))
           end
 
           tool_choice = req.tool_choice.try do |choice|
