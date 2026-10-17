@@ -20,7 +20,7 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- `XXXXXXX` Phase 2 — completion operation fold + writer: `Operation::Completion`,
+- `d3a48d7` Phase 2 — completion operation fold + writer: `Operation::Completion`,
   `Finish`, `Turn` (text/reasoning/call drafts, `Seal`, `IfMalformed`,
   `MalformedToolInput`), `Out` completion writer pass-throughs, and
   `Streamed#partial`/`message_id`/`reasoning_issuer`; a frame that ends a reply
