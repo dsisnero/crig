@@ -4,10 +4,14 @@ require "../wire/fold"
 require "../wire/reply"
 require "../streaming/event"
 require "../json_utils"
+require "./arguments"
+require "./call_fragment"
+require "./duplicate_call_id"
 require "./finish"
 require "./seal"
 require "./if_malformed"
 require "./malformed_tool_input"
+require "./pending"
 
 module Crig
   module Operation
@@ -21,9 +25,6 @@ module Crig
     # fold builds the response the consumer saw.
     class Turn
       include Crig::Wire::Fold
-
-      # The most argument bytes one call accumulates.
-      MAX_TOOL_INPUT_BYTES = 32 * 1024 * 1024
 
       # The items a writer publishes into.
       alias Items = Deque(Crig::Streaming::Item(Crig::Streaming::StreamEvent))
@@ -61,11 +62,20 @@ module Crig
       class CallDraft < Draft
         getter id : String
         getter name : String
-        getter arguments : Arguments
+        property arguments : Arguments
         property signature : String?
         property additional_params : JSON::Any?
+        # The output-item id a dual-identifier wire issues beside the call id.
+        property item_id : String?
+        # Whether the provider issued the call's id, so replay may echo it.
+        getter? provider_issued : Bool
 
-        def initialize(@id : String, @name : String)
+        def initialize(
+          @id : String,
+          @name : String,
+          @item_id : String? = nil,
+          @provider_issued : Bool = false,
+        )
           @arguments = Arguments.new
           @signature = nil
           @additional_params = nil
@@ -74,51 +84,6 @@ module Crig
 
       # A part that already closed, or was abandoned.
       class ClosedDraft < Draft
-      end
-
-      # A tool call's argument text as it arrives (upstream
-      # `operation::completion::Arguments`).
-      class Arguments
-        getter text : String
-        getter? overflowed : Bool
-        # Whether any fragment carried a non-blank byte.
-        getter? substantive : Bool
-        # Arguments the provider announced when the call opened, used only
-        # when no fragment arrives.
-        property announced : JSON::Any?
-
-        def initialize
-          @text = ""
-          @overflowed = false
-          @substantive = false
-          @announced = nil
-        end
-
-        def push(fragment : String) : Nil
-          @substantive = true if !fragment.strip.empty?
-          # Some OpenAI-compatible gateways send a literal `null` before the
-          # real fragments; a non-blank fragment supersedes it.
-          @text = "" if @text.strip == "null" && !fragment.strip.empty?
-          if @text.bytesize + fragment.bytesize > MAX_TOOL_INPUT_BYTES
-            @overflowed = true
-          else
-            @text += fragment
-          end
-        end
-
-        # The arguments as JSON: the announced ones when no fragment arrived.
-        def parse : JSON::Any
-          if @text.empty? && (announced = @announced)
-            return announced
-          end
-
-          arguments = Crig::JSONUtils.parse_tool_arguments(@text)
-          if @overflowed
-            raise JSON::ParseException.new("tool-call input exceeded the accumulation bound", 0, 0)
-          end
-
-          arguments
-        end
       end
 
       # The provider the reply is from, and the default issuer of its
@@ -131,6 +96,11 @@ module Crig
       @recorded_message_id : String?
       @choice : Array(Crig::Completion::AssistantContent?)
       @open_text : Hash(Int32, String)
+      # The calls a wire streams under an index, before they open. Keyed by
+      # the wire's index; `pending_calls` reports them in index order.
+      @pending : Hash(Int32, Pending)
+      # The provider call ids this reply already used.
+      @provider_ids : Set(String)
 
       def initialize(@provider : String)
         @drafts = [] of Draft
@@ -139,6 +109,8 @@ module Crig
         @recorded_message_id = nil
         @choice = [] of Crig::Completion::AssistantContent?
         @open_text = {} of Int32 => String
+        @pending = {} of Int32 => Pending
+        @provider_ids = Set(String).new
       end
 
       # The issuer this reply's reasoning is sealed to: the one the decoder
@@ -278,9 +250,19 @@ module Crig
         end_reasoning(items, slot, Seal.new(restated: reasoning))
       end
 
-      # Writer: open a tool call with its id and name.
-      def open_call(id : String, name : String) : Int32
-        draft(CallDraft.new(id, name))
+      # Writer: open a tool call with its id and name. A provider id another
+      # call of this reply already used is `DuplicateCallId`.
+      def open_call(
+        id : String,
+        name : String,
+        item_id : String? = nil,
+        provider_issued : Bool = false,
+      ) : Int32
+        if provider_issued && !@provider_ids.add?(id)
+          raise DuplicateCallId.new(id)
+        end
+
+        draft(CallDraft.new(id, name, item_id, provider_issued))
       end
 
       # Writer: append a fragment of an open call's argument JSON.
@@ -318,6 +300,7 @@ module Crig
           Crig::Completion::ToolFunction.new(draft.name, parsed),
           signature: draft.signature,
           additional_params: draft.additional_params,
+          provider: draft.provider_issued? ? Crig::Completion::ProviderCallId.new(draft.id, draft.item_id) : nil,
         )
         emit(
           items,
@@ -338,13 +321,137 @@ module Crig
 
       # Writer: a whole tool call the provider sent in one piece.
       def write_call(items : Items, call : Crig::Completion::ToolCall) : Nil
-        slot = open_call(call.id, call.function.name)
+        provider = call.provider
+        slot = open_call(
+          call.id,
+          call.function.name,
+          provider.try(&.item_id),
+          provider_issued: !provider.nil?,
+        )
         if draft = @drafts[slot]?.as?(CallDraft)
           draft.arguments.announced = call.function.arguments
           draft.signature = call.signature
           draft.additional_params = call.additional_params
         end
         close_call(items, slot)
+      end
+
+      # Writer: buffer one fragment of the tool call the provider streams
+      # under `index`. The call opens when its id and name are both known; a
+      # provider id another call already has is `DuplicateCallId`.
+      def call_fragment(index : Int32, fragment : CallFragment) : Nil
+        pending = @pending[index]? || (@pending[index] = Pending.new)
+        if id = fragment.id
+          pending.id = id unless id.empty?
+        end
+        if item_id = fragment.item_id
+          pending.item_id = item_id unless item_id.empty?
+        end
+        if name = fragment.name
+          pending.name = name unless name.empty?
+        end
+        if arguments = fragment.arguments
+          unless arguments.empty?
+            if slot = pending.open
+              push_arguments(slot, arguments)
+            else
+              pending.arguments.push(arguments)
+            end
+          end
+        end
+        open_pending(index, false)
+      end
+
+      # Writer: arguments the provider announced for the buffered call at
+      # `index`, used only if no fragment arrives.
+      def announce_pending(index : Int32, arguments : JSON::Any) : Nil
+        pending = @pending[index]?
+        return unless pending
+
+        if slot = pending.open
+          if draft = @drafts[slot]?.as?(CallDraft)
+            draft.arguments.announced = arguments
+          end
+        else
+          pending.arguments.announced = arguments
+        end
+      end
+
+      # Writer: attach a signature and metadata to the buffered call the
+      # provider names `provider_id`. What it already has wins.
+      def decorate_pending(provider_id : String, signature : String?, additional_params : JSON::Any?) : Nil
+        return if provider_id.empty?
+
+        pending = @pending.each_value.find { |entry| entry.id == provider_id }
+        return unless pending
+
+        decorate_pending_entry(pending, signature, additional_params, overwrite: false)
+      end
+
+      # Writer: attach a signature and metadata to the buffered call at
+      # `index`. The incoming values win.
+      def decorate_pending_at(index : Int32, signature : String?, additional_params : JSON::Any?) : Nil
+        pending = @pending[index]?
+        return unless pending
+
+        decorate_pending_entry(pending, signature, additional_params, overwrite: true)
+      end
+
+      # The wire indices of the buffered calls, in order.
+      def pending_calls : Array(Int32)
+        @pending.keys.sort!
+      end
+
+      # The provider id of the buffered call at `index`, when it has one.
+      def pending_id(index : Int32) : String?
+        @pending[index]?.try(&.id)
+      end
+
+      # The tool name the buffered call at `index` has so far.
+      def pending_name(index : Int32) : String
+        @pending[index]?.try(&.name) || ""
+      end
+
+      # Whether the buffered call at `index` received argument bytes that are
+      # not blank, or announced arguments.
+      def pending_has_arguments(index : Int32) : Bool
+        pending = @pending[index]?
+        return false unless pending
+
+        arguments =
+          if slot = pending.open
+            draft = @drafts[slot]?.as?(CallDraft)
+            return false unless draft
+
+            draft.arguments
+          else
+            pending.arguments
+          end
+        arguments.substantive? || !arguments.announced.nil?
+      end
+
+      # Writer: close the buffered call at `index`. It becomes visible under
+      # the provider's id or, for a wire that sent none, one rig issues. A
+      # call with no name is dropped; `if_malformed` decides for one whose
+      # arguments do not parse.
+      def close_pending(items : Items, index : Int32, if_malformed : IfMalformed = IfMalformed::Fail) : Nil
+        slot = open_pending(index, true)
+        unless slot
+          @pending.delete(index)
+          return
+        end
+
+        close_pending_slot(items, index, slot, if_malformed)
+      end
+
+      # Writer: drop the buffered call at `index`. It never becomes visible.
+      def drop_pending(index : Int32) : Nil
+        pending = @pending.delete(index)
+        return unless pending
+
+        if slot = pending.open
+          abandon_call(slot)
+        end
       end
 
       # Writer: an image part.
@@ -395,6 +502,8 @@ module Crig
       # closes when its arguments parse; one whose input never completed is
       # dropped.
       def close_open(items : Items) : Nil
+        # Every call still waiting for its id is dropped with the reply.
+        @pending.clear
         @drafts.size.times do |slot|
           case @drafts[slot]
           when TextDraft      then end_text(items, slot)
@@ -553,6 +662,100 @@ module Crig
       private def draft(draft : Draft) : Int32
         @drafts << draft
         @drafts.size - 1
+      end
+
+      # Close one opened buffered call. A probe that leaves the call open keeps
+      # its pending entry; every other outcome drops it, including a failed
+      # close.
+      private def close_pending_slot(
+        items : Items,
+        index : Int32,
+        slot : Int32,
+        if_malformed : IfMalformed,
+      ) : Nil
+        close_call(items, slot, if_malformed)
+      ensure
+        kept_open = @drafts[slot]?.is_a?(CallDraft)
+        @pending.delete(index) unless kept_open
+      end
+
+      # Open the buffered call at `index` once its id and name are both known.
+      # `issue` allows a rig-issued id for a wire that sends none; without it
+      # the call waits.
+      private def open_pending(index : Int32, issue : Bool) : Int32?
+        pending = @pending[index]?
+        return unless pending
+        if slot = pending.open
+          return slot
+        end
+
+        name = pending.name
+        return if name.empty?
+
+        slot =
+          if id = pending.id
+            open_call(id, name, pending.item_id, provider_issued: true)
+          elsif issue
+            open_call(Crig.generate_id, name, provider_issued: false)
+          else
+            return
+          end
+
+        pending.open = slot
+        arguments = pending.arguments
+        pending.arguments = Arguments.new
+        signature = pending.signature
+        pending.signature = nil
+        additional_params = pending.additional_params
+        pending.additional_params = nil
+        if draft = @drafts[slot]?.as?(CallDraft)
+          draft.arguments = arguments
+          draft.signature = signature
+          draft.additional_params = additional_params
+        end
+        slot
+      end
+
+      # Attach a signature and metadata to a buffered call, either the open
+      # draft or the state still waiting for its id. `overwrite` keeps the
+      # incoming values; otherwise what the call already has wins.
+      private def decorate_pending_entry(
+        pending : Pending,
+        signature : String?,
+        additional_params : JSON::Any?,
+        overwrite : Bool,
+      ) : Nil
+        if slot = pending.open
+          draft = @drafts[slot]?.as?(CallDraft)
+          return unless draft
+
+          next_signature, next_params = decoration(
+            draft.signature, draft.additional_params, signature, additional_params, overwrite
+          )
+          draft.signature = next_signature
+          draft.additional_params = next_params
+        else
+          next_signature, next_params = decoration(
+            pending.signature, pending.additional_params, signature, additional_params, overwrite
+          )
+          pending.signature = next_signature
+          pending.additional_params = next_params
+        end
+      end
+
+      # The signature and metadata a decoration leaves on a buffered call.
+      private def decoration(
+        current_signature : String?,
+        current_params : JSON::Any?,
+        signature : String?,
+        additional_params : JSON::Any?,
+        overwrite : Bool,
+      ) : {String?, JSON::Any?}
+        if overwrite
+          {signature || current_signature, additional_params || current_params}
+        else
+          {current_signature || signature, current_params || additional_params}
+        end
       end
 
       private def next_part : Crig::Streaming::Part

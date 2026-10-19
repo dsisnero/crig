@@ -1,6 +1,8 @@
 require "json"
 require "./shared"
 require "./flow"
+require "../operation/call_fragment"
+require "../operation/if_malformed"
 require "../streaming/event"
 
 module Crig
@@ -88,8 +90,62 @@ module Crig
         @shared.fold.reasoning_block(@shared.items, reasoning)
       end
 
-      def open_call(id : String, name : String) : Int32
-        @shared.fold.open_call(id, name)
+      def open_call(id : String, name : String, item_id : String? = nil, provider_issued : Bool = false) : Int32
+        @shared.fold.open_call(id, name, item_id, provider_issued)
+      end
+
+      # Writer: buffer one fragment of the tool call the provider streams
+      # under `index`.
+      def call_fragment(index : Int32, fragment : Crig::Operation::CallFragment) : Nil
+        @shared.fold.call_fragment(index, fragment)
+      end
+
+      # The wire indices of the buffered calls, in order.
+      def pending_calls : Array(Int32)
+        @shared.fold.pending_calls
+      end
+
+      # The provider id of the buffered call at `index`, when it has one.
+      def pending_id(index : Int32) : String?
+        @shared.fold.pending_id(index)
+      end
+
+      # The tool name the buffered call at `index` has so far.
+      def pending_name(index : Int32) : String
+        @shared.fold.pending_name(index)
+      end
+
+      # Whether the buffered call at `index` has argument bytes or announced
+      # arguments.
+      def pending_has_arguments(index : Int32) : Bool
+        @shared.fold.pending_has_arguments(index)
+      end
+
+      # Arguments the provider announced for the buffered call at `index`.
+      def announce_pending(index : Int32, arguments : JSON::Any) : Nil
+        @shared.fold.announce_pending(index, arguments)
+      end
+
+      # Attach a signature and metadata to the buffered call the provider
+      # names `provider_id`; what it already has wins.
+      def decorate_pending(provider_id : String, signature : String?, additional_params : JSON::Any?) : Nil
+        @shared.fold.decorate_pending(provider_id, signature, additional_params)
+      end
+
+      # Attach a signature and metadata to the buffered call at `index`; the
+      # incoming values win.
+      def decorate_pending_at(index : Int32, signature : String?, additional_params : JSON::Any?) : Nil
+        @shared.fold.decorate_pending_at(index, signature, additional_params)
+      end
+
+      # Close the buffered call at `index`: it becomes visible.
+      def close_pending(index : Int32, if_malformed : Crig::Operation::IfMalformed = Crig::Operation::IfMalformed::Fail) : Nil
+        @shared.fold.close_pending(@shared.items, index, if_malformed)
+      end
+
+      # Drop the buffered call at `index`: it never becomes visible.
+      def drop_pending(index : Int32) : Nil
+        @shared.fold.drop_pending(index)
       end
 
       def push_arguments(slot : Int32, fragment : String) : Nil
