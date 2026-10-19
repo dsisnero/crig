@@ -1,41 +1,127 @@
-# AGENTS
+# crig
 
-## Resuming A Session (read first)
+> **How to resume:** read `plans/parity.md` first and use its **Where we are**
+> block (current focus + ordered "Next up"), then run `make lint` and
+> `make test` to confirm a clean baseline. Details:
+> [docs/resuming.md](docs/resuming.md). Do not re-derive state from git.
 
-`plans/parity.md` is the single source of truth for where the port stands. Start
-at its **Where we are** block for the current focus and next feature, then:
+Crystal port of the Rust `rig-core` crate from
+[0xPlaygrounds/rig](https://github.com/0xPlaygrounds/rig), vendored at
+`vendor/rig` (release `v0.43.0`, commit
+`654567eb64274fca00cab86cdd32c86b9913769e`).
 
-1. Skim `git log --oneline -10` and `git status` (the tree should be clean apart
-   from an unrelated pre-existing `shard.lock` update).
-2. Confirm a clean baseline: `crystal tool format --check src spec`,
-   `ameba src spec`, `crystal spec`.
-3. Take the next unchecked feature from `plans/v43.md`, port upstream tests
-   first (red → green), satisfy the Required Workflow below, then refresh the
-   **Where we are** block and commit as one atomic commit.
+## Commands
 
-## Source Of Truth
+```bash
+make install   # shards install
+make update    # shards update
+make format    # crystal tool format --check src spec
+make lint      # ameba src spec
+make test      # crystal spec
+make clean     # remove temp/, .crystal-cache/, bin/examples/
+```
 
-- This repository ports Rust upstream behavior from `https://github.com/0xPlaygrounds/rig.git`.
-- The pinned upstream checkout lives at `vendor/rig`.
-- Current parity work targets the Rust crate at `vendor/rig/crates/rig-core`.
-- The pinned upstream commit for this baseline is `654567eb64274fca00cab86cdd32c86b9913769e` (tag `v0.43.0`).
+`make lint` and `make test` compile the whole project; give them long timeouts
+(`ameba` is slow the first time), and re-run a full `crystal spec` that aborted
+mid-run under machine load before treating it as a failure.
 
-## Required Workflow
+## Docs
 
-1. Treat upstream Rust behavior, tests, and fixtures as normative.
-2. Update `plans/inventory/rust_port_inventory.tsv` before or alongside implementation.
-3. Keep `plans/inventory/rust_source_parity.tsv` and `plans/inventory/rust_test_parity.tsv`
-   in sync with the pinned upstream source.
-4. Preserve upstream semantics before introducing Crystal idioms.
-5. Work in small, focused units with **red-green TDD**: write a failing spec first,
-   watch it fail, then make it pass with the minimal change. Do not write implementation
-   before its test.
-6. Run `make format`, `make lint`, and `make test` before closing work.
+- [Resuming work](docs/resuming.md)
+- [Architecture](docs/architecture.md)
+- [Development](docs/development.md)
+- [Coding Guidelines](docs/coding-guidelines.md)
+- [Testing](docs/testing.md)
+- [PR Workflow](docs/pr-workflow.md)
+- [Tools](docs/tools.md)
 
-## File Organization
+## Principles
 
-Follow Ruby/Crystal file naming conventions — one class per file, snake_case filename
-matching the primary type it defines:
+1. Upstream Rust behavior, tests, and fixtures are the source of truth;
+   `vendor/rig` wins over local preference.
+2. Port behavior, not style — preserve upstream semantics before introducing
+   Crystal idioms, and document every intentional divergence.
+3. Port upstream tests early (red before green) and never weaken assertions.
+4. Track parity in `plans/parity.md` and `plans/inventory/`.
+5. Commit one completed feature at a time, as one atomic commit.
+
+## Source of truth
+
+- Upstream repository: `https://github.com/0xPlaygrounds/rig.git`.
+- Pinned checkout: `vendor/rig` (git submodule; see `.gitmodules`).
+- Current parity target: the Rust crate at `vendor/rig/crates/rig-core`,
+  release `v0.43.0`, commit `654567eb64274fca00cab86cdd32c86b9913769e`.
+- Detailed checklist: `plans/v43.md`. Per-symbol state:
+  `plans/inventory/rust_port_inventory.tsv` (its `missing` rows lag the code —
+  verify against `spec/` before trusting one).
+
+## Session continuity (read this first)
+
+`plans/parity.md` is the single source of truth for where we are. At the start
+of every session:
+
+1. Read `plans/parity.md` and use its **Where we are** block to find the current
+   focus, the ordered "Next up" list, the **Crystal porting gotchas**, and
+   per-area chunk status. Do not re-derive state from git history.
+2. Skim `git log --oneline -10` and `git status`. The last commit should be the
+   previous feature (`port: ...`); the tree should be clean apart from the
+   unrelated pre-existing `shard.lock` update. Finish or stash anything else.
+3. Run `make lint` and `make test` before changes to confirm a clean baseline.
+
+See [docs/resuming.md](docs/resuming.md) for the full resume checklist.
+
+### Keeping `plans/parity.md` resumable
+
+- `plans/parity.md` starts with a **Where we are** block (`Last landed`,
+  `Current focus`, `Next up`, chunk status by area). Keep it accurate after
+  every feature.
+- Work items are feature-sized (roughly one branch/commit). Per-symbol state
+  lives in `plans/inventory/`, not in the plan.
+- If `plans/parity.md` grows too large, split it into `plans/parity/<area>.md`
+  files, link each from `plans/parity.md`, and mark each split file
+  complete/in-progress plus the file being worked on next.
+
+### Definition of done for every feature (required)
+
+A feature is complete only when all of the following are true, and all of it is
+committed as **one** atomic commit before starting the next feature:
+
+1. the API surface is implemented;
+2. upstream tests (or equivalent characterization specs) were written first and
+   pass, with no weakened assertions;
+3. gates pass: `make format`, `make lint`, `make test`;
+4. parity inventory rows for the feature are updated
+   (`plans/inventory/rust_port_inventory.tsv`, and the source/test manifests
+   when the pinned upstream layout changed);
+5. `plans/parity.md` and `plans/v43.md` statuses are updated and the
+   **Where we are** block is refreshed (current focus + next up);
+6. any intentional divergence is documented in the plan and/or the commit
+   message, with its upstream source reference and an observable-behavior
+   rationale.
+
+### Commit message
+
+Start with `port:` and a one-line feature name, then bullets for what changed,
+then the upstream revision and the gate results, so a new session can resume
+from the commit alone:
+
+```text
+port: <feature>
+
+- <what changed / new files>
+- <divergence and why, if any>
+- make format, make lint, make test: green
+
+0xPlaygrounds/rig v0.43.0 (654567eb64274fca00cab86cdd32c86b9913769e)
+```
+
+Docs-only parity refreshes use `docs:` and releases use `feat:`/`fix:`/
+`deps:`/`chore:` as in [docs/pr-workflow.md](docs/pr-workflow.md).
+
+## File organization
+
+Follow Ruby/Crystal file naming conventions — one class per file, snake_case
+filename matching the primary type it defines:
 
 - `class CompletionRequest` -> `src/crig/completion/completion_request.cr`
 - `struct InMemoryVectorStore` -> `src/crig/vector_store/in_memory_store.cr`
@@ -43,26 +129,28 @@ matching the primary type it defines:
 
 Do not grow monolith files:
 
-- Do not add new top-level types to a `src/crig/*.cr` file that already defines multiple
-  classes/structs/enums; give each type its own file.
-- Do not add new `describe` blocks to a spec file larger than a few hundred lines; split
-  them into per-type spec files under `spec/crig/`.
-- When touching an existing large file, prefer splitting it (with green tests after each
-  move) over appending to it.
+- Do not add new top-level types to a `src/crig/*.cr` file that already defines
+  multiple classes/structs/enums; give each type its own file.
+- Do not add new `describe` blocks to a spec file larger than a few hundred
+  lines; split them into per-type spec files under `spec/crig/`.
+- When touching an existing large file, prefer splitting it (with green tests
+  after each move) over appending to it.
 
-## Parity Commands
+## Parity commands
 
 ```bash
 ./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0
 ./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'
 ```
 
-## Release Process
+## Release process
 
 Versions are tracked via annotated git tags and `CHANGELOG.md`. On each release:
 
-1. Add a `## vX.Y.Z (date)` entry to the top of `CHANGELOG.md` with `### Added/Changed/Fixed`.
-2. Bump the `version:` field in `shard.yml` to match the release version `X.Y.Z`.
+1. Add a `## vX.Y.Z (date)` entry to the top of `CHANGELOG.md` with
+   `### Added/Changed/Fixed`.
+2. Bump the `version:` field in `shard.yml` to match the release version `X.Y.Z`
+   (`Crig::VERSION` reads it at compile time).
 3. Commit (e.g. `deps:`/`chore:` for code, `docs: CHANGELOG vX.Y.Z`).
 4. Create an annotated tag: `git tag -a vX.Y.Z -m "vX.Y.Z: <summary>"`.
 5. Push the branch and the tag: `git push origin main && git push origin vX.Y.Z`.

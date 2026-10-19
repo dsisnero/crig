@@ -1,8 +1,9 @@
 # Architecture
 
-`crig` is a Crystal implementation of Rig's `rig-core` architecture, not just a loose
-wrapper around provider HTTP calls. The codebase keeps the same major subsystem
-boundaries as upstream and preserves the same public workflows where possible.
+`crig` is a Crystal implementation of Rig's `rig-core` architecture, not just a
+loose wrapper around provider HTTP calls. The codebase keeps the same major
+subsystem boundaries as upstream and preserves the same public workflows where
+possible.
 
 ## Source of Truth
 
@@ -17,7 +18,7 @@ structurally, with concurrency being the main approved example.
 
 ## Directory Map
 
-```
+```text
 src/
 ├── crig.cr                         # Entry point — requires all subsystems, defines Crig module + version/upstream constants
 │
@@ -170,8 +171,8 @@ In this repository:
 - parallel composition uses fibers and channels
 - tool server and streaming coordination also use channels
 
-This keeps the code idiomatic for Crystal while preserving the same logical request
-boundaries and runtime stages as the Rust implementation.
+This keeps the code idiomatic for Crystal while preserving the same logical
+request boundaries and runtime stages as the Rust implementation.
 
 ## Integrations
 
@@ -182,9 +183,9 @@ The repository currently includes first-class integrations for:
 - MCP / RMCP-backed tool servers (stdio, SSE, and streamable HTTP transports)
 - SQLite and PostgreSQL vector-store examples
 
-These are real integration surfaces, not placeholder directories. The README should
-therefore describe them as part of the shipped library surface whenever they are
-implemented in `src/`.
+These are real integration surfaces, not placeholder directories. The README
+should therefore describe them as part of the shipped library surface whenever
+they are implemented in `src/`.
 
 ## Documentation Rule
 

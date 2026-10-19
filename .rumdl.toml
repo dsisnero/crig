@@ -1,2 +1,9 @@
 [global]
-exclude = ["temp", "vendor"]
+exclude = [".git", ".github", "lib", "temp", "vendor", "spec", "CHANGELOG.md"]
+respect-gitignore = true
+
+# Code blocks cannot be wrapped; CLI invocations in AGENTS.md and docs would
+# otherwise always trip the line-length rule.
+[MD013]
+code-blocks = false
+tables = false

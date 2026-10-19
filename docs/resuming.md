@@ -1,0 +1,86 @@
+# Resuming Work
+
+This is the first thing to read in a new session. It takes a few minutes to get
+back to a known-good state.
+
+## 1. Read where we are
+
+- `plans/parity.md` — start at the **Where we are** block. It names the current
+  focus, the ordered "Next up" list, per-area chunk status, the **Crystal
+  porting gotchas**, the last landed commit, and the gate baseline. Do not
+  re-derive state from git history.
+- `plans/v43.md` — the detailed v0.43.0 checklist; take the first unchecked
+  item inside the current phase.
+- `plans/inventory/rust_port_inventory.tsv` — the per-symbol ledger (status +
+  Crystal references). Its `missing` rows lag the code — verify a candidate
+  against `spec/` before trusting it:
+
+  ```bash
+  tail -n +2 plans/inventory/rust_port_inventory.tsv \
+    | cut -f3 | sort | uniq -c
+  ```
+
+## 2. Confirm the working tree
+
+```bash
+git log --oneline -10
+git status
+```
+
+The last commit should be the previous feature (`port: ...`), committed
+atomically. The tree should be clean apart from the unrelated pre-existing
+`shard.lock` update — never stage or commit it; stage explicit paths. Finish or
+stash anything else before starting.
+
+## 3. Confirm a clean baseline
+
+```bash
+make format
+make lint
+make test
+```
+
+All three must pass before changing anything. `ameba` and `crystal spec`
+compile the whole project, so give them long timeouts; re-run a full
+`crystal spec` that aborted mid-run under machine load rather than treating the
+abort as a failure.
+
+The upstream checkout must also be pinned correctly:
+
+```bash
+git submodule status vendor/rig   # expect 654567eb64274fca00cab86cdd32c86b9913769e
+```
+
+## 4. Pick the next feature
+
+Take the first unchecked item in the **Next up** list (or the next `[ ]` item in
+the current phase of `plans/v43.md`). For each feature:
+
+1. Read the upstream source under `vendor/rig/crates/rig-core` and the nearest
+   upstream tests.
+2. Port the tests first (red → green); never weaken assertions.
+3. Satisfy the **Definition of done** in `AGENTS.md` (API, tests, gates,
+   inventory rows, `plans/parity.md` + `plans/v43.md` status and **Where we
+   are** refresh, divergences).
+4. Commit atomically with the `port: ...` message format from `AGENTS.md`.
+
+## If the plan is split
+
+When `plans/parity.md` grows too large it is split into `plans/parity/<area>.md`
+files. In that case every split file is linked from `plans/parity.md`, and
+`plans/parity.md` marks each file complete/in-progress and names the file being
+worked on plus the next file/phase to start. `plans/v43_phase_0_triage.md` is
+already split out this way.
+
+## Environment notes
+
+- The checkout can live on an exFAT/network volume where macOS writes
+  AppleDouble `._*` sidecars next to real files (including `._*_spec.cr` under
+  `spec/`). Crystal, `ameba`, and `crystal tool format` globs hide dotfiles, so
+  they are ignored; `.gitignore` covers them. If a git pack operation prints
+  `non-monotonic index .../._pack-*.idx`, remove the sidecars with
+  `find . -name '._*' -delete` (they are metadata only).
+- Keep generated scratch data under `./temp`; `make clean` clears `temp/`,
+  `.crystal-cache/`, and `bin/examples/`.
+- `CRYSTAL_CACHE_DIR` defaults to `$(PWD)/temp/crystal-cache` through the
+  `Makefile`.

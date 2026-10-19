@@ -15,7 +15,7 @@ test:
 	CRYSTAL_CACHE_DIR=$(CRYSTAL_CACHE_DIR) crystal spec
 
 clean:
-	rm -rf .crystal-cache temp bin/examples
+	rm -rf ./temp/* .crystal-cache bin/examples
 
 bench-parallel:
 	CRYSTAL_CACHE_DIR=$(CRYSTAL_CACHE_DIR) crystal run --release -Dpreview_mt -Dexecution_context benchmarks/parallel_runtime_bench.cr

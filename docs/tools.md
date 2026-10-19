@@ -8,7 +8,7 @@ canonical `ToolResult` output.
 
 - [rig_tool macro (recommended)](#rig_tool-macro-recommended)
 - [Typed tool via Tool(Args, Output)](#typed-tool-via-toolargs-output)
-- [DynamicTool (closure-based)](#dynamic-tool-closure-based)
+- [DynamicTool (closure-based)](#dynamictool-closure-based)
 - [ToolDyn (abstract interface)](#tooldyn-abstract-interface)
 - [ToolContext — runtime context](#toolcontext--runtime-context)
 - [ToolResult — success and error](#toolresult--success-and-error)

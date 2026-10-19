@@ -8,10 +8,13 @@ clients, embeddings, vector stores, streaming, tool servers, CLI/Discord
 integrations, and 100+ ported examples.
 
 Current upstream parity source:
+
 - Repository: `https://github.com/0xPlaygrounds/rig.git`
 - Submodule path: `vendor/rig`
 - Rust crate under port: `vendor/rig/crates/rig-core`
-- Pinned upstream commit: `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (upstream `v0.42.0`)
+- Pinned upstream commit: `654567eb64274fca00cab86cdd32c86b9913769e` (upstream `v0.43.0`)
+
+## Contents
 
 - [What is crig?](#what-is-crig)
 - [Features](#features)
@@ -24,7 +27,17 @@ Current upstream parity source:
 - [Examples](#examples)
 - [Architecture](#architecture)
 - [Development](#development)
-- [Upstream Relationship](#upstream-relationship)
+- [Documentation](#documentation)
+
+## Documentation
+
+- [Resuming work](docs/resuming.md) — start here in a new session
+- [Architecture](docs/architecture.md) — subsystem boundaries and data flow
+- [Development](docs/development.md) — ports, upstream pin, workflow, parity
+- [Coding Guidelines](docs/coding-guidelines.md)
+- [Testing](docs/testing.md)
+- [PR Workflow](docs/pr-workflow.md)
+- [Tools](docs/tools.md) — tool authoring and tool servers
 
 ## What is crig?
 
@@ -48,13 +61,17 @@ Every workflow starts from a provider client and branches through ergonomic buil
 ## Features
 
 - 25+ providers under a unified client/model abstraction
-- Agent workflows: static context, dynamic (RAG) context, tools, tool servers, memory, multi-turn prompting with hooks
+- Agent workflows: static context, dynamic (RAG) context, tools, tool
+  servers, memory, multi-turn prompting with hooks
 - Streaming via Crystal channels instead of async futures
 - Structured extraction using the same submit-tool strategy as upstream Rig
-- Embeddings builders, in-memory vector stores, vector search with distance metrics
-- Tool definitions, embedding-backed tools, MCP tools, concurrent tool-server execution
+- Embeddings builders, in-memory vector stores, vector search with distance
+  metrics
+- Tool definitions, embedding-backed tools, MCP tools, concurrent tool-server
+  execution
 - Transcription, audio generation, and image generation
-- 100+ ported examples covering agents, extractors, streaming, RAG, and every provider
+- 100+ ported examples covering agents, extractors, streaming, RAG, and every
+  provider
 
 ## Get Started
 
@@ -169,7 +186,8 @@ puts
 
 ## Providers
 
-25 providers under `src/crig/providers/`, all accessed through the same builder API:
+25 providers under `src/crig/providers/`, all accessed through the same builder
+API:
 
 | Provider | Completion | Streaming | Embeddings | Transcription | Image Gen | Audio Gen |
 |---|---|---|---|---|---|---|
@@ -199,6 +217,7 @@ puts
 | ZAI | ✓ | ✓ | — | — | — | — |
 
 Integration modules also exist for:
+
 - CLI chatbots (`Crig::Integrations::CliChatbot`)
 - Discord bots (`Crig::Integrations::DiscordBot`)
 - MCP / RMCP tool servers (`Crig::Tool::Server`)
@@ -234,13 +253,19 @@ Integration modules also exist for:
 
 `crig` follows `rig-core`'s decomposition with Crystal-native execution:
 
-- **`src/crig/client/`** — generic client infrastructure, provider builder traits, dyn-client factory
-- **`src/crig/completion/`** — message types, completion request/response, chat traits
-- **`src/crig/agent/`** — agent builder, prompt requests, streaming multi-turn loop, hooks
-- **`src/crig/embeddings/`** — embedding model traits, builders, distance metrics, vector stores
-- **`src/crig/providers/`** — 25 provider implementations with request/response conversion
+- **`src/crig/client/`** — generic client infrastructure, provider builder
+  traits, dyn-client factory
+- **`src/crig/completion/`** — message types, completion request/response,
+  chat traits
+- **`src/crig/agent/`** — agent builder, prompt requests, streaming multi-turn
+  loop, hooks
+- **`src/crig/embeddings/`** — embedding model traits, builders, distance
+  metrics, vector stores
+- **`src/crig/providers/`** — 25 provider implementations with
+  request/response conversion
 - **`src/crig/tool/`** — tool definitions, tool servers, MCP integration
-- **`src/crig/pipeline/`** — composable pipeline ops (map, then, chain, parallel, try)
+- **`src/crig/pipeline/`** — composable pipeline ops (map, then, chain,
+  parallel, try)
 - **`src/crig/loaders/`** — file, PDF, and EPUB document loaders
 - **`src/crig/evals.cr`** — LLM-as-judge evaluation metrics
 - **`src/crig/memory.cr`** — conversation memory traits and in-memory backend
@@ -249,37 +274,30 @@ The builder API is the primary surface — every workflow starts from a client, 
 builder calls, and terminates with `.build`, `.send`, `.stream`, or `.extract`.
 Crystal fibers and `Channel` replace Rust's async/futures for concurrency.
 
+See [`docs/architecture.md`](docs/architecture.md) for subsystem boundaries and the
+full data flow.
+
 ## Development
 
 ```bash
 make install        # install dependencies
-make format         # crystal tool format --check
-make lint           # ameba
+make format         # crystal tool format --check src spec
+make lint           # ameba src spec
 make test           # crystal spec
 ```
 
-Parity tracking lives under `plans/inventory/`. Bootstrap and validate:
-
-```bash
-./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0
-./scripts/check_port_inventory.sh . plans/inventory/rust_port_inventory.tsv vendor/rig/crates/rig-core rust
-./scripts/check_source_parity.sh . plans/inventory/rust_source_parity.tsv vendor/rig/crates/rig-core rust
-./scripts/check_test_parity.sh . plans/inventory/rust_test_parity.tsv vendor/rig/crates/rig-core rust
-```
-
-Current parity: 2,500 source items ported, 249 intentional divergences, 0 missing.
-Source parity tracks 2,368 API items; test parity tracks 903 upstream test equivalents.
+See [`docs/development.md`](docs/development.md) for the upstream pin, project
+structure, porting workflow, and parity scripts, and
+[`docs/resuming.md`](docs/resuming.md) when picking up work in a new session.
 
 ## Upstream Relationship
 
-Upstream Rust behavior remains the source of truth for the tracked Rig surface, but
-the repository should be read as a Crystal library in its own right.
+Upstream Rust behavior remains the source of truth for the tracked Rig
+surface, but the repository should be read as a Crystal library in its own
+right: docs describe the APIs and capabilities that exist in `src/` today,
+examples look like first-class Crystal examples rather than parity notes, and
+the only intentional architectural adaptation is concurrency (fibers and
+channels instead of async/futures).
 
-That means:
-
-- docs should describe the APIs and capabilities that exist in `src/` today
-- examples should look like first-class Crystal examples, not temporary parity notes
-- the only intentional architectural adaptation is concurrency mechanics:
-  Rust uses async/futures, while `crig` uses Crystal fibers and channels
-
-If you are contributing, follow [`AGENTS.md`](./AGENTS.md) and update the parity inventories alongside implementation work.
+If you are contributing, follow [`AGENTS.md`](./AGENTS.md) and update the parity
+inventories alongside implementation work.
