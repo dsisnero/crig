@@ -20,6 +20,14 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- `d068144` Phase 2 — buffered pending-call writer: `Turn` now buffers the
+  tool call a wire streams under an index until its id and name are known
+  (`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/
+  `close_pending`/`drop_pending`), with `CallFragment`, `Pending`,
+  `Arguments` (moved out of `Turn`), and `DuplicateCallId`; a late id/name
+  opens the call, an id-less wire gets a rig-issued id, a reused index
+  delivers the call it held, and the dual-wire item id plus the
+  provider-issued flag now survive onto the replayed call.
 - `d3a48d7` Phase 2 — completion operation fold + writer: `Operation::Completion`,
   `Finish`, `Turn` (text/reasoning/call drafts, `Seal`, `IfMalformed`,
   `MalformedToolInput`), `Out` completion writer pass-throughs, and
@@ -60,14 +68,16 @@ against `spec/` before trusting one).
 ### Current focus
 
 - **Phase 2 is functionally complete for the shared layer and now has the
-  completion operation.** Landed: wire data vocabulary
+  completion operation and its full writer.** Landed: wire data vocabulary
   (`Mode`/`Flow`/`Reply`/`Capabilities`/`Descriptor`/`Call` +
   `ProviderCapabilities`/`GenAiOperation`), `Operation`/`Fold`/`Whole`/
   `Shared`/`Out`/`Decoder`/`Json`, the `Wire` contract + frame-fed `Driver`,
   `Exchange`/`Opened`/`Opening`/`Transport`, `Driver::Model` (`call` + `stream`
   with `Streaming::Streamed`), `Operation#validate`/`Wire::RequestError`, and
   `Operation::Completion` (`Finish`, `Turn`, `Seal`, `IfMalformed`,
-  `MalformedToolInput`) with `Streamed#partial`/`message_id`/`reasoning_issuer`.
+  `MalformedToolInput`, the buffered pending-call family, `CallFragment`,
+  `Pending`, `DuplicateCallId`) with `Streamed#partial`/`message_id`/
+  `reasoning_issuer`.
 - **Phase 5 provider wiring is done** for Anthropic, Gemini, Ollama, Cohere,
   OpenAI Chat, OpenRouter, and the relay fronts (DeepSeek, Moonshot, Azure,
   Groq, Hyperbolic, Doubleword, Minimax, Z.AI, Xiaomi MiMo, Copilot,
@@ -79,18 +89,20 @@ against `spec/` before trusting one).
 
 ### Next up (ordered candidates)
 
-1. **Phase 2 — the completion fold's remaining writer surface.** The buffered
-   pending-call family (`call_fragment`/`announce_pending`/`decorate_*`/
-   `pending_*`/`close_pending`/`drop_pending`), `Relayed` plus `Streamed.relay`/
-   `into_relay`, and the observation projector/slot hooks. This is what the
-   Phase 7 malformed-streamed-arguments leaf needs.
+1. **Phase 2 — the last writer surface.** `Relayed` plus `Streamed.relay`/
+   `into_relay`, and the observation projector/slot hooks. The buffered
+   pending-call family landed in `d068144`, so this is the remainder of the
+   completion writer.
 2. **Phase 7 — last leaf: malformed streamed tool arguments** into invalid-tool
-   recovery (upstream #2447). The fold's `IfMalformed` policies exist; the
-   buffered-call writer item 1 brings is still required.
+   recovery (upstream #2447). The fold's `IfMalformed` policies and the buffered
+   writer now exist; the leaf still needs the OpenAI Chat stream decoder wired
+   to the v0.43 writer (Phase 1's "wire the stream vocabulary into the provider
+   decoders").
 3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment needs. Current stand-ins: `Wire::RequestError`,
-   `Wire::TruncatedError`, `MalformedToolInput`, `CompletionError`.
+   `Wire::TruncatedError`, `MalformedToolInput`, `DuplicateCallId`,
+   `CompletionError`.
 4. **Phase 5 — remaining provenance work.** The stateful handle round-trips and
    the signature-slot round-trip specs behind upstream `Sealed<Reasoning>`.
 
@@ -122,16 +134,20 @@ against `spec/` before trusting one).
   before treating it as a failure.
 - **`shard.lock` is a pre-existing unrelated modification.** Never stage or
   commit it; stage explicit paths.
+- **Cleanup after a raising close.** Upstream `close_pending` returns
+  `Result`, so it removes the buffered entry before returning the error.
+  Crystal raises, so the removal lives in the `ensure` of a helper
+  (`Turn#close_pending_slot`); anything after the raising call never runs.
 
 ### Gate baseline
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 239 files, 0 failures (~10 min first compile)
-crystal spec                           # 2486 examples, 0 failures, 0 errors
+ameba src spec                         # 249 files, 0 failures (~10 min first compile)
+crystal spec                           # 2523 examples, 0 failures, 0 errors
 ```
 
-Last green at commit `a5dc2ed`, the parent of this docs refresh. `ameba` and
+Last green at commit `d068144`, the parent of this docs refresh. `ameba` and
 `crystal spec` compile the whole project; give them long timeouts.
 
 ### Trajectory
@@ -147,7 +163,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), and the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`) are done; the buffered pending-call writer, `Relayed`, and the observation hooks are pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`) are done; `Relayed` and the observation hooks are pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
