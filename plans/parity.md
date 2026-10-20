@@ -20,6 +20,13 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- `1e006d0` Phase 1/7 — OpenAI Chat stream decoder over the v0.43 wire:
+  `Providers::Internal::Thoughts` and `Providers::OpenAI::Wire::Chat`
+  (`ChatFrame`/`ChatChoice`/`ChatEvent`/`Quirks`/`StreamDecoder`). Chunks now
+  write through the v0.43 writer: reasoning, text, buffered tool calls, and
+  the terminal finish/usage/ids; 9 upstream hard-case cells plus a
+  native-finish-reason cell. `reasoning_details` signatures, the unary body,
+  the terminal `raw`, and the production Chat `encode` remain.
 - `5c0edf7` Phase 2 — relayed completion stream: `Relayed`
   (item/done), `Streamed#into_relay`, `RelayedStream.relay`, `Turn.relayed`;
   the reading split into the `Streamed` base + `WireStreamed`, so a stream can
@@ -93,16 +100,18 @@ against `spec/` before trusting one).
   Perplexity, Together) — decode attribution + request-side replay. Reasoning
   is a value plus `reasoning_issuer` (not a Rust `Sealed<T>`); unsealed
   reasoning (issuer nil) never replays.
-- **Phase 7** gained `WireIds` and the Responses input reasoning item; many
-  OpenAI Chat unary cells are already ported.
+- **Phase 7** gained `WireIds`, the Responses input reasoning item, and now
+  the OpenAI Chat stream decoder on the v0.43 wire (the first provider
+  decoder wired to the writer); many OpenAI Chat unary cells are already
+  ported.
 
 ### Next up (ordered candidates)
 
-1. **Phase 1/7 — wire the stream vocabulary into the provider decoders.** The
-   v0.43 writer (parts, buffered calls, relay) is complete but no provider
-   decoder writes through it yet. Doing the OpenAI Chat stream first unblocks
-   the Phase 7 malformed-streamed-arguments leaf (upstream #2447) and exercises
-   the writer against real wire frames.
+1. **Phase 7 — finish the OpenAI Chat stream decoder.** `reasoning_details`
+   signatures (the two remaining `hard_case_tests.rs` cells) and encrypted
+   blocks, then the unary `chat.completion` body, the terminal `raw` record,
+   and the production Chat wire `encode`. This unblocks the Phase 7
+   malformed-streamed-arguments leaf (upstream #2447) end to end.
 2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
@@ -151,11 +160,11 @@ against `spec/` before trusting one).
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 253 files, 0 failures (~10 min first compile)
-crystal spec                           # 2529 examples, 0 failures, 0 errors
+ameba src spec                         # 258 files, 0 failures (~10 min first compile)
+crystal spec                           # 2543 examples, 0 failures, 0 errors
 ```
 
-Last green at commit `5c0edf7`, the parent of this docs refresh. `ameba` and
+Last green at commit `1e006d0`, the parent of this docs refresh. `ameba` and
 `crystal spec` compile the whole project; give them long timeouts.
 
 ### Trajectory
@@ -171,7 +180,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), and the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`) are done; the `Encoded` observation projector hooks are Phase 6 and the unary failure enrichment is pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`) are done; the `Encoded` observation projector hooks are Phase 6, other provider decoders and the Chat `reasoning_details`/unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
