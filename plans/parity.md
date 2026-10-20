@@ -20,6 +20,11 @@ against `spec/` before trusting one).
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- `377439f` Phase 7 — Chat stream reasoning details: `OpenAI::Wire::Chat::
+  ReasoningDetail` (`reasoning.text`/`summary`/`encrypted`), the raw
+  `reasoning_details` on the streamed delta, encrypted blocks written before
+  text, and signatures that close their part or stand alone. All 11 upstream
+  `hard_case_tests.rs` cells are now ported.
 - `1e006d0` Phase 1/7 — OpenAI Chat stream decoder over the v0.43 wire:
   `Providers::Internal::Thoughts` and `Providers::OpenAI::Wire::Chat`
   (`ChatFrame`/`ChatChoice`/`ChatEvent`/`Quirks`/`StreamDecoder`). Chunks now
@@ -107,20 +112,24 @@ against `spec/` before trusting one).
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — finish the OpenAI Chat stream decoder.** `reasoning_details`
-   signatures (the two remaining `hard_case_tests.rs` cells) and encrypted
-   blocks, then the unary `chat.completion` body, the terminal `raw` record,
-   and the production Chat wire `encode`. This unblocks the Phase 7
-   malformed-streamed-arguments leaf (upstream #2447) end to end.
-2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+1. **Phase 7 — malformed streamed tool arguments into invalid-tool recovery
+   (upstream #2447).** The decode side now exists (the buffered writer closes
+   malformed calls and the Chat decoder raises `MalformedToolInput`); the
+   agent side must surface that as an `InvalidToolCallReason::MalformedArguments`
+   invalid call (raw text retained, `Null` parsed arguments) through the
+   existing fail/retry/repair/skip recovery, instead of ending the run.
+2. **Phase 7 — the rest of the OpenAI Chat wire.** The unary
+   `chat.completion` body, the terminal `raw` record, and the production Chat
+   wire `encode`, which also lets the real provider client use this decoder.
+3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
    stand-ins: `Wire::RequestError`, `Wire::TruncatedError`,
    `MalformedToolInput`, `DuplicateCallId`, `CompletionError`.
-3. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
+4. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
    still lacks `with_projection`/`with_analysis_only` because they need the
    observe adapter's `ObservationSink`, which belongs with the telemetry work.
-4. **Phase 5 — remaining provenance work.** The stateful handle round-trips and
+5. **Phase 5 — remaining provenance work.** The stateful handle round-trips and
    the signature-slot round-trip specs behind upstream `Sealed<Reasoning>`.
 
 ### Crystal porting gotchas (learned the hard way; do not rediscover)
@@ -161,10 +170,10 @@ against `spec/` before trusting one).
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 258 files, 0 failures (~10 min first compile)
-crystal spec                           # 2543 examples, 0 failures, 0 errors
+crystal spec                           # 2546 examples, 0 failures, 0 errors
 ```
 
-Last green at commit `1e006d0`, the parent of this docs refresh. `ameba` and
+Last green at commit `377439f`, the parent of this docs refresh. `ameba` and
 `crystal spec` compile the whole project; give them long timeouts.
 
 ### Trajectory
@@ -180,7 +189,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`) are done; the `Encoded` observation projector hooks are Phase 6, other provider decoders and the Chat `reasoning_details`/unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`) are done; the `Encoded` observation projector hooks are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
