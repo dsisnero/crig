@@ -5,7 +5,7 @@ require "../wire/exchange"
 require "../wire/opened"
 require "../wire/reply"
 require "../wire/shared"
-require "../streaming/streamed"
+require "../streaming/wire_streamed"
 
 module Crig
   module Driver
@@ -77,7 +77,7 @@ module Crig
         payload = @wire.encode(request, Wire::Mode::Streaming)
         shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
         opening = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Streaming))
-        Streaming::Streamed.new(opening, shared, @wire.decoder, descriptor.name)
+        Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name)
       end
     end
   end

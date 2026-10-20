@@ -1,10 +1,9 @@
 require "json"
 require "./event"
-require "../wire/opened"
-require "../wire/out"
+require "./relayed"
+require "./relay_iterator"
 require "../wire/reply"
 require "../wire/shared"
-require "../wire/decoder"
 
 module Crig
   module Streaming
@@ -15,28 +14,24 @@ module Crig
     #
     # A synchronous Crystal reading of the upstream async stream: nothing is
     # read until the first `next_item`, an error ends the reply, and `finish`
-    # reads the rest before folding.
-    class Streamed(Op, E, EndT, F, DE, Frame, OutT)
+    # reads the rest before folding. The reply's source is supplied by the
+    # concrete stream: a wire's frames (`WireStreamed`), or the items another
+    # fold wrote (`RelayedStream`).
+    abstract class Streamed(Op, E, EndT, F)
       @shared : Crig::Wire::Shared(Op, E, EndT, F)
-      @decoder : Crig::Wire::Decoder(Op, DE, Frame, OutT)
-      @opening : Crig::Wire::Opening(Frame)
       @provider : String
-      @frames : Iterator(Frame)?
       @done : Bool
-      @eof : Bool
+      @source_ended : Bool
       @failed : Exception?
 
-      def initialize(
-        @opening : Crig::Wire::Opening(Frame),
-        @shared : Crig::Wire::Shared(Op, E, EndT, F),
-        @decoder : Crig::Wire::Decoder(Op, DE, Frame, OutT),
-        @provider : String,
-      )
-        @frames = nil
+      def initialize(@shared : Crig::Wire::Shared(Op, E, EndT, F), @provider : String)
         @done = false
-        @eof = false
+        @source_ended = false
         @failed = nil
       end
+
+      # The provider the reply is from, or the label a relay was given.
+      getter provider : String
 
       # The next item of the reply, or `nil` once it ended. An error ends the
       # stream and is raised.
@@ -50,10 +45,10 @@ module Crig
             end
             return item
           end
-          break if @eof
           # The frame that ends the reply may have written its last items
           # first; drain them before the stream closes.
-          @eof = true unless pull_frame
+          break if @source_ended
+          @source_ended = true unless pull
         end
         @done = true
         nil
@@ -64,10 +59,14 @@ module Crig
       end
 
       # Read the rest of the reply, then fold it with the provider's end into
-      # the response. The whole body is the reply's `raw`, else the decoder's
-      # record.
+      # the response. A relayed reply whose origin already folded a response
+      # returns that response. The whole body is the reply's `raw`, else the
+      # decoder's record.
       def finish : Op::Response
         while next_item
+        end
+        if response = stored_response
+          return response.as(Op::Response)
         end
         end_value = @shared.end_value || raise Crig::Wire::TruncatedError.new
         @shared.fold.finish(end_value, current_reply)
@@ -78,6 +77,9 @@ module Crig
       # end once it arrived. Valid after an error, and before the caller read
       # to the end. Only a completion's fold holds a partial response.
       def partial : Op::Response
+        if response = stored_response
+          return response.as(Op::Response)
+        end
         end_value = @shared.end_value
         @shared.fold.partial(end_value, current_reply)
       end
@@ -85,6 +87,9 @@ module Crig
       # The assistant message id the reply recorded so far (upstream
       # `Streamed::message_id`).
       def message_id : String?
+        if response = stored_response
+          return response.as(Op::Response).message_id
+        end
         @shared.fold.message_id
       end
 
@@ -94,6 +99,26 @@ module Crig
         @shared.fold.reasoning_issuer
       end
 
+      # This stream as a bus carries it (upstream `Streamed::into_relay`): its
+      # items, then the response it folds into. A reply the provider cut short
+      # closes the relay without a response; any other error is raised, which
+      # ends the relay. Upstream hands out an owned stream and yields its
+      # errors as items; Crystal reads through a shared stream and raises
+      # (documented divergence).
+      def into_relay : Iterator(Relayed)
+        RelayIterator.new(self)
+      end
+
+      # Pull one unit from the reply's source into the shared state. Returns
+      # whether the reply may still have more.
+      abstract def pull : Bool
+
+      # The response a relayed origin folded, when one arrived. A wire-backed
+      # stream has none.
+      protected def stored_response : Nil
+        nil
+      end
+
       # What the driver learned about the reply so far.
       private def current_reply : Crig::Wire::Reply
         Crig::Wire::Reply.new(
@@ -101,41 +126,6 @@ module Crig
           raw: @shared.document || @shared.raw || JSON::Any.new(nil),
           provider_request_id: @shared.request_id,
         )
-      end
-
-      # Process one frame, or decide at EOF. Returns whether the reply is
-      # still open.
-      private def pull_frame : Bool
-        ensure_open
-        if frames = @frames
-          frame = frames.next
-          unless frame.is_a?(Iterator::Stop)
-            step(frame)
-            return @shared.end_value.nil?
-          end
-        end
-        flow = @decoder.eof(Crig::Wire::Out(Op, E, EndT, F).new(@shared))
-        raise Crig::Wire::TruncatedError.new if flow.more?
-        false
-      end
-
-      private def step(frame : Frame) : Nil
-        item = Crig::Driver.triage(@decoder.classify(frame))
-        writer = Crig::Wire::Out(Op, E, EndT, F).new(@shared)
-        if item.kind.event?
-          @decoder.decode(item.event.as(DE), writer)
-        else
-          writer.unknown(item.unknown.as(UnknownPayload))
-        end
-      end
-
-      private def ensure_open : Nil
-        return unless @frames.nil?
-        opened = @opening.open
-        @shared.request_id = opened.request_id
-        @shared.document = opened.document
-        @shared.route = opened.route || ""
-        @frames = opened.frames.each
       end
     end
   end

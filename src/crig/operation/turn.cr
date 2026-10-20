@@ -102,6 +102,12 @@ module Crig
       # The provider call ids this reply already used.
       @provider_ids : Set(String)
 
+      # The fold of a stream relayed from another fold, which built its
+      # events: it only collects them (upstream `Turn::relayed`, #2538).
+      def self.relayed(provider : String) : self
+        new(provider)
+      end
+
       def initialize(@provider : String)
         @drafts = [] of Draft
         @next_part = 0

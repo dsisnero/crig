@@ -1,0 +1,114 @@
+require "../../spec_helper"
+
+# A completion stream relayed over a bus (ported from `streaming/tests.rs`,
+# upstream #2538): the relay carries its origin's items and then the response
+# the origin folded, a relay cut short is truncated, and a relayed error keeps
+# its class. Crystal's stream is a pull reading, so where upstream yields an
+# error item the relay raises instead (documented divergence).
+private def relay_origin(*frames : String)
+  transport = WireSpecStreamTransport.new(stream_frames(*frames))
+  Crig::Driver::Model.new(CompletionSpecWire.new, transport).stream(
+    Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [Crig::Completion::Message.user("hi")],
+    )
+  )
+end
+
+private def relay_text(response : Crig::Completion::CompletionResponse(JSON::Any)) : String
+  response.choice.compact_map { |part| part.kind.text? ? part.text.try(&.text) : nil }.join
+end
+
+describe Crig::Streaming::RelayedStream do
+  it "finishes a relayed stream with the origin's response" do
+    origin = relay_origin("start", "relayed", "end")
+    relayed = Crig::Streaming::RelayedStream.relay("mock", origin.into_relay)
+
+    texts = [] of String
+    while item = relayed.next_item
+      if text = item.event.try(&.text)
+        texts << text
+      end
+    end
+    texts.should eq(["relayed"])
+
+    response = relayed.finish
+    relay_text(response).should eq("relayed")
+    response.usage.total_tokens.should eq(3)
+    response.provider.should eq("completion-spec")
+    response.message_id.should eq("msg_1")
+
+    # The origin's response stands once it arrived.
+    relay_text(relayed.partial).should eq("relayed")
+    relayed.message_id.should eq("msg_1")
+  end
+
+  it "truncates a relay the origin cut short" do
+    origin = relay_origin("start", "cut")
+    events = origin.into_relay.select { |relayed| relayed.kind.item? }
+    relayed = Crig::Streaming::RelayedStream.relay("mock", events)
+
+    expect_raises(Crig::Wire::TruncatedError) do
+      while relayed.next_item
+      end
+    end
+    expect_raises(Crig::Wire::TruncatedError) do
+      relayed.finish
+    end
+  end
+
+  it "keeps a relayed error's class" do
+    origin = relay_origin("start", "boom")
+    relayed = Crig::Streaming::RelayedStream.relay("mock", origin.into_relay)
+
+    expect_raises(WireSpecStreamFailure, "provider down") do
+      while relayed.next_item
+      end
+    end
+  end
+
+  it "relays the origin's items and then its response" do
+    origin = relay_origin("start", "hi", "end")
+    events = origin.into_relay
+
+    first = events.next
+    first.should be_a(Crig::Streaming::Relayed)
+    first.as(Crig::Streaming::Relayed).kind.item?.should be_true
+
+    seen = [] of String
+    loop do
+      relayed = events.next
+      relayed.should be_a(Crig::Streaming::Relayed)
+      entry = relayed.as(Crig::Streaming::Relayed)
+      if entry.kind.item?
+        if text = entry.item.try(&.event).try(&.text)
+          seen << text
+        end
+        next
+      end
+      entry.kind.done?.should be_true
+      relay_text(entry.response.not_nil!).should eq("hi")
+      break
+    end
+    seen.should eq(["hi"])
+    events.next.should be_a(Iterator::Stop)
+  end
+
+  it "names the relay's label as its provider until the origin's response arrives" do
+    origin = relay_origin("start", "hi", "end")
+    relayed = Crig::Streaming::RelayedStream.relay("mock", origin.into_relay)
+
+    relayed.next_item.should_not be_nil
+    relayed.partial.provider.should eq("mock")
+    relayed.reasoning_issuer.name.should eq("mock")
+
+    relayed.finish.provider.should eq("completion-spec")
+  end
+
+  it "yields nothing from a drained relay" do
+    origin = relay_origin("start", "once", "end")
+    relayed = Crig::Streaming::RelayedStream.relay("mock", origin.into_relay)
+
+    relayed.finish
+    relayed.next_item.should be_nil
+  end
+end

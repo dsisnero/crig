@@ -211,87 +211,9 @@ describe Crig::Operation::Turn do
   end
 end
 
-# A completion wire whose frames are commands: `start`, `answer`,
-# `thinking`, `end`. It records a message id and a final `Finish`.
-private class CompletionSpecOut
-  alias Type = Crig::Wire::Out(
-    Crig::Operation::Completion,
-    Crig::Streaming::StreamEvent,
-    Crig::Operation::Finish,
-    Crig::Operation::Turn,
-  )
-end
-
-private class CompletionSpecDecoder < Crig::Wire::Decoder(
-  Crig::Operation::Completion,
-  Crig::Streaming::StreamEvent,
-  Crig::HttpClient::WireFrame,
-  CompletionSpecOut::Type,
-)
-  def initialize
-    @slot = nil.as(Int32?)
-  end
-
-  def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(Crig::Streaming::StreamEvent)
-    event = case frame.as_str
-            when "start"
-              Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.new(0), Crig::Streaming::PartKind::Text)
-            else
-              Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), frame.as_str)
-            end
-    Crig::Wire::WireEvent(Crig::Streaming::StreamEvent).known(event)
-  end
-
-  def decode(event : Crig::Streaming::StreamEvent, writer : CompletionSpecOut::Type) : Crig::Wire::Flow
-    writer.issued_by(Crig::Completion::Issuer.new("anthropic"))
-    writer.message_id("msg_1")
-    case event.event
-    in .start?
-      @slot = writer.open_text
-    in .text?
-      text = event.text || return Crig::Wire::Flow::More
-      slot = @slot || raise "the reply wrote text before its part started"
-      writer.write_text(slot, text)
-      if text == "bye"
-        writer.end_text(slot)
-        writer.end(Crig::Operation::Finish.new(
-          usage: Crig::Completion::Usage.new(total_tokens: 3_i64),
-          reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
-        ))
-        return Crig::Wire::Flow::Ended
-      end
-    in .reasoning?, .arguments?, .end?
-    end
-    Crig::Wire::Flow::More
-  end
-end
-
-private class CompletionSpecWire
-  include Crig::Wire::Wire
-
-  alias Op = Crig::Operation::Completion
-  alias Frame = Crig::HttpClient::WireFrame
-  alias Payload = Crig::Wire::Encoded
-
-  def describe : Crig::Wire::Descriptor
-    Crig::Wire::Descriptor.new("completion-spec").model("spec-1")
-  end
-
-  def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-    Crig::Wire::Encoded.new(
-      HTTP::Request.new("POST", "https://completion.invalid/v1/chat"),
-      Crig::HttpClient::Framing::Sse,
-    )
-  end
-
-  def decoder : Crig::Wire::Decoder(Op, Crig::Streaming::StreamEvent, Frame, CompletionSpecOut::Type)
-    CompletionSpecDecoder.new
-  end
-end
-
 describe "Crig::Streaming::Streamed for a completion" do
   it "reports the partial response, the recorded message id, and the reasoning issuer" do
-    transport = WireSpecStreamTransport.new(stream_frames("start", "hello", "bye"), request_id: "req_9")
+    transport = WireSpecStreamTransport.new(stream_frames("start", "hello", "bye", "end"), request_id: "req_9")
     stream = Crig::Driver::Model.new(CompletionSpecWire.new, transport).stream(
       Crig::Completion::Request::CompletionRequest.new(
         chat_history: [Crig::Completion::Message.user("hi")],
