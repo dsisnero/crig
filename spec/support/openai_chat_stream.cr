@@ -66,6 +66,22 @@ def chat_finish(reason : String, native : String? = nil) : String
   chat_chunk("{}", reason, native)
 end
 
+# A reasoning signature detail, as OpenRouter forwards its upstream's.
+def chat_signature(signature : String) : String
+  chat_chunk(
+    %({"reasoning_details":[{"type":"reasoning.text","text":"",) +
+    %("signature":#{signature.to_json},"index":0}]}),
+  )
+end
+
+# A whole encrypted-reasoning detail.
+def chat_encrypted_reasoning(data : String) : String
+  chat_chunk(
+    %({"reasoning_details":[{"type":"reasoning.encrypted",) +
+    %("data":#{data.to_json},"index":0}]}),
+  )
+end
+
 CHAT_DONE = "[DONE]"
 
 # Stream `chunks` through the wire: the resulting stream, unread.
@@ -89,4 +105,18 @@ end
 
 def chat_provider_ids(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(String?)
   chat_calls(response).map { |call| call.provider.try(&.call_id) }
+end
+
+# The reasoning parts a folded reply carries, as `{kind, text}` entries.
+def chat_reasoning(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(Crig::Completion::Reasoning)
+  response.choice.compact_map { |part| part.kind.reasoning? ? part.reasoning : nil }
+end
+
+# The `{text, signature}` of every reasoning text entry the reply carries.
+def chat_reasoning_texts(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(Tuple(String, String?))
+  chat_reasoning(response).flat_map do |reasoning|
+    reasoning.content.compact_map do |entry|
+      {entry.text || "", entry.signature} if entry.kind.text?
+    end
+  end
 end

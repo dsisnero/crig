@@ -15,11 +15,15 @@ module Crig
             # reasoning family (OpenRouter).
             getter? upstream_reasoning_issuer : Bool
             getter? native_finish_reason : Bool
+            # The gateway forwards structured reasoning details (signatures,
+            # encrypted blobs), not just plaintext reasoning.
+            getter? reasoning_details : Bool
 
             def initialize(
               @emits_complete_single_chunk_tool_calls : Bool = false,
               @upstream_reasoning_issuer : Bool = false,
               @native_finish_reason : Bool = false,
+              @reasoning_details : Bool = false,
             )
             end
 
@@ -32,7 +36,11 @@ module Crig
             end
 
             def self.openrouter : self
-              new(upstream_reasoning_issuer: true, native_finish_reason: true)
+              new(
+                upstream_reasoning_issuer: true,
+                native_finish_reason: true,
+                reasoning_details: true,
+              )
             end
           end
         end

@@ -196,3 +196,68 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     chat_provider_ids(response).should eq(["call_1"])
   end
 end
+
+describe "Crig::Providers::OpenAI::Wire::Chat::StreamDecoder reasoning details" do
+  it "signs the reasoning text a late signature arrives for" do
+    stream = chat_stream(
+      [
+        chat_chunk(%({"reasoning":"thinking"})),
+        chat_text("answer"),
+        chat_signature("sig-late"),
+        chat_finish("stop"),
+        CHAT_DONE,
+      ],
+      quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
+      name: "openrouter",
+    )
+    while stream.next_item
+    end
+
+    response = stream.finish
+    chat_reasoning_texts(response).should eq([{"thinking", "sig-late"}])
+    response.choice.any? { |part| part.kind.text? && part.text.try(&.text) == "answer" }.should be_true
+  end
+
+  it "writes a second signature as a part of its own" do
+    stream = chat_stream(
+      [
+        chat_chunk(%({"reasoning":"thinking"})),
+        chat_signature("sig-1"),
+        chat_signature("sig-2"),
+        chat_text("answer"),
+        chat_finish("stop"),
+        CHAT_DONE,
+      ],
+      quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
+      name: "openrouter",
+    )
+    while stream.next_item
+    end
+
+    chat_reasoning_texts(stream.finish).should eq([{"thinking", "sig-1"}, {"", "sig-2"}])
+  end
+
+  it "writes a whole encrypted reasoning block before the text" do
+    stream = chat_stream(
+      [
+        chat_encrypted_reasoning("cipher-blob"),
+        chat_text("answer"),
+        chat_finish("stop"),
+        CHAT_DONE,
+      ],
+      quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
+      name: "openrouter",
+    )
+    while stream.next_item
+    end
+
+    response = stream.finish
+    blocks = chat_reasoning(response)
+    blocks.size.should eq(1)
+    blocks[0].content.first?.try(&.kind).should eq(Crig::Completion::ReasoningContent::Kind::Encrypted)
+    blocks[0].content.first?.try(&.data).should eq("cipher-blob")
+    # The turn's own reasoning is written before the text it accompanies.
+    response.choice.first.kind.reasoning?.should be_true
+    response.choice.any? { |part| part.kind.text? && part.text.try(&.text) == "answer" }.should be_true
+  end
+end

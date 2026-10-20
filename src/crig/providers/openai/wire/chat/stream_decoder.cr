@@ -2,6 +2,7 @@ require "json"
 require "./frame"
 require "./event"
 require "./quirks"
+require "./reasoning_detail"
 require "../../wire"
 require "../../../internal/thoughts"
 require "../../../internal/wire"
@@ -131,7 +132,18 @@ module Crig
 
               delta = choice.delta
               calls = delta.tool_calls
-              emit_parts(writer, delta.reasoning_content, delta.visible_text, !calls.empty?)
+              details = @quirks.reasoning_details? ? ReasoningDetail.details(delta.reasoning_details) : [] of ReasoningDetail
+
+              # Replayable reasoning must precede the tool calls it
+              # accompanies.
+              details.each do |detail|
+                if reasoning = detail.whole_reasoning
+                  close_text(writer)
+                  writer.reasoning_block(reasoning)
+                end
+              end
+              signature = details.compact_map(&.text_signature).first?
+              emit_parts(writer, delta.reasoning_content, signature, delta.visible_text, !calls.empty?)
 
               calls.each do |incoming|
                 close_text(writer)
@@ -220,12 +232,16 @@ module Crig
             private def emit_parts(
               writer : Writer,
               reasoning : String?,
+              signature : String?,
               text : String?,
               calls : Bool,
             ) : Nil
               if reasoning && !reasoning.empty?
                 close_text(writer)
                 @thoughts.fragment(writer, reasoning)
+              end
+              if signature
+                @thoughts.signature(writer, signature)
               end
               text = nil if text.nil? || text.empty?
               if text || calls

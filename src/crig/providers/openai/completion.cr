@@ -1622,12 +1622,17 @@ module Crig
             getter reasoning_content : String?
             @[JSON::Field(ignore: true)]
             getter tool_calls : Array(ToolCall)
+            # Structured reasoning details a gateway forwards from its
+            # upstream, kept raw for the wire to model.
+            @[JSON::Field(ignore: true)]
+            getter reasoning_details : Array(JSON::Any)
 
             def initialize(
               @content : String? = nil,
               @refusal : String? = nil,
               @reasoning_content : String? = nil,
               @tool_calls : Array(ToolCall) = [] of ToolCall,
+              @reasoning_details : Array(JSON::Any) = [] of JSON::Any,
             )
             end
 
@@ -1649,6 +1654,7 @@ module Crig
                 hash["refusal"]?.try(&.as_s?),
                 hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
                 hash["tool_calls"]?.try(&.as_a?).try(&.map { |entry| ToolCall.from_json(entry.to_json) }) || [] of ToolCall,
+                hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any,
               )
             end
           end
