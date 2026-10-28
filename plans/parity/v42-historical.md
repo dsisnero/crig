@@ -1,0 +1,199 @@
+# v0.42.0 Parity Plan (historical)
+
+> **Status: complete — closed.** Split out of [`plans/parity.md`](../parity.md).
+> Do not start new work here. The active plan is
+> [`plans/parity/v43-active.md`](./v43-active.md) with per-item detail in
+> [`plans/v43.md`](../v43.md).
+
+## v0.42.0 Parity Plan (historical — complete, do not start new work here)
+
+**Target:** behavioral parity with Rig `v0.42.0` without claiming a Crystal release until the phases below and the full parity gates are green. The baseline contains 3,315 tracked upstream items (2,089 API items and 1,226 tests). Each phase is a separate red-green unit: add the focused failing Crystal spec(s), implement the smallest compatible change, then update the curated inventory rows.
+
+| Phase | Size | Focus | Exit condition |
+|-------|------|-------|----------------|
+| 0 | S | Contract triage and fixtures | New/changed v0.42.0 items are grouped by owning Crystal file and all migration-sensitive wire fixtures are identified. |
+| 1 | XL | Completion/message compatibility | Tagged assistant content, named/non-empty `additional_params`, `Vec`/collection migration, tool identifiers, and response identity round-trip through Crystal serialization. |
+| 2 | XL | Canonical streaming model | Stream parts, opaque identities, lifecycle/accumulation rules, terminal `StreamFinal`, and raw response capture match the upstream conformance corpus. |
+| 3 | L | Agent/runtime alignment | Provider-boundary response normalization, erased model construction, output-budget truncation, reasoning-delta hooks, and retry/raw-response hook behavior are covered. |
+| 4 | L | Transport and error fidelity | Preserved non-success headers/bodies/request IDs, provider-response classification, and shared HTTP/SSE decode paths have regression coverage. |
+| 5 | XL | Provider conformance sweep | OpenAI/Responses/xAI/OpenRouter, Anthropic, Gemini, Cohere, Mistral, Ollama, Copilot, and model-listing deltas pass provider-focused specs. |
+| 6 | M | New capability surface | Venice provider, Cohere image embeddings, VoyageAI embedding options, Anthropic strict tools/cache TTLs, and loader/vector-store deltas are ported or explicitly recorded as intentional divergences. |
+| 7 | M | Reconciliation and release gate | Inventory statuses and notes are curated, generated source/test manifests are current, and local plus adversarial parity suites pass. |
+
+### Phase 0 — Contract triage and fixtures (S)
+
+- [x] Compare `v0.41.0..v0.42.0` public API/test changes against `src/crig/`; split the work into source-file-sized issues. The exact 163-path map is in [Phase 0 triage](../v42_phase_0_triage.md).
+- [x] Extract minimal Rust fixtures for the migration-sensitive cases: legacy persisted content, tagged assistant content, provider/item/call identifiers, and malformed stream lifecycles.
+- [x] Establish the inventory assessment baseline: all 3,315 rows have an allowed status, and each v0.42 delta path has an evidence-bearing Phase 0 assignment in [`v42_delta_triage.tsv`](../inventory/v42_delta_triage.tsv). Per-row implementation references and intentional-divergence decisions remain the explicit Phase 7 reconciliation gate.
+
+### Phase 1 — Completion/message compatibility (XL)
+
+- [x] Replace any legacy untagged assistant-content wire behavior with the v0.42 tagged representation; preserve the upstream unknown-key/error policy.
+- [x] Model named `additional_params` as an optional non-empty object across text, image, audio, video, and document content.
+- [x] Align `ToolCall`/`ToolResult` provider call IDs and item IDs, including current-schema deserialization and the removed legacy lift.
+- [x] Port completion request/response finish reasons, response identity, raw response data, and validation/reconciliation rules.
+- [x] Remove or adapt `OneOrMany` compatibility paths where upstream now uses `Vec` semantics.
+
+### Phase 2 — Canonical streaming model (XL)
+
+- [x] Port the canonical stream grammar: decode then validate, opaque stream/part identities, explicit starts/deltas/ends, and one accumulator.
+- [x] Port tool-call, text, reasoning, signature, refusal, and unknown-part lifecycle semantics, including malformed-input policy.
+- [x] Surface raw provider stream payloads on the terminal result and preserve final response identity/usage fields.
+- [x] Add focused Crystal equivalents of the upstream streaming-conformance cases before adapting provider streaming code.
+
+### Phase 3 — Agent/runtime alignment (L)
+
+- [x] Normalize completion responses at provider boundaries and retain their identity/raw metadata through agent hooks and observers.
+  - [x] Response metadata now carries provider, parsed raw payload, message/response/transport IDs, usage, model, finish reason, headers, and raw body through generic and Anthropic completion boundaries, `CompletionCall`, terminal responses, and completion/stream-finish hooks. Focused coverage: `spec/crig/phase_2_response_metadata_spec.cr`.
+  - [x] Preserve the canonical `StreamFinal` record through `StreamingPromptRequest` rather than replacing provider metadata with an `unknown` terminal.
+- [x] Align typed/erased model construction, agent-run output-budget truncation, and the shared sequential/concurrent tool execution behavior.
+  - [x] Add runtime `ModelHandle` routing: per-run default overrides, ordered
+    model-selection hooks, pre-dispatch cancellation, and model snapshots for
+    both blocking and runner-streaming execution.
+  - [x] Erase ordinary typed completion models directly into `ModelHandle`
+    without requiring providers to expose the dynamic interface.
+  - [x] Clamp a zero tool-concurrency setting to the canonical sequential
+    budget while retaining ordered tool-result commits.
+- [x] Add reasoning-delta, retry, and raw-response hook coverage; retain existing behavior only where upstream has an explicit compatibility contract.
+  - [x] Expose v0.42 `ModelTurnFinished` termination metadata (canonical content,
+    raw response/identity, finish reason, and resolved output cap) and support
+    tool-free repeat/feedback retries through the shared runner state machine.
+  - [x] Dispatch streaming reasoning-delta hooks before yielding each fragment,
+    preserving the stable correlator, provider ID, and per-part aggregate.
+  - [x] Deliver normalized raw completion metadata through the dedicated
+    `on_completion_response` observer on both runner execution paths.
+
+### Phase 4 — Transport and error fidelity (L)
+
+- [x] Preserve HTTP status, headers, body, and request ID for non-success responses at every completion, embedding, image, audio, and transcription boundary.
+- [x] Align provider-response helpers and error display/classification with upstream's common error funnel.
+  - [x] Add the shared provider-response funnel for all seven capability errors, including status/body helpers, request IDs, first-captured headers, empty-body handling, invalid-JSON propagation, and OpenAI-compatible embedding transport coverage.
+  - [x] Preserve the declared request-ID contract through the shared completion transport, including Mistral's `mistral-correlation-id` on failed requests.
+  - [x] Route direct completion and embedding HTTP failures through the shared header-preserving funnel; fixture coverage includes Mistral's non-success embedding response.
+  - [x] Preserve xAI image and audio non-success status, body, and rate-limit headers through the shared media-error funnel.
+  - [x] Preserve Azure, HuggingFace, Hyperbolic, and OpenRouter direct media/transcription non-success status, body, and headers through the shared capability-error funnel.
+  - [x] Route the remaining direct completion streaming and embedding non-success paths through that same status/body/header funnel.
+  - [x] Preserve the declared Anthropic (`request-id`) and OpenAI-family (`x-request-id`) contracts on failed completion and streaming requests, including Groq and Copilot.
+- [x] Consolidate Crystal HTTP/SSE decoding only after equivalent fixture coverage protects behavior.
+  - [x] Share strict OpenAI-compatible SSE framing for MiniMax, ZAI, and XiaomiMimo after adding sentinel/blank-frame coverage and preserving Xiaomi's provider-level stream fixture.
+
+### Phase 5 — Provider conformance sweep (XL)
+
+- [x] OpenAI Responses/chat, xAI, and OpenRouter: replay/message phase, raw responses, refusals, reasoning usage, websocket error preservation, and tool merging.
+  - [x] xAI specific tool choice: emit the Responses function-selector object rather than Chat Completions syntax.
+  - [x] xAI streaming request shape: set stream independently of raw additional parameters.
+  - [x] xAI document placement: normalize documents after the leading system-message block without duplication.
+  - [x] xAI replay messages: preserve ordered mixed user content, replay minted tool handles, and omit id-less reasoning.
+  - [x] xAI model semantics: retain builder initialization and non-composing structured-output capability.
+  - [x] xAI strict tools: sanitize schemas and emit strict function definitions from request and additional parameters.
+  - [x] OpenRouter app metadata: retain identity and zero-to-two marketplace categories through builder configuration.
+  - [x] OpenRouter completion usage: retain reasoning-token detail, fallback output totals, and sparse-wire serialization.
+  - [x] OpenRouter request limits: retain caller max_tokens across unary and streaming payload construction.
+  - [x] OpenRouter documents: normalize direct request documents into assembled chat messages.
+  - [x] OpenRouter finish reasons: normalize documented and native terminal values while retaining unknown spellings.
+  - [x] OpenRouter tool terminals: upgrade stop to tool_calls for assistant function-call output.
+  - [x] OpenRouter raw metadata: retain documented choice logprobs plus provider routing and service-tier fields.
+  - [x] OpenRouter top-level refusals: surface refusal-only turns without duplicating visible content and preserve tools and reasoning.
+  - [x] OpenRouter truncated tools: drop malformed calls only on output-length terminals while preserving text, usage, and empty diagnostics.
+  - [x] OpenRouter streaming truncation: use native max-output fallback to drop partial calls, while an explicit tool_calls terminal remains loud.
+  - [x] OpenRouter prompt caching: expose the opt-in model setting, mark the first system prompt after request conversion with an ephemeral cache boundary, and retain streaming flags.
+  - [x] OpenRouter generated images: normalize response images as response-only core content, preserve structured text replay around them, and reject ordinary assistant-image history.
+  - [x] OpenRouter cache accounting: retain cache-hit and cache-write usage totals with sparse-response defaults.
+  - [x] OpenRouter Gemini model role: normalize the gateway's role spelling into assistant content and usage.
+  - [x] OpenRouter assistant replay: omit response artifacts; preserve encrypted, redacted, summary, and signed reasoning details; and normalize indexed reasoning blocks by ID and order.
+  - [x] OpenRouter reasoning wire: serialize plain reasoning under the vendor key and retain id-less encrypted streaming blocks.
+  - [x] OpenRouter mixed user/tool replay: split ordered user content around tool-result messages and retain provider-issued call IDs.
+  - [x] OpenRouter signed tool replay: retain provider wire IDs for encrypted reasoning with minimal or absent metadata.
+  - [x] OpenRouter output usage: prefer reported completion totals and fall back to total-minus-prompt accounting when absent.
+  - [x] OpenAI Chat Completions top-level refusal fallback: raw text, normalized output, core replay, empty-content handling, and tool-call coexistence.
+  - [x] OpenAI Chat Completions streaming refusal deltas: content precedence, null-content fallback, and empty-opening-frame handling.
+  - [x] OpenAI Chat Completions tool replay: preserve ordered mixed user content, provider and minted call IDs, and array-format text/JSON result boundaries.
+  - [x] OpenAI Responses terminal normalization: message/response identity, model metadata, incomplete and unknown status preservation, empty truncation diagnostics, and usage alongside hosted-tool output.
+  - [x] OpenAI Responses replay and rich tool output: preserve assistant reasoning/text/function-call ordering, user/tool-result input ordering, and text, image, and JSON result boundaries.
+  - [x] OpenAI Responses assistant replay identity: degrade id-less text to assistant input, drop id-less reasoning, and retain structured reasoning IDs.
+  - [x] OpenAI Responses output-text extras: retain annotations and future sibling fields across generic replay while rejecting stored type/text overrides and id-less empty output.
+  - [x] OpenAI Responses usage: preserve reasoning tokens and accept sparse output-token details.
+  - [x] OpenAI Responses usage addition: preserve optional cache and reasoning details when partial stream records merge.
+  - [x] OpenAI Responses service tiers: parse standard and priority values while preserving unknown provider values.
+  - [x] OpenAI Responses top-level reasoning: distinguish provider strings from object metadata, normalize string-only turns, and accept null metadata.
+  - [x] OpenAI-compatible Responses identity: retain assistant versus response IDs, accept the provider descriptor as input, and reconcile completed function calls to tool-call terminals.
+  - [x] OpenAI Responses reasoning metadata: retain object-shaped future fields and nulls, suppress unsupported wire shapes, and avoid duplicate structured reasoning.
+  - [x] OpenAI Responses GPT-5.6 reasoning options: retain `max` effort, `pro` mode, all context values, and vendor wire ordering.
+  - [x] OpenAI Responses completed-turn integrity: reject empty output without reasoning while retaining usage beside unknown hosted output.
+  - [x] OpenAI Responses output dispatch: decode each modeled wire tag to its typed output variant before retaining unknown payloads.
+  - [x] OpenAI Responses unknown output replay: retain hosted payloads and value-equal fallback for absent or non-string type tags.
+  - [x] OpenAI Responses reasoning output: omit empty encrypted content, preserve ciphertext, and emit absent wire optionals as nulls.
+  - [x] OpenAI Responses terminal reasons: map documented terminals, leave queued work unset, and preserve provider-added reasons verbatim.
+  - [x] OpenAI Responses system instructions: default leading-message lifting, all-instructions and input-message modes, client/model immutable configuration, and system-only validation.
+  - [x] OpenAI Responses document inputs: retain base64 PDF filenames and native file-ID input-file references.
+- [x] Anthropic: strict tools, citation payloads, cache TTL/breakpoints, stop-sequence behavior, and streamed usage accounting.
+  - [x] Anthropic text citations: retain known and forward-compatible citation payloads through generic assistant content and reject malformed known types on replay.
+  - [x] Anthropic strict tools: expose model opt-in, sanitize generated schemas for constrained decoding, and preserve provider-supplied tool payloads.
+  - [x] Anthropic terminal response normalization: preserve legal empty end-turn/stop-sequence turns and share provider finish-reason mapping across unary and streaming paths.
+  - [x] Anthropic unary usage accounting: retain cache-write totals/per-TTL details and reasoning-token breakdowns without double-counting output.
+  - [x] Anthropic document metadata: preserve title, context, and citation configuration through generic conversion and wire replay.
+  - [x] Anthropic streaming usage: carry message-start per-TTL cache-creation details into terminal stream usage.
+  - [x] Anthropic raw cache TTL: parse top-level controls and apply their TTL to static prompt-cache breakpoints in shared request construction.
+  - [x] Anthropic combined tools: assign manual prompt-cache control to the final combined provider tool.
+  - [x] Anthropic automatic caching: expose typed top-level controls and reject conflicting raw TTL configuration.
+  - [x] Anthropic streaming compatibility: accept body-less `message_start` frames as no-ops.
+  - [x] Anthropic streaming errors: surface top-level provider error envelopes instead of skipping them as unknown events.
+  - [x] Anthropic streaming request order: retain leading system messages ahead of documents and conversation turns.
+  - [x] Anthropic thinking signatures: retain opening signatures and let signature deltas supersede them.
+  - [x] Anthropic thinking starts: stream opening thinking text as its first reasoning delta.
+  - [x] Anthropic streaming tool choice: omit tool choice when no tools are advertised.
+  - [x] Anthropic streaming citation deltas: preserve citation metadata on normalized text.
+  - [x] Anthropic streamed code execution: preserve provider-native result blocks for replay.
+  - [x] Anthropic streaming text lifecycle: open text parts on content-block starts.
+  - [x] Anthropic streaming web-search results: preserve provider-native result blocks for replay.
+  - [x] Anthropic streaming server tools: accumulate provider-owned tool input and preserve it as raw metadata.
+  - [x] Anthropic streaming delta validation: reject malformed known deltas while ignoring novel types.
+  - [x] Anthropic streaming search citations: retain search and web-search variants, including nullable titles.
+  - [x] Anthropic Opus 4.8 system history: preserve only assistant-adjacent mid-conversation system messages.
+  - [x] Anthropic provider-block replay: retain raw assistant server-tool blocks in 4.8 histories.
+- [x] Gemini, Cohere, Mistral, Ollama, Copilot, and model listing: port the release's recorded wire/usage/request-shape regressions with fixture-first specs.
+  - [x] Cohere request tool choice: omit the field when no selection is requested.
+  - [x] Cohere request tool choice: reject unsupported automatic and specific values locally.
+  - [x] Cohere request tool choice: serialize supported required and none modes as API strings.
+  - [x] Cohere streaming classification: skip future event tags but surface malformed known frames.
+  - [x] Cohere completion normalization: retain response IDs and map documented or unknown finish reasons.
+  - [x] Cohere stream terminal lifecycle: require message-end and retain a terminal with an empty delta.
+  - [x] Cohere image embeddings: validate supported formats and limits before transport, with opaque stable document IDs.
+  - [x] Cohere embedding dimensions: cover every live v4 and v3 model identifier.
+  - [x] Cohere streaming event decoding: cover content, tool lifecycle, usage, and wire ordering.
+  - [x] Shared Anthropic/Gemini pagination, Groq `/models` listing, and media non-success response metadata.
+  - [x] Mira structured-response identity and finish-reason normalization.
+  - [x] Mistral multimodal completion, response/usage normalization, embedding dimensions, model listing, and transcription regressions.
+  - [x] Mistral raw request-finalization edge cases: refusal retagging, text flattening, fail-closed unsupported content, and idempotence.
+  - [x] Mistral streaming response lifecycle and provider-native terminal usage regression.
+  - [x] Gemini tool-result replay: retain literal versus JSON output types, replay provider IDs, and omit minted local IDs.
+  - [x] Gemini terminals: normalize the full documented finish-reason vocabulary and preserve unknown wire values through unary and streaming parsing.
+  - [x] Gemini function-call responses: retain provider correlation IDs and normalize STOP tool turns as tool_calls.
+  - [x] Gemini usage metadata: accept omitted proto3 zero counts and retain provider total, cache, and reasoning accounting.
+  - [x] Gemini blocked prompts: accept omitted proto3 response IDs and candidate lists before surfacing the no-candidate response error.
+  - [x] Gemini response metadata: parse official logprobs fields and default omitted proto3 repeated fields.
+  - [x] Gemini prompt feedback: retain forward-compatible unknown block-reason values verbatim.
+  - [x] Gemini tool-protocol terminals: fail response conversion with provider finish messages.
+  - [x] Gemini reasoning signatures: preserve them from response thought parts and emit them on replay.
+  - [x] Gemini tool schemas: omit no-argument parameters, resolve local definitions, and preserve nullable type arrays.
+  - [x] Gemini tool-result images: reject URL-backed images while retaining supported inline image replay.
+  - [x] Gemini tool-result media: reject unsupported GIF, HEIC, HEIF, and SVG image types.
+  - [x] Gemini mixed tool results: reject URL images regardless of neighboring content and retain literal JSON references.
+  - [x] Gemini embeddings: accept proto3-omitted empty embedding value arrays.
+  - [x] Copilot trusted token routing, panel/edits intent headers, typed Responses normalization, and streaming request-ID terminals.
+- [x] Keep each provider's inventory entries tied to its implementation and spec files rather than marking a broad provider area complete wholesale.
+
+### Phase 6 — New capability surface (M)
+
+- [x] Add Venice provider completion, streaming, embeddings, image/audio generation, and transcription support with provider-isolated specs.
+- [x] Add Cohere image embeddings and VoyageAI embedding request options.
+- [x] Port loaders, vector-store filtering/order, and Doubleword embedding-width changes that are public behavior.
+- [x] Audit unsupported ecosystems or runtime-only facilities and record any explicit intentional divergence with upstream references. No Phase 6 divergence applies; see [the capability-surface audit](../v42_phase_6_divergences.md).
+
+### Phase 7 — Reconciliation and release gate (M)
+
+- [x] Refresh source/test manifests and reconcile every port-inventory row with a Crystal reference or documented divergence.
+- [x] Run `make format`, `make lint`, `make test`, and `./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0`.
+- [x] Run `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'`; investigate any mismatch before declaring v0.42.0 complete.
+- [x] Defer Crystal release version, changelog, tag, and push until separately authorized under the repository release process.
+

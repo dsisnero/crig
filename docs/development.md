@@ -53,7 +53,7 @@ adaptations without documenting them.
 - `src/crig/tool/` — tool definitions, tool servers, MCP integration
 - `src/crig/pipeline/`, `src/crig/loaders/`, `src/crig/memory.cr`,
   `src/crig/evals.cr` — pipelines, document loaders, memory, evaluations
-- `plans/` — parity roadmap (`parity.md`), the active checklist (`v43.md`),
+- `plans/` — parity roadmap (`parity.md`), per-area plans (`parity/*.md`), the active checklist (`v43.md`),
   and the inventory ledgers under `plans/inventory/`
 - `spec/` — specs mirroring `src/` paths; ported fixtures under
   `spec/fixtures/`

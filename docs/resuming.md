@@ -66,11 +66,17 @@ the current phase of `plans/v43.md`). For each feature:
 
 ## If the plan is split
 
-When `plans/parity.md` grows too large it is split into `plans/parity/<area>.md`
-files. In that case every split file is linked from `plans/parity.md`, and
-`plans/parity.md` marks each file complete/in-progress and names the file being
-worked on plus the next file/phase to start. `plans/v43_phase_0_triage.md` is
-already split out this way.
+`plans/parity.md` is already split: its **Plan files** table links every
+per-area plan and marks each one complete/in-progress, naming the file being
+worked on plus the next phase to start. Today those files are
+`plans/parity/v43-active.md` (in progress, Phase 7),
+`plans/parity/v42-historical.md` (complete), and
+`plans/parity/v41-and-earlier.md` (complete), with the per-item v0.43 checklist
+in `plans/v43.md` and the Phase 0 triage in `plans/v43_phase_0_triage.md`.
+
+Any further split follows the same rule: put the detail in
+`plans/parity/<area>.md`, link it from `plans/parity.md`, and mark its status and
+the file being worked on there.
 
 ## Environment notes
 
