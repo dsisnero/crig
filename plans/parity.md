@@ -36,11 +36,11 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — OpenAI Chat unary replies (upstream #2538, #2617): the whole
-  `chat.completion` body and a gateway's bare-string reply now fold through the
-  same decoder as the stream, so one turn has one normalization whichever shape
-  the provider sends. `ChatEvent::Whole`/`BareText`, the tag-or-message
-  `whole?` rule with `primary`, `ChatChoice#message`,
+- `7eac9ff` Phase 7 — OpenAI Chat unary replies (upstream #2538, #2617): the
+  whole `chat.completion` body and a gateway's bare-string reply now fold
+  through the same decoder as the stream, so one turn has one normalization
+  whichever shape the provider sends. `ChatEvent::Whole`/`BareText`, the
+  tag-or-message `whole?` rule with `primary`, `ChatChoice#message`,
   `Quirks#accepts_bare_string_reply`/`Quirks.mira`,
   `Crig::Completion::EMPTY_RESPONSE_ERROR`, and
   `StreamDecoder#interpret_whole`/`#interpret_bare_text` (reasoning detail
