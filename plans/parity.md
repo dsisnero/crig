@@ -36,10 +36,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — OpenAI Chat streamed terminal `raw` (upstream #2538, #2617,
-  #2631): a streamed reply now carries the provider's own terminal document as
-  its `raw` — the usage as sent, the normalized finish reason, response id,
-  model, provider-native `logprobs`, and the accumulated envelope fields
+- `0e44b6a` Phase 7 — OpenAI Chat streamed terminal `raw` (upstream #2538,
+  #2617, #2631): a streamed reply now carries the provider's own terminal
+  document as its `raw` — the usage as sent, the normalized finish reason,
+  response id, model, provider-native `logprobs`, and envelope fields
   (`object`, `created`, `service_tier`, `system_fingerprint`, a gateway's
   nested `provider`) under a named `additional_params`. `ChatFrame` retains
   every unmodeled top-level key and the verbatim usage, `ChatChoice` keeps
