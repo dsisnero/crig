@@ -9,6 +9,9 @@ module Crig
     getter tool_choice : Crig::Completion::ToolChoice?
     getter chat_history : Array(Crig::Completion::Message)
     getter? is_streaming : Bool
+    # Why the call was rejected: an unknown name, or arguments that were not
+    # JSON (upstream `InvalidToolCallContext::reason`, #2447).
+    getter reason : InvalidToolCallReason
 
     def initialize(
       @tool_name : String,
@@ -20,6 +23,7 @@ module Crig
       @args : String? = nil,
       @tool_choice : Crig::Completion::ToolChoice? = nil,
       @is_streaming : Bool = false,
+      @reason : InvalidToolCallReason = InvalidToolCallReason.unknown_tool,
     )
     end
   end

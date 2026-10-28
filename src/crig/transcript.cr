@@ -2,6 +2,12 @@ module Crig
   # Conversation validation and constructors for real or synthetic tool
   # results (upstream #2403).
   module Transcript
+    # The result text for a valid call skipped because a sibling call in the
+    # same assistant turn was invalid (upstream
+    # `run::transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER`).
+    TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER =
+      "Tool not executed because another tool call in the same assistant turn was invalid."
+
     # Why a history is not a canonical transcript. See `validate_canonical`.
     class TranscriptError < Exception
       enum Kind
@@ -121,6 +127,21 @@ module Crig
       Completion::UserContent.new(
         Completion::UserContent::Kind::ToolResult,
         tool_result: Completion::ToolResult.new(call, name, [Completion::ToolResultContent.text(message)]),
+      )
+    end
+
+    # A synthetic tool result for `call` that answers the exact call the model
+    # emitted: its item id, name, and provider identity all survive, so the
+    # result correlates with the call it recovers from.
+    def self.tool_result_for(call : Completion::ToolCall, message : String) : Completion::UserContent
+      Completion::UserContent.new(
+        Completion::UserContent::Kind::ToolResult,
+        tool_result: Completion::ToolResult.new(
+          call.id,
+          call.function.name,
+          [Completion::ToolResultContent.text(message)],
+          call.provider,
+        ),
       )
     end
   end

@@ -248,6 +248,26 @@ module Crig
           allowed_tools: allowed_tools,
         )
       end
+
+      # A complete tool call whose arguments were not JSON (upstream #2447
+      # `PromptError::Report` carrying an `ErrorKind::Response` report). The
+      # message names the call and what the parser rejected; the raw argument
+      # text stays in the diagnostics, never in the report. Phase 4's unified
+      # operation error replaces the `CompletionError` stand-in.
+      def self.malformed_tool_input(
+        tool_name : String,
+        error : String,
+        chat_history : Array(Message)? = nil,
+      ) : self
+        msg = "tool call `#{tool_name}` arrived with malformed JSON input: #{error}"
+        new(
+          "CompletionError: #{msg}",
+          Kind::CompletionError,
+          chat_history: chat_history,
+          tool_name: tool_name,
+          completion_error: CompletionError.response_error(msg),
+        )
+      end
     end
 
     class StructuredOutputError < Exception

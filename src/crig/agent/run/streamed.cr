@@ -1,6 +1,11 @@
+require "../../operation/malformed_tool_input"
+require "../../transcript"
+require "../invalid_tool_call_reason"
+
 module Crig
   enum StreamedTurnEventKind
     EmitIngested
+    EmitToolCall
     EmitToolCallDelta
     InvalidToolCall
     Completed
@@ -9,13 +14,25 @@ module Crig
   struct StreamedTurnEvent
     getter kind : StreamedTurnEventKind
     getter invalid_tool_call : StreamedInvalidToolCall?
+    getter call : Completion::ToolCall?
     getter usage : Completion::Usage?
 
-    def initialize(@kind : StreamedTurnEventKind, @invalid_tool_call : StreamedInvalidToolCall? = nil, @usage : Completion::Usage? = nil)
+    def initialize(
+      @kind : StreamedTurnEventKind,
+      @invalid_tool_call : StreamedInvalidToolCall? = nil,
+      @call : Completion::ToolCall? = nil,
+      @usage : Completion::Usage? = nil,
+    )
     end
 
     def self.emit_ingested : self
       new(StreamedTurnEventKind::EmitIngested)
+    end
+
+    # Forward the validated call that just ended, under the name the turn
+    # accepted (a repaired call carries its replacement name).
+    def self.emit_tool_call(call : Completion::ToolCall) : self
+      new(StreamedTurnEventKind::EmitToolCall, call: call)
     end
 
     def self.invalid_tool_call(call : StreamedInvalidToolCall) : self
@@ -27,18 +44,49 @@ module Crig
     end
   end
 
-  enum StreamedResolution
-    Repaired
-    TurnAbandoned
+  # Resolution a driver must apply to a mid-stream invalid tool call
+  # (upstream `run::streamed::StreamedResolution`). A repaired call is
+  # released back to the turn; a retried or skipped turn is rolled back and
+  # abandoned, carrying the synthetic result a skip surfaces to the consumer.
+  struct StreamedResolution
+    enum Kind
+      Repaired
+      TurnAbandoned
+    end
+
+    getter kind : Kind
+    # The validated replacement tool name, for `Repaired`.
+    getter tool_name : String?
+    # For a skipped call, the synthetic tool result to surface to the
+    # consumer stream.
+    getter skipped_tool_result : Completion::UserContent?
+
+    def initialize(
+      @kind : Kind,
+      @tool_name : String? = nil,
+      @skipped_tool_result : Completion::UserContent? = nil,
+    )
+    end
+
+    def self.repaired(tool_name : String) : self
+      new(Kind::Repaired, tool_name: tool_name)
+    end
+
+    def self.turn_abandoned(skipped_tool_result : Completion::UserContent? = nil) : self
+      new(Kind::TurnAbandoned, skipped_tool_result: skipped_tool_result)
+    end
   end
 
-  # One invalid tool call surfaced mid-stream, awaiting resolution.
+  # One invalid tool call surfaced mid-stream, awaiting resolution. For
+  # malformed arguments its `tool_call.function.arguments` is null: no object
+  # was ever parsed (upstream `StreamedInvalidToolCall`, #2447).
   struct StreamedInvalidToolCall
     getter tool_call : Completion::ToolCall
     getter internal_call_id : String
     getter args : String?
     getter executable_tool_names : Set(String)
     getter allowed_tool_names : Set(String)
+    getter reason : InvalidToolCallReason
 
     def initialize(
       @tool_call : Completion::ToolCall,
@@ -46,6 +94,7 @@ module Crig
       @args : String? = nil,
       @executable_tool_names : Set(String) = Set(String).new,
       @allowed_tool_names : Set(String) = Set(String).new,
+      @reason : InvalidToolCallReason = InvalidToolCallReason.unknown_tool,
     )
     end
   end
@@ -63,6 +112,53 @@ module Crig
       @reasoning : Array(Completion::Reasoning) = [] of Completion::Reasoning,
       @pending_tool_calls : Array(Completion::ToolCall) = [] of Completion::ToolCall,
     )
+    end
+
+    # The assistant message representing this partial turn (reasoning, then
+    # text, then calls), including `current_tool_call` when provided
+    # (upstream `PartialStreamedTurn::assistant_message`). Nil when the turn
+    # has produced no representable content.
+    def assistant_message(current_tool_call : Completion::ToolCall? = nil) : Completion::Message?
+      items = [] of Completion::UserContent | Completion::AssistantContent
+      @reasoning.each do |reasoning|
+        items << Completion::AssistantContent.new(
+          Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)
+      end
+      if text = @text
+        unless text.empty?
+          items << Completion::AssistantContent.text(text)
+        end
+      end
+      (@pending_tool_calls + (current_tool_call ? [current_tool_call] : [] of Completion::ToolCall)).each do |tool_call|
+        items << Completion::AssistantContent.new(
+          Completion::AssistantContent::Kind::ToolCall, tool_call: tool_call)
+      end
+      return if items.empty?
+
+      Completion::Message.new(
+        Completion::Message::Role::Assistant,
+        OneOrMany(Completion::UserContent | Completion::AssistantContent).many(items),
+        @message_id,
+      )
+    end
+
+    # Rollback messages for a retried or skipped streamed turn: the partial
+    # assistant turn plus a user message carrying `feedback` for the invalid
+    # call and a synthetic "not executed" result for each validated peer
+    # (upstream `PartialStreamedTurn::rollback_messages`). Call ids are
+    # preserved so synthetic results correlate with their diagnostic calls.
+    def rollback_messages(
+      invalid_tool_call : Completion::ToolCall,
+      feedback : String,
+    ) : Tuple(Completion::Message, Completion::Message)?
+      assistant = assistant_message(invalid_tool_call) || return
+
+      results = @pending_tool_calls.map do |tool_call|
+        Transcript.tool_result_for(tool_call, Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
+      end
+      results << Transcript.tool_result_for(invalid_tool_call, feedback)
+
+      {assistant, Completion::Message.user(results)}
     end
   end
 
@@ -97,6 +193,7 @@ module Crig
   enum PendingInvalidKind
     FullCall
     NameDelta
+    MalformedArgs
   end
 
   struct PendingInvalid
@@ -178,6 +275,77 @@ module Crig
       in .final?
         [StreamedTurnEvent.completed]
       in .unknown?
+        [] of StreamedTurnEvent
+      end
+    end
+
+    # Surface a call whose arguments were not JSON, the error that ended the
+    # reply, for resolution (upstream
+    # `StreamedTurnAssembler::surface_malformed_input`, #2447). Raw argument
+    # text and call identity are retained; the parsed arguments stay null.
+    def surface_malformed_input(detail : Crig::Operation::MalformedToolInput) : Array(StreamedTurnEvent)
+      return [] of StreamedTurnEvent if detail.tool_name.empty?
+
+      tool_call = Completion::ToolCall.new(
+        detail.call_id,
+        Completion::ToolFunction.new(detail.tool_name, JSON::Any.new(nil)),
+        provider: detail.call_id.empty? ? nil : Completion::ProviderCallId.new(detail.call_id),
+      )
+      @pending_invalid = PendingInvalid.new(PendingInvalidKind::MalformedArgs, tool_call, "")
+      [StreamedTurnEvent.invalid_tool_call(StreamedInvalidToolCall.new(
+        tool_call: tool_call,
+        internal_call_id: "",
+        args: detail.raw,
+        executable_tool_names: @executable_tool_names,
+        allowed_tool_names: @allowed_tool_names,
+        reason: InvalidToolCallReason.malformed_arguments(detail.detail),
+      ))]
+    end
+
+    # Snapshot of the turn so far, for diagnostics and rollback messages
+    # (upstream `StreamedTurnAssembler::partial_turn`). Unlike upstream, which
+    # rebuilds the reasoning parts from what the stream folded so far, the
+    # assembler already retains the ended reasoning, so no ended choice is
+    # needed.
+    def partial_turn(message_id : String?) : PartialStreamedTurn
+      PartialStreamedTurn.new(
+        message_id: message_id,
+        text: @text.empty? ? nil : @text,
+        reasoning: @accumulated_reasoning.dup,
+        pending_tool_calls: @pending_tool_calls.map(&.[0]),
+      )
+    end
+
+    # Apply the run's resolution for the invalid tool call surfaced by the
+    # last `InvalidToolCall` event (upstream
+    # `StreamedTurnAssembler::resolve_pending_invalid`). A repaired call is
+    # released under its new name; an abandoned turn drops the call.
+    def resolve_pending_invalid(resolution : StreamedResolution) : Array(StreamedTurnEvent)
+      pending = @pending_invalid
+      return [] of StreamedTurnEvent unless pending
+      @pending_invalid = nil
+
+      case resolution.kind
+      in .repaired?
+        # Repair is rejected upstream for malformed arguments (the run fails
+        # closed), so reaching here would be a protocol violation: the call is
+        # not resurrected.
+        return [] of StreamedTurnEvent if pending.kind.malformed_args?
+        tool_call = pending.tool_call || return [] of StreamedTurnEvent
+        repaired = tool_call
+        if name = resolution.tool_name
+          repaired = Completion::ToolCall.new(
+            tool_call.id,
+            Completion::ToolFunction.new(name, tool_call.function.arguments),
+            tool_call.call_id,
+            tool_call.signature,
+            tool_call.additional_params,
+            tool_call.provider,
+          )
+        end
+        @pending_tool_calls << {repaired, pending.internal_call_id}
+        [StreamedTurnEvent.emit_tool_call(repaired)]
+      in .turn_abandoned?
         [] of StreamedTurnEvent
       end
     end

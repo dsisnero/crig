@@ -485,6 +485,9 @@ module Crig
     private def prep_request
       raise Completion::PromptError.prompt_cancelled(full_history, "no pending prompt") if @new_messages.empty?
       @rb_pending = false; @st_rec = false
+      # Each attempt records its own streamed completion call; the per-turn
+      # guard resets with the request (upstream `run/mod.rs`).
+      @streamed_cc_recorded = false
       if @current_turn >= @max_turns
         raise Completion::PromptError.max_turns_exceeded(@max_turns, full_history, @new_messages.last)
       end
