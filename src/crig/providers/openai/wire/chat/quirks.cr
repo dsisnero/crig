@@ -18,12 +18,16 @@ module Crig
             # The gateway forwards structured reasoning details (signatures,
             # encrypted blobs), not just plaintext reasoning.
             getter? reasoning_details : Bool
+            # The dialect can answer a completion request with a bare JSON
+            # string instead of a completion envelope (Mira).
+            getter? accepts_bare_string_reply : Bool
 
             def initialize(
               @emits_complete_single_chunk_tool_calls : Bool = false,
               @upstream_reasoning_issuer : Bool = false,
               @native_finish_reason : Bool = false,
               @reasoning_details : Bool = false,
+              @accepts_bare_string_reply : Bool = false,
             )
             end
 
@@ -33,6 +37,12 @@ module Crig
 
             def self.llamacpp : self
               new(emits_complete_single_chunk_tool_calls: true)
+            end
+
+            # Mira's gateway: rejects tools and structured output, and can
+            # answer with a bare JSON string.
+            def self.mira : self
+              new(accepts_bare_string_reply: true)
             end
 
             def self.openrouter : self

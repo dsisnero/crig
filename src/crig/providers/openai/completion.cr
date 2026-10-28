@@ -650,6 +650,10 @@ module Crig
           getter name : String?
           getter tool_calls : Array(ToolCall)
           getter reasoning_content : String?
+          # Structured reasoning details a gateway forwards from its upstream,
+          # kept raw for the wire to model. Read-only here: the replay shape
+          # this message serializes is unchanged (upstream #2538).
+          getter reasoning_details : Array(JSON::Any)
           getter tool_call_id : String?
           getter tool_result_content : ToolResultContentValue?
 
@@ -665,6 +669,7 @@ module Crig
             @reasoning_content : String? = nil,
             @tool_call_id : String? = nil,
             @tool_result_content : ToolResultContentValue? = nil,
+            @reasoning_details : Array(JSON::Any) = [] of JSON::Any,
           )
           end
 
@@ -715,6 +720,7 @@ module Crig
                 name: hash["name"]?.try(&.as_s?),
                 tool_calls: tool_calls,
                 reasoning_content: hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
+                reasoning_details: hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any,
               )
             when "tool"
               content = parse_tool_result_content(hash["content"])

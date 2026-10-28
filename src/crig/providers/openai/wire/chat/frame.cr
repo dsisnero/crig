@@ -56,11 +56,22 @@ module Crig
               Crig::Providers::OpenAI::OpenAIUsage.from_json(value.to_json)
             end
 
-            # Whether this frame is the unary `chat.completion` body. Only the
-            # explicit tag decides it here; the tag-less unary bodies several
-            # gateways send stay on the existing unary path.
+            # Whether this frame is the unary `chat.completion` body. An
+            # explicit tag decides it; without one, a choice carrying a whole
+            # `message` rather than a `delta` is the body (several gateways
+            # omit the tag). A dialect that streams a `message` beside its
+            # delta keeps its `chat.completion.chunk` tag, so it stays a chunk.
             def whole? : Bool
-              @object == "chat.completion"
+              if tag = @object
+                tag == "chat.completion"
+              else
+                @choices.any? { |choice| !choice.message.nil? }
+              end
+            end
+
+            # The primary candidate: the choice whose index is absent or zero.
+            def primary : ChatChoice?
+              @choices.find { |choice| choice.index.nil? || choice.index == 0 }
             end
           end
 
@@ -68,6 +79,9 @@ module Crig
           # `wire::dto::ChatChoice`, #2617).
           struct ChatChoice
             getter delta : Crig::Providers::OpenAI::Chat::Streaming::Delta
+            # A unary body's whole assistant message; a streamed chunk carries
+            # `delta` instead.
+            getter message : Crig::Providers::OpenAI::Chat::Message?
             getter finish_reason : String?
             # The upstream provider's own spelling, forwarded by gateways such
             # as OpenRouter; a direct provider omits it.
@@ -80,6 +94,7 @@ module Crig
               @finish_reason : String? = nil,
               @native_finish_reason : String? = nil,
               @index : Int32? = nil,
+              @message : Crig::Providers::OpenAI::Chat::Message? = nil,
             )
             end
 
@@ -90,6 +105,7 @@ module Crig
                 finish_reason: reason(object["finish_reason"]?),
                 native_finish_reason: reason(object["native_finish_reason"]?),
                 index: index(object["index"]?),
+                message: message(object["message"]?),
               )
             end
 
@@ -99,6 +115,12 @@ module Crig
               return if value.nil? || value.raw.nil?
 
               value.as_i? || raise JSON::ParseException.new("a chat choice index must be an integer", 0, 0)
+            end
+
+            private def self.message(value : JSON::Any?) : Crig::Providers::OpenAI::Chat::Message?
+              return if value.nil? || value.raw.nil?
+
+              Crig::Providers::OpenAI::Chat::Message.from_json_value(value)
             end
 
             private def self.delta(value : JSON::Any?) : Crig::Providers::OpenAI::Chat::Streaming::Delta

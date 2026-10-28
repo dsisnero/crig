@@ -77,17 +77,25 @@ module Crig
                 return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.failure(error))
               end
 
+              # Supported bare-string replies must be recognized before object
+              # classification: a non-object frame is otherwise unmodeled.
+              if @quirks.accepts_bare_string_reply? && (text = bare_string(data))
+                return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.bare_text(text))
+              end
+
               classified = Crig::Providers::Internal::Wire.classify_chat_completions_frame(data) do |json|
                 ChatFrame.decode(json)
               end
-              if classified.kind.known? && classified.known.as(ChatFrame).whole?
-                return Crig::Wire::WireEvent(ChatEvent).unknown(
-                  "chat.completion",
-                  Crig::Streaming::UnknownPayload.new(JSON.parse(data)),
-                )
+              classified.map do |typed|
+                typed.whole? ? ChatEvent.whole(typed) : ChatEvent.chunk(typed)
               end
+            end
 
-              classified.map { |chunk| ChatEvent.chunk(chunk) }
+            # The text of a frame that is a bare JSON string, when it is one.
+            private def bare_string(data : String) : String?
+              JSON.parse(data).as_s?
+            rescue JSON::ParseException
+              nil
             end
 
             def decode(event : ChatEvent, writer : Writer) : Crig::Wire::Flow
@@ -95,6 +103,10 @@ module Crig
               in .chunk?
                 interpret_chunk(event.chunk.as(ChatFrame), writer)
                 Crig::Wire::Flow::More
+              in .whole?
+                interpret_whole(event.whole.as(ChatFrame), writer)
+              in .bare_text?
+                interpret_bare_text(event.text || "", writer)
               in .done?
                 # `[DONE]` without a finish reason still ends the turn.
                 @saw_terminal = true
@@ -177,6 +189,95 @@ module Crig
                   writer.close_pending(index, Crig::Operation::IfMalformed::Fail)
                 end
               end
+            end
+
+            # The `chat.completion` body: the parts a stream of the same turn
+            # would have written, then the end (upstream
+            # `ChatDecoder::interpret_whole`). One emitter for both shapes, so
+            # a turn normalizes the same way whichever the provider sends.
+            # ameba:disable Metrics/CyclomaticComplexity
+            private def interpret_whole(frame : ChatFrame, writer : Writer) : Crig::Wire::Flow
+              @saw_any_valid_frame = true
+              choice = frame.primary || raise Crig::Completion::CompletionError.response_error(
+                "Response contained no choices")
+              reason = finish_reason(choice)
+              message = choice.message
+              unless message && message.kind.assistant?
+                raise Crig::Completion::CompletionError.response_error(
+                  "Response did not contain a valid message or tool call")
+              end
+
+              absorb_metadata(frame)
+              @finish_reason = reason
+              @saw_terminal = true
+
+              # The streamed path concatenates a turn's text fragments into one
+              # part, so the unary body's parts join the same way rather than
+              # producing a different number of parts for the same turn.
+              text = message.assistant_content.map(&.text).join
+              # This wire spells a refusal as a *sibling* of `content`
+              # (`{"content": null, "refusal": "…"}`), so a path reading
+              # `content` alone would drop it entirely.
+              if refusal = Crig::Providers::OpenAI::Chat::Message.assistant_refusal_fallback(
+                   message.assistant_content, message.refusal)
+                text += refusal
+              end
+
+              reasoning = message.reasoning_content
+              reasoning = nil if reasoning.try(&.empty?)
+              details = @quirks.reasoning_details? ? ReasoningDetail.details(message.reasoning_details) : [] of ReasoningDetail
+              blocks = details.compact_map(&.whole_reasoning)
+              # Prefer replayable structured blocks to avoid duplicating their
+              # plaintext display; without them, keep plaintext and any
+              # signature-only detail.
+              signature = details.compact_map(&.text_signature).first?
+              unless blocks.empty?
+                reasoning = nil
+                signature = nil
+              end
+
+              # Truncation or filtering can leave no visible content; retain
+              # its reason and usage. Empty replies without such a reason are
+              # response errors.
+              cut_short = @finish_reason.try(&.truncated_output?) || false
+              if text.empty? && message.tool_calls.empty? && reasoning.nil? && blocks.empty? && !cut_short
+                raise Crig::Completion::CompletionError.response_error(
+                  Crig::Completion::EMPTY_RESPONSE_ERROR)
+              end
+
+              # Reasoning details are the turn's own output, so they are
+              # written before the text and tool calls, exactly as the
+              # streamed path orders them.
+              blocks.each { |block| writer.reasoning_block(block) }
+              emit_parts(writer, reasoning, signature, text.empty? ? nil : text, !message.tool_calls.empty?)
+              close_text(writer)
+
+              # Each call is buffered at its own position, so separate id-less
+              # calls stay distinct.
+              message.tool_calls.each_with_index do |call, index|
+                writer.call_fragment(
+                  index,
+                  Crig::Operation::CallFragment.new(id: call.id, name: call.function.name),
+                )
+                writer.announce_pending(index, call.function.arguments)
+                writer.close_pending(index, Crig::Operation::IfMalformed::Fail)
+              end
+
+              end_reply(writer)
+            end
+
+            # A bare string is the whole answer: no metadata and no terminal
+            # reason, because that is what the gateway sent (upstream
+            # `ChatEvent::BareText`).
+            private def interpret_bare_text(text : String, writer : Writer) : Crig::Wire::Flow
+              @saw_any_valid_frame = true
+              @saw_terminal = true
+              unless text.empty?
+                slot = writer.open_text
+                writer.write_text(slot, text)
+                writer.end_text(slot)
+              end
+              end_reply(writer)
             end
 
             # The stream ended: flush the calls the provider delivered, then

@@ -22,9 +22,10 @@ class OpenAIChatStreamWire
   end
 
   def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
+    framing = mode.unary? ? Crig::HttpClient::Framing::Whole : Crig::HttpClient::Framing::Sse
     Crig::Wire::Encoded.new(
       HTTP::Request.new("POST", "https://chat.invalid/v1/chat/completions"),
-      Crig::HttpClient::Framing::Sse,
+      framing,
     )
   end
 
@@ -94,6 +95,29 @@ def chat_stream(
   Crig::Driver::Model.new(OpenAIChatStreamWire.new(quirks, name), transport).stream(
     Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("hard case")],
+    )
+  )
+end
+
+# A terminator chunk carrying the turn's usage, as the dialects that report it
+# stream it.
+def chat_usage_chunk(finish : String, usage_json : String) : String
+  %({"id":"chatcmpl-hard","object":"chat.completion.chunk","created":1,) +
+    %("model":"gpt-4.1-nano","choices":[{"index":0,"delta":{},"finish_reason":#{finish.to_json}}],) +
+    %("usage":#{usage_json}})
+end
+
+# Call `body` as one unary reply through the same wire, so the unary and
+# streamed shapes of a turn are folded by one decoder state machine.
+def chat_unary(
+  body : String,
+  quirks : Crig::Providers::OpenAI::Wire::Chat::Quirks = Crig::Providers::OpenAI::Wire::Chat::Quirks.openai,
+  name : String = "openai",
+) : Crig::Completion::CompletionResponse(JSON::Any)
+  transport = WireSpecStreamTransport.new([Crig::HttpClient::WireFrame.text(body)])
+  Crig::Driver::Model.new(OpenAIChatStreamWire.new(quirks, name), transport).call(
+    Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [Crig::Completion::Message.user("unary")],
     )
   )
 end

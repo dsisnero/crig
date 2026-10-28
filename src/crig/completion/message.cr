@@ -1,5 +1,9 @@
 module Crig
   module Completion
+    # The response error a provider that reported success while returning
+    # nothing gets (upstream `completion::message::EMPTY_RESPONSE_ERROR`).
+    EMPTY_RESPONSE_ERROR = "Response contained no message or tool call (empty)"
+
     class MessageError < Exception
     end
 
