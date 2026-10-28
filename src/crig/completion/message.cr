@@ -15,6 +15,40 @@ module Crig
         object = value.as_h? || raise MessageError.new("additional_params must be a JSON object")
         object.empty? ? nil : value
       end
+
+      # Deep-merge `incoming` into `existing` (upstream #2538
+      # `AdditionalParams::merge`): arrays concatenate (streamed citation and
+      # logprob deltas), objects merge recursively, and a scalar takes the
+      # incoming value. Either side may be absent, which yields the other.
+      def self.merge(existing : JSON::Any?, incoming : JSON::Any?) : JSON::Any?
+        added = normalize(incoming)
+        return added unless current = normalize(existing)
+        return current unless added
+
+        merge_objects(current, added)
+      end
+
+      private def self.merge_objects(existing : JSON::Any, incoming : JSON::Any) : JSON::Any
+        fields = existing.as_h.dup
+        incoming.as_h.each do |key, value|
+          if current = fields[key]?
+            fields[key] = merge_value(current, value)
+          else
+            fields[key] = value
+          end
+        end
+        JSON::Any.new(fields)
+      end
+
+      private def self.merge_value(existing : JSON::Any, incoming : JSON::Any) : JSON::Any
+        if existing.as_h? && incoming.as_h?
+          merge_objects(existing, incoming)
+        elsif (left = existing.as_a?) && (right = incoming.as_a?)
+          JSON::Any.new(left + right)
+        else
+          incoming
+        end
+      end
     end
 
     module ConvertMessage

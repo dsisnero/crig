@@ -21,6 +21,11 @@ module Crig
             # The dialect can answer a completion request with a bare JSON
             # string instead of a completion envelope (Mira).
             getter? accepts_bare_string_reply : Bool
+            # Whether `completion_tokens_details.reasoning_tokens` can be
+            # trusted as a part of `completion_tokens`, as OpenAI documents
+            # it. A dialect whose replies report more reasoning than
+            # completion leaves the count unreported (upstream #2631).
+            getter? reliable_reasoning_count : Bool
 
             def initialize(
               @emits_complete_single_chunk_tool_calls : Bool = false,
@@ -28,6 +33,7 @@ module Crig
               @native_finish_reason : Bool = false,
               @reasoning_details : Bool = false,
               @accepts_bare_string_reply : Bool = false,
+              @reliable_reasoning_count : Bool = true,
             )
             end
 
@@ -51,6 +57,13 @@ module Crig
                 native_finish_reason: true,
                 reasoning_details: true,
               )
+            end
+
+            # Doubleword's replies report more reasoning tokens than
+            # completion tokens, while `total_tokens` counts only the
+            # completion, so the count cannot be trusted (upstream #2631).
+            def self.doubleword : self
+              new(reliable_reasoning_count: false)
             end
           end
         end

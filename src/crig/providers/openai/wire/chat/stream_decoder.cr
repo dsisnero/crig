@@ -3,6 +3,7 @@ require "./frame"
 require "./event"
 require "./quirks"
 require "./reasoning_detail"
+require "./streaming_completion_response"
 require "../../wire"
 require "../../../internal/thoughts"
 require "../../../internal/wire"
@@ -47,10 +48,12 @@ module Crig
             @provider : String
             @text : Int32?
             @thoughts : Crig::Providers::Internal::Thoughts
-            @usage : Crig::Providers::OpenAI::OpenAIUsage?
+            @usage : JSON::Any?
             @finish_reason : Crig::Completion::FinishReason?
             @response_id : String?
             @response_model : String?
+            @logprobs : JSON::Any?
+            @additional_params : JSON::Any?
             @saw_terminal : Bool
             @saw_any_valid_frame : Bool
 
@@ -61,6 +64,8 @@ module Crig
               @finish_reason = nil
               @response_id = nil
               @response_model = nil
+              @logprobs = nil
+              @additional_params = nil
               @saw_terminal = false
               @saw_any_valid_frame = false
             end
@@ -133,8 +138,14 @@ module Crig
             ) : Nil
               @saw_any_valid_frame = true
               absorb_metadata(frame)
-              choice = frame.choices.find { |entry| entry.index.nil? || entry.index == 0 }
+              choice = frame.primary
               return unless choice
+
+              # A candidate other than the primary one is not this reply's
+              # token metadata.
+              if logprobs = choice.logprobs
+                @logprobs = Crig::Completion::AdditionalParams.merge(@logprobs, logprobs)
+              end
 
               reason = finish_reason(choice)
               if reason
@@ -208,6 +219,7 @@ module Crig
               end
 
               absorb_metadata(frame)
+              @logprobs = choice.logprobs
               @finish_reason = reason
               @saw_terminal = true
 
@@ -301,10 +313,14 @@ module Crig
                 raise Crig::Wire::TruncatedError.new
               end
 
-              end_reply(writer)
+              end_reply(writer, streamed: true)
             end
 
-            private def end_reply(writer : Writer) : Crig::Wire::Flow
+            # Write the provider's end of the reply. A stream's `raw` is the
+            # native terminal record the chunks built; a whole body's is the
+            # body itself, which the transport keeps (upstream
+            # `ChatDecoder::end`).
+            private def end_reply(writer : Writer, streamed : Bool = false) : Crig::Wire::Flow
               close_text(writer)
               @thoughts.close(writer, nil)
               # A gateway's reasoning belongs to the upstream model that
@@ -317,14 +333,30 @@ module Crig
                 )
               end
 
-              writer.end(
-                Crig::Operation::Finish.new(
-                  usage: @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
-                  reason: @finish_reason,
-                  response_id: @response_id,
-                  model: @response_model,
-                ),
+              record = take_terminal_record
+              writer.raw(record.to_json_any) if streamed
+              writer.end(record.into_finish(@quirks.reliable_reasoning_count?))
+            end
+
+            # The provider's terminal record, taken out of the decoder the way
+            # upstream `ChatDecoder::end` takes it: a second end cannot
+            # duplicate a record already written.
+            private def take_terminal_record : StreamingCompletionResponse
+              record = StreamingCompletionResponse.new(
+                usage: @usage,
+                finish_reason: @finish_reason,
+                response_id: @response_id,
+                model: @response_model,
+                logprobs: @logprobs,
+                additional_params: @additional_params,
               )
+              @usage = nil
+              @finish_reason = nil
+              @response_id = nil
+              @response_model = nil
+              @logprobs = nil
+              @additional_params = nil
+              record
             end
 
             # Reasoning, then text. Reason fragments extend one part; output
@@ -371,9 +403,10 @@ module Crig
               if model = frame.model
                 @response_model = model
               end
-              if usage = frame.usage
+              if usage = frame.usage_raw
                 @usage = usage
               end
+              @additional_params = Crig::Completion::AdditionalParams.merge(@additional_params, frame.additional_params)
             end
 
             # The normalized finish reason a choice reported, `nil` when the
