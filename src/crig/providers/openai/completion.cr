@@ -673,6 +673,27 @@ module Crig
           )
           end
 
+          # This message without its hidden reasoning: a dialect that rejects
+          # `reasoning_content` replays the turn's visible content only.
+          def without_reasoning : self
+            return self unless @kind.assistant?
+
+            self.class.new(
+              @kind,
+              @system_content,
+              @user_content,
+              @assistant_content,
+              @refusal,
+              @audio,
+              @name,
+              @tool_calls,
+              nil,
+              @tool_call_id,
+              @tool_result_content,
+              @reasoning_details,
+            )
+          end
+
           def self.system(content : String) : self
             new(Kind::System, system_content: Crig::OneOrMany(SystemContent).one(SystemContent.from_string(content)))
           end
@@ -1409,6 +1430,61 @@ module Crig
             end
           end
 
+          # Split `additional_params.tools` by shape: function entries join
+          # `tools`, every other entry stays under `tools` for the dialect's
+          # rewrite. The caller's params are not mutated.
+          private def self.merge_function_tools(
+            additional_params : JSON::Any?,
+            tools : Array(ToolDefinition),
+            supports_tools : Bool,
+          ) : JSON::Any?
+            return additional_params unless supports_tools
+
+            object = additional_params.try(&.as_h?)
+            return additional_params unless object
+            return additional_params unless object.has_key?("tools")
+
+            raw = object["tools"]
+            entries = raw.as_a? || raise Crig::Completion::CompletionError.invalid_request(
+              "Invalid OpenAI Chat Completions `additional_params.tools` payload: expected an array"
+            )
+
+            remaining = [] of JSON::Any
+            entries.each do |entry|
+              if entry["type"]?.try(&.as_s?) == "function"
+                tools << function_tool(entry)
+              else
+                remaining << entry
+              end
+            end
+
+            stripped = object.dup
+            if remaining.empty?
+              stripped.delete("tools")
+            else
+              stripped["tools"] = JSON::Any.new(remaining)
+            end
+            Crig::Completion::AdditionalParams.normalize(JSON::Any.new(stripped))
+          end
+
+          # One `{"type":"function","function":…}` entry from
+          # `additional_params.tools` as the typed definition it names.
+          private def self.function_tool(entry : JSON::Any) : ToolDefinition
+            function = entry["function"]?.try(&.as_h?) || raise invalid_function_tool
+            name = function["name"]?.try(&.as_s?) || raise invalid_function_tool
+            description = function["description"]?.try(&.as_s?) || ""
+            parameters = function["parameters"]? || JSON.parse(%({"type":"object","properties":{}}))
+            strict = function["strict"]?.try(&.as_bool?)
+            ToolDefinition.new(FunctionDefinition.new(name, description, parameters, strict))
+          end
+
+          private def self.invalid_function_tool : Crig::Completion::CompletionError
+            Crig::Completion::CompletionError.invalid_request(
+              "Invalid function tool in OpenAI Chat Completions `additional_params.tools`: " \
+              "a function entry requires a name and an object `function`"
+            )
+          end
+
           # The `response_format` block merged into the request's additional
           # params, or `additional_params` unchanged when the schema is absent,
           # unsupported, or deferred until a tool result exists (upstream #2613).
@@ -1489,6 +1565,17 @@ module Crig
                       [] of ToolDefinition
                     end
 
+            # A mixed `additional_params.tools` array splits by shape:
+            # function tools merge into the typed array (left in the
+            # flattened params they would replace it at serialization), while
+            # native entries stay behind for the dialect's own rewrite
+            # (upstream #1890).
+            additional_params = merge_function_tools(
+              request.additional_params,
+              tools,
+              params.supports_tools?,
+            )
+
             # The wire refuses a `tool_choice` beside an empty `tools`.
             tool_choice = tool_choice_from(request.tool_choice, tools)
 
@@ -1496,7 +1583,7 @@ module Crig
             # dialect supports both at once (upstream #2613).
             history_has_tool_result = full_history.any?(&.kind.tool_result?)
             additional_params = response_format_params(
-              request.additional_params,
+              additional_params,
               request.output_schema,
               params,
               tools,

@@ -1,3 +1,5 @@
+require "./body_rewrite"
+
 module Crig
   module Providers
     module OpenAI
@@ -50,6 +52,8 @@ module Crig
             getter? accepts_file_ids : Bool
             # The path this dialect's completion endpoint answers on.
             getter completion_path : String
+            # How the dialect rewrites the shared request before it is sent.
+            getter rewrite : BodyRewrite
 
             def initialize(
               @emits_complete_single_chunk_tool_calls : Bool = false,
@@ -66,6 +70,7 @@ module Crig
               @supports_image_tool_results : Bool = false,
               @accepts_file_ids : Bool = true,
               @completion_path : String = "/chat/completions",
+              @rewrite : BodyRewrite = BodyRewrite::None,
             )
             end
 
@@ -89,10 +94,14 @@ module Crig
               )
             end
 
-            # Groq states a whole tool call in one chunk and was never
-            # observed to reject the legacy cap.
+            # Groq states a whole tool call in one chunk, was never observed
+            # to reject the legacy cap, and rewrites native tools and
+            # reasoning turns the way its compound system expects.
             def self.groq : self
-              new(emits_complete_single_chunk_tool_calls: true)
+              new(
+                emits_complete_single_chunk_tool_calls: true,
+                rewrite: BodyRewrite::GroqCompoundTools,
+              )
             end
 
             # Mira's gateway: rejects tools and structured output, sends no
