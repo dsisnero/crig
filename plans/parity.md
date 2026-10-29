@@ -246,11 +246,35 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 1. **Phase 7 — llama.cpp, Moonshot and the Hugging Face router, then the
    client switch.** `BodyRewrite` now models `None`, Groq, Mistral, DeepSeek,
    OpenRouter, Mira, Perplexity and Hyperbolic; the remaining three are typed
-   branches — llama.cpp refuses a specific tool choice, Moonshot coerces
-   `required` to `auto` with a steering turn, and the Hugging Face router
-   qualifies the model for sub-providers — and still live in the legacy
-   provider builders. Port them behind `BodyRewrite`, then move the real
-   provider client onto the wire end to end.
+   branches (`ChatWire#prepare`, upstream `providers/openai/wire/chat.rs::
+   Chat::prepare` and the `BodyRewrite` arms in `wire.rs`):
+   - llama.cpp (`LlamaCpp`): refuse a specific-function tool choice with
+     upstream's message — "llama.cpp cannot force a specific tool:
+     `llama-server` accepts only `auto`, `none` or `required` for tool_choice
+     and silently treats anything else as `auto`, so requesting `{name}`
+     would return whichever tool the model picked. Use `ToolChoice::Required`
+     to force a call, or advertise only `{name}` in `tools`." (`Quirks.llamacpp`
+     already exists; add `rewrite:`.)
+   - Moonshot (`Moonshot`): refuse a specific-function choice
+     ("Moonshot does not support forcing a specific tool"), and coerce
+     `required` to `auto` while appending the steering user turn "Please
+     select a tool to handle the current issue." — the legacy
+     `src/crig/providers/moonshot.cr` already does both at the typed layer;
+     move it behind the wire and add `Quirks.moonshot`
+     (`supports_response_format: false`, `rewrite:`).
+   - Hugging Face router (`HuggingFaceRouter`): qualify the model for the
+     Fireworks sub-provider (`accounts/fireworks/models/<model>`, idempotent).
+     The wire has no sub-route today, so this needs a `sub_route`/identifier
+     field on `ChatWire` (the legacy
+     `src/crig/providers/huggingface/completion.cr` already has
+     `subprovider.model_identifier`); add `Quirks.huggingface`
+     (`supports_response_format: false`, `/v1/chat/completions`, `rewrite:`).
+   Coverage to port/characterize: the refusal and steering cells at the wire
+   boundary (upstream has no cassette for them), then the client switch: a
+   `Wire::Transport` over `OpenAI::Client` (auth/identity headers, error
+   mapping), `Driver::Model#call`/`#stream` in place of the legacy
+   `post_json`/SSE paths, and the Chat model's `completion`/`stream` moved
+   onto `ChatWire` end to end.
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
    The assembler seam and the run's recovery are ported; the driver is what
    remains: feed `Operation::MalformedToolInput`/`Wire` stream errors into
@@ -300,6 +324,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   immediately before the `def` (after any doc comments, not before them).
 - **The full `crystal spec` run can abort mid-way under machine load**; re-run
   before treating it as a failure.
+- **`finalize` is `Object#finalize`.** The GC finalizer hook owns that name, so
+  a body-rewrite method must be `finalize_body` (a `finalize` taking a body
+  fails to compile as a 0-arg destructor).
+- **Enum predicates split camel-case.** `BodyRewrite::DeepSeek` is
+  `deep_seek?`, `OpenRouter` is `open_router?`; a `case` over the enum must
+  list every member or the compiler rejects it.
+- **Crystal serializes a one-part system message as a bare block**
+  (`{"type":"text","text":…}`), while upstream's `Message::System` always
+  sends an array of blocks. Rewrites that touch system content (OpenRouter's
+  prompt cache) rebuild the array form; do the same rather than mutating the
+  bare block.
 - **`shard.lock` is a pre-existing unrelated modification.** Never stage or
   commit it; stage explicit paths.
 - **`OneOrMany.many` raises on an empty list** (and `StreamedTurn#choice` is
