@@ -121,8 +121,10 @@ src/
 │   ├── evals.cr                    # LLM-as-judge evaluation — LlmJudgeMetric, SemanticSimilarityMetric
 │   ├── rerank.cr                   # Reranking — RerankModel interface
 │   │
-│   ├── http_client.cr              # HTTP transport layer — send, send_streaming, error handling
+│   ├── http_client.cr              # HTTP client contract — send, send_streaming, error handling
 │   ├── http_client/
+│   │   ├── native.cr               #   Bundled client over HTTP::Client (the HttpClientExt a driver uses)
+│   │   ├── framing.cr              #   SSE/NDJSON framing of reply bytes, WireFrame
 │   │   ├── sse.cr                  #   Server-Sent Events parser
 │   │   ├── retry.cr                #   Retry logic
 │   │   └── multipart.cr            #   Multipart form uploads
