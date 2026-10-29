@@ -36,8 +36,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Chat wire llama.cpp, Moonshot and Hugging Face rewrites (upstream
-  #2538): `BodyRewrite::LlamaCpp`/`Moonshot`/`HuggingFaceRouter` with
+- `dc6b724` Phase 7 — Chat wire llama.cpp, Moonshot and Hugging Face rewrites
+  (upstream #2538): `BodyRewrite::LlamaCpp`/`Moonshot`/`HuggingFaceRouter` with
   `Quirks.llamacpp`/`moonshot`/`huggingface`. llama.cpp refuses a
   specific-function tool choice with upstream's full message (the server takes
   only `auto`/`none`/`required` and silently treats anything else as `auto`);
