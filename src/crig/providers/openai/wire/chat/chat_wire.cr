@@ -170,11 +170,22 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case @quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
                 strip_assistant_reasoning(typed)
+              in .mira?
+                # The gateway rejects pass-through parameters.
+                Crig::Providers::OpenAI::Chat::CompletionRequest.new(
+                  typed.model,
+                  typed.messages,
+                  typed.tools,
+                  typed.tool_choice,
+                  typed.temperature,
+                  typed.max_tokens,
+                  nil,
+                )
               end
             end
 
@@ -190,6 +201,12 @@ module Crig
                 DeepSeekBody.apply(body)
               in .open_router?
                 OpenRouterBody.apply(body, @prompt_caching)
+              in .mira?
+                sanitize_plain_text_history(body, {"\n", false}, strip_names: true, merge_same_role: false)
+              in .perplexity?
+                sanitize_plain_text_history(body, {"\n", true}, strip_names: false, merge_same_role: true)
+              in .hyperbolic?
+                sanitize_plain_text_history(body, nil, strip_names: false, merge_same_role: false)
               end
             end
 
@@ -246,6 +263,29 @@ module Crig
                 already_enabled = enabled.any? { |existing| existing["type"]?.try(&.as_s?) == kind }
                 enabled << tool unless already_enabled
               end
+            end
+
+            # A dialect that takes only plain text turns drops the tool
+            # exchange (and, for a gateway, the names and content arrays the
+            # shared history may carry).
+            private def sanitize_plain_text_history(
+              body : JSON::Any,
+              flatten : Tuple(String, Bool)?,
+              strip_names : Bool,
+              merge_same_role : Bool,
+            ) : JSON::Any
+              map = body.as_h? || return body
+              messages = map["messages"]?.try(&.as_a?) || return body
+
+              map["messages"] = JSON::Any.new(
+                Crig::Providers::OpenAI::Chat.sanitize_plain_text_history(
+                  messages,
+                  flatten,
+                  strip_names,
+                  merge_same_role,
+                )
+              )
+              body
             end
 
             private def uri : String

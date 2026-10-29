@@ -1,0 +1,142 @@
+require "../../../../spec_helper"
+
+# The plain-text history branches of the Chat wire's body rewrite
+# (characterization of upstream
+# `providers::openai::wire::chat::finalize`'s `Perplexity`/`Hyperbolic`/`Mira`
+# arms, #2538, built on the already-ported
+# `sanitize_plain_text_history`): a gateway that takes only text turns loses
+# the tool exchange, and the three dialects differ in whether content arrays
+# flatten, whether names are stripped, and whether same-role turns merge.
+private def plain_text_wire(provider : String, quirks : Crig::Providers::OpenAI::Wire::Chat::Quirks) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
+  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(provider: provider, model: "m", quirks: quirks)
+end
+
+private def plain_text_body(encoded : Crig::Wire::Encoded) : JSON::Any
+  bytes = encoded.body.bytes || raise "a chat request body is bytes"
+  JSON.parse(String.new(bytes))
+end
+
+private def plain_text_assistant_tool_call : Crig::Completion::Message
+  Crig::Completion::Message.new(
+    Crig::Completion::Message::Role::Assistant,
+    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
+      Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({"q":1})))
+        .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+    ]),
+  )
+end
+
+private def plain_text_user(*parts : Crig::Completion::UserContent) : Crig::Completion::Message
+  Crig::Completion::Message.new(
+    Crig::Completion::Message::Role::User,
+    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
+      parts.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+    ),
+  )
+end
+
+describe "OpenAI Chat wire plain-text history rewrites (v0.43)" do
+  it "drops the tool exchange and pass-through parameters for Mira" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      preamble: "rules",
+      chat_history: [
+        Crig::Completion::Message.user("hi"),
+        plain_text_assistant_tool_call,
+        Crig::Completion::Message.tool_result("call_1", "answer"),
+        Crig::Completion::Message.user("again"),
+      ],
+      additional_params: JSON.parse(%({"top_k":5})),
+    )
+
+    body = plain_text_body(
+      plain_text_wire("mira", Crig::Providers::OpenAI::Wire::Chat::Quirks.mira)
+        .encode(request, Crig::Wire::Mode::Unary)
+    )
+
+    body.as_h.has_key?("top_k").should be_false
+    roles = body["messages"].as_a.map { |message| message["role"].as_s }
+    roles.should eq(["system", "user", "user"])
+    # The assistant turn held only a tool call, so it is dropped rather than
+    # sent empty.
+    body["messages"].as_a[1..].each do |message|
+      message.as_h.has_key?("tool_calls").should be_false
+    end
+  end
+
+  it "flattens text-only content and keeps the rest for Mira" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [
+        plain_text_user(
+          Crig::Completion::UserContent.text("first"),
+          Crig::Completion::UserContent.text("second"),
+        ),
+      ],
+    )
+
+    body = plain_text_body(
+      plain_text_wire("mira", Crig::Providers::OpenAI::Wire::Chat::Quirks.mira)
+        .encode(request, Crig::Wire::Mode::Unary)
+    )
+    body["messages"].as_a[0]["content"].as_s.should eq("first\nsecond")
+  end
+
+  it "merges same-role turns and flattens text-only arrays for Perplexity" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [
+        plain_text_user(Crig::Completion::UserContent.text("first")),
+        plain_text_user(Crig::Completion::UserContent.text("second")),
+        plain_text_assistant_tool_call,
+        Crig::Completion::Message.tool_result("call_1", "answer"),
+      ],
+    )
+
+    body = plain_text_body(
+      plain_text_wire("perplexity", Crig::Providers::OpenAI::Wire::Chat::Quirks.perplexity)
+        .encode(request, Crig::Wire::Mode::Unary)
+    )
+
+    messages = body["messages"].as_a
+    messages.size.should eq(1)
+    messages[0]["role"].as_s.should eq("user")
+    messages[0]["content"].as_s.should eq("first\nsecond")
+  end
+
+  it "keeps a mixed content array for Perplexity" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [
+        plain_text_user(
+          Crig::Completion::UserContent.text("look"),
+          Crig::Completion::UserContent.image_url("https://x.invalid/a.png"),
+        ),
+      ],
+    )
+
+    body = plain_text_body(
+      plain_text_wire("perplexity", Crig::Providers::OpenAI::Wire::Chat::Quirks.perplexity)
+        .encode(request, Crig::Wire::Mode::Unary)
+    )
+    body["messages"].as_a[0]["content"].as_a.map { |part| part["type"].as_s }.should eq(["text", "image_url"])
+  end
+
+  it "keeps every content array for Hyperbolic" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [
+        plain_text_user(
+          Crig::Completion::UserContent.text("look"),
+          Crig::Completion::UserContent.image_url("https://x.invalid/a.png"),
+        ),
+        plain_text_assistant_tool_call,
+        Crig::Completion::Message.tool_result("call_1", "answer"),
+      ],
+    )
+
+    body = plain_text_body(
+      plain_text_wire("hyperbolic", Crig::Providers::OpenAI::Wire::Chat::Quirks.hyperbolic)
+        .encode(request, Crig::Wire::Mode::Unary)
+    )
+
+    messages = body["messages"].as_a
+    messages.size.should eq(1)
+    messages[0]["content"].as_a.size.should eq(2)
+  end
+end

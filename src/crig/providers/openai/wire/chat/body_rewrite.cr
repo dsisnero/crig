@@ -30,6 +30,16 @@ module Crig
             # prompt caching is on, the shared `reasoning_content` respelled
             # `reasoning`, and the image fidelity hint dropped.
             OpenRouter
+            # Mira's gateway: plain `{role, content}` history, names stripped,
+            # content-part arrays flattened, and pass-through parameters
+            # dropped.
+            Mira
+            # Perplexity: plain text history with strict user/assistant
+            # alternation (same-role turns merge), text-only arrays flattened.
+            Perplexity
+            # Hyperbolic: tool-exchange remnants stripped, content-part arrays
+            # kept (its vision models need them).
+            Hyperbolic
           end
         end
       end

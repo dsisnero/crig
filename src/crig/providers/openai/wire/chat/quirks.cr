@@ -127,8 +127,9 @@ module Crig
               )
             end
 
-            # Mira's gateway: rejects tools and structured output, sends no
-            # usage chunk, and can answer with a bare JSON string.
+            # Mira's gateway: rejects tools, structured output and
+            # pass-through parameters, sends no usage chunk, can answer with a
+            # bare JSON string, and takes plain `{role, content}` history.
             def self.mira : self
               new(
                 accepts_bare_string_reply: true,
@@ -136,6 +137,29 @@ module Crig
                 supports_response_format: false,
                 stream_include_usage: false,
                 completion_path: "/v1/chat/completions",
+                rewrite: BodyRewrite::Mira,
+              )
+            end
+
+            # Perplexity takes only system/user/assistant text with strict
+            # alternation, and reports usage without a stream options chunk.
+            def self.perplexity : self
+              new(
+                supports_tools: false,
+                supports_response_format: false,
+                stream_include_usage: false,
+                rewrite: BodyRewrite::Perplexity,
+              )
+            end
+
+            # Hyperbolic has no tool calling, its structured-output support is
+            # unverified, and its vision models need content arrays.
+            def self.hyperbolic : self
+              new(
+                supports_tools: false,
+                supports_response_format: false,
+                completion_path: "/v1/chat/completions",
+                rewrite: BodyRewrite::Hyperbolic,
               )
             end
 
