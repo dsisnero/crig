@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Chat wire OpenRouter rewrite (upstream #2538): `BodyRewrite::
+- `41ee78f` Phase 7 — Chat wire OpenRouter rewrite (upstream #2538): `BodyRewrite::
   OpenRouter` and `Quirks.openrouter`; `OpenRouterBody` moves a replayed
   assistant turn's hidden reasoning from `reasoning_content` to OpenRouter's
   `reasoning` field, drops the image `detail` hint while keeping the URL, and
