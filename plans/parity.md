@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — OpenAI Chat wire `encode` (upstream #2538, #2617): `Chat::ChatWire`
+- `2f2988d` Phase 7 — OpenAI Chat wire `encode` (upstream #2538, #2617): `Chat::ChatWire`
   is the production wire (`describe`/`encode`/`decoder`). `encode` builds the
   body through the shared unary request types and the dialect's encode quirks,
   applies the output-cap spelling the dialect and resolved model call for,
