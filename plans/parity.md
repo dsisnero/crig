@@ -36,6 +36,26 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 2/7 — bundled HTTP client (upstream `rig-reqwest`'s `ReqwestClient`,
+  #2538): `Crig::HttpClient::Native` is Crystal's `HTTP::Client` behind the
+  `HttpClientExt` contract, with a client-owned root (a wire names a path; an
+  absolute target is sent as given) and read/connect timeouts. `send` and
+  `send_multipart` read the reply whole and hand it back lazily — a multipart
+  send advertises the form's own boundary, replacing any content type the wire
+  set. `send_streaming` delivers status and headers first, then the body chunk
+  by chunk (each copied out of the reused buffer). A non-success reply is the
+  error carrying its status, body and headers; a socket failure is an instance
+  error, so a provider verdict is distinguishable from a transport fault.
+  Coverage: `spec/crig/http_client/native_spec.cr` (seven cells against a
+  loopback `HTTP::Server`, including a streamed reply the server holds open
+  until the client has read its first chunk) plus
+  `spec/crig/providers/openai/wire/chat_wire_native_spec.cr`, the same
+  `ChatWire` + `Driver::Model` turn over a real socket for a whole and a
+  streamed reply. Divergences: a buffered send reads the whole body before
+  handing it back, and a reply the reader abandons leaves the streamed pump
+  waiting on its connection. The remaining switch work is the Chat model's
+  `completion`/`stream` on `ChatWire` + `Driver::Model`.
+
 - `1d05e21` Phase 2/7 — HTTP transport (upstream #2538, #2613):
   `Driver::HttpTransport(C)` wraps any `HttpClient::HttpClientExt` (upstream's
   blanket impl) and sends a wire's `Encoded` request as `WireFrame`s. It owns
@@ -288,22 +308,24 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — switch the Chat model's `completion`/`stream` onto
-   `ChatWire` (the client switch).** The wire, the driver and the HTTP
-   transport are now all in place (`Driver::HttpTransport` over any
-   `HttpClientExt`, proven end to end by
-   `spec/crig/providers/openai/wire/chat_wire_transport_spec.cr`), so what
-   remains is production wiring in two steps:
-   - give `OpenAI::Client`/`CompletionsClient` an `HttpClientExt`
-     implementation (upstream's `impl HttpClientExt for Client`: auth and
-     identity headers, buffered `send`, chunked `send_streaming`, the error
-     mapping the legacy `post_json` does by hand);
-   - move the Chat model's `completion`/`stream` onto `ChatWire` +
-     `Driver::Model`, bridging `Streamed#next_item` into the
-     `StreamingCompletionResponse#each_item` vocabulary the agent drives, and
-     retire the duplicated typed rules the legacy builders still apply
+   `ChatWire`.** Only the model layer is left: the wire, the driver, the
+   transport and now a bundled `HttpClientExt` (`HttpClient::Native`) are all
+   in place, and `spec/crig/providers/openai/wire/chat_wire_native_spec.cr`
+   drives the exact turn (`ChatWire` + `Driver::Model` + `HttpTransport` +
+   `Native`) over a real socket for both reply shapes. What remains:
+   - replace the Chat model's `post_json`/SSE paths in
+     `src/crig/providers/openai/completion.cr` with
+     `Driver::Model.new(ChatWire, HttpTransport.new(Native.new(base_url)))`
+     (`call` for `completion`, `stream` for `stream`);
+   - bridge `Streamed#next_item` into the
+     `StreamingCompletionResponse#each_item` vocabulary the agent drives
+     (`spec/crig/agent/prompt_request/streaming` consumers), which is the one
+     real adapter left;
+   - then retire the duplicated typed rules the legacy builders still apply
      (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Groq/Doubleword
-     `ToolChoice` mappings).
+     `ToolChoice` mappings) and the legacy `CompletionModel`/`openai` client
+     `post_json` paths.
 
 
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
@@ -382,10 +404,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 268 files, 0 failures (~10 min first compile)
-crystal spec                           # 2652 examples, 0 failures, 0 errors
+crystal spec                           # 2661 examples, 0 failures, 0 errors
 ```
 
-Last green at the HTTP-transport commit.
+Last green at the bundled-HTTP-client commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 
 ### Trajectory
@@ -401,7 +423,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), and the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`, with `ChatWire` + `Driver::Model` proven end to end) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`), and the bundled client (`HttpClient::Native` over Crystal's `HTTP::Client`, with `ChatWire` + `Driver::Model` proven end to end over a real socket) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |

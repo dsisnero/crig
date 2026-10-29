@@ -383,3 +383,6 @@ module Crig
 
   alias HttpClientError = HttpClient::Error
 end
+
+# The bundled client implements the contract above, so it loads after it.
+require "./http_client/native"
