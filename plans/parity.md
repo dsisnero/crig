@@ -36,6 +36,25 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 2/7 — HTTP transport (upstream #2538, #2613): `Driver::HttpTransport(C)`
+  wraps any `HttpClient::HttpClientExt` (upstream's blanket impl) and sends a
+  wire's `Encoded` request as `WireFrame`s. It owns the content-type default and
+  SSE `Accept` header, the SSE content-type check (relaxed only on request),
+  the provider request id, the whole body as a unary reply's document, buffered
+  and incremental framing, the non-200 streamed rejection with its bounded
+  body, and the status/headers/request-id a failure keeps; a multipart request
+  cannot open a streamed reply, and a whole-framed reply is read as a unary one
+  in either mode. `HttpClient::Error` now keeps the headers of the reply it
+  reports. Coverage: `spec/crig/driver/http_transport_spec.cr` (19 cells
+  against a recording client double) plus
+  `spec/crig/providers/openai/wire/chat_wire_transport_spec.cr`, which drives
+  `ChatWire` + `Driver::Model` + the transport end to end for a whole,
+  streamed and rejected reply. Divergences: a frame cannot carry an error, so a
+  mid-reply failure is raised by the frame iterator; observation (attempt
+  slots, projection) is Phase 6. The remaining switch work is a real
+  `HttpClientExt` over `OpenAI::Client` and moving the Chat model's
+  `completion`/`stream` onto `ChatWire` + `Driver::Model`.
+
 - `dc6b724` Phase 7 — Chat wire llama.cpp, Moonshot and Hugging Face rewrites
   (upstream #2538): `BodyRewrite::LlamaCpp`/`Moonshot`/`HuggingFaceRouter` with
   `Quirks.llamacpp`/`moonshot`/`huggingface`. llama.cpp refuses a
@@ -233,10 +252,13 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   `Operation::Completion` (`Finish`, `Turn`, `Seal`, `IfMalformed`,
   `MalformedToolInput`, the buffered pending-call family, `CallFragment`,
   `Pending`, `DuplicateCallId`) with `Streamed#partial`/`message_id`/
-  `reasoning_issuer`, and the relayed completion stream (`Relayed`,
-  `Streamed#into_relay`, `RelayedStream.relay`). The completion writer is now
-  complete; the `Encoded` observation projector hooks move with Phase 6
-  because they need the observe adapter's `ObservationSink`.
+  `reasoning_issuer`, the relayed completion stream (`Relayed`,
+  `Streamed#into_relay`, `RelayedStream.relay`), and the HTTP transport
+  (`Driver::HttpTransport` over any `HttpClientExt`: headers, the
+  content-type check, request ids, framing, and the status/headers a failure
+  keeps). The completion writer is now complete; the `Encoded` observation
+  projector hooks and the observing transport move with Phase 6 because they
+  need the observe adapter's `ObservationSink`.
 - **Phase 5 provider wiring is done** for Anthropic, Gemini, Ollama, Cohere,
   OpenAI Chat, OpenRouter, and the relay fronts (DeepSeek, Moonshot, Azure,
   Groq, Hyperbolic, Doubleword, Minimax, Z.AI, Xiaomi MiMo, Copilot,
@@ -265,17 +287,23 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — switch the Chat model's `completion`/`stream` onto
-   `ChatWire` (the client switch).** Every `BodyRewrite` branch and every
-   dialect quirk is now modeled, so what remains is production wiring:
-   - a `Wire::Transport` over `OpenAI::Client` (auth/identity headers, error
-     mapping) so the wire reaches the socket it currently avoids;
-   - `Driver::Model#call`/`#stream` in place of the legacy `post_json`/SSE
-     paths in `src/crig/providers/openai/completion.cr`;
-   - the Chat model's `completion`/`stream` moved onto `ChatWire` end to end,
-     which also retires the duplicated typed rules the legacy builders still
-     apply (`MoonshotCompletionRequest`'s refusal/steering,
+   `ChatWire` (the client switch).** The wire, the driver and the HTTP
+   transport are now all in place (`Driver::HttpTransport` over any
+   `HttpClientExt`, proven end to end by
+   `spec/crig/providers/openai/wire/chat_wire_transport_spec.cr`), so what
+   remains is production wiring in two steps:
+   - give `OpenAI::Client`/`CompletionsClient` an `HttpClientExt`
+     implementation (upstream's `impl HttpClientExt for Client`: auth and
+     identity headers, buffered `send`, chunked `send_streaming`, the error
+     mapping the legacy `post_json` does by hand);
+   - move the Chat model's `completion`/`stream` onto `ChatWire` +
+     `Driver::Model`, bridging `Streamed#next_item` into the
+     `StreamingCompletionResponse#each_item` vocabulary the agent drives, and
+     retire the duplicated typed rules the legacy builders still apply
+     (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Groq/Doubleword
      `ToolChoice` mappings).
+
 
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
    The assembler seam and the run's recovery are ported; the driver is what
@@ -353,10 +381,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 268 files, 0 failures (~10 min first compile)
-crystal spec                           # 2630 examples, 0 failures, 0 errors
+crystal spec                           # 2652 examples, 0 failures, 0 errors
 ```
 
-Last green at the llama.cpp/Moonshot/Hugging Face dialect-rewrite commit.
+Last green at the HTTP-transport commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 
 ### Trajectory
@@ -372,7 +400,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`) are done; the `Encoded` observation projector hooks are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), and the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`, with `ChatWire` + `Driver::Model` proven end to end) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |

@@ -13,8 +13,10 @@ require "./streaming/event"
 module Crig
   # The frame-fed driver core (upstream `driver`, #2538, #2613): classify a
   # reply's frames, decode known events into the reply's writer, absorb them
-  # into the fold, and finish the response. The transport and the async
-  # `Model`/`Streamed` surface that read a live reply are not ported yet.
+  # into the fold, and finish the response. `Model`/`Streamed` read a live
+  # reply, and `HttpTransport` sends a wire's request over any
+  # `HttpClientExt`; the observing transport arrives with the observation
+  # adapter (Phase 6).
   module Driver
     # What the driver does with a classified frame (upstream
     # `driver::triage`): a known event becomes an event item, an unmodeled
@@ -101,3 +103,4 @@ module Crig
 end
 
 require "./driver/model"
+require "./driver/http_transport"

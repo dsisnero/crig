@@ -24,6 +24,8 @@ module Crig
       getter status_code : Int32?
       getter detail : String?
       getter source : Exception?
+      # The reply's headers, when the failure preserved the reply it reports.
+      getter headers : HTTP::Headers?
 
       def initialize(
         @kind : Kind,
@@ -31,6 +33,7 @@ module Crig
         @status_code : Int32? = nil,
         @detail : String? = nil,
         @source : Exception? = nil,
+        @headers : HTTP::Headers? = nil,
       )
         super(message)
       end
@@ -49,6 +52,23 @@ module Crig
           "Invalid status code #{status_code} with message: #{message}",
           status_code: status_code,
           detail: message
+        )
+      end
+
+      # A rejected reply preserved whole: its status, its body, and the headers
+      # that name the provider request id (upstream
+      # `Error::InvalidStatusCodeWithDetails`).
+      def self.invalid_status_code_with_details(
+        status_code : Int32,
+        message : String,
+        headers : HTTP::Headers? = nil,
+      ) : self
+        new(
+          Kind::InvalidStatusCodeWithMessage,
+          "Invalid status code #{status_code} with message: #{message}",
+          status_code: status_code,
+          detail: message,
+          headers: headers,
         )
       end
 
@@ -90,6 +110,14 @@ module Crig
       def non_success_body : String?
         if @kind.invalid_status_code_with_message?
           @detail
+        end
+      end
+
+      # The headers of the reply a rejected response reports, when the client
+      # kept them.
+      def non_success_headers : HTTP::Headers?
+        if @kind.invalid_status_code? || @kind.invalid_status_code_with_message?
+          @headers
         end
       end
     end

@@ -34,6 +34,16 @@ module Crig
         new(Kind::Bytes, bytes: Bytes.empty)
       end
 
+      # Whether the body is bytes (an empty body included).
+      def bytes? : Bool
+        @kind.bytes?
+      end
+
+      # Whether the body is a multipart form.
+      def multipart? : Bool
+        @kind.multipart?
+      end
+
       def inspect(io : IO) : Nil
         case @kind
         in .bytes?
