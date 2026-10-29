@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Chat wire plain-text history rewrites (upstream #2538):
+- `8000683` Phase 7 — Chat wire plain-text history rewrites (upstream #2538):
   `BodyRewrite::Mira`/`Perplexity`/`Hyperbolic` and their `Quirks` run the
   already-ported `sanitize_plain_text_history` over the body — tool messages
   dropped, assistant tool calls/reasoning removed, empty assistant turns
