@@ -17,6 +17,10 @@ module Crig
             # clobber the function-tool array on serialization, and replay
             # assistant turns without `reasoning_content`, which Groq rejects.
             GroqCompoundTools
+            # Mistral: `any` for a forced tool choice, the choice relaxed to
+            # `auto` beside a structured response format, its own content
+            # chunks, `prefix` on assistant turns, and no `reasoning_content`.
+            Mistral
           end
         end
       end

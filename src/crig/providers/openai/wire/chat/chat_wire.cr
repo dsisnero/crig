@@ -4,6 +4,7 @@ require "./quirks"
 require "./output_cap"
 require "./event"
 require "./stream_decoder"
+require "./mistral_body"
 require "../../completion"
 require "../../../../wire/wire"
 require "../../../../wire/encoded"
@@ -106,6 +107,7 @@ module Crig
               typed = prepare(typed)
               body = typed.to_body(modern_output_cap?(typed.model))
               body = stream_body(body) if mode.streaming?
+              body = finalize_body(body)
 
               # Crystal's request carries the request target; the host lives
               # with the transport that opens the connection.
@@ -162,11 +164,22 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case @quirks.rewrite
-              in .none?
+              in .none?, .mistral?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
                 strip_assistant_reasoning(typed)
+              end
+            end
+
+            # Apply the dialect's body rewrite after the streaming parameters
+            # are merged (upstream `Chat::finalize`).
+            private def finalize_body(body : JSON::Any) : JSON::Any
+              case @quirks.rewrite
+              in .none?, .groq_compound_tools?
+                body
+              in .mistral?
+                MistralBody.apply(body)
               end
             end
 

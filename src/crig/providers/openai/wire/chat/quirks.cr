@@ -104,6 +104,18 @@ module Crig
               )
             end
 
+            # Mistral reports usage on its final chunk and rejects
+            # `stream_options`, states a whole tool call in one chunk, and
+            # rewrites its body for its own content and assistant schema.
+            def self.mistral : self
+              new(
+                emits_complete_single_chunk_tool_calls: true,
+                stream_include_usage: false,
+                completion_path: "/v1/chat/completions",
+                rewrite: BodyRewrite::Mistral,
+              )
+            end
+
             # Mira's gateway: rejects tools and structured output, sends no
             # usage chunk, and can answer with a bare JSON string.
             def self.mira : self
