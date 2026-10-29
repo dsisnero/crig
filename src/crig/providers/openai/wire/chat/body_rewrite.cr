@@ -26,6 +26,10 @@ module Crig
             # and forced tool choices suppressed unless thinking is explicitly
             # disabled.
             DeepSeek
+            # OpenRouter: ephemeral `cache_control` on the system prompt when
+            # prompt caching is on, the shared `reasoning_content` respelled
+            # `reasoning`, and the image fidelity hint dropped.
+            OpenRouter
           end
         end
       end

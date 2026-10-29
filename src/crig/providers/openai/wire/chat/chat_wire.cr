@@ -6,6 +6,7 @@ require "./event"
 require "./stream_decoder"
 require "./mistral_body"
 require "./deepseek_body"
+require "./openrouter_body"
 require "../../completion"
 require "../../../../wire/wire"
 require "../../../../wire/encoded"
@@ -57,6 +58,9 @@ module Crig
             # The reply header carrying the provider's transport request id,
             # when the dialect reports one.
             getter request_id_header : String?
+            # Whether the request asks the provider to cache the prompt
+            # (OpenRouter's ephemeral `cache_control` on the system prompt).
+            getter? prompt_caching : Bool
 
             def initialize(
               @provider : String,
@@ -67,6 +71,7 @@ module Crig
               @tool_result_array_content : Bool = false,
               @headers : Hash(String, String) = {} of String => String,
               @request_id_header : String? = nil,
+              @prompt_caching : Bool = false,
             )
             end
 
@@ -165,7 +170,7 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case @quirks.rewrite
-              in .none?, .mistral?, .deep_seek?
+              in .none?, .mistral?, .deep_seek?, .open_router?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
@@ -183,6 +188,8 @@ module Crig
                 MistralBody.apply(body)
               in .deep_seek?
                 DeepSeekBody.apply(body)
+              in .open_router?
+                OpenRouterBody.apply(body, @prompt_caching)
               end
             end
 

@@ -147,6 +147,7 @@ module Crig
                 stream_include_usage: false,
                 response_format_with_tools: true,
                 accepts_file_ids: false,
+                rewrite: BodyRewrite::OpenRouter,
               )
             end
 
