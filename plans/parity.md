@@ -36,10 +36,11 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 2/7 — bundled HTTP client (upstream `rig-reqwest`'s `ReqwestClient`,
-  #2538): `Crig::HttpClient::Native` is Crystal's `HTTP::Client` behind the
-  `HttpClientExt` contract, with a client-owned root (a wire names a path; an
-  absolute target is sent as given) and read/connect timeouts. `send` and
+- `27ebe3f` Phase 2/7 — bundled HTTP client (upstream `rig-reqwest`'s
+  `ReqwestClient`, #2538): `Crig::HttpClient::Native` is Crystal's
+  `HTTP::Client` behind the `HttpClientExt` contract, with a client-owned root
+  (a wire names a path; an absolute target is sent as given) and read/connect
+  timeouts. `send` and
   `send_multipart` read the reply whole and hand it back lazily — a multipart
   send advertises the form's own boundary, replacing any content type the wire
   set. `send_streaming` delivers status and headers first, then the body chunk
