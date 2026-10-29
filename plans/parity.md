@@ -36,17 +36,18 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 2/7 — HTTP transport (upstream #2538, #2613): `Driver::HttpTransport(C)`
-  wraps any `HttpClient::HttpClientExt` (upstream's blanket impl) and sends a
-  wire's `Encoded` request as `WireFrame`s. It owns the content-type default and
-  SSE `Accept` header, the SSE content-type check (relaxed only on request),
-  the provider request id, the whole body as a unary reply's document, buffered
-  and incremental framing, the non-200 streamed rejection with its bounded
-  body, and the status/headers/request-id a failure keeps; a multipart request
-  cannot open a streamed reply, and a whole-framed reply is read as a unary one
-  in either mode. `HttpClient::Error` now keeps the headers of the reply it
-  reports. Coverage: `spec/crig/driver/http_transport_spec.cr` (19 cells
-  against a recording client double) plus
+- `1d05e21` Phase 2/7 — HTTP transport (upstream #2538, #2613):
+  `Driver::HttpTransport(C)` wraps any `HttpClient::HttpClientExt` (upstream's
+  blanket impl) and sends a wire's `Encoded` request as `WireFrame`s. It owns
+  the content-type default and SSE `Accept` header, the SSE content-type check
+  (relaxed only on request), the provider request id, the whole body as a
+  unary reply's document, buffered and incremental framing, the non-200
+  streamed rejection with its bounded body, and the status/headers/request-id a
+  failure keeps; a multipart request cannot open a streamed reply, and a
+  whole-framed reply is read as a unary one in either mode.
+  `HttpClient::Error` now keeps the headers of the reply it reports.
+  Coverage: `spec/crig/driver/http_transport_spec.cr` (19 cells against a
+  recording client double) plus
   `spec/crig/providers/openai/wire/chat_wire_transport_spec.cr`, which drives
   `ChatWire` + `Driver::Model` + the transport end to end for a whole,
   streamed and rejected reply. Divergences: a frame cannot carry an error, so a
