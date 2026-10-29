@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Chat wire Mistral rewrite (upstream #2538): `BodyRewrite::Mistral`
+- `3344e09` Phase 7 — Chat wire Mistral rewrite (upstream #2538): `BodyRewrite::Mistral`
   and `Quirks.mistral`; `MistralBody` (applied after the streaming parameters)
   spells a forced tool choice `any`, relaxes it beside a structured format,
   flattens text-only content to one string, converts mixed content to
