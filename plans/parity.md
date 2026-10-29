@@ -36,6 +36,18 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — OpenAI Chat wire `encode` (upstream #2538, #2617): `Chat::ChatWire`
+  is the production wire (`describe`/`encode`/`decoder`). `encode` builds the
+  body through the shared unary request types and the dialect's encode quirks,
+  applies the output-cap spelling the dialect and resolved model call for,
+  adds `stream`/`stream_options` only in streaming mode (preserving a caller's
+  explicit options), scopes reasoning to the dialect's issuers, refuses a
+  provider file id a dialect does not accept, and emits the request target,
+  framing, route, request-id header, and bytes. `Quirks` gained the encode
+  fields plus `Quirks.openai`/`groq`; `CompletionRequest#to_body` lets the
+  dialect decide the cap. Coverage:
+  `spec/crig/providers/openai/wire/chat_encode_spec.cr`. Dialect body rewrites
+  and the legacy provider client's switch onto the wire remain.
 - `0e44b6a` Phase 7 — OpenAI Chat streamed terminal `raw` (upstream #2538,
   #2617, #2631): a streamed reply now carries the provider's own terminal
   document as its `raw` — the usage as sent, the normalized finish reason,
@@ -169,18 +181,20 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   run-level streamed invalid-tool recovery (upstream #2447) — a mid-stream call
   with non-JSON arguments now carries a typed `MalformedArguments` reason and
   resolves through fail/retry/repair/skip with partial-turn rollback. The Chat
-  wire now also writes the streamed terminal `raw` record (the provider's own
-  document, with the dialect's reasoning-count trust applied), so what remains
-  of it is the production `encode`, and many unary Chat cells are already
-  ported.
+  wire is now complete for requests and replies: the decoder folds both reply
+  shapes and records the streamed terminal `raw`, and `Chat::ChatWire` encodes
+  requests (mode-driven stream flags, the dialect's output cap, reasoning
+  scoping, file-id refusal). Many unary Chat cells are already ported.
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — the OpenAI Chat wire `encode`.** The last piece of the wire:
-   request encoding (body construction through the v0.43 unary request types,
-   dialect body rewrites, `stream`/`stream_options` per mode, framing, route,
-   and the dialect headers), which also lets the real provider client use this
-   decoder end to end.
+1. **Phase 7 — the Chat wire's dialect body rewrites and the client switch.**
+   `ChatWire#encode` builds the shared body; the rewrites the dialects add
+   (Mistral's content chunks, Groq's compound-tool flattening,
+   DeepSeek/Moonshot/OpenRouter's field drops) still live in the legacy
+   provider builders, and the real provider client still posts through its own
+   HTTP path rather than the driver. Port the rewrites behind a `BodyRewrite`
+   seam, then move the client onto the wire end to end.
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
    The assembler seam and the run's recovery are ported; the driver is what
    remains: feed `Operation::MalformedToolInput`/`Wire` stream errors into
@@ -245,8 +259,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 262 files, 0 failures (~10 min first compile)
-crystal spec                           # 2582 examples, 0 failures, 0 errors
+ameba src spec                         # 264 files, 0 failures (~10 min first compile)
+crystal spec                           # 2590 examples, 0 failures, 0 errors
 ```
 
 Last green at the streamed invalid-tool recovery commit. `ameba` and
@@ -270,7 +284,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the Chat wire's production `encode`, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal), and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the dialect body rewrites and the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |

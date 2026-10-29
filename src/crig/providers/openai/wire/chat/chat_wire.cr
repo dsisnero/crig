@@ -1,0 +1,197 @@
+require "http/client"
+require "json"
+require "./quirks"
+require "./output_cap"
+require "./event"
+require "./stream_decoder"
+require "../../completion"
+require "../../../../wire/wire"
+require "../../../../wire/encoded"
+require "../../../../wire/descriptor"
+require "../../../../wire/capabilities"
+require "../../../../wire/mode"
+require "../../../../completion/provider_capabilities"
+
+module Crig
+  module Providers
+    module OpenAI
+      module Wire
+        module Chat
+          # The Chat Completions wire (upstream `providers::openai::wire::
+          # chat::Chat`, #2538): request encoding for a dialect, and the
+          # decoder that reads its replies. It touches no socket, so a host
+          # can store one in config and hand it to a driver.
+          #
+          # The body is built through the ported unary request types, so the
+          # wire and the legacy provider client emit the same request for the
+          # same turn. The mode decides whether the body asks for a stream and
+          # how the reply is framed; the dialect decides the output-cap
+          # spelling, whether tools and structured output reach it, and
+          # whether it accepts provider file ids.
+          class ChatWire
+            include Crig::Wire::Wire
+
+            alias Op = Crig::Operation::Completion
+            alias Frame = Crig::HttpClient::WireFrame
+            alias Payload = Crig::Wire::Encoded
+
+            # The provider descriptor name (`"openai"`), as records and
+            # telemetry name it, and the reasoning issuer this dialect owns.
+            getter provider : String
+            # The model this wire addresses.
+            getter model : String
+            # What the dialect adds to the shared shape.
+            getter quirks : Quirks
+            # Where the dialect's API lives, without the endpoint path.
+            getter base_url : String
+            # Whether tool schemas are sanitized for strict mode.
+            getter? strict_tools : Bool
+            # Whether tool-result content serializes as arrays.
+            getter? tool_result_array_content : Bool
+            # Headers the host adds to every request (authentication,
+            # identity). The wire adds none of its own beyond the content
+            # type.
+            getter headers : Hash(String, String)
+            # The reply header carrying the provider's transport request id,
+            # when the dialect reports one.
+            getter request_id_header : String?
+
+            def initialize(
+              @provider : String,
+              @model : String,
+              @base_url : String = Crig::Providers::OpenAI::OPENAI_API_BASE_URL,
+              @quirks : Quirks = Quirks.openai,
+              @strict_tools : Bool = false,
+              @tool_result_array_content : Bool = false,
+              @headers : Hash(String, String) = {} of String => String,
+              @request_id_header : String? = nil,
+            )
+            end
+
+            # What a runtime accounts for about this endpoint. Structured
+            # output composes with tools exactly where the dialect maps an
+            # `output_schema` to `response_format`.
+            def describe : Crig::Wire::Descriptor
+              Crig::Wire::Descriptor.new(@provider)
+                .model(@model)
+                .capabilities(
+                  Crig::Wire::Capabilities.completion(
+                    Crig::Completion::ProviderCapabilities.new
+                      .with_native_output_tool_composition(@quirks.supports_response_format?)
+                  )
+                )
+            end
+
+            # The request to send for `request` in `mode`.
+            #
+            # A request into a dialect that does not accept provider file ids
+            # is refused here, before anything is sent: dropping the document
+            # would turn a legible local error into an opaque gateway 400.
+            def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
+              self.class.refuse_file_ids!(request) unless @quirks.accepts_file_ids?
+
+              params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
+                @model,
+                request,
+                @strict_tools,
+                @tool_result_array_content,
+                @quirks.supports_image_tool_results?,
+                @quirks.supports_response_format?,
+                @quirks.response_format_with_tools?,
+                gateway: @provider,
+                upstream_reasoning_issuer: @quirks.upstream_reasoning_issuer?,
+                supports_tools: @quirks.supports_tools?,
+              )
+              typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
+              body = typed.to_body(modern_output_cap?(typed.model))
+              body = stream_body(body) if mode.streaming?
+
+              # Crystal's request carries the request target; the host lives
+              # with the transport that opens the connection.
+              http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
+              http_request.headers["Content-Type"] = "application/json"
+              @headers.each { |name, value| http_request.headers[name] = value }
+
+              Crig::Wire::Encoded.new(
+                http_request,
+                mode.streaming? ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
+                request_id_header: @request_id_header,
+                route: @quirks.completion_path,
+                body: Crig::Wire::Body.new(body.to_json.to_slice),
+              )
+            end
+
+            # The decoder for one reply from this dialect.
+            def decoder : Crig::Wire::Decoder(Op, ChatEvent, Frame, Writer)
+              StreamDecoder.new(@provider, @quirks)
+            end
+
+            # Refuse a document or image that is only a provider file id
+            # (upstream `refuse_file_ids`). The message names OpenRouter, the
+            # dialect the refusal was written for; it is the only dialect on
+            # this wire that rejects file ids.
+            def self.refuse_file_ids!(request : Crig::Operation::Completion::Request) : Nil
+              request.chat_history.each do |message|
+                next unless message.role.user?
+
+                message.content.each do |part|
+                  next unless content = part.as?(Crig::Completion::UserContent)
+
+                  case content.kind
+                  in .document?
+                    document = content.document
+                    refuse_file_id! if document && document.data.kind.file_id?
+                  in .image?
+                    image = content.image
+                    refuse_file_id! if image && image.data.kind.file_id?
+                  in .text?, .audio?, .video?, .tool_result?
+                  end
+                end
+              end
+            end
+
+            private def self.refuse_file_id! : Nil
+              raise Crig::Completion::CompletionError.invalid_request(
+                "Provider file IDs are not supported for OpenRouter document inputs"
+              )
+            end
+
+            private def uri : String
+              "#{@base_url.rstrip('/')}/#{@quirks.completion_path.lstrip('/')}"
+            end
+
+            # The resolved model, not the handle's, decides the spelling: a
+            # per-request override changes which endpoint answers.
+            private def modern_output_cap?(model : String) : Bool
+              case @quirks.output_cap
+              in .legacy?
+                false
+              in .open_ai_reasoning_families?
+                Crig::Providers::OpenAI.openai_reasoning_model?(model)
+              end
+            end
+
+            # Ask for a stream, and for the usage chunk a dialect reports one
+            # in, preserving any stream options the caller already set.
+            private def stream_body(body : JSON::Any) : JSON::Any
+              body = stream_usage(body) if @quirks.stream_include_usage?
+              Crig::JSONUtils.merge(body, JSON.parse(%({"stream":true})))
+            end
+
+            private def stream_usage(body : JSON::Any) : JSON::Any
+              if options = body["stream_options"]?
+                # A caller's explicit choice wins, including `false`.
+                if hash = options.as_h?
+                  hash["include_usage"] = JSON::Any.new(true) unless hash.has_key?("include_usage")
+                end
+                body
+              else
+                Crig::JSONUtils.merge(body, JSON.parse(%({"stream_options":{"include_usage":true}})))
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end

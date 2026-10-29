@@ -1343,6 +1343,8 @@ module Crig
           # Whether the dialect relays reasoning from the model's upstream
           # family, as a gateway does (upstream #2580).
           getter? upstream_reasoning_issuer : Bool
+          # Whether `tools`/`tool_choice` reach the provider at all.
+          getter? supports_tools : Bool
 
           def initialize(
             @model : String,
@@ -1354,6 +1356,7 @@ module Crig
             @response_format_with_tools : Bool = false,
             @gateway : String = Crig::Providers::OpenAI::ISSUER,
             @upstream_reasoning_issuer : Bool = false,
+            @supports_tools : Bool = true,
           )
           end
 
@@ -1477,10 +1480,14 @@ module Crig
 
             OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
 
-            tools = request.tools.map do |tool|
-              definition = ToolDefinition.from_tool(tool)
-              params.strict_tools? ? definition.with_strict : definition
-            end
+            tools = if params.supports_tools?
+                      request.tools.map do |tool|
+                        definition = ToolDefinition.from_tool(tool)
+                        params.strict_tools? ? definition.with_strict : definition
+                      end
+                    else
+                      [] of ToolDefinition
+                    end
 
             # The wire refuses a `tool_choice` beside an empty `tools`.
             tool_choice = tool_choice_from(request.tool_choice, tools)
@@ -1508,6 +1515,13 @@ module Crig
           end
 
           def to_json_value : JSON::Any
+            to_body(Crig::Providers::OpenAI.openai_reasoning_model?(@model))
+          end
+
+          # The wire's request body. The dialect, not the model alone, decides
+          # whether the cap takes the modern spelling (upstream
+          # `OpenAI::Chat::request_body(&typed, modern_output_cap)`).
+          def to_body(modern_output_cap : Bool) : JSON::Any
             payload = OpenAI.build_json_any do |json|
               json.object do
                 json.field "model", @model
@@ -1535,11 +1549,7 @@ module Crig
                      else
                        payload
                      end
-            if Crig::Providers::OpenAI.openai_reasoning_model?(@model)
-              Crig::Providers::OpenAI.rename_output_cap(merged)
-            else
-              merged
-            end
+            modern_output_cap ? Crig::Providers::OpenAI.rename_output_cap(merged) : merged
           end
         end
       end

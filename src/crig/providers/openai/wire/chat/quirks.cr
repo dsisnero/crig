@@ -3,10 +3,14 @@ module Crig
     module OpenAI
       module Wire
         module Chat
-          # The Chat Completions stream behavior a dialect adds (upstream
-          # `providers::openai::wire::Quirks`, #2538): whether one chunk can
-          # state a whole tool call, and whether reasoning belongs to an
-          # upstream family behind a gateway.
+          # What a dialect adds to the Chat Completions wire (upstream
+          # `providers::openai::wire::Quirks`, #2538): the stream behavior the
+          # decoder honors and the request rules the encoder honors.
+          #
+          # The defaults are the baseline every compatible service is assumed
+          # to share; a dialect overrides only what it was observed to differ
+          # on. The OpenAI *dialect* is the one exception: it is the endpoint
+          # the modern output cap was observed on.
           struct Quirks
             # A chunk whose tool call already carries a name and non-empty
             # arguments states the whole call (llama.cpp).
@@ -26,6 +30,26 @@ module Crig
             # it. A dialect whose replies report more reasoning than
             # completion leaves the count unreported (upstream #2631).
             getter? reliable_reasoning_count : Bool
+            # Whether a streaming request asks for the usage chunk through
+            # `stream_options`.
+            getter? stream_include_usage : Bool
+            # Which spelling the dialect takes for the output-token cap.
+            getter output_cap : OutputCap
+            # Whether `tools`/`tool_choice` reach the provider at all.
+            getter? supports_tools : Bool
+            # Whether `output_schema` maps to `response_format`.
+            getter? supports_response_format : Bool
+            # Whether `response_format` rides beside advertised tools before
+            # any tool result. When false, the format is deferred until a tool
+            # result exists, so it never suppresses calls.
+            getter? response_format_with_tools : Bool
+            # Whether this server honours an image inside a `role:"tool"`
+            # message.
+            getter? supports_image_tool_results : Bool
+            # Whether document and file inputs may use provider file IDs.
+            getter? accepts_file_ids : Bool
+            # The path this dialect's completion endpoint answers on.
+            getter completion_path : String
 
             def initialize(
               @emits_complete_single_chunk_tool_calls : Bool = false,
@@ -34,21 +58,53 @@ module Crig
               @reasoning_details : Bool = false,
               @accepts_bare_string_reply : Bool = false,
               @reliable_reasoning_count : Bool = true,
+              @stream_include_usage : Bool = true,
+              @output_cap : OutputCap = OutputCap::Legacy,
+              @supports_tools : Bool = true,
+              @supports_response_format : Bool = true,
+              @response_format_with_tools : Bool = false,
+              @supports_image_tool_results : Bool = false,
+              @accepts_file_ids : Bool = true,
+              @completion_path : String = "/chat/completions",
             )
             end
 
-            def self.openai : self
+            # The baseline every compatible service shares: the legacy output
+            # cap, tools and structured output, and the usage chunk.
+            def self.compatible : self
               new
             end
 
+            # OpenAI's own dialect: the reasoning families take
+            # `max_completion_tokens`, which is the one rule the baseline does
+            # not carry.
+            def self.openai : self
+              new(output_cap: OutputCap::OpenAiReasoningFamilies)
+            end
+
             def self.llamacpp : self
+              new(
+                emits_complete_single_chunk_tool_calls: true,
+                supports_image_tool_results: true,
+              )
+            end
+
+            # Groq states a whole tool call in one chunk and was never
+            # observed to reject the legacy cap.
+            def self.groq : self
               new(emits_complete_single_chunk_tool_calls: true)
             end
 
-            # Mira's gateway: rejects tools and structured output, and can
-            # answer with a bare JSON string.
+            # Mira's gateway: rejects tools and structured output, sends no
+            # usage chunk, and can answer with a bare JSON string.
             def self.mira : self
-              new(accepts_bare_string_reply: true)
+              new(
+                accepts_bare_string_reply: true,
+                supports_tools: false,
+                supports_response_format: false,
+                stream_include_usage: false,
+                completion_path: "/v1/chat/completions",
+              )
             end
 
             def self.openrouter : self
@@ -56,6 +112,9 @@ module Crig
                 upstream_reasoning_issuer: true,
                 native_finish_reason: true,
                 reasoning_details: true,
+                stream_include_usage: false,
+                response_format_with_tools: true,
+                accepts_file_ids: false,
               )
             end
 
