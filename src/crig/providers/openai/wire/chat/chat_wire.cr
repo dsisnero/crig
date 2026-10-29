@@ -7,6 +7,7 @@ require "./stream_decoder"
 require "./mistral_body"
 require "./deepseek_body"
 require "./openrouter_body"
+require "../sub_route"
 require "../../completion"
 require "../../../../wire/wire"
 require "../../../../wire/encoded"
@@ -61,6 +62,9 @@ module Crig
             # Whether the request asks the provider to cache the prompt
             # (OpenRouter's ephemeral `cache_control` on the system prompt).
             getter? prompt_caching : Bool
+            # The backend the router forwards to, which decides how a model is
+            # addressed (Hugging Face's Fireworks sub-provider qualifies it).
+            getter sub_route : Crig::Providers::OpenAI::Wire::SubRoute
 
             def initialize(
               @provider : String,
@@ -72,6 +76,7 @@ module Crig
               @headers : Hash(String, String) = {} of String => String,
               @request_id_header : String? = nil,
               @prompt_caching : Bool = false,
+              @sub_route : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.default,
             )
             end
 
@@ -186,6 +191,13 @@ module Crig
                   typed.max_tokens,
                   nil,
                 )
+              in .llama_cpp?
+                refuse_llamacpp_tool_choice(typed)
+                typed
+              in .moonshot?
+                steer_moonshot_tool_choice(typed)
+              in .hugging_face_router?
+                qualify_huggingface_model(typed)
               end
             end
 
@@ -193,7 +205,7 @@ module Crig
             # are merged (upstream `Chat::finalize`).
             private def finalize_body(body : JSON::Any) : JSON::Any
               case @quirks.rewrite
-              in .none?, .groq_compound_tools?
+              in .none?, .groq_compound_tools?, .llama_cpp?, .moonshot?, .hugging_face_router?
                 body
               in .mistral?
                 MistralBody.apply(body)
@@ -218,6 +230,83 @@ module Crig
               Crig::Providers::OpenAI::Chat::CompletionRequest.new(
                 typed.model,
                 messages,
+                typed.tools,
+                typed.tool_choice,
+                typed.temperature,
+                typed.max_tokens,
+                typed.additional_params,
+              )
+            end
+
+            # `llama-server` accepts only `auto`, `none` or `required` for
+            # `tool_choice` and silently treats anything else as `auto`, so a
+            # request forcing one function would answer with whichever tool the
+            # model picked. Refuse it rather than send a choice that is ignored.
+            private def refuse_llamacpp_tool_choice(
+              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
+            ) : Nil
+              choice = typed.tool_choice
+              return unless choice && choice.function?
+
+              name = choice.name || ""
+              raise Crig::Completion::CompletionError.invalid_request(
+                "llama.cpp cannot force a specific tool: `llama-server` accepts only " \
+                "`auto`, `none` or `required` for tool_choice and silently treats " \
+                "anything else as `auto`, so requesting `#{name}` would return whichever " \
+                "tool the model picked. Use `ToolChoice::Required` to force a call, or " \
+                "advertise only `#{name}` in `tools`."
+              )
+            end
+
+            # Moonshot takes only `auto`/`none`: forcing one specific tool has
+            # no workaround, and `required` is steered with an extra user turn,
+            # so it reaches the model as a request rather than a rule it
+            # ignores.
+            private def steer_moonshot_tool_choice(
+              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
+            ) : Crig::Providers::OpenAI::Chat::CompletionRequest
+              choice = typed.tool_choice
+              return typed unless choice
+
+              if choice.function?
+                raise Crig::Completion::CompletionError.invalid_request(
+                  "Moonshot does not support forcing a specific tool"
+                )
+              end
+              return typed unless choice.required?
+
+              messages = typed.messages.dup
+              messages << Crig::Providers::OpenAI::Chat::Message.user(
+                Crig::OneOrMany(Crig::Providers::OpenAI::Chat::UserContent).one(
+                  Crig::Providers::OpenAI::Chat::UserContent.text(
+                    "Please select a tool to handle the current issue."
+                  )
+                )
+              )
+              Crig::Providers::OpenAI::Chat::CompletionRequest.new(
+                typed.model,
+                messages,
+                typed.tools,
+                Crig::Providers::OpenAI::Chat::ToolChoice.auto,
+                typed.temperature,
+                typed.max_tokens,
+                typed.additional_params,
+              )
+            end
+
+            # Some sub-providers behind the Hugging Face router (Fireworks)
+            # address models through a qualified identifier in the body. The
+            # rewrite reads the resolved model, so a per-request override is
+            # qualified too, and only once.
+            private def qualify_huggingface_model(
+              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
+            ) : Crig::Providers::OpenAI::Chat::CompletionRequest
+              model = @sub_route.model_identifier(typed.model)
+              return typed if model == typed.model
+
+              Crig::Providers::OpenAI::Chat::CompletionRequest.new(
+                model,
+                typed.messages,
                 typed.tools,
                 typed.tool_choice,
                 typed.temperature,

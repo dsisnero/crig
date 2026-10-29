@@ -40,6 +40,15 @@ module Crig
             # Hyperbolic: tool-exchange remnants stripped, content-part arrays
             # kept (its vision models need them).
             Hyperbolic
+            # llama.cpp: refuse a specific-function tool choice, which
+            # `llama-server` silently treats as `auto`.
+            LlamaCpp
+            # Moonshot: refuse a specific-function tool choice, and steer
+            # `required` to `auto` with an extra user turn.
+            Moonshot
+            # Hugging Face's router: qualify the model for the Fireworks
+            # sub-provider, which addresses models by a prefixed id.
+            HuggingFaceRouter
           end
         end
       end

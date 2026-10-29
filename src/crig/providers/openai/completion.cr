@@ -623,13 +623,76 @@ module Crig
           end
         end
 
-        enum ToolChoice
-          Auto
-          None
-          Required
+        # How the Chat body spells a tool choice (upstream
+        # `providers::openai::completion::ToolChoice`, #2538): one of the three
+        # modes, or one named function.
+        struct ToolChoice
+          enum Kind
+            Auto
+            None
+            Required
+            # Force one specific function:
+            # `{"type":"function","function":{"name":…}}`.
+            Function
+          end
 
-          def to_wire : String
-            to_s.downcase
+          getter kind : Kind
+          # The function a `Function` choice forces; nil for every other kind.
+          getter name : String?
+
+          def initialize(@kind : Kind, @name : String? = nil)
+          end
+
+          def auto? : Bool
+            @kind.auto?
+          end
+
+          def none? : Bool
+            @kind.none?
+          end
+
+          def required? : Bool
+            @kind.required?
+          end
+
+          def function? : Bool
+            @kind.function?
+          end
+
+          def self.auto : self
+            new(Kind::Auto)
+          end
+
+          def self.none : self
+            new(Kind::None)
+          end
+
+          def self.required : self
+            new(Kind::Required)
+          end
+
+          def self.function(name : String) : self
+            new(Kind::Function, name)
+          end
+
+          # The `tool_choice` value the body carries: a mode is a plain string,
+          # a forced function an object naming it.
+          def to_wire : JSON::Any
+            case @kind
+            in .auto?
+              JSON::Any.new("auto")
+            in .none?
+              JSON::Any.new("none")
+            in .required?
+              JSON::Any.new("required")
+            in .function?
+              JSON::Any.new({
+                "type"     => JSON::Any.new("function"),
+                "function" => JSON::Any.new({
+                  "name" => JSON::Any.new(@name || ""),
+                }),
+              })
+            end
           end
         end
 
@@ -1422,10 +1485,19 @@ module Crig
 
             request_choice.try do |choice|
               case choice.kind
-              in .auto?     then ToolChoice::Auto
-              in .none?     then ToolChoice::None
-              in .required? then ToolChoice::Required
-              in .specific? then raise Crig::Completion::CompletionError.new("Provider doesn't support only using specific tools")
+              in .auto?     then ToolChoice.auto
+              in .none?     then ToolChoice.none
+              in .required? then ToolChoice.required
+              in .specific?
+                # A provider on this wire forces exactly one function by name;
+                # a caller naming several has no single spelling.
+                names = choice.function_names
+                unless names.size == 1
+                  raise Crig::Completion::CompletionError.invalid_request(
+                    "Provider only supports forcing exactly one specific tool"
+                  )
+                end
+                ToolChoice.function(names.first)
               end
             end
           end

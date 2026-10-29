@@ -36,6 +36,25 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Chat wire llama.cpp, Moonshot and Hugging Face rewrites (upstream
+  #2538): `BodyRewrite::LlamaCpp`/`Moonshot`/`HuggingFaceRouter` with
+  `Quirks.llamacpp`/`moonshot`/`huggingface`. llama.cpp refuses a
+  specific-function tool choice with upstream's full message (the server takes
+  only `auto`/`none`/`required` and silently treats anything else as `auto`);
+  Moonshot refuses one too and coerces `required` to `auto` plus the steering
+  user turn; the Hugging Face router qualifies the model for its sub-provider
+  through the new `Wire::SubRoute` (an enum plus a `Custom` route: `slug`,
+  idempotent Fireworks `model_identifier`, `serves_model_routed_endpoints?`).
+  The typed Chat `ToolChoice` became a struct over a kind enum so it can carry
+  a forced function name (upstream `ToolChoice::Function`); the shared
+  conversion maps one specific name onto it and refuses any other count with
+  upstream's "exactly one specific tool" error, which is what lets the two
+  refusals be reachable at the wire boundary. Coverage:
+  `spec/crig/providers/openai/wire/chat_dialect_rewrite_spec.cr`
+  (characterization; upstream has no cassette for these branches). The client
+  switch onto the wire is what remains of Phase 7's Chat work.
+- `29f0c09` docs: make the Next up llama.cpp/Moonshot/Hugging Face item resumable
+
 - `8000683` Phase 7 — Chat wire plain-text history rewrites (upstream #2538):
   `BodyRewrite::Mira`/`Perplexity`/`Hyperbolic` and their `Quirks` run the
   already-ported `sanitize_plain_text_history` over the body — tool messages
@@ -238,43 +257,26 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   plus reasoning strip, Mistral's tool-choice/content/assistant-schema
   rewrite, DeepSeek's content flattening/call indexing/forced-choice
   suppression, OpenRouter's reasoning respelling/image-hint drop/prompt-cache
-  boundary, and the plain-text Mira/Perplexity/Hyperbolic history branches).
+  boundary, the plain-text Mira/Perplexity/Hyperbolic history branches,
+  llama.cpp's and Moonshot's tool-choice refusals and Moonshot's steering
+  turn, and the Hugging Face router's `SubRoute` model qualification).
   Many unary Chat cells are already ported.
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — llama.cpp, Moonshot and the Hugging Face router, then the
-   client switch.** `BodyRewrite` now models `None`, Groq, Mistral, DeepSeek,
-   OpenRouter, Mira, Perplexity and Hyperbolic; the remaining three are typed
-   branches (`ChatWire#prepare`, upstream `providers/openai/wire/chat.rs::
-   Chat::prepare` and the `BodyRewrite` arms in `wire.rs`):
-   - llama.cpp (`LlamaCpp`): refuse a specific-function tool choice with
-     upstream's message — "llama.cpp cannot force a specific tool:
-     `llama-server` accepts only `auto`, `none` or `required` for tool_choice
-     and silently treats anything else as `auto`, so requesting `{name}`
-     would return whichever tool the model picked. Use `ToolChoice::Required`
-     to force a call, or advertise only `{name}` in `tools`." (`Quirks.llamacpp`
-     already exists; add `rewrite:`.)
-   - Moonshot (`Moonshot`): refuse a specific-function choice
-     ("Moonshot does not support forcing a specific tool"), and coerce
-     `required` to `auto` while appending the steering user turn "Please
-     select a tool to handle the current issue." — the legacy
-     `src/crig/providers/moonshot.cr` already does both at the typed layer;
-     move it behind the wire and add `Quirks.moonshot`
-     (`supports_response_format: false`, `rewrite:`).
-   - Hugging Face router (`HuggingFaceRouter`): qualify the model for the
-     Fireworks sub-provider (`accounts/fireworks/models/<model>`, idempotent).
-     The wire has no sub-route today, so this needs a `sub_route`/identifier
-     field on `ChatWire` (the legacy
-     `src/crig/providers/huggingface/completion.cr` already has
-     `subprovider.model_identifier`); add `Quirks.huggingface`
-     (`supports_response_format: false`, `/v1/chat/completions`, `rewrite:`).
-   Coverage to port/characterize: the refusal and steering cells at the wire
-   boundary (upstream has no cassette for them), then the client switch: a
-   `Wire::Transport` over `OpenAI::Client` (auth/identity headers, error
-   mapping), `Driver::Model#call`/`#stream` in place of the legacy
-   `post_json`/SSE paths, and the Chat model's `completion`/`stream` moved
-   onto `ChatWire` end to end.
+1. **Phase 7 — switch the Chat model's `completion`/`stream` onto
+   `ChatWire` (the client switch).** Every `BodyRewrite` branch and every
+   dialect quirk is now modeled, so what remains is production wiring:
+   - a `Wire::Transport` over `OpenAI::Client` (auth/identity headers, error
+     mapping) so the wire reaches the socket it currently avoids;
+   - `Driver::Model#call`/`#stream` in place of the legacy `post_json`/SSE
+     paths in `src/crig/providers/openai/completion.cr`;
+   - the Chat model's `completion`/`stream` moved onto `ChatWire` end to end,
+     which also retires the duplicated typed rules the legacy builders still
+     apply (`MoonshotCompletionRequest`'s refusal/steering,
+     `HuggingfaceCompletionRequest`'s `model_identifier`, the Groq/Doubleword
+     `ToolChoice` mappings).
+
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
    The assembler seam and the run's recovery are ported; the driver is what
    remains: feed `Operation::MalformedToolInput`/`Wire` stream errors into
@@ -351,11 +353,11 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 268 files, 0 failures (~10 min first compile)
-crystal spec                           # 2620 examples, 0 failures, 0 errors
+crystal spec                           # 2630 examples, 0 failures, 0 errors
 ```
 
-Last green at the streamed invalid-tool recovery commit. `ameba` and
-`crystal spec` compile the whole project; give them long timeouts.
+Last green at the llama.cpp/Moonshot/Hugging Face dialect-rewrite commit.
+`ameba` and `crystal spec` compile the whole project; give them long timeouts.
 
 ### Trajectory
 
@@ -375,7 +377,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the remaining dialect body rewrites and the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, the llama.cpp/Moonshot/Hugging Face typed rewrites (refusal, steering, `SubRoute` model qualification) plus the forced-function `ToolChoice`, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |

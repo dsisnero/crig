@@ -19,6 +19,6 @@ describe "OpenAI Chat tool_choice gating (v0.43)" do
 
   it "keeps tool_choice when a tool is advertised" do
     tool = Crig::Completion::ToolDefinition.new("add", "add two numbers", JSON.parse(%({"type":"object","properties":{}})))
-    convert_request([tool]).tool_choice.should eq(Crig::Providers::OpenAI::Chat::ToolChoice::None)
+    convert_request([tool]).tool_choice.should eq(Crig::Providers::OpenAI::Chat::ToolChoice.none)
   end
 end

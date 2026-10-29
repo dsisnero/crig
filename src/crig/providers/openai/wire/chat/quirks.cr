@@ -91,6 +91,27 @@ module Crig
               new(
                 emits_complete_single_chunk_tool_calls: true,
                 supports_image_tool_results: true,
+                rewrite: BodyRewrite::LlamaCpp,
+              )
+            end
+
+            # Moonshot rejects `json_schema` response formats and takes only
+            # `auto`/`none` for a tool choice.
+            def self.moonshot : self
+              new(
+                supports_response_format: false,
+                rewrite: BodyRewrite::Moonshot,
+              )
+            end
+
+            # Hugging Face's router: structured output is per model on the
+            # sub-providers behind it, chat lives under the router's `/v1`,
+            # and the model may be qualified for the backend it routes to.
+            def self.huggingface : self
+              new(
+                supports_response_format: false,
+                completion_path: "/v1/chat/completions",
+                rewrite: BodyRewrite::HuggingFaceRouter,
               )
             end
 

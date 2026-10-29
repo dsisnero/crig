@@ -618,9 +618,9 @@ module Crig
 
           tool_choice = req.tool_choice.try do |choice|
             case choice.kind
-            in .auto?     then Crig::Providers::OpenAI::Chat::ToolChoice::Auto
-            in .none?     then Crig::Providers::OpenAI::Chat::ToolChoice::None
-            in .required? then Crig::Providers::OpenAI::Chat::ToolChoice::Required
+            in .auto?     then Crig::Providers::OpenAI::Chat::ToolChoice.auto
+            in .none?     then Crig::Providers::OpenAI::Chat::ToolChoice.none
+            in .required? then Crig::Providers::OpenAI::Chat::ToolChoice.required
             in .specific?
               raise Crig::Completion::CompletionError.new("HuggingFace does not support specific function tool choice")
             end
