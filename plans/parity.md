@@ -36,6 +36,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Chat wire DeepSeek rewrite (upstream #2538): `BodyRewrite::DeepSeek`
+  and `Quirks.deepseek`; `DeepSeekBody` flattens message content to one string
+  (assistant parts with no separator, other roles with a newline) only when
+  every part is textual, fills `content: ""` on a tool-call-only assistant
+  turn, indexes echoed tool calls, and suppresses a forced tool choice to an
+  explicit null unless thinking is disabled — while keeping
+  `reasoning_content`. Coverage:
+  `spec/crig/providers/openai/wire/chat_deepseek_rewrite_spec.cr`. The other
+  dialects' rewrites and the client switch remain.
 - `3344e09` Phase 7 — Chat wire Mistral rewrite (upstream #2538): `BodyRewrite::Mistral`
   and `Quirks.mistral`; `MistralBody` (applied after the streaming parameters)
   spells a forced tool choice `any`, relaxes it beside a structured format,
@@ -206,18 +215,18 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   requests (mode-driven stream flags, the dialect's output cap, reasoning
   scoping, file-id refusal) and applies the dialect's typed rewrite
   (`BodyRewrite`: the `additional_params.tools` split, Groq's native-tool fold
-  plus reasoning strip, and Mistral's tool-choice/content/assistant-schema
-  rewrite). Many unary Chat cells are already ported.
+  plus reasoning strip, Mistral's tool-choice/content/assistant-schema
+  rewrite, and DeepSeek's content flattening, call indexing and forced-choice
+  suppression). Many unary Chat cells are already ported.
 
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining Chat body rewrites, then the client switch.**
-   `BodyRewrite` models `None`, Groq and Mistral; DeepSeek's
-   flatten/index/tool-choice rules (next), OpenRouter's `reasoning` respelling
-   and prompt caching, and the Mira/Perplexity/Hyperbolic/llama.cpp/Moonshot/
-   Hugging Face branches still live in the legacy provider builders. Port them
-   behind `BodyRewrite`, then move the real provider client onto the wire end
-   to end.
+   `BodyRewrite` models `None`, Groq, Mistral and DeepSeek; OpenRouter's
+   `reasoning` respelling and prompt caching (next), plus the
+   Mira/Perplexity/Hyperbolic/llama.cpp/Moonshot/Hugging Face branches, still
+   live in the legacy provider builders. Port them behind `BodyRewrite`, then
+   move the real provider client onto the wire end to end.
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
    The assembler seam and the run's recovery are ported; the driver is what
    remains: feed `Operation::MalformedToolInput`/`Wire` stream errors into
@@ -282,8 +291,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 266 files, 0 failures (~10 min first compile)
-crystal spec                           # 2603 examples, 0 failures, 0 errors
+ameba src spec                         # 267 files, 0 failures (~10 min first compile)
+crystal spec                           # 2609 examples, 0 failures, 0 errors
 ```
 
 Last green at the streamed invalid-tool recovery commit. `ameba` and
@@ -307,7 +316,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, and Mistral's body rewrite, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the remaining dialect body rewrites and the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, and DeepSeek's body rewrite, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the remaining dialect body rewrites and the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |

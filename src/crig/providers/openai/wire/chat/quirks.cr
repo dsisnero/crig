@@ -104,6 +104,17 @@ module Crig
               )
             end
 
+            # DeepSeek states a whole tool call in one chunk, rejects the
+            # `json_schema` response format, and rewrites its body for its own
+            # content and tool-choice rules.
+            def self.deepseek : self
+              new(
+                emits_complete_single_chunk_tool_calls: true,
+                supports_response_format: false,
+                rewrite: BodyRewrite::DeepSeek,
+              )
+            end
+
             # Mistral reports usage on its final chunk and rejects
             # `stream_options`, states a whole tool call in one chunk, and
             # rewrites its body for its own content and assistant schema.

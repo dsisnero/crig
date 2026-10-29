@@ -21,6 +21,11 @@ module Crig
             # `auto` beside a structured response format, its own content
             # chunks, `prefix` on assistant turns, and no `reasoning_content`.
             Mistral
+            # DeepSeek: string-flattened content, `content: ""` on a
+            # tool-call-only assistant turn, an `index` on echoed tool calls,
+            # and forced tool choices suppressed unless thinking is explicitly
+            # disabled.
+            DeepSeek
           end
         end
       end

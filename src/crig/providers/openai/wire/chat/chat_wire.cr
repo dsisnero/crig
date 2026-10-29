@@ -5,6 +5,7 @@ require "./output_cap"
 require "./event"
 require "./stream_decoder"
 require "./mistral_body"
+require "./deepseek_body"
 require "../../completion"
 require "../../../../wire/wire"
 require "../../../../wire/encoded"
@@ -164,7 +165,7 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case @quirks.rewrite
-              in .none?, .mistral?
+              in .none?, .mistral?, .deep_seek?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
@@ -180,6 +181,8 @@ module Crig
                 body
               in .mistral?
                 MistralBody.apply(body)
+              in .deep_seek?
+                DeepSeekBody.apply(body)
               end
             end
 

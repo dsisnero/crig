@@ -85,7 +85,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
 
     # DeepSeek keeps echoing it: its thinking tool loops require the field.
     deepseek = body_rewrite_body(
-      body_rewrite_wire("deepseek", Crig::Providers::OpenAI::Wire::Chat::Quirks.compatible)
+      body_rewrite_wire("deepseek", Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek)
         .encode(body_rewrite_history("deepseek"), Crig::Wire::Mode::Unary)
     )
     deepseek["messages"].as_a[1]["reasoning_content"].as_s.should eq("private chain")
