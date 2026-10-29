@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Chat wire dialect rewrites, starting with Groq (upstream #2538,
+- `7359621` Phase 7 — Chat wire dialect rewrites, starting with Groq (upstream #2538,
   #1890): a mixed `additional_params.tools` array now splits by shape — function
   entries merge into the typed tools, bare native entries stay behind — and
   `ChatWire#prepare` applies the dialect's typed rewrite before the body is
