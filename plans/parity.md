@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the first unchecked item in the current phase (Phase 7) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **Moonshot onto the wire** (the first unchecked *leaf* in the file is the malformed-input driver, which is Next up #2 — do not start there) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -413,30 +413,56 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 1. **Phase 7 — the remaining provider models on the wire.**
    OpenAI Chat, Groq, Perplexity, Hyperbolic, Doubleword and Azure now drive the
-   wire in both modes. What remains:
-   - the other OpenAI-compatible models that still hand-post and parse —
-     Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot — retiring the
-     typed rules the legacy builders duplicate
-     (`MoonshotCompletionRequest`'s refusal/steering,
-     `HuggingfaceCompletionRequest`'s `model_identifier`) and the `post_json`
-     paths, then Perplexity's now
-     bypassed typed message/request structs once their characterization cells
-     move to the wire. Hugging Face is still in this group even though its
-     `BodyRewrite::HuggingFaceRouter`/`SubRoute` is ported: its model still
-     hand-posts and parses through `HuggingfaceCompletionRequest` and
-     `process_compatible_sse_stream`. The pattern is
-     Groq's/Perplexity's/Hyperbolic's/Doubleword's/Azure's:
-     `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
-     `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
-     `Completion::WireResponseMetadata` for the span, and `WireChoices` for
-     streaming (dropping the provider's own streaming envelope). A dialect that
-     addresses its model outside the body needs wire support: Azure's
-     deployment routing showed what that costs (`Chat::Routing` +
-     `ChatWire#api_version`), so check `Quirks` first — Moonshot's steering is
-     already there.
-   - then the streamed malformed-input driver (item 2) can feed the wire's
-     typed `MalformedToolInput` into the run's recovery.
+   wire in both modes. **Start with Moonshot** — it is the cheapest one left
+   because the wire already carries every rule its legacy builder duplicates
+   (verified against `vendor/rig` and the shipped wire code, so no new wire
+   capability is needed):
 
+   - *Write first*: `spec/crig/providers/moonshot_wire_model_spec.cr`, in the
+     shape of `spec/crig/providers/azure_wire_model_spec.cr` (a
+     `FakeOpenAIChatServer` from `spec/support/parity_helpers.cr` bound to
+     `127.0.0.1:0`, the client pointed at `http://127.0.0.1:#{port}/v1`). Cells:
+     a `required` tool choice becomes `auto` **plus** the extra user turn
+     `"Please select a tool to handle the current issue."`; a `specific` choice
+     raises `CompletionError` with `"Moonshot does not support forcing a
+     specific tool"` before anything is sent; `reasoning_content` replays only
+     for the `moonshot` issuer; a unary body has no `stream` key, the provider
+     is `"moonshot"` and `raw_response` is the whole body; a stream carries the
+     folded terminal record and the chunk id.
+   - *Then*: `CompletionModel#completion`/`#stream` drive
+     `ChatWire` with `Quirks.moonshot` (`supports_response_format: false`,
+     `BodyRewrite::Moonshot` → `ChatWire#prepare`'s `steer_moonshot_tool_choice`,
+     i.e. both legacy rules already ported), `Driver::Model`,
+     `HttpTransport(Native.new(HttpClient.origin(@client.base_url)))` and
+     `Completion::WireResponseMetadata` for the span; `WireChoices` for the
+     stream. Delete `MoonshotCompletionRequest`, its `ToolChoice` enum, the
+     `StreamingProfile` SSE parser, `ApiResponse`/`MoonshotError` (check the
+     Anthropic-compatible half of the file first — `MOONSHOT_ANTHROPIC_BASE_URL`
+     and its `completion_model` overload stay).
+   - *Watch out*: the port's `Client` default is the China endpoint
+     (`https://api.moonshot.cn/v1`) while upstream's `MOONSHOT` dialect defaults
+     to `https://api.moonshot.ai/v1`; leave the builder default alone (it is the
+     provider's own surface, not the wire) but keep `.global`/`.china` working.
+     Upstream keeps `max_tokens` (the legacy cap) for Moonshot, and the
+     `openai_vendor!`-generated provider name is `"moonshot"`.
+   - *Then*, in the same style, the rest of the group:
+     MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot — and Hugging Face, whose
+     `BodyRewrite::HuggingFaceRouter`/`SubRoute` is already ported but whose
+     model still hand-posts and parses through `HuggingfaceCompletionRequest` and
+     `process_compatible_sse_stream`.
+
+   The shape of every one of these is the same:
+   `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
+   `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
+   `Completion::WireResponseMetadata` for the span, and `WireChoices` for
+   streaming (dropping the provider's own streaming envelope and SSE parser).
+   Check `Quirks` before writing code: every rule this group duplicates by hand
+   so far already lives on the wire (Moonshot's steering/refusal, Hugging Face's
+   `SubRoute`, DeepSeek's flattening). The one dialect that needed new wire
+   capability was Azure (deployment routing → `Chat::Routing` +
+   `ChatWire#api_version`), which is a five-line change when it happens.
+   After the providers, item 2 below (the streamed malformed-input driver) is
+   what closes Phase 7.
 
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
    The assembler seam and the run's recovery are ported; the driver is what
@@ -513,12 +539,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 274 files, 0 failures (~10 min first compile)
-crystal spec                           # 2679 examples, 0 failures, 0 errors
+ameba src spec                         # 275 files, 0 failures (~10 min first compile)
+crystal spec                           # 2685 examples, 0 failures, 0 errors
 ```
 
-Last green at the bundled-HTTP-client commit.
+Last green at the Azure-on-the-wire commit (`4957405`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
+Under heavy machine load a full `crystal spec` can stall for 30+ minutes
+without printing (load average 60+); it is not a failure until a re-run under a
+calmer machine fails.
 
 ### Trajectory
 
@@ -538,7 +567,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, the llama.cpp/Moonshot/Hugging Face typed rewrites (refusal, steering, `SubRoute` model qualification) plus the forced-function `ToolChoice`, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, the llama.cpp/Moonshot/Hugging Face typed rewrites (refusal, steering, `SubRoute` model qualification) plus the forced-function `ToolChoice`, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done, and the Chat client's switch onto the wire has landed provider by provider (OpenAI Chat, Groq, Perplexity, Hyperbolic, Doubleword, Azure); the remaining OpenAI-compatible models (Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot, Hugging Face), the streamed driver that feeds the provider's typed error into the invalid-tool recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
@@ -553,7 +582,10 @@ do not re-derive state from git history. At the start of every session:
 
 1. Read the [Where we are](#where-we-are) block above: [Plan files](#plan-files-status-and-what-is-being-worked-on)
    (which plan is live), **Last landed**, **Next up**, and the **Crystal porting
-   gotchas**. Open [plans/v43.md](./v43.md) for the unchecked item. The
+   gotchas**. The next feature is the one **Next up #1** names — open
+   [plans/v43.md](./v43.md) for *that* item: its first unchecked leaf is not
+   necessarily next (the provider-model work lands item by item, while the
+   malformed-input driver is Next up #2). The
    generated inventory's `missing` rows lag the code — verify a candidate
    against `spec/` before trusting it.
 2. Skim `git log --oneline -10` and `git status`. The last commit should be the
