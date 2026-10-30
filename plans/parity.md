@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Hyperbolic on the wire (upstream #2538): both modes drive
+- `f9c5d7c` Phase 7 — Hyperbolic on the wire (upstream #2538): both modes drive
   `ChatWire` with `Quirks.hyperbolic` (no tools or structured output, and the
   plain-text rewrite that strips tool-exchange remnants), so a tool turn never
   reaches the endpoint, a unary reply folds through the same decoder (its
@@ -384,7 +384,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining provider models on the wire.**
-   OpenAI Chat and Groq now drive the wire in both modes. What remains:
+   OpenAI Chat, Groq, Perplexity and Hyperbolic now drive the wire in both
+   modes. What remains:
    - the other OpenAI-compatible models that still hand-post and parse —
      Azure, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
      Together, Copilot — retiring the typed rules the legacy builders
@@ -392,7 +393,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Doubleword
      `ToolChoice` mapping) and the `post_json` paths, then Perplexity's now
      bypassed typed message/request structs once their characterization cells
-     move to the wire. The pattern is Groq's/Perplexity's:
+     move to the wire. The pattern is Groq's/Perplexity's/Hyperbolic's:
      `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
      `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
      `Completion::WireResponseMetadata` for the span, and `WireChoices` for
