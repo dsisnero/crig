@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Chat streaming on the wire (upstream #2538): `Crig::Streaming::
+- `ba22fe6` Phase 7 — Chat streaming on the wire (upstream #2538): `Crig::Streaming::
   WireChoices` bridges the wire's `StreamEvent` sequence into the
   `RawStreamingChoice` vocabulary the agent consumes — text and reasoning
   fragments one-to-one, a tool call announced whole when its part closes —
