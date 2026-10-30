@@ -128,15 +128,6 @@ module Crig
         end
       end
 
-      struct ApiErrorResponse
-        include JSON::Serializable
-
-        getter message : String
-
-        def initialize(@message : String)
-        end
-      end
-
       struct Client
         getter auth : AzureOpenAIAuth
         getter endpoint : String
@@ -316,85 +307,6 @@ module Crig
         end
       end
 
-      struct AzureOpenAICompletionRequest
-        getter model : String
-        getter messages : Array(Crig::Providers::OpenAI::Chat::Message)
-        getter temperature : Float64?
-        getter tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition)
-        getter tool_choice : JSON::Any?
-        getter additional_params : JSON::Any?
-
-        def initialize(
-          @model : String,
-          @messages : Array(Crig::Providers::OpenAI::Chat::Message),
-          @temperature : Float64? = nil,
-          @tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition) = [] of Crig::Providers::OpenAI::Chat::ToolDefinition,
-          @tool_choice : JSON::Any? = nil,
-          @additional_params : JSON::Any? = nil,
-        )
-        end
-
-        def self.from_request(default_model : String, request : Crig::Completion::Request::CompletionRequest) : self
-          params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(default_model, request, gateway: "azure.openai")
-          payload = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).to_json_value.as_h
-          new(
-            payload["model"].as_s,
-            payload["messages"].as_a.map { |value| Crig::Providers::OpenAI::Chat::Message.from_json_value(value) },
-            payload["temperature"]?.try(&.as_f?),
-            payload["tools"]?.try(&.as_a?).try do |values|
-              values.map do |value|
-                function = value["function"]
-                Crig::Providers::OpenAI::Chat::ToolDefinition.new(
-                  Crig::Providers::OpenAI::Chat::FunctionDefinition.new(
-                    function["name"].as_s,
-                    function["description"].as_s,
-                    function["parameters"],
-                    function["strict"]?.try(&.as_bool?),
-                  ),
-                  value["type"].as_s,
-                )
-              end
-            end || [] of Crig::Providers::OpenAI::Chat::ToolDefinition,
-            payload["tool_choice"]?,
-            request.output_schema ? payload.reject { |key, _| {"model", "messages", "temperature", "tools", "tool_choice"}.includes?(key) }.empty? ? nil : JSON.parse(payload.reject { |key, _| {"model", "messages", "temperature", "tools", "tool_choice"}.includes?(key) }.to_json) : request.additional_params,
-          )
-        end
-
-        def to_json_value : JSON::Any
-          payload = OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "messages" do
-                json.array do
-                  @messages.each(&.to_json_value.to_json(json))
-                end
-              end
-              if temperature = @temperature
-                json.field "temperature", temperature
-              end
-              unless @tools.empty?
-                json.field "tools" do
-                  json.array do
-                    @tools.each(&.to_json_value.to_json(json))
-                  end
-                end
-              end
-              if tool_choice = @tool_choice
-                json.field "tool_choice" do
-                  tool_choice.to_json(json)
-                end
-              end
-            end
-          end
-
-          if additional_params = @additional_params
-            JSON.parse(OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
-          else
-            payload
-          end
-        end
-      end
-
       struct CompletionModel
         include Crig::Completion::CompletionModel
 
@@ -416,144 +328,52 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # Both modes go through the v0.43 wire with Azure's dialect quirks
+        # (upstream #2538): the deployment is in the URL and the endpoint is
+        # versioned by `api-version`, so the body is the shared Chat body and
+        # one decoder folds both reply shapes. The credential (an `api-key`
+        # header, or an Entra token as a bearer) is a caller header.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = AzureOpenAICompletionRequest.from_request(@model, request).to_json_value
+          span = Crig::Span.chat_span("azure.openai", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            @client.chat_completion_path(@model),
-            payload.to_json,
-            "azure",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            if error = parsed["message"]?
-              raise Crig::Completion::CompletionError.new(error.as_s)
-            elsif error = parsed["error"]?
-              raise Crig::Completion::CompletionError.new(error["message"].as_s)
-            end
-            Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(parsed).to_completion_response(parsed, "azure")
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = AzureOpenAICompletionRequest.from_request(@model, request).to_json_value.as_h
-          payload = OpenAI.merge_json_hashes(
-            payload,
-            {
-              "stream"         => JSON::Any.new(true),
-              "stream_options" => JSON.parse(%({"include_usage":true})),
-            }
-          )
-          response = @client.post_chat_completion(@model, payload.to_json, {"Accept" => "text/event-stream"})
-          text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-
-          raw_choices = parse_streaming_choices(text)
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
         def with_model(model : String) : self
           self.class.new(@client, model)
         end
 
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "azure.openai",
+            model: @model,
+            base_url: @client.endpoint,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.azure,
+            headers: @client.auth.headers,
+            api_version: @client.api_version,
+          )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.endpoint))
+            ),
+          )
+        end
+
         def into_agent_builder : Crig::AgentBuilder(self)
           Crig::AgentBuilder(self).new(self)
-        end
-
-        # ameba:disable Metrics/CyclomaticComplexity
-        private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
-          tool_calls = {} of Int32 => {String, String, String}
-          final_response = Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse.new
-          message_id : String? = nil
-
-          text.each_line do |line|
-            next unless line.starts_with?("data:")
-            data = line.lchop("data:").strip
-            next if data.empty? || data == "[DONE]"
-
-            chunk_json = JSON.parse(data)
-            if id = chunk_json["id"]?.try(&.as_s?)
-              unless message_id
-                message_id = id
-                raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message_id(id)
-              end
-            end
-
-            chunk = Crig::Providers::OpenAI::Chat::Streaming::CompletionChunk.from_json_value(chunk_json)
-            final_response = chunk.response || final_response
-
-            chunk.choices.each do |choice|
-              delta = choice.delta
-              if content = delta.content
-                raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(content)
-              end
-
-              delta.tool_calls.each do |tool_call|
-                index = tool_call.index
-                id = tool_call.id || tool_calls[index]?.try(&.[0]) || ""
-                name = tool_call.function.name || tool_calls[index]?.try(&.[1]) || ""
-                arguments = tool_call.function.arguments || tool_calls[index]?.try(&.[2]) || ""
-                tool_calls[index] = {id, name, arguments}
-
-                if tool_call.function.name
-                  raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).tool_call_delta(
-                    id,
-                    id.empty? ? index.to_s : id,
-                    Crig::ToolCallDeltaContent.name(name),
-                  )
-                end
-
-                if tool_call.function.arguments
-                  raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).tool_call_delta(
-                    id,
-                    id.empty? ? index.to_s : id,
-                    Crig::ToolCallDeltaContent.delta(arguments),
-                  )
-                end
-              end
-
-              if choice.finish_reason.try(&.tool_calls?)
-                tool_calls.keys.sort!.each do |index|
-                  id, name, arguments = tool_calls[index]
-                  raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).tool_call(
-                    Crig::RawStreamingToolCall.new(
-                      id,
-                      name,
-                      parse_json_or_string(arguments),
-                      id.empty? ? index.to_s : id,
-                    )
-                  )
-                end
-              end
-            end
-          end
-
-          tool_calls.keys.sort!.each do |index|
-            id, name, arguments = tool_calls[index]
-            raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).tool_call(
-              Crig::RawStreamingToolCall.new(
-                id,
-                name,
-                parse_json_or_string(arguments),
-                id.empty? ? index.to_s : id,
-              )
-            )
-          end
-
-          raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(final_response.token_usage)
-          )
-          raw_choices
-        end
-
-        # ameba:enable Metrics/CyclomaticComplexity
-
-        private def parse_json_or_string(value : String) : JSON::Any
-          JSON.parse(value)
-        rescue
-          JSON::Any.new(value)
         end
       end
 

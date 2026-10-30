@@ -1013,8 +1013,8 @@ src/providers/openai/wire/tests.rs::test::a_dialect_without_a_verify_endpoint_re
 src/providers/openai/wire/tests.rs::test::a_gateway_configuration_round_trips_without_its_credential	missing	-	baseline
 src/providers/openai/wire/tests.rs::test::a_serialized_configuration_carries_no_key_material	missing	-	baseline
 src/providers/openai/wire/tests.rs::test::an_unknown_dialect_name_is_rejected	missing	-	baseline
-src/providers/openai/wire/tests.rs::test::azure_accepts_either_credential_under_its_own_header	missing	-	baseline
-src/providers/openai/wire/tests.rs::test::azure_routes_the_model_through_the_url	missing	-	baseline
+src/providers/openai/wire/tests.rs::test::azure_accepts_either_credential_under_its_own_header	ported	spec/crig/providers/azure_wire_model_spec.cr,spec/crig/providers/azure_main_spec.cr	The account key travels as `api-key` and the Entra token as `Authorization: Bearer …`, asserted from the recorded request headers (both cells).
+src/providers/openai/wire/tests.rs::test::azure_routes_the_model_through_the_url	ported	spec/crig/providers/azure_wire_model_spec.cr	Equivalent characterization end to end: an Azure handle posts to `{endpoint}/openai/deployments/{deployment}/chat/completions?api-version=2024-10-21` (the fake server only answers that resource), a request model override does not change the deployment, while a path-routed wire keeps the base-URL path.
 src/providers/openai/wire/tests.rs::test::every_dialect_is_reachable_by_name	missing	-	baseline
 src/providers/openai/wire/tests.rs::test::every_dialects_listing_and_verify_urls_match_the_recorded_paths	missing	-	baseline
 src/providers/openai/wire/tests.rs::test::llamacpp_serves_its_operational_routes_unversioned	missing	-	baseline

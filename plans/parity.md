@@ -36,6 +36,20 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Azure on the wire (upstream #2538): both modes drive `ChatWire`
+  with `Quirks.azure` — the first dialect with **deployment routing**, so the
+  wire grew real `Routing` (`Path`/`AzureDeployment`) and an `api_version`:
+  the target is `{endpoint}/openai/deployments/{deployment}/chat/completions?
+  api-version=…`, the deployment is the handle's model (a per-request model
+  override changes the body but never the endpoint, as upstream documents), and
+  the credential stays a caller header (`api-key` or an Entra bearer). Azure's
+  typed request class and its streaming parser are deleted — the legacy
+  `stream` did not even compile (`chunk.response`), which the wire removes.
+  Coverage: `spec/crig/providers/azure_wire_model_spec.cr` (deployment target
+  and `api-version`, body without `stream`, provider `azure.openai`, pinned
+  deployment under an override, both credentials, streamed terminal record).
+  Remaining: Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot, and
+  Hugging Face (still hand-posting despite its ported rewrite).
 - Phase 7 — Doubleword on the wire (upstream #2538): both modes drive
   `ChatWire` with `Quirks.doubleword` (the baseline dialect whose only
   deviation is the untrustworthy reasoning count), so a tool turn and a
@@ -390,18 +404,20 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   suppression, OpenRouter's reasoning respelling/image-hint drop/prompt-cache
   boundary, the plain-text Mira/Perplexity/Hyperbolic history branches,
   llama.cpp's and Moonshot's tool-choice refusals and Moonshot's steering
-  turn, and the Hugging Face router's `SubRoute` model qualification).
-  Many unary Chat cells are already ported.
+  turn, and the Hugging Face router's `SubRoute` model qualification). It also
+  addresses the model in the URL for Azure (`Chat::Routing::AzureDeployment`
+  plus `ChatWire#api_version`: `{endpoint}/openai/deployments/{deployment}
+  {path}?api-version=…`). Many unary Chat cells are already ported.
 
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining provider models on the wire.**
-   OpenAI Chat, Groq, Perplexity, Hyperbolic and Doubleword now drive the wire
-   in both modes. What remains:
+   OpenAI Chat, Groq, Perplexity, Hyperbolic, Doubleword and Azure now drive the
+   wire in both modes. What remains:
    - the other OpenAI-compatible models that still hand-post and parse —
-     Azure, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
-     Together, Copilot — retiring the typed rules the legacy builders
-     duplicate (`MoonshotCompletionRequest`'s refusal/steering,
+     Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot — retiring the
+     typed rules the legacy builders duplicate
+     (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`) and the `post_json`
      paths, then Perplexity's now
      bypassed typed message/request structs once their characterization cells
@@ -409,11 +425,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
      `BodyRewrite::HuggingFaceRouter`/`SubRoute` is ported: its model still
      hand-posts and parses through `HuggingfaceCompletionRequest` and
      `process_compatible_sse_stream`. The pattern is
-     Groq's/Perplexity's/Hyperbolic's/Doubleword's:
+     Groq's/Perplexity's/Hyperbolic's/Doubleword's/Azure's:
      `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
      `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
      `Completion::WireResponseMetadata` for the span, and `WireChoices` for
-     streaming (dropping the provider's own streaming envelope);
+     streaming (dropping the provider's own streaming envelope). A dialect that
+     addresses its model outside the body needs wire support: Azure's
+     deployment routing showed what that costs (`Chat::Routing` +
+     `ChatWire#api_version`), so check `Quirks` first — Moonshot's steering is
+     already there.
    - then the streamed malformed-input driver (item 2) can feed the wire's
      typed `MalformedToolInput` into the run's recovery.
 

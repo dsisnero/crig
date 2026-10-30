@@ -1,4 +1,5 @@
 require "./body_rewrite"
+require "./routing"
 
 module Crig
   module Providers
@@ -52,6 +53,8 @@ module Crig
             getter? accepts_file_ids : Bool
             # The path this dialect's completion endpoint answers on.
             getter completion_path : String
+            # How the dialect addresses its model in the URL.
+            getter routing : Routing
             # How the dialect rewrites the shared request before it is sent.
             getter rewrite : BodyRewrite
 
@@ -70,6 +73,7 @@ module Crig
               @supports_image_tool_results : Bool = false,
               @accepts_file_ids : Bool = true,
               @completion_path : String = "/chat/completions",
+              @routing : Routing = Routing::Path,
               @rewrite : BodyRewrite = BodyRewrite::None,
             )
             end
@@ -201,6 +205,15 @@ module Crig
             # completion, so the count cannot be trusted (upstream #2631).
             def self.doubleword : self
               new(reliable_reasoning_count: false)
+            end
+
+            # Azure OpenAI: the deployment is in the URL and the endpoint is
+            # versioned by an `api-version` query parameter, so its target is
+            # built differently from every other dialect on this wire. Its
+            # credential (`api-key` or an Entra bearer) is a caller header,
+            # like every dialect's.
+            def self.azure : self
+              new(routing: Routing::AzureDeployment)
             end
           end
         end

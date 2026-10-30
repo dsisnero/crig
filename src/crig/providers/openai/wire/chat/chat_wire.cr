@@ -65,6 +65,9 @@ module Crig
             # The backend the router forwards to, which decides how a model is
             # addressed (Hugging Face's Fireworks sub-provider qualifies it).
             getter sub_route : Crig::Providers::OpenAI::Wire::SubRoute
+            # The `api-version` an Azure deployment target carries. Empty for
+            # a dialect that does not version its endpoints.
+            getter api_version : String
 
             def initialize(
               @provider : String,
@@ -77,6 +80,7 @@ module Crig
               @request_id_header : String? = nil,
               @prompt_caching : Bool = false,
               @sub_route : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.default,
+              @api_version : String = "",
             )
             end
 
@@ -391,8 +395,20 @@ module Crig
               body
             end
 
+            # The target this dialect's completion endpoint answers on. Azure
+            # puts the deployment in the URL and versions it with
+            # `api-version`; the deployment is the handle's model, so a
+            # per-request override changes the body but never the endpoint
+            # (upstream `Chat::encode_with_headers`).
             private def uri : String
-              "#{@base_url.rstrip('/')}/#{@quirks.completion_path.lstrip('/')}"
+              path = @quirks.completion_path
+              case @quirks.routing
+              in .path?
+                "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
+              in .azure_deployment?
+                "#{@base_url.rstrip('/')}/openai/deployments/#{@model.lstrip('/')}#{path}" \
+                "?api-version=#{@api_version}"
+              end
             end
 
             # The resolved model, not the handle's, decides the spelling: a
