@@ -57,22 +57,6 @@ module Crig
         end
       end
 
-      struct ApiResponse(T)
-        getter ok : T?
-        getter error : ApiErrorResponse?
-
-        def initialize(@ok : T? = nil, @error : ApiErrorResponse? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any, & : JSON::Any -> T) : self
-          if message = value.as_h["message"]?.try(&.as_s?)
-            new(error: ApiErrorResponse.new(message))
-          else
-            new(ok: yield value)
-          end
-        end
-      end
-
       enum ReasoningFormat
         Parsed
         Raw
@@ -278,20 +262,6 @@ module Crig
         end
       end
 
-      struct StreamingCompletionResponse
-        include JSON::Serializable
-        include Crig::Completion::GetTokenUsage
-
-        getter usage : Crig::Providers::OpenAI::OpenAIUsage
-
-        def initialize(@usage : Crig::Providers::OpenAI::OpenAIUsage)
-        end
-
-        def token_usage : Crig::Completion::Usage?
-          @usage.to_crig_usage
-        end
-      end
-
       struct CompletionModel
         include Crig::Completion::CompletionModel
 
@@ -347,110 +317,14 @@ module Crig
           )
         end
 
+        # A streamed turn goes through the same wire as a unary one (upstream
+        # #2538): the wire decodes Groq's event stream (its `reasoning` key
+        # included) into typed events, and `WireChoices` presents them as the
+        # legacy choice sequence with the folded turn as the terminal record.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          base = GroqCompletionRequest.from_request(@model, request)
-          payload = GroqCompletionRequest.new(
-            base.model,
-            base.messages,
-            base.temperature,
-            base.tools,
-            base.tool_choice,
-            base.additional_params,
-            true,
-            StreamOptions.new(true),
-          )
-          response = @client.post_json("/chat/completions", payload.to_json, "text/event-stream")
-          body = response.body
-          if response.status_code >= 400
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, body, response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
-
-          Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(parse_streaming_choices(body))
-        end
-
-        private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(StreamingCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(StreamingCompletionResponse)
-          calls = {} of Int32 => {String, String, String}
-          final_usage = Crig::Providers::OpenAI::OpenAIUsage.new
-
-          text.each_line do |line|
-            stripped = line.strip
-            next if stripped.empty? || !stripped.starts_with?("data:")
-            payload = stripped.lchop("data:").strip
-            next if payload == "[DONE]"
-
-            parsed = JSON.parse(payload)
-            if usage = parsed["usage"]?
-              final_usage = Crig::Providers::OpenAI::OpenAIUsage.from_json(usage.to_json)
-            end
-
-            choice = parsed["choices"]?.try(&.as_a?.try(&.first?))
-            next unless choice
-            delta = choice["delta"]?.try(&.as_h?) || next
-
-            if reasoning = delta["reasoning"]?.try(&.as_s?)
-              raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).reasoning_delta(nil, reasoning)
-            end
-
-            if content = delta["content"]?.try(&.as_s?)
-              raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message(content) unless content.empty?
-            end
-
-            tool_calls = delta["tool_calls"]?.try(&.as_a?) || [] of JSON::Any
-            tool_calls.each do |entry|
-              append_streaming_tool_call(raw_choices, calls, entry)
-            end
-          end
-
-          calls.each_value do |(id, name, arguments)|
-            parsed_arguments = parse_json_or_string(arguments)
-            raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).tool_call(
-              Crig::RawStreamingToolCall.new(id, name, parsed_arguments)
-            )
-          end
-
-          raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).final_response(
-            StreamingCompletionResponse.new(final_usage)
-          )
-          raw_choices
-        end
-
-        private def append_streaming_tool_call(
-          raw_choices : Array(Crig::RawStreamingChoice(StreamingCompletionResponse)),
-          calls : Hash(Int32, {String, String, String}),
-          entry : JSON::Any,
-        ) : Nil
-          hash = entry.as_h
-          index = hash["index"]?.try(&.as_i?) || 0
-          id = hash["id"]?.try(&.as_s?) || ""
-          function = hash["function"]?.try(&.as_h?) || {} of String => JSON::Any
-          name = function["name"]?.try(&.as_s?) || ""
-          arguments = function["arguments"]?.try(&.as_s?) || ""
-
-          if !name.empty? && arguments.empty?
-            calls[index] = {id, name, ""}
-            return
-          end
-
-          if name.empty? && !arguments.empty?
-            if existing = calls[index]?
-              calls[index] = {existing[0], existing[1], existing[2] + arguments}
-            end
-            return
-          end
-
-          parsed_arguments = parse_json_or_string(arguments)
-          raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).tool_call(
-            Crig::RawStreamingToolCall.new(id, name, parsed_arguments)
-          )
-        end
-
-        private def parse_json_or_string(value : String) : JSON::Any
-          JSON.parse(value)
-        rescue
-          JSON::Any.new(value)
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

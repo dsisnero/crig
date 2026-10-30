@@ -36,6 +36,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Groq streaming on the wire (upstream #2538): `stream` drives the
+  same `ChatWire` as the unary path and presents `WireChoices` (Groq's
+  streamed `reasoning` key included), so a streamed turn now carries the
+  folded terminal record (usage, finish reason, response id) the legacy parser
+  never produced, the chunk id as the message id, and one assembled tool call
+  at close. Groq's own streaming envelope, its SSE parser, and its unused
+  `ApiResponse` are deleted. Coverage:
+  `spec/crig/providers/groq_wire_stream_spec.cr`. The other
+  OpenAI-compatible providers remain.
 - `bacf475` Phase 7 — Groq unary completion on the wire (upstream #2538): the Groq model
   now builds a `ChatWire` with `Quirks.groq` (legacy output cap, the
   compound-tool/reasoning body rewrite) and drives
@@ -353,20 +362,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining provider models on the wire.**
-   OpenAI Chat drives the wire in both modes; Groq's unary path now does too
-   (`Quirks.groq`, `HttpClient.origin`, `Completion::WireResponseMetadata`).
-   What remains:
-   - Groq's streamed path (its own `StreamingCompletionResponse` type is what
-     the wire's `WireChoices` would replace), then the other
-     OpenAI-compatible models that still hand-post and parse — Azure,
-     Hyperbolic, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together,
-     Perplexity, Copilot — retiring the typed rules the legacy builders
-     duplicate (`MoonshotCompletionRequest`'s refusal/steering,
+   OpenAI Chat and Groq now drive the wire in both modes. What remains:
+   - the other OpenAI-compatible models that still hand-post and parse —
+     Azure, Hyperbolic, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
+     Together, Perplexity, Copilot — retiring the typed rules the legacy
+     builders duplicate (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Doubleword
-     `ToolChoice` mapping) and the `post_json` paths. The pattern is the Groq
-     unary one: `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
-     `HttpTransport(Native.new(HttpClient.origin(base_url)))`, and the shared
-     `WireResponseMetadata` for the span;
+     `ToolChoice` mapping) and the `post_json` paths. The pattern is Groq's:
+     `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
+     `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
+     `Completion::WireResponseMetadata` for the span, and `WireChoices` for
+     streaming (dropping the provider's own streaming envelope);
    - then the streamed malformed-input driver (item 2) can feed the wire's
      typed `MalformedToolInput` into the run's recovery.
 
@@ -447,12 +453,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 274 files, 0 failures (~10 min first compile)
-crystal spec                           # 2673 examples (2671 green before the Groq-wire feature; its
-                                       # affected suites — providers/telemetry/agent/driver/streaming,
-                                       # 1471 — are green after it. A full re-run stalled under
-                                       # unrelated machine load: another checkout's spec held the CPU
-                                       # and a stale `crystal spec` held the cache, the documented
-                                       # abort-under-load case. Re-run when idle.)
+crystal spec                           # 2675 examples, 0 failures, 0 errors
 ```
 
 Last green at the bundled-HTTP-client commit.
