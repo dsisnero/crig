@@ -36,6 +36,18 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Doubleword on the wire (upstream #2538): both modes drive
+  `ChatWire` with `Quirks.doubleword` (the baseline dialect whose only
+  deviation is the untrustworthy reasoning count), so a tool turn and a
+  **forced single tool choice** reach the endpoint the way the shared wire
+  spells them instead of being refused locally, a unary body carries no
+  `stream` key, and a stream ends with the folded terminal record and the
+  chunk id. Doubleword's typed request class (with its local
+  specific-choice refusal and hand-rolled body serializer), its streaming
+  envelope and its unused `ApiResponse` envelope are deleted. Coverage:
+  `spec/crig/providers/doubleword_wire_model_spec.cr`; the usage spec now
+  asserts the dialect's quirk through the wire's terminal record. Remaining:
+  Azure, Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot.
 - `f9c5d7c` Phase 7 — Hyperbolic on the wire (upstream #2538): both modes drive
   `ChatWire` with `Quirks.hyperbolic` (no tools or structured output, and the
   plain-text rewrite that strips tool-exchange remnants), so a tool turn never
@@ -384,16 +396,20 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining provider models on the wire.**
-   OpenAI Chat, Groq, Perplexity and Hyperbolic now drive the wire in both
-   modes. What remains:
+   OpenAI Chat, Groq, Perplexity, Hyperbolic and Doubleword now drive the wire
+   in both modes. What remains:
    - the other OpenAI-compatible models that still hand-post and parse —
-     Azure, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
+     Azure, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
      Together, Copilot — retiring the typed rules the legacy builders
      duplicate (`MoonshotCompletionRequest`'s refusal/steering,
-     `HuggingfaceCompletionRequest`'s `model_identifier`, the Doubleword
-     `ToolChoice` mapping) and the `post_json` paths, then Perplexity's now
+     `HuggingfaceCompletionRequest`'s `model_identifier`) and the `post_json`
+     paths, then Perplexity's now
      bypassed typed message/request structs once their characterization cells
-     move to the wire. The pattern is Groq's/Perplexity's/Hyperbolic's:
+     move to the wire. Hugging Face is still in this group even though its
+     `BodyRewrite::HuggingFaceRouter`/`SubRoute` is ported: its model still
+     hand-posts and parses through `HuggingfaceCompletionRequest` and
+     `process_compatible_sse_stream`. The pattern is
+     Groq's/Perplexity's/Hyperbolic's/Doubleword's:
      `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
      `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
      `Completion::WireResponseMetadata` for the span, and `WireChoices` for

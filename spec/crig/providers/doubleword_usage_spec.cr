@@ -17,14 +17,18 @@ describe "Doubleword usage reasoning quirk" do
   end
 
   it "drops reasoning from a streamed Doubleword usage" do
-    response = Crig::Providers::Doubleword::StreamingCompletionResponse.from_json(%({
-      "usage":{
+    record = Crig::Providers::OpenAI::Wire::Chat::StreamingCompletionResponse.new(
+      usage: JSON.parse(%({
         "prompt_tokens":10,"completion_tokens":5,"total_tokens":15,
         "completion_tokens_details":{"reasoning_tokens":50}
-      }
-    }))
+      })),
+    )
 
-    usage = response.token_usage.not_nil!
+    # The dialect's terminal record normalizes through its own quirk.
+    finish = record.into_finish(
+      Crig::Providers::OpenAI::Wire::Chat::Quirks.doubleword.reliable_reasoning_count?
+    )
+    usage = finish.usage
     usage.input_tokens.should eq(10)
     usage.output_tokens.should eq(5)
     usage.total_tokens.should eq(15)

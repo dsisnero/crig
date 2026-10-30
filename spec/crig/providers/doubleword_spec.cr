@@ -16,31 +16,12 @@ describe Crig::Providers::Doubleword do
     Crig::Providers::Doubleword::QWEN3_EMBEDDING_8B.should eq("Qwen/Qwen3-Embedding-8B")
   end
 
-  it "builds a completion request with the shared openai-compatible shape" do
+  it "exposes a completion model" do
     client = Crig::Providers::Doubleword::Client.new("dummy-key")
     model = client.completion_model(Crig::Providers::Doubleword::QWEN3_5_9B)
-    request = Crig::Completion::Request::CompletionRequestBuilder.new("Hello world!").build
 
-    payload = Crig::Providers::Doubleword::DoublewordCompletionRequest.from_request(Crig::Providers::Doubleword::QWEN3_5_9B, request)
-    json = JSON.parse(payload.to_json)
-
-    json["model"].as_s.should eq("Qwen/Qwen3.5-9B")
-    json["messages"][0]["role"].as_s.should eq("user")
-    json["messages"][0]["content"].as_s.should eq("Hello world!")
-    json["stream"].as_bool.should be_false
-  end
-
-  it "serializes tools into the completion request" do
-    client = Crig::Providers::Doubleword::Client.new("dummy-key")
-    request = Crig::Completion::Request::CompletionRequestBuilder.new("Use a tool.")
-      .tool(Crig::Completion::ToolDefinition.new("alpha", "Alpha tool", JSON.parse(%({"type":"object","properties":{},"required":[]}))))
-      .build
-
-    payload = Crig::Providers::Doubleword::DoublewordCompletionRequest.from_request(Crig::Providers::Doubleword::QWEN3_5_9B, request)
-    json = JSON.parse(payload.to_json)
-
-    json["tools"][0]["type"].as_s.should eq("function")
-    json["tools"][0]["function"]["name"].as_s.should eq("alpha")
+    model.model.should eq(Crig::Providers::Doubleword::QWEN3_5_9B)
+    model.client.base_url.should eq(client.base_url)
   end
 
   it "posts embeddings requests and parses embeddings" do

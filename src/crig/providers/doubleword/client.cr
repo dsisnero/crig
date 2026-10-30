@@ -32,34 +32,6 @@ module Crig
         end
       end
 
-      struct ApiErrorResponse
-        include JSON::Serializable
-
-        getter message : String
-        getter type : String?
-        getter code : String?
-
-        def initialize(@message : String, @type : String? = nil, @code : String? = nil)
-        end
-      end
-
-      struct ApiResponse(T)
-        getter ok : T?
-        getter error : ApiErrorResponse?
-
-        def initialize(@ok : T? = nil, @error : ApiErrorResponse? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any, & : JSON::Any -> T) : self
-          if message = value["error"]?.try(&.as_h?).try(&.["message"]?.try(&.as_s?))
-            error = value["error"].as_h
-            new(error: ApiErrorResponse.new(message, error["type"]?.try(&.as_s?), error["code"]?.try(&.as_s?)))
-          else
-            new(ok: yield value)
-          end
-        end
-      end
-
       struct Client
         getter api_key : Crig::BearerAuth
         getter base_url : String
