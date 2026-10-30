@@ -36,6 +36,14 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 5 — model label handle (upstream #2419): `Crig::Completion::ModelRef`
+  persists as a bare string and compares by that label (`new`/`from`,
+  `as_str`, `to_s`, `==` with a label or a `String`, ordering, transparent
+  serde); Rust's `Arc<str>` wrapper has no Crystal counterpart because the GC
+  already shares immutable strings. Upstream's consumers are the effect/serve
+  layers, so the value is ported on its own. Coverage:
+  `spec/crig/completion/model_ref_spec.cr`. The signature-slot round-trip
+  specs remain in that phase.
 - `27ebe3f` Phase 2/7 — bundled HTTP client (upstream `rig-reqwest`'s
   `ReqwestClient`, #2538): `Crig::HttpClient::Native` is Crystal's
   `HTTP::Client` behind the `HttpClientExt` contract, with a client-owned root
@@ -349,8 +357,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 4. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
    still lacks `with_projection`/`with_analysis_only` because they need the
    observe adapter's `ObservationSink`, which belongs with the telemetry work.
-5. **Phase 5 — remaining provenance work.** The stateful handle round-trips and
-   the signature-slot round-trip specs behind upstream `Sealed<Reasoning>`.
+5. **Phase 5 — remaining provenance work.** The signature-slot round-trip
+   specs behind upstream `Sealed<Reasoning>` (the model label is ported).
 
 ### Crystal porting gotchas (learned the hard way; do not rediscover)
 
@@ -404,8 +412,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 268 files, 0 failures (~10 min first compile)
-crystal spec                           # 2661 examples, 0 failures, 0 errors
+ameba src spec                         # 272 files, 0 failures (~10 min first compile)
+crystal spec                           # 2666 examples, 0 failures, 0 errors
 ```
 
 Last green at the bundled-HTTP-client commit.
@@ -427,7 +435,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`), and the bundled client (`HttpClient::Native` over Crystal's `HTTP::Client`, with `ChatWire` + `Driver::Model` proven end to end over a real socket) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
-| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the stateful handle round-trips and signature-slot round-trip specs are pending |
+| 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
 | 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, the llama.cpp/Moonshot/Hugging Face typed rewrites (refusal, steering, `SubRoute` model qualification) plus the forced-function `ToolChoice`, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done; the client's switch onto the wire, the streamed driver that feeds the provider's typed error into that recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |

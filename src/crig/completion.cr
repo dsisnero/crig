@@ -732,6 +732,7 @@ module Crig
   end
 end
 
+require "./completion/model_ref"
 require "./completion/provider_capabilities"
 require "./completion/message"
 require "./completion/issuer"
