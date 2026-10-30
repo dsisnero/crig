@@ -384,5 +384,20 @@ module Crig
   alias HttpClientError = HttpClient::Error
 end
 
+module Crig
+  module HttpClient
+    # The scheme and authority of `url`, without its path: what a transport
+    # needs when a wire names only the endpoint path. A base URL may carry a
+    # prefix (`/v1`) the wire's path already repeats, so it is dropped here.
+    def self.origin(url : String) : String
+      uri = URI.parse(url)
+      host = "#{uri.scheme}://#{uri.host}"
+      port = uri.port
+      default = uri.scheme == "https" ? 443 : 80
+      port && port != default ? "#{host}:#{port}" : host
+    end
+  end
+end
+
 # The bundled client implements the contract above, so it loads after it.
 require "./http_client/native"

@@ -1982,7 +1982,7 @@ module Crig
 
           response = wire_model.call(request)
 
-          span.record_response_metadata(WireResponseMetadata.new(response))
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
           span.record_token_usage(response.usage)
           response
         end
@@ -2014,32 +2014,9 @@ module Crig
           Crig::Driver::Model.new(
             wire,
             Crig::Driver::HttpTransport.new(
-              Crig::HttpClient::Native.new(origin_of(@client.base_url))
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
             ),
           )
-        end
-
-        private def origin_of(url : String) : String
-          uri = URI.parse(url)
-          host = "#{uri.scheme}://#{uri.host}"
-          port = uri.port
-          default = uri.scheme == "https" ? 443 : 80
-          port && port != default ? "#{host}:#{port}" : host
-        end
-
-        # The span records the identity a wire's folded response carries; the
-        # legacy typed payload exposed the same two fields.
-        private struct WireResponseMetadata
-          def initialize(@response : Crig::Completion::CompletionResponse(JSON::Any))
-          end
-
-          def get_response_id : String? # ameba:disable Naming/AccessorMethodName
-            @response.response_id
-          end
-
-          def get_response_model_name : String? # ameba:disable Naming/AccessorMethodName
-            @response.model
-          end
         end
 
         # A streamed turn goes through the same wire as a unary one

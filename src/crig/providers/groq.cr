@@ -309,24 +309,42 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A unary turn goes through the v0.43 wire with Groq's dialect quirks
+        # (upstream #2538): one decoder for both reply shapes, the legacy
+        # output cap, the compound-tool/reasoning body rewrite, and the
+        # transport's status/headers/request id on a refusal.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = GroqCompletionRequest.from_request(@model, request)
-
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/chat/completions",
-            payload.to_json,
-            "groq",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            if err_msg = parsed["message"]?.try(&.as_s?)
-              raise Crig::Completion::CompletionError.new(err_msg)
-            end
-            envelope = ApiResponse(Crig::Providers::OpenAI::Chat::CompletionResponse).from_json_value(parsed) { |value| Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(value) }
-            completion_response = envelope.ok || raise Crig::Completion::CompletionError.new("Groq response did not include a success payload")
-            completion_response.to_completion_response(parsed, "groq")
+          # Pass-through parameters are validated before they travel.
+          if params = request.additional_params
+            GroqAdditionalParameters.from_json_value(params)
           end
+
+          span = Crig::Span.chat_span("groq", @model, request.preamble, nil)
+          response = wire_model.call(request)
+
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
+        end
+
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "groq",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.groq,
+            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
+            request_id_header: "x-request-id",
+          )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)

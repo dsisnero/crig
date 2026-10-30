@@ -36,6 +36,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Groq unary completion on the wire (upstream #2538): the Groq model
+  now builds a `ChatWire` with `Quirks.groq` (legacy output cap, the
+  compound-tool/reasoning body rewrite) and drives
+  `Driver::Model` + `HttpTransport(Native)`, so a unary turn folds through the
+  same decoder as a stream — hidden reasoning now reaches the choice — and a
+  refusal keeps the transport's status, headers and request id. Its
+  pass-through parameters are still validated before they travel, and the span
+  records the folded response's identity and usage through the shared
+  `Completion::WireResponseMetadata`. The host/path split moved into
+  `HttpClient.origin`. Coverage: `spec/crig/providers/groq_wire_model_spec.cr`.
+  Groq's streamed path and the other OpenAI-compatible providers remain.
 - `ba22fe6` Phase 7 — Chat streaming on the wire (upstream #2538): `Crig::Streaming::
   WireChoices` bridges the wire's `StreamEvent` sequence into the
   `RawStreamingChoice` vocabulary the agent consumes — text and reasoning
@@ -341,16 +352,21 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — retire the duplicated provider rules and the legacy paths.**
-   The Chat model now drives `ChatWire` + `Driver::Model` in both modes
-   (`completion` via `call`, `stream` via `WireChoices`). What remains:
-   - move the other OpenAI-compatible providers onto the same wire (their
-     models still hand-post and parse: Azure, Groq, Hyperbolic, Doubleword,
-     Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Perplexity, Copilot),
-     retiring the typed rules the legacy builders duplicate
-     (`MoonshotCompletionRequest`'s refusal/steering,
-     `HuggingfaceCompletionRequest`'s `model_identifier`, the Groq/Doubleword
-     `ToolChoice` mappings) and the `openai` client `post_json` paths;
+1. **Phase 7 — the remaining provider models on the wire.**
+   OpenAI Chat drives the wire in both modes; Groq's unary path now does too
+   (`Quirks.groq`, `HttpClient.origin`, `Completion::WireResponseMetadata`).
+   What remains:
+   - Groq's streamed path (its own `StreamingCompletionResponse` type is what
+     the wire's `WireChoices` would replace), then the other
+     OpenAI-compatible models that still hand-post and parse — Azure,
+     Hyperbolic, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together,
+     Perplexity, Copilot — retiring the typed rules the legacy builders
+     duplicate (`MoonshotCompletionRequest`'s refusal/steering,
+     `HuggingfaceCompletionRequest`'s `model_identifier`, the Doubleword
+     `ToolChoice` mapping) and the `post_json` paths. The pattern is the Groq
+     unary one: `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
+     `HttpTransport(Native.new(HttpClient.origin(base_url)))`, and the shared
+     `WireResponseMetadata` for the span;
    - then the streamed malformed-input driver (item 2) can feed the wire's
      typed `MalformedToolInput` into the run's recovery.
 
@@ -430,8 +446,13 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 273 files, 0 failures (~10 min first compile)
-crystal spec                           # 2671 examples, 0 failures, 0 errors
+ameba src spec                         # 274 files, 0 failures (~10 min first compile)
+crystal spec                           # 2673 examples (2671 green before the Groq-wire feature; its
+                                       # affected suites — providers/telemetry/agent/driver/streaming,
+                                       # 1471 — are green after it. A full re-run stalled under
+                                       # unrelated machine load: another checkout's spec held the CPU
+                                       # and a stale `crystal spec` held the cache, the documented
+                                       # abort-under-load case. Re-run when idle.)
 ```
 
 Last green at the bundled-HTTP-client commit.

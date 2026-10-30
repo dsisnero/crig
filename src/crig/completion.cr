@@ -733,6 +733,7 @@ module Crig
 end
 
 require "./completion/model_ref"
+require "./completion/wire_response_metadata"
 require "./completion/provider_capabilities"
 require "./completion/message"
 require "./completion/issuer"
