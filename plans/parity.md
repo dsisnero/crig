@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Perplexity on the wire (upstream #2538): both modes drive
+- `caae5f7` Phase 7 — Perplexity on the wire (upstream #2538): both modes drive
   `ChatWire` with `Quirks.perplexity` (plain-text history with same-role turns
   merged, no tools/structured output, no usage chunk), so a preamble travels
   as a `system` message, a unary body carries no `stream` key, a refusal keeps
