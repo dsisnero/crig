@@ -1,5 +1,23 @@
 require "../../spec_helper"
 
+# Moonshot's replay through the v0.43 wire: Moonshot replays only the reasoning
+# it issued (upstream #2580), joined across blocks the way the shared assistant
+# encoder spells it. The tool-choice rules its legacy builder carried
+# (a `required` choice steered with an extra user turn, a specific one refused)
+# now live on the wire and are characterized in
+# `spec/crig/providers/openai/wire/chat_dialect_rewrite_spec.cr`; the provider's
+# own requests are covered by `moonshot_wire_model_spec.cr`.
+private def moonshot_wire_body(model : String, request : Crig::Completion::Request::CompletionRequest) : JSON::Any
+  wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+    provider: "moonshot",
+    model: model,
+    quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot,
+  )
+  encoded = wire.encode(request, Crig::Wire::Mode::Unary)
+  bytes = encoded.body.bytes || raise "a chat request body is bytes"
+  JSON.parse(String.new(bytes))
+end
+
 describe Crig::Providers::Moonshot do
   it "preserves assistant reasoning alongside a replayed tool call" do
     assistant = Crig::Completion::Message.new(
@@ -13,9 +31,7 @@ describe Crig::Providers::Moonshot do
       .message(assistant)
       .build
 
-    payload = Crig::Providers::Moonshot::MoonshotCompletionRequest
-      .from_request("kimi-k2-thinking", request)
-      .to_json_value
+    payload = moonshot_wire_body("kimi-k2-thinking", request)
 
     payload["messages"].as_a.first["reasoning_content"].as_s.should eq("tool planning")
   end
@@ -33,36 +49,8 @@ describe Crig::Providers::Moonshot do
       .message(assistant)
       .build
 
-    payload = Crig::Providers::Moonshot::MoonshotCompletionRequest
-      .from_request("kimi-k2-thinking", request)
-      .to_json_value
+    payload = moonshot_wire_body("kimi-k2-thinking", request)
 
     payload["messages"].as_a.first["reasoning_content"].as_s.should eq("first thought\nsecond thought")
-  end
-
-  it "coerces required tool choice and appends the vendor steering user turn" do
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Use a tool.")
-      .tool_choice(Crig::Completion::ToolChoice.required)
-      .build
-
-    payload = Crig::Providers::Moonshot::MoonshotCompletionRequest
-      .from_request(Crig::Providers::Moonshot::KIMI_K3, request)
-      .to_json_value
-
-    payload["tool_choice"].as_s.should eq("auto")
-    payload["messages"].as_a.last.should eq(JSON.parse(%({
-      "role":"user","content":"Please select a tool to handle the current issue."
-    })))
-  end
-
-  it "rejects forcing a specific tool with Moonshot's provider error" do
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Use a tool.")
-      .tool_choice(Crig::Completion::ToolChoice.specific(["lookup"]))
-      .build
-
-    expect_raises(Crig::Completion::CompletionError, /Moonshot does not support forcing a specific tool/) do
-      Crig::Providers::Moonshot::MoonshotCompletionRequest
-        .from_request(Crig::Providers::Moonshot::KIMI_K3, request)
-    end
   end
 end

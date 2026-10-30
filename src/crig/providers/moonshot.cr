@@ -51,161 +51,6 @@ module Crig
         end
       end
 
-      struct MoonshotError
-        include JSON::Serializable
-
-        getter message : String
-
-        def initialize(@message : String)
-        end
-      end
-
-      struct ApiErrorResponse
-        include JSON::Serializable
-
-        getter error : MoonshotError
-
-        def initialize(@error : MoonshotError)
-        end
-      end
-
-      struct ApiResponse(T)
-        getter ok : T?
-        getter error : ApiErrorResponse?
-
-        def initialize(@ok : T? = nil, @error : ApiErrorResponse? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any, & : JSON::Any -> T) : self
-          if error = value.as_h["error"]?
-            new(error: ApiErrorResponse.from_json(error.to_json))
-          else
-            new(ok: yield value)
-          end
-        end
-      end
-
-      enum ToolChoice
-        None
-        Auto
-
-        def to_wire : String
-          to_s.downcase
-        end
-
-        def self.from_core(value : Crig::Completion::ToolChoice) : self
-          case value.kind
-          in .none?
-            None
-          in .auto?, .required?
-            Auto
-          in .specific?
-            raise Crig::Completion::CompletionError.new("Moonshot does not support forcing a specific tool")
-          end
-        end
-      end
-
-      struct MoonshotCompletionRequest
-        getter model : String
-        getter messages : Array(Crig::Providers::OpenAI::Chat::Message)
-        getter temperature : Float64?
-        getter tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition)
-        getter max_tokens : Int64?
-        getter tool_choice : ToolChoice?
-        getter additional_params : JSON::Any?
-
-        def initialize(
-          @model : String,
-          @messages : Array(Crig::Providers::OpenAI::Chat::Message),
-          @temperature : Float64? = nil,
-          @tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition) = [] of Crig::Providers::OpenAI::Chat::ToolDefinition,
-          @max_tokens : Int64? = nil,
-          @tool_choice : ToolChoice? = nil,
-          @additional_params : JSON::Any? = nil,
-        )
-        end
-
-        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
-          model = req.model || default_model
-          # Moonshot replays only the reasoning it issued (upstream #2580).
-          issuers = ["moonshot"]
-          req = req.replayable_to(issuers.map { |name| Crig::Completion::Issuer.new(name) })
-          partial_history = [] of Crig::Completion::Message
-          if docs = req.normalized_documents
-            partial_history << docs
-          end
-          partial_history.concat(req.chat_history.to_a)
-
-          full_history = [] of Crig::Providers::OpenAI::Chat::Message
-          if preamble = req.preamble
-            full_history << Crig::Providers::OpenAI::Chat::Message.system(preamble)
-          end
-
-          tool_choice_required = false
-
-          partial_history.each do |message|
-            Crig::Providers::OpenAI::Chat::Message.from_core_message(message, issuers: issuers).each do |item|
-              full_history << item
-            end
-          end
-
-          tool_choice_val = req.tool_choice.try do |choice|
-            if choice.kind.required?
-              tool_choice_required = true
-              ToolChoice::Auto
-            else
-              ToolChoice.from_core(choice)
-            end
-          end
-
-          if tool_choice_required
-            full_history << Crig::Providers::OpenAI::Chat::Message.from_core_message(
-              Crig::Completion::Message.user("Please select a tool to handle the current issue."),
-              issuers: issuers,
-            ).first
-          end
-
-          new(
-            model,
-            full_history,
-            req.temperature,
-            req.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
-            req.max_tokens,
-            tool_choice_val,
-            req.additional_params,
-          )
-        end
-
-        def to_json_value : JSON::Any
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "messages" do
-                json.array do
-                  @messages.each(&.to_json_value.to_json(json))
-                end
-              end
-              json.field "temperature", @temperature unless @temperature.nil?
-              unless @tools.empty?
-                json.field "tools" do
-                  json.array do
-                    @tools.each(&.to_json_value.to_json(json))
-                  end
-                end
-              end
-              json.field "max_tokens", @max_tokens unless @max_tokens.nil?
-              json.field "tool_choice", @tool_choice.try(&.to_wire) if @tool_choice
-            end
-          end
-
-          if additional_params = @additional_params
-            JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
-          else
-            payload
-          end
-        end
-      end
-
       struct Client
         getter api_key : Crig::BearerAuth
         getter base_url : String
@@ -233,20 +78,6 @@ module Crig
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
         end
-
-        def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
-          all_headers = HTTP::Headers{
-            "Authorization" => "Bearer #{@api_key.token}",
-            "Content-Type"  => "application/json",
-            "Accept"        => headers["Accept"]? || "application/json",
-          }
-          headers.each { |key, value| all_headers[key] = value }
-          HTTP::Client.exec("POST", build_uri(path), headers: all_headers, body: body)
-        end
-
-        def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
-        end
       end
 
       struct CompletionModel
@@ -266,101 +97,50 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # Both modes go through the v0.43 wire with Moonshot's dialect quirks
+        # (upstream #2538): the provider is upstream's `openai_vendor!` on the
+        # `MOONSHOT` dialect, which rejects `json_schema` response formats and
+        # takes only `auto`/`none` for a tool choice, so the rewrite steers a
+        # `required` choice with an extra user turn and refuses a specific one
+        # before anything is sent. One decoder folds both reply shapes, so a
+        # stream carries the folded turn and a unary reply keeps the terminal
+        # record the legacy conversion dropped.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = MoonshotCompletionRequest.from_request(@model, request).to_json_value
+          span = Crig::Span.chat_span("moonshot", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/chat/completions",
-            payload.to_json,
-            "moonshot",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            body = ApiResponse(Crig::Providers::OpenAI::Chat::CompletionResponse).from_json_value(parsed) do |value|
-              Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(value)
-            end
-            if error = body.error
-              raise Crig::Completion::CompletionError.new(error.error.message)
-            end
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("Moonshot response did not include a success payload")
-            response_body.to_completion_response(parsed, "moonshot")
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          request_payload = MoonshotCompletionRequest.from_request(@model, request)
-          params = request_payload.additional_params || JSON.parse(%({}))
-          merged = JSON.parse(
-            Crig::Providers::OpenAI.merge_json_hashes(
-              params.as_h,
-              JSON.parse(%({"stream":true,"stream_options":{"include_usage":true}})).as_h
-            ).to_json
-          )
-          payload = MoonshotCompletionRequest.new(
-            request_payload.model,
-            request_payload.messages,
-            request_payload.temperature,
-            request_payload.tools,
-            request_payload.max_tokens,
-            request_payload.tool_choice,
-            merged,
-          ).to_json_value
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
+        end
 
-          response = @client.post_json("/chat/completions", payload.to_json, {"Accept" => "text/event-stream"})
-          text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-
-          profile = StreamingProfile.new
-          items, final_usage = Crig::Providers::Internal::OpenAICompatible.process_compatible_sse_stream(
-            text, profile
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "moonshot",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot,
+            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
           )
-          raw_choices = items.map { |item| Crig::Providers::Internal::OpenAICompatible.convert_to_raw_choice(item, Crig::Client::FinalCompletionResponse) }
-          raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            profile.build_final_response(final_usage)
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
           )
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)
           Crig::AgentBuilder(self).new(self)
-        end
-
-        private struct StreamingProfile
-          def normalize_chunk(data : String) : Crig::Providers::Internal::OpenAICompatible::CompatibleChunk(Crig::Providers::OpenAI::OpenAIUsage)?
-            json = JSON.parse(data)
-            chunk = Crig::Providers::OpenAI::Chat::Streaming::CompletionChunk.from_json_value(json)
-
-            choice = chunk.choices.first?
-            tool_call_chunks = choice.try(&.delta.tool_calls).try(&.map do |tool_call|
-              Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk.new(
-                tool_call.index, tool_call.id, tool_call.function.name, tool_call.function.arguments,
-              )
-            end) || [] of Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk
-
-            compat_choice = Crig::Providers::Internal::OpenAICompatible::CompatibleChoice.new(
-              text: choice.try(&.delta.content),
-              tool_calls: tool_call_chunks,
-            )
-
-            Crig::Providers::Internal::OpenAICompatible::CompatibleChunk(Crig::Providers::OpenAI::OpenAIUsage).new(
-              response_id: json["id"]?.try(&.as_s?),
-              choice: compat_choice,
-              usage: chunk.usage,
-            )
-          end
-
-          def build_final_response(usage : Crig::Providers::OpenAI::OpenAIUsage?) : Crig::Client::FinalCompletionResponse
-            Crig::Client::FinalCompletionResponse.new(usage.try(&.token_usage))
-          end
-
-          def should_evict(existing : Crig::RawStreamingToolCall, incoming : Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk) : Bool
-            false
-          end
-
-          def should_emit_completed_tool_call_immediately(tool_call : Crig::RawStreamingToolCall, incoming : Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk) : Bool
-            false
-          end
         end
       end
 
