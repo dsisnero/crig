@@ -234,7 +234,8 @@ describe Crig::Providers::Perplexity::Client do
     posted = server.requests.first
     posted["model"].as_s.should eq(Crig::Providers::Perplexity::SONAR)
     posted["messages"].as_a.first["role"].as_s.should eq("user")
-    posted["stream"].as_bool.should be_false
+    # The wire omits the mode on a unary body; only a stream asks for one.
+    posted.as_h.has_key?("stream").should be_false
 
     http_server.close
   end
@@ -249,6 +250,7 @@ data: {"id":"pplx-stream","model":"sonar","choices":[{"index":0,"delta":{"role":
 data: {"id":"pplx-stream","model":"sonar","choices":[{"index":0,"delta":{"role":"assistant","content":"world"}}],"usage":{"prompt_tokens":2,"completion_tokens":2,"total_tokens":4}}
 
 data: [DONE]
+
 
 SSE
       }

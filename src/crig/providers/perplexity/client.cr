@@ -41,6 +41,36 @@ module Crig
         end
       end
 
+      struct ClientBuilder
+        getter api_key : String?
+        getter base_url : String
+
+        def initialize(@api_key : String? = nil, @base_url : String = PERPLEXITY_API_BASE_URL)
+        end
+
+        def api_key(api_key : String) : self
+          self.class.new(api_key, @base_url)
+        end
+
+        def base_url(base_url : String) : self
+          self.class.new(@api_key, base_url)
+        end
+
+        def build : Client
+          api_key = @api_key || raise "PERPLEXITY_API_KEY not set"
+          Client.new(api_key, @base_url)
+        end
+      end
+
+      struct ApiErrorResponse
+        include JSON::Serializable
+
+        getter message : String
+
+        def initialize(@message : String)
+        end
+      end
+
       struct ApiResponse(T)
         getter ok : T?
         getter error : ApiErrorResponse?

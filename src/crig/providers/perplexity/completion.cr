@@ -291,60 +291,6 @@ module Crig
         end
       end
 
-      struct StreamingDelta
-        getter role : Role?
-        getter content : String?
-
-        def initialize(@role : Role? = nil, @content : String? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any) : self
-          hash = value.as_h
-          new(
-            hash["role"]?.try { |entry| Role.from_json_value(entry) },
-            hash["content"]?.try(&.as_s?),
-          )
-        end
-      end
-
-      struct StreamingChoice
-        getter index : Int32
-        getter finish_reason : String?
-        getter delta : StreamingDelta
-
-        def initialize(@index : Int32, @delta : StreamingDelta, @finish_reason : String? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any) : self
-          hash = value.as_h
-          new(
-            hash["index"].as_i,
-            StreamingDelta.from_json_value(hash["delta"]),
-            hash["finish_reason"]?.try(&.as_s?),
-          )
-        end
-      end
-
-      struct StreamingCompletionChunk
-        getter id : String
-        getter model : String
-        getter choices : Array(StreamingChoice)
-        getter usage : Usage?
-
-        def initialize(@id : String, @model : String, @choices : Array(StreamingChoice), @usage : Usage? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any) : self
-          hash = value.as_h
-          new(
-            hash["id"].as_s,
-            hash["model"].as_s,
-            hash["choices"].as_a.map { |entry| StreamingChoice.from_json_value(entry) },
-            hash["usage"]?.try(&.as_h?).try { |entry| Usage.from_json(entry.to_json) },
-          )
-        end
-      end
-
       struct CompletionModel
         include Crig::Completion::CompletionModel
 
@@ -362,72 +308,46 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A unary turn goes through the v0.43 wire with Perplexity's dialect
+        # quirks (upstream #2538): plain-text history with same-role turns
+        # merged, no tools or structured output, no usage chunk. One decoder
+        # folds both reply shapes, and a refusal keeps the transport's status,
+        # headers and request id.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = PerplexityCompletionRequest.from_request(@model, request).to_json_value
+          span = Crig::Span.chat_span("perplexity", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/v1/chat/completions",
-            payload.to_json,
-            "perplexity",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            if err_msg = parsed["message"]?.try(&.as_s?)
-              raise Crig::Completion::CompletionError.new(err_msg)
-            end
-            body = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json_value(value) }
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("Perplexity response did not include a success payload")
-            response_body.to_crig_response
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
         end
 
+        # A streamed turn goes through the same wire; `WireChoices` presents
+        # its events in the legacy choice vocabulary with the folded turn as
+        # the terminal record.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = PerplexityCompletionRequest.from_request(@model, request, true).to_json_value
-
-          Crig::Providers::Internal::GenericCompletionModel.send_streaming_request(
-            @client,
-            "/chat/completions",
-            payload.to_json,
-            "perplexity",
-            @model,
-            request.preamble,
-          ) do |text|
-            raw_choices = parse_streaming_choices(text)
-            Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
-          end
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
-        private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
-          final_usage = Usage.new(0, 0, 0)
-          message_id : String? = nil
-
-          text.each_line do |line|
-            next unless line.starts_with?("data:")
-            data = line.lchop("data:").strip
-            next if data.empty? || data == "[DONE]"
-
-            chunk = StreamingCompletionChunk.from_json_value(JSON.parse(data))
-            unless message_id
-              message_id = chunk.id
-              raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message_id(chunk.id)
-            end
-            if usage = chunk.usage
-              final_usage = usage
-            end
-            choice = chunk.choices.first?
-            next unless choice
-            if content = choice.delta.content
-              next if content.empty?
-              raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(content)
-            end
-          end
-
-          raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(final_usage.token_usage)
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "perplexity",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.perplexity,
+            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
           )
-          raw_choices
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

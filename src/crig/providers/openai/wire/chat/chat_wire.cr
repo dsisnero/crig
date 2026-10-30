@@ -366,6 +366,20 @@ module Crig
               map = body.as_h? || return body
               messages = map["messages"]?.try(&.as_a?) || return body
 
+              # A single text part serializes as a bare block; upstream always
+              # sends an array, which its flattening turns into the string a
+              # plain-text dialect takes.
+              if flatten
+                messages.each do |message|
+                  fields = message.as_h?
+                  next unless fields
+                  block = fields["content"]?.try(&.as_h?)
+                  next unless block
+                  text = block["text"]?.try(&.as_s?) || block["refusal"]?.try(&.as_s?)
+                  fields["content"] = JSON::Any.new(text) if text
+                end
+              end
+
               map["messages"] = JSON::Any.new(
                 Crig::Providers::OpenAI::Chat.sanitize_plain_text_history(
                   messages,

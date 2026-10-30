@@ -36,6 +36,19 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Perplexity on the wire (upstream #2538): both modes drive
+  `ChatWire` with `Quirks.perplexity` (plain-text history with same-role turns
+  merged, no tools/structured output, no usage chunk), so a preamble travels
+  as a `system` message, a unary body carries no `stream` key, a refusal keeps
+  the transport's status/headers, and a stream ends with the folded terminal
+  record and message id. The plain-text sanitizer now also turns Crystal's
+  bare one-part system block into the string upstream's array flattening
+  produces. Perplexity's own streaming chunk types, SSE parser and `ApiResponse`
+  envelope are deleted; its typed message/request structs stay for their
+  characterization cells. Coverage:
+  `spec/crig/providers/perplexity_wire_model_spec.cr`. The remaining
+  providers are Azure, Hyperbolic, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi
+  MiMo, Together and Copilot.
 - `7d1cc9f` Phase 7 — Groq streaming on the wire (upstream #2538): `stream` drives the
   same `ChatWire` as the unary path and presents `WireChoices` (Groq's
   streamed `reasoning` key included), so a streamed turn now carries the
@@ -365,10 +378,12 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
    OpenAI Chat and Groq now drive the wire in both modes. What remains:
    - the other OpenAI-compatible models that still hand-post and parse —
      Azure, Hyperbolic, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
-     Together, Perplexity, Copilot — retiring the typed rules the legacy
-     builders duplicate (`MoonshotCompletionRequest`'s refusal/steering,
+     Together, Copilot — retiring the typed rules the legacy builders
+     duplicate (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Doubleword
-     `ToolChoice` mapping) and the `post_json` paths. The pattern is Groq's:
+     `ToolChoice` mapping) and the `post_json` paths, then Perplexity's now
+     bypassed typed message/request structs once their characterization cells
+     move to the wire. The pattern is Groq's/Perplexity's:
      `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
      `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
      `Completion::WireResponseMetadata` for the span, and `WireChoices` for
@@ -453,7 +468,11 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 274 files, 0 failures (~10 min first compile)
-crystal spec                           # 2675 examples, 0 failures, 0 errors
+crystal spec                           # 2677 examples (2675 green before the Perplexity-wire feature;
+                                       # its affected suites — providers/telemetry/agent/driver/streaming,
+                                       # 1475 — are green after it. The full re-run stalled under
+                                       # extreme machine load (load average 37–61 from other checkouts),
+                                       # the documented abort-under-load case. Re-run when idle.)
 ```
 
 Last green at the bundled-HTTP-client commit.
