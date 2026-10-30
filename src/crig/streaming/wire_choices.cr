@@ -1,0 +1,84 @@
+require "./event"
+require "./stream_final"
+
+module Crig
+  module Streaming
+    # Bridges a wire's typed reply into the `RawStreamingChoice` sequence the
+    # agent-facing completion stream consumes (upstream #2538): the wire yields
+    # one `StreamEvent` at a time, while the legacy surface speaks in text,
+    # reasoning and tool-call choices plus a terminal record.
+    #
+    # Text and reasoning fragments map one-to-one; a tool call is announced
+    # when its part closes, carrying the arguments the buffer assembled; the
+    # folded response supplies the terminal record (the provider's own
+    # document, not the last chunk), the usage, and the identity — including
+    # the message id the decoder recorded while the reply was open.
+    module WireChoices
+      alias Choice = RawStreamingChoice(Crig::Client::FinalCompletionResponse)
+
+      def self.from(streamed) : Tuple(Array(Choice), StreamFinal?)
+        choices = [] of Choice
+        while item = streamed.next_item
+          next unless item.kind.event? && (event = item.event)
+
+          case event.event
+          in .text?
+            if text = event.text
+              choices << Choice.message(text)
+            end
+          in .reasoning?
+            if text = event.text
+              choices << Choice.reasoning_delta(nil, text)
+            end
+          in .end?
+            announce_closed_part(choices, event.content)
+          in .start?, .arguments?
+          end
+        end
+
+        response = streamed.finish
+        if id = response.message_id
+          choices << Choice.message_id(id)
+        end
+        choices << Choice.final_response(
+          Crig::Client::FinalCompletionResponse.new(response.usage)
+        )
+        {choices, final_of(response)}
+      end
+
+      # A closed tool call becomes one whole call. Text and reasoning already
+      # reached the consumer as fragments, so their close announces nothing;
+      # an image is not part of the streamed completion vocabulary.
+      private def self.announce_closed_part(choices : Array(Choice), content : Crig::Completion::AssistantContent?) : Nil
+        return unless content
+        return unless content.kind.tool_call?
+
+        call = content.tool_call || return
+        choices << Choice.tool_call(
+          RawStreamingToolCall.new(
+            call.id,
+            call.function.name,
+            call.function.arguments,
+            call.id,
+            call.call_id,
+            call.signature,
+            call.additional_params,
+          )
+        )
+      end
+
+      private def self.final_of(response : Crig::Completion::CompletionResponse(JSON::Any)) : StreamFinal
+        StreamFinal.new(
+          provider: response.provider,
+          raw: response.raw_response,
+          usage: response.usage,
+          message_id: response.message_id,
+          response_id: response.response_id,
+          provider_request_id: response.provider_request_id,
+          model: response.model,
+          finish_reason: response.finish_reason,
+        )
+      end
+    end
+  end
+end

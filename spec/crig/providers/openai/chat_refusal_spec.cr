@@ -74,6 +74,7 @@ data: {"id":"chatcmpl-refusal-stream","choices":[{"delta":{"content":null,"refus
 
 data: [DONE]
 
+
 SSE
       }
     end

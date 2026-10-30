@@ -138,6 +138,11 @@ module Crig
             ) : Nil
               @saw_any_valid_frame = true
               absorb_metadata(frame)
+              # The chunk's id is the message id the streamed surface exposes;
+              # it is not replayed as a message id, only reported.
+              if id = frame.id
+                writer.message_id(id)
+              end
               choice = frame.primary
               return unless choice
 

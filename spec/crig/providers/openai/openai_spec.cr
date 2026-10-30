@@ -1408,18 +1408,19 @@ describe Crig::Providers::OpenAI::CompletionsClient do
     end
   end
 
-  it "parses streaming text and tool call deltas into the generic streaming response" do
+  it "assembles a streamed tool call and text into the generic streaming response" do
     server = FakeOpenAIChatServer.new do |_request|
       {
         content_type: "text/event-stream",
         body:         <<-SSE,
-data: {"id":"chatcmpl-stream","choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"sum","arguments":"a"}}]}}]}
+data: {"id":"chatcmpl-stream","choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"sum","arguments":"{\\"a\\":"}}]}}]}
 
-data: {"id":"chatcmpl-stream","choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"b"}}]}}],"usage":{"prompt_tokens":3,"total_tokens":7}}
+data: {"id":"chatcmpl-stream","choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]}}],"usage":{"prompt_tokens":3,"total_tokens":7}}
 
 data: {"id":"chatcmpl-stream","choices":[{"delta":{"content":"7"}}]}
 
 data: [DONE]
+
 
 SSE
       }
@@ -1436,8 +1437,13 @@ SSE
     items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.tool_call_delta?).size.should eq(3)
-    items.any? { |item| item.kind.tool_call? && item.tool_call.not_nil!.function.name == "sum" }.should be_true
+    # The wire announces a call once its part closes, with the arguments the
+    # buffer assembled (upstream's `Arguments` + `End` events), so the stream
+    # carries one whole call rather than legacy argument fragments.
+    calls = items.select(&.kind.tool_call?).map(&.tool_call.not_nil!)
+    calls.size.should eq(1)
+    calls[0].function.name.should eq("sum")
+    calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     items.any? { |item| item.kind.text? && item.text.not_nil!.text == "7" }.should be_true
     items.last.kind.final?.should be_true
     response.message_id.should eq("chatcmpl-stream")

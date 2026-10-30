@@ -36,6 +36,20 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Chat streaming on the wire (upstream #2538): `Crig::Streaming::
+  WireChoices` bridges the wire's `StreamEvent` sequence into the
+  `RawStreamingChoice` vocabulary the agent consumes — text and reasoning
+  fragments one-to-one, a tool call announced whole when its part closes —
+  and the folded turn supplies the terminal `StreamFinal` (the provider's own
+  terminal record, not the last chunk), usage, and identity. The Chat model's
+  `stream` now drives `ChatWire` + `Driver::Model`, and the hand-rolled SSE
+  parsers are gone. The Chat decoder records the chunk id as the message id
+  the streamed surface has always exposed. Coverage:
+  `spec/crig/providers/openai/chat_wire_stream_spec.cr`; two SSE fixtures
+  gained the blank line real servers send, and the Chat streaming cell now
+  asserts the wire's whole-call vocabulary instead of legacy argument
+  fragments. Retiring the legacy builders' duplicated rules and the client
+  `post_json` paths remain.
 - `decc07c` Phase 7 — Chat unary completion on the wire (upstream #2538): the Chat
   model's `completion` now builds a `ChatWire` for its flags and posts through
   `Driver::Model.new(wire, HttpTransport.new(Native.new(origin)))`, so a unary
@@ -327,25 +341,18 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — switch the Chat model's streaming path onto `ChatWire`.**
-   The unary path is now wire-backed (`Chat::CompletionModel#completion`
-   builds `ChatWire` + `Driver::Model` + `HttpTransport(Native)`); `stream`
-   still posts and parses SSE by hand. What remains:
-   - bridge `Streamed#next_item` into the
-     `StreamingCompletionResponse#each_item` vocabulary the agent drives
-     (`spec/crig/agent/prompt_request/streaming` consumers), which is the one
-     real adapter left, then drive `stream` through
-     `Driver::Model.new(wire, transport).stream(request)` and delete the
-     hand-rolled `parse_streaming_choices`/`parse_stream_final`;
-   - then retire the duplicated typed rules the legacy builders still apply
+1. **Phase 7 — retire the duplicated provider rules and the legacy paths.**
+   The Chat model now drives `ChatWire` + `Driver::Model` in both modes
+   (`completion` via `call`, `stream` via `WireChoices`). What remains:
+   - move the other OpenAI-compatible providers onto the same wire (their
+     models still hand-post and parse: Azure, Groq, Hyperbolic, Doubleword,
+     Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Perplexity, Copilot),
+     retiring the typed rules the legacy builders duplicate
      (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Groq/Doubleword
-     `ToolChoice` mappings) and the legacy `openai` client `post_json` paths.
-   Files: `src/crig/providers/openai/completion.cr`,
-   `src/crig/streaming/streamed.cr`, `src/crig/streaming_traits.cr` (the
-   `each_item` consumers). The unary origin split is documented in
-   `Chat::CompletionModel#wire_model` (the wire names the path, the transport
-   the host).
+     `ToolChoice` mappings) and the `openai` client `post_json` paths;
+   - then the streamed malformed-input driver (item 2) can feed the wire's
+     typed `MalformedToolInput` into the run's recovery.
 
 
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
@@ -423,8 +430,8 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 272 files, 0 failures (~10 min first compile)
-crystal spec                           # 2669 examples, 0 failures, 0 errors
+ameba src spec                         # 273 files, 0 failures (~10 min first compile)
+crystal spec                           # 2671 examples, 0 failures, 0 errors
 ```
 
 Last green at the bundled-HTTP-client commit.
