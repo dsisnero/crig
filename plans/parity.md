@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 5 — model label handle (upstream #2419): `Crig::Completion::ModelRef`
+- `cbd1cf4` Phase 5 — model label handle (upstream #2419): `Crig::Completion::ModelRef`
   persists as a bare string and compares by that label (`new`/`from`,
   `as_str`, `to_s`, `==` with a label or a `String`, ordering, transparent
   serde); Rust's `Arc<str>` wrapper has no Crystal counterpart because the GC
