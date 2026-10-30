@@ -1973,32 +1973,73 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A unary turn goes through the v0.43 wire (upstream #2538): the same
+        # encoder and decoder the streamed path uses, so a reply normalizes one
+        # way whichever shape the provider sends. The transport keeps a
+        # refused reply's status, body and request id on the error.
         def completion(request : Crig::Completion::Request::CompletionRequest)
           span = Crig::Span.chat_span("openai", @model, request.preamble, nil)
 
-          payload = build_request_payload(request)
-          response = @client.post_json("/chat/completions", payload.to_json)
-          text = response.body
+          response = wire_model.call(request)
 
-          if response.status_code >= 400
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
+          span.record_response_metadata(WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
+        end
+
+        # This model as the Chat wire and its transport. The wire names the
+        # endpoint path; the client owns the host, so the transport resolves
+        # the request's target against the base URL's origin (the base may
+        # carry a `/v1` prefix the path already repeats).
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          quirks = Crig::Providers::OpenAI::Wire::Chat::Quirks.new(
+            output_cap: Crig::Providers::OpenAI::Wire::Chat::OutputCap::OpenAiReasoningFamilies,
+            supports_image_tool_results: @supports_image_tool_results,
+            supports_response_format: @supports_response_format,
+            response_format_with_tools: @response_format_with_tools,
+          )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "openai",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: quirks,
+            strict_tools: @strict_tools,
+            tool_result_array_content: @tool_result_array_content,
+            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
+            request_id_header: "x-request-id",
+          )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(origin_of(@client.base_url))
+            ),
+          )
+        end
+
+        private def origin_of(url : String) : String
+          uri = URI.parse(url)
+          host = "#{uri.scheme}://#{uri.host}"
+          port = uri.port
+          default = uri.scheme == "https" ? 443 : 80
+          port && port != default ? "#{host}:#{port}" : host
+        end
+
+        # The span records the identity a wire's folded response carries; the
+        # legacy typed payload exposed the same two fields.
+        private struct WireResponseMetadata
+          def initialize(@response : Crig::Completion::CompletionResponse(JSON::Any))
           end
 
-          body = JSON.parse(text)
-          if body["error"]?
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
+          def get_response_id : String? # ameba:disable Naming/AccessorMethodName
+            @response.response_id
           end
 
-          provider_response = Chat::CompletionResponse.from_json_value(body)
-          span.record_response_metadata(provider_response)
-          if usage = provider_response.usage
-            span.record_token_usage(usage)
+          def get_response_model_name : String? # ameba:disable Naming/AccessorMethodName
+            @response.model
           end
-          provider_response.to_completion_response(body)
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)

@@ -36,6 +36,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Chat unary completion on the wire (upstream #2538): the Chat
+  model's `completion` now builds a `ChatWire` for its flags and posts through
+  `Driver::Model.new(wire, HttpTransport.new(Native.new(origin)))`, so a unary
+  turn normalizes through the same decoder as the stream of the same turn —
+  the hidden reasoning a unary reply carries now reaches the choice instead of
+  being dropped — and a refused reply surfaces the transport's
+  `CompletionError` with its status, body, headers, and request id. The span
+  still records the folded response's identity and usage. Coverage:
+  `spec/crig/providers/openai/chat_wire_model_spec.cr`. The streamed path's
+  `Streamed#next_item` → `each_item` bridge and the legacy builders' retired
+  rules remain.
 - `cbd1cf4` Phase 5 — model label handle (upstream #2419): `Crig::Completion::ModelRef`
   persists as a bare string and compares by that label (`new`/`from`,
   `as_str`, `to_s`, `==` with a label or a `String`, ordering, transparent
@@ -316,25 +327,25 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — switch the Chat model's `completion`/`stream` onto
-   `ChatWire`.** Only the model layer is left: the wire, the driver, the
-   transport and now a bundled `HttpClientExt` (`HttpClient::Native`) are all
-   in place, and `spec/crig/providers/openai/wire/chat_wire_native_spec.cr`
-   drives the exact turn (`ChatWire` + `Driver::Model` + `HttpTransport` +
-   `Native`) over a real socket for both reply shapes. What remains:
-   - replace the Chat model's `post_json`/SSE paths in
-     `src/crig/providers/openai/completion.cr` with
-     `Driver::Model.new(ChatWire, HttpTransport.new(Native.new(base_url)))`
-     (`call` for `completion`, `stream` for `stream`);
+1. **Phase 7 — switch the Chat model's streaming path onto `ChatWire`.**
+   The unary path is now wire-backed (`Chat::CompletionModel#completion`
+   builds `ChatWire` + `Driver::Model` + `HttpTransport(Native)`); `stream`
+   still posts and parses SSE by hand. What remains:
    - bridge `Streamed#next_item` into the
      `StreamingCompletionResponse#each_item` vocabulary the agent drives
      (`spec/crig/agent/prompt_request/streaming` consumers), which is the one
-     real adapter left;
+     real adapter left, then drive `stream` through
+     `Driver::Model.new(wire, transport).stream(request)` and delete the
+     hand-rolled `parse_streaming_choices`/`parse_stream_final`;
    - then retire the duplicated typed rules the legacy builders still apply
      (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Groq/Doubleword
-     `ToolChoice` mappings) and the legacy `CompletionModel`/`openai` client
-     `post_json` paths.
+     `ToolChoice` mappings) and the legacy `openai` client `post_json` paths.
+   Files: `src/crig/providers/openai/completion.cr`,
+   `src/crig/streaming/streamed.cr`, `src/crig/streaming_traits.cr` (the
+   `each_item` consumers). The unary origin split is documented in
+   `Chat::CompletionModel#wire_model` (the wire names the path, the transport
+   the host).
 
 
 2. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
@@ -413,7 +424,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 272 files, 0 failures (~10 min first compile)
-crystal spec                           # 2666 examples, 0 failures, 0 errors
+crystal spec                           # 2669 examples, 0 failures, 0 errors
 ```
 
 Last green at the bundled-HTTP-client commit.
