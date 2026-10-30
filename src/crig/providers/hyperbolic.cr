@@ -189,55 +189,6 @@ module Crig
         end
       end
 
-      struct HyperbolicCompletionRequest
-        getter model : String
-        getter messages : Array(Crig::Providers::OpenAI::Chat::Message)
-        getter temperature : Float64?
-        getter additional_params : JSON::Any?
-
-        def initialize(
-          @model : String,
-          @messages : Array(Crig::Providers::OpenAI::Chat::Message),
-          @temperature : Float64? = nil,
-          @additional_params : JSON::Any? = nil,
-        )
-        end
-
-        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
-          model = req.model || default_model
-          params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(model, req, gateway: "hyperbolic")
-          openai_request = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
-
-          new(
-            model,
-            openai_request.messages,
-            req.temperature,
-            req.additional_params,
-          )
-        end
-
-        def to_json(json : JSON::Builder) : Nil
-          payload = Crig::Providers::OpenAI.build_json_any do |builder|
-            builder.object do
-              builder.field "model", @model
-              builder.field "messages" do
-                builder.array do
-                  @messages.each(&.to_json_value.to_json(builder))
-                end
-              end
-              builder.field "temperature", @temperature unless @temperature.nil?
-            end
-          end
-
-          merged = if params = @additional_params
-                     JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, params.as_h).to_json)
-                   else
-                     payload
-                   end
-          merged.to_json(json)
-        end
-      end
-
       struct Image
         include JSON::Serializable
 
@@ -348,132 +299,42 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # Both modes go through the v0.43 wire with Hyperbolic's dialect quirks
+        # (upstream #2538): no tools or structured output, and the plain-text
+        # history rewrite that strips tool-exchange remnants, so one decoder
+        # folds both reply shapes and a stream carries the folded turn.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = HyperbolicCompletionRequest.from_request(@model, request)
+          span = Crig::Span.chat_span("hyperbolic", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/v1/chat/completions",
-            payload.to_json,
-            "hyperbolic",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            if err_msg = parsed["message"]?.try(&.as_s?)
-              raise Crig::Completion::CompletionError.new(err_msg)
-            end
-            envelope = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json(value.to_json) }
-            completion_response = envelope.ok || raise Crig::Completion::CompletionError.new("Hyperbolic response did not include a success payload")
-            completion_response.to_completion_response
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = HyperbolicCompletionRequest.from_request(@model, request)
-          merged = if params = payload.additional_params
-                     JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(params.as_h, JSON.parse(%({"stream":true,"stream_options":{"include_usage":true}})).as_h).to_json)
-                   else
-                     JSON.parse(%({"stream":true,"stream_options":{"include_usage":true}}))
-                   end
-          request_payload = HyperbolicCompletionRequest.new(payload.model, payload.messages, payload.temperature, merged)
-          response = @client.post_json("/v1/chat/completions", request_payload.to_json, "text/event-stream")
-          body = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
-
-          parse_stream_response(body)
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
-        private def parse_stream_response(text : String) : Crig::StreamingCompletionResponse(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse)
-          raw_choices = [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse)
-          tool_calls = {} of Int32 => {String, String, String}
-          usage = Crig::Providers::OpenAI::OpenAIUsage.new
-
-          text.each_line do |line|
-            stripped = line.strip
-            next unless payload = parse_sse_payload(stripped)
-            chunk = Crig::Providers::OpenAI::Chat::Streaming::CompletionChunk.from_json_value(JSON.parse(payload))
-            usage = chunk.usage || usage
-            append_stream_chunk(raw_choices, tool_calls, chunk)
-          end
-
-          flush_stream_tool_calls(raw_choices, tool_calls)
-          raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse).final_response(
-            Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse.new(usage)
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "hyperbolic",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.hyperbolic,
+            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
           )
-          Crig::StreamingCompletionResponse(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse).stream_raw_choices(raw_choices)
-        end
-
-        private def parse_sse_payload(line : String) : String?
-          return if line.empty? || !line.starts_with?("data:")
-
-          payload = line.lchop("data:").strip
-          return if payload == "[DONE]"
-
-          payload
-        end
-
-        private def append_stream_chunk(
-          raw_choices : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse)),
-          tool_calls : Hash(Int32, {String, String, String}),
-          chunk : Crig::Providers::OpenAI::Chat::Streaming::CompletionChunk,
-        ) : Nil
-          return unless choice = chunk.choices.first?
-          if content = choice.delta.content
-            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse).message(content) unless content.empty?
-          end
-          choice.delta.tool_calls.each do |tool_call|
-            append_stream_tool_call(raw_choices, tool_calls, tool_call)
-          end
-        end
-
-        private def append_stream_tool_call(
-          raw_choices : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse)),
-          tool_calls : Hash(Int32, {String, String, String}),
-          tool_call : Crig::Providers::OpenAI::Chat::Streaming::ToolCall,
-        ) : Nil
-          if name = tool_call.function.name
-            append_named_stream_tool_call(raw_choices, tool_calls, tool_call, name)
-          elsif arguments = tool_call.function.arguments
-            if existing = tool_calls[tool_call.index]?
-              tool_calls[tool_call.index] = {existing[0], existing[1], existing[2] + arguments}
-            end
-          end
-        end
-
-        private def append_named_stream_tool_call(
-          raw_choices : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse)),
-          tool_calls : Hash(Int32, {String, String, String}),
-          tool_call : Crig::Providers::OpenAI::Chat::Streaming::ToolCall,
-          name : String,
-        ) : Nil
-          if arguments = tool_call.function.arguments
-            if arguments.empty?
-              tool_calls[tool_call.index] = {tool_call.id || "", name, ""}
-            else
-              raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse).tool_call(
-                Crig::RawStreamingToolCall.new(tool_call.id || "", name, parse_json_or_string(arguments))
-              )
-            end
-          else
-            tool_calls[tool_call.index] = {tool_call.id || "", name, ""}
-          end
-        end
-
-        private def flush_stream_tool_calls(
-          raw_choices : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse)),
-          tool_calls : Hash(Int32, {String, String, String}),
-        ) : Nil
-          tool_calls.each_value do |(id, name, arguments)|
-            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::Chat::Streaming::CompletionResponse).tool_call(
-              Crig::RawStreamingToolCall.new(id, name, parse_json_or_string(arguments))
-            )
-          end
-        end
-
-        private def parse_json_or_string(value : String) : JSON::Any
-          JSON.parse(value)
-        rescue
-          JSON::Any.new(value)
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

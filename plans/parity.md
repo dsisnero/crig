@@ -36,6 +36,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Hyperbolic on the wire (upstream #2538): both modes drive
+  `ChatWire` with `Quirks.hyperbolic` (no tools or structured output, and the
+  plain-text rewrite that strips tool-exchange remnants), so a tool turn never
+  reaches the endpoint, a unary reply folds through the same decoder (its
+  `raw` and reasoning included), and a stream carries the folded terminal
+  record and message id. Hyperbolic's typed request class and hand-rolled SSE
+  parser are deleted (`ApiResponse` stays for its image/audio endpoints).
+  Coverage: `spec/crig/providers/hyperbolic_wire_model_spec.cr`. Remaining:
+  Azure, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot.
 - `caae5f7` Phase 7 — Perplexity on the wire (upstream #2538): both modes drive
   `ChatWire` with `Quirks.perplexity` (plain-text history with same-role turns
   merged, no tools/structured output, no usage chunk), so a preamble travels
@@ -377,7 +386,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 1. **Phase 7 — the remaining provider models on the wire.**
    OpenAI Chat and Groq now drive the wire in both modes. What remains:
    - the other OpenAI-compatible models that still hand-post and parse —
-     Azure, Hyperbolic, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
+     Azure, Doubleword, Moonshot, MiniMax, Z.AI, Xiaomi MiMo,
      Together, Copilot — retiring the typed rules the legacy builders
      duplicate (`MoonshotCompletionRequest`'s refusal/steering,
      `HuggingfaceCompletionRequest`'s `model_identifier`, the Doubleword
@@ -468,11 +477,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 274 files, 0 failures (~10 min first compile)
-crystal spec                           # 2677 examples (2675 green before the Perplexity-wire feature;
-                                       # its affected suites — providers/telemetry/agent/driver/streaming,
-                                       # 1475 — are green after it. The full re-run stalled under
-                                       # extreme machine load (load average 37–61 from other checkouts),
-                                       # the documented abort-under-load case. Re-run when idle.)
+crystal spec                           # 2679 examples, 0 failures, 0 errors
 ```
 
 Last green at the bundled-HTTP-client commit.
