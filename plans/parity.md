@@ -36,7 +36,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 7 — Groq streaming on the wire (upstream #2538): `stream` drives the
+- `7d1cc9f` Phase 7 — Groq streaming on the wire (upstream #2538): `stream` drives the
   same `ChatWire` as the unary path and presents `WireChoices` (Groq's
   streamed `reasoning` key included), so a streamed turn now carries the
   folded terminal record (usage, finish reason, response id) the legacy parser
