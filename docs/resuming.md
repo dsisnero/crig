@@ -9,8 +9,8 @@ back to a known-good state.
   focus, the ordered "Next up" list, per-area chunk status, the **Crystal
   porting gotchas**, the last landed commit, and the gate baseline. Do not
   re-derive state from git history.
-- `plans/v43.md` — the detailed v0.43.0 checklist; take the first unchecked
-  item inside the current phase.
+- `plans/v43.md` — the detailed v0.43.0 checklist. Look up the item **Next up
+  #1** names rather than taking its first `[ ]` leaf (see step 4).
 - `plans/inventory/rust_port_inventory.tsv` — the per-symbol ledger (status +
   Crystal references). Its `missing` rows lag the code — verify a candidate
   against `spec/` before trusting it:
@@ -53,8 +53,11 @@ git submodule status vendor/rig   # expect 654567eb64274fca00cab86cdd32c86b99137
 
 ## 4. Pick the next feature
 
-Take the first unchecked item in the **Next up** list (or the next `[ ]` item in
-the current phase of `plans/v43.md`). For each feature:
+Take the item **Next up #1** names (the **Plan files** table repeats which
+feature that is). Do **not** start from the first `[ ]` leaf in
+`plans/v43.md`: the provider-model work lands item by item while a deeper leaf
+(the streamed malformed-input driver) can stay unchecked for several sessions.
+For each feature:
 
 1. Read the upstream source under `vendor/rig/crates/rig-core` and the nearest
    upstream tests.
@@ -83,10 +86,15 @@ the file being worked on there.
 - The checkout can live on an exFAT/network volume where macOS writes
   AppleDouble `._*` sidecars next to real files (including `._*_spec.cr` under
   `spec/`). Crystal, `ameba`, and `crystal tool format` globs hide dotfiles, so
-  they are ignored; `.gitignore` covers them. If a git pack operation prints
-  `non-monotonic index .../._pack-*.idx`, remove the sidecars with
-  `find . -name '._*' -delete` (they are metadata only).
+  they are ignored; `.gitignore` covers them. When a tool does notice them —
+  or after a git pack operation prints `non-monotonic index .../._pack-*.idx` —
+  run `make scrub-sidecars` (it prunes `lib/`, `vendor/` and `.git`, because a
+  full-tree `find` takes minutes on this volume).
 - Keep generated scratch data under `./temp`; `make clean` clears `temp/`,
-  `.crystal-cache/`, and `bin/examples/`.
+  `.crystal-cache/`, `bin/examples/`, the probe harness's root-level
+  `.crig_probe_*.cr` files, and the sidecars above.
 - `CRYSTAL_CACHE_DIR` defaults to `$(PWD)/temp/crystal-cache` through the
   `Makefile`.
+- A full `make test` compiles the whole project: under heavy machine load it can
+  sit silent for 30+ minutes before printing. That is not a failure until a
+  re-run on a calmer machine fails.

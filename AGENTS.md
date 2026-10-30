@@ -13,12 +13,13 @@ Crystal port of the Rust `rig-core` crate from
 ## Commands
 
 ```bash
-make install   # shards install
-make update    # shards update
-make format    # crystal tool format --check src spec
-make lint      # ameba src spec
-make test      # crystal spec
-make clean     # remove temp/, .crystal-cache/, bin/examples/
+make install        # shards install
+make update         # shards update
+make format         # crystal tool format --check src spec
+make lint           # ameba src spec
+make test           # crystal spec
+make clean          # temp/, .crystal-cache/, bin/examples/, probe scratch, sidecars
+make scrub-sidecars # delete macOS AppleDouble ._* sidecars (exFAT/network volumes)
 ```
 
 `make lint` and `make test` compile the whole project; give them long timeouts

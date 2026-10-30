@@ -5,6 +5,17 @@ install:
 update:
 	shards update
 
+# This checkout can live on an exFAT/network volume, where macOS writes
+# AppleDouble `._*` sidecars next to every file (including `._*_spec.cr` under
+# `spec/`). Crystal, ameba and `crystal tool format` hide dotfiles, so the gates
+# below already skip them; this target is for the times a tool does notice, and
+# for `make clean`. It never walks `lib/`, `vendor/` or `.git` — pruning those
+# matters on this volume, where a full-tree `find` takes minutes.
+scrub-sidecars:
+	@find src spec docs plans examples benchmarks -name '._*' -type f -delete
+	@find . -maxdepth 1 -name '._*' -type f -delete
+	@echo "scrubbed AppleDouble sidecars"
+
 format:
 	crystal tool format --check src spec
 
@@ -14,8 +25,12 @@ lint:
 test:
 	CRYSTAL_CACHE_DIR=$(CRYSTAL_CACHE_DIR) crystal spec
 
+# Scratch: the build temp, the Crystal cache, built examples, and the probe
+# harness's root-level scratch files.
 clean:
 	rm -rf ./temp/* .crystal-cache bin/examples
+	rm -f ./.crig_probe_*.cr
+	@$(MAKE) --no-print-directory scrub-sidecars
 
 bench-parallel:
 	CRYSTAL_CACHE_DIR=$(CRYSTAL_CACHE_DIR) crystal run --release -Dpreview_mt -Dexecution_context benchmarks/parallel_runtime_bench.cr
@@ -51,4 +66,4 @@ build-examples:
 		$(MAKE) build-$$example; \
 	done
 
-.PHONY: install update format lint test clean build-examples bench-parallel bench-mcp-dispatch
+.PHONY: install update scrub-sidecars format lint test clean build-examples bench-parallel bench-mcp-dispatch
