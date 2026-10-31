@@ -1,8 +1,12 @@
 class FakeOpenAIChatServer
   getter requests : Array(JSON::Any)
+  # The headers each recorded request carried, so a cell can assert the
+  # credential and accept the wire chose.
+  getter headers : Array(HTTP::Headers)
 
   def initialize(&@handler : JSON::Any -> NamedTuple(content_type: String, body: String))
     @requests = [] of JSON::Any
+    @headers = [] of HTTP::Headers
   end
 
   def http_server : HTTP::Server
@@ -17,6 +21,7 @@ class FakeOpenAIChatServer
       body = context.request.body.try(&.gets_to_end) || ""
       payload = JSON.parse(body)
       @requests << payload
+      @headers << context.request.headers
 
       response = @handler.call(payload)
       context.response.content_type = response[:content_type]

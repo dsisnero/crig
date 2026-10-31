@@ -158,85 +158,9 @@ describe Crig::Providers::XiaomiMimo do
     built.base_url.should eq(Crig::Providers::XiaomiMimo::XIAOMI_MIMO_API_BASE_URL)
   end
 
-  it "builds xiaomi requests and rejects specific tool choice mode" do
-    request = Crig::Completion::Request::CompletionRequestBuilder
-      .from_prompt("Hello")
-      .preamble("Be concise")
-      .tool(Crig::Completion::ToolDefinition.new("lookup", "Lookup", JSON.parse(%({"type":"object"}))))
-      .tool_choice(Crig::Completion::ToolChoice.required)
-      .build
-
-    payload = Crig::Providers::XiaomiMimo::XiaomiMimoCompletionRequest.from_request(
-      Crig::Providers::XiaomiMimo::MIMO_V2_PRO,
-      request
-    ).to_json_value
-
-    payload["model"].as_s.should eq(Crig::Providers::XiaomiMimo::MIMO_V2_PRO)
-    payload["messages"].as_a.first["role"].as_s.should eq("system")
-    payload["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
-    payload["tool_choice"].as_s.should eq("required")
-
-    expect_raises(Crig::Completion::CompletionError, /Provider doesn't support only using specific tools/) do
-      Crig::Providers::XiaomiMimo::XiaomiMimoCompletionRequest.from_request(
-        Crig::Providers::XiaomiMimo::MIMO_V2_PRO,
-        Crig::Completion::Request::CompletionRequestBuilder
-          .from_prompt("Hello")
-          .tool_choice(Crig::Completion::ToolChoice.specific(["lookup"]))
-          .build
-      )
-    end
-  end
-
-  it "executes sync and streaming xiaomi completions with api-key auth" do
-    seen = [] of {String, JSON::Any, String, String?}
-    http_server = HTTP::Server.new do |context|
-      body = context.request.body.try(&.gets_to_end) || ""
-      seen << {
-        context.request.path,
-        JSON.parse(body),
-        context.request.headers["Accept"]? || "",
-        context.request.headers["api-key"]?,
-      }
-      context.response.status_code = 200
-
-      if context.request.headers["Accept"]? == "text/event-stream"
-        context.response.content_type = "text/event-stream"
-        context.response.print <<-SSE
-data: {"id":"chatcmpl-stream","object":"chat.completion.chunk","created":1,"model":"mimo-v2-pro","choices":[{"index":0,"delta":{"content":"Hello"}}]}
-
-data: {"id":"chatcmpl-stream","object":"chat.completion.chunk","created":1,"model":"mimo-v2-pro","choices":[{"index":0,"delta":{"content":" xiaomi"}}],"usage":{"prompt_tokens":3,"total_tokens":8}}
-
-data: [DONE]
-SSE
-      else
-        context.response.content_type = "application/json"
-        context.response.print %({"id":"chatcmpl_1","object":"chat.completion","created":1,"model":"mimo-v2-pro","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Hello sync"}}],"usage":{"prompt_tokens":3,"total_tokens":7}})
-      end
-    end
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::XiaomiMimo::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    model = client.completion_model(Crig::Providers::XiaomiMimo::MIMO_V2_PRO)
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello").build
-
-    sync_response = model.completion(request)
-    stream_response = model.stream(request)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
-    stream_response.each_item { |item| items << item }
-
-    sync_response.choice.first.should eq(Crig::Completion::AssistantContent.text("Hello sync"))
-    items.select(&.kind.text?).map { |item| item.text.not_nil!.text }.should eq(["Hello", " xiaomi"])
-    items.last.final.not_nil!.usage.not_nil!.output_tokens.should eq(5)
-    seen[0][0].should eq("/v1/chat/completions")
-    seen[0][3].should eq("test-key")
-    seen[1][0].should eq("/v1/chat/completions")
-    seen[1][1]["stream"].as_bool.should be_true
-    seen[1][1]["stream_options"]["include_usage"].as_bool.should be_true
-    seen[1][3].should eq("test-key")
-
-    http_server.close
-  end
+  # The typed request's cells (shared body, steering/refusal, sync and streaming
+  # bodies, credential) moved to `xiaomimimo_wire_model_spec.cr` when the model
+  # switched onto the v0.43 wire.
 
   it "supports anthropic client initialization" do
     anthropic = Crig::Providers::XiaomiMimo::AnthropicClientBuilder.new("dummy-key").build
