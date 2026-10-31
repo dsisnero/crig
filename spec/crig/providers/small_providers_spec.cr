@@ -383,24 +383,8 @@ describe Crig::Providers::ZAI do
     result.should eq("https://primary.example.com/api/anthropic")
   end
 
-  it "builds completion requests and rejects specific tool choice" do
-    request = Crig::Completion::Request::CompletionRequestBuilder
-      .from_prompt("Hello")
-      .preamble("Be concise")
-      .tool(Crig::Completion::ToolDefinition.new("lookup", "Lookup", JSON.parse(%({"type":"object"}))))
-      .tool_choice(Crig::Completion::ToolChoice.required)
-      .build
-
-    payload = Crig::Providers::ZAI::ZAiCompletionRequest.from_request(
-      Crig::Providers::ZAI::GLM_4_6,
-      request
-    ).to_json_value
-
-    payload["model"].as_s.should eq(Crig::Providers::ZAI::GLM_4_6)
-    payload["messages"].as_a.first["role"].as_s.should eq("system")
-    payload["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
-    payload["tool_choice"].as_s.should eq("required")
-  end
+  # The typed request's cell (shared body, preamble, tools) moved to
+  # `zai_wire_model_spec.cr` when the model switched onto the v0.43 wire.
 end
 
 describe Crig::Providers::VoyageAI do
