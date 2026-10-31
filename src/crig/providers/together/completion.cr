@@ -101,189 +101,6 @@ module Crig
       SOLAR_10_7B_INSTRUCT_V1_INT4        = "togethercomputer/SOLAR-10.7B-Instruct-v1.0-int4"
       WIZARDLM_13B_V1_2                   = "WizardLM/WizardLM-13B-V1.2"
 
-      struct ToolChoiceFunctionKind
-        getter name : String
-
-        def initialize(@name : String)
-        end
-
-        def to_json_value : JSON::Any
-          JSON.parse(%({"type":"function","function":{"name":#{@name.to_json}}}))
-        end
-      end
-
-      struct ToolChoice
-        enum Kind
-          None
-          Auto
-          Required
-          Function
-        end
-
-        getter kind : Kind
-        getter functions : Array(ToolChoiceFunctionKind)
-
-        def initialize(@kind : Kind, @functions : Array(ToolChoiceFunctionKind) = [] of ToolChoiceFunctionKind)
-        end
-
-        def self.from_core(value : Crig::Completion::ToolChoice) : self
-          case value.kind
-          in .none?
-            new(Kind::None)
-          in .auto?
-            new(Kind::Auto)
-          in .required?
-            new(Kind::Required)
-          in .specific?
-            unless value.function_names.size == 1
-              raise Crig::Completion::CompletionError.new("Provider only supports forcing exactly one specific tool")
-            end
-            new(Kind::Function, value.function_names.map { |name| ToolChoiceFunctionKind.new(name) })
-          end
-        end
-
-        def to_json_value : JSON::Any
-          case @kind
-          in .none?     then JSON::Any.new("none")
-          in .auto?     then JSON::Any.new("auto")
-          in .required? then JSON::Any.new("required")
-          in .function? then @functions.first.to_json_value
-          end
-        end
-      end
-
-      struct TogetherAICompletionRequest
-        getter model : String
-        getter messages : Array(Crig::Providers::OpenAI::Chat::Message)
-        getter temperature : Float64?
-        getter max_tokens : Int64?
-        getter tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition)
-        getter tool_choice : ToolChoice?
-        getter additional_params : JSON::Any?
-
-        def initialize(
-          @model : String,
-          @messages : Array(Crig::Providers::OpenAI::Chat::Message),
-          @temperature : Float64? = nil,
-          @tools : Array(Crig::Providers::OpenAI::Chat::ToolDefinition) = [] of Crig::Providers::OpenAI::Chat::ToolDefinition,
-          @tool_choice : ToolChoice? = nil,
-          @additional_params : JSON::Any? = nil,
-          @max_tokens : Int64? = nil,
-        )
-        end
-
-        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
-          full_history = [] of Crig::Providers::OpenAI::Chat::Message
-          if preamble = req.preamble
-            full_history << Crig::Providers::OpenAI::Chat::Message.system(preamble)
-          end
-          if docs = req.normalized_documents
-            full_history.concat(Crig::Providers::OpenAI::Chat::Message.from_core_message(docs, issuers: ["together"]))
-          end
-          req.chat_history.each do |entry|
-            full_history.concat(Crig::Providers::OpenAI::Chat::Message.from_core_message(entry, issuers: ["together"]))
-          end
-
-          raise Crig::Completion::CompletionError.new("Together request has no provider-compatible messages after conversion") if full_history.empty?
-
-          tools = req.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) }
-          additional_params = req.additional_params
-          if params = additional_params.try(&.as_h?)
-            if raw_tools = params["tools"]?
-              raw_tools = raw_tools.as_a? || raise Crig::Completion::CompletionError.new(
-                "Invalid OpenAI Chat Completions `additional_params.tools` payload",
-                Crig::Completion::CompletionError::Kind::RequestError,
-              )
-              remaining_tools = [] of JSON::Any
-              raw_tools.each do |raw_tool|
-                if raw_tool.as_h?.try(&.["type"]?).try(&.as_s?) == "function"
-                  tools << raw_function_tool(raw_tool)
-                else
-                  remaining_tools << raw_tool
-                end
-              end
-
-              sanitized_params = params.dup
-              sanitized_params.delete("tools")
-              sanitized_params["tools"] = JSON::Any.new(remaining_tools) unless remaining_tools.empty?
-              additional_params = JSON::Any.new(sanitized_params)
-            end
-          end
-
-          new(
-            req.model || default_model,
-            full_history,
-            req.temperature,
-            tools,
-            req.tool_choice.try { |choice| ToolChoice.from_core(choice) },
-            additional_params,
-            req.max_tokens,
-          )
-        end
-
-        private def self.raw_function_tool(raw_tool : JSON::Any) : Crig::Providers::OpenAI::Chat::ToolDefinition
-          tool = raw_tool.as_h? || raise Crig::Completion::CompletionError.new(
-            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
-            Crig::Completion::CompletionError::Kind::RequestError,
-          )
-          function = tool["function"]?.try(&.as_h?) || raise Crig::Completion::CompletionError.new(
-            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
-            Crig::Completion::CompletionError::Kind::RequestError,
-          )
-          name = function["name"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new(
-            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
-            Crig::Completion::CompletionError::Kind::RequestError,
-          )
-          description = function["description"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new(
-            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
-            Crig::Completion::CompletionError::Kind::RequestError,
-          )
-          parameters = function["parameters"]? || raise Crig::Completion::CompletionError.new(
-            "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
-            Crig::Completion::CompletionError::Kind::RequestError,
-          )
-          strict = if raw_strict = function["strict"]?
-                     raw_strict.as_bool? || raise Crig::Completion::CompletionError.new(
-                       "Invalid function tool in OpenAI Chat Completions `additional_params.tools`",
-                       Crig::Completion::CompletionError::Kind::RequestError,
-                     )
-                   end
-
-          Crig::Providers::OpenAI::Chat::ToolDefinition.new(
-            Crig::Providers::OpenAI::Chat::FunctionDefinition.new(name, description, parameters, strict)
-          )
-        end
-
-        def to_json_value : JSON::Any
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "messages" { json.array { @messages.each(&.to_json_value.to_json(json)) } }
-              json.field "temperature", @temperature unless @temperature.nil?
-              json.field "max_tokens", @max_tokens unless @max_tokens.nil?
-              unless @tools.empty?
-                json.field "tools" { json.array { @tools.each(&.to_json_value.to_json(json)) } }
-              end
-              if tool_choice = @tool_choice
-                json.field "tool_choice" do
-                  tool_choice.to_json_value.to_json(json)
-                end
-              end
-            end
-          end
-
-          if additional_params = @additional_params
-            JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
-          else
-            payload
-          end
-        end
-
-        def to_json(json : JSON::Builder) : Nil
-          to_json_value.to_json(json)
-        end
-      end
-
       struct CompletionModel
         include Crig::Completion::CompletionModel
 
@@ -301,118 +118,49 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # Both modes go through the v0.43 wire with Together's dialect quirks
+        # (upstream #2538): the provider is upstream's `openai_vendor!` on the
+        # `TOGETHER` dialect, whose structured output is per model (so an
+        # `output_schema` never becomes `response_format`), whose chat path
+        # carries its own `/v1` (the base URL is the bare host), and whose one
+        # specific-tool rule is the shared conversion's. One decoder folds both
+        # reply shapes, so a stream carries the folded terminal record.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = TogetherAICompletionRequest.from_request(@model, request)
+          span = Crig::Span.chat_span("together", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/v1/chat/completions",
-            payload.to_json,
-            "together",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            if parsed.as_h.has_key?("code")
-              error = Crig::Providers::Together::ApiErrorResponse.from_json(parsed.to_json)
-              raise Crig::Completion::CompletionError.new(error.message)
-            end
-            body = Crig::Providers::Together::ApiResponse(Crig::Providers::OpenAI::Chat::CompletionResponse).from_json_value(parsed) { |value| Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(value) }
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("Together response did not include a success payload")
-            response_body.to_completion_response(parsed, "together")
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = TogetherAICompletionRequest.from_request(@model, request)
-          additional_params = payload.additional_params
-          streaming_params = if additional_params
-                               Crig::Providers::OpenAI.merge_json_values(additional_params, JSON.parse(%({"stream":true})))
-                             else
-                               JSON.parse(%({"stream":true}))
-                             end
-          request_payload = TogetherAICompletionRequest.new(
-            payload.model,
-            payload.messages,
-            payload.temperature,
-            payload.tools,
-            payload.tool_choice,
-            streaming_params,
-            payload.max_tokens,
-          )
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
+        end
 
-          Crig::Providers::Internal::GenericCompletionModel.send_streaming_request(
-            @client,
-            "/v1/chat/completions",
-            request_payload.to_json,
-            "together",
-            @model,
-            request.preamble,
-          ) do |text|
-            profile = StreamingProfile.new
-            items, final_usage = Crig::Providers::Internal::OpenAICompatible.process_compatible_sse_stream(
-              text, profile
-            )
-            raw_choices = items.map { |item| Crig::Providers::Internal::OpenAICompatible.convert_to_raw_choice(item, Crig::Client::FinalCompletionResponse) }
-            raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-              profile.build_final_response(final_usage)
-            )
-            Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
-          end
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "together",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.together,
+            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
+          )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)
           Crig::AgentBuilder(self).new(self)
-        end
-
-        private struct StreamingProfile
-          def normalize_chunk(data : String) : Crig::Providers::Internal::OpenAICompatible::CompatibleChunk(Crig::Providers::OpenAI::OpenAIUsage)?
-            json = JSON.parse(data)
-            chunk = Crig::Providers::OpenAI::Chat::Streaming::CompletionChunk.from_json_value(json)
-
-            choice = chunk.choices.first?
-            tool_call_chunks = choice.try(&.delta.tool_calls).try(&.map do |tool_call|
-              Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk.new(
-                tool_call.index, tool_call.id, tool_call.function.name, tool_call.function.arguments,
-              )
-            end) || [] of Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk
-
-            finish_reason = if choice.try(&.finish_reason).try(&.tool_calls?)
-                              Crig::Providers::Internal::OpenAICompatible::CompatibleFinishReason::ToolCalls
-                            else
-                              Crig::Providers::Internal::OpenAICompatible::CompatibleFinishReason::Other
-                            end
-
-            compat_choice = Crig::Providers::Internal::OpenAICompatible::CompatibleChoice.new(
-              finish_reason: finish_reason,
-              text: choice.try(&.delta.content),
-              reasoning: choice.try(&.delta.reasoning_content),
-              tool_calls: tool_call_chunks,
-            )
-
-            Crig::Providers::Internal::OpenAICompatible::CompatibleChunk(Crig::Providers::OpenAI::OpenAIUsage).new(
-              response_id: json["id"]?.try(&.as_s?),
-              choice: compat_choice,
-              usage: chunk.usage,
-            )
-          end
-
-          def build_final_response(usage : Crig::Providers::OpenAI::OpenAIUsage?) : Crig::Client::FinalCompletionResponse
-            Crig::Client::FinalCompletionResponse.new(usage.try(&.token_usage))
-          end
-
-          def should_evict(
-            existing : Crig::RawStreamingToolCall,
-            incoming : Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk,
-          ) : Bool
-            false
-          end
-
-          def should_emit_completed_tool_call_immediately(
-            tool_call : Crig::RawStreamingToolCall,
-            incoming : Crig::Providers::Internal::OpenAICompatible::CompatibleToolCallChunk,
-          ) : Bool
-            false
-          end
         end
       end
 

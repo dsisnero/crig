@@ -689,45 +689,6 @@ describe Crig::Providers::Together::Client do
   end
 end
 
-describe Crig::Providers::Together::ToolChoice do
-  it "forces exactly one specific function in the OpenAI-compatible wire shape" do
-    choice = Crig::Providers::Together::ToolChoice.from_core(
-      Crig::Completion::ToolChoice.specific(["search"])
-    )
-
-    choice.kind.function?.should be_true
-    choice.functions.map(&.name).should eq(["search"])
-    choice.to_json_value.to_json.should eq(%({"type":"function","function":{"name":"search"}}))
-  end
-
-  it "rejects forcing multiple specific functions" do
-    expect_raises(Crig::Completion::CompletionError, "Provider only supports forcing exactly one specific tool") do
-      Crig::Providers::Together::ToolChoice.from_core(
-        Crig::Completion::ToolChoice.specific(["search", "lookup"])
-      )
-    end
-  end
-end
-
-describe Crig::Providers::Together::TogetherAICompletionRequest do
-  it "errors when all converted messages are filtered out" do
-    request = Crig::Completion::Request::CompletionRequest.new(
-      chat_history: Crig::OneOrMany(Crig::Completion::Message).one(
-        Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-            Crig::Completion::AssistantContent.reasoning("hidden")
-          )
-        )
-      ),
-    )
-
-    expect_raises(Crig::Completion::CompletionError, "Together request has no provider-compatible messages after conversion") do
-      Crig::Providers::Together::TogetherAICompletionRequest.from_request("meta-llama/test-model", request)
-    end
-  end
-end
-
 describe Crig::Providers::Gemini::EmbeddingModel do
   it "posts batch embed requests and returns embeddings" do
     requests = [] of JSON::Any

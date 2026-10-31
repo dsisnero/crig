@@ -119,6 +119,17 @@ module Crig
               )
             end
 
+            # Together's structured-output support is per model, so an
+            # `output_schema` is never sent as `response_format`, and the chat
+            # path carries its own `/v1` because the base URL is the bare host
+            # (upstream `providers::openai::wire::TOGETHER`).
+            def self.together : self
+              new(
+                supports_response_format: false,
+                completion_path: "/v1/chat/completions",
+              )
+            end
+
             # Groq states a whole tool call in one chunk, was never observed
             # to reject the legacy cap, and rewrites native tools and
             # reasoning turns the way its compound system expects.
