@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **Copilot onto the wire** (the first unchecked *leaf* in the file is the malformed-input driver, which is Next up #2 — do not start there) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **Hugging Face onto the wire** (the first unchecked *leaf* in the file is the malformed-input driver, which is Next up #2 — do not start there) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,6 +36,34 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Copilot's Chat half on the wire (upstream #2538): both Chat modes
+  drive `ChatWire` with `Quirks.compatible`, because upstream's
+  `providers::copilot::wire::DIALECT` is a `Dialect::gateway` whose chat quirks
+  are the baseline `Quirks::openai()` — the differences it declares (`hooks`,
+  `verify_path: ""`, the embedding quirks, the Responses quirks) are not chat
+  rules, so no `Quirks.copilot` is added. The base URL stays the bare host, so
+  chat is `/chat/completions`; a specific tool choice reaches the endpoint as
+  `{"type":"function","function":{"name":…}}`, an `output_schema` travels as
+  `response_format`, the body keeps the legacy `max_tokens` cap and no `stream`
+  key unary, and a stream ends with the folded terminal record and the chunk
+  id. The editor-identity envelope is rebuilt per request (that is where
+  `x-request-id` is minted), a refusal keeps the transport's status/headers and
+  the reply's `x-request-id` through `request_id_header:`, and
+  `Client.from_env` now honors upstream's `COPILOT_BASE_URL` alias of
+  `GITHUB_COPILOT_API_BASE` (primary spelling wins). `parse_chat_stream` and
+  the chat payload builder are deleted; the `codex_model?` dispatch (a codex
+  model still takes `/responses`), the OAuth exchange,
+  `with_intent`/`with_panel_intent`/`with_edits_intent`, the model lister and
+  the embedding model stay. Coverage:
+  `spec/crig/providers/copilot_wire_model_spec.cr` (body + bare-host path +
+  legacy cap + no `stream` key, `response_format`, the per-request identity
+  envelope with a fresh request id, the `agent` initiator, a refusal's
+  status/headers/reply request id, streamed terminal record and message id, the
+  unchanged `/responses` route, and the two `from_env` base-URL cells); the
+  end-to-end streamed request-id cell in
+  `spec/crig/providers/small_providers_spec.cr` now asserts the wire's terminal
+  record. Remaining: Hugging Face (still hand-posting despite its ported
+  rewrite).
 - Phase 7 — Together on the wire (upstream #2538): both modes drive `ChatWire`
   with the new `Quirks.together`, the first of the remaining group whose
   upstream dialect differs from the baseline
@@ -515,110 +543,68 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   {path}?api-version=…`). The Chat wire is therefore complete on both sides, and
   the provider models have followed it one by one: OpenAI Chat, Groq,
   Perplexity, Hyperbolic, Doubleword, Azure, Moonshot, MiniMax, Z.AI, Xiaomi
-  MiMo and Together now drive it in both modes. **Only Copilot's Chat half and
-  Hugging Face remain** (see Next up #1), and after them the streamed
+  MiMo, Together and Copilot (Chat half) now drive it in both modes. **Only
+  Hugging Face remains** (see Next up #1), and after it the streamed
   malformed-input driver (Next up #2) is what closes the phase.
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — the remaining provider models on the wire.**
+1. **Phase 7 — the last provider model on the wire: Hugging Face.**
    OpenAI Chat, Groq, Perplexity, Hyperbolic, Doubleword, Azure, Moonshot,
-   MiniMax, Z.AI, Xiaomi MiMo and Together now drive the wire in both modes;
-   this item's last two leaves are **Copilot** and **Hugging Face**.
+   MiniMax, Z.AI, Xiaomi MiMo, Together and Copilot now drive the wire in both
+   modes; this item's last leaf is **Hugging Face**.
 
-   **Start with Copilot — its Chat half only.** Everything below was verified
-   against `src/crig/providers/copilot.cr` and `vendor/rig/crates/rig-core/src/
-   providers/copilot/`, so nothing has to be re-derived:
+   **Start with Hugging Face** — the only one where two parallel vocabularies
+   have to be reconciled. Everything below was verified against
+   `src/crig/providers/huggingface/` and
+   `vendor/rig/crates/rig-core/src/providers/huggingface/`, so nothing has to
+   be re-derived:
 
-   - *What already exists*: `CompletionModel#completion`/`#stream` dispatch on
-     `codex_model?` (`CODEX_MODELS` = `GPT_5_3_CODEX`, `GPT_5_1_CODEX`) — the
-     codex models take the **Responses** path (`completion_responses`/
-     `stream_responses`), everything else takes
-     `completion_chat` (`copilot.cr:282`) / `stream_chat` (`:332`, with the
-     hand-rolled `parse_chat_stream` at `:409`). The editor-identity headers are
-     ported (`Copilot.default_headers(access_token, initiator, has_vision,
-     intent)`, which also mints `x-request-id`), as are
-     `Copilot.request_initiator`/`#request_has_vision`, the OAuth token
-     exchange (`copilot/oauth.cr`), the token-derived base URL
-     (`Client.base_url_from_token`) and the model lister.
-   - *What upstream says*: `providers::copilot::wire::DIALECT` is
-     `Dialect::gateway("copilot", "https://api.githubcopilot.com", …)` with
-     `request_id_header: Some("x-request-id")`; its chat quirks are **baseline**
-     (the differences — `hooks`, `verify_path: ""`, the embedding and Responses
-     quirks — are not chat rules). So use **`Quirks.compatible`; do not add a
-     `Quirks.copilot`**. The base URL is the bare host and the chat path is
-     `/chat/completions` (no `/v1`); `FakeOpenAIChatServer` already answers that
-     path.
-   - *Write first*: `spec/crig/providers/copilot_wire_model_spec.cr`, in the
-     shape of `spec/crig/providers/together_wire_model_spec.cr`: a
-     `FakeOpenAIChatServer` bound to `127.0.0.1:0`, client pointed at
-     `http://127.0.0.1:#{port}` (bare host, so the target is
-     `/chat/completions`). Cells: a Chat-routed model posts `/chat/completions`
-     with the shared body (a specific tool choice spelled as one function
-     object, no `stream` key unary, legacy `max_tokens`); the recorded request
-     carries `Authorization: Bearer …`, `editor-version`,
-     `editor-plugin-version`, `copilot-integration-id`, `openai-intent`,
-     `x-github-api-version`, `x-initiator` and a per-request `x-request-id`
-     (assert the ones the client builds, not all); `X-Initiator` is `agent` once
-     the history holds an assistant turn; the provider is `"copilot"` and
-     `raw_response` is the whole body; a refused reply keeps the transport's
-     status/headers **and** the reply's `x-request-id`; a stream carries the
-     folded terminal record and the chunk id. A codex model must still take
-     `/responses` (characterization only: the existing Responses cells cover
-     it, so assert the route is unchanged rather than re-porting them).
-     Expect the *stream* cell to be the one that goes red — the legacy chat path
-     already builds the identity headers and the unary body, but its
-     `parse_chat_stream` produces no terminal record. The wire's `ChatFrame`
-     also models every field as optional (`id`, `model`, `choices`, `usage`,
-     rest under `additional_params`), so Copilot's relaxed replies — a body
-     without `object`/`created`, a choice without `index`/`finish_reason` —
-     decode with no extra quirk, and the tolerance pinned by
-     `spec/crig/providers/copilot_response_spec.cr` keeps holding.
-   - *Then*: rewrite `completion_chat`/`stream_chat` onto
-     `ChatWire.new(provider: "copilot", model: @model, base_url:
-     @client.base_url, quirks: Quirks.compatible, headers:
-     Copilot.default_headers(@client.access_token, Copilot.request_initiator(request),
-     Copilot.request_has_vision(request), @intent), request_id_header:
-     "x-request-id")` + `Driver::Model` +
-     `HttpTransport(Native.new(HttpClient.origin(@client.base_url)))`, with
-     `Completion::WireResponseMetadata` for the span and `WireChoices` for the
-     stream; delete `parse_chat_stream` and the now-unused chat payload builder.
-     **Keep** the `codex_model?` dispatch, the Responses path, the OAuth
-     exchange, `with_intent`/`with_panel_intent`/`with_edits_intent`, the model
-     lister and the embedding model.
-   - *Watch out*: (a) `x-request-id` is minted per request inside
-     `default_headers`, so build the headers per call, not once in the
-     constructor; (b) a refusal must keep the **reply's** `x-request-id` — that
-     is what `request_id_header:` is for; (c) upstream's dialect also reads
-     `COPILOT_BASE_URL` as an alias of `GITHUB_COPILOT_API_BASE`
-     (`base_url_env_alias`), but `Client.from_env` only reads the latter — add
-     the alias in this feature; (d) do not model `model_route`/`hooks` on the
-     wire — the provider already decides the route before a wire is built;
-     (e) the inventory has no `copilot/wire.rs` rows yet, so add
-     `src/providers/copilot/wire.rs::const::DIALECT` (chat half complete) plus
-     the model's `CompletionModel.completion`/`.stream`/`type` rows.
-
-   *Then*: **Hugging Face** — the one remaining provider, and the only one where
-   two parallel vocabularies have to be reconciled: the port's
-   `HuggingFace::SubProvider`/`SubProviderKind` (`client.cr`: `HFInference`,
-   `Together`, `SambaNova`, `Fireworks`, `Hyperbolic`, `Nebius`, `Novita`,
-   `Custom`, with `model_identifier` prefixing Fireworks ids and
-   `completion_endpoint` returning `v1/chat/completions`) is a legacy twin of
-   the wire's `OpenAI::Wire::SubRoute`/`SubRoute::Kind`
-   (`src/crig/providers/openai/wire/sub_route.cr`: same members plus
-   `FIREWORKS_PREFIX`, `slug`, `serves_model_routed_endpoints?`). Its model
-   still hand-posts and parses through `HuggingfaceCompletionRequest` and
-   `process_compatible_sse_stream` (`completion.cr:685`/`:708`), qualified by
-   `@client.subprovider.model_identifier(request_model)`. The wire already
-   carries both of its rules (`Quirks.huggingface`: no `response_format`, path
-   `/v1/chat/completions`, `BodyRewrite::HuggingFaceRouter` qualifying the model
-   through `sub_route`), so no new wire capability is needed: map the client's
-   `SubProvider` onto a `SubRoute` (the same members; the durable fix is to have
-   the client hold a `SubRoute` and keep `SubProvider` as a deprecated alias)
-   and pass it as `sub_route:` — the rewrite then qualifies Fireworks models
-   itself, so the provider must stop pre-qualifying the model. Keep the
-   transcription/image-generation endpoints (`model_is_modality_path`), which
-   stay outside the chat wire.
+   - *What already exists*: the port's `HuggingFace::SubProvider`/
+     `SubProviderKind` (`client.cr`: `HFInference`, `Together`, `SambaNova`,
+     `Fireworks`, `Hyperbolic`, `Nebius`, `Novita`, `Custom`, with
+     `model_identifier` prefixing Fireworks ids and `completion_endpoint`
+     returning `v1/chat/completions`) is a legacy twin of the wire's
+     `OpenAI::Wire::SubRoute`/`SubRoute::Kind`
+     (`src/crig/providers/openai/wire/sub_route.cr`: the same members plus
+     `FIREWORKS_PREFIX`, `slug`, `serves_model_routed_endpoints?`). Its model
+     still hand-posts and parses through `HuggingfaceCompletionRequest` and
+     `process_compatible_sse_stream` (`completion.cr:685`/`:708`), qualified by
+     `@client.subprovider.model_identifier(request_model)`.
+   - *What upstream says*: the wire already carries both of its chat rules
+     (`Quirks.huggingface`: no `response_format`, path
+     `/v1/chat/completions`, and `BodyRewrite::HuggingFaceRouter` qualifying the
+     model through `sub_route`), so **no new wire capability is needed**. The
+     bare host is the base URL and the path carries its own `/v1`.
+     `model_is_modality_path` is what keeps transcription and image generation
+     outside the chat wire.
+   - *Write first*: `spec/crig/providers/huggingface_wire_model_spec.cr`, in the
+     shape of `spec/crig/providers/together_wire_model_spec.cr`, with the client
+     pointed at a `LocalSpecServer`/`FakeOpenAIChatServer` on `127.0.0.1:0`
+     (bare host). Cells: a chat turn posts `/v1/chat/completions` with the
+     shared body (legacy `max_tokens`, no `stream` key unary, no
+     `response_format`); a **Fireworks** sub-provider qualifies the model
+     exactly once (and a `Custom` one prefixes nothing); the provider is
+     `"huggingface"` and `raw_response` is the whole body; a stream carries the
+     folded terminal record and the chunk id; a modality endpoint still answers
+     its own path (characterization only — it stays outside the wire). Expect
+     the model-qualification and terminal-record cells to be the red ones.
+   - *Then*: map the client's `SubProvider` onto a `SubRoute` (the durable fix
+     is to have the client hold a `SubRoute` and keep `SubProvider` as a
+     deprecated alias) and pass it as `sub_route:` — the rewrite then qualifies
+     Fireworks models itself, so the provider must **stop pre-qualifying** the
+     model. Drive `ChatWire.new(provider: "huggingface", model: @model,
+     base_url: <bare host>, quirks: Quirks.huggingface, sub_route: …)` +
+     `Driver::Model` + `HttpTransport(Native.new(HttpClient.origin(base_url)))`,
+     with `Completion::WireResponseMetadata` for the span and `WireChoices` for
+     the stream; delete `HuggingfaceCompletionRequest`,
+     `process_compatible_sse_stream` and any client method only they used.
+     **Keep** the transcription/image-generation endpoints.
+   - *Watch out*: (a) the qualification must be idempotent — upstream's
+     `model_identifier` returns a Fireworks id unchanged when it already carries
+     the prefix; (b) a per-request model override is qualified too, because the
+     rewrite reads the resolved model; (c) the modality paths address the model
+     as the *path* (`/{model}`), so they must not go through `ChatWire`.
 
    The shape of every one of these is the same:
    `ChatWire` with the dialect's `Quirks`, `Driver::Model`,
@@ -628,7 +614,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
    Check `Quirks` before writing code: every rule this group duplicates by hand
    so far already lives on the wire (Moonshot's steering/refusal, Hugging Face's
    `SubRoute`, DeepSeek's flattening, MiniMax's object-shaped tool arguments).
-   A dialect with no quirks at all (MiniMax, Z.AI, Xiaomi MiMo) is
+   A dialect with no quirks at all (MiniMax, Z.AI, Xiaomi MiMo, Copilot) is
    `Quirks.compatible` — no constructor needed, and the same dialect serves
    several base URLs (Z.AI general/coding, Copilot's fronts), so keep the base
    URL the client's. A dialect with a path that carries its own `/v1`
@@ -640,10 +626,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
    After the providers, item 2 below (the streamed malformed-input driver) is
    what closes Phase 7.
 
-   **Provider-switch procedure** (the ten provider switches landed so far —
+   **Provider-switch procedure** (the eleven provider switches landed so far —
    Groq, Perplexity, Hyperbolic, Doubleword, Azure, Moonshot, MiniMax, Z.AI,
-   Xiaomi MiMo, Together — all followed it; copy it and nothing else has to be
-   re-derived):
+   Xiaomi MiMo, Together, Copilot — all followed it; copy it and nothing else
+   has to be re-derived):
 
    1. Read `vendor/rig/crates/rig-core/src/providers/<name>.rs` and its dialect
       in `providers/openai/wire/dialects.rs`; note the dialect name (the wire's
@@ -765,10 +751,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 275 files, 0 failures (~10 min first compile)
-crystal spec                           # 2695 examples, 0 failures, 0 errors
+crystal spec                           # 2703 examples, 0 failures, 0 errors
 ```
 
-Last green at the Together-on-the-wire commit (`eeaac8e`).
+Last green at the Copilot-Chat-on-the-wire commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
@@ -792,7 +778,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, the llama.cpp/Moonshot/Hugging Face typed rewrites (refusal, steering, `SubRoute` model qualification) plus the forced-function `ToolChoice`, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done, and the Chat client's switch onto the wire has landed provider by provider (OpenAI Chat, Groq, Perplexity, Hyperbolic, Doubleword, Azure, Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together); the remaining OpenAI-compatible models (Copilot, Hugging Face), the streamed driver that feeds the provider's typed error into the invalid-tool recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
+| 7 | OpenAI-family wire parity | in progress — model constants, llamacpp, Responses strict tools/citations/phase/compaction, the Responses input reasoning item's text content/signature, lenient Responses metadata decode, in-band compatible-SSE error detection, Copilot editor-identity/vision headers, the request-local tool-id spelling (`WireIds`), a large batch of OpenAI Chat unary cells, the unary `chat.completion` body with bare-string gateways through the same decoder, the streamed terminal `raw` record (provider usage verbatim, `logprobs`, accumulated envelope fields, and the dialect's reasoning-count trust), the Chat wire's request `encode` (`ChatWire`, mode-driven stream flags, output-cap spelling, reasoning scoping, file-id refusal) with the `additional_params.tools` split, Groq's dialect rewrite, Mistral's body rewrite, DeepSeek's body rewrite, OpenRouter's body rewrite, the plain-text Mira/Perplexity/Hyperbolic branches, the llama.cpp/Moonshot/Hugging Face typed rewrites (refusal, steering, `SubRoute` model qualification) plus the forced-function `ToolChoice`, and the sans-IO streamed invalid-tool recovery (typed malformed reason + fail/retry/repair/skip with partial-turn rollback) are done, and the Chat client's switch onto the wire has landed provider by provider (OpenAI Chat, Groq, Perplexity, Hyperbolic, Doubleword, Azure, Moonshot, MiniMax, Z.AI, Xiaomi MiMo, Together, Copilot's Chat half); the last OpenAI-compatible model (Hugging Face), the streamed driver that feeds the provider's typed error into the invalid-tool recovery (and `StreamedResolution::Ignored`), plus the remaining provider diffs/cassette specs, are pending |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |

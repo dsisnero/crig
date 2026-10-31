@@ -171,7 +171,10 @@ module Crig
         def self.from_env : self
           token = ENV["GITHUB_TOKEN"]? || ENV["GITHUB_COPILOT_ACCESS_TOKEN"]? ||
                   ENV["GITHUB_COPILOT_TOKEN"]? || raise "GITHUB_TOKEN not set"
-          base_url = ENV["GITHUB_COPILOT_API_BASE"]? || GITHUB_COPILOT_API_BASE_URL
+          # Upstream's dialect names `COPILOT_BASE_URL` as an alias of the
+          # primary variable (`base_url_env_alias`); the first nonblank wins.
+          base_url = ENV["GITHUB_COPILOT_API_BASE"]? || ENV["COPILOT_BASE_URL"]? ||
+                     GITHUB_COPILOT_API_BASE_URL
           new(token, base_url)
         end
 
@@ -255,10 +258,8 @@ module Crig
                    else
                      completion_chat(request)
                    end
-          if response = result.raw_response
-            span.record_response_metadata(response) if response.responds_to?(:get_response_id)
-            span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(result))
+          span.record_token_usage(result.usage)
           span.end_span
           result
         end
@@ -279,31 +280,16 @@ module Crig
           CODEX_MODELS.includes?(@model)
         end
 
+        # Copilot's Chat half drives the v0.43 wire (upstream #2538). Upstream's
+        # `providers::copilot::wire::DIALECT` is a `Dialect::gateway` whose chat
+        # rules are the baseline `Quirks::openai()` — its `hooks`, empty
+        # `verify_path`, embedding quirks and Responses quirks are not chat
+        # rules — so the wire takes `Quirks.compatible`. The one provider
+        # difference is the editor-identity envelope, built per request because
+        # `x-request-id` is minted there, and the reply's `x-request-id` is the
+        # transport request id a refusal keeps.
         private def completion_chat(request : Crig::Completion::Request::CompletionRequest)
-          payload = Crig::Providers::OpenAI::Chat::CompletionRequest.new(
-            model: @model,
-            messages: build_chat_messages(request),
-            temperature: request.temperature,
-            tools: request.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
-            max_tokens: request.max_tokens,
-          )
-          response = @client.post_json(
-            "/chat/completions",
-            payload.to_json_value.to_json,
-            intent: @intent,
-            initiator: Copilot.request_initiator(request),
-            has_vision: Copilot.request_has_vision(request),
-          )
-          text = response.body
-          unless response.success?
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
-
-          parsed = JSON.parse(text)
-          chat_response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(parsed)
-          chat_response.to_completion_response(parsed, "copilot")
+          wire_model(request).call(request)
         end
 
         private def completion_responses(request : Crig::Completion::Request::CompletionRequest)
@@ -330,30 +316,38 @@ module Crig
         end
 
         private def stream_chat(request : Crig::Completion::Request::CompletionRequest)
-          payload = Crig::Providers::OpenAI::Chat::CompletionRequest.new(
-            model: @model,
-            messages: build_chat_messages(request),
-            temperature: request.temperature,
-            tools: request.tools.map { |tool| Crig::Providers::OpenAI::Chat::ToolDefinition.from_tool(tool) },
-            max_tokens: request.max_tokens,
-          )
-          response = @client.post_json(
-            "/chat/completions",
-            payload.to_json_value.to_json,
-            intent: @intent,
-            initiator: Copilot.request_initiator(request),
-            has_vision: Copilot.request_has_vision(request),
-            accept: "text/event-stream",
-          )
-          text = response.body
-          unless response.success?
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
+          choices, final = Crig::Streaming::WireChoices.from(wire_model(request).stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
+        end
 
-          raw_choices = parse_chat_stream(text, response.headers["x-request-id"]?)
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
+        # The wire this model's Chat half drives: the dialect's baseline quirks
+        # with the editor-identity envelope. The headers are built per request
+        # because `x-request-id` is minted there, and the reply's own
+        # `x-request-id` is the transport request id a refusal keeps.
+        private def wire_model(request : Crig::Completion::Request::CompletionRequest) : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+            provider: "copilot",
+            model: @model,
+            base_url: @client.base_url,
+            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.compatible,
+            headers: Copilot.default_headers(
+              @client.access_token,
+              Copilot.request_initiator(request),
+              Copilot.request_has_vision(request),
+              @intent,
+            ),
+            request_id_header: "x-request-id",
+          )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         private def stream_responses(request : Crig::Completion::Request::CompletionRequest)
@@ -382,19 +376,6 @@ module Crig
           Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
         end
 
-        private def build_chat_messages(request : Crig::Completion::Request::CompletionRequest) : Array(Crig::Providers::OpenAI::Chat::Message)
-          messages = [] of Crig::Providers::OpenAI::Chat::Message
-          if preamble = request.preamble
-            messages << Crig::Providers::OpenAI::Chat::Message.system(preamble)
-          end
-          request.chat_history.each do |msg|
-            Crig::Providers::OpenAI::Chat::Message.from_core_message(msg, issuers: ["copilot"]).each do |item|
-              messages << item
-            end
-          end
-          messages
-        end
-
         private def build_responses_input(request : Crig::Completion::Request::CompletionRequest) : Array(Crig::Providers::OpenAI::InputItem)
           items = [] of Crig::Providers::OpenAI::InputItem
           if preamble = request.preamble
@@ -404,38 +385,6 @@ module Crig
             items.concat(Crig::Providers::OpenAI::InputItem.from_completion_message(msg))
           end
           items
-        end
-
-        private def parse_chat_stream(text : String, provider_request_id : String? = nil) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
-          final_usage = Crig::Completion::Usage.new
-
-          text.each_line do |line|
-            next unless line.starts_with?("data: ")
-            data = line.lchop("data: ").strip
-            next if data.empty? || data == "[DONE]"
-
-            chunk = JSON.parse(data)
-            choices = chunk["choices"]?.try(&.as_a) || [] of JSON::Any
-            choices.each do |choice|
-              delta = choice["delta"]?
-              if text_delta = delta.try(&.["content"]?).try(&.as_s?)
-                raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(text_delta)
-              end
-            end
-            if usage = chunk["usage"]?
-              final_usage = Crig::Completion::Usage.new(
-                input_tokens: usage["prompt_tokens"]?.try(&.as_i64) || 0_i64,
-                output_tokens: usage["completion_tokens"]?.try(&.as_i64) || 0_i64,
-                total_tokens: usage["total_tokens"]?.try(&.as_i64) || 0_i64,
-              )
-            end
-          end
-
-          raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(final_usage, provider_request_id),
-          )
-          raw_choices
         end
 
         private def parse_responses_stream(text : String, provider_request_id : String? = nil) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))

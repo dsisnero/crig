@@ -543,7 +543,7 @@ describe Crig::Providers::Copilot do
     http_server.close
   end
 
-  it "carries a Copilot streaming request ID into the terminal response" do
+  it "carries a Copilot streaming request ID into the terminal record" do
     http_server = HTTP::Server.new do |context|
       context.response.headers["x-request-id"] = "req-copilot"
       context.response.content_type = "text/event-stream"
@@ -555,10 +555,10 @@ describe Crig::Providers::Copilot do
     stream = Crig::Providers::Copilot::Client.new("token", "http://127.0.0.1:#{address.port}")
       .completion_model("gpt-4o")
       .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
-    stream.each_item { |item| items << item }
+    stream.each_item { |_item| }
 
-    items.last.final.not_nil!.provider_request_id.should eq("req-copilot")
+    # The wire's terminal record is where the reply's transport id surfaces.
+    stream.stream_final.not_nil!.provider_request_id.should eq("req-copilot")
     http_server.close
   end
 
