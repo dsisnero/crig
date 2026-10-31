@@ -325,34 +325,8 @@ describe Crig::Providers::MiniMax do
     result.should eq("https://primary.example.com/anthropic")
   end
 
-  it "builds completion requests and rejects specific tool choice" do
-    request = Crig::Completion::Request::CompletionRequestBuilder
-      .from_prompt("Hello")
-      .preamble("Be concise")
-      .tool(Crig::Completion::ToolDefinition.new("lookup", "Lookup", JSON.parse(%({"type":"object"}))))
-      .tool_choice(Crig::Completion::ToolChoice.required)
-      .build
-
-    payload = Crig::Providers::MiniMax::MiniMaxCompletionRequest.from_request(
-      Crig::Providers::MiniMax::MINIMAX_M2_7,
-      request
-    ).to_json_value
-
-    payload["model"].as_s.should eq(Crig::Providers::MiniMax::MINIMAX_M2_7)
-    payload["messages"].as_a.first["role"].as_s.should eq("system")
-    payload["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
-    payload["tool_choice"].as_s.should eq("required")
-
-    expect_raises(Crig::Completion::CompletionError, /Provider doesn't support only using specific tools/) do
-      Crig::Providers::MiniMax::MiniMaxCompletionRequest.from_request(
-        Crig::Providers::MiniMax::MINIMAX_M2_7,
-        Crig::Completion::Request::CompletionRequestBuilder
-          .from_prompt("Hello")
-          .tool_choice(Crig::Completion::ToolChoice.specific(["lookup"]))
-          .build
-      )
-    end
-  end
+  # The typed request's cells (shared body, specific tool choice) moved to
+  # `minimax_wire_model_spec.cr` when the model switched onto the v0.43 wire.
 end
 
 describe Crig::Providers::ZAI do
