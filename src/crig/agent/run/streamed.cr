@@ -223,6 +223,12 @@ module Crig
     getter pending_reasoning_delta_id : String?
     getter pending_tool_calls : Array(Tuple(Completion::ToolCall, String))
     getter pending_invalid : PendingInvalid?
+    # Reasoning text streamed so far, per reasoning part. Upstream keys the
+    # aggregation by the part's position; the port's delta item carries the
+    # part's id, which is what a fragment can be grouped by here.
+    getter reasoning_deltas : Hash(String?, String)
+    # Stable per-part correlators, minted for the parts the reply never named.
+    getter reasoning_correlators : Hash(String?, String)
 
     def initialize(@executable_tool_names : Set(String), @allowed_tool_names : Set(String))
       @text = ""
@@ -232,10 +238,26 @@ module Crig
       @pending_reasoning_delta_id = nil
       @pending_tool_calls = [] of Tuple(Completion::ToolCall, String)
       @pending_invalid = nil
+      @reasoning_deltas = {} of String? => String
+      @reasoning_correlators = {} of String? => String
     end
 
     def aggregated_text : String
       @text
+    end
+
+    # The reasoning text accumulated so far for the part identified by `id`
+    # (upstream `StreamedTurnAssembler::aggregated_reasoning`).
+    def aggregated_reasoning(id : String?) : String
+      @reasoning_deltas[id]? || ""
+    end
+
+    # The stable name of the reasoning part a fragment belongs to: the
+    # provider's own id when the fragment carries one, else the id minted for
+    # the part the reply never named (the port's delta shape has no part index
+    # to correlate by).
+    def reasoning_correlator(id : String?) : String
+      @reasoning_correlators[id] ||= id || Crig.generate_id
     end
 
     def ingest(item : StreamedAssistantContent) : Array(StreamedTurnEvent)
@@ -253,9 +275,12 @@ module Crig
         end
         [StreamedTurnEvent.emit_ingested]
       in .reasoning_delta?
-        @pending_reasoning_delta_text += item.reasoning_delta || ""
+        delta = item.reasoning_delta || ""
+        id = item.reasoning.try(&.id)
+        @reasoning_deltas[id] = aggregated_reasoning(id) + delta
+        @pending_reasoning_delta_text += delta
         if @pending_reasoning_delta_id.nil?
-          @pending_reasoning_delta_id = item.reasoning.try(&.id)
+          @pending_reasoning_delta_id = id
         end
         [StreamedTurnEvent.emit_ingested]
       in .tool_call?
@@ -273,7 +298,9 @@ module Crig
           [StreamedTurnEvent.invalid_tool_call(invalid)]
         elsif tc
           @pending_tool_calls << {tc, icid}
-          [] of StreamedTurnEvent
+          # Only a validated call is released; its fragments stay held until
+          # here, so a rejected call never surfaces one.
+          [StreamedTurnEvent.emit_tool_call(tc)]
         else
           [] of StreamedTurnEvent
         end

@@ -57,8 +57,10 @@ module Crig
 
   # Drives one streamed model turn through a sans-IO `StreamedTurnAssembler`
   # (upstream `StreamingTurnSource::run_model_turn`): every item updates the
-  # assembly, text is observed as it arrives, and an invalid tool call is
-  # resolved through the run's recovery before it can enter the turn.
+  # assembly, text and reasoning are observed as they arrive, and an invalid
+  # tool call is resolved through the run's recovery before it can enter the
+  # turn. A validated call is released once its arguments are whole, never
+  # fragment by fragment.
   #
   # The stream it consumes is whatever the model returned from `stream`, so the
   # only contract is `next_item`, `message_id` and `to_completion_response`.
@@ -66,8 +68,10 @@ module Crig
     def initialize(
       @run : AgentRun,
       @assembler : StreamedTurnAssembler,
+      @emit : Proc(DriveItem, Nil),
       @on_text : Proc(String, String, Nil),
-      @on_tool_result : Proc(Completion::ToolResult, Nil),
+      @on_reasoning_delta : Proc(ReasoningDelta, Nil),
+      @on_tool_call_delta : Proc(Completion::ToolCall, Nil),
       @resolve_invalid : Proc(PartialStreamedTurn, StreamedInvalidToolCall, StreamedResolution),
     )
       @ended = false
@@ -117,27 +121,57 @@ module Crig
       while event = queue.shift?
         case event.kind
         in .emit_ingested?
-          emit_text(item)
+          emit_ingested(item)
+        in .emit_tool_call?
+          if call = event.call
+            emit_tool_call(call)
+          end
         in .invalid_tool_call?
           if invalid = event.invalid_tool_call
             outcome = resolve(stream, invalid, queue)
             return outcome if outcome
           end
-        in .emit_tool_call?, .emit_tool_call_delta?, .completed?
-          # The call executes from the committed turn, and this surface has no
-          # item for a call's start or arguments.
+        in .emit_tool_call_delta?, .completed?
+          # A call's fragments are held until it is validated, and this surface
+          # has no item for a part that carries no content.
         end
       end
       nil
     end
 
-    private def emit_text(item) : Nil
+    # Text and reasoning are observed before they are forwarded, so a stopping
+    # observation leaves nothing of the fragment on the stream.
+    private def emit_ingested(item) : Nil
       return unless item
-      return unless item.kind.text?
-      text = item.message || ""
-      return if text.empty?
+      case item.kind
+      in .text?
+        text = item.message || ""
+        return if text.empty?
 
-      @on_text.call(text, @assembler.aggregated_text)
+        @on_text.call(text, @assembler.aggregated_text)
+        @emit.call(StreamTextDelta.new(text, @assembler.aggregated_text))
+      in .reasoning_delta?
+        delta = item.reasoning_delta || ""
+        return if delta.empty?
+
+        id = item.reasoning.try(&.id)
+        correlator = @assembler.reasoning_correlator(id)
+        aggregated = @assembler.aggregated_reasoning(id)
+        @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, delta, aggregated))
+        @emit.call(StreamReasoningDelta.new(delta, aggregated, correlator))
+      in .reasoning?, .tool_call_delta?, .tool_call?, .final?, .unknown?
+        # Reasoning that arrived whole is assembled, not streamed; a call's
+        # fragments wait for its validated end.
+      end
+    end
+
+    # A validated call streams its whole arguments once, then the call itself,
+    # after the delta observation has had its say (upstream forwards the held
+    # `Arguments` event, then `End`).
+    private def emit_tool_call(call : Completion::ToolCall) : Nil
+      @on_tool_call_delta.call(call)
+      @emit.call(StreamToolCallDelta.new(call.id, call.function.name, call.function.arguments.to_json))
+      @emit.call(StreamToolCall.new(call))
     end
 
     private def resolve(
@@ -172,7 +206,8 @@ module Crig
       end
       if skipped = resolution.skipped_tool_result
         if tool_result = skipped.tool_result
-          @on_tool_result.call(tool_result)
+          text = tool_result.content.first?.try(&.text).try(&.text) || ""
+          @emit.call(StreamToolResult.new(tool_result.call, text, tool_result.call))
         end
       end
       StreamedTurnOutcome.abandoned(usage)

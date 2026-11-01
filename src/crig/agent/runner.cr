@@ -283,21 +283,23 @@ module Crig
       end
     end
 
-    # The driver for one streamed model turn: text is emitted as it arrives and
-    # every invalid call is resolved through the hook stack and the run's
-    # recovery policy.
+    # The driver for one streamed model turn: content is emitted as it arrives,
+    # and every streaming observation (text, reasoning, a call's whole
+    # arguments) is dispatched through the hook stack first.
     private def build_streamed_driver(run, prepared, request, ctx, ch, error_history) : StreamedTurnDriver
       executable, allowed = tool_name_sets(prepared, request)
       StreamedTurnDriver.new(
         run,
         StreamedTurnAssembler.new(executable, allowed),
+        ->(item : DriveItem) { ch.send(item) },
         ->(delta : String, aggregated : String) do
-          ch.send(StreamTextDelta.new(delta, aggregated))
           dispatch_text_delta_hook(ctx, delta, aggregated, error_history)
         end,
-        ->(result : Completion::ToolResult) do
-          text = result.content.first?.try(&.text).try(&.text) || ""
-          ch.send(StreamToolResult.new(result.call, text, result.call))
+        ->(event : ReasoningDelta) do
+          dispatch_reasoning_delta_hook(ctx, event, error_history)
+        end,
+        ->(call : Completion::ToolCall) do
+          dispatch_tool_call_delta_hook(ctx, call, error_history)
         end,
         ->(partial : PartialStreamedTurn, invalid : StreamedInvalidToolCall) do
           resolve_streamed_invalid(ctx, run, partial, invalid)
@@ -628,6 +630,29 @@ module Crig
       event = StepEvent.text_delta(delta, aggregated)
       @hooks.each do |hook|
         action = hook.on_text_delta(ctx, event)
+        if action.kind.stop?
+          raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
+        end
+      end
+    end
+
+    # A reasoning fragment and a call's whole arguments are observations too:
+    # the first stop cancels the run before the fragment reaches the consumer,
+    # and later hooks are never dispatched.
+    private def dispatch_reasoning_delta_hook(ctx, event : ReasoningDelta, error_history : Array(Completion::Message)) : Nil
+      @hooks.each do |hook|
+        action = hook.on_reasoning_delta(ctx, event)
+        if action.kind.stop?
+          raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
+        end
+      end
+    end
+
+    private def dispatch_tool_call_delta_hook(ctx, call : Completion::ToolCall, error_history : Array(Completion::Message)) : Nil
+      event = StepEvent.tool_call_delta(
+        call.call_id, call.id, call.function.name, call.function.arguments.to_json)
+      @hooks.each do |hook|
+        action = hook.on_tool_call_delta(ctx, event)
         if action.kind.stop?
           raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
         end

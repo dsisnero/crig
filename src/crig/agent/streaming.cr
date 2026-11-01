@@ -7,6 +7,39 @@ module Crig
     end
   end
 
+  # One reasoning fragment as the reply streamed it (upstream
+  # `StreamEvent::Reasoning`). `aggregated` is the text accumulated for the
+  # same reasoning part through this fragment, and `reasoning_id` names that
+  # part for the whole reply.
+  struct StreamReasoningDelta
+    getter delta : String
+    getter aggregated : String
+    getter reasoning_id : String
+
+    def initialize(@delta : String, @aggregated : String = "", @reasoning_id : String = "")
+    end
+  end
+
+  # A validated tool call's whole arguments, surfaced once when the call closes;
+  # its fragments are held until then (upstream `StreamEvent::Arguments`).
+  struct StreamToolCallDelta
+    getter tool_call_id : String
+    getter tool_name : String
+    getter arguments : String
+
+    def initialize(@tool_call_id : String, @tool_name : String, @arguments : String)
+    end
+  end
+
+  # The validated call the model emitted, once its part ends (upstream
+  # `StreamEvent::End` and the turn's `ToolCall` item).
+  struct StreamToolCall
+    getter call : Completion::ToolCall
+
+    def initialize(@call : Completion::ToolCall)
+    end
+  end
+
   struct StreamToolResult
     getter tool_name : String
     getter tool_call_id : String?
@@ -37,6 +70,6 @@ module Crig
     end
   end
 
-  alias DriveItem = StreamTextDelta | StreamToolResult | StreamToolExecutionCommitted | StreamDone
+  alias DriveItem = StreamTextDelta | StreamReasoningDelta | StreamToolCallDelta | StreamToolCall | StreamToolResult | StreamToolExecutionCommitted | StreamDone
   alias StreamItem = DriveItem | StreamError
 end

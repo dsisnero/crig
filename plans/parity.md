@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the OpenAI/ChatGPT/OpenRouter Phase 7 diffs** (the streamed malformed-input driver landed, which closes the run's streaming epic) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the buffered-driver hook suppression and the OpenAI/ChatGPT/OpenRouter Phase 7 diffs** (the streamed delta dispatch landed, so the streamed surface now forwards reasoning and tool-call fragments) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -35,6 +35,29 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 7 — streamed reasoning and tool-call delta dispatch: the streamed
+  surface now forwards the model's reasoning fragments and each validated
+  call's whole arguments, and observes both as hook events first. New
+  `DriveItem` members `StreamReasoningDelta`, `StreamToolCallDelta` (the call's
+  whole argument JSON, once, at its close) and `StreamToolCall` (the validated
+  call) mirror upstream `StreamEvent::Reasoning`/`Arguments` and the turn's
+  `ToolCall` item; `AgentRunner#stream` dispatches `on_reasoning_delta` and
+  `on_tool_call_delta` before each emit, and a stop from either cancels the run
+  with `PromptError.prompt_cancelled` before the fragment reaches the consumer
+  (later hooks are not dispatched either). `StreamedTurnAssembler` gained
+  `aggregated_reasoning`/`reasoning_correlator` (per-part aggregation, a
+  minted correlator for the parts a reply never names) and now returns
+  `EmitToolCall` for a validated call, which is what holds a call's fragments
+  until it closes — so a rejected call never streams its arguments. Coverage:
+  `spec/crig/agent/streamed_delta_dispatch_spec.cr` — the tool-call fragment,
+  delta-emit, delta-stop, interleaved-reasoning, reasoning-stop, retried-turn
+  and rejected-call cells of `agent/streaming/tests.rs`. Divergences: reasoning
+  parts correlate by the id a delta carries (the port's stream shape has no
+  part index), a whole reasoning part's end and a text part's start/end are
+  folded into the fragments rather than forwarded as their own items, and the
+  `observes(kind)` interest gate upstream consults before dispatching has no
+  port analogue (every registered hook is dispatched).
 
 - Phase 7 — the streamed turn driver (upstream #2447,
   `agent/engine.rs`'s `StreamingTurnSource::run_model_turn`), which closes the
@@ -633,20 +656,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   MiMo, Together, Copilot (Chat half) and Hugging Face now drive it in both
   modes. **Every OpenAI-compatible provider model is on the wire**, and the
   streamed turn driver is landed: `AgentRunner#stream` drives `model.stream`,
-  and a streamed call with non-JSON arguments resolves through the same
-  invalid-tool recovery as an unknown name, mid-reply, without ending the run.
+  a streamed call with non-JSON arguments resolves through the same
+  invalid-tool recovery as an unknown name, mid-reply, without ending the run,
+  and the surface forwards the model's reasoning fragments and each validated
+  call's whole arguments after observing them through the hook stack.
 
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining OpenAI-family diffs.** The provider-model half and
-   the streamed run epic are both done; what is left of the phase is the
-   OpenAI/ChatGPT/OpenRouter delta list in `plans/v43.md`. Two behaviour gaps
-   the driver work exposed are worth folding in while the streamed code is
-   fresh:
-   - **Reasoning-delta and tool-call-delta dispatch.** Upstream streams
-     `on_reasoning_delta` and `on_tool_call_delta` observations and forwards the
-     call's start/arguments/end items to the consumer. The port's `DriveItem`
-     vocabulary has no item for either, so the driver drops them.
+   the streamed run surface are both done; what is left of the phase is the
+   OpenAI/ChatGPT/OpenRouter delta list in `plans/v43.md`, plus one behaviour
+   gap the driver work exposed and left open:
    - **Hook suppression on the buffered driver.** A streamed turn with a
      repaired call suppresses `CompletionResponse` and `ModelTurnFinished`; the
      unary path still fires both before the repair is known, because it
@@ -755,6 +775,12 @@ a work item.
   bare block.
 - **`shard.lock` is a pre-existing unrelated modification.** Never stage or
   commit it; stage explicit paths.
+- **A spec's private top-level helper reports a mismatched argument as
+  "undefined method".** A `private def` at the top level is a private `Object`
+  method callable from the spec's own classes, but a wrong literal type
+  (passing `3` where the helper takes `Int64`) surfaces as `undefined method
+  'helper' for Foo` on the enclosing class, not as an overload error: read the
+  argument types before hunting for a scoping problem.
 - **`OneOrMany.many` raises on an empty list** (and `StreamedTurn#choice` is
   one). A streamed reply's fold always carries at least its initial empty text
   item, so the driver never feeds `assembler.finish` an empty choice — which is
@@ -769,10 +795,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2714 examples, 0 failures, 0 errors
+crystal spec                           # 2721 examples, 0 failures, 0 errors
 ```
 
-Last green at the streamed-turn-driver commit.
+Last green at the streamed-delta-dispatch commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
