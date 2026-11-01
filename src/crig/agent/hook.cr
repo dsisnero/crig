@@ -580,9 +580,13 @@ module Crig
       end
     end
 
-    def on_invalid_tool_call(ctx : HookContext, event : StepEvent) : InvalidToolCallAction
+    # The decision a hook makes about a call the turn does not allow, or nil
+    # when it has no opinion (upstream returns
+    # `Option<InvalidToolCallAction>`): the next hook decides, and the runner's
+    # unhandled-call policy applies only when every hook declines.
+    def on_invalid_tool_call(ctx : HookContext, event : StepEvent) : InvalidToolCallAction?
       flow = on_event(ctx, event)
-      if flow.kind.fail? || flow.kind.continue?
+      if flow.kind.fail?
         InvalidToolCallAction.fail
       elsif flow.kind.retry?
         InvalidToolCallAction.retry(flow.feedback || "try again")
@@ -592,8 +596,6 @@ module Crig
         InvalidToolCallAction.skip(flow.reason || "skipped")
       elsif flow.kind.terminate?
         InvalidToolCallAction.stop(flow.reason || "terminated")
-      else
-        InvalidToolCallAction.fail
       end
     end
 

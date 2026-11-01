@@ -349,14 +349,17 @@ module Crig
     end
 
     # Ask the invalid-tool hook stack what to do with a call rejected
-    # mid-stream, then apply the run's recovery policy to the answer.
+    # mid-stream; a hook's answer wins, and the runner's policy applies only
+    # when every hook declines (upstream's `has_hooks`/policy order).
     private def resolve_streamed_invalid(ctx, run, partial : PartialStreamedTurn, invalid : StreamedInvalidToolCall) : StreamedResolution
-      if @ignore_unhandled_invalid_tool_calls
-        return run.ignore_streamed_invalid_tool_call
-      end
-
       event = StepEvent.tool_call(invalid.tool_call.function.name, nil, "", invalid.args || "")
       action = dispatch_invalid_tool_call_hook(ctx, event)
+      unless action
+        return run.ignore_streamed_invalid_tool_call if @ignore_unhandled_invalid_tool_calls
+
+        return run.resolve_streamed_invalid_tool_call(partial, invalid, InvalidToolCallHookAction.fail)
+      end
+
       case action.kind
       in .fail?
         run.resolve_streamed_invalid_tool_call(partial, invalid, InvalidToolCallHookAction.fail)
@@ -834,12 +837,19 @@ module Crig
     # (upstream's `NeedsResolution` loop).
     private def resolve_invalid_outcome(ctx, run, outcome : ModelTurnOutcome) : ModelTurnOutcome
       context = outcome.context || raise "Bug: needs_resolution without context"
-      if @ignore_unhandled_invalid_tool_calls
-        return run.ignore_invalid_tool_call
-      end
 
       invalid_event = StepEvent.tool_call(context.tool_name, nil, "", context.args || "")
       action = dispatch_invalid_tool_call_hook(ctx, invalid_event)
+      unless action
+        # Every hook declined: the runner's policy, as upstream applies it
+        # (`UnhandledInvalidToolCall`: `Ignore` drops the call, `Fail` reports
+        # it).
+        return run.ignore_invalid_tool_call if @ignore_unhandled_invalid_tool_calls
+
+        raise Completion::PromptError.unknown_tool_call(
+          context.tool_name, context.available_tools, context.allowed_tools, context.chat_history)
+      end
+
       case action.kind
       in .fail?
         raise Completion::PromptError.unknown_tool_call(
@@ -859,18 +869,15 @@ module Crig
       end
     end
 
-    private def dispatch_invalid_tool_call_hook(ctx, event) : InvalidToolCallAction
+    # The first hook with an opinion decides; nil means every hook declined and
+    # the runner's unhandled-call policy applies (upstream's
+    # `Option<InvalidToolCallAction>`).
+    private def dispatch_invalid_tool_call_hook(ctx, event) : InvalidToolCallAction?
       @hooks.each do |hook|
         action = hook.on_invalid_tool_call(ctx, event)
-        case action.kind
-        in .fail?   then return action
-        in .retry?  then return action
-        in .repair? then return action
-        in .skip?   then return action
-        in .stop?   then return action
-        end
+        return action if action
       end
-      InvalidToolCallAction.fail
+      nil
     end
   end
 end

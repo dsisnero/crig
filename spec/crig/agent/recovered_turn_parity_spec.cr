@@ -119,12 +119,10 @@ private class ParityRecorderHook
     Crig::ModelTurnAction.cont
   end
 
-  def on_invalid_tool_call(ctx : Crig::HookContext, event : Crig::StepEvent) : Crig::InvalidToolCallAction
+  def on_invalid_tool_call(ctx : Crig::HookContext, event : Crig::StepEvent) : Crig::InvalidToolCallAction?
     @events << "invalid_tool_call:#{event.tool_name}"
     if name = @repair_to
       Crig::InvalidToolCallAction.repair(name)
-    else
-      Crig::InvalidToolCallAction.fail
     end
   end
 
@@ -217,8 +215,8 @@ describe "recovered model turns" do
     hook.events.count("model_turn_finished").should eq(2)
     hook.events.count("tool_call:#{PARITY_TOOL}").should eq(1)
     hook.events.count("tool_result:#{PARITY_TOOL}").should eq(1)
-    # The policy answered, so no hook saw the rejected call.
-    hook.events.any? { |event| event.starts_with?("invalid_tool_call:") }.should be_false
+    # The hook was asked first and declined; the policy then dropped the call.
+    hook.events.should contain("invalid_tool_call:#{PARITY_UNKNOWN}")
 
     # Nothing of the ignored call entered history, and no result answers it.
     messages = result[:messages].as(Array(Crig::Completion::Message))

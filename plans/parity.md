@@ -36,6 +36,25 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — invalid-tool hooks can decline (upstream
+  `AgentHook::on_invalid_tool_call`'s `Option<InvalidToolCallAction>`):
+  `Crig::AgentHook#on_invalid_tool_call` now returns an action or nil, the
+  runner takes the first hook with an opinion, and its
+  `UnhandledInvalidToolCall` policy applies only when every hook declines — on
+  both drivers. An `on_event`-style hook's `Flow.cont` now means "no opinion"
+  instead of "fail", so a recorder registered ahead of a deciding hook no
+  longer forces fail-fast, and a policy-driven ignore asks the hooks first (so
+  they still observe the rejected call). The streamed assembler also leaves
+  ignored calls out of the accepted turn's choice (upstream `ignored_calls`),
+  which is what lets an ignored-only reply finish with an empty answer instead
+  of tripping the fail-fast name check. Coverage:
+  `spec/crig/agent/invalid_tool_hook_declines_spec.cr` — declining-then-
+  deciding composition on both drivers, the ignore policy after every hook
+  declines (buffered and streamed), and fail-fast when every hook declines
+  (both drivers), ported from `agent/runner/ignore_tests.rs`'s
+  `the_streaming_surface_applies_the_unhandled_policy` and the `RecordingHook`
+  composition the engine tests rely on.
+
 - Phase 7 — the buffered driver's recovered-turn suppression and run/stream
   repair parity. The unary path now parks the response, answers every invalid
   call the run reports, and only then settles it: the response observer and
@@ -60,10 +79,7 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   `invalid_tool_call_repair_parity_across_run_and_stream` (same answer, hook
   sequence, tool results and message history on both drivers), and the
   documented `Ignore` contract ("removes it without suppressing response hooks
-  or sibling calls"). One divergence remains: the runner applies the
-  `ignore_unhandled_invalid_tool_calls` policy before it asks the hook stack,
-  where upstream asks the hooks first and falls back to the policy only when
-  every hook declines (a port hook cannot yet decline).
+  or sibling calls").
 
 - Phase 7 — streamed reasoning and tool-call delta dispatch: the streamed
   surface now forwards the model's reasoning fragments and each validated
@@ -820,10 +836,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2725 examples, 0 failures, 0 errors
+crystal spec                           # 2731 examples, 0 failures, 0 errors
 ```
 
-Last green at the recovered-turn-parity commit.
+Last green at the declining-invalid-hook commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

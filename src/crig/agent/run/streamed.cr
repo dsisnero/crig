@@ -227,6 +227,9 @@ module Crig
     # aggregation by the part's position; the port's delta item carries the
     # part's id, which is what a fragment can be grouped by here.
     getter reasoning_deltas : Hash(String?, String)
+    # Calls an `Ignored` resolution dropped: the reply's own response still
+    # carries them, and `finish` leaves them out (upstream `ignored_calls`).
+    getter ignored_call_ids : Array(String)
     # Stable per-part correlators, minted for the parts the reply never named.
     getter reasoning_correlators : Hash(String?, String)
 
@@ -240,6 +243,7 @@ module Crig
       @pending_invalid = nil
       @reasoning_deltas = {} of String? => String
       @reasoning_correlators = {} of String? => String
+      @ignored_call_ids = [] of String
     end
 
     def aggregated_text : String
@@ -380,9 +384,29 @@ module Crig
         end
         @pending_tool_calls << {repaired, pending.internal_call_id}
         [StreamedTurnEvent.emit_tool_call(repaired)]
-      in .turn_abandoned?, .ignored?
+      in .ignored?
+        if tool_call = pending.tool_call
+          @ignored_call_ids << tool_call.id
+        end
+        [] of StreamedTurnEvent
+      in .turn_abandoned?
         [] of StreamedTurnEvent
       end
+    end
+
+    # The reply's choice without the calls an `Ignored` resolution dropped. An
+    # ignored-only turn has no content left, which its empty text item
+    # represents (`OneOrMany` cannot be empty).
+    private def without_ignored_calls(choice : OneOrMany(Completion::AssistantContent)) : OneOrMany(Completion::AssistantContent)
+      return choice if @ignored_call_ids.empty?
+
+      kept = choice.to_a.reject do |content|
+        tool_call = content.tool_call
+        tool_call && @ignored_call_ids.includes?(tool_call.id)
+      end
+      return OneOrMany(Completion::AssistantContent).one(Completion::AssistantContent.text("")) if kept.empty?
+
+      OneOrMany(Completion::AssistantContent).many(kept)
     end
 
     def finish(message_id : String?, final_choice : OneOrMany(Completion::AssistantContent)) : StreamedTurn
@@ -396,13 +420,14 @@ module Crig
         @accumulated_reasoning << assembled
       end
 
+      accepted = without_ignored_calls(final_choice)
       choice = if !@pending_tool_calls.empty? || !@accumulated_reasoning.empty?
-                 text_items = Crig.assistant_text_items_from_choice(final_choice)
+                 text_items = Crig.assistant_text_items_from_choice(accepted)
                  tool_items = @pending_tool_calls.map { |tool_call, _| Completion::AssistantContent.tool_call(tool_call.id, tool_call.function.name, tool_call.function.arguments) }
                  ordered = Crig.ordered_streaming_assistant_content(@accumulated_reasoning, text_items, tool_items)
-                 ordered || final_choice
+                 ordered || accepted
                else
-                 final_choice
+                 accepted
                end
 
       StreamedTurn.new(
