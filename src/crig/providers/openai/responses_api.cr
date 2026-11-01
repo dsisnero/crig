@@ -1785,9 +1785,20 @@ module Crig
                     fields["refusal"]?.try(&.as_s?) || ""
                   end
           @extras = if @kind.output_text?
-                      retained = fields.reject { |key, _| key == "type" || key == "text" }
+                      # An empty value carries no information, and the streamed
+                      # decode drops it too, so both drivers produce the same
+                      # extras (upstream `attach_message_items`).
+                      retained = fields.reject do |key, value|
+                        key == "type" || key == "text" || empty_extra_value?(value)
+                      end
                       retained.empty? ? nil : JSON.parse(retained.to_json)
                     end
+        end
+
+        private def empty_extra_value?(value : JSON::Any) : Bool
+          return true if value.raw.nil?
+          return true if value.as_a?.try(&.empty?)
+          value.as_h?.try(&.empty?) == true
         end
 
         def self.output_text(text : String, extras : JSON::Any? = nil) : self

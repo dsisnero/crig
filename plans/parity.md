@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the remaining Phase 7 provider diffs** (the run surface is complete; what is left is the streamed per-item `message_id`, the ChatGPT/Responses wire, and the Copilot/OpenRouter provider-surface diffs) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the ChatGPT/Responses wire** and the remaining Copilot/OpenRouter provider-surface diffs (the run surface and the streamed Responses decoding are complete) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -35,6 +35,26 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 7 — the streamed Responses decoder finishes the multi-message cell
+  (upstream #2639, `several_messages_each_keep_their_phase_and_id`). Each
+  message item now ends **its own** text part — opened by its deltas, closed by
+  its `output_item.done`, or published from the terminal when no delta built it —
+  and each part carries its item's `phase`, its citation annotations, and, when
+  the reply carries several message items, its own `message_id`, attached once
+  at the end of the reply *by part id* the way upstream's `Out::text_params`
+  does. Before this, a two-message reply merged into one part, so the streamed
+  answer came out as `"Let me think.Apple."` with one item's extras. The
+  streaming vocabulary grew the piece that ordering needs:
+  `PartsAccumulator#text_additional_params(id, params)` (merge into a named part
+  after it ended) and `RawStreamingChoice.text_additional_params(params,
+  part_id)`; a `part_id`-less chunk keeps the legacy current-part behaviour, so
+  the Chat wire is untouched. The unary fold also stopped retaining empty extra
+  values (`annotations: []`), so both drivers produce the same extras for the
+  same turn. Coverage: `spec/crig/providers/openai/responses_streamed_items_spec.cr`
+  (ported from `responses_api/streaming/tests.rs`, including the unary/streamed
+  parity assertion), with the existing citations, phase-replay and phase-slot
+  cells kept green.
 
 - Phase 7 — the streamed Responses decoder ties a message item to its text by
   output slot (upstream #2639). A gateway may name a message's deltas with ids
@@ -725,13 +745,9 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — the remaining provider diffs.** The provider-model half and the
-   run surface are both done; three pieces of the phase's delta list remain,
-   in rough order of size:
-   - **The streamed per-item `message_id`** (upstream #2639): a reply carrying
-     several message items must record each item's id on its text part, which
-     needs the streamed accumulator to accept params for an earlier text part
-     (today it applies them to the current one).
+1. **Phase 7 — the remaining provider diffs.** The provider-model half, the run
+   surface and the streamed Responses decoding are done; two pieces of the
+   phase's delta list remain:
    - **The ChatGPT / Responses wire**: `providers/chatgpt` is upstream's
      Responses dialect (`openai_vendor!(DIALECT, "ChatGPT")` with the Codex
      contract, caller identity and session headers); the port still drives a
@@ -867,10 +883,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2733 examples, 0 failures, 0 errors
+crystal spec                           # 2735 examples, 0 failures, 0 errors
 ```
 
-Last green at the streamed-slot-tie commit.
+Last green at the streamed-message-items commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

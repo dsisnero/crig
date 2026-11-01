@@ -473,17 +473,19 @@ module Crig
           final_usage = ResponsesUsage.new
           tool_calls = [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse)
           tool_call_internal_ids = {} of String => String
-          streamed_text_items = Set(String).new
-          # The output slots deltas built text in, so a message whose deltas
-          # name another id than its item events still counts as streamed
-          # (upstream ties a part to its item by id or by slot).
-          streamed_text_slots = Set(Int64).new
-          attached_extras_items = Set(String).new
-          attached_extras_slots = Set(Int64).new
-          pending_extras = [] of JSON::Any
-          snapshot_publications = [] of Tuple(OutputMessage, String?)
+          # The reply's message items in first-statement order, with the phase,
+          # content extras (annotations) and output slot each one stated, the
+          # text parts their deltas opened, and the part open now.
+          message_items = [] of String
           message_item_phases = {} of String => String
           message_item_slots = {} of String => Int64
+          message_item_fields = {} of String => JSON::Any
+          # The text parts opened so far (by part id), the part open now, and
+          # the item each part belongs to when the two name different ids.
+          started_parts = Set(String).new
+          current_text_part : String? = nil
+          part_of_item = {} of String => String
+          snapshot_publications = [] of OutputMessage
 
           text.each_line do |line|
             next unless line.starts_with?("data:")
@@ -502,30 +504,15 @@ module Crig
                 response_chunk.response.output.each_with_index do |output, index|
                   message = output.message
                   next unless message
-                  record_message_phase(message, message_item_phases)
-                  # The slot the item's own events named, when they named one:
-                  # the terminal's array position is only a fallback.
-                  slot = message_item_slots[message.id]? || index.to_i64
-                  phase = message.phase.presence || message_item_phases[message.id]?
+                  note_message_item(message, index.to_i64, message_items, message_item_phases, message_item_slots)
+                  note_message_fields(message, message_item_fields)
                   # A message no delta built (a gateway that states its answer
-                  # only in a snapshot) publishes its text and extras here,
-                  # once, rather than being dropped (upstream #2636).
+                  # only in a snapshot) publishes its text here, once, rather
+                  # than being dropped (upstream #2636).
                   if !message.id.empty? && !message.content.empty? &&
-                     !streamed_text_items.includes?(message.id) &&
-                     !streamed_text_slots.includes?(slot) &&
-                     !attached_extras_items.includes?(message.id)
-                    snapshot_publications << {message, phase}
-                  else
-                    extras = attachable_message_extras(
-                      message,
-                      slot,
-                      phase,
-                      streamed_text_items,
-                      streamed_text_slots,
-                      attached_extras_items,
-                      attached_extras_slots,
-                    )
-                    pending_extras << extras if extras
+                     !started_parts.includes?(part_of_item[message.id]? || message.id) &&
+                     !snapshot_publications.any? { |queued| queued.id == message.id }
+                    snapshot_publications << message
                   end
                 end
               end
@@ -536,8 +523,8 @@ module Crig
                 case item.kind
                 when .message?
                   added = require_message(item)
-                  record_message_phase(added, message_item_phases)
-                  record_message_slot(added, parsed_chunk.chunk.output_index, message_item_slots)
+                  note_message_item(added, parsed_chunk.chunk.output_index, message_items, message_item_phases, message_item_slots)
+                  note_message_fields(added, message_item_fields)
                 when .function_call?
                   function_call = require_function_call(item)
                   internal_call_id = tool_call_internal_ids[function_call.id]? || Random::Secure.hex(8).tap { |value| tool_call_internal_ids[function_call.id] = value }
@@ -573,18 +560,14 @@ module Crig
                   )
                 when .message?
                   message = require_message(item)
-                  record_message_phase(message, message_item_phases)
-                  record_message_slot(message, parsed_chunk.chunk.output_index, message_item_slots)
-                  if extras = attachable_message_extras(
-                       message,
-                       parsed_chunk.chunk.output_index,
-                       message.phase.presence || message_item_phases[message.id]?,
-                       streamed_text_items,
-                       streamed_text_slots,
-                       attached_extras_items,
-                       attached_extras_slots,
-                     )
-                    raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
+                  note_message_item(message, parsed_chunk.chunk.output_index, message_items, message_item_phases, message_item_slots)
+                  note_message_fields(message, message_item_fields)
+                  # The item's text part ends with it, so each message item
+                  # keeps its own part (upstream `attach_message_items`).
+                  part_id = part_of_item[message.id]? || message.id
+                  if part_id == current_text_part
+                    raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_end(part_of(part_id))
+                    current_text_part = nil
                   end
                   raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id)
                 when .compaction?, .unknown?
@@ -595,11 +578,23 @@ module Crig
                   raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).unknown(item.to_json_value)
                 end
               when OutputTextDelta
-                if text_item_id = parsed_chunk.chunk.item_id
-                  streamed_text_items << text_item_id
+                delta = item_data.chunk
+                delta_id = parsed_chunk.chunk.item_id
+                slot = parsed_chunk.chunk.output_index
+                owner = item_at_slot(slot, message_item_slots)
+                part_id = delta_id.presence || owner
+                if part_id && part_id != current_text_part
+                  # A part is its item's: the deltas build one text part per
+                  # message item, even when they name another id than the item.
+                  raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_start(part_of(part_id))
+                  started_parts << part_id
+                  current_text_part = part_id
                 end
-                streamed_text_slots << parsed_chunk.chunk.output_index
-                raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(item_data.chunk.delta)
+                if owner && part_id && owner != part_id
+                  # The item's events name another id; the slot ties them.
+                  part_of_item[owner] = part_id
+                end
+                raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(delta.delta)
               when RefusalDelta
                 raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(item_data.chunk.delta)
               when ReasoningSummaryTextDelta
@@ -620,25 +615,35 @@ module Crig
             next
           end
 
-          pending_extras.each do |extras|
-            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
-          end
-          # Snapshot-only messages publish after the delta extras, so a
-          # `text_additional_params` chunk attaches to the delta's text part
-          # rather than to a snapshot text part minted after it.
-          snapshot_publications.each do |(message, phase)|
+          # Snapshot-only messages publish their text as their own parts, so a
+          # reply that states its answer only at the end still lands it.
+          snapshot_publications.each do |message|
+            part = part_of(message.id)
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_start(part)
             message.content.each do |content|
               raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(content.text)
-              if extras = message_content_extras(content)
-                raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras)
-              end
             end
-            if phase
-              raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(
-                JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => {"phase" => phase}}.to_json)
-              )
-            end
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_end(part)
+            started_parts << message.id
             raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id)
+          end
+
+          # Every message item's extras land once, at the end, on the text part
+          # its deltas built (upstream `attach_message_items`): a part is its
+          # item's by id or output slot, and a reply with several items records
+          # each part's own id so replay can send it back as itself.
+          several = message_items.size > 1
+          message_items.each do |item_id|
+            part_id = part_of_item[item_id]? || item_id
+            next unless started_parts.includes?(part_id)
+            extras = message_item_extras(
+              item_id,
+              message_item_fields[item_id]?,
+              message_item_phases[item_id]?,
+              several,
+            )
+            next unless extras
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_additional_params(extras, part_of(part_id))
           end
           raw_choices.concat(tool_calls)
           raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).final_response(
@@ -670,82 +675,89 @@ module Crig
           item.message || raise Crig::Completion::CompletionError.new("Missing OpenAI message output")
         end
 
-        # A message item's `phase`, from whichever statement last stated it
-        # (upstream #2639). An empty or absent phase erases nothing.
-        private def record_message_phase(message : OutputMessage, phases : Hash(String, String)) : Nil
+        # The text part a message item's deltas build: the item's own id, so a
+        # part can be named after the reply has been read.
+        private def part_of(item_id : String) : StreamPartId
+          StreamPartId.wire(item_id)
+        end
+
+        # Record a message item's identity, `phase` (from whichever statement
+        # last stated it; an empty or absent phase erases nothing) and the
+        # output slot its own events named, in first-statement order.
+        private def note_message_item(
+          message : OutputMessage,
+          output_index : Int64,
+          items : Array(String),
+          phases : Hash(String, String),
+          slots : Hash(String, Int64),
+        ) : Nil
           return if message.id.empty?
+          items << message.id unless items.includes?(message.id)
+          slots[message.id] = output_index unless slots.has_key?(message.id)
           if phase = message.phase.presence
             phases[message.id] = phase
           end
         end
 
-        # The output slot a message item's events named, so a terminal
-        # restatement ties to the text its deltas built even when the two name
-        # different ids (upstream `message_slots`).
-        private def record_message_slot(message : OutputMessage, output_index : Int64, slots : Hash(String, Int64)) : Nil
+        # Record the extras a message item's content carries (its citation
+        # annotations), merged across its content parts so an item's several
+        # parts concatenate in content-part order. The first statement that
+        # carries any wins, and empty values are dropped as the unary path
+        # drops them, so empty annotations never change the text.
+        private def note_message_fields(message : OutputMessage, fields_by_item : Hash(String, JSON::Any)) : Nil
           return if message.id.empty?
-          slots[message.id] = output_index
-        end
+          return if fields_by_item.has_key?(message.id)
 
-        # A message item's streamed extras, such as its citation annotations
-        # and its `phase`, to attach to the text part its deltas built. Empty
-        # extra values are dropped, as the unary path does, so empty
-        # annotations never change the text. Records the item so no later
-        # snapshot attaches it again.
-        private def attachable_message_extras(
-          message : OutputMessage,
-          output_index : Int64,
-          phase : String?,
-          streamed_text_items : Set(String),
-          streamed_text_slots : Set(Int64),
-          attached_extras_items : Set(String),
-          attached_extras_slots : Set(Int64),
-        ) : JSON::Any?
-          return if message.id.empty?
-          return unless streamed_text_items.includes?(message.id) || streamed_text_slots.includes?(output_index)
-          return if attached_extras_slots.includes?(output_index)
-          return if attached_extras_items.includes?(message.id)
-
-          extras = message_stream_extras(message, phase)
-          return unless extras
-
-          attached_extras_slots << output_index
-          attached_extras_items << message.id
-          extras
-        end
-
-        private def message_stream_extras(message : OutputMessage, phase : String?) : JSON::Any?
-          inner = {} of String => JSON::Any
-          if phase
-            inner["phase"] = JSON::Any.new(phase)
-          end
+          merged = JSON.parse("{}")
           message.content.each do |content|
             extras = content.extras
             next unless extras
             fields = extras.as_h?
             next unless fields
-
-            fields.each do |key, value|
-              next if value.raw.nil?
-              next if value.as_a?.try(&.empty?)
-              next if value.as_h?.try(&.empty?)
-              inner[key] = value
-            end
+            pruned = fields.reject { |_, value| empty_extra_value?(value) }
+            next if pruned.empty?
+            Crig::JSONUtils.merge_text_additional_params(merged, JSON.parse(pruned.to_json))
           end
+          fields_by_item[message.id] = merged unless merged.as_h?.try(&.empty?)
+        end
+
+        private def empty_extra_value?(value : JSON::Any) : Bool
+          return true if value.raw.nil?
+          return true if value.as_a?.try(&.empty?)
+          value.as_h?.try(&.empty?) == true
+        end
+
+        # The message item whose output slot a text delta streams in, if any
+        # (a gateway may name a message's deltas with ids its item events do
+        # not use, and the slot still ties them).
+        private def item_at_slot(output_index : Int64, slots : Hash(String, Int64)) : String?
+          slots.each do |item_id, slot|
+            return item_id if slot == output_index
+          end
+          nil
+        end
+
+        # The extras to attach to a message item's text part at the end of the
+        # reply: its `phase`, the annotations it carried, and — when the reply
+        # carries several message items — its own id, so a replay can send each
+        # item back as itself (upstream `attach_message_items`).
+        private def message_item_extras(
+          item_id : String,
+          fields : JSON::Any?,
+          phase : String?,
+          several : Bool,
+        ) : JSON::Any?
+          inner = {} of String => JSON::Any
+          if phase
+            inner["phase"] = JSON::Any.new(phase)
+          end
+          if several
+            inner["message_id"] = JSON::Any.new(item_id)
+          end
+          fields.try(&.as_h?).try &.each { |key, value| inner[key] = value }
           return if inner.empty?
 
           JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => inner}.to_json)
-        end
-
-        # One content part's own extras, wrapped for the text part it builds.
-        # Extras of several parts merge onto the one text part their item
-        # publishes, so annotation arrays concatenate in content-part order.
-        private def message_content_extras(content : AssistantContent) : JSON::Any?
-          return unless content.kind.output_text?
-          extras = content.extras
-          return unless extras
-
-          JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => extras}.to_json)
         end
       end
     end

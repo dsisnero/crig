@@ -214,8 +214,8 @@ module Crig
       new(Kind::TextEnd, part_id: id)
     end
 
-    def self.text_additional_params(params : JSON::Any) : self
-      new(Kind::TextAdditionalParams, additional_params: params)
+    def self.text_additional_params(params : JSON::Any, part_id : StreamPartId? = nil) : self
+      new(Kind::TextAdditionalParams, additional_params: params, part_id: part_id)
     end
 
     def self.tool_input_end(end_event : ToolInputEnd) : self
@@ -610,8 +610,15 @@ module Crig
         next_item
       in .text_additional_params?
         if params = choice.additional_params
-          @canonical_parts.text_additional_params(params)
-          append_text_additional_params(params)
+          # A named part carries the extras itself, so a driver can attach them
+          # after the part ended (a reply whose items are only known once all
+          # statements were read).
+          if part_id = choice.part_id
+            @canonical_parts.text_additional_params(part_id, params)
+          else
+            @canonical_parts.text_additional_params(params)
+            append_text_additional_params(params)
+          end
         end
         next_item
       in .tool_call_delta?

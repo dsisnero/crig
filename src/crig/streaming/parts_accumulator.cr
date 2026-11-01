@@ -56,7 +56,19 @@ module Crig
     end
 
     def text_additional_params(params : JSON::Any) : Nil
-      index = ensure_text
+      apply_text_params(ensure_text, params)
+    end
+
+    # Merge params into the text part named by `id`, so a driver can attach
+    # extras after the part has ended (upstream `Out::text_params(part,
+    # params)`). An unknown id is ignored: there is no part to carry them.
+    def text_additional_params(id : StreamPartId, params : JSON::Any) : Nil
+      index = @text_ids[id]?
+      return unless index
+      apply_text_params(index, params)
+    end
+
+    private def apply_text_params(index : Int32, params : JSON::Any) : Nil
       existing = @parts[index].text || return
       merged = if current = existing.additional_params
                  Crig::JSONUtils.merge_text_additional_params(current, params)
