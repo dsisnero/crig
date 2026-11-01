@@ -32,7 +32,8 @@ src/
 │   │   ├── streaming.cr            #   Streaming support for agent prompts
 │   │   ├── hook.cr                 #   Demotion hooks (intercept tool failures)
 │   │   ├── run.cr                  #   Synchronous run loop
-│   │   ├── run/streamed.cr         #   Streamed (channel-based) run loop
+│   │   ├── run/streamed.cr         #   Streamed turn assembly, events, resolution
+│   │   ├── run/streamed_driver.cr  #   Streamed turn driver (reply → assembler → run)
 │   │   ├── runner.cr               #   Top-level agent entry point
 │   │   ├── prompt_request.cr       #   Prompt request builder
 │   │   └── prompt_request/         #   Streamed prompt request builder

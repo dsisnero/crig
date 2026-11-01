@@ -85,7 +85,23 @@ module Crig
           partial, invalid, reason, history,
           "invalid tool call skip produced no recovery messages",
           Transcript.tool_result_for(invalid.tool_call, reason))
+      in .stop?
+        @state = State::Failed
+        raise Completion::PromptError.prompt_cancelled(history, action.reason || "terminated")
       end
+    end
+
+    # Resolve a streamed invalid call as ignored: the driver drops it from the
+    # assembly and keeps reading the reply, and nothing of the call enters the
+    # run (upstream `AgentRun::ignore_streamed_invalid_tool_call`). Raises
+    # without a pending model step.
+    def ignore_streamed_invalid_tool_call : StreamedResolution
+      unless @state.awaiting_model?
+        raise protocol_violation(
+          "ignore_streamed_invalid_tool_call called without a pending CallModel step")
+      end
+
+      StreamedResolution.ignored
     end
 
     # Shared rollback for the streamed Retry and Skip resolutions: push the

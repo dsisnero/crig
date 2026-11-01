@@ -132,7 +132,10 @@ module Crig
         end
       end
 
-      deltas.should eq(["completion:routed"])
+      # The streamed surface drives the selected model's own stream (upstream
+      # `StreamingTurnSource`), so the delta is the routed model's chunk, not a
+      # replay of its unary completion.
+      deltas.should eq(["chunk:routed"])
       hook.observed.should eq([{nil, "default", "default"}])
     end
 

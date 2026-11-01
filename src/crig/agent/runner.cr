@@ -238,37 +238,33 @@ module Crig
           patch = dispatch_completion_call_hook(ctx, call_event, error_history)
 
           model = select_model(ctx, sprompt, shistory, patch, error_history)
-          builder = build_completion_request(model, sprompt, shistory, patch)
+          prepared = prepare_completion_request(model, sprompt, shistory, patch)
+          builder = prepared.builder
           request = builder.build
+          @previous_model = model
 
           # Trace: chat span (matching upstream source.open_chat_span)
           span = open_chat_span(builder, request)
 
-          response = call_model(model, request)
-          @previous_model = model
-          choice = response.choice
+          driver = build_streamed_driver(run, prepared, request, ctx, ch, error_history)
+          outcome = drive_streamed_model(driver, model, request)
 
-          # Record response on span
-          record_response_on_span(span, response)
+          # Record the turn on the span: the reply's usage and, when content
+          # telemetry is on, the assembled assistant content.
+          record_streamed_response_on_span(span, outcome)
           span.end_span
 
-          text = choice_text(choice)
-          unless text.empty?
-            ch.send(StreamTextDelta.new(text, text))
-            dispatch_text_delta_hook(ctx, text, text, error_history)
+          case outcome.kind
+          in .committed?
+            settle_streamed_turn(ctx, run, outcome, request, sprompt, error_history)
+          in .recovered?
+            # A repaired call is a recovered turn: neither the response hook
+            # nor `ModelTurnFinished` fires for it.
+            handle_outcome(run, ctx, run.advance_model_turn)
+          in .abandoned?
+            # The run already holds the corrective messages and prepares its
+            # next request on the following step.
           end
-
-          ct = choice_text(response.choice)
-          resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
-          dispatch_completion_response_hook(ctx, resp_event, error_history)
-
-          run.record_model_response(ModelTurn.new(
-            choice: choice,
-            usage: response.usage,
-            allowed_tools: request.tools ? request.tools.map(&.name) : [] of String,
-            response_metadata: response.metadata,
-          ))
-          resolve_model_turn_action(ctx, run, response, request.max_tokens.try(&.to_u64), error_history)
         in .call_tools?
           calls = step.calls || raise "Bug: call_tools step without calls"
           results = execute_tools(ctx, calls, error_history)
@@ -287,6 +283,139 @@ module Crig
       end
     end
 
+    # The driver for one streamed model turn: text is emitted as it arrives and
+    # every invalid call is resolved through the hook stack and the run's
+    # recovery policy.
+    private def build_streamed_driver(run, prepared, request, ctx, ch, error_history) : StreamedTurnDriver
+      executable, allowed = tool_name_sets(prepared, request)
+      StreamedTurnDriver.new(
+        run,
+        StreamedTurnAssembler.new(executable, allowed),
+        ->(delta : String, aggregated : String) do
+          ch.send(StreamTextDelta.new(delta, aggregated))
+          dispatch_text_delta_hook(ctx, delta, aggregated, error_history)
+        end,
+        ->(result : Completion::ToolResult) do
+          text = result.content.first?.try(&.text).try(&.text) || ""
+          ch.send(StreamToolResult.new(result.call, text, result.call))
+        end,
+        ->(partial : PartialStreamedTurn, invalid : StreamedInvalidToolCall) do
+          resolve_streamed_invalid(ctx, run, partial, invalid)
+        end,
+      )
+    end
+
+    # What the model was offered and may call, from the prepared request. A
+    # model can contribute its own tool definitions (the port's test models
+    # do); the request is then the only record of what it was offered, so its
+    # tools stand in for the runner-declared catalog.
+    private def tool_name_sets(prepared, request) : Tuple(Set(String), Set(String))
+      if prepared.executable_tool_names.empty?
+        offered = (request.tools ? request.tools.map(&.name) : [] of String).to_set
+        {offered, offered}
+      else
+        {prepared.executable_tool_names, prepared.allowed_tool_names}
+      end
+    end
+
+    # Drive the model's real stream. A wire-driven provider drains its reply
+    # while building the legacy choice sequence, so a malformed tool call
+    # surfaces when the stream is opened; either way it takes the same recovery
+    # seam as an unknown name.
+    private def drive_streamed_model(driver : StreamedTurnDriver, model : M, request) : StreamedTurnOutcome
+      begin
+        stream = open_stream(model, request)
+      rescue ex : Operation::MalformedToolInput
+        return driver.drive_malformed(ex)
+      end
+      driver.drive(stream)
+    end
+
+    # Open a reply, re-issuing a retryable provider failure over the same
+    # request up to `provider_retries` times (upstream #2500). Nothing is
+    # re-dispatched and no turn is spent: the lost attempt leaves no utterance.
+    private def open_stream(model : M, request)
+      retries = 0
+      loop do
+        return model.stream(request)
+      rescue ex : Completion::CompletionError
+        raise ex unless ex.retryable?
+
+        retries += 1
+        raise ex if retries > @provider_retries
+      end
+    end
+
+    # Ask the invalid-tool hook stack what to do with a call rejected
+    # mid-stream, then apply the run's recovery policy to the answer.
+    private def resolve_streamed_invalid(ctx, run, partial : PartialStreamedTurn, invalid : StreamedInvalidToolCall) : StreamedResolution
+      if @ignore_unhandled_invalid_tool_calls
+        return run.ignore_streamed_invalid_tool_call
+      end
+
+      event = StepEvent.tool_call(invalid.tool_call.function.name, nil, "", invalid.args || "")
+      action = dispatch_invalid_tool_call_hook(ctx, event)
+      case action.kind
+      in .fail?
+        run.resolve_streamed_invalid_tool_call(partial, invalid, InvalidToolCallHookAction.fail)
+      in .retry?
+        run.resolve_streamed_invalid_tool_call(
+          partial, invalid, InvalidToolCallHookAction.retry(action.feedback || "try again"))
+      in .repair?
+        run.resolve_streamed_invalid_tool_call(
+          partial, invalid, InvalidToolCallHookAction.repair(action.tool_name || invalid.tool_call.function.name))
+      in .skip?
+        run.resolve_streamed_invalid_tool_call(
+          partial, invalid, InvalidToolCallHookAction.skip(action.reason || "skipped"))
+      in .stop?
+        run.resolve_streamed_invalid_tool_call(
+          partial, invalid, InvalidToolCallHookAction.stop(action.reason || "terminated"))
+      end
+    end
+
+    # The hooks' view of a committed streamed turn: the response observer, then
+    # `ModelTurnFinished`, whose answer advances, retries or stops the run.
+    private def settle_streamed_turn(
+      ctx,
+      run,
+      outcome : StreamedTurnOutcome,
+      request,
+      sprompt,
+      error_history : Array(Completion::Message),
+    ) : Nil
+      if metadata = outcome.metadata
+        resp_event = StepEvent.completion_response(sprompt.rag_text || "", metadata, choice_text(outcome.choice))
+        dispatch_completion_response_hook(ctx, resp_event, error_history)
+      end
+
+      event = ModelTurnFinished.new(
+        ctx.turn,
+        outcome.choice,
+        outcome.usage,
+        outcome.metadata,
+        request.max_tokens.try(&.to_u64),
+      )
+      action = dispatch_model_turn_finished_hook(ctx, event)
+      case action.kind
+      in .cont?
+        handle_outcome(run, ctx, run.advance_model_turn)
+      in .retry?
+        handle_outcome(run, ctx, run.retry_model_turn(action.feedback))
+      in .stop?
+        raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
+      end
+    end
+
+    private def record_streamed_response_on_span(span : Span, outcome : StreamedTurnOutcome) : Nil
+      if @record_content_telemetry
+        span.record_model_output(build_output_messages_json(outcome.choice))
+      end
+      span.record_token_usage(outcome.usage) if outcome.usage.responds_to?(:token_usage)
+      if (metadata = outcome.metadata) && (response_id = metadata.identity.response_id)
+        span.set_attribute(Telemetry::GEN_AI_RESPONSE_ID, response_id)
+      end
+    end
+
     private def drive_call_model(ctx, run, step, error_history)
       turn = step.turn || 0
       sprompt = step.prompt || raise "Bug: call_model step without prompt"
@@ -299,7 +428,8 @@ module Crig
 
       # 2. Build request (matching upstream: build_prepared_completion_request)
       model = select_model(ctx, sprompt, shistory, patch, error_history)
-      builder = build_completion_request(model, sprompt, shistory, patch)
+      prepared = prepare_completion_request(model, sprompt, shistory, patch)
+      builder = prepared.builder
       request = builder.build
 
       # Trace: chat span (matching upstream source.open_chat_span)
@@ -321,8 +451,13 @@ module Crig
       # 7. Park the canonical turn, let hooks accept/retry/stop it, then
       # advance it into resolution. The cap is the exact request field sent to
       # the provider after agent, runner, and RequestPatch resolution.
-      exe_tools = request.tools ? request.tools.map(&.name) : [] of String
-      turn_data = ModelTurn.new(choice: response.choice, usage: response.usage, allowed_tools: exe_tools, response_metadata: response.metadata)
+      executable, allowed = tool_name_sets(prepared, request)
+      turn_data = ModelTurn.new(
+        choice: response.choice,
+        usage: response.usage,
+        executable_tool_names: executable.to_a,
+        allowed_tool_names: allowed.to_a,
+        response_metadata: response.metadata)
       run.record_model_response(turn_data)
       resolve_model_turn_action(ctx, run, response, request.max_tokens.try(&.to_u64), error_history)
     end
@@ -402,7 +537,7 @@ module Crig
       end
     end
 
-    private def build_completion_request(model : M, sprompt, shistory, patch : RequestPatch?) : Completion::Request::CompletionRequestBuilder
+    private def prepare_completion_request(model : M, sprompt, shistory, patch : RequestPatch?) : PreparedCompletionRequest(M)
       tool_defs = (@static_tools || [] of Completion::ToolDefinition) + begin
         if tsh = @tool_server_handle
           tsh.get_tool_defs(nil)
@@ -411,7 +546,7 @@ module Crig
         end
       end
 
-      prepared = PreparedCompletionRequest(typeof(model)).build(
+      PreparedCompletionRequest(typeof(model)).build(
         model: model,
         prompt: sprompt,
         chat_history: shistory,
@@ -428,7 +563,6 @@ module Crig
         patch: patch,
         output_tool_description: @output_tool_description,
       )
-      prepared.builder
     end
 
     private def select_model(ctx, prompt : Completion::Message, history : Array(Completion::Message), patch : RequestPatch?, error_history : Array(Completion::Message)) : M
@@ -657,7 +791,7 @@ module Crig
         end
         invalid_event = StepEvent.tool_call(
           ctx2.tool_name, nil, "", ctx2.args || "")
-        action = dispatch_invalid_tool_call_hook(ctx, invalid_event, ctx2)
+        action = dispatch_invalid_tool_call_hook(ctx, invalid_event)
         case action.kind
         in .fail?
           raise Completion::PromptError.unknown_tool_call(
@@ -671,12 +805,15 @@ module Crig
         in .skip?
           run.resolve_invalid_tool_call(
             InvalidToolCallHookAction.skip(action.reason || "skipped"))
+        in .stop?
+          raise Completion::PromptError.prompt_cancelled(
+            ctx2.chat_history, action.reason || "terminated")
         end
       in .turn_retried?, .continue?
       end
     end
 
-    private def dispatch_invalid_tool_call_hook(ctx, event, ctx2) : InvalidToolCallAction
+    private def dispatch_invalid_tool_call_hook(ctx, event) : InvalidToolCallAction
       @hooks.each do |hook|
         action = hook.on_invalid_tool_call(ctx, event)
         case action.kind
@@ -684,6 +821,7 @@ module Crig
         in .retry?  then return action
         in .repair? then return action
         in .skip?   then return action
+        in .stop?   then return action
         end
       end
       InvalidToolCallAction.fail

@@ -47,11 +47,13 @@ module Crig
   # Resolution a driver must apply to a mid-stream invalid tool call
   # (upstream `run::streamed::StreamedResolution`). A repaired call is
   # released back to the turn; a retried or skipped turn is rolled back and
-  # abandoned, carrying the synthetic result a skip surfaces to the consumer.
+  # abandoned, carrying the synthetic result a skip surfaces to the consumer;
+  # an ignored call is dropped and the turn goes on without it.
   struct StreamedResolution
     enum Kind
       Repaired
       TurnAbandoned
+      Ignored
     end
 
     getter kind : Kind
@@ -74,6 +76,11 @@ module Crig
 
     def self.turn_abandoned(skipped_tool_result : Completion::UserContent? = nil) : self
       new(Kind::TurnAbandoned, skipped_tool_result: skipped_tool_result)
+    end
+
+    # Drop the call from the assembly and keep reading the reply.
+    def self.ignored : self
+      new(Kind::Ignored)
     end
   end
 
@@ -231,7 +238,7 @@ module Crig
       @text
     end
 
-    def ingest(item : StreamedAssistantContent(PromptResponse)) : Array(StreamedTurnEvent)
+    def ingest(item : StreamedAssistantContent) : Array(StreamedTurnEvent)
       case item.kind
       in .text?
         if !@saw_text
@@ -319,7 +326,8 @@ module Crig
     # Apply the run's resolution for the invalid tool call surfaced by the
     # last `InvalidToolCall` event (upstream
     # `StreamedTurnAssembler::resolve_pending_invalid`). A repaired call is
-    # released under its new name; an abandoned turn drops the call.
+    # released under its new name; an abandoned turn drops the call, and so
+    # does an ignored one, which leaves the turn to go on without it.
     def resolve_pending_invalid(resolution : StreamedResolution) : Array(StreamedTurnEvent)
       pending = @pending_invalid
       return [] of StreamedTurnEvent unless pending
@@ -345,7 +353,7 @@ module Crig
         end
         @pending_tool_calls << {repaired, pending.internal_call_id}
         [StreamedTurnEvent.emit_tool_call(repaired)]
-      in .turn_abandoned?
+      in .turn_abandoned?, .ignored?
         [] of StreamedTurnEvent
       end
     end

@@ -34,6 +34,7 @@ module Crig
       Retry
       Repair
       Skip
+      Stop
     end
 
     getter kind : Kind
@@ -58,6 +59,12 @@ module Crig
 
     def self.skip(reason : String) : self
       new(Kind::Skip, reason: reason)
+    end
+
+    # Cancel the run with `reason` instead of recovering or failing the call
+    # (upstream `InvalidToolCallAction::Stop`).
+    def self.stop(reason : String) : self
+      new(Kind::Stop, reason: reason)
     end
   end
 

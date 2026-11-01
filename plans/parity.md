@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the streamed malformed-input driver** (the last Phase 7 item; every OpenAI-compatible provider model is now on the wire) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the OpenAI/ChatGPT/OpenRouter Phase 7 diffs** (the streamed malformed-input driver landed, which closes the run's streaming epic) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -35,6 +35,40 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 7 — the streamed turn driver (upstream #2447,
+  `agent/engine.rs`'s `StreamingTurnSource::run_model_turn`), which closes the
+  run's streaming epic: `AgentRunner#stream` now drives the model's own stream
+  instead of re-echoing a unary completion. `Crig::StreamedTurnDriver` reads
+  the reply, feeds every item to `StreamedTurnAssembler#ingest`, observes text
+  deltas as they arrive (`StreamTextDelta` + the text-delta hook), surfaces the
+  provider's typed `MalformedToolInput` through `surface_malformed_input`, and
+  routes the rejected call through the invalid-tool hook stack into
+  `AgentRun#resolve_streamed_invalid_tool_call`, applying the
+  `StreamedResolution` back to the assembly: `Ignored` (now ported as
+  `StreamedResolution::Ignored` plus `AgentRun#ignore_streamed_invalid_tool_call`)
+  drops the call and keeps reading, `Repaired` releases the renamed call and
+  marks the turn recovered, and `TurnAbandoned` drains the reply's usage,
+  records its completion call, and surfaces a skipped call's synthetic result.
+  At the reply's end the driver records the completion call and calls
+  `AgentRun#streamed_turn`, which now parks the turn in `AwaitingAdvance` like
+  the buffered path, so `ModelTurnFinished` can still retry or stop it and
+  `next_step` advances through the same resolution (`finalize_turn`) instead of
+  the stale empty-turn shortcut it used to take. A recovered turn fires neither
+  `ModelTurnFinished` nor the response observer.
+  `InvalidToolCallAction`/`InvalidToolCallHookAction` gained `Stop`, which
+  cancels the run on both surfaces. Coverage:
+  `spec/crig/agent/streamed_turn_driver_spec.cr` — the seven action cells of
+  `agent/streaming/malformed_tool_args_tests.rs` through the runner, plus the
+  recovered-turn hook suppression cell from `agent/engine/tests.rs` and an
+  in-band partial-turn rollback cell. Three divergences are documented in the
+  plan: a wire-driven provider drains its reply inside `WireChoices.from`, so
+  the malformed error surfaces when the stream is opened and the fragments
+  streamed before it are missing from the partial turn; reasoning-delta and
+  tool-call-delta items are not dispatched as hook events or consumer items
+  (the port's stream vocabulary has no item for them); and a buffered turn
+  still fires the response observer before an invalid call is repaired, so
+  only the streamed surface suppresses it.
 
 - Phase 7 — Hugging Face on the wire (upstream #2538), which completes the
   provider-model half of the phase: both modes drive `ChatWire` with
@@ -597,21 +631,26 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
   the provider models have followed it one by one: OpenAI Chat, Groq,
   Perplexity, Hyperbolic, Doubleword, Azure, Moonshot, MiniMax, Z.AI, Xiaomi
   MiMo, Together, Copilot (Chat half) and Hugging Face now drive it in both
-  modes. **Every OpenAI-compatible provider model is on the wire**; the streamed
-  malformed-input driver (Next up #1) is what closes the phase.
+  modes. **Every OpenAI-compatible provider model is on the wire**, and the
+  streamed turn driver is landed: `AgentRunner#stream` drives `model.stream`,
+  and a streamed call with non-JSON arguments resolves through the same
+  invalid-tool recovery as an unknown name, mid-reply, without ending the run.
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — the streamed engine consumes the typed malformed-input error.**
-   The assembler seam and the run's recovery are ported; the driver is what
-   remains: feed `Operation::MalformedToolInput`/`Wire` stream errors into
-   `StreamedTurnAssembler#surface_malformed_input`, call
-   `AgentRun#resolve_streamed_invalid_tool_call`, apply the
-   `StreamedResolution` back to the assembler, and route `Ignored` (needs an
-   empty assembled turn). Today `AgentRunner` drives unary completions, so the
-   runner-level end-to-end cells of `malformed_tool_args_tests.rs` cannot be
-   ported yet. It is an epic: split it into the turn driver, the hook dispatch,
-   and the abandoned-turn drain.
+1. **Phase 7 — the remaining OpenAI-family diffs.** The provider-model half and
+   the streamed run epic are both done; what is left of the phase is the
+   OpenAI/ChatGPT/OpenRouter delta list in `plans/v43.md`. Two behaviour gaps
+   the driver work exposed are worth folding in while the streamed code is
+   fresh:
+   - **Reasoning-delta and tool-call-delta dispatch.** Upstream streams
+     `on_reasoning_delta` and `on_tool_call_delta` observations and forwards the
+     call's start/arguments/end items to the consumer. The port's `DriveItem`
+     vocabulary has no item for either, so the driver drops them.
+   - **Hook suppression on the buffered driver.** A streamed turn with a
+     repaired call suppresses `CompletionResponse` and `ModelTurnFinished`; the
+     unary path still fires both before the repair is known, because it
+     dispatches the response observer before parking the turn.
 2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
@@ -717,9 +756,9 @@ a work item.
 - **`shard.lock` is a pre-existing unrelated modification.** Never stage or
   commit it; stage explicit paths.
 - **`OneOrMany.many` raises on an empty list** (and `StreamedTurn#choice` is
-  one), so a turn the model emptied cannot be represented; `from_iter_optional`
-  returns nil instead. This is why upstream's `StreamedResolution::Ignored`
-  (an ignored-only reply leaves an empty assembled turn) is still unported.
+  one). A streamed reply's fold always carries at least its initial empty text
+  item, so the driver never feeds `assembler.finish` an empty choice — which is
+  what lets `StreamedResolution::Ignored` release a turn the model emptied.
 - **Cleanup after a raising close.** Upstream `close_pending` returns
   `Result`, so it removes the buffered entry before returning the error.
   Crystal raises, so the removal lives in the `ensure` of a helper
@@ -729,11 +768,11 @@ a work item.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 276 files, 0 failures (~10 min first compile)
-crystal spec                           # 2704 examples, 0 failures, 0 errors
+ameba src spec                         # 277 files, 0 failures (~10 min first compile)
+crystal spec                           # 2714 examples, 0 failures, 0 errors
 ```
 
-Last green at the Hugging-Face-on-the-wire commit.
+Last green at the streamed-turn-driver commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

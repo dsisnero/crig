@@ -164,8 +164,6 @@ module Crig
     @rollback_pending : Bool = false
     @streamed_cc_recorded : Bool = false
 
-    @turn_items : Array(Completion::AssistantContent) = [] of Completion::AssistantContent
-    @turn_has_tc : Bool = false
     @done_response : PromptResponse?
     @response_metadata : Completion::ResponseMetadata?
 
@@ -413,7 +411,18 @@ module Crig
       cc
     end
 
-    def streamed_turn(turn : StreamedTurn) : Nil
+    # Accept an assembled streamed turn (upstream `AgentRun::streamed_turn`):
+    # validate it fail-fast, record its completion call and park it in
+    # `AwaitingAdvance`, where the model-turn hooks decide its fate. The
+    # streamed and buffered ingestions converge on the same advance, differing
+    # only in the skipped map. `response_metadata` is the streamed reply's
+    # normalized record, and `recovered` marks a turn whose invalid call was
+    # repaired.
+    def streamed_turn(
+      turn : StreamedTurn,
+      response_metadata : Completion::ResponseMetadata? = nil,
+      recovered : Bool = false,
+    ) : Nil
       raise Completion::PromptError.prompt_cancelled(full_history, "streamed_turn without a pending model call") unless @state.awaiting_model?
 
       unless @streamed_cc_recorded
@@ -438,36 +447,19 @@ module Crig
         end
       end
 
+      @st_rec = true
+      @items = choice.to_a
+      @has_tc = @items.any?(&.tool_call)
       @msg_id = turn.message_id
       @orig_choice = choice
-
-      # Populate the assistant message and scan for tool calls
-      has_tc = choice.any? { |i| !i.tool_call.nil? }
-      items = choice.to_a
-
-      @new_messages << assistant_msg(turn.message_id, choice)
-
-      if has_tc
-        calls = items.compact_map do |i|
-          if t = i.tool_call
-            icid = turn.internal_call_ids.find { |call_id, _| call_id == t.id }
-            PendingToolCall.new(tool_call: t, internal_call_id: icid.try(&.[1]))
-          end
-        end
-        @pending = calls
-        @state = State::ExecutingTools
-      else
-        text = items.empty? ? "" : choice_text(choice)
-        all_messages = (@chat_history.try(&.dup) || [] of Completion::Message) + @new_messages
-        response = PromptResponse.new(text, @usage)
-          .with_messages(all_messages)
-          .with_completion_calls(@completion_calls.dup)
-        if metadata = @response_metadata
-          @done_response = response.with_response_metadata(metadata)
-        end
-        @done_response ||= response
-        @state = State::Done
-      end
+      @response_metadata = response_metadata if response_metadata
+      @next_idx = 0
+      @exe_tools = turn.executable_tool_names.to_a
+      @alw_tools = turn.allowed_tool_names.to_a
+      @skipped.clear
+      @recovered = recovered
+      @any_skipped = false
+      @state = State::AwaitingAdvance
     end
 
     def next_step : AgentRunStep
@@ -475,10 +467,14 @@ module Crig
       in .preparing_request?    then prep_request
       in .awaiting_model?       then raise Completion::PromptError.prompt_cancelled(full_history, "next_step while awaiting model")
       in .resolving_tool_calls? then raise Completion::PromptError.prompt_cancelled(full_history, "next_step while resolving tool calls")
-      in .awaiting_advance?     then advance
-      in .executing_tools?      then AgentRunStep.call_tools(@pending)
-      in .done?                 then AgentRunStep.done(done_response)
-      in .failed?               then raise Completion::PromptError.prompt_cancelled(full_history, "run failed")
+      in .awaiting_advance?
+        # The accepted turn advances through the same resolution an accepted
+        # buffered turn uses; a turn that still needs it resolved raises above.
+        advance_model_turn
+        next_step
+      in .executing_tools? then AgentRunStep.call_tools(@pending)
+      in .done?            then AgentRunStep.done(done_response)
+      in .failed?          then raise Completion::PromptError.prompt_cancelled(full_history, "run failed")
       end
     end
 
@@ -698,6 +694,9 @@ module Crig
         repair_invalid_tool_call(action.tool_name)
       in .skip?
         skip_invalid_tool_call(tc, action.reason)
+      in .stop?
+        @state = State::Failed
+        raise Completion::PromptError.prompt_cancelled(diagnostic_history, action.reason || "terminated")
       end
     end
 
@@ -715,30 +714,6 @@ module Crig
       raise Completion::PromptError.prompt_cancelled(full_history, "unanswered: #{unanswered}") unless unanswered.empty?
       @new_messages << Completion::Message.user(results)
       @state = State::PreparingRequest
-    end
-
-    private def advance
-      if @turn_has_tc
-        calls = @turn_items.compact_map do |i|
-          if t = i.tool_call
-            PendingToolCall.new(tool_call: t, preresolved_result: @skipped[t.id]?)
-          end
-        end
-        @pending = calls; @state = State::ExecutingTools
-        AgentRunStep.call_tools(calls)
-      else
-        text = @turn_items.empty? ? "" : choice_text(OneOrMany(Completion::AssistantContent).many(@turn_items))
-        all_messages = (@chat_history.try(&.dup) || [] of Completion::Message) + @new_messages
-        response = PromptResponse.new(text, @usage)
-          .with_messages(all_messages)
-          .with_completion_calls(@completion_calls.dup)
-        if metadata = @response_metadata
-          @done_response = response.with_response_metadata(metadata)
-        end
-        @done_response ||= response
-        @state = State::Done
-        AgentRunStep.done(done_response)
-      end
     end
 
     private def done_response : PromptResponse

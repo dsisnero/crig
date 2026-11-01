@@ -55,8 +55,8 @@ git submodule status vendor/rig   # expect 654567eb64274fca00cab86cdd32c86b99137
 
 Take the item **Next up #1** names (the **Plan files** table repeats which
 feature that is). Do **not** start from the first `[ ]` leaf in
-`plans/v43.md`: the provider-model work lands item by item while a deeper leaf
-(the streamed malformed-input driver) can stay unchecked for several sessions.
+`plans/v43.md`: a deeper leaf can wait for several sessions while shallower
+items land, so the plan's ordering, not the checkbox order, is the queue.
 For each feature:
 
 1. Read the upstream source under `vendor/rig/crates/rig-core` and the nearest

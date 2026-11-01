@@ -270,7 +270,7 @@ module Crig
 
   struct InvalidToolCallAction
     enum Kind
-      Fail; Retry; Repair; Skip
+      Fail; Retry; Repair; Skip; Stop
     end
 
     getter kind : Kind
@@ -295,6 +295,12 @@ module Crig
 
     def self.skip(reason : String) : self
       new(Kind::Skip, reason: reason)
+    end
+
+    # Cancel the run with `reason` instead of recovering or failing the call
+    # (upstream `InvalidToolCallAction::stop`).
+    def self.stop(reason : String) : self
+      new(Kind::Stop, reason: reason)
     end
   end
 
@@ -584,6 +590,8 @@ module Crig
         InvalidToolCallAction.repair(flow.tool_name || event.tool_name || "")
       elsif flow.kind.skip?
         InvalidToolCallAction.skip(flow.reason || "skipped")
+      elsif flow.kind.terminate?
+        InvalidToolCallAction.stop(flow.reason || "terminated")
       else
         InvalidToolCallAction.fail
       end
