@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the OpenAI/ChatGPT/OpenRouter Phase 7 diffs** (the streamed delta dispatch and the buffered recovered-turn suppression both landed, so run and stream now agree on what the hooks see) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the remaining Phase 7 provider diffs** (the run surface is complete; what is left is the streamed per-item `message_id`, the ChatGPT/Responses wire, and the Copilot/OpenRouter provider-surface diffs) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -35,6 +35,23 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 7 — the streamed Responses decoder ties a message item to its text by
+  output slot (upstream #2639). A gateway may name a message's deltas with ids
+  its item events do not use (Copilot does), and the decoder keyed text parts by
+  item id alone, so the item's phase and citations were dropped *and* the
+  message was published a second time from the terminal — the streamed text came
+  out duplicated. `parse_streaming_choices` now records the output slots deltas
+  built text in and the slot each message item's own events named, and resolves
+  an item's extras (and the "already streamed, do not re-publish" test) by id
+  *or* slot, with the terminal array's position only a fallback. Coverage:
+  `spec/crig/providers/openai/responses_phase_slot_spec.cr` (ported from
+  `responses_api/streaming/tests.rs`'s
+  `phase_follows_the_output_slot_when_delta_ids_differ`, plus a terminal-only
+  restatement at the item's real slot). Still open in that upstream cell:
+  stamping a per-item `message_id` when a reply carries several message items,
+  which needs the streamed accumulator to accept params for an earlier text
+  part (the port attaches params to the current part only).
 
 - Phase 7 — invalid-tool hooks can decline (upstream
   `AgentHook::on_invalid_tool_call`'s `Option<InvalidToolCallAction>`):
@@ -708,10 +725,24 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — the remaining OpenAI-family diffs.** The provider-model half and
-   the run surface are both done (run and stream now agree on what the hooks
-   see); what is left of the phase is the OpenAI/ChatGPT/OpenRouter delta list
-   in `plans/v43.md`.
+1. **Phase 7 — the remaining provider diffs.** The provider-model half and the
+   run surface are both done; three pieces of the phase's delta list remain,
+   in rough order of size:
+   - **The streamed per-item `message_id`** (upstream #2639): a reply carrying
+     several message items must record each item's id on its text part, which
+     needs the streamed accumulator to accept params for an earlier text part
+     (today it applies them to the current one).
+   - **The ChatGPT / Responses wire**: `providers/chatgpt` is upstream's
+     Responses dialect (`openai_vendor!(DIALECT, "ChatGPT")` with the Codex
+     contract, caller identity and session headers); the port still drives a
+     hand-rolled Responses client, so this waits on the Responses wire
+     (`responses_api/wire.rs`) and the unified `OpenAiWire` configuration
+     (`wire/tests.rs`: serialized config without key material, dialect
+     round-trips, per-dialect credential headers, and the listing/verify URL
+     table).
+   - **The Copilot/OpenRouter provider surfaces**: the remaining non-chat
+     routes (embeddings, model listing, app attribution) that the provider
+     clients still own instead of the wire.
 2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
@@ -836,10 +867,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2731 examples, 0 failures, 0 errors
+crystal spec                           # 2733 examples, 0 failures, 0 errors
 ```
 
-Last green at the declining-invalid-hook commit.
+Last green at the streamed-slot-tie commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

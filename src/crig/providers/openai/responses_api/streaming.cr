@@ -474,11 +474,16 @@ module Crig
           tool_calls = [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse)
           tool_call_internal_ids = {} of String => String
           streamed_text_items = Set(String).new
+          # The output slots deltas built text in, so a message whose deltas
+          # name another id than its item events still counts as streamed
+          # (upstream ties a part to its item by id or by slot).
+          streamed_text_slots = Set(Int64).new
           attached_extras_items = Set(String).new
           attached_extras_slots = Set(Int64).new
           pending_extras = [] of JSON::Any
           snapshot_publications = [] of Tuple(OutputMessage, String?)
           message_item_phases = {} of String => String
+          message_item_slots = {} of String => Int64
 
           text.each_line do |line|
             next unless line.starts_with?("data:")
@@ -498,20 +503,25 @@ module Crig
                   message = output.message
                   next unless message
                   record_message_phase(message, message_item_phases)
+                  # The slot the item's own events named, when they named one:
+                  # the terminal's array position is only a fallback.
+                  slot = message_item_slots[message.id]? || index.to_i64
                   phase = message.phase.presence || message_item_phases[message.id]?
                   # A message no delta built (a gateway that states its answer
                   # only in a snapshot) publishes its text and extras here,
                   # once, rather than being dropped (upstream #2636).
                   if !message.id.empty? && !message.content.empty? &&
                      !streamed_text_items.includes?(message.id) &&
+                     !streamed_text_slots.includes?(slot) &&
                      !attached_extras_items.includes?(message.id)
                     snapshot_publications << {message, phase}
                   else
                     extras = attachable_message_extras(
                       message,
-                      index.to_i64,
+                      slot,
                       phase,
                       streamed_text_items,
+                      streamed_text_slots,
                       attached_extras_items,
                       attached_extras_slots,
                     )
@@ -525,7 +535,9 @@ module Crig
                 item = item_data.message.item
                 case item.kind
                 when .message?
-                  record_message_phase(require_message(item), message_item_phases)
+                  added = require_message(item)
+                  record_message_phase(added, message_item_phases)
+                  record_message_slot(added, parsed_chunk.chunk.output_index, message_item_slots)
                 when .function_call?
                   function_call = require_function_call(item)
                   internal_call_id = tool_call_internal_ids[function_call.id]? || Random::Secure.hex(8).tap { |value| tool_call_internal_ids[function_call.id] = value }
@@ -562,11 +574,13 @@ module Crig
                 when .message?
                   message = require_message(item)
                   record_message_phase(message, message_item_phases)
+                  record_message_slot(message, parsed_chunk.chunk.output_index, message_item_slots)
                   if extras = attachable_message_extras(
                        message,
                        parsed_chunk.chunk.output_index,
                        message.phase.presence || message_item_phases[message.id]?,
                        streamed_text_items,
+                       streamed_text_slots,
                        attached_extras_items,
                        attached_extras_slots,
                      )
@@ -584,6 +598,7 @@ module Crig
                 if text_item_id = parsed_chunk.chunk.item_id
                   streamed_text_items << text_item_id
                 end
+                streamed_text_slots << parsed_chunk.chunk.output_index
                 raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(item_data.chunk.delta)
               when RefusalDelta
                 raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message(item_data.chunk.delta)
@@ -664,6 +679,14 @@ module Crig
           end
         end
 
+        # The output slot a message item's events named, so a terminal
+        # restatement ties to the text its deltas built even when the two name
+        # different ids (upstream `message_slots`).
+        private def record_message_slot(message : OutputMessage, output_index : Int64, slots : Hash(String, Int64)) : Nil
+          return if message.id.empty?
+          slots[message.id] = output_index
+        end
+
         # A message item's streamed extras, such as its citation annotations
         # and its `phase`, to attach to the text part its deltas built. Empty
         # extra values are dropped, as the unary path does, so empty
@@ -674,11 +697,12 @@ module Crig
           output_index : Int64,
           phase : String?,
           streamed_text_items : Set(String),
+          streamed_text_slots : Set(Int64),
           attached_extras_items : Set(String),
           attached_extras_slots : Set(Int64),
         ) : JSON::Any?
           return if message.id.empty?
-          return unless streamed_text_items.includes?(message.id)
+          return unless streamed_text_items.includes?(message.id) || streamed_text_slots.includes?(output_index)
           return if attached_extras_slots.includes?(output_index)
           return if attached_extras_items.includes?(message.id)
 
