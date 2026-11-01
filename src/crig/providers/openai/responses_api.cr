@@ -437,6 +437,54 @@ module Crig
           )
         end
 
+        # Record whether the gateway stores the turn.
+        def with_store(store : Bool) : self
+          self.class.new(
+            background: @background,
+            text: @text,
+            include: @include,
+            top_p: @top_p,
+            truncation: @truncation,
+            user: @user,
+            prompt_cache_key: @prompt_cache_key,
+            prompt_cache_retention: @prompt_cache_retention,
+            metadata: @metadata,
+            parallel_tool_calls: @parallel_tool_calls,
+            previous_response_id: @previous_response_id,
+            reasoning: @reasoning,
+            service_tier: @service_tier,
+            store: store,
+          )
+        end
+
+        # Ask for the encrypted reasoning payload whatever the reasoning
+        # settings are, for a gateway that stores nothing to replay from.
+        def ensure_encrypted_reasoning_include : self
+          values = @include.try(&.dup) || [] of Include
+          return self if values.includes?(Include::ReasoningEncryptedContent)
+          values << Include::ReasoningEncryptedContent
+          with_include(values)
+        end
+
+        private def with_include(values : Array(Include)) : self
+          self.class.new(
+            background: @background,
+            text: @text,
+            include: values,
+            top_p: @top_p,
+            truncation: @truncation,
+            user: @user,
+            prompt_cache_key: @prompt_cache_key,
+            prompt_cache_retention: @prompt_cache_retention,
+            metadata: @metadata,
+            parallel_tool_calls: @parallel_tool_calls,
+            previous_response_id: @previous_response_id,
+            reasoning: @reasoning,
+            service_tier: @service_tier,
+            store: @store,
+          )
+        end
+
         def ensure_reasoning_include : self
           return self unless @reasoning
 
@@ -2658,6 +2706,62 @@ module Crig
           tools.reduce(self) { |request, tool| request.with_tool(tool) }
         end
 
+        def with_instructions(instructions : String?) : self
+          self.class.new(
+            input: @input,
+            model: @model,
+            instructions: instructions,
+            max_output_tokens: @max_output_tokens,
+            stream: @stream,
+            temperature: @temperature,
+            tool_choice: @tool_choice,
+            tools: @tools,
+            additional_parameters: @additional_parameters,
+          )
+        end
+
+        def with_temperature(temperature : Float64?) : self
+          self.class.new(
+            input: @input,
+            model: @model,
+            instructions: @instructions,
+            max_output_tokens: @max_output_tokens,
+            stream: @stream,
+            temperature: temperature,
+            tool_choice: @tool_choice,
+            tools: @tools,
+            additional_parameters: @additional_parameters,
+          )
+        end
+
+        def with_max_output_tokens(max_output_tokens : Int64?) : self
+          self.class.new(
+            input: @input,
+            model: @model,
+            instructions: @instructions,
+            max_output_tokens: max_output_tokens,
+            stream: @stream,
+            temperature: @temperature,
+            tool_choice: @tool_choice,
+            tools: @tools,
+            additional_parameters: @additional_parameters,
+          )
+        end
+
+        def with_additional_parameters(additional_parameters : AdditionalParameters) : self
+          self.class.new(
+            input: @input,
+            model: @model,
+            instructions: @instructions,
+            max_output_tokens: @max_output_tokens,
+            stream: @stream,
+            temperature: @temperature,
+            tool_choice: @tool_choice,
+            tools: @tools,
+            additional_parameters: additional_parameters,
+          )
+        end
+
         def with_stream(stream : Bool) : self
           self.class.new(
             input: @input,
@@ -2867,7 +2971,9 @@ module Crig
           completion_request = CompletionRequest.new(
             input: Crig::OneOrMany(InputItem).many(input_items),
             model: request.model || @model,
-            instructions: instructions.empty? ? nil : instructions.join("\n"),
+            # Upstream joins the lifted system texts with a blank line, so each
+            # reads as its own instruction paragraph.
+            instructions: instructions.empty? ? nil : instructions.join("\n\n"),
             max_output_tokens: request.max_tokens,
             temperature: request.temperature,
             tool_choice: convert_tool_choice(request.tool_choice),

@@ -175,7 +175,9 @@ module Crig
             "user-agent"    => @ext.user_agent,
             "session_id"    => Random::Secure.hex(10),
           }
-          headers["ChatGPT-Account-Id"] = @account_id if @account_id
+          if account_id = @account_id
+            headers["ChatGPT-Account-Id"] = account_id
+          end
           HTTP::Client.exec("POST", build_uri(path), headers: headers, body: body)
         end
 
@@ -205,7 +207,7 @@ module Crig
           span = Crig::Span.chat_span("chatgpt", @model, request.preamble, nil)
 
           chatgpt_request = create_chatgpt_request(request)
-          response = @client.post("/responses", chatgpt_request.to_json)
+          response = @client.post("/responses", chatgpt_request.to_json_value.to_json)
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
 
@@ -213,7 +215,7 @@ module Crig
           if error = body.error
             raise Crig::Completion::CompletionError.provider_error("ChatGPT: #{error.message}")
           end
-          result = parse_completion_response(body)
+          result = body.to_completion_response(provider: "chatgpt")
           if response = result.raw_response
             span.record_response_metadata(response) if response.responds_to?(:get_response_id)
             span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
@@ -224,67 +226,58 @@ module Crig
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
           chatgpt_request = create_chatgpt_request(request)
-          response = @client.post("/responses", chatgpt_request.to_json)
+          response = @client.post("/responses", chatgpt_request.to_json_value.to_json)
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
 
-          raw_choices = parse_streaming_choices(text)
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
+          # The gateway's event stream is the Responses one, so its decoder is
+          # the shared one (which also repairs the codex envelope omissions).
+          choices = responses_model.parse_streaming_choices(text)
+          Crig::StreamingCompletionResponse(
+            Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
+          ).stream_raw_choices(choices)
+        end
+
+        # The ported Responses model the dialect rules are applied to.
+        private def responses_model : Crig::Providers::OpenAI::ResponsesCompletionModel
+          Crig::Providers::OpenAI::ResponsesCompletionModel.new(
+            Crig::Providers::OpenAI::Client.new("dummy-key", "https://api.openai.com/v1"),
+            @model,
+          ).with_system_instructions_placement(
+            Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions,
+          )
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)
           Crig::AgentBuilder(self).new(self)
         end
 
+        # The codex gateway's contract (upstream `CHATGPT` dialect): the turn and
+        # its tools only, every system message lifted out of `input` into the
+        # top-level `instructions`, the gateway's own instructions leading the
+        # caller's, and the reasoning asked for because the gateway stores
+        # nothing.
         private def create_chatgpt_request(request : Crig::Completion::Request::CompletionRequest) : Crig::Providers::OpenAI::CompletionRequest
-          # Build the base Responses API request using OpenAI's request builder
-          openai_model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(
-            Crig::Providers::OpenAI::Client.new("dummy-key", "https://api.openai.com/v1"),
-            @model,
-          )
-          chatgpt_request = openai_model.create_completion_request(request)
+          chatgpt_request = responses_model.create_completion_request(request)
 
-          # Extract system messages into instructions (ChatGPT uses instructions field)
-          system_texts = extract_system_instructions(chatgpt_request)
-          unless system_texts.empty?
-            merged = system_texts.join("\n\n")
-            chatgpt_request.instructions = if existing = chatgpt_request.instructions
-                                             "#{merged}\n\n#{existing}"
-                                           else
-                                             merged
-                                           end
-          end
-
-          # Merge default instructions (avoiding duplicates)
+          instructions = chatgpt_request.instructions
           if default = @client.ext.default_instructions
-            chatgpt_request.instructions = merge_instructions(default, chatgpt_request.instructions)
+            instructions = merge_instructions(default, instructions)
           end
 
-          # ChatGPT-specific modifications: drop temperature, force stream, add reasoning include
-          chatgpt_request.temperature = nil
-          chatgpt_request.max_output_tokens = nil
-          chatgpt_request.stream = true
-
-          existing_include = chatgpt_request.include || [] of String
-          unless existing_include.includes?("reasoning.encrypted_content")
-            chatgpt_request.include = existing_include + ["reasoning.encrypted_content"]
-          end
-
+          # The sampling and storage parameters are not the gateway's to accept,
+          # it answers every request with an event stream, and the reasoning is
+          # asked for because it stores nothing to replay from.
           chatgpt_request
-        end
-
-        private def extract_system_instructions(request : Crig::Providers::OpenAI::CompletionRequest) : Array(String)
-          instructions = [] of String
-          filtered = [] of Crig::Providers::OpenAI::InputItem
-          request.input.each do |item|
-            if item.role == "system" && (text = item.content)
-              instructions << text.strip unless text.strip.empty?
-            else
-              filtered << item
-            end
-          end
-          request.input = filtered
-          instructions
+            .with_instructions(instructions)
+            .with_temperature(nil)
+            .with_max_output_tokens(nil)
+            .with_stream(true)
+            .with_additional_parameters(
+              chatgpt_request.additional_parameters
+                .with_store(false)
+                .ensure_encrypted_reasoning_include,
+            )
         end
 
         private def merge_instructions(default : String, existing : String?) : String
@@ -296,63 +289,6 @@ module Crig
           else
             "#{default}\n\n#{existing}"
           end
-        end
-
-        private def parse_completion_response(body : Crig::Providers::OpenAI::CompletionResponsePayload) : Crig::Completion::CompletionResponse(JSON::Any)
-          choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(
-            body.output.compact_map do |output|
-              case output.type
-              when "message"
-                content_parts = output.content || [] of Crig::Providers::OpenAI::ContentPart
-                text = content_parts.map { |content_part| content_part.text.try(&.as_s) || "" }.join
-                Crig::Completion::AssistantContent.text(text)
-              end
-            end
-          )
-
-          usage = body.usage || Crig::Providers::OpenAI::ResponsesUsage.new(0_i64, 0_i64, 0_i64)
-          rig_usage = Crig::Completion::Usage.new(
-            input_tokens: usage.input_tokens,
-            output_tokens: usage.output_tokens,
-            total_tokens: usage.total_tokens,
-          )
-
-          Crig::Completion::CompletionResponse(JSON::Any).new(choice, rig_usage, body.to_json, provider: "chatgpt")
-        end
-
-        private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
-          accumulated_text = ""
-          usage = Crig::Completion::Usage.new
-
-          text.each_line do |line|
-            next unless line.starts_with?("data: ")
-            data = line.lchop("data: ").strip
-            next if data.empty? || data == "[DONE]"
-
-            chunk = JSON.parse(data)
-            case chunk["type"]?.try(&.as_s)
-            when "response.output_text.delta"
-              delta = chunk["delta"]?.try(&.as_s) || ""
-              accumulated_text += delta
-              raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(delta)
-            when "response.completed"
-              if response = chunk["response"]?
-                if u = response["usage"]?
-                  usage = Crig::Completion::Usage.new(
-                    input_tokens: u["input_tokens"]?.try(&.as_i64) || 0_i64,
-                    output_tokens: u["output_tokens"]?.try(&.as_i64) || 0_i64,
-                    total_tokens: u["total_tokens"]?.try(&.as_i64) || 0_i64,
-                  )
-                end
-              end
-            end
-          end
-
-          raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(usage)
-          )
-          raw_choices
         end
       end
     end

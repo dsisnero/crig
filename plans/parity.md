@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the ChatGPT/Responses wire** and the remaining Copilot/OpenRouter provider-surface diffs (the run surface and the streamed Responses decoding are complete) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the Responses wire** (`responses_api/wire.rs`: `ResponsesContract`, envelope repair, the relaxed content type) and the remaining Copilot/OpenRouter provider-surface diffs (the run surface, the streamed Responses decoding and the ChatGPT dialect rules are complete) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -35,6 +35,33 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 7 — the ChatGPT dialect's request rules are pinned, and the provider
+  compiles again. `providers/chatgpt` is upstream's Responses dialect
+  (`openai_vendor!(DIALECT, "ChatGPT")` with `ResponsesContract::Codex` and
+  `SystemInstructionsPlacement::AllInstructions`), but nothing had ever
+  exercised its `completion`/`stream` path: it called a non-existent
+  `InputItem#content`, mutated an immutable request, and kept a hand-rolled
+  decode that no longer matched the ported Responses types — dead code that
+  only compiled because no spec reached it. The dialect now applies its rules
+  to the ported Responses request instead: every system message is lifted out
+  of `input` into the top-level `instructions`
+  (`SystemInstructionsPlacement::AllInstructions`), the gateway's own
+  instructions lead the caller's without repeating them, and the request keeps
+  only the codex parameter subset — no temperature, no `max_output_tokens`, no
+  `top_p`, `store: false`, `include: ["reasoning.encrypted_content"]`, and
+  `stream: true` whatever the caller asked for. Its `completion` folds through
+  `CompletionResponsePayload#to_completion_response(provider: "chatgpt")` and
+  its `stream` reuses the shared Responses stream decoder. The ported Responses
+  request grew the immutable builders this needs (`with_instructions`,
+  `with_temperature`, `with_max_output_tokens`, `with_additional_parameters`,
+  and `AdditionalParameters#with_store`/`#ensure_encrypted_reasoning_include`),
+  and the lifted instruction parts now join with a blank line as upstream does
+  (`\n\n`, was `\n`). Coverage:
+  `spec/crig/providers/chatgpt_dialect_spec.cr` — five cells of
+  `responses_api/wire/tests.rs` read from the body the provider actually posts
+  (codex parameter subset, always-stream, instructions merged ahead, not
+  repeated, every system message lifted).
 
 - Phase 7 — the streamed Responses decoder finishes the multi-message cell
   (upstream #2639, `several_messages_each_keep_their_phase_and_id`). Each
@@ -746,19 +773,22 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining provider diffs.** The provider-model half, the run
-   surface and the streamed Responses decoding are done; two pieces of the
-   phase's delta list remain:
-   - **The ChatGPT / Responses wire**: `providers/chatgpt` is upstream's
-     Responses dialect (`openai_vendor!(DIALECT, "ChatGPT")` with the Codex
-     contract, caller identity and session headers); the port still drives a
-     hand-rolled Responses client, so this waits on the Responses wire
-     (`responses_api/wire.rs`) and the unified `OpenAiWire` configuration
-     (`wire/tests.rs`: serialized config without key material, dialect
-     round-trips, per-dialect credential headers, and the listing/verify URL
-     table).
+   surface, the streamed Responses decoding and the ChatGPT dialect rules are
+   done; two pieces of the phase's delta list remain:
+   - **The Responses wire** (`responses_api/wire.rs`, 395 lines with 579 of
+     tests): the wire itself — `ResponsesContract` (`Codex` forces streaming and
+     relaxes the reply's content type, `Xai` declines native structured output
+     with tools), codex envelope repair in the decoder, and the `OpenAiWire`
+     configuration the dialect table needs (`wire/tests.rs`: serialized config
+     without key material, dialect round-trips, per-dialect credential headers,
+     and the listing/verify URL table). The port's ChatGPT provider already
+     speaks Responses through the typed request, so this is what would put it
+     (and Copilot's `/responses` half) on the wire.
    - **The Copilot/OpenRouter provider surfaces**: the remaining non-chat
-     routes (embeddings, model listing, app attribution) that the provider
-     clients still own instead of the wire.
+     routes (embeddings, model listing) that the provider clients still own
+     instead of the wire — both wait on the non-completion operations
+     (`operation::Embedding`, `operation::ModelListing`), which the port has not
+     ported yet.
 2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
@@ -883,10 +913,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2735 examples, 0 failures, 0 errors
+crystal spec                           # 2740 examples, 0 failures, 0 errors
 ```
 
-Last green at the streamed-message-items commit.
+Last green at the ChatGPT-dialect commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
