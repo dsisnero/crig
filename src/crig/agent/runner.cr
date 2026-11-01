@@ -260,7 +260,7 @@ module Crig
           in .recovered?
             # A repaired call is a recovered turn: neither the response hook
             # nor `ModelTurnFinished` fires for it.
-            handle_outcome(run, ctx, run.advance_model_turn)
+            run.advance_model_turn
           in .abandoned?
             # The run already holds the corrective messages and prepares its
             # next request on the following step.
@@ -400,9 +400,9 @@ module Crig
       action = dispatch_model_turn_finished_hook(ctx, event)
       case action.kind
       in .cont?
-        handle_outcome(run, ctx, run.advance_model_turn)
+        run.advance_model_turn
       in .retry?
-        handle_outcome(run, ctx, run.retry_model_turn(action.feedback))
+        run.retry_model_turn(action.feedback)
       in .stop?
         raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
       end
@@ -445,23 +445,31 @@ module Crig
       record_response_on_span(span, response)
       span.end_span
 
-      # 4. Dispatch CompletionResponse hook
-      ct = choice_text(response.choice)
-      resp_event = StepEvent.completion_response(sprompt.rag_text || "", response.metadata, ct)
-      dispatch_completion_response_hook(ctx, resp_event, error_history)
-
-      # 7. Park the canonical turn, let hooks accept/retry/stop it, then
-      # advance it into resolution. The cap is the exact request field sent to
+      # 4. Park the canonical turn, answer every invalid call it reports, then
+      # let the hooks accept/retry/stop it before it is committed. A turn a
+      # repaired (or skipped) call recovered fires neither the response
+      # observer nor `ModelTurnFinished` (upstream settles after resolution and
+      # before the turn is accepted). The cap is the exact request field sent to
       # the provider after agent, runner, and RequestPatch resolution.
       executable, allowed = tool_name_sets(prepared, request)
       turn_data = ModelTurn.new(
+        message_id: response.message_id,
         choice: response.choice,
         usage: response.usage,
         executable_tool_names: executable.to_a,
         allowed_tool_names: allowed.to_a,
         response_metadata: response.metadata)
       run.record_model_response(turn_data)
-      resolve_model_turn_action(ctx, run, response, request.max_tokens.try(&.to_u64), error_history)
+      outcome = run.resolve_model_turn
+      while outcome.kind.needs_resolution?
+        outcome = resolve_invalid_outcome(ctx, run, outcome)
+      end
+      return if outcome.kind.turn_retried?
+
+      # A recovered turn skips the hooks and is accepted as it stands.
+      commit = outcome.response_hook_suppressed? || settle_buffered_turn(
+        ctx, run, response, request.max_tokens.try(&.to_u64), sprompt, error_history)
+      run.commit_model_turn if commit
     end
 
     private def drive_call_tools(ctx, run, step, error_history)
@@ -659,7 +667,21 @@ module Crig
       end
     end
 
-    private def resolve_model_turn_action(ctx, run, response, max_tokens : UInt64?, error_history : Array(Completion::Message)) : Nil
+    # The hooks' view of a resolved buffered turn: the response observer, then
+    # `ModelTurnFinished`, which may accept, retry or stop it. Returns whether
+    # the turn is still the accepted one — a retried turn is not committed.
+    private def settle_buffered_turn(
+      ctx,
+      run,
+      response,
+      max_tokens : UInt64?,
+      sprompt,
+      error_history : Array(Completion::Message),
+    ) : Bool
+      resp_event = StepEvent.completion_response(
+        sprompt.rag_text || "", response.metadata, choice_text(response.choice))
+      dispatch_completion_response_hook(ctx, resp_event, error_history)
+
       event = ModelTurnFinished.new(
         ctx.turn,
         response.choice,
@@ -670,9 +692,10 @@ module Crig
       action = dispatch_model_turn_finished_hook(ctx, event)
       case action.kind
       in .cont?
-        handle_outcome(run, ctx, run.advance_model_turn)
+        true
       in .retry?
-        handle_outcome(run, ctx, run.retry_model_turn(action.feedback))
+        run.retry_model_turn(action.feedback)
+        false
       in .stop?
         raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
       end
@@ -806,35 +829,33 @@ module Crig
       ex.to_s
     end
 
-    private def handle_outcome(run, ctx, outcome : ModelTurnOutcome) : Nil
-      case outcome.kind
-      in .needs_resolution?
-        ctx2 = outcome.context || raise "Bug: needs_resolution without context"
-        if @ignore_unhandled_invalid_tool_calls
-          run.resolve_invalid_tool_call(InvalidToolCallHookAction.skip("ignored"))
-          return
-        end
-        invalid_event = StepEvent.tool_call(
-          ctx2.tool_name, nil, "", ctx2.args || "")
-        action = dispatch_invalid_tool_call_hook(ctx, invalid_event)
-        case action.kind
-        in .fail?
-          raise Completion::PromptError.unknown_tool_call(
-            ctx2.tool_name, ctx2.available_tools, ctx2.allowed_tools, ctx2.chat_history)
-        in .retry?
-          run.resolve_invalid_tool_call(
-            InvalidToolCallHookAction.retry(action.feedback || "try again"))
-        in .repair?
-          run.resolve_invalid_tool_call(
-            InvalidToolCallHookAction.repair(action.tool_name || ctx2.tool_name))
-        in .skip?
-          run.resolve_invalid_tool_call(
-            InvalidToolCallHookAction.skip(action.reason || "skipped"))
-        in .stop?
-          raise Completion::PromptError.prompt_cancelled(
-            ctx2.chat_history, action.reason || "terminated")
-        end
-      in .turn_retried?, .continue?
+    # Answer one invalid call the parked turn reported: the hook decides and
+    # the run applies it, returning what the turn needs next
+    # (upstream's `NeedsResolution` loop).
+    private def resolve_invalid_outcome(ctx, run, outcome : ModelTurnOutcome) : ModelTurnOutcome
+      context = outcome.context || raise "Bug: needs_resolution without context"
+      if @ignore_unhandled_invalid_tool_calls
+        return run.ignore_invalid_tool_call
+      end
+
+      invalid_event = StepEvent.tool_call(context.tool_name, nil, "", context.args || "")
+      action = dispatch_invalid_tool_call_hook(ctx, invalid_event)
+      case action.kind
+      in .fail?
+        raise Completion::PromptError.unknown_tool_call(
+          context.tool_name, context.available_tools, context.allowed_tools, context.chat_history)
+      in .retry?
+        run.resolve_invalid_tool_call(
+          InvalidToolCallHookAction.retry(action.feedback || "try again"))
+      in .repair?
+        run.resolve_invalid_tool_call(
+          InvalidToolCallHookAction.repair(action.tool_name || context.tool_name))
+      in .skip?
+        run.resolve_invalid_tool_call(
+          InvalidToolCallHookAction.skip(action.reason || "skipped"))
+      in .stop?
+        raise Completion::PromptError.prompt_cancelled(
+          context.chat_history, action.reason || "terminated")
       end
     end
 

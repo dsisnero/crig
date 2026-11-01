@@ -526,8 +526,27 @@ module Crig
 
     def advance_model_turn : ModelTurnOutcome
       raise Completion::PromptError.prompt_cancelled(full_history, "advance_model_turn without an accepted model turn") unless @state.awaiting_advance?
+      outcome = resolve_model_turn
+      return outcome if outcome.kind.needs_resolution?
+
+      commit_model_turn
+    end
+
+    # Resolve the parked turn's calls without accepting it (upstream
+    # `AgentRun::advance_model_turn`): `needs_resolution` names the next call the
+    # turn does not allow, and `continue` means every call is valid — the turn
+    # stays parked for the model-turn hooks and `commit_model_turn`.
+    def resolve_model_turn : ModelTurnOutcome
+      raise Completion::PromptError.prompt_cancelled(full_history, "resolve_model_turn without an accepted model turn") unless @state.awaiting_advance?
       @state = State::ResolvingToolCalls
-      advance_resolution
+      resolve_pending_calls
+    end
+
+    # Accept the resolved turn: park its assistant message, dispatch its calls,
+    # or finish the run (upstream's `next_step` on `AwaitingAdvance`).
+    def commit_model_turn : ModelTurnOutcome
+      raise Completion::PromptError.prompt_cancelled(full_history, "commit_model_turn without a resolved turn") unless @state.awaiting_advance?
+      finalize_turn
     end
 
     # Reject a parked, tool-free turn. Repeat discards it; feedback retains its
@@ -543,8 +562,8 @@ module Crig
       end
 
       if feedback
-        if choice = @orig_choice
-          @new_messages << assistant_msg(@msg_id, choice) unless empty_choice?(choice)
+        if (accepted = resolved_choice) && !empty_choice?(accepted)
+          @new_messages << assistant_msg(@msg_id, accepted)
         end
         @new_messages << Completion::Message.user(feedback)
       end
@@ -552,7 +571,10 @@ module Crig
       ModelTurnOutcome.turn_retried
     end
 
-    private def advance_resolution
+    # Walk the parked turn to its next call the turn does not allow. Every
+    # valid call is stepped over; reaching the end leaves the turn parked and
+    # ready to commit (upstream `AgentRun::advance_resolution`).
+    private def resolve_pending_calls : ModelTurnOutcome
       while @next_idx < @items.size
         item = @items[@next_idx]
         if tc = item.tool_call
@@ -560,7 +582,10 @@ module Crig
         end
         @next_idx += 1
       end
-      return finalize_turn if @next_idx >= @items.size
+      if @next_idx >= @items.size
+        @state = State::AwaitingAdvance
+        return ModelTurnOutcome.continue(suppressed: @recovered)
+      end
 
       tc = @items[@next_idx].tool_call || raise "Bug: expected tool_call at index #{@next_idx}"
       ctx = InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id,
@@ -579,6 +604,27 @@ module Crig
       end
     end
 
+    # Remove the pending invalid call from the parked turn and carry on, so the
+    # turn proceeds as if the model had not made it (upstream
+    # `AgentRun::ignore_invalid_tool_call`): nothing of the call enters history,
+    # and the turn is not a recovered one, so its per-turn hooks still fire.
+    def ignore_invalid_tool_call : ModelTurnOutcome
+      raise Completion::PromptError.prompt_cancelled(full_history, "ignore_invalid_tool_call without a pending invalid tool call") unless @state.resolving_tool_calls?
+      raise Completion::PromptError.prompt_cancelled(full_history, "ignore_invalid_tool_call without a pending invalid tool call") if @next_idx >= @items.size
+
+      @items.delete_at(@next_idx)
+      @has_tc = @items.any?(&.tool_call)
+      resolve_pending_calls
+    end
+
+    # The parked turn as it will be accepted: every call it kept carries the
+    # name the turn resolved to. Nil when the turn kept no content at all (a
+    # turn whose only call was ignored).
+    private def resolved_choice : OneOrMany(Completion::AssistantContent)?
+      return if @items.empty?
+      OneOrMany(Completion::AssistantContent).many(@items)
+    end
+
     private def assistant_msg(id, choice : OneOrMany(Completion::AssistantContent))
       items = choice.to_a.map(&.as(Completion::UserContent | Completion::AssistantContent))
       mixed = OneOrMany(Completion::UserContent | Completion::AssistantContent).many(items)
@@ -587,7 +633,10 @@ module Crig
 
     # ameba:disable Metrics/CyclomaticComplexity
     private def finalize_turn
-      choice = @orig_choice
+      # The accepted turn is the *resolved* one: a repaired call carries its
+      # replacement name into history (upstream's `TurnState.items`, while
+      # `original_choice` is kept for diagnostics only).
+      choice = resolved_choice
       if @has_tc && (oname = @output_tool_name)
         otc = @items.find { |i| tc = i.tool_call; tc && tc.function.name == oname }
         if otc && (tc = otc.tool_call)
@@ -614,7 +663,7 @@ module Crig
         end
       end
 
-      if (c = @orig_choice) && !empty_choice?(c)
+      if (c = choice) && !empty_choice?(c)
         @new_messages << assistant_msg(@msg_id, c)
       end
 
@@ -653,7 +702,8 @@ module Crig
       c.to_a.flat_map { |i| i.text.try(&.text) || [""] }.join("\n")
     end
 
-    private def empty_choice?(c) : Bool
+    private def empty_choice?(c : OneOrMany(Completion::AssistantContent)?) : Bool
+      return true unless c
       c.to_a.all? { |i| i.text.nil? && i.tool_call.nil? && i.reasoning.nil? }
     end
 
@@ -750,7 +800,7 @@ module Crig
       end
 
       @recovered = true
-      advance_resolution
+      resolve_pending_calls
     end
 
     private def skip_invalid_tool_call(
@@ -772,7 +822,7 @@ module Crig
       @recovered = true
       @any_skipped = true
       @next_idx += 1
-      advance_resolution
+      resolve_pending_calls
     end
   end
 end

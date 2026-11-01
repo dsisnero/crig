@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the buffered-driver hook suppression and the OpenAI/ChatGPT/OpenRouter Phase 7 diffs** (the streamed delta dispatch landed, so the streamed surface now forwards reasoning and tool-call fragments) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Next up #1** below, currently **the OpenAI/ChatGPT/OpenRouter Phase 7 diffs** (the streamed delta dispatch and the buffered recovered-turn suppression both landed, so run and stream now agree on what the hooks see) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -35,6 +35,35 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 7 — the buffered driver's recovered-turn suppression and run/stream
+  repair parity. The unary path now parks the response, answers every invalid
+  call the run reports, and only then settles it: the response observer and
+  `ModelTurnFinished` fire for a turn no repaired or skipped call recovered,
+  matching the streamed driver, and the loop answers a turn's second invalid
+  call instead of stranding the run in `ResolvingToolCalls`. `AgentRun` grew the
+  split the ordering needs — `resolve_model_turn` (validate the parked turn,
+  leaving it retryable) and `commit_model_turn` (accept it), with
+  `advance_model_turn` keeping the resolve-then-commit shorthand — and
+  `resolve_pending_calls` replaces the old `advance_resolution` (which committed
+  as a side effect). The buffered `Ignore` policy also became upstream's
+  `ignore_invalid_tool_call`: the call is removed from the parked turn rather
+  than skipped with a synthetic result, so it never enters history, its siblings
+  still run, and the turn's own hooks still fire. Two parity bugs surfaced by
+  the port's new cross-driver cell are fixed with it: the buffered turn now
+  records the response's `message_id` (so both drivers produce the same history
+  ids), and the accepted turn is built from the resolved items, so a repaired
+  call carries its replacement name into history instead of the model's
+  original (`@orig_choice` stays the diagnostic copy). Coverage:
+  `spec/crig/agent/recovered_turn_parity_spec.cr` — the suppression cells of
+  `agent/engine/tests.rs` (`recovered_turn_suppresses_completion_response_on_both_drivers`),
+  `invalid_tool_call_repair_parity_across_run_and_stream` (same answer, hook
+  sequence, tool results and message history on both drivers), and the
+  documented `Ignore` contract ("removes it without suppressing response hooks
+  or sibling calls"). One divergence remains: the runner applies the
+  `ignore_unhandled_invalid_tool_calls` policy before it asks the hook stack,
+  where upstream asks the hooks first and falls back to the policy only when
+  every hook declines (a port hook cannot yet decline).
 
 - Phase 7 — streamed reasoning and tool-call delta dispatch: the streamed
   surface now forwards the model's reasoning fragments and each validated
@@ -664,13 +693,9 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Next up (ordered candidates)
 
 1. **Phase 7 — the remaining OpenAI-family diffs.** The provider-model half and
-   the streamed run surface are both done; what is left of the phase is the
-   OpenAI/ChatGPT/OpenRouter delta list in `plans/v43.md`, plus one behaviour
-   gap the driver work exposed and left open:
-   - **Hook suppression on the buffered driver.** A streamed turn with a
-     repaired call suppresses `CompletionResponse` and `ModelTurnFinished`; the
-     unary path still fires both before the repair is known, because it
-     dispatches the response observer before parking the turn.
+   the run surface are both done (run and stream now agree on what the hooks
+   see); what is left of the phase is the OpenAI/ChatGPT/OpenRouter delta list
+   in `plans/v43.md`.
 2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
@@ -795,10 +820,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2721 examples, 0 failures, 0 errors
+crystal spec                           # 2725 examples, 0 failures, 0 errors
 ```
 
-Last green at the streamed-delta-dispatch commit.
+Last green at the recovered-turn-parity commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
