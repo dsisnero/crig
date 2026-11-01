@@ -3,95 +3,13 @@ module Crig
     module HuggingFace
       HUGGINGFACE_API_BASE_URL = "https://router.huggingface.co"
 
-      enum SubProviderKind
-        HFInference
-        Together
-        SambaNova
-        Fireworks
-        Hyperbolic
-        Nebius
-        Novita
-        Custom
-      end
-
-      struct SubProvider
-        getter kind : SubProviderKind
-        getter custom_route : String?
-
-        def initialize(@kind : SubProviderKind = SubProviderKind::HFInference, @custom_route : String? = nil)
-        end
-
-        def self.hf_inference : self
-          new(SubProviderKind::HFInference)
-        end
-
-        def self.together : self
-          new(SubProviderKind::Together)
-        end
-
-        def self.sambanova : self
-          new(SubProviderKind::SambaNova)
-        end
-
-        def self.fireworks : self
-          new(SubProviderKind::Fireworks)
-        end
-
-        def self.hyperbolic : self
-          new(SubProviderKind::Hyperbolic)
-        end
-
-        def self.nebius : self
-          new(SubProviderKind::Nebius)
-        end
-
-        def self.novita : self
-          new(SubProviderKind::Novita)
-        end
-
-        def self.custom(route : String) : self
-          new(SubProviderKind::Custom, route)
-        end
-
-        def completion_endpoint(model : String) : String
-          _ = model
-          "v1/chat/completions"
-        end
-
-        def transcription_endpoint(model : String) : String
-          if @kind == SubProviderKind::HFInference
-            "/#{model}"
-          else
-            raise Crig::TranscriptionError.new("transcription endpoint is not supported yet for #{to_s}")
-          end
-        end
-
-        def image_generation_endpoint(model : String) : String
-          if @kind == SubProviderKind::HFInference
-            "/#{model}"
-          else
-            raise Crig::ImageGenerationError.new("image generation endpoint is not supported yet for #{to_s}")
-          end
-        end
-
-        def model_identifier(model : String) : String
-          @kind == SubProviderKind::Fireworks ? "accounts/fireworks/models/#{model}" : model
-        end
-
-        def to_s(io : IO) : Nil
-          route = case @kind
-                  when SubProviderKind::HFInference then "hf-inference/models"
-                  when SubProviderKind::Together    then "together"
-                  when SubProviderKind::SambaNova   then "sambanova"
-                  when SubProviderKind::Fireworks   then "fireworks-ai"
-                  when SubProviderKind::Hyperbolic  then "hyperbolic"
-                  when SubProviderKind::Nebius      then "nebius"
-                  when SubProviderKind::Novita      then "novita"
-                  when SubProviderKind::Custom      then @custom_route || ""
-                  end
-          io << route
-        end
-      end
+      # The backend the router forwards to. The port used to carry its own twin
+      # vocabulary here; it is now the wire's `SubRoute` (upstream `wire::
+      # SubRoute`, #2538), so the chat rewrite can qualify a model without the
+      # provider pre-qualifying it. `SubProvider`/`SubProviderKind` stay as the
+      # provider-side spellings of the same values.
+      alias SubProviderKind = Crig::Providers::OpenAI::Wire::SubRoute::Kind
+      alias SubProvider = Crig::Providers::OpenAI::Wire::SubRoute
 
       struct HuggingFaceExt
         getter subprovider : SubProvider
@@ -140,6 +58,8 @@ module Crig
       struct Client
         getter api_key : Crig::BearerAuth
         getter base_url : String
+        # The backend the router forwards to, as the wire's `SubRoute`; the chat
+        # half hands it to `ChatWire` and the modality halves gate on it.
         getter subprovider : SubProvider
 
         def initialize(@api_key : Crig::BearerAuth, @base_url : String = HUGGINGFACE_API_BASE_URL, @subprovider : SubProvider = SubProvider.hf_inference)
@@ -162,6 +82,9 @@ module Crig
           new(input)
         end
 
+        # The router's modality URLs: `{base}/{sub-provider}/{model}`, the shape
+        # the router serves transcription and image generation at. The chat half
+        # does not use this — it drives the wire, whose path is the dialect's.
         def build_uri(path : String) : String
           "#{@base_url.rstrip('/')}/#{subprovider}/#{path.lstrip('/')}"
         end

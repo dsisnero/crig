@@ -34,7 +34,11 @@ module Crig
         end
 
         def image_generation(request : Crig::ImageGenerationRequest)
-          route = @client.subprovider.image_generation_endpoint(@model)
+          # `model_is_modality_path`, as for transcription: only the router's
+          # own inference backend serves the endpoint.
+          unless @client.subprovider.serves_model_routed_endpoints?
+            raise Crig::ImageGenerationError.new("image generation endpoint is not supported yet for #{@client.subprovider}")
+          end
           payload = Crig::Providers::OpenAI.build_json_any do |json|
             json.object do
               json.field "inputs", request.prompt
@@ -47,7 +51,7 @@ module Crig
             end
           end
 
-          response = @client.post_json(route, payload.to_json, "application/octet-stream")
+          response = @client.post_json("/#{@model}", payload.to_json, "application/octet-stream")
           body = response.body
           raise Crig::ImageGenerationError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
 

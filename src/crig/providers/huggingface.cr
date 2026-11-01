@@ -5,6 +5,7 @@ module Crig
   end
 end
 
+require "./huggingface/api_response"
 require "./huggingface/client"
 require "./huggingface/completion"
 require "./huggingface/image_generation"
