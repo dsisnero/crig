@@ -367,6 +367,18 @@ module Crig
           )
         end
 
+        # The embeddings wire for `model` (upstream `OpenAIConfig::embedding`):
+        # `ndims` is the width the caller asked for, or nil to take the
+        # model's documented default.
+        def embedding(model : String, ndims : Int32? = nil) : Wire::Embeddings
+          Wire::Embeddings.new(self, model, ndims)
+        end
+
+        # The model-listing wire (upstream `OpenAIConfig::models`).
+        def models : Wire::Models
+          Wire::Models.new(self)
+        end
+
         # Resolve `path` against the base URL, applying Azure's
         # deployment-in-URL routing when the dialect uses it.
         def uri(path : String, model : String? = nil) : String

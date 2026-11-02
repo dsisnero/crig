@@ -12,8 +12,9 @@ module Crig
       include Crig::Operation::Stamp
 
       # The embeddings returned by the provider, one per input text, in input
-      # order.
-      getter embeddings : Array(Embedding)
+      # order. The embedding operation's fold replaces them with the vectors
+      # paired against the documents the request carried.
+      property embeddings : Array(Embedding)
       # Token usage for this request; every counter is `nil` when the provider
       # reported none.
       getter usage : Crig::Completion::Usage

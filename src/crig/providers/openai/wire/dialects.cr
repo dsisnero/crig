@@ -55,6 +55,8 @@ module Crig
               # is not offered.
               verify_path: "",
               transcription_path: "/audio/translations",
+              # The deployment is in the URL, so the body carries no model.
+              embedding: EmbeddingQuirks.new(sends_model_field: false),
             ),
           )
 
@@ -118,6 +120,46 @@ module Crig
             ),
           )
 
+          # The width contract of Mistral's embedding models (upstream
+          # `MISTRAL_EMBEDDING_WIDTHS`).
+          #
+          # `mistral-embed` is fixed at 1024 and reads no width field: Mistral
+          # answers any other value with an error rather than truncating, so a
+          # request naming one is refused before it is built. Codestral Embed
+          # is configurable up to 3072 and takes its width as
+          # `output_dimension`. The dated aliases are listed beside their
+          # rolling names because a caller pinning `mistral-embed-2312` gets
+          # the same model.
+          MISTRAL_EMBEDDING_WIDTHS = [
+            ModelWidth.new(
+              ::Crig::Providers::Mistral::MISTRAL_EMBED,
+              1024,
+              AcceptedWidths.fixed,
+            ),
+            ModelWidth.new("mistral-embed-2312", 1024, AcceptedWidths.fixed),
+            ModelWidth.new(
+              ::Crig::Providers::Mistral::CODESTRAL_EMBED,
+              nil,
+              AcceptedWidths.range(0, 3072, "to be at most 3072 for Codestral Embed"),
+            ),
+            ModelWidth.new(
+              "codestral-embed-2505",
+              nil,
+              AcceptedWidths.range(0, 3072, "to be at most 3072 for Codestral Embed"),
+            ),
+          ] of ModelWidth
+
+          # Doubleword's only embedding model, which OpenAI's shared
+          # `text-embedding-*` table does not know (upstream
+          # `DOUBLEWORD_EMBEDDING_WIDTHS`).
+          DOUBLEWORD_EMBEDDING_WIDTHS = [
+            ModelWidth.new(
+              ::Crig::Providers::Doubleword::QWEN3_EMBEDDING_8B,
+              4096,
+              AcceptedWidths.range(32, 4096, "to be between 32 and 4096"),
+            ),
+          ] of ModelWidth
+
           # Together AI.
           TOGETHER = Dialect.new(
             name: "together",
@@ -129,6 +171,11 @@ module Crig
               embeddings_path: "/v1/embeddings",
               models_path: "/v1/models",
               verify_path: "/models",
+              embedding: EmbeddingQuirks.new(
+                requires_usage: false,
+                supports_encoding_format: false,
+                supports_user: false,
+              ),
             ),
           )
 
@@ -171,6 +218,10 @@ module Crig
                 "/lora-adapters",
               ],
               rerank_path: "/rerank",
+              # `llama-server`'s embeddings handler reads no width field, so
+              # sending one would leave `ndims` describing vectors the server
+              # never returned.
+              embedding: EmbeddingQuirks.new(dimensions: DimensionsField::Ignored),
             ),
           )
 
@@ -187,6 +238,13 @@ module Crig
               models_path: "/v1/models",
               verify_path: "/v1/models",
               transcription_path: "/v1/audio/transcriptions",
+              embedding: EmbeddingQuirks.new(
+                max_documents: 256,
+                supports_user: false,
+                # Codestral Embed takes its width as `output_dimension`.
+                dimensions: DimensionsField::OutputDimension,
+                widths: MISTRAL_EMBEDDING_WIDTHS,
+              ),
             ),
           )
 
@@ -198,6 +256,7 @@ module Crig
             quirks: Quirks.new(
               chat: Chat::Quirks.openrouter,
               verify_path: "/key",
+              embedding: EmbeddingQuirks.new(requires_usage: false),
               # The Responses route accepts system instructions as input
               # messages.
               responses: ResponsesQuirks.new(
@@ -224,7 +283,18 @@ module Crig
             base_url: "https://api.doubleword.ai/v1",
             api_key_env: "DOUBLEWORD_API_KEY",
             base_url_env: "DOUBLEWORD_BASE_URL",
-            quirks: Quirks.new(chat: Chat::Quirks.doubleword),
+            quirks: Quirks.new(
+              chat: Chat::Quirks.doubleword,
+              embedding: EmbeddingQuirks.new(
+                requires_usage: false,
+                supports_encoding_format: false,
+                supports_user: false,
+                widths: DOUBLEWORD_EMBEDDING_WIDTHS,
+                # Doubleword refuses a zero width itself, and stating it here
+                # keeps the refusal ahead of a request that cannot succeed.
+                refuse_zero_width: "to be greater than zero",
+              ),
+            ),
           )
 
           # Z.AI's OpenAI-compatible half. Its Anthropic half is a separate

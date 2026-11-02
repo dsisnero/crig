@@ -42,9 +42,9 @@ module Crig
         embeddings = @documents.zip(vectors).map do |document, vector|
           Crig::Embeddings::Embedding.new(document, vector.vec)
         end
-        response = Crig::Embeddings::EmbeddingResponse.new(embeddings, end_value.usage)
-        response.stamp(reply)
-        response
+        end_value.embeddings = embeddings
+        end_value.stamp(reply)
+        end_value
       end
     end
   end

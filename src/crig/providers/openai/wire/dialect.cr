@@ -1,6 +1,7 @@
 require "./auth"
 require "./caller_identity"
 require "./responses_quirks"
+require "./embedding_quirks"
 require "./route"
 require "./chat/quirks"
 
@@ -66,6 +67,8 @@ module Crig
           getter identity : Identity?
           # What the Responses endpoint accepts.
           getter responses : ResponsesQuirks
+          # What the embeddings endpoint accepts.
+          getter embedding : EmbeddingQuirks
 
           def initialize(
             @chat : Chat::Quirks = Chat::Quirks.openai,
@@ -86,6 +89,7 @@ module Crig
             @instructions_env : String? = nil,
             @identity : Identity? = nil,
             @responses : ResponsesQuirks = ResponsesQuirks.openai,
+            @embedding : EmbeddingQuirks = EmbeddingQuirks.openai,
           )
           end
 

@@ -76,7 +76,7 @@ module Crig
         end
 
         def self.make(client : Client, model : String, ndims : Int32?) : self
-          dims = ndims || model_dimensions_from_identifier(model) || 0
+          dims = ndims || ::Crig::Providers::OpenAI.model_dimensions_from_identifier(model) || 0
           new(client, model, dims)
         end
 
@@ -149,14 +149,16 @@ module Crig
             Crig::Providers::Internal::EmbeddingCompatible::Config.new(provider_name: "openai"),
           )
         end
+      end
 
-        private def self.model_dimensions_from_identifier(identifier : String) : Int32?
-          case identifier
-          when TEXT_EMBEDDING_3_LARGE
-            3072
-          when TEXT_EMBEDDING_3_SMALL, TEXT_EMBEDDING_ADA_002
-            1536
-          end
+      # The width OpenAI documents for a model identifier, or nil for one it
+      # does not (upstream `embedding::model_dimensions_from_identifier`).
+      def self.model_dimensions_from_identifier(identifier : String) : Int32?
+        case identifier
+        when TEXT_EMBEDDING_3_LARGE
+          3072
+        when TEXT_EMBEDDING_3_SMALL, TEXT_EMBEDDING_ADA_002
+          1536
         end
       end
 
