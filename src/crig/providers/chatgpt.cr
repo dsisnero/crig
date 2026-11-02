@@ -211,11 +211,18 @@ module Crig
           text = response.body
           raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
 
-          body = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text)
-          if error = body.error
-            raise Crig::Completion::CompletionError.provider_error("ChatGPT: #{error.message}")
-          end
-          result = body.to_completion_response(provider: "chatgpt")
+          # The gateway answers every request with an event stream, so a unary
+          # call folds one: its terminal `response.completed` object is the
+          # reply document, and the deltas are the content.
+          result = if text.lstrip.starts_with?("data:")
+                     responses_model.completion_from_sse(text, provider: "chatgpt", repair_envelopes: true)
+                   else
+                     body = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text)
+                     if error = body.error
+                       raise Crig::Completion::CompletionError.provider_error("ChatGPT: #{error.message}")
+                     end
+                     body.to_completion_response(provider: "chatgpt")
+                   end
           if response = result.raw_response
             span.record_response_metadata(response) if response.responds_to?(:get_response_id)
             span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
@@ -232,7 +239,7 @@ module Crig
 
           # The gateway's event stream is the Responses one, so its decoder is
           # the shared one (which also repairs the codex envelope omissions).
-          choices = responses_model.parse_streaming_choices(text)
+          choices = responses_model.parse_streaming_choices(text, repair_envelopes: true)
           Crig::StreamingCompletionResponse(
             Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
           ).stream_raw_choices(choices)

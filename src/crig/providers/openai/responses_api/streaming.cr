@@ -100,8 +100,13 @@ module Crig
         include JSON::Serializable
 
         getter usage : ResponsesUsage
+        # The terminal `response.completed` payload the reply folded, when one
+        # arrived: a gateway that always streams states its reply document
+        # there, so a unary call over the stream captures it as the turn's raw.
+        @[JSON::Field(ignore: true)]
+        getter terminal : CompletionResponsePayload?
 
-        def initialize(@usage : ResponsesUsage)
+        def initialize(@usage : ResponsesUsage, @terminal : CompletionResponsePayload? = nil)
         end
       end
 
@@ -369,6 +374,10 @@ module Crig
                             ReasoningSummaryTextDelta |
                             ReasoningSummaryTextDone
 
+      # The envelope fields a codex replay frame may omit (upstream
+      # `repair_envelope_less_frame`).
+      ENVELOPE_FIELDS = ["sequence_number", "output_index", "content_index", "summary_index"]
+
       struct ItemChunk
         getter item_id : String?
         getter output_index : Int64
@@ -468,7 +477,10 @@ module Crig
         end
 
         # ameba:disable Metrics/CyclomaticComplexity
-        def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse))
+        def parse_streaming_choices(
+          text : String,
+          repair_envelopes : Bool = false,
+        ) : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse))
           raw_choices = [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse)
           final_usage = ResponsesUsage.new
           tool_calls = [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse)
@@ -487,17 +499,29 @@ module Crig
           part_of_item = {} of String => String
           snapshot_publications = [] of OutputMessage
 
+          # A terminal `response.completed` payload, once one arrived.
+          terminal : CompletionResponsePayload? = nil
+          # Text that arrived without a nameable item: nothing on the wire says
+          # which item a terminal restatement belongs to, so the terminal must
+          # not state that text a second time.
+          unattributed_text_delta = false
+
           text.each_line do |line|
             next unless line.starts_with?("data:")
             data = line.lchop("data:").strip
             next if data.empty?
 
+            # The codex gateway's replay frames may omit their envelope
+            # bookkeeping, which no other endpoint does: repair them only where
+            # the contract says so (upstream `with_envelope_repair`).
+            data = repair_envelope(data) if repair_envelopes
             parsed_chunk = parse_streaming_chunk(data)
 
             case parsed_chunk
             when StreamingResponseChunk
               response_chunk = parsed_chunk.chunk
               if response_chunk.kind.response_completed?
+                terminal = response_chunk.response
                 if usage = response_chunk.response.usage
                   final_usage = usage
                 end
@@ -510,6 +534,7 @@ module Crig
                   # only in a snapshot) publishes its text here, once, rather
                   # than being dropped (upstream #2636).
                   if !message.id.empty? && !message.content.empty? &&
+                     !unattributed_text_delta &&
                      !started_parts.includes?(part_of_item[message.id]? || message.id) &&
                      !snapshot_publications.any? { |queued| queued.id == message.id }
                     snapshot_publications << message
@@ -590,6 +615,7 @@ module Crig
                   started_parts << part_id
                   current_text_part = part_id
                 end
+                unattributed_text_delta = true if part_id.nil?
                 if owner && part_id && owner != part_id
                   # The item's events name another id; the slot ties them.
                   part_of_item[owner] = part_id
@@ -647,12 +673,23 @@ module Crig
           end
           raw_choices.concat(tool_calls)
           raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).final_response(
-            ResponsesStreamingCompletionResponse.new(final_usage)
+            ResponsesStreamingCompletionResponse.new(final_usage, terminal)
           )
           raw_choices
         end
 
         # ameba:enable Metrics/CyclomaticComplexity
+
+        # Fill the envelope fields a frame may omit with the only value that
+        # states nothing: zero (upstream `repair_envelope_less_frame`).
+        private def repair_envelope(data : String) : String
+          value = JSON.parse(data)
+          object = value.as_h? || return data
+          ENVELOPE_FIELDS.each do |field|
+            object[field] = JSON::Any.new(0_i64) unless object.has_key?(field)
+          end
+          object.to_json
+        end
 
         private def parse_streaming_chunk(data : String) : StreamingCompletionChunk
           value = JSON.parse(data)

@@ -36,6 +36,27 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — a ChatGPT unary call folds the codex event stream. The gateway
+  answers every request with an event stream, so a unary reply is not a JSON
+  document: the provider read one anyway and failed on the real shape. It now
+  detects an event-stream body and folds it through the ported Responses
+  decoder, which needed three pieces upstream has: **envelope repair** (the
+  codex contract's replay frames omit `sequence_number`/`output_index`/
+  `content_index`/`summary_index`, so `parse_streaming_choices` fills them with
+  zero when asked — upstream `with_envelope_repair`), the **terminal record**
+  (the stream's final choice now carries the `response.completed` payload, which
+  a unary call captures as the turn's `raw`, unnormalized fields such as
+  `service_tier` included), and the **unattributed-delta guard** (a fragment
+  that names no item counts for every item, so a terminal restating it cannot
+  state the same text twice — upstream `delta_delivered_text`).
+  `ResponsesCompletionModel#completion_from_sse` folds the reply into the unary
+  response it stands for. Coverage:
+  `spec/crig/providers/chatgpt_streamed_reply_spec.cr` — the two recorded codex
+  bodies of `responses_api/wire/tests.rs`'s
+  `a_chatgpt_reply_captures_the_terminal_response_object_as_raw` (assembled
+  output and empty output), asserting the raw round-trip, `service_tier`, the
+  choice from the deltas, usage and the response id.
+
 - Phase 7 — the ChatGPT dialect's request rules are pinned, and the provider
   compiles again. `providers/chatgpt` is upstream's Responses dialect
   (`openai_vendor!(DIALECT, "ChatGPT")` with `ResponsesContract::Codex` and
@@ -913,10 +934,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2740 examples, 0 failures, 0 errors
+crystal spec                           # 2741 examples, 0 failures, 0 errors
 ```
 
-Last green at the ChatGPT-dialect commit.
+Last green at the ChatGPT-streamed-reply commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

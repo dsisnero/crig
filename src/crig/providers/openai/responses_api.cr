@@ -2916,6 +2916,38 @@ module Crig
           Crig::StreamingCompletionResponse(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).stream_raw_choices(raw_choices)
         end
 
+        # Fold an event-stream reply into the unary response it stands for: the
+        # turn's content from its deltas and item events, and the terminal
+        # `response.completed` object as the raw record (a gateway that always
+        # streams states no reply document of its own).
+        def completion_from_sse(
+          text : String,
+          provider : String = "openai",
+          repair_envelopes : Bool = false,
+        ) : Crig::Completion::CompletionResponse(JSON::Any)
+          choices = parse_streaming_choices(text, repair_envelopes: repair_envelopes)
+          terminal = choices.compact_map { |choice| choice.final_response.try(&.terminal) }.last?
+          unless terminal
+            raise Crig::Completion::CompletionError.new(
+              "OpenAI Responses reply ended without a terminal response")
+          end
+
+          streamed = Crig::StreamingCompletionResponse(
+            Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
+          ).from_raw_choices(choices)
+
+          Crig::Completion::CompletionResponse(JSON::Any).new(
+            streamed.choice.to_a,
+            terminal.usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
+            terminal.to_json_value,
+            message_id: terminal.output.compact_map(&.message_id).first?,
+            response_id: terminal.id,
+            model: terminal.model.presence,
+            finish_reason: OpenAI.finish_reason_for(terminal.status, terminal.incomplete_details),
+            provider: provider,
+          )
+        end
+
         # ameba:disable Metrics/CyclomaticComplexity
         def create_completion_request(request : Crig::Completion::Request::CompletionRequest) : CompletionRequest
           input_items = [] of InputItem
