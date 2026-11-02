@@ -311,13 +311,17 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       Crig::Providers::OpenAI::ReasoningSummary.new("step 2"),
     ]
 
-    choices = model.reasoning_choices_from_done_item("rs_1", summary, "enc_blob")
+    reasoning = Crig::Providers::OpenAI::OutputReasoning.new("rs_1", summary, encrypted_content: "enc_blob")
+    choices = model.reasoning_choices_from_done_item(reasoning)
 
-    choices.size.should eq(3)
+    # One whole part, carrying every block it states.
+    choices.size.should eq(1)
     choices[0].reasoning_id.should eq("rs_1")
-    choices[0].reasoning_content.not_nil!.summary.should eq("step 1")
-    choices[1].reasoning_content.not_nil!.summary.should eq("step 2")
-    choices[2].reasoning_content.not_nil!.data.should eq("enc_blob")
+    blocks = choices[0].reasoning_contents.not_nil!
+    blocks.size.should eq(3)
+    blocks[0].summary.should eq("step 1")
+    blocks[1].summary.should eq("step 2")
+    blocks[2].data.should eq("enc_blob")
   end
 
   it "emits summary-only reasoning items when encrypted content is absent" do
@@ -327,11 +331,12 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
     )
 
     summary = [Crig::Providers::OpenAI::ReasoningSummary.new("only summary")]
-    choices = model.reasoning_choices_from_done_item("rs_2", summary, nil)
+    reasoning = Crig::Providers::OpenAI::OutputReasoning.new("rs_2", summary)
+    choices = model.reasoning_choices_from_done_item(reasoning)
 
     choices.size.should eq(1)
     choices[0].reasoning_id.should eq("rs_2")
-    choices[0].reasoning_content.not_nil!.summary.should eq("only summary")
+    choices[0].reasoning_contents.not_nil!.first.summary.should eq("only summary")
   end
 
   it "deserializes response chunk kinds from wire values" do
@@ -962,8 +967,8 @@ describe Crig::Providers::OpenAI::OutputReasoning do
     output = Crig::Providers::OpenAI::OutputReasoning.new(
       "rs_2",
       [Crig::Providers::OpenAI::ReasoningSummary.new("step 2")],
-      "enc_2",
-      Crig::Providers::OpenAI::ToolStatus::Completed,
+      encrypted_content: "enc_2",
+      status: Crig::Providers::OpenAI::ToolStatus::Completed,
     )
 
     reasoning = output.to_completion_content.reasoning.not_nil!

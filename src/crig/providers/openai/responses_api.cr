@@ -889,6 +889,32 @@ module Crig
         end
       end
 
+      # Builds a reasoning item's blocks in summary, text, signature and
+      # encrypted-content order (upstream `reasoning_content_blocks`). Empty
+      # encrypted content contributes no block, and the signature signs the last
+      # text block — or an empty one when the item carried no text.
+      def self.reasoning_content_blocks(
+        summary : Array(String),
+        content : Array(String),
+        encrypted_content : String?,
+        signature : String?,
+      ) : Array(Crig::Completion::ReasoningContent)
+        blocks = summary.map { |text| Crig::Completion::ReasoningContent.summary(text) }
+        blocks.concat(content.map { |text| Crig::Completion::ReasoningContent.text(text) })
+        if signature
+          last_text = blocks.rindex(&.kind.text?)
+          if last_text
+            blocks[last_text] = Crig::Completion::ReasoningContent.text(blocks[last_text].text || "", signature)
+          else
+            blocks << Crig::Completion::ReasoningContent.text("", signature)
+          end
+        end
+        if encrypted_content && !encrypted_content.empty?
+          blocks << Crig::Completion::ReasoningContent.encrypted(encrypted_content)
+        end
+        blocks
+      end
+
       def self.finish_reason_for(
         status : ResponseStatus,
         incomplete_details : IncompleteDetailsReason?,
@@ -1271,30 +1297,52 @@ module Crig
 
         getter id : String
         getter summary : Array(ReasoningSummary)
+        # The item's visible reasoning text (`reasoning_text` blocks), which a
+        # gateway may state instead of, or beside, its summaries.
+        getter content : Array(ReasoningText) = [] of ReasoningText
         @[JSON::Field(key: "encrypted_content")]
         getter encrypted_content : String?
+        # The upstream's signature over the reasoning text, which a gateway
+        # (OpenRouter relaying Claude) returns beside it and needs back.
+        getter signature : String?
         @[JSON::Field(converter: Crig::Providers::OpenAI::ToolStatusConverter)]
         getter status : ToolStatus?
 
         def initialize(
           @id : String,
           @summary : Array(ReasoningSummary),
+          @content : Array(ReasoningText) = [] of ReasoningText,
           @encrypted_content : String? = nil,
+          @signature : String? = nil,
           @status : ToolStatus? = nil,
         )
         end
 
         def to_completion_content : Crig::Completion::AssistantContent
-          content = @summary.map { |entry| Crig::Completion::ReasoningContent.summary(entry.text) }
-          if encrypted_content = @encrypted_content
-            unless encrypted_content.empty?
-              content << Crig::Completion::ReasoningContent.encrypted(encrypted_content)
-            end
-          end
           Crig::Completion::AssistantContent.new(
             Crig::Completion::AssistantContent::Kind::Reasoning,
-            reasoning: Crig::Completion::Reasoning.new(content, @id),
+            reasoning: Crig::Completion::Reasoning.new(
+              OpenAI.reasoning_content_blocks(
+                @summary.map(&.text),
+                @content.map(&.text),
+                @encrypted_content,
+                @signature,
+              ),
+              @id,
+            ),
           )
+        end
+      end
+
+      # One `reasoning_text` block a reasoning item states.
+      struct ReasoningText
+        include JSON::Serializable
+
+        @[JSON::Field(key: "type")]
+        getter type : String = "reasoning_text"
+        getter text : String
+
+        def initialize(@text : String)
         end
       end
 

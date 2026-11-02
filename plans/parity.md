@@ -36,6 +36,22 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — a Responses reasoning item's visible text and signature survive both
+  folds. A reasoning item may state its text in `content` (`reasoning_text`
+  blocks) rather than in `summary`, and a gateway relaying another vendor's
+  reasoning attaches that vendor's `signature` to it; the port modelled only
+  `summary` and `encrypted_content`, so such an item folded to nothing (or to a
+  part without its text). `OutputReasoning` now carries `content` and
+  `signature`, and one builder (`OpenAI.reasoning_content_blocks`) produces the
+  blocks in upstream's order — summaries, visible text, the signature on the
+  last text block (or on an empty one when the item carried no text), then the
+  encrypted payload — used by the unary fold and by the streamed one, which now
+  emits a whole reasoning part carrying every block (one choice per part, since
+  the accumulator appends a part per whole-part event). Coverage:
+  `spec/crig/providers/openai/responses_reasoning_content_spec.cr` — the
+  streamed/unary parity for a content-only item, the signature rule, and the
+  summary/text/encrypted order.
+
 - Phase 7 — Responses stream frames are classified before they are decoded. A
   frame whose `type` rig does not model (`response.rocket_launch`) is now
   skipped for forward compatibility — before, its shape was parsed first, so an
@@ -979,10 +995,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2754 examples, 0 failures, 0 errors
+crystal spec                           # 2757 examples, 0 failures, 0 errors
 ```
 
-Last green at the frame-classification commit.
+Last green at the reasoning-content commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

@@ -516,28 +516,24 @@ module Crig
       alias StreamingCompletionChunk = StreamingResponseChunk | StreamingDeltaChunk
 
       struct ResponsesCompletionModel
+        # A reasoning item's blocks, in the order upstream builds them: its
+        # summaries, its visible text, the signature on the last text block, then
+        # the encrypted payload.
         def reasoning_choices_from_done_item(
-          id : String,
-          summary : Array(ReasoningSummary),
-          encrypted_content : String?,
+          reasoning : OutputReasoning,
         ) : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse))
-          choices = summary.map do |reasoning_summary|
-            Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).reasoning(
-              id,
-              Crig::Completion::ReasoningContent.summary(reasoning_summary.text),
-            )
-          end
+          blocks = OpenAI.reasoning_content_blocks(
+            reasoning.summary.map(&.text),
+            reasoning.content.map(&.text),
+            reasoning.encrypted_content,
+            reasoning.signature,
+          )
+          return [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse) if blocks.empty?
 
-          if encrypted_content
-            unless encrypted_content.empty?
-              choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).reasoning(
-                id,
-                Crig::Completion::ReasoningContent.encrypted(encrypted_content),
-              )
-            end
-          end
-
-          choices
+          [Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).reasoning(
+            reasoning.id,
+            blocks,
+          )]
         end
 
         # ameba:disable Metrics/CyclomaticComplexity
@@ -664,13 +660,7 @@ module Crig
                   )
                 when .reasoning?
                   reasoning = require_reasoning(item)
-                  raw_choices.concat(
-                    reasoning_choices_from_done_item(
-                      reasoning.id,
-                      reasoning.summary,
-                      reasoning.encrypted_content,
-                    )
-                  )
+                  raw_choices.concat(reasoning_choices_from_done_item(reasoning))
                 when .message?
                   message = require_message(item)
                   note_message_item(message, parsed_chunk.chunk.output_index, message_items, message_item_phases, message_item_slots)

@@ -161,6 +161,7 @@
 - [x] Surface a failed Responses stream chunk as the provider's response (`response.failed` with or without a code, and a bare `error` event), preserving the payload, and pin unary/streamed fold parity for a text and a tool turn. Coverage: `spec/crig/providers/openai/responses_failure_spec.cr`, `responses_fold_parity_spec.cr`.
 - [x] Keep an unmodeled Responses content part skippable (`ContentPartChunkPart::Unknown` preserves the value verbatim) while a defective known payload and a non-string `type` stay clean decode errors. Coverage: `spec/crig/providers/openai/responses_content_part_spec.cr`.
 - [x] Classify Responses stream frames before decoding: invented types are skipped for forward compatibility, a known frame with a wrong payload raises a JSON-kind error instead of silent truncation, and function-call argument frames no longer require a `content_index`. Coverage: `spec/crig/providers/openai/responses_frame_classification_spec.cr`.
+- [x] Keep a reasoning item's visible `content` and upstream `signature`: one block builder (summaries, text, signature on the last text block, encrypted) feeds the unary and the streamed fold, and the streamed fold emits one whole reasoning part per item. Coverage: `spec/crig/providers/openai/responses_reasoning_content_spec.cr`.
 - [ ] Remaining Phase 7 items: the Responses wire (`responses_api/wire.rs`, including the relaxed content type and the `Xai` contract), the `OpenAiWire` dialect configuration, and the Copilot/OpenRouter non-chat routes.
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)

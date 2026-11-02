@@ -140,6 +140,9 @@ module Crig
     getter internal_call_id : String?
     getter content : ToolCallDeltaContent?
     getter reasoning_content : Crig::Completion::ReasoningContent?
+    # Every block a whole reasoning part states, in order (summaries, visible
+    # text, encrypted payload). `reasoning_content` is the one-block shorthand.
+    getter reasoning_contents : Array(Crig::Completion::ReasoningContent)?
     getter reasoning_id : String?
     getter reasoning_delta : String?
     getter final_response : R?
@@ -158,6 +161,7 @@ module Crig
       @internal_call_id : String? = nil,
       @content : ToolCallDeltaContent? = nil,
       @reasoning_content : Crig::Completion::ReasoningContent? = nil,
+      @reasoning_contents : Array(Crig::Completion::ReasoningContent)? = nil,
       @reasoning_id : String? = nil,
       @reasoning_delta : String? = nil,
       @final_response : R? = nil,
@@ -188,6 +192,11 @@ module Crig
 
     def self.reasoning(id : String?, content : Crig::Completion::ReasoningContent) : self
       new(Kind::Reasoning, reasoning_id: id, reasoning_content: content)
+    end
+
+    # One whole reasoning part, with every block it states.
+    def self.reasoning(id : String?, contents : Array(Crig::Completion::ReasoningContent)) : self
+      new(Kind::Reasoning, reasoning_id: id, reasoning_contents: contents)
     end
 
     def self.reasoning_delta(id : String?, reasoning : String) : self
@@ -659,7 +668,7 @@ module Crig
         @text_item_index = nil
         @reasoning_item_index = nil
         reasoning = Crig::Completion::Reasoning.new(
-          [choice.reasoning_content || Crig::Completion::ReasoningContent.text("")],
+          choice.reasoning_contents || [choice.reasoning_content || Crig::Completion::ReasoningContent.text("")],
           choice.reasoning_id
         )
         @canonical_parts.reasoning_whole(legacy_reasoning_id(choice.reasoning_id), reasoning)
