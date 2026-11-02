@@ -98,7 +98,7 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
-- Phase 7 — OpenRouter's non-chat routes on the v0.43 wires (upstream
+- `0378b58` Phase 7 — OpenRouter's non-chat routes on the v0.43 wires (upstream
   `providers/openai/wire/modality.rs` over the OPENROUTER dialect, #2538):
   `OpenRouter::Client#config` states the dialect, credential and base URL as
   `OpenAIConfig`, and `#identity_headers` carries the gateway's app envelope.
