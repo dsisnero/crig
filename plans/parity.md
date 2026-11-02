@@ -99,7 +99,7 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
-- Phase 7 — the OpenAI `Embeddings` and `Models` wires (upstream
+- `bce3a04` Phase 7 — the OpenAI `Embeddings` and `Models` wires (upstream
   `providers/openai/wire/modality.rs`), the provider side of Phase 2's
   non-completion operations. `Wire::Embeddings` encodes a batch as the dialect's
   request and reports the capabilities the reply is measured against; the width
