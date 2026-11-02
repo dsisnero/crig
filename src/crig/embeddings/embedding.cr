@@ -197,17 +197,6 @@ module Crig
       end
     end
 
-    struct EmbeddingResponse
-      getter embeddings : Array(Embedding)
-      getter usage : Crig::Completion::Usage
-
-      def initialize(
-        @embeddings : Array(Embedding),
-        @usage : Crig::Completion::Usage = Crig::Completion::Usage.new,
-      )
-      end
-    end
-
     module EmbeddingModel
       abstract def max_documents : Int32
       abstract def ndims : Int32

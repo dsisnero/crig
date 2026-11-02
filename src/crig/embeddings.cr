@@ -1,4 +1,5 @@
 require "./embeddings/embedding"
+require "./embeddings/embedding_response"
 require "./embeddings/builder"
 require "./embeddings/distance"
 require "./embeddings/tool"

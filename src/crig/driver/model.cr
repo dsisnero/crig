@@ -6,6 +6,8 @@ require "../wire/opened"
 require "../wire/reply"
 require "../wire/shared"
 require "../streaming/wire_streamed"
+require "../model/listing"
+require "./cursors"
 
 module Crig
   module Driver
@@ -78,6 +80,22 @@ module Crig
         shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
         opening = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Streaming))
         Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name)
+      end
+
+      # Every model the provider lists, every page followed in order
+      # (upstream `Model::list`). Paging stops at a cursor that repeats the one
+      # just answered, and after a bounded number of pages.
+      #
+      # Upstream adds the provider and the request path to a failed page
+      # (`model::listing::with_route`); that enrichment awaits Phase 4's
+      # unified operation error, so a failed page raises what it raised.
+      def list : Crig::ModelList
+        model = self
+        pages = Crig::Driver.follow_cursors(name, "model_listing") do |cursor|
+          page = model.call(cursor)
+          {page.models, page.next}
+        end
+        Crig::ModelList.new(pages.flat_map(&.data))
       end
     end
   end
