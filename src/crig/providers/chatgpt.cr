@@ -1,4 +1,3 @@
-require "http/client"
 require "random/secure"
 require "./chatgpt/oauth"
 
@@ -166,11 +165,13 @@ module Crig
           ResponsesCompletionModel.new(self, model)
         end
 
-        def post(path : String, body : String) : HTTP::Client::Response
-          headers = HTTP::Headers{
+        # The headers every completion request carries: the caller identity the
+        # gateway expects (upstream `Identity`, which mints a session correlator
+        # per request) and the account the token belongs to. The wire adds the
+        # content type, and the transport asks for the event stream.
+        def completion_headers : Hash(String, String)
+          headers = {
             "Authorization" => "Bearer #{@access_token}",
-            "Content-Type"  => "application/json",
-            "Accept"        => "text/event-stream",
             "originator"    => @ext.originator,
             "user-agent"    => @ext.user_agent,
             "session_id"    => Random::Secure.hex(10),
@@ -178,11 +179,7 @@ module Crig
           if account_id = @account_id
             headers["ChatGPT-Account-Id"] = account_id
           end
-          HTTP::Client.exec("POST", build_uri(path), headers: headers, body: body)
-        end
-
-        def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
+          headers
         end
       end
 
@@ -203,72 +200,51 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A unary call goes through the Responses wire (upstream #2538): the
+        # gateway answers every request with an event stream, so the wire folds
+        # one, and the terminal `response.completed` object is the turn's raw.
         def completion(request : Crig::Completion::Request::CompletionRequest)
           span = Crig::Span.chat_span("chatgpt", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          chatgpt_request = create_chatgpt_request(request)
-          response = @client.post("/responses", chatgpt_request.to_json_value.to_json)
-          text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
-
-          # The gateway answers every request with an event stream, so a unary
-          # call folds one: its terminal `response.completed` object is the
-          # reply document, and the deltas are the content.
-          result = if text.lstrip.starts_with?("data:")
-                     responses_model.completion_from_sse(text, provider: "chatgpt", repair_envelopes: true)
-                   else
-                     body = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text)
-                     if error = body.error
-                       raise Crig::Completion::CompletionError.provider_error("ChatGPT: #{error.message}")
-                     end
-                     body.to_completion_response(provider: "chatgpt")
-                   end
-          if response = result.raw_response
-            span.record_response_metadata(response) if response.responds_to?(:get_response_id)
-            span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
           span.end_span
-          result
+          response
         end
 
+        # A streamed call goes through the same wire as a unary one: the
+        # decoder assembles the turn's parts, and `WireChoices` presents them as
+        # the legacy choice sequence with the folded turn as the terminal
+        # record.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          chatgpt_request = create_chatgpt_request(request)
-          response = @client.post("/responses", chatgpt_request.to_json_value.to_json)
-          text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) unless response.success?
-
-          # The gateway's event stream is the Responses one, so its decoder is
-          # the shared one (which also repairs the codex envelope omissions).
-          choices = responses_model.parse_streaming_choices(text, repair_envelopes: true)
-          Crig::StreamingCompletionResponse(
-            Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-          ).stream_raw_choices(choices)
-        end
-
-        # The ported Responses model the dialect rules are applied to.
-        private def responses_model : Crig::Providers::OpenAI::ResponsesCompletionModel
-          Crig::Providers::OpenAI::ResponsesCompletionModel.new(
-            Crig::Providers::OpenAI::Client.new("dummy-key", "https://api.openai.com/v1"),
-            @model,
-          ).with_system_instructions_placement(
-            Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions,
-          )
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)
           Crig::AgentBuilder(self).new(self)
         end
 
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Responses,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          Crig::Driver::Model.new(
+            responses_wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
+        end
+
         # The codex gateway's contract (upstream `CHATGPT` dialect): the turn and
         # its tools only, every system message lifted out of `input` into the
         # top-level `instructions`, the gateway's own instructions leading the
         # caller's, and the reasoning asked for because the gateway stores
-        # nothing. The Responses wire owns those rules; this model only carries
-        # the request to its transport.
-        private def create_chatgpt_request(request : Crig::Completion::Request::CompletionRequest) : Crig::Providers::OpenAI::CompletionRequest
-          responses_wire.responses_request(request, streaming: true)
-        end
-
+        # nothing. The Responses wire owns those rules and the stream they are
+        # answered with.
         private def responses_wire : Crig::Providers::OpenAI::Responses
           Crig::Providers::OpenAI::Responses.new(
             provider: "chatgpt",
@@ -277,6 +253,7 @@ module Crig
             contract: Crig::Providers::OpenAI::Wire::ResponsesContract::Codex,
             system_instructions: Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions,
             instructions: @client.ext.default_instructions,
+            headers: @client.completion_headers,
           )
         end
       end

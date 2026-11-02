@@ -8,10 +8,20 @@ require "../../spec_helper"
 #
 # The cells read the request the provider actually sends, recorded by a local
 # socket, rather than a private builder.
-private CHATGPT_REPLY = %({"id":"resp_1","object":"response","created_at":0,"status":"completed","model":"gpt-5.4",) \
-                        %("usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2},"tools":[],) \
-                        %("output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed",) \
-                        %("content":[{"type":"output_text","text":"hi","annotations":[]}]}]})
+
+# The gateway answers every request with an event stream: a text delta, then the
+# terminal event restating the turn. A unary call folds the same stream.
+private def chatgpt_reply : String
+  [
+    %({"type":"response.output_text.delta","item_id":"msg_1","output_index":0,) +
+      %("content_index":0,"sequence_number":1,"delta":"hi"}),
+    %({"type":"response.completed","sequence_number":2,"response":{"id":"resp_1",) +
+      %("object":"response","created_at":0,"status":"completed","model":"gpt-5.4",) +
+      %("usage":{"input_tokens":1,"output_tokens":1,"total_tokens":2},"output":) +
+      %([{"type":"message","id":"msg_1","role":"assistant","status":"completed",) +
+      %("content":[{"type":"output_text","text":"hi","annotations":[]}]}],"tools":[]}}),
+  ].map { |event| "data: #{event}\n\n" }.join
+end
 
 # The body the provider posted, parsed.
 private def chatgpt_sent_body(server : LocalSpecServer) : JSON::Any
@@ -35,13 +45,38 @@ end
 private def chatgpt_recorded(messages : Array(Crig::Completion::Message)) : JSON::Any
   server = LocalSpecServer.start do |context|
     context.response.content_type = "text/event-stream"
-    context.response.print(CHATGPT_REPLY)
+    context.response.print(chatgpt_reply)
   end
   pending "the sandbox forbids binding a loopback socket" unless server
   server = server.as(LocalSpecServer)
   begin
     chatgpt_model(server.base_url).completion(chatgpt_history(messages))
     chatgpt_sent_body(server)
+  ensure
+    server.close
+  end
+end
+
+# One recorded unary call, folded: the reply the gateway gives is an event
+# stream, and the turn it states.
+private def chatgpt_folded(
+  messages : Array(Crig::Completion::Message) = [] of Crig::Completion::Message,
+) : Crig::Completion::CompletionResponse(JSON::Any)
+  chatgpt_replayed(messages) { |model, request| model.completion(request) }
+end
+
+private def chatgpt_replayed(
+  messages : Array(Crig::Completion::Message),
+  & : Crig::Providers::ChatGPT::ResponsesCompletionModel, Crig::Completion::Request::CompletionRequest -> T
+) : T forall T
+  server = LocalSpecServer.start do |context|
+    context.response.content_type = "text/event-stream"
+    context.response.print(chatgpt_reply)
+  end
+  pending "the sandbox forbids binding a loopback socket" unless server
+  server = server.as(LocalSpecServer)
+  begin
+    yield chatgpt_model(server.base_url), chatgpt_history(messages)
   ensure
     server.close
   end
@@ -97,6 +132,42 @@ describe Crig::Providers::ChatGPT do
       input = body["input"].as_a
       input.size.should eq(2)
       input.none? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
+    end
+  end
+
+  describe "the reply the gateway answers with" do
+    it "folds the event stream a unary call is answered with" do
+      response = chatgpt_folded
+
+      response.provider.should eq("chatgpt")
+      response.choice.first.text.try(&.text).should eq("hi")
+      response.usage.total_tokens.should eq(2)
+      # The terminal event's response object is the turn the reply states.
+      response.response_id.should eq("resp_1")
+      response.message_id.should eq("msg_1")
+      response.raw_response["id"]?.try(&.as_s?).should eq("resp_1")
+    end
+
+    it "folds the same turn from a streamed call" do
+      unary = chatgpt_folded
+      stream = chatgpt_replayed([] of Crig::Completion::Message) do |model, request|
+        model.stream(request)
+      end
+      items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+      stream.each_item { |item| items << item }
+
+      items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hi"])
+      stream.message_id.should eq("msg_1")
+
+      final = stream.stream_final.not_nil!
+      final.provider.should eq("chatgpt")
+      final.usage.total_tokens.should eq(2)
+      final.response_id.should eq("resp_1")
+      # The replayed body folds the same turn either way (upstream
+      # `a_chatgpt_replayed_body_folds_the_same_unary_and_streamed`).
+      stream.choice.to_a.should eq(unary.choice)
+      final.usage.should eq(unary.usage)
+      final.finish_reason.should eq(unary.finish_reason)
     end
   end
 end

@@ -3,6 +3,7 @@ require "json"
 require "uri"
 require "../responses_api"
 require "./request_builder"
+require "./decoder"
 require "../wire"
 require "../../../http_client"
 require "../../../wire/wire"
@@ -58,6 +59,10 @@ module Crig
         # The endpoint path appended to the base URL. xAI's endpoint lives
         # under `/v1/responses`; every other dialect answers on `/responses`.
         getter path : String
+        # Whether the endpoint relays another vendor's reasoning state, so the
+        # reply's reasoning is issued by the upstream model rather than this
+        # gateway.
+        getter? upstream_reasoning_issuer : Bool
 
         def initialize(
           @provider : String,
@@ -71,6 +76,7 @@ module Crig
           @headers : Hash(String, String) = {} of String => String,
           @request_id_header : String? = "x-request-id",
           @path : String = "/responses",
+          @upstream_reasoning_issuer : Bool = false,
         )
         end
 
@@ -109,6 +115,18 @@ module Crig
             body: Crig::Wire::Body.new(typed.to_json_value.to_json.to_slice),
           )
           codex ? encoded.with_relaxed_content_type : encoded
+        end
+
+        # The decoder for one reply from this contract. The codex gateway's
+        # replayed frames may omit their envelope bookkeeping, which no other
+        # endpoint does; a gateway that relays another vendor's reasoning
+        # scopes its replay to that upstream.
+        def decoder : Crig::Wire::Decoder(Op, ResponsesEvent, Frame, ResponsesWriter)
+          ResponsesDecoder.new(
+            @provider,
+            repair_envelopes: @contract.codex?,
+            upstream_reasoning_issuer: @upstream_reasoning_issuer,
+          )
         end
 
         # The Responses request this wire sends, before serialization: the
@@ -165,6 +183,12 @@ module Crig
           with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
         end
 
+        # Record the reply's reasoning as issued by the upstream model, for a
+        # gateway that relays another vendor's reasoning state.
+        def with_upstream_reasoning_issuer : self
+          copy(upstream_reasoning_issuer: true)
+        end
+
         # The codex gateway takes the turn and the tools; sampling, storage,
         # metadata and structured output are not its to accept, and `store:
         # false` is the one value it wants stated. Reasoning items replay across
@@ -217,6 +241,7 @@ module Crig
           headers : Hash(String, String) = @headers,
           request_id_header : String? = @request_id_header,
           path : String = @path,
+          upstream_reasoning_issuer : Bool = @upstream_reasoning_issuer,
         ) : self
           Responses.new(
             provider: provider,
@@ -230,6 +255,7 @@ module Crig
             headers: headers,
             request_id_header: request_id_header,
             path: path,
+            upstream_reasoning_issuer: upstream_reasoning_issuer,
           )
         end
       end

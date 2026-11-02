@@ -1,31 +1,8 @@
+require "./frames"
+
 module Crig
   module Providers
     module OpenAI
-      # The frame types rig decodes: the reply's lifecycle events and the item
-      # events the decoder assembles the turn from. An invented type is skipped
-      # for forward compatibility (upstream `ResponsesEvent`).
-      KNOWN_FRAME_TYPES = Set{
-        "response.created",
-        "response.in_progress",
-        "response.completed",
-        "response.failed",
-        "response.incomplete",
-        "response.output_item.added",
-        "response.output_item.done",
-        "response.content_part.added",
-        "response.content_part.done",
-        "response.output_text.delta",
-        "response.output_text.done",
-        "response.refusal.delta",
-        "response.refusal.done",
-        "response.function_call_arguments.delta",
-        "response.function_call_arguments.done",
-        "response.reasoning_summary_part.added",
-        "response.reasoning_summary_part.done",
-        "response.reasoning_summary_text.delta",
-        "response.reasoning_summary_text.done",
-      }
-
       module ResponseChunkKindConverter
         def self.from_json(pull : JSON::PullParser) : ResponseChunkKind
           ResponseChunkKind.from_wire(pull.read_string)
@@ -423,6 +400,23 @@ module Crig
         end
       end
 
+      # The item's visible reasoning text, streamed as fragments of its
+      # reasoning part.
+      struct ReasoningTextDelta
+        getter chunk : DeltaTextChunkWithItemId
+
+        def initialize(@chunk : DeltaTextChunkWithItemId)
+        end
+      end
+
+      # The restatement of reasoning text the deltas already delivered.
+      struct ReasoningTextDone
+        getter chunk : OutputTextChunk
+
+        def initialize(@chunk : OutputTextChunk)
+        end
+      end
+
       alias ItemChunkKind = OutputItemAdded |
                             OutputItemDone |
                             ContentPartAdded |
@@ -436,11 +430,9 @@ module Crig
                             ReasoningSummaryPartAdded |
                             ReasoningSummaryPartDone |
                             ReasoningSummaryTextDelta |
-                            ReasoningSummaryTextDone
-
-      # The envelope fields a codex replay frame may omit (upstream
-      # `repair_envelope_less_frame`).
-      ENVELOPE_FIELDS = ["sequence_number", "output_index", "content_index", "summary_index"]
+                            ReasoningSummaryTextDone |
+                            ReasoningTextDelta |
+                            ReasoningTextDone
 
       struct ItemChunk
         getter item_id : String?
@@ -492,6 +484,10 @@ module Crig
             ReasoningSummaryTextDelta.new(SummaryTextChunk.from_json(value.to_json))
           when "response.reasoning_summary_text.done"
             ReasoningSummaryTextDone.new(SummaryTextChunk.from_json(value.to_json))
+          when "response.reasoning_text.delta"
+            ReasoningTextDelta.new(DeltaTextChunkWithItemId.from_json(value.to_json))
+          when "response.reasoning_text.done"
+            ReasoningTextDone.new(OutputTextChunk.from_json(value.to_json))
           else
             raise Crig::Completion::CompletionError.new("Unsupported OpenAI Responses item chunk type: #{value["type"].as_s}")
           end
@@ -583,20 +579,20 @@ module Crig
             # A reply the provider failed mid-stream is its own response, not
             # an unknown frame: the payload it stated is preserved (upstream
             # `ResponsesEvent`).
-            if failure_frame?(data)
+            if ResponsesFrames.failure_frame?(data)
               raise Crig::Completion::CompletionError.from_provider_body(data)
             end
             # An invented frame type is skipped for forward compatibility, so
             # its shape cannot turn it into a corrupt one.
-            next unless KNOWN_FRAME_TYPES.includes?(payload["type"].as_s)
+            next unless ResponsesFrames::KNOWN_TYPES.includes?(payload["type"].as_s)
             # The codex gateway's replay frames may omit their envelope
             # bookkeeping, which no other endpoint does: repair them only where
             # the contract says so (upstream `with_envelope_repair`).
-            data = repair_envelope(data) if repair_envelopes
+            data = ResponsesFrames.repaired_envelope(data) if repair_envelopes
             # A frame rig knows but cannot decode is corrupt, and ends the reply
             # rather than truncating it silently.
             parsed_chunk = begin
-              parse_streaming_chunk(data)
+              ResponsesFrames.parse_chunk(data)
             rescue error : Exception
               raise Crig::Completion::CompletionError.json_error(error)
             end
@@ -757,38 +753,6 @@ module Crig
         end
 
         # ameba:enable Metrics/CyclomaticComplexity
-
-        # Whether a frame states the provider's failure rather than more of the
-        # turn: a bare `error` event, or a `response.failed` chunk carrying the
-        # provider's own reason.
-        private def failure_frame?(data : String) : Bool
-          case JSON.parse(data)["type"]?.try(&.as_s?)
-          when "error", "response.failed" then true
-          else                                 false
-          end
-        rescue JSON::ParseException
-          false
-        end
-
-        # Fill the envelope fields a frame may omit with the only value that
-        # states nothing: zero (upstream `repair_envelope_less_frame`).
-        private def repair_envelope(data : String) : String
-          value = JSON.parse(data)
-          object = value.as_h? || return data
-          ENVELOPE_FIELDS.each do |field|
-            object[field] = JSON::Any.new(0_i64) unless object.has_key?(field)
-          end
-          object.to_json
-        end
-
-        private def parse_streaming_chunk(data : String) : StreamingCompletionChunk
-          value = JSON.parse(data)
-          if value["response"]?
-            StreamingResponseChunk.new(ResponseChunk.from_json(data))
-          else
-            StreamingDeltaChunk.new(ItemChunk.from_json_value(value))
-          end
-        end
 
         private def require_function_call(item : Output) : OutputFunctionCall
           item.function_call || raise Crig::Completion::CompletionError.new("Missing OpenAI function call output")
