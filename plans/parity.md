@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the **Responses wire** (`responses_api/wire.rs`), slice 3 = the `OpenAiWire` dialect configuration — see [Pick up here](#pick-up-here-next-session). Slices 1 (the descriptor and encoder) and 2 (the decoder and fold, plus the ChatGPT provider on the wire) are landed; the Copilot/OpenRouter non-chat routes wait on the non-completion operations |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the Copilot/OpenRouter **non-chat routes**, which need Phase 2's non-completion operations (`Crig::Operation::Embedding`/`ModelListing`) first — see [Pick up here](#pick-up-here-next-session). The Responses wire is complete in all three slices (descriptor/encoder, decoder/fold, and the `OpenAiWire` dialect configuration) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,34 +36,41 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 7 — the Responses wire. The wire is now complete on both
-sides: `Responses` describes and encodes its request, and `Responses#decoder`
-returns the ported `ResponsesDecoder`, which folds the SSE stream, a unary body
-and a replayed body into the same `Crig::Streaming::StreamEvent` vocabulary the
-Chat wire uses. The ChatGPT provider already drives `Responses` + `Driver::Model`
-+ `HttpTransport` in both modes, so the codex gateway's request rules and reply
-folding are exercised end to end. What remains of the wire is its dialect
-configuration, and then the non-chat routes.
+**Current focus:** Phase 7 — what is left of the OpenAI family. The Responses
+wire is complete on all three slices: `Responses` describes and encodes its
+request, `Responses#decoder` folds the SSE stream, a unary body and a replayed
+body alike, and the `OpenAiWire` dialect configuration now states every
+dialect's identity and policy as data (`Wire::Dialect` + `Wire::Dialects`) that a
+storable `OpenAIConfig` turns back into either wire. The ChatGPT provider already
+drives `Responses` + `Driver::Model` + `HttpTransport` in both modes, and now
+builds that wire from its own configuration. What remains of the phase is the
+non-chat routes.
 
-1. **Slice 3 — `OpenAiWire` configuration** (next). Upstream's dialect table
-   (`providers/openai/wire/tests.rs`): a serialized config that carries no key
-   material, dialect round-trips by name, the per-dialect credential header, and
-   the listing and verify URLs for all thirteen dialects. Deferred so far
-   because it restructures every OpenAI-family client — the port keeps that data
-   in each client plus `Chat::Quirks`, and each provider builds its own
-   `ChatWire`/`Responses`. Treat it as its own item: upstream's `OpenAIConfig`
-   plus the `Dialect` table (name, base URL, credential header, `Quirks`, the
-   route set) as a config a provider client can produce, with upstream's cells
-   ported first.
-2. **Phase 7 — the Copilot/OpenRouter non-chat routes.** The embeddings and
-   model-listing routes those provider clients still own instead of the wire.
-   Both wait on the non-completion operations (`Crig::Operation::Embedding`,
-   `Crig::Operation::ModelListing`), which the port has not ported, so this is a
-   Phase 2 slice first: port the operation vocabulary, then move the routes onto
-   it.
+1. **Phase 2 — the non-completion operations** (next). The Copilot and
+   OpenRouter embeddings and model-listing routes still belong to their provider
+   clients, and both wait on `Crig::Operation::Embedding` and
+   `Crig::Operation::ModelListing`. Port the operation vocabulary from
+   `vendor/rig/crates/rig-core/src/operation/` first (request/response types, the
+   fold, and the wire contract each operation needs), then move the routes onto
+   it. The dialect table already records the paths those operations resolve
+   (`embeddings_path`, `models_path`, `verify_path`) and the per-dialect
+   embedding width/limit policy is the one part of `Quirks` this slice left out —
+   it belongs with the operation, not with the configuration.
+2. **Phase 7 — the Copilot/OpenRouter non-chat routes** (after that). With the
+   operations in place, both providers' remaining routes move onto the wire; the
+   Copilot dialect's `hooks` are the piece the port has kept in the client
+   (`Copilot.default_headers`, `base_url_from_token`, and the per-model route
+   choice), so a ported hook table is the other decision to make there.
+3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+   request-error classification. This is what the unary failure's HTTP
+   status/header enrichment and the relay's `ErrorReport` need. Current
+   stand-ins: `Wire::RequestError`, `Wire::TruncatedError`,
+   `MalformedToolInput`, `DuplicateCallId`, `CompletionError` (also behind
+   `PromptError.malformed_tool_input`, which stands in for upstream's
+   `PromptError::Report`).
 
 **Known gaps found while landing the recent work** (each small, each with an
-upstream cell, none blocking slice 3):
+upstream cell, none blocking the operations):
 
 - **A flushed tool call before a terminal error is lost.** The port decodes a
   whole reply before yielding anything, so upstream's
@@ -75,8 +82,40 @@ upstream cell, none blocking slice 3):
 - **`SummaryPartChunkPart` has not had the content-part treatment.** It still
   requires a string `type`/`text` and raises on an unmodeled tag, where
   `ContentPartChunkPart` now preserves one verbatim.
+- **The ported wires are not serializable.** Upstream stores a *wire*; the port
+  stores its `OpenAIConfig` and rebuilds the wire from it, which is why the
+  storage cells reload the configuration. Making `ChatWire`/`Responses` carry
+  their configuration (upstream's `Chat { provider, model, … }`) is the change
+  that closes it, and it is the same restructure that gave this slice its
+  dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+- Phase 7 — the `OpenAiWire` dialect configuration (slice 3 of the OpenAI
+  family). The dialect table is data now: `Wire::Dialect` holds each provider's
+  identity (name, base URL, credential variable, base-URL override, request-id
+  header, alternative credential) and `Wire::Quirks` holds its policy (auth,
+  flagship completion route, every operation path, root-relative routes,
+  modality-in-path, rerank path, gateway env aliases, default instructions,
+  caller identity, `ResponsesQuirks`), with `Wire::Dialects.all`/`by_name`
+  registering the 21 dialects. A dialect stores as its registered name — a
+  modified definition refuses to persist and an unknown name is an error naming
+  it. `Crig::Providers::OpenAI::OpenAIConfig` is the storable configuration
+  (`Wire::Secret` redacts the credential; `deny_unknown_fields` rejects an
+  unknown key): `chat`/`responses`/`completion` rebuild the ported wires,
+  `uri`/`modality_uri` resolve a dialect's paths (Azure's deployment-in-URL and
+  api-version, llama.cpp's root-relative routes, the router's model-addressed
+  modality endpoints), `authenticate`/`headers` apply the credential and the
+  caller identity, and `from_env_with` reads the dialect's own variables. The
+  ChatGPT client produces that configuration and builds its wire from it.
+  Coverage: `spec/crig/providers/openai/config_spec.cr` and
+  `spec/crig/providers/openai/wire/dialect_table_spec.cr` — the fifteen cells of
+  `providers/openai/wire/tests.rs` plus the OpenAI legs of
+  `wire/secret/tests.rs` (verify/rerank asserted on the configuration because
+  those operations are not ported; storage cells reload-then-rebuild because the
+  ported wires are not serializable), and
+  `spec/crig/providers/chatgpt_dialect_spec.cr` for the headers the gateway
+  receives.
+
 - Phase 7 — the ChatGPT provider on the Responses wire. `completion` and `stream`
   now drive `Responses` + `Driver::Model` + `HttpTransport` instead of a
   hand-rolled request and decode, so a unary call and a streamed one fold through
@@ -385,24 +424,28 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
   visible text and signature — and the ChatGPT provider applies its dialect's
   request rules through the Responses wire and folds the codex event stream
   through its decoder. The Responses wire is now complete on both sides: its
-  descriptor, its encoder and its decoder (slices 1 and 2), with the ChatGPT
-  provider driving it in both modes. What is left of Phase 7 is the
-  `OpenAiWire` dialect configuration plus the non-chat routes (see
+  descriptor, its encoder, its decoder (slices 1 and 2) and its dialect
+  configuration (slice 3 — `Wire::Dialect`/`Wire::Dialects` plus the storable
+  `OpenAIConfig` the ChatGPT client now builds its wire from), with the ChatGPT
+  provider driving it in both modes. What is left of Phase 7 is the non-chat
+  routes, which wait on Phase 2's non-completion operations (see
   [Pick up here](#pick-up-here-next-session)).
 
 ### Next up (ordered candidates)
 
-1. **Phase 7 — the Responses wire.** Only the `OpenAiWire` dialect
-   configuration (slice 3) is left, with the cells and the shape to start from
-   in [Pick up here](#pick-up-here-next-session) above. Slices 1 (descriptor and
-   encoder) and 2 (decoder and fold, plus the ChatGPT provider on the wire)
-   landed.
-2. **Phase 7 — the Copilot/OpenRouter non-chat routes.** The embeddings and
-   model-listing routes those provider clients still own instead of the wire.
-   Both wait on the non-completion operations
-   (`Crig::Operation::Embedding`, `Crig::Operation::ModelListing`), which the
-   port has not ported, so this is a Phase 2 slice first: port the operation
-   vocabulary, then move the routes onto it.
+1. **Phase 2 — the non-completion operations.** The embeddings and model-listing
+   operations (`Crig::Operation::Embedding`, `Crig::Operation::ModelListing`)
+   that the Copilot/OpenRouter non-chat routes wait on. Port the operation
+   vocabulary first (`vendor/rig/crates/rig-core/src/operation/`), then move
+   those routes onto it. The dialect table already carries the paths
+   (`embeddings_path`, `models_path`, `verify_path`); the embedding width/limit
+   policy is the part of `Quirks` still unported, and it belongs with the
+   operation.
+2. **Phase 7 — the Copilot/OpenRouter non-chat routes** (after the operations
+   above): the embeddings and model-listing routes those provider clients still
+   own instead of the wire. The Copilot dialect's `hooks` (editor envelope,
+   token-derived endpoint, per-model route) are the port's one structural
+   divergence here.
 3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
@@ -415,9 +458,10 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
    observe adapter's `ObservationSink`, which belongs with the telemetry work.
 5. **Phase 5 — remaining provenance work.** The signature-slot round-trip
    specs behind upstream `Sealed<Reasoning>` (the model label is ported).
-6. **The two known gaps** recorded under [Pick up here](#pick-up-here-next-session)
-   (the flushed-call-before-error interrupt, and `SummaryPartChunkPart`'s
-   missing content-part treatment) — small, independent, each with its cell.
+6. **The three known gaps** recorded under
+   [Pick up here](#pick-up-here-next-session) (the flushed-call-before-error
+   interrupt, `SummaryPartChunkPart`'s missing content-part treatment, and the
+   wires not being serializable) — small, independent, each with its cell.
 
 ### Provider-switch procedure (reference)
 
@@ -510,6 +554,15 @@ a work item.
   bare block.
 - **`shard.lock` is a pre-existing unrelated modification.** Never stage or
   commit it; stage explicit paths.
+- **`x[k] = v if w = y` does not narrow `w`.** Crystal types the right-hand
+  side from the declared method, not from the assignment in the condition, so a
+  `String?` reaching a `String` parameter is an error. Bind it in a nested `if`.
+- **A helper method cannot stand in for a namespace.** `private def ns = SomeType`
+  returns the type as a *value*, so `ns::CONSTANT` is a compile error; use a
+  top-level `private alias Ns = SomeType` in the spec instead.
+- **Struct equality is structural**, which is what the dialect's "is this the
+  registered definition" check relies on (`Dialects.by_name(name) == self`): a
+  dialect built by `with_base_url` differs and refuses to persist by name.
 - **A spec's private top-level helper reports a mismatched argument as
   "undefined method".** A `private def` at the top level is a private `Object`
   method callable from the spec's own classes, but a wrong literal type
@@ -529,11 +582,11 @@ a work item.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 282 files, 0 failures (~10 min first compile)
+ameba src spec                         # 288 files, 0 failures (~10 min first compile)
 crystal spec                           # 2776 examples, 0 failures, 0 errors
 ```
 
-Last green at the Responses-wire decoder commit (slice 2).
+Last green at the OpenAI dialect-configuration commit (slice 3).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
@@ -552,12 +605,12 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | --- | --- | --- |
 | 0 | Delta triage and regression corpus | complete |
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
-| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`), and the bundled client (`HttpClient::Native` over Crystal's `HTTP::Client`, with `ChatWire` + `Driver::Model` proven end to end over a real socket) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, other provider decoders and the Chat unary/`raw`/encode work are pending, and the unary failure enrichment is pending |
+| 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), and the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`), and the bundled client (`HttpClient::Native` over Crystal's `HTTP::Client`, with `ChatWire` + `Driver::Model` proven end to end over a real socket) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, the non-completion operations (`Embedding`, `ModelListing`, `Verify`, `Rerank`) are pending — which is what leaves the dialect table's embedding-width and rerank-limit policy unported — and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete on both sides — descriptor, encoder and decoder). What remains is the `OpenAiWire` dialect configuration (slice 3, see **Pick up here**) and the Copilot/OpenRouter non-chat routes, which wait on the non-completion operations |
+| 7 | OpenAI-family wire parity | in progress — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). What remains is the Copilot/OpenRouter non-chat routes, which wait on Phase 2's non-completion operations (see **Pick up here**) |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |

@@ -86,7 +86,60 @@ private def chatgpt_default_instructions : String
   Crig::Providers::ChatGPT::DEFAULT_INSTRUCTIONS
 end
 
+# The headers one recorded call carried, as the gateway received them.
+private def chatgpt_recorded_headers(
+  account_id : String? = nil,
+  calls : Int32 = 1,
+) : Array(HTTP::Headers)
+  server = LocalSpecServer.start do |context|
+    context.response.content_type = "text/event-stream"
+    context.response.print(chatgpt_reply)
+  end
+  pending "the sandbox forbids binding a loopback socket" unless server
+  server = server.as(LocalSpecServer)
+  begin
+    client = Crig::Providers::ChatGPT::Client.new("test-token", account_id, server.base_url)
+    calls.times do
+      client.completion_model(Crig::Providers::ChatGPT::GPT_5_4)
+        .completion(chatgpt_history([] of Crig::Completion::Message))
+    end
+    server.requests.map(&.headers)
+  ensure
+    server.close
+  end
+end
+
 describe Crig::Providers::ChatGPT do
+  # The client produces the dialect's configuration (upstream `OpenAIConfig`),
+  # and the wire built from it carries the caller identity the codex gateway
+  # expects: an `originator`, its user agent, a session correlator that is
+  # fresh for every request, and the account the token belongs to.
+  describe "the configuration the client produces" do
+    it "carries the caller identity and the account on every request" do
+      requests = chatgpt_recorded_headers(account_id: "acct-1", calls: 2)
+      requests.size.should eq(2)
+
+      first, second = requests
+      first["Authorization"].should eq("Bearer test-token")
+      first["originator"].should eq(Crig::Providers::ChatGPT::DEFAULT_ORIGINATOR)
+      first["user-agent"].should eq(Crig::Providers::ChatGPT::DEFAULT_USER_AGENT)
+      first["ChatGPT-Account-Id"].should eq("acct-1")
+      first["session_id"].should_not be_empty
+      first["session_id"].should_not eq(second["session_id"]),
+        "each request correlates itself"
+    end
+
+    it "states the dialect, the placement and the instructions it sends" do
+      config = Crig::Providers::ChatGPT::Client.new("test-token", "acct-1").config
+      config.dialect.name.should eq("chatgpt")
+      config.completion_route.should eq(Crig::Providers::OpenAI::Wire::Route::Responses)
+      config.instructions.should eq(chatgpt_default_instructions)
+      config.system_instructions_placement.should eq(
+        Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions
+      )
+      config.to_json.includes?("test-token").should be_false
+    end
+  end
   describe "dialect request rules" do
     it "sends only the codex parameter subset" do
       body = chatgpt_recorded([] of Crig::Completion::Message)

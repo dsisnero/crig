@@ -1,0 +1,390 @@
+require "./dialect"
+
+module Crig
+  module Providers
+    module OpenAI
+      module Wire
+        # The registered OpenAI-compatible dialects (upstream
+        # `providers/openai/wire/dialects.rs`, #2538). A dialect is looked up
+        # by name when a stored configuration is reloaded, so every dialect a
+        # build supports must appear in `all`.
+        module Dialects
+          # Azure reads its API version from the environment because every
+          # Azure route carries it and no default addresses the right API.
+          AZURE_API_VERSION_ENV = "AZURE_API_VERSION"
+
+          # Default Azure API version when no environment override is read.
+          AZURE_DEFAULT_API_VERSION = "2024-10-21"
+
+          # Azure versions its speech endpoint separately from the rest.
+          AZURE_AUDIO_API_VERSION_ENV = "AZURE_AUDIO_API_VERSION"
+
+          # Default Azure speech API version.
+          AZURE_DEFAULT_AUDIO_API_VERSION = "2025-04-01-preview"
+
+          # Official OpenAI: the Responses endpoint by default, Chat
+          # Completions beside it.
+          OPENAI = Dialect.new(
+            name: "openai",
+            base_url: "https://api.openai.com/v1",
+            api_key_env: "OPENAI_API_KEY",
+            base_url_env: "OPENAI_BASE_URL",
+            request_id_header: "x-request-id",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.openai,
+              completion_route: Route::Responses,
+            ),
+          )
+
+          # Azure OpenAI: the deployment is in the URL, the API version is a
+          # query parameter, and the credential is an `api-key` header.
+          AZURE = Dialect.new(
+            name: "azure.openai",
+            # The base URL is the account's own resource endpoint; there is no
+            # shared host, so the dialect names none.
+            base_url: "",
+            api_key_env: "AZURE_API_KEY",
+            base_url_env: "AZURE_ENDPOINT",
+            # Azure tokens require bearer authentication rather than the
+            # api-key header.
+            alternate_auth: AuthAlternative.new("AZURE_TOKEN", Auth::Bearer),
+            quirks: Quirks.new(
+              chat: Chat::Quirks.azure,
+              auth: Auth::ApiKeyHeader,
+              # Verifying a credential without deploying and spending tokens
+              # is not offered.
+              verify_path: "",
+              transcription_path: "/audio/translations",
+            ),
+          )
+
+          # DeepSeek.
+          DEEPSEEK = Dialect.new(
+            name: "deepseek",
+            base_url: "https://api.deepseek.com",
+            api_key_env: "DEEPSEEK_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.deepseek,
+              verify_path: "/user/balance",
+            ),
+          )
+
+          # Groq.
+          GROQ = Dialect.new(
+            name: "groq",
+            base_url: "https://api.groq.com/openai/v1",
+            api_key_env: "GROQ_API_KEY",
+            request_id_header: "x-request-id",
+            quirks: Quirks.new(chat: Chat::Quirks.groq),
+          )
+
+          # Hyperbolic.
+          HYPERBOLIC = Dialect.new(
+            name: "hyperbolic",
+            # The bare host: the chat path carries its own `/v1`.
+            base_url: "https://api.hyperbolic.xyz",
+            api_key_env: "HYPERBOLIC_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.hyperbolic,
+              embeddings_path: "/v1/embeddings",
+              models_path: "/v1/models",
+              verify_path: "/models",
+              image_generation_path: "/v1/image/generation",
+              audio_generation_path: "/v1/audio/generation",
+            ),
+          )
+
+          # Mira's gateway.
+          MIRA = Dialect.new(
+            name: "mira",
+            base_url: "https://api.mira.network",
+            api_key_env: "MIRA_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.mira,
+              models_path: "/v1/models",
+              verify_path: "/user-credits",
+            ),
+          )
+
+          # Perplexity.
+          PERPLEXITY = Dialect.new(
+            name: "perplexity",
+            base_url: "https://api.perplexity.ai",
+            api_key_env: "PERPLEXITY_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.perplexity,
+              # No endpoint checks a credential without spending tokens.
+              verify_path: "",
+            ),
+          )
+
+          # Together AI.
+          TOGETHER = Dialect.new(
+            name: "together",
+            # The bare host: every path carries its own `/v1`.
+            base_url: "https://api.together.xyz",
+            api_key_env: "TOGETHER_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.together,
+              embeddings_path: "/v1/embeddings",
+              models_path: "/v1/models",
+              verify_path: "/models",
+            ),
+          )
+
+          # Hugging Face's inference router.
+          HUGGINGFACE = Dialect.new(
+            name: "huggingface",
+            base_url: "https://router.huggingface.co",
+            api_key_env: "HUGGINGFACE_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.huggingface,
+              verify_path: "/api/whoami-v2",
+              # Transcription and image generation address `/{model}` at the
+              # router root, not a fixed path under `/v1`.
+              model_is_modality_path: true,
+            ),
+          )
+
+          # A local `llama-server`.
+          LLAMACPP = Dialect.new(
+            name: "llamacpp",
+            base_url: "http://localhost:8080/v1",
+            api_key_env: "LLAMACPP_API_KEY",
+            base_url_env: "LLAMACPP_API_BASE_URL",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.llamacpp,
+              # A server started without `--api-key` rejects a request that
+              # carries an `Authorization` header.
+              auth: Auth::OptionalBearer,
+              verify_path: "/props",
+              # These management routes live at the server root, outside /v1.
+              root_relative_routes: [
+                "/props",
+                "/health",
+                "/slots",
+                "/metrics",
+                "/tokenize",
+                "/detokenize",
+                "/apply-template",
+                "/infill",
+                "/lora-adapters",
+              ],
+              rerank_path: "/rerank",
+            ),
+          )
+
+          # Mistral.
+          MISTRAL = Dialect.new(
+            name: "mistral",
+            # The bare host: every path carries its own `/v1`.
+            base_url: "https://api.mistral.ai",
+            api_key_env: "MISTRAL_API_KEY",
+            request_id_header: "mistral-correlation-id",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.mistral,
+              embeddings_path: "/v1/embeddings",
+              models_path: "/v1/models",
+              verify_path: "/v1/models",
+              transcription_path: "/v1/audio/transcriptions",
+            ),
+          )
+
+          # OpenRouter.
+          OPENROUTER = Dialect.new(
+            name: "openrouter",
+            base_url: "https://openrouter.ai/api/v1",
+            api_key_env: "OPENROUTER_API_KEY",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.openrouter,
+              verify_path: "/key",
+              # The Responses route accepts system instructions as input
+              # messages.
+              responses: ResponsesQuirks.new(
+                system_instructions: SystemInstructionsPlacement::InputSystemMessages,
+              ),
+            ),
+          )
+
+          # Venice.
+          VENICE = Dialect.new(
+            name: "venice",
+            base_url: "https://api.venice.ai/api/v1",
+            api_key_env: "VENICE_API_KEY",
+            base_url_env: "VENICE_BASE_URL",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.compatible,
+              image_generation_path: "/image/generate",
+            ),
+          )
+
+          # Doubleword.
+          DOUBLEWORD = Dialect.new(
+            name: "doubleword",
+            base_url: "https://api.doubleword.ai/v1",
+            api_key_env: "DOUBLEWORD_API_KEY",
+            base_url_env: "DOUBLEWORD_BASE_URL",
+            quirks: Quirks.new(chat: Chat::Quirks.doubleword),
+          )
+
+          # Z.AI's OpenAI-compatible half. Its Anthropic half is a separate
+          # wire.
+          ZAI = Dialect.new(
+            name: "zai",
+            base_url: "https://api.z.ai/api/paas/v4",
+            api_key_env: "ZAI_API_KEY",
+            base_url_env: "ZAI_API_BASE",
+            quirks: Quirks.new(chat: Chat::Quirks.compatible),
+          )
+
+          # Z.AI's coding endpoint: the same dialect at a different base URL.
+          ZAI_CODING = ZAI.with_base_url("https://api.z.ai/api/coding/paas/v4")
+
+          # MiniMax's OpenAI-compatible half (global).
+          MINIMAX = Dialect.new(
+            name: "minimax",
+            base_url: "https://api.minimax.io/v1",
+            api_key_env: "MINIMAX_API_KEY",
+            base_url_env: "MINIMAX_API_BASE",
+            quirks: Quirks.new(chat: Chat::Quirks.compatible),
+          )
+
+          # MiniMax's China endpoint.
+          MINIMAX_CHINA = MINIMAX.with_base_url("https://api.minimaxi.com/v1")
+
+          # Moonshot's OpenAI-compatible half (global).
+          MOONSHOT = Dialect.new(
+            name: "moonshot",
+            base_url: "https://api.moonshot.ai/v1",
+            api_key_env: "MOONSHOT_API_KEY",
+            base_url_env: "MOONSHOT_API_BASE",
+            quirks: Quirks.new(chat: Chat::Quirks.moonshot),
+          )
+
+          # Moonshot's China endpoint.
+          MOONSHOT_CHINA = MOONSHOT.with_base_url("https://api.moonshot.cn/v1")
+
+          # Xiaomi MiMo's OpenAI-compatible half.
+          XIAOMIMIMO = Dialect.new(
+            name: "xiaomimimo",
+            base_url: "https://api.xiaomimimo.com/v1",
+            api_key_env: "XIAOMI_MIMO_API_KEY",
+            base_url_env: "XIAOMI_MIMO_API_BASE",
+            quirks: Quirks.new(chat: Chat::Quirks.compatible),
+          )
+
+          # xAI: the Responses endpoint by default, with its own
+          # system-message placement and contract.
+          XAI = Dialect.new(
+            name: "xai",
+            base_url: Crig::Providers::XAI::XAI_BASE_URL,
+            api_key_env: "XAI_API_KEY",
+            request_id_header: "x-request-id",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.compatible,
+              completion_route: Route::Responses,
+              embeddings_path: "/v1/embeddings",
+              models_path: "/v1/models",
+              verify_path: "/v1/api-key",
+              transcription_path: "/v1/audio/transcriptions",
+              image_generation_path: "/v1/images/generations",
+              audio_generation_path: "/v1/tts",
+              responses: ResponsesQuirks.new(
+                path: "/v1/responses",
+                system_instructions: SystemInstructionsPlacement::InputSystemMessages,
+                contract: ResponsesContract::Xai,
+              ),
+            ),
+          )
+
+          # ChatGPT's codex gateway: always streamed, its own instruction
+          # placement, and a caller identity every request carries.
+          CHATGPT = Dialect.new(
+            name: "chatgpt",
+            base_url: Crig::Providers::ChatGPT::CHATGPT_API_BASE_URL,
+            api_key_env: "CHATGPT_ACCESS_TOKEN",
+            base_url_env: "CHATGPT_API_BASE",
+            request_id_header: "x-request-id",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.openai,
+              completion_route: Route::Responses,
+              base_url_env_alias: "OPENAI_CHATGPT_API_BASE",
+              account_id_env: "CHATGPT_ACCOUNT_ID",
+              default_instructions: Crig::Providers::ChatGPT::DEFAULT_INSTRUCTIONS,
+              instructions_env: "CHATGPT_DEFAULT_INSTRUCTIONS",
+              identity: Identity.new(
+                Crig::Providers::ChatGPT::DEFAULT_ORIGINATOR,
+                "CHATGPT_ORIGINATOR",
+                "CHATGPT_USER_AGENT",
+                session_ids: true,
+              ),
+              responses: ResponsesQuirks.new(
+                system_instructions: SystemInstructionsPlacement::AllInstructions,
+                contract: ResponsesContract::Codex,
+              ),
+            ),
+          )
+
+          # GitHub Copilot's OpenAI-compatible routes. The editor-identity
+          # envelope, the token-derived endpoint and the per-model route
+          # choice are the provider's own: the port keeps them in the client
+          # rather than in dialect hooks.
+          COPILOT = Dialect.new(
+            name: "copilot",
+            base_url: Crig::Providers::Copilot::GITHUB_COPILOT_API_BASE_URL,
+            api_key_env: "GITHUB_COPILOT_API_KEY",
+            base_url_env: "GITHUB_COPILOT_API_BASE",
+            request_id_header: "x-request-id",
+            quirks: Quirks.new(
+              chat: Chat::Quirks.compatible,
+              # Verification uses token exchange rather than a dedicated
+              # endpoint.
+              verify_path: "",
+              base_url_env_alias: "COPILOT_BASE_URL",
+              responses: ResponsesQuirks.new(
+                strict_tools_by_default: true,
+                system_instructions: SystemInstructionsPlacement::InputSystemMessages,
+              ),
+            ),
+          )
+
+          # The dialect named `name`, or nil when this build has no such
+          # provider.
+          def self.by_name(name : String) : Dialect?
+            all.find { |dialect| dialect.name == name }
+          end
+
+          # Every dialect this build knows. The regional variants
+          # (`ZAI_CODING`, `MINIMAX_CHINA`, `MOONSHOT_CHINA`) share a
+          # registered name with their global sibling and are not listed
+          # separately.
+          def self.all : Array(Dialect)
+            [
+              OPENAI,
+              AZURE,
+              DEEPSEEK,
+              GROQ,
+              HYPERBOLIC,
+              MIRA,
+              PERPLEXITY,
+              TOGETHER,
+              HUGGINGFACE,
+              LLAMACPP,
+              MISTRAL,
+              OPENROUTER,
+              VENICE,
+              DOUBLEWORD,
+              ZAI,
+              MINIMAX,
+              MOONSHOT,
+              XIAOMIMIMO,
+              XAI,
+              CHATGPT,
+              COPILOT,
+            ]
+          end
+        end
+      end
+    end
+  end
+end

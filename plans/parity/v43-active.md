@@ -4,13 +4,15 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 7 — OpenAI-family wire parity, and within it
-> the Responses wire (slice 3: the `OpenAiWire` dialect configuration; slices 1
-> and 2, the descriptor/encoder and the decoder/fold, are landed). Per-item checkboxes
-> live in [`plans/v43.md`](../v43.md); this file is the phase-level status
-> roll-up: what landed in each phase, with its spec evidence and exit condition.
-> Start from **Pick up here** in [`plans/parity.md`](../parity.md), which names
-> the slice, the files and seams that already exist, and the cells to port first.
+> **Being worked on now:** Phase 7 — OpenAI-family wire parity. The Responses
+> wire is complete on both sides (slices 1 and 2: the descriptor/encoder and the
+> decoder/fold) and its dialect configuration (slice 3) has landed; what remains
+> in the phase is the Copilot/OpenRouter non-chat routes, which wait on Phase 2's
+> non-completion operations. Per-item checkboxes live in
+> [`plans/v43.md`](../v43.md); this file is the phase-level status roll-up: what
+> landed in each phase, with its spec evidence and exit condition. Start from
+> **Pick up here** in [`plans/parity.md`](../parity.md), which names the slice,
+> the files and seams that already exist, and the cells to port first.
 
 ## v0.43.0 Parity Plan (ACTIVE — detailed checklist in [plans/v43.md](../v43.md))
 
@@ -166,7 +168,8 @@
 - [x] The Responses wire's decoder and fold (slice 2 of `responses_api/wire.rs`): `Responses#decoder` returns the ported `ResponsesDecoder` — one state machine for the SSE stream, a unary body and a replayed body, with per-item text parts, one reasoning part per output slot, buffered tool calls, the terminal record as `raw`, and a terminal that publishes only the text no delta delivered. Frames are read through a shared `ResponsesFrames` module (known-type set, frame parsing, envelope repair, failure detection), and `response.reasoning_text.delta`/`.done` are modeled now. Coverage: `spec/crig/providers/openai/wire/responses_wire_decode_spec.cr`.
 - [x] The ChatGPT provider on the Responses wire: `completion` and `stream` drive `Responses` + `Driver::Model` + `HttpTransport` with the gateway's caller-identity headers, so both modes fold through the wire's decoder and the hand-rolled request/decode plumbing is gone. Coverage: `spec/crig/providers/chatgpt_dialect_spec.cr`.
 - [x] The Responses wire's descriptor and encoder (slice 1 of `responses_api/wire.rs`): `Providers::OpenAI::Responses` holds the model, contract, tools, strict flag, instruction placement, gateway instructions, headers and endpoint path; `describe` reports the xAI non-composition capability; `encode` builds the body through the client-free `ResponsesRequestBuilder`, adds the wire's tools, merges instructions, applies the codex subset, and frames `Whole`/`Sse` with route and `x-request-id` (codex always streams and relaxes the content type). The ChatGPT provider builds its request through `Responses#responses_request`. Coverage: `spec/crig/providers/openai/wire/responses_wire_spec.cr`.
-- [ ] Remaining Phase 7 items: the `OpenAiWire` dialect configuration (slice 3, next) and the Copilot/OpenRouter non-chat routes, which wait on the non-completion operations (`Crig::Operation::Embedding`/`ModelListing`). The files, seams and cells to start from, and the two small known gaps, are in [`plans/parity.md`](../parity.md)'s **Pick up here**.
+- [x] The `OpenAiWire` dialect configuration (slice 3 of the OpenAI family, upstream `providers/openai/wire.rs` + `wire/dialects.rs`): `Wire::Dialect` is identity (name, base URL, credential variable/header, request-id header, alternative credential) plus `Wire::Quirks` (auth, flagship completion route, every operation path, root-relative routes, modality-in-path, rerank path, gateway env aliases, default instructions, caller identity, `ResponsesQuirks`), with `Wire::Dialects.all`/`by_name` registering the 21 dialects (the regional variants share a registered name). `Crig::Providers::OpenAI::OpenAIConfig` is the storable configuration: the credential redacted by `Wire::Secret`, the dialect by name, the route override, Azure's api-versions, the sub-route, the account, instructions, caller identity and instruction placement; `chat`/`responses`/`completion` rebuild the ported wires, `uri`/`modality_uri` resolve a dialect's paths, `authenticate`/`headers` apply the credential and identity, and `from_env_with` reads the dialect's own variables. The ChatGPT client produces this configuration and builds its wire from it. Coverage: `spec/crig/providers/openai/config_spec.cr` and `spec/crig/providers/openai/wire/dialect_table_spec.cr` (the fifteen cells of `providers/openai/wire/tests.rs` plus the OpenAI legs of `wire/secret/tests.rs`; the verify and rerank cells are asserted on the configuration because those operations are not ported).
+- [ ] Remaining Phase 7 items: the Copilot/OpenRouter non-chat routes, which wait on the non-completion operations (`Crig::Operation::Embedding`/`ModelListing`). The files, seams and cells to start from, and the two small known gaps, are in [`plans/parity.md`](../parity.md)'s **Pick up here**.
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)
 

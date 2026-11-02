@@ -1,4 +1,3 @@
-require "random/secure"
 require "./chatgpt/oauth"
 
 module Crig
@@ -165,21 +164,27 @@ module Crig
           ResponsesCompletionModel.new(self, model)
         end
 
-        # The headers every completion request carries: the caller identity the
-        # gateway expects (upstream `Identity`, which mints a session correlator
-        # per request) and the account the token belongs to. The wire adds the
-        # content type, and the transport asks for the event stream.
-        def completion_headers : Hash(String, String)
-          headers = {
-            "Authorization" => "Bearer #{@access_token}",
-            "originator"    => @ext.originator,
-            "user-agent"    => @ext.user_agent,
-            "session_id"    => Random::Secure.hex(10),
-          }
-          if account_id = @account_id
-            headers["ChatGPT-Account-Id"] = account_id
+        # The configuration every wire this client builds comes from
+        # (upstream `OpenAIConfig`): the dialect, the credential, the account
+        # the token belongs to, the gateway's instructions and the caller
+        # identity. It is data a host may store, and the credential is never
+        # written out.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          config = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::CHATGPT,
+            @access_token,
+          ).with_base_url(@base_url)
+          if account = @account_id
+            config = config.with_account_id(account)
           end
-          headers
+          if instructions = @ext.default_instructions
+            config = config.with_instructions(instructions)
+          else
+            config = config.without_instructions
+          end
+          config.with_identity(
+            Crig::Providers::OpenAI::Wire::CallerIdentity.new(@ext.originator, @ext.user_agent)
+          )
         end
       end
 
@@ -244,17 +249,10 @@ module Crig
         # top-level `instructions`, the gateway's own instructions leading the
         # caller's, and the reasoning asked for because the gateway stores
         # nothing. The Responses wire owns those rules and the stream they are
-        # answered with.
+        # answered with; the configuration the client produces states which
+        # dialect it is.
         private def responses_wire : Crig::Providers::OpenAI::Responses
-          Crig::Providers::OpenAI::Responses.new(
-            provider: "chatgpt",
-            model: @model,
-            base_url: @client.base_url,
-            contract: Crig::Providers::OpenAI::Wire::ResponsesContract::Codex,
-            system_instructions: Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions,
-            instructions: @client.ext.default_instructions,
-            headers: @client.completion_headers,
-          )
+          @client.config.responses(@model)
         end
       end
     end
