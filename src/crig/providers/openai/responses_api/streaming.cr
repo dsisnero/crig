@@ -511,6 +511,12 @@ module Crig
             data = line.lchop("data:").strip
             next if data.empty?
 
+            # A reply the provider failed mid-stream is its own response, not
+            # an unknown frame: the payload it stated is preserved (upstream
+            # `ResponsesEvent`).
+            if failure_frame?(data)
+              raise Crig::Completion::CompletionError.from_provider_body(data)
+            end
             # The codex gateway's replay frames may omit their envelope
             # bookkeeping, which no other endpoint does: repair them only where
             # the contract says so (upstream `with_envelope_repair`).
@@ -679,6 +685,18 @@ module Crig
         end
 
         # ameba:enable Metrics/CyclomaticComplexity
+
+        # Whether a frame states the provider's failure rather than more of the
+        # turn: a bare `error` event, or a `response.failed` chunk carrying the
+        # provider's own reason.
+        private def failure_frame?(data : String) : Bool
+          case JSON.parse(data)["type"]?.try(&.as_s?)
+          when "error", "response.failed" then true
+          else                                 false
+          end
+        rescue JSON::ParseException
+          false
+        end
 
         # Fill the envelope fields a frame may omit with the only value that
         # states nothing: zero (upstream `repair_envelope_less_frame`).

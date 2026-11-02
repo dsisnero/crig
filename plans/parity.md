@@ -36,6 +36,21 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — a failed Responses reply is the provider's response, and the two
+  Responses decoders are pinned to fold one turn alike. A reply the provider
+  fails mid-stream (`response.failed`, with or without a code) and a bare
+  `error` event now raise a provider-response error with no status that
+  preserves the payload the provider stated, instead of surfacing as an unknown
+  item chunk (the bare event tripped a `KeyError` on the missing envelope).
+  Alongside it, a parity spec derives each turn's unary body from its stream's
+  terminal `response.completed` object, exactly as upstream does, and folds
+  both: a text turn and a tool turn produce the same choice, usage, response
+  id, message id and finish reason. Coverage:
+  `spec/crig/providers/openai/responses_failure_spec.cr` (three cells of
+  `responses_api/streaming/tests.rs`) and
+  `spec/crig/providers/openai/responses_fold_parity_spec.cr` (the two
+  `fold_alike` cells of `responses_api/wire/tests.rs`).
+
 - Phase 7 — a ChatGPT unary call folds the codex event stream. The gateway
   answers every request with an event stream, so a unary reply is not a JSON
   document: the provider read one anyway and failed on the real shape. It now
@@ -934,10 +949,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2741 examples, 0 failures, 0 errors
+crystal spec                           # 2746 examples, 0 failures, 0 errors
 ```
 
-Last green at the ChatGPT-streamed-reply commit.
+Last green at the Responses-failure/parity commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
