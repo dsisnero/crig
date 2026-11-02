@@ -5,12 +5,14 @@ back to a known-good state.
 
 ## 1. Read where we are
 
-- `plans/parity.md` — start at the **Where we are** block. It names the current
-  focus, the ordered "Next up" list, per-area chunk status, the **Crystal
-  porting gotchas**, the last landed commit, and the gate baseline. Do not
-  re-derive state from git history.
-- `plans/v43.md` — the detailed v0.43.0 checklist. Look up the item **Next up
-  #1** names rather than taking its first `[ ]` leaf (see step 4).
+- `plans/parity.md` — start at the **Where we are** block. Its **Pick up here**
+  section names the next feature, the slice to start with, the files and seams
+  that already exist, the upstream cells to port first, and the small gaps found
+  but not yet fixed; then the ordered **Next up** list, per-area chunk status,
+  the **Crystal porting gotchas**, the last landed commit, and the gate
+  baseline. Do not re-derive state from git history.
+- `plans/v43.md` — the detailed v0.43.0 checklist. Look up the item **Pick up
+  here** names rather than taking its first `[ ]` leaf (see step 4).
 - `plans/inventory/rust_port_inventory.tsv` — the per-symbol ledger (status +
   Crystal references). Its `missing` rows lag the code — verify a candidate
   against `spec/` before trusting it:
