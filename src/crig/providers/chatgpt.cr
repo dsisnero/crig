@@ -263,39 +263,21 @@ module Crig
         # its tools only, every system message lifted out of `input` into the
         # top-level `instructions`, the gateway's own instructions leading the
         # caller's, and the reasoning asked for because the gateway stores
-        # nothing.
+        # nothing. The Responses wire owns those rules; this model only carries
+        # the request to its transport.
         private def create_chatgpt_request(request : Crig::Completion::Request::CompletionRequest) : Crig::Providers::OpenAI::CompletionRequest
-          chatgpt_request = responses_model.create_completion_request(request)
-
-          instructions = chatgpt_request.instructions
-          if default = @client.ext.default_instructions
-            instructions = merge_instructions(default, instructions)
-          end
-
-          # The sampling and storage parameters are not the gateway's to accept,
-          # it answers every request with an event stream, and the reasoning is
-          # asked for because it stores nothing to replay from.
-          chatgpt_request
-            .with_instructions(instructions)
-            .with_temperature(nil)
-            .with_max_output_tokens(nil)
-            .with_stream(true)
-            .with_additional_parameters(
-              chatgpt_request.additional_parameters
-                .with_store(false)
-                .ensure_encrypted_reasoning_include,
-            )
+          responses_wire.responses_request(request, streaming: true)
         end
 
-        private def merge_instructions(default : String, existing : String?) : String
-          case existing.try(&.strip)
-          when nil, ""
-            default
-          when .includes?(default)
-            existing.not_nil! # ameba:disable Lint/NotNil
-          else
-            "#{default}\n\n#{existing}"
-          end
+        private def responses_wire : Crig::Providers::OpenAI::Responses
+          Crig::Providers::OpenAI::Responses.new(
+            provider: "chatgpt",
+            model: @model,
+            base_url: @client.base_url,
+            contract: Crig::Providers::OpenAI::Wire::ResponsesContract::Codex,
+            system_instructions: Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions,
+            instructions: @client.ext.default_instructions,
+          )
         end
       end
     end
