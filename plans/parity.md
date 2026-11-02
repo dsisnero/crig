@@ -582,8 +582,8 @@ a work item.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 288 files, 0 failures (~10 min first compile)
-crystal spec                           # 2776 examples, 0 failures, 0 errors
+ameba src spec                         # 289 files, 0 failures (~10 min first compile)
+crystal spec                           # 2797 examples, 0 failures, 0 errors
 ```
 
 Last green at the OpenAI dialect-configuration commit (slice 3).
