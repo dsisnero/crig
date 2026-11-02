@@ -51,26 +51,60 @@ module Crig
         end
       end
 
+      # One content part a chunk announces (upstream `ContentPartChunkPart`): the
+      # two tags rig models, and any other tag preserved verbatim, so an
+      # unmodeled part is a no-op rather than a failed reply.
       struct ContentPartChunkPart
         enum Kind
           OutputText
           SummaryText
+          Unknown
         end
 
         getter kind : Kind
-        getter text : String
+        getter text : String?
+        getter unknown : JSON::Any?
 
-        def initialize(@kind : Kind, @text : String)
+        def initialize(@kind : Kind, @text : String? = nil, @unknown : JSON::Any? = nil)
         end
 
         def self.from_json_value(value : JSON::Any) : self
-          case value["type"].as_s
+          # A non-string `type` is a data-level defect of the tagged shape, never
+          # a skippable unknown part.
+          type = value["type"]?.try(&.as_s?)
+          unless type
+            raise Crig::Completion::CompletionError.json_error(
+              Exception.new("OpenAI content part chunk without a string `type`"))
+          end
+
+          case type
           when "output_text"
-            new(Kind::OutputText, value["text"].as_s)
+            new(Kind::OutputText, text_of(value, type))
           when "summary_text"
-            new(Kind::SummaryText, value["text"].as_s)
+            new(Kind::SummaryText, text_of(value, type))
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI content part chunk type: #{value["type"].as_s}")
+            new(Kind::Unknown, unknown: value)
+          end
+        end
+
+        # A known tag states its text: anything else is the part's defect, not
+        # an unmodeled shape.
+        private def self.text_of(value : JSON::Any, type : String) : String
+          text = value["text"]?.try(&.as_s?)
+          return text if text
+
+          raise Crig::Completion::CompletionError.json_error(
+            Exception.new("OpenAI #{type} content part chunk without a string `text`"))
+        end
+
+        def to_json_value : JSON::Any
+          case @kind
+          in .output_text?
+            JSON.parse({"type" => "output_text", "text" => @text}.to_json)
+          in .summary_text?
+            JSON.parse({"type" => "summary_text", "text" => @text}.to_json)
+          in .unknown?
+            @unknown || JSON.parse("{}")
           end
         end
       end

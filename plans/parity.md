@@ -36,6 +36,21 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — an unmodeled Responses content part is a no-op, not a failed reply
+  (upstream #2258 F8). A `response.content_part.added` frame naming a tag rig
+  does not model (a `refusal` part, whose text arrives through its own delta
+  events) used to raise "unsupported content part chunk type" and fail the whole
+  stream. `ContentPartChunkPart` now has an `Unknown` variant that keeps the
+  value verbatim and round-trips it, while a *known* tag with a defective
+  payload (`text: 42`) and a non-string `type` (`42`, `null`) stay data-level
+  defects of the tagged shape — clean decode errors rather than a crash or a
+  silently skipped part. Coverage:
+  `spec/crig/providers/openai/responses_content_part_spec.cr` — the five cells of
+  `responses_api/streaming/tests.rs` (known tag, defective payload, non-string
+  type, duplicated `type` key resolving on its last occurrence, unmodeled tag
+  verbatim), plus a streamed cell proving such a frame no longer fails the
+  reply.
+
 - Phase 7 — a failed Responses reply is the provider's response, and the two
   Responses decoders are pinned to fold one turn alike. A reply the provider
   fails mid-stream (`response.failed`, with or without a code) and a bare
@@ -949,10 +964,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2746 examples, 0 failures, 0 errors
+crystal spec                           # 2752 examples, 0 failures, 0 errors
 ```
 
-Last green at the Responses-failure/parity commit.
+Last green at the unmodeled-content-part commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
