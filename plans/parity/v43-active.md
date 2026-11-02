@@ -33,7 +33,7 @@
 | 9 | L | Anthropic, Cohere, remaining providers | New model families plus Anthropic/Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice/typesafeai deltas are ported or recorded. |
 | 10 | M | Vector stores, embeddings, loaders | Store/request/LSH diffs and embedding/loader changes are ported with order-sensitive specs. |
 | 11 | M | Media modalities | Audio/image/transcription builders and provider-response normalization are ported. |
-| 12 | S | Non-core crate splits and ECS scope | Packaging decisions for `rig-cassette`/`rig-ecs`/`rig-http`/`rig-reqwest`/`rig-rmcp`/`rig-tungstenite`/`rig-typesafeai` are recorded; reachable behavior stays internal to `crig`. |
+| 12 | S | Non-core crate splits and ECS scope | Packaging decisions for `rig-cassette`/`rig-ecs`/`rig-http`/`rig-reqwest`/`rig-rmcp`/`rig-tungstenite`/`rig-typesafeai` are recorded; reachable behavior stays internal to `crig`. `rig-cassette` is revised to port its replay half as `Crig::Cassette` under `spec/support/` (slices A–C, in progress) |
 | 13 | M | Regression corpus, inventory, release gate | Inventory is reconciled, the new upstream test corpus is adopted, and local plus adversarial parity gates pass. |
 
 ### Phase 0 — Delta triage and regression corpus (complete)
@@ -210,4 +210,15 @@
 - [x] Transcription builder nonemptiness (upstream #2583): `build` no longer validates data for format or nonemptiness (the v0.42 builder panicked), matching the audio/image builders; `filename(nil)` restores `"file"`, `additional_params_opt(nil)` clears, and `load_file` raises the read error. Coverage: `spec/crig/transcription_spec.cr` (ported first from `transcription/builder_tests.rs`). The Rust builder's model-free constructor is represented by the Crystal builder's `TranscriptionModel` slot (documented divergence).
 - [x] OpenAI transcription usage normalization (upstream #2385): `TranscriptionUsage` decodes both billing shapes by their `type` tag — `Duration { seconds }` and `Tokens { input_tokens, input_token_details, output_tokens, total_tokens }` — while a payload matching neither (a missing count, an unknown tag, or `null`) is preserved as `Other`; `TranscriptionResponse#normalize` carries the token counts into `Crig::Completion::Usage` and leaves duration/other/absent usage empty (no invented zeros). Coverage: `spec/crig/providers/openai/transcription_usage_spec.cr` (ported from `providers/openai/transcription/tests.rs`).
 - [ ] Provider-response normalization for the remaining media modalities and the remaining builder specs are still pending.
+
+### Phase 12 — Non-core crate splits and ECS scope (in progress)
+
+**Next here: the cassette replay harness** (slices A–C), ahead of the remaining
+Phase 7 routes.
+
+- [x] The `rig-cassette` decision, revised now that the v0.43 wire layer exists: it is test-only record/replay + `httpmock`/`tokio`, never a runtime dependency and never a separate shard while only this repository's specs consume it — it implements `crig`'s own `Wire::Transport`/`HttpClientExt` seams. Its provider cassettes are pure HTTP recordings, so the replay half is portable; the effect-log goldens, agent/ECS world replay, `bedrock` event-stream feature and record mode stay unported (Rust runtimes and an AWS SDK). Corpora are read from the pinned `vendor/rig` in place (1.0 GB, 3,012 cassettes), never copied in or shipped.
+- [ ] A. The replay engine: `Crig::Cassette` under `spec/support/cassette/` (stdlib `YAML`) — interactions parsed, requests matched on method/path/query + a header subset + a body policy (strict canonical-JSON equality first, per-cassette `exact`/`subset`/`sequence` opt-outs), replies replayed through an `HttpClientExt` decorator so `Driver::HttpTransport` keeps production framing; unmatched request, reused interaction and unconsumed interaction are distinct failures.
+- [ ] B. The first ported cells: the recorded unary/stream `fold_both` pairs and the streamed terminal-record cells of `providers/openai/wire/chat/tests.rs`, replaying `raw_capture_matrix`/`raw_stream_capture_matrix`.
+- [ ] C. Corpus-scale corroboration: a verify mode for partially-read cassettes, per-spec corpus selection, and one provider matrix (`truncated_turn_matrix` or `chat_parity`) as the pattern for the rest.
+- [ ] The remaining packaging decisions (`rig-ecs`, `rig-http`, `rig-reqwest`, `rig-rmcp`, `rig-tungstenite`, `rig-typesafeai`) are still pending.
 
