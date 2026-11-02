@@ -47,33 +47,37 @@ seam the Chat wire already uses.
 
 Take the rest in two feature-sized slices, in this order:
 
-1. **The wire's decoder and fold** (next). A `Crig::Wire::Decoder`-shaped
+1. **Slice 2 — the wire's decoder and fold** (next). A `Crig::Wire::Decoder`-shaped
    decoder mapping Responses frames into `Crig::Streaming::StreamEvent`s — the
    vocabulary `Operation::Completion` already absorbs (`alias Event =
-   Crig::Streaming::StreamEvent`) — reusing the existing frame parsing
-   (`parse_streaming_chunk`), the frame classifier (`KNOWN_FRAME_TYPES` and the
-   invented-frame skip), the codex envelope repair (`repair_envelope`), the
-   terminal record and the reasoning/content handling in
-   `responses_api/streaming.cr`. `Responses#decoder` is the one member of the
-   wire contract slice 1 left out; it takes the contract into account the way
-   upstream does (codex repairs envelopes and, via
-   `upstream_reasoning_issuer`, scopes replay). The readiest cells are
+   Crig::Streaming::StreamEvent`) — reusing the existing frame parsing and
+   envelope repair in `responses_api/streaming.cr` (today they are private
+   methods of `ResponsesCompletionModel`: `parse_streaming_chunk`,
+   `repair_envelope`), the frame classifier (`KNOWN_FRAME_TYPES` and the
+   invented-frame skip), the terminal record and the reasoning/content handling
+   there. `Responses#decoder` is the one member of the wire contract slice 1
+   left out; it takes the contract into account the way upstream does (codex
+   repairs envelopes and, via `upstream_reasoning_issuer`, scopes replay). The
+   readiest cells are
    `wire/tests.rs`'s `a_unary_body_and_the_stream_of_the_same_turn_fold_alike`
    and `a_unary_tool_turn_and_its_stream_fold_alike`, whose fixtures
    `spec/crig/providers/openai/responses_fold_parity_spec.cr` already builds.
-   Once it lands, move the ChatGPT provider's `completion`/`stream` onto
-   `Driver::Model` + `HttpTransport`, so its `chatgpt_dialect_spec.cr` cells
-   exercise the wire end to end and its hand-rolled request/response plumbing
-   can be deleted.
-2. **`OpenAiWire` configuration.** Upstream's dialect table
+   Mirror `src/crig/providers/openai/wire/chat/stream_decoder.cr` for the shape
+   (the `Writer` alias, and `classify`/`decode`/`eof`), and add `decoder` to
+   `src/crig/providers/openai/responses_api/wire.cr`, which is the only wire
+   member still missing. Once it lands, move the ChatGPT provider's
+   `completion`/`stream` onto `Driver::Model` + `HttpTransport`, so its
+   `chatgpt_dialect_spec.cr` cells exercise the wire end to end and its
+   hand-rolled request/response plumbing can be deleted.
+2. **Slice 3 — `OpenAiWire` configuration.** Upstream's dialect table
    (`wire/tests.rs`: a serialized config that carries no key material, dialect
    round-trips by name, the per-dialect credential header, and the listing and
    verify URLs for all thirteen dialects). Deferred because it restructures
    every OpenAI-family client — the port keeps that data in each client plus
-   `Chat::Quirks`. Treat it as its own item rather than a slice of the above.
+   `Chat::Quirks`. Treat it as its own item rather than part of slice 2.
 
 **Known gaps found while landing the recent work** (each small, each with an
-upstream cell, none blocking the wire):
+upstream cell, none blocking slice 2):
 
 - **A flushed tool call before a terminal error is lost.** The port decodes a
   whole reply before yielding anything, so upstream's
