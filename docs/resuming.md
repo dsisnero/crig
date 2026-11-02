@@ -53,8 +53,11 @@ git submodule status vendor/rig   # expect 654567eb64274fca00cab86cdd32c86b99137
 
 ## 4. Pick the next feature
 
-Take the item **Next up #1** names (the **Plan files** table repeats which
-feature that is). Do **not** start from the first `[ ]` leaf in
+Read **Pick up here** at the top of `plans/parity.md`: it names the next
+feature, the slice to start with, the files and seams that already exist, the
+upstream cells to port first, and the small gaps found but not yet fixed. The
+**Plan files** table repeats which plan is live, and **Next up** holds the
+ordered queue beyond that. Do **not** start from the first `[ ]` leaf in
 `plans/v43.md`: a deeper leaf can wait for several sessions while shallower
 items land, so the plan's ordering, not the checkbox order, is the queue.
 For each feature:

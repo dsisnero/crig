@@ -4,12 +4,12 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 7 — OpenAI-family wire parity. Per-item
-> checkboxes live in [`plans/v43.md`](../v43.md); this file is the phase-level
-> status roll-up: what landed in each phase, with its spec evidence and exit
-> condition. Take the next item from **Next up** in
-> [`plans/parity.md`](../parity.md), then the first unchecked item in the
-> current phase of `plans/v43.md`.
+> **Being worked on now:** Phase 7 — OpenAI-family wire parity, and within it
+> the Responses wire (slice 1: its descriptor and encoder). Per-item checkboxes
+> live in [`plans/v43.md`](../v43.md); this file is the phase-level status
+> roll-up: what landed in each phase, with its spec evidence and exit condition.
+> Start from **Pick up here** in [`plans/parity.md`](../parity.md), which names
+> the slice, the files and seams that already exist, and the cells to port first.
 
 ## v0.43.0 Parity Plan (ACTIVE — detailed checklist in [plans/v43.md](../v43.md))
 
@@ -162,7 +162,7 @@
 - [x] Keep an unmodeled Responses content part skippable (`ContentPartChunkPart::Unknown` preserves the value verbatim) while a defective known payload and a non-string `type` stay clean decode errors. Coverage: `spec/crig/providers/openai/responses_content_part_spec.cr`.
 - [x] Classify Responses stream frames before decoding: invented types are skipped for forward compatibility, a known frame with a wrong payload raises a JSON-kind error instead of silent truncation, and function-call argument frames no longer require a `content_index`. Coverage: `spec/crig/providers/openai/responses_frame_classification_spec.cr`.
 - [x] Keep a reasoning item's visible `content` and upstream `signature`: one block builder (summaries, text, signature on the last text block, encrypted) feeds the unary and the streamed fold, and the streamed fold emits one whole reasoning part per item. Coverage: `spec/crig/providers/openai/responses_reasoning_content_spec.cr`.
-- [ ] Remaining Phase 7 items: the Responses wire (`responses_api/wire.rs`, including the relaxed content type and the `Xai` contract), the `OpenAiWire` dialect configuration, and the Copilot/OpenRouter non-chat routes.
+- [ ] Remaining Phase 7 items: the Responses wire (`responses_api/wire.rs`) in three slices — its descriptor and encoder (next), its decoder and fold, and the `OpenAiWire` dialect configuration — plus the Copilot/OpenRouter non-chat routes, which wait on the non-completion operations (`Crig::Operation::Embedding`/`ModelListing`). The files, seams and cells to start from, and the two small known gaps, are in [`plans/parity.md`](../parity.md)'s **Pick up here**.
 
 ### Phase 8 — Gemini caching and usage mapping (in progress)
 
