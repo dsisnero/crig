@@ -36,6 +36,21 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- Phase 7 — Responses stream frames are classified before they are decoded. A
+  frame whose `type` rig does not model (`response.rocket_launch`) is now
+  skipped for forward compatibility — before, its shape was parsed first, so an
+  invented event without the envelope fields failed the reply — while a frame
+  whose type *is* known but whose payload is wrong (`usage: "banana"` on
+  `response.completed`) raises a JSON-kind error instead of silently ending the
+  reply as truncated. Decoding the invented frame's shape exposed a second gap:
+  function-call argument frames (`response.function_call_arguments.delta`/`.done`)
+  carry `item_id` and no `content_index`, so the port's required `content_index`
+  had been silently dropping every one of them; the field is optional now, as
+  upstream models it (`Option<u64>`), and the fragments reach the assembler.
+  Coverage: `spec/crig/providers/openai/responses_frame_classification_spec.cr`
+  (`known_terminal_with_malformed_usage_surfaces_error_without_an_end` and
+  `unknown_event_type_is_skipped_and_stream_completes`).
+
 - Phase 7 — an unmodeled Responses content part is a no-op, not a failed reply
   (upstream #2258 F8). A `response.content_part.added` frame naming a tag rig
   does not model (a `refusal` part, whose text arrives through its own delta
@@ -964,10 +979,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 277 files, 0 failures (~10 min first compile)
-crystal spec                           # 2752 examples, 0 failures, 0 errors
+crystal spec                           # 2754 examples, 0 failures, 0 errors
 ```
 
-Last green at the unmodeled-content-part commit.
+Last green at the frame-classification commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a

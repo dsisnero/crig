@@ -1,6 +1,31 @@
 module Crig
   module Providers
     module OpenAI
+      # The frame types rig decodes: the reply's lifecycle events and the item
+      # events the decoder assembles the turn from. An invented type is skipped
+      # for forward compatibility (upstream `ResponsesEvent`).
+      KNOWN_FRAME_TYPES = Set{
+        "response.created",
+        "response.in_progress",
+        "response.completed",
+        "response.failed",
+        "response.incomplete",
+        "response.output_item.added",
+        "response.output_item.done",
+        "response.content_part.added",
+        "response.content_part.done",
+        "response.output_text.delta",
+        "response.output_text.done",
+        "response.refusal.delta",
+        "response.refusal.done",
+        "response.function_call_arguments.delta",
+        "response.function_call_arguments.done",
+        "response.reasoning_summary_part.added",
+        "response.reasoning_summary_part.done",
+        "response.reasoning_summary_text.delta",
+        "response.reasoning_summary_text.done",
+      }
+
       module ResponseChunkKindConverter
         def self.from_json(pull : JSON::PullParser) : ResponseChunkKind
           ResponseChunkKind.from_wire(pull.read_string)
@@ -210,13 +235,15 @@ module Crig
 
         @[JSON::Field(key: "item_id")]
         getter item_id : String
+        # A function call's argument frames name no content index: the field
+        # belongs to content parts and is optional (upstream `Option<u64>`).
         @[JSON::Field(key: "content_index")]
-        getter content_index : Int64
+        getter content_index : Int64?
         @[JSON::Field(key: "sequence_number")]
         getter sequence_number : Int64
         getter delta : String
 
-        def initialize(@item_id : String, @content_index : Int64, @sequence_number : Int64, @delta : String)
+        def initialize(@item_id : String, @sequence_number : Int64, @delta : String, @content_index : Int64? = nil)
         end
       end
 
@@ -249,13 +276,16 @@ module Crig
       struct ArgsTextChunk
         include JSON::Serializable
 
+        @[JSON::Field(key: "item_id")]
+        getter item_id : String
+        # Optional for the same reason as the fragment chunk above.
         @[JSON::Field(key: "content_index")]
-        getter content_index : Int64
+        getter content_index : Int64?
         @[JSON::Field(key: "sequence_number")]
         getter sequence_number : Int64
         getter arguments : JSON::Any
 
-        def initialize(@content_index : Int64, @sequence_number : Int64, @arguments : JSON::Any)
+        def initialize(@item_id : String, @sequence_number : Int64, @arguments : JSON::Any, @content_index : Int64? = nil)
         end
       end
 
@@ -545,17 +575,35 @@ module Crig
             data = line.lchop("data:").strip
             next if data.empty?
 
+            # A payload that is not a JSON frame (a `[DONE]` sentinel, a
+            # keepalive) states nothing.
+            payload = begin
+              JSON.parse(data)
+            rescue JSON::ParseException
+              next
+            end
+            next unless payload["type"]?
+
             # A reply the provider failed mid-stream is its own response, not
             # an unknown frame: the payload it stated is preserved (upstream
             # `ResponsesEvent`).
             if failure_frame?(data)
               raise Crig::Completion::CompletionError.from_provider_body(data)
             end
+            # An invented frame type is skipped for forward compatibility, so
+            # its shape cannot turn it into a corrupt one.
+            next unless KNOWN_FRAME_TYPES.includes?(payload["type"].as_s)
             # The codex gateway's replay frames may omit their envelope
             # bookkeeping, which no other endpoint does: repair them only where
             # the contract says so (upstream `with_envelope_repair`).
             data = repair_envelope(data) if repair_envelopes
-            parsed_chunk = parse_streaming_chunk(data)
+            # A frame rig knows but cannot decode is corrupt, and ends the reply
+            # rather than truncating it silently.
+            parsed_chunk = begin
+              parse_streaming_chunk(data)
+            rescue error : Exception
+              raise Crig::Completion::CompletionError.json_error(error)
+            end
 
             case parsed_chunk
             when StreamingResponseChunk
