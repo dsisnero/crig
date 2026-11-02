@@ -72,8 +72,9 @@ module Crig
           new(client, model, ndims, encoding_format)
         end
 
+        # The dialect's batch limit (upstream `EmbeddingQuirks::max_documents`).
         def max_documents : Int32
-          MAX_DOCUMENTS
+          wire.provider.dialect.quirks.embedding.max_documents
         end
 
         def encoding_format(encoding_format : EncodingFormat) : self
@@ -88,37 +89,52 @@ module Crig
           embed_texts_with_usage(texts).embeddings
         end
 
+        # Embed through the v0.43 embeddings wire (upstream
+        # `providers/openai/wire/modality.rs` over the OPENROUTER dialect): the
+        # wire encodes the request the dialect accepts, the operation's fold
+        # pairs the reply's vectors with the documents sent, and the driver
+        # writes its facts onto the response. The client's app identity travels
+        # as request headers.
         def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
-          config = Crig::Providers::Internal::EmbeddingCompatible::Config.new(
-            provider_name: "openrouter",
-            requires_usage: false,
-            supports_encoding_format: true,
-            supports_user: true,
-          )
-
-          Crig::Providers::Internal::EmbeddingCompatible.validate_parameters(@encoding_format.try(&.to_wire), @user, config)
-
           documents = texts.to_a
+          wire_model.call(documents)
+        rescue error : Crig::Wire::RequestError
+          # Upstream reports these as request errors; the embedding client keeps
+          # its own error family until Phase 4 unifies them.
+          raise Crig::Embeddings::EmbeddingError.new(error.message || "openrouter refused the embedding request")
+        end
 
-          body = Crig::Providers::Internal::EmbeddingCompatible.build_request(
-            @model,
-            documents,
-            @ndims,
-            @encoding_format.try(&.to_wire),
-            @user,
-            config,
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Embeddings,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
           )
+        end
 
-          response = @client.post_json("/embeddings", body)
-          text = response.body
-          Crig::Providers::Internal::EmbeddingCompatible.check_response_status(response.status_code, text, response.headers, config)
-
-          parsed = JSON.parse(text)
-          if error = parsed["error"]?
-            raise Crig::Embeddings::EmbeddingError.new(error["message"].as_s)
+        private def wire : Crig::Providers::OpenAI::Wire::Embeddings
+          wire = @client.config.embedding(@model, @ndims.zero? ? nil : @ndims)
+          if format = wire_encoding_format
+            wire = wire.with_encoding_format(format)
           end
+          if user = @user
+            wire = wire.with_user(user)
+          end
+          wire.with_headers(@client.identity_headers)
+        end
 
-          Crig::Providers::Internal::EmbeddingCompatible.parse_response_with_usage(text, documents, config)
+        # The wire's own encoding-format enum, which is the same two spellings.
+        private def wire_encoding_format : Crig::Providers::OpenAI::EncodingFormat?
+          format = @encoding_format || return
+
+          case format
+          in .float?  then Crig::Providers::OpenAI::EncodingFormat::Float
+          in .base64? then Crig::Providers::OpenAI::EncodingFormat::Base64
+          end
         end
       end
 

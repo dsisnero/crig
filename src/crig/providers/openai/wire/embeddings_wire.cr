@@ -48,6 +48,9 @@ module Crig
           getter encoding_format : ::Crig::Providers::OpenAI::EncodingFormat?
           # The end-user identifier the provider attributes the call to.
           getter user : String?
+          # Headers the calling client stamps onto the request, after the
+          # dialect's own (a gateway's identity envelope).
+          getter headers : Hash(String, String)
 
           def initialize(
             @provider : OpenAIConfig,
@@ -55,22 +58,29 @@ module Crig
             @ndims : Int32? = nil,
             @encoding_format : ::Crig::Providers::OpenAI::EncodingFormat? = nil,
             @user : String? = nil,
+            @headers : Hash(String, String) = {} of String => String,
           )
+          end
+
+          # Stamp the calling client's headers onto every request this wire
+          # builds (upstream's per-client default headers).
+          def with_headers(headers : Hash(String, String)) : self
+            Embeddings.new(@provider, @model, @ndims, @encoding_format, @user, headers)
           end
 
           # Ask the provider to answer in `encoding_format`.
           def with_encoding_format(encoding_format : ::Crig::Providers::OpenAI::EncodingFormat) : self
-            Embeddings.new(@provider, @model, @ndims, encoding_format, @user)
+            Embeddings.new(@provider, @model, @ndims, encoding_format, @user, @headers)
           end
 
           # Ask the provider for vectors of `ndims` dimensions.
           def with_ndims(ndims : Int32?) : self
-            Embeddings.new(@provider, @model, ndims, @encoding_format, @user)
+            Embeddings.new(@provider, @model, ndims, @encoding_format, @user, @headers)
           end
 
           # Attribute the call to an end user.
           def with_user(user : String) : self
-            Embeddings.new(@provider, @model, @ndims, @encoding_format, user)
+            Embeddings.new(@provider, @model, @ndims, @encoding_format, user, @headers)
           end
 
           # What this wire says about itself: the provider, the model, and the
@@ -114,6 +124,7 @@ module Crig
             http_request = HTTP::Request.new("POST", URI.parse(@provider.uri(quirks_path, deployment)).request_target)
             http_request.headers["Content-Type"] = "application/json"
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @headers.each { |name, value| http_request.headers[name] = value }
             Crig::Wire::Encoded.new(
               http_request,
               Crig::HttpClient::Framing::Whole,

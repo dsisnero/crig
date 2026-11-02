@@ -3,6 +3,10 @@ require "http/client"
 module Crig
   module Providers
     module OpenRouter
+      # The catalogue, read through the v0.43 models wire (upstream
+      # `providers/openai/wire/modality.rs` over the OPENROUTER dialect): the
+      # catalogue is one page, so no cursor follows, and the client's app
+      # identity travels as request headers.
       struct OpenRouterModelLister
         include Crig::Client::ModelLister(Crig::Providers::OpenRouter::Client)
 
@@ -12,26 +16,19 @@ module Crig
         end
 
         def list_all : Crig::ModelList
-          path = "/models"
-          uri = "#{@client.base_url.rstrip('/')}/#{path.lstrip('/')}"
-          headers = HTTP::Headers{
-            "Authorization" => "Bearer #{@client.api_key}",
-            "Accept"        => "application/json",
-          }
-          response = HTTP::Client.get(uri, headers: headers)
-          raise Crig::ModelListingError.api_error(response.status_code, response.body) unless response.success?
+          wire_model.list
+        end
 
-          parsed = JSON.parse(response.body)
-          entries = parsed["data"].as_a.map do |entry|
-            Crig::Model::Model.new(
-              entry["id"].as_s,
-              name: entry["name"]?.try(&.as_s),
-              description: entry["description"]?.try(&.as_s),
-              context_length: entry["context_length"]?.try(&.as_i),
-            )
-          end
-
-          Crig::ModelList.new(entries)
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Models,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          Crig::Driver::Model.new(
+            @client.config.models.with_headers(@client.identity_headers),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
       end
     end

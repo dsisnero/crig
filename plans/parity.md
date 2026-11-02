@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the **Copilot/OpenRouter non-chat routes**, on the landed `Wire::Embeddings`/`Wire::Models` and Phase 2's `Crig::Operation::Embedding`/`ModelListing` — see [Pick up here](#pick-up-here-next-session). The Responses wire, the dialect configuration, and the OpenAI family's non-chat wires are complete |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the **Copilot non-chat routes**, on the landed `Wire::Embeddings`/`Wire::Models` (OpenRouter's routes already ride them) and Phase 2's `Crig::Operation::Embedding`/`ModelListing` — see [Pick up here](#pick-up-here-next-session). The Responses wire, the dialect configuration, and the OpenAI family's non-chat wires are complete |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -53,15 +53,14 @@ per-dialect embedding policy (`EmbeddingQuirks`, `ModelWidth`,
 tables), built from `OpenAIConfig#embedding`/`#models`. What remains of the
 phase is the two providers' routes moving onto those wires.
 
-1. **Phase 7 — the Copilot/OpenRouter non-chat routes** (next). Both providers
-   still own their embeddings and model-listing calls as client methods; they
-   move onto `OpenAIConfig#embedding`/`#models` + `Driver::Model` +
-   `HttpTransport`, the way their Chat halves already ride `ChatWire`. The
-   Copilot dialect's `hooks` are the piece the port has kept in the client
-   (`Copilot.default_headers`, `base_url_from_token`, and the per-model route
-   choice), so a ported hook table is the other decision to make there;
-   OpenRouter needs only its dialect configuration and the `requires_usage:
-   false` policy its quirks already state.
+1. **Phase 7 — the Copilot non-chat routes** (next). Its chat half already
+   stamps the editor envelope through `ChatWire#headers`, so its embeddings and
+   catalogue move onto `OpenAIConfig#embedding`/`#models` + `Driver::Model` +
+   `HttpTransport` with the same headers (`Copilot.default_headers`,
+   `base_url_from_token`, the per-model route choice). The catalogue needs its
+   own decoder: upstream's `Copilot::Models` reads `vendor` (as `owned_by`) and
+   `capabilities.type` (as the model type), which the shared `Wire::Models`
+   entry does not carry.
 2. **Phase 2 — `Verify` and `Rerank`, and the `Traced` modality fold.** The
    status-only credential check (`operation/verify.rs`: an operation whose end is
    `Unit` plus a decoder that accepts any body, including an empty one) and the
@@ -99,6 +98,18 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+- Phase 7 — OpenRouter's non-chat routes on the v0.43 wires (upstream
+  `providers/openai/wire/modality.rs` over the OPENROUTER dialect, #2538):
+  `OpenRouter::Client#config` states the dialect, credential and base URL as
+  `OpenAIConfig`, and `#identity_headers` carries the gateway's app envelope.
+  `EmbeddingModel` keeps its public surface but drives `Wire::Embeddings`
+  through `Driver::Model` + `HttpTransport` (the batch limit from
+  `EmbeddingQuirks`, `requires_usage: false` legal, base64 refused before the
+  request), and the catalogue lister reads `Wire::Models`, decoding
+  `context_window` and `top_provider.max_completion_tokens` — the previous
+  client lister never compiled, because it raised a struct. `Wire::Embeddings`
+  and `Wire::Models` gained `with_headers`. Coverage:
+  `spec/crig/providers/openrouter/non_chat_wires_spec.cr`.
 - `bce3a04` Phase 7 — the OpenAI `Embeddings` and `Models` wires (upstream
   `providers/openai/wire/modality.rs`), the provider side of Phase 2's
   non-completion operations. `Wire::Embeddings` encodes a batch as the dialect's
@@ -641,10 +652,10 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 299 files, 0 failures (~10 min first compile)
-crystal spec                           # 2822 examples, 0 failures, 0 errors
+crystal spec                           # 2826 examples, 0 failures, 0 errors
 ```
 
-Last green at the OpenAI embeddings/models-wires commit.
+Last green at the OpenRouter non-chat routes commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
@@ -668,7 +679,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction done; the unified operation error, request-error classification, modality builders, credential redaction, and error-taxonomy specs are pending |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
-| 7 | OpenAI-family wire parity | in progress — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). What remains is the Copilot/OpenRouter non-chat routes, now unblocked by Phase 2's `Embedding`/`ModelListing` operations and the `Wire::Embeddings`/`Wire::Models` wires behind them (see **Pick up here**) |
+| 7 | OpenAI-family wire parity | in progress — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). What remains is the Copilot non-chat routes, on Phase 2's `Embedding`/`ModelListing` operations and the `Wire::Embeddings`/`Wire::Models` wires behind them — OpenRouter's routes already ride those (see **Pick up here**) |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |

@@ -102,8 +102,17 @@ module Crig
 
           # Which provider, and how to reach it.
           getter provider : OpenAIConfig
+          # Headers the calling client stamps onto the request, after the
+          # dialect's own (a gateway's identity envelope).
+          getter headers : Hash(String, String)
 
-          def initialize(@provider : OpenAIConfig)
+          def initialize(@provider : OpenAIConfig, @headers : Hash(String, String) = {} of String => String)
+          end
+
+          # Stamp the calling client's headers onto the request this wire
+          # builds (upstream's per-client default headers).
+          def with_headers(headers : Hash(String, String)) : self
+            Models.new(@provider, headers)
           end
 
           def describe : Crig::Wire::Descriptor
@@ -115,6 +124,7 @@ module Crig
             target = URI.parse(@provider.uri(@provider.dialect.quirks.models_path)).request_target
             http_request = HTTP::Request.new("GET", target)
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @headers.each { |name, value| http_request.headers[name] = value }
             Crig::Wire::Encoded.new(
               http_request,
               Crig::HttpClient::Framing::Whole,

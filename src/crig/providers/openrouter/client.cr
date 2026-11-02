@@ -196,8 +196,35 @@ module Crig
           Crig::Providers::OpenRouter::CompletionModel.new(self, model)
         end
 
-        def embedding_model(model : String) : Crig::Providers::OpenRouter::EmbeddingModel
-          Crig::Providers::OpenRouter::EmbeddingModel.make(self, model, nil)
+        # The configuration the non-chat wires this client builds come from
+        # (upstream `OpenAIConfig` on the OPENROUTER dialect): the credential,
+        # the base URL and the dialect's policy.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::OPENROUTER,
+            @api_key.token,
+          ).with_base_url(@base_url)
+        end
+
+        # The gateway's app-identity headers, which every request this client
+        # sends carries (a wire stamps them through `with_headers`).
+        def identity_headers : Hash(String, String)
+          headers = {} of String => String
+          if title = @app_title
+            headers["X-OpenRouter-Title"] = title
+            if url = @app_url
+              headers["HTTP-Referer"] = url
+            end
+          end
+          if categories = @app_categories
+            headers["X-OpenRouter-Categories"] = categories.join(",") unless categories.empty?
+          end
+          headers
+        end
+
+        # An embedding model on this client's wires.
+        def embedding_model(model : String, ndims : Int32? = nil) : Crig::Providers::OpenRouter::EmbeddingModel
+          Crig::Providers::OpenRouter::EmbeddingModel.make(self, model, ndims)
         end
 
         def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::OpenRouter::EmbeddingModel
