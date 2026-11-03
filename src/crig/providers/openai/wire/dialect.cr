@@ -52,6 +52,11 @@ module Crig
           getter? model_is_modality_path : Bool
           # The rerank path, or empty when the dialect offers no reranking.
           getter rerank_path : String
+          # Most documents the dialect's reranking endpoint takes in one
+          # request (zero when it offers none).
+          getter rerank_max_documents : Int32
+          # Whether the rerank request names the model in its body.
+          getter? rerank_sends_model_field : Bool
           # A second environment variable naming the base URL, kept because
           # the provider documents both spellings.
           getter base_url_env_alias : String?
@@ -83,6 +88,8 @@ module Crig
             @root_relative_routes : Array(String) = [] of String,
             @model_is_modality_path : Bool = false,
             @rerank_path : String = "",
+            @rerank_max_documents : Int32 = 0,
+            @rerank_sends_model_field : Bool = true,
             @base_url_env_alias : String? = nil,
             @account_id_env : String? = nil,
             @default_instructions : String? = nil,

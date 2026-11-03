@@ -426,8 +426,18 @@ module Crig
           uri(@dialect.quirks.verify_path)
         end
 
-        # Whether this dialect offers a reranking endpoint. Upstream's rerank
-        # wire is not ported; the path it would post to is.
+        # The credential-check wire (upstream `OpenAIConfig::verify`): a `GET`
+        # whose status is the verdict.
+        def verify : Wire::Verify
+          Wire::Verify.new(self)
+        end
+
+        # The reranking wire for `model` (upstream `OpenAIConfig::rerank`).
+        def rerank(model : String) : Wire::Rerank
+          Wire::Rerank.new(self, model)
+        end
+
+        # Whether this dialect offers a reranking endpoint.
         def rerank? : Bool
           !@dialect.quirks.rerank_path.empty?
         end

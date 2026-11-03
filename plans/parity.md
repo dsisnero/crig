@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 2's `Verify` and `Rerank`** (the last non-completion operations); Phase 7 is complete (Copilot's non-chat routes landed) and so is the cassette replay harness (Phase 12, slices A–C) — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 4's unified operation error**; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,22 +36,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 2 — `Verify` and `Rerank`, the last two
-non-completion operations, now that Phase 7 is complete: Copilot's embeddings
-and catalogue ride the wires with its editor envelope, and the catalogue has
-its own decoder for `vendor`/`capabilities.type`. The corpus is a parity source
-rather than a plan (the committed `raw_capture_matrix`,
-`raw_stream_capture_matrix`, `truncated_turn_matrix` and Copilot's
-`embeddings`/`models` recordings fold through the production transport), and
-Phase 12's harness is complete.
+**Current focus:** Phase 4 — the unified operation error and request-error
+classification. Phase 2's operations are complete (`Verify` with its
+status-only decoder and `Rerank` with its stamping fold landed last; `Traced`
+moves with Phase 6's spans), Phase 7 is complete, and Phase 12's cassette
+harness is complete. What the unified error unblocks: `Model#verify`'s 401/403
+reclassification, a failed listing page's provider/path annotation, the unary
+failure's status/headers, and the relay's `ErrorReport`.
 
-1. **Phase 2 — `Verify` and `Rerank`, and the `Traced` modality fold.** The
-   status-only credential check (`operation/verify.rs`: an operation whose end is
-   `Unit` plus a decoder that accepts any body, including an empty one) and the
-   reranking operation (request, fold, and the batch limit) are the two remaining
-   non-completion operations. `Traced` — the fold that records a call on its
-   telemetry span — moves with Phase 6's spans.
-2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
    stand-ins: `Wire::RequestError`, `Wire::TruncatedError`,
@@ -82,6 +75,28 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+- Phase 2 — `Verify` and `Rerank`, the last two non-completion operations
+  (upstream `operation/verify.rs`, `operation/modality.rs`'s `Rerank`, and
+  `providers/openai/wire/modality.rs`, #2538). `Crig::Operation::Verify` takes
+  an empty request and answers with a `Verified` unit (Crystal's spelling of
+  upstream's `()`); `VerifyDecoder` classifies every frame as known and ends on
+  EOF too, so a 2xx with no body at all still verifies, and the OpenAI family's
+  `Wire::Verify` (`OpenAIConfig#verify`) `GET`s the dialect's verification path
+  and refuses a dialect that checks credentials another way (Copilot's token
+  exchange) with the upstream message. `Crig::Operation::Rerank` takes a
+  `RerankRequest` (query + documents), ends in the v0.43 `RerankResponse`
+  (results, optional model, usage, `provider`/`response_id`/
+  `provider_request_id`/`raw`), and its `Stamped` fold writes the driver's
+  facts once; the OpenAI family's `Wire::Rerank` (`OpenAIConfig#rerank`,
+  `#with_top_n`) posts the query, documents, model and cut to the dialect's
+  rerank path, refuses a dialect with none, declares the dialect's batch limit
+  (llama.cpp 1024, others none), and decodes either score key
+  (`relevance_score`/`score`) and either document echo
+  (`document`/`text`) while keeping the provider's order. Coverage:
+  `spec/crig/operation/verify_spec.cr` and
+  `spec/crig/operation/rerank_spec.cr`. Divergences recorded: `Model#verify`'s
+  401/403 reclassification and `Rerank`'s `Traced` span await Phase 4 and
+  Phase 6 respectively.
 - `7fdcbab` Phase 7 — Copilot's non-chat routes on the v0.43 wires (upstream
   `providers/copilot/wire.rs`, #2538): `Copilot::Client#config` states the
   COPILOT dialect, the session token and the token-derived endpoint, and
@@ -495,10 +510,13 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
   HTTP transport
   (`Driver::HttpTransport` over any `HttpClientExt`: headers, the
   content-type check, request ids, framing, and the status/headers a failure
-  keeps). The `Encoded` observation
-  projector hooks and the observing transport move with Phase 6 because they
-  need the observe adapter's `ObservationSink`; `Verify`/`Rerank` and the
-  `Traced` fold remain.
+  keeps), plus the status-only `Verify` operation (its decoder accepts any
+  body, including an empty one, and the OpenAI family's credential wire refuses
+  a dialect that would have to spend tokens) and `Rerank` (its request and
+  response, the stamping fold, and the OpenAI family's wire with the dialect's
+  batch limit and score-key aliases). The `Encoded` observation projector hooks
+  and the observing transport move with Phase 6 because they need the observe
+  adapter's `ObservationSink`; only the `Traced` fold remains.
 - **Phase 5 provider wiring is done** for Anthropic, Gemini, Ollama, Cohere,
   OpenAI Chat, OpenRouter, and the relay fronts (DeepSeek, Moonshot, Azure,
   Groq, Hyperbolic, Doubleword, Minimax, Z.AI, Xiaomi MiMo, Copilot,
@@ -551,11 +569,7 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
 
 ### Next up (ordered candidates)
 
-1. **Phase 2 — `Verify`, `Rerank`, and the `Traced` fold.** The status-only
-   credential check and the reranking operation are the remaining
-   non-completion operations; `Traced` (the span-recording fold) moves with
-   Phase 6's telemetry.
-2. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment, the relay's `ErrorReport`, and a failed listing
    page's provider/path annotation need. Current
@@ -563,12 +577,12 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
    `MalformedToolInput`, `DuplicateCallId`, `CompletionError` (also behind
    `PromptError.malformed_tool_input`, which stands in for upstream's
    `PromptError::Report`).
-3. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
+2. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
    still lacks `with_projection`/`with_analysis_only` because they need the
    observe adapter's `ObservationSink`, which belongs with the telemetry work.
-4. **Phase 5 — remaining provenance work.** The signature-slot round-trip
+3. **Phase 5 — remaining provenance work.** The signature-slot round-trip
    specs behind upstream `Sealed<Reasoning>` (the model label is ported).
-5. **The three known gaps** recorded under
+4. **The three known gaps** recorded under
    [Pick up here](#pick-up-here-next-session) (the flushed-call-before-error
    interrupt, `SummaryPartChunkPart`'s missing content-part treatment, and the
    wires not being serializable) — small, independent, each with its cell.
@@ -692,8 +706,8 @@ a work item.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 300 files, 0 failures (~10 min first compile)
-crystal spec                           # 2872 examples, 0 failures, 0 errors
+ameba src spec                         # 306 files, 0 failures (~10 min first compile)
+crystal spec                           # 2882 examples, 0 failures, 0 errors
 ```
 
 Last green at the OpenRouter non-chat routes commit.

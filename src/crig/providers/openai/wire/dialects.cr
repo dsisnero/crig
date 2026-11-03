@@ -218,6 +218,8 @@ module Crig
                 "/lora-adapters",
               ],
               rerank_path: "/rerank",
+              # This is a batching hint; the server documents no document cap.
+              rerank_max_documents: 1024,
               # `llama-server`'s embeddings handler reads no width field, so
               # sending one would leave `ndims` describing vectors the server
               # never returned.
