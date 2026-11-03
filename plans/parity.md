@@ -47,7 +47,9 @@ bodies — see slices A–C in [plans/v43.md](./v43.md)'s Phase 12.
 
 1. **Phase 12 — the cassette replay harness** (next). `Crig::Cassette` under
    `spec/support/cassette/`: a YAML reader for the committed provider cassettes
-   (read from the pinned `vendor/rig` in place), a request matcher (method, path,
+   (read from the pinned `vendor/rig` in place, with `CASSETTES_DIR` as the
+   default and `cassettes_dir=`/`CRIG_CASSETTE_ROOT` to move the corpus), a
+   request matcher (method, path,
    query, a header subset, and a body policy that starts at scrubbed
    canonical-JSON equality with per-cassette `exact`/`subset`/`sequence`
    opt-outs), and an `HttpClientExt` decorator that replays the recorded
