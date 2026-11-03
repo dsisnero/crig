@@ -106,8 +106,8 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
-- `port: cassette replay harness (slice B)` Phase 12 — the first recorded cells
-  (upstream `providers/openai/wire/chat/tests.rs`, #2538, #2617) driven from the
+- `ead7fa2` Phase 12 — the first recorded cells (upstream
+  `providers/openai/wire/chat/tests.rs`, #2538, #2617) driven from the
   committed corpora: the text turn and its tool-call twin fold alike from the
   unary and streamed shapes of `raw_capture_matrix`/`raw_stream_capture_matrix`
   (the tool call arrives whole in one body and in two fragments in the other,
