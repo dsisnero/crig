@@ -91,7 +91,7 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
-- Phase 12 — slice C, the corpus-scale cell (upstream
+- `6fee74f` Phase 12 — slice C, the corpus-scale cell (upstream
   `crates/rig-cassette/tests/providers/openai/cassette/truncated_turn_matrix.rs`,
   #2538): `truncated_turn_matrix` is ported whole — 16 recorded cells covering
   the Chat Completions unary and streamed shapes of a budget-spent reasoning
