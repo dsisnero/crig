@@ -192,6 +192,8 @@
 
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 
+**This phase owes** the per-provider wires registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md): Anthropic's and Gemini's credential checks on `Crig::Operation::Verify`, and VoyageAI's rerank wire on `Crig::Operation::Rerank`.
+
 - [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`.
 - [x] Wire `rejects_forced_tool_choice?` into the agent output-tool flow (upstream #2632): the model interfaces expose the capability and rig's structured-output flow drops a rejected `Required`/`Specific` force, pointing at native output when the wire composes it and otherwise keeping the output tool at `auto`; a caller's own forced choice is left alone. Coverage: `spec/crig/agent/rejects_forced_tool_choice_spec.cr`.
 - [x] OpenAI GPT-6 / GPT-5.4 model families and Chat tool routing (upstream #2632): add `GPT_6_ASTRA`, `GPT_6_1_SOL`, `GPT_6_SOL`, `GPT_6_LUNA`, `GPT_5_4`, `GPT_5_4_MINI`, `GPT_5_4_NANO`, and `GPT_5_2_PRO`, and refuse a Chat Completions request with function tools on the GPT-6 models that would answer it with a 400 (gpt-6-astra/gpt-6.1-sol never take tools on Chat; gpt-6-sol/gpt-6-luna need `reasoning_effort: "none"`). Coverage: `spec/crig/providers/openai/gpt6_chat_tools_spec.cr` (ported first from `openai/wire/chat/tests.rs`). The refusal is keyed on the model id rather than an OpenAI-dialect flag (documented divergence).
