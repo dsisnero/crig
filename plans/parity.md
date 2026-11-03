@@ -75,7 +75,7 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
-- Phase 2 — `Verify` and `Rerank`, the last two non-completion operations
+- `5b7ed13` Phase 2 — `Verify` and `Rerank`, the last two non-completion operations
   (upstream `operation/verify.rs`, `operation/modality.rs`'s `Rerank`, and
   `providers/openai/wire/modality.rs`, #2538). `Crig::Operation::Verify` takes
   an empty request and answers with a `Verified` unit (Crystal's spelling of
