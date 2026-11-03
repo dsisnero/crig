@@ -1,5 +1,6 @@
 require "http/client"
 require "./copilot/oauth"
+require "./copilot/models"
 
 module Crig
   module Providers
@@ -192,8 +193,34 @@ module Crig
           CompletionModel.new(self, model)
         end
 
+        # This client as the storable OpenAI configuration its wires are built
+        # from: the Copilot dialect, the session token as the credential, and
+        # the token-derived endpoint the client resolved.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig
+            .with_key(Crig::Providers::OpenAI::Wire::Dialects::COPILOT, @access_token)
+            .with_base_url(@base_url)
+        end
+
+        # The editor envelope every Copilot route carries. A non-conversational
+        # request declares panel intent and a user initiator, as upstream's
+        # modality hook does.
+        def identity_headers : Hash(String, String)
+          Copilot.default_headers(@access_token, "user", false, Copilot::Intent::Panel)
+        end
+
+        # The catalogue wire: Copilot's own, because the reply names the vendor
+        # behind each model and nests the modality under `capabilities.type`.
+        def models_wire : Crig::Providers::Copilot::Models
+          Crig::Providers::Copilot::Models.new(config, identity_headers)
+        end
+
         def embedding_model(model : String) : EmbeddingModel
           EmbeddingModel.new(self, model)
+        end
+
+        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
+          EmbeddingModel.new(self, model, ndims)
         end
 
         def post_json(
@@ -418,53 +445,67 @@ module Crig
         end
       end
 
+      # Copilot's embeddings through the shared embeddings wire (upstream
+      # `Copilot::embedding`): the dialect's model table resolves the width, the
+      # operation pairs each vector with the document sent, and the editor
+      # envelope travels as request headers.
       struct EmbeddingModel
         include Crig::Embeddings::EmbeddingModel
 
         getter client : Client
         getter model : String
 
-        def initialize(@client : Client, @model : String)
+        def initialize(@client : Client, @model : String, @ndims : Int32 = 0)
         end
 
+        # The dialect's batch limit (upstream `EmbeddingQuirks::max_documents`).
         def max_documents : Int32
-          2048
+          wire.describe.capabilities.max_documents
         end
 
+        # The width the dialect's model table reports, so a caller learns the
+        # vector size before asking for one.
         def ndims : Int32
-          0
+          wire.describe.capabilities.ndims
         end
 
         def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          payload = {"model" => @model, "input" => texts.to_a}
-          response = @client.post_json("/embeddings", payload.to_json)
-          text = response.body
-          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers) unless response.success?
+          embed_texts_with_usage(texts).embeddings
+        end
 
-          parsed = JSON.parse(text)
-          data = parsed["data"].as_a
-          data.map do |item|
-            embedding = item["embedding"].as_a.map(&.as_f)
-            Crig::Embeddings::Embedding.new(item["index"].as_i.to_s, embedding)
-          end
+        # Embed through the v0.43 embeddings wire: the wire encodes the request
+        # the dialect accepts, the operation's fold pairs the reply's vectors
+        # with the documents sent, and the driver writes its facts onto the
+        # response.
+        def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
+          wire_model.call(texts.to_a)
+        rescue error : Crig::Wire::RequestError
+          # Upstream reports these as request errors; the embedding client keeps
+          # its own error family until Phase 4 unifies them.
+          raise Crig::Embeddings::EmbeddingError.new(error.message || "copilot refused the embedding request")
+        end
+
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::Embeddings,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
+        end
+
+        private def wire : Crig::Providers::OpenAI::Wire::Embeddings
+          @client.config.embedding(@model, @ndims.zero? ? nil : @ndims)
+            .with_headers(@client.identity_headers)
         end
       end
 
       struct Client
         include Crig::CompletionClient(Crig::Providers::Copilot::CompletionModel)
         include Crig::EmbeddingsClient(Crig::Providers::Copilot::EmbeddingModel)
-
-        def completion_model(model : String) : Crig::Providers::Copilot::CompletionModel
-          Crig::Providers::Copilot::CompletionModel.make(self, model)
-        end
-
-        def embedding_model(model : String) : Crig::Providers::Copilot::EmbeddingModel
-          Crig::Providers::Copilot::EmbeddingModel.new(self, model)
-        end
-
-        def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::Copilot::EmbeddingModel
-          Crig::Providers::Copilot::EmbeddingModel.new(self, model)
-        end
       end
 
       # Extension marker (upstream stores an Authenticator; Crystal handles auth via builder)
@@ -528,6 +569,11 @@ module Crig
         end
       end
 
+      # The catalogue, read through Copilot's own models wire (upstream
+      # `Copilot::Models`): the reply names the vendor behind each model and
+      # nests the modality under `capabilities.type`, which the shared listing
+      # entry does not carry. The catalogue is one page, so no cursor follows,
+      # and the editor envelope travels as request headers.
       struct CopilotModelLister
         include Crig::Client::ModelLister(Crig::Providers::Copilot::Client)
 
@@ -537,24 +583,19 @@ module Crig
         end
 
         def list_all : Crig::ModelList
-          path = "/models"
-          uri = "#{@client.base_url.rstrip('/')}/#{path.lstrip('/')}"
-          headers = HTTP::Headers{
-            "Authorization" => "Bearer #{@client.access_token}",
-            "Accept"        => "application/json",
-          }
-          response = HTTP::Client.get(uri, headers: headers)
-          raise Crig::ModelListingError.api_error(response.status_code, response.body) unless response.success?
+          wire_model.list
+        end
 
-          parsed = JSON.parse(response.body)
-          entries = parsed["data"].as_a.map do |entry|
-            Crig::Model::Model.new(
-              entry["id"].as_s,
-              owned_by: entry["owned_by"]?.try(&.as_s),
-            )
-          end
-
-          Crig::ModelList.new(entries)
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::Copilot::Models,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          Crig::Driver::Model.new(
+            @client.models_wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
       end
     end

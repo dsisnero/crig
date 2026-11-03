@@ -411,6 +411,9 @@ module Crig
               # endpoint.
               verify_path: "",
               base_url_env_alias: "COPILOT_BASE_URL",
+              # Copilot's multi-vendor route omits the usage block, so a
+              # usage-less reply is legal; the rest is OpenAI's own contract.
+              embedding: EmbeddingQuirks.new(requires_usage: false),
               responses: ResponsesQuirks.new(
                 strict_tools_by_default: true,
                 system_instructions: SystemInstructionsPlacement::InputSystemMessages,
