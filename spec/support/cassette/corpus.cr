@@ -46,6 +46,17 @@ module Crig
       File.join(cassettes_dir, file)
     end
 
+    # The cell names of one matrix directory, sorted — the selection a matrix
+    # spec makes so a cell names its case and a run never walks the corpus.
+    def self.matrix(directory : String) : Array(String)
+      dir = Path[directory].absolute? ? directory : File.join(cassettes_dir, directory)
+      files = Dir.glob(File.join(dir, "*.yaml")).sort
+      if files.empty?
+        raise ParseError.new("no cassette matrix at #{dir}")
+      end
+      files.map { |path| File.basename(path, ".yaml") }
+    end
+
     # Read one cassette.
     def self.load(name : String) : Recording
       Recording.load(path_for(name))

@@ -510,7 +510,10 @@ module Crig
       @completion_calls << cc; @usage = @usage + turn.usage
       @items = turn.choice
       @has_tc = @items.any?(&.tool_call)
-      @msg_id = turn.message_id; @orig_choice = OneOrMany(Completion::AssistantContent).many(turn.choice)
+      @msg_id = turn.message_id
+      # An empty turn is legal when the provider cut it short (upstream keeps
+      # `TurnState.items` empty); the non-empty wrapper must not raise on it.
+      @orig_choice = turn.choice.empty? ? nil : OneOrMany(Completion::AssistantContent).many(turn.choice)
       @response_metadata = turn.response_metadata
       @next_idx = 0; @exe_tools = turn.executable_tool_names; @alw_tools = turn.allowed_tool_names
       @skipped.clear; @recovered = false; @any_skipped = false
@@ -631,6 +634,15 @@ module Crig
       Completion::Message.new(Completion::Message::Role::Assistant, mixed, id)
     end
 
+    # The finish reason of the last model call when it cut the turn short
+    # (upstream `AgentRun::truncating_finish_reason`). The streamed record puts
+    # it on the reply's metadata; a buffered turn carries it on the completion
+    # call.
+    private def truncating_finish_reason : Completion::FinishReason?
+      reason = @response_metadata.try(&.finish_reason) || @completion_calls.last?.try(&.finish_reason)
+      reason if reason.try(&.truncated_output?)
+    end
+
     # ameba:disable Metrics/CyclomaticComplexity
     private def finalize_turn
       # The accepted turn is the *resolved* one: a repaired call carries its
@@ -661,6 +673,17 @@ module Crig
           @state = State::Done
           return ModelTurnOutcome.continue
         end
+      end
+
+      # A turn the provider cut short that delivered no answer is a diagnostic,
+      # not history: name the budget (or the filter) rather than letting the
+      # caller see an empty reply (upstream `run/mod.rs`). Reasoning alone does
+      # not count as an answer, and a complete turn may still be empty.
+      if Completion.turn_delivered_no_answer(@items) && (reason = truncating_finish_reason)
+        @state = State::Failed
+        raise Completion::PromptError.completion_error(
+          Completion::CompletionError.response_error(reason.no_answer_message),
+        )
       end
 
       if (c = choice) && !empty_choice?(c)

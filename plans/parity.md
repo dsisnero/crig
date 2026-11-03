@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the **cassette replay harness's slice C** (Phase 12, corpus-scale corroboration; slices A and B have landed), then the **Copilot non-chat routes** — see [Pick up here](#pick-up-here-next-session). The Responses wire, the dialect configuration, and the OpenAI family's non-chat wires are complete |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: the **Copilot non-chat routes** (Phase 7); the cassette replay harness is complete (Phase 12, slices A–C) — see [Pick up here](#pick-up-here-next-session). The Responses wire, the dialect configuration, and the OpenAI family's non-chat wires are complete |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,32 +36,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 12 — the cassette replay harness (slice C left), then
-the rest of Phase 7. The harness's engine and its first recorded cells have
-landed, so the corpus is now a parity source rather than a plan: the committed
-`raw_capture_matrix` / `raw_stream_capture_matrix` turns are folded through the
-production transport. The Responses wire, the `OpenAiWire` dialect
-configuration, Phase 2's non-completion operations (`Embedding`/`Embedded`/
-`Stamp`, `ModelListing`/`ModelPage`/`follow_cursors`) and the OpenAI family's
-`Wire::Embeddings`/`Wire::Models` have landed too, with OpenRouter's routes
-already riding them. See slices A–C in [plans/v43.md](./v43.md)'s Phase 12.
+**Current focus:** Phase 7 — the Copilot non-chat routes, now that Phase 12's
+cassette replay harness is complete (slices A–C). The corpus is a parity source
+rather than a plan: the committed `raw_capture_matrix`,
+`raw_stream_capture_matrix` and `truncated_turn_matrix` recordings are folded
+through the production transport, and a new matrix follows the same pattern.
+The Responses wire, the `OpenAiWire` dialect configuration, Phase 2's
+non-completion operations (`Embedding`/`Embedded`/`Stamp`, `ModelListing`/
+`ModelPage`/`follow_cursors`) and the OpenAI family's `Wire::Embeddings`/
+`Wire::Models` have landed too, with OpenRouter's routes already riding them.
 
-1. **Phase 12 — the cassette replay harness** (slice C is next; A and B have
-   landed). Slice A is `Crig::Cassette` under `spec/support/cassette/`: a YAML
-   reader for the committed provider cassettes (read from the pinned
-   `vendor/rig` in place, with `CASSETTES_DIR` as the default and
-   `cassettes_dir=`/`CRIG_CASSETTE_ROOT` to move the corpus), a request matcher
-   (method, path, query multiset, a header subset, and a body policy of parsed
-   JSON equality with byte-exact fallback), and an `HttpClientExt` decorator
-   that replays the recorded status/headers/body so `Driver::HttpTransport`
-   keeps production framing; an unmatched request, a reused interaction and an
-   unconsumed interaction are distinct failures. It is test-only, in-repo, and
-   not a shard: it implements `crig`'s own seams and only this repository's
-   specs consume it. Slice B ported the recorded unary/stream `fold_both`
-   pairs, the terminal-record cells and the recorded request-encoding cell.
-   Slice C adds the verify mode for a partially-read cassette, per-spec corpus
-   selection, and one provider matrix.
-2. **Phase 7 — the Copilot non-chat routes.** Its chat half already stamps the
+1. **Phase 7 — the Copilot non-chat routes.** Its chat half already stamps the
    editor envelope through `ChatWire#headers`, so its embeddings and catalogue
    move onto `OpenAIConfig#embedding`/`#models` + `Driver::Model` +
    `HttpTransport` with the same headers (`Copilot.default_headers`,
@@ -69,13 +54,13 @@ already riding them. See slices A–C in [plans/v43.md](./v43.md)'s Phase 12.
    own decoder: upstream's `Copilot::Models` reads `vendor` (as `owned_by`) and
    `capabilities.type` (as the model type), which the shared `Wire::Models`
    entry does not carry.
-3. **Phase 2 — `Verify` and `Rerank`, and the `Traced` modality fold.** The
+2. **Phase 2 — `Verify` and `Rerank`, and the `Traced` modality fold.** The
    status-only credential check (`operation/verify.rs`: an operation whose end is
    `Unit` plus a decoder that accepts any body, including an empty one) and the
    reranking operation (request, fold, and the batch limit) are the two remaining
    non-completion operations. `Traced` — the fold that records a call on its
    telemetry span — moves with Phase 6's spans.
-4. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Current
    stand-ins: `Wire::RequestError`, `Wire::TruncatedError`,
@@ -106,6 +91,25 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+- Phase 12 — slice C, the corpus-scale cell (upstream
+  `crates/rig-cassette/tests/providers/openai/cassette/truncated_turn_matrix.rs`,
+  #2538): `truncated_turn_matrix` is ported whole — 16 recorded cells covering
+  the Chat Completions unary and streamed shapes of a budget-spent reasoning
+  turn, its usage and `raw` view, tools present, the non-reasoning partial-text
+  control, the untouched completed turn, the Responses controls, and the
+  cross-surface parity cell. The harness grew what a matrix needs:
+  `Cassette.matrix` selects one matrix directory (per-spec corpus selection),
+  a cassette file's every YAML document is read so a call recorded twice
+  replays in order (found by the transport-agreement cell), and
+  `Recording#verify!` is the partial-read check. The agent-level cell needed
+  implementation: `Completion.turn_delivered_no_answer` (upstream
+  `completion/message.rs`) and `FinishReason#no_answer_message` (upstream
+  `completion/request.rs`) now make an answerless truncated turn fail with the
+  budget named instead of reaching the caller as empty, which also needed the
+  run's `truncating_finish_reason` and an empty-turn-safe `record_model_response`
+  (`OneOrMany.many` raises on an empty list). Coverage:
+  `spec/crig/cassette/truncated_turn_matrix_spec.cr` and
+  `spec/crig/completion/turn_answer_spec.cr`.
 - `ead7fa2` Phase 12 — the first recorded cells (upstream
   `providers/openai/wire/chat/tests.rs`, #2538, #2617) driven from the
   committed corpora: the text turn and its tool-call twin fold alike from the
@@ -535,23 +539,19 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
 
 ### Next up (ordered candidates)
 
-1. **Phase 12 — the cassette replay harness (slice C).** `Crig::Cassette` in
-   `spec/support/cassette/` has landed (slices A and B), so what is left is
-   corpus-scale corroboration: a verify mode that fails a partially-read
-   cassette, per-spec corpus selection so a run never replays all 3,012, and one
-   provider matrix ported from its cassette target (`truncated_turn_matrix` or
-   `raw_completion_parity_matrix`) as the pattern for the rest.
-2. **Phase 7 — the Copilot non-chat routes.** Its chat half already stamps the
+1. **Phase 7 — the Copilot non-chat routes.** Its chat half already stamps the
    editor envelope through `ChatWire#headers`; its embeddings and catalogue move
    onto `OpenAIConfig#embedding`/`#models` + `Driver::Model` + `HttpTransport`
    with the same headers, and its catalogue needs a decoder for `vendor` and
    `capabilities.type` (upstream `Copilot::Models`). OpenRouter's routes already
-   ride those wires.
-3. **Phase 2 — `Verify`, `Rerank`, and the `Traced` fold.** The status-only
+   ride those wires. Once it lands, the only remainder of Phase 12 is the
+   packaging decisions, and `truncated_turn_matrix` is the template for any
+   further cassette-backed matrix.
+2. **Phase 2 — `Verify`, `Rerank`, and the `Traced` fold.** The status-only
    credential check and the reranking operation are the remaining
    non-completion operations; `Traced` (the span-recording fold) moves with
    Phase 6's telemetry.
-4. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
+3. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment, the relay's `ErrorReport`, and a failed listing
    page's provider/path annotation need. Current
@@ -559,12 +559,12 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
    `MalformedToolInput`, `DuplicateCallId`, `CompletionError` (also behind
    `PromptError.malformed_tool_input`, which stands in for upstream's
    `PromptError::Report`).
-5. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
+4. **Phase 6 — observation projector/slot hooks and GenAI spans.** `Encoded`
    still lacks `with_projection`/`with_analysis_only` because they need the
    observe adapter's `ObservationSink`, which belongs with the telemetry work.
-6. **Phase 5 — remaining provenance work.** The signature-slot round-trip
+5. **Phase 5 — remaining provenance work.** The signature-slot round-trip
    specs behind upstream `Sealed<Reasoning>` (the model label is ported).
-7. **The three known gaps** recorded under
+6. **The three known gaps** recorded under
    [Pick up here](#pick-up-here-next-session) (the flushed-call-before-error
    interrupt, `SummaryPartChunkPart`'s missing content-part treatment, and the
    wires not being serializable) — small, independent, each with its cell.
@@ -689,7 +689,7 @@ a work item.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 299 files, 0 failures (~10 min first compile)
-crystal spec                           # 2839 examples, 0 failures, 0 errors
+crystal spec                           # 2866 examples, 0 failures, 0 errors
 ```
 
 Last green at the OpenRouter non-chat routes commit.
@@ -721,7 +721,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, and rejection-of-forced-tool-choice are done; streaming/tool/citation/cache semantics, the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, `typesafeai`, and removals are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
 | 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; provider-response normalization and the remaining builder specs are pending |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` (slices A and B: the engine plus the first recorded unary/stream `fold_both`, terminal-record and request-encoding cells, read from the pinned corpora; no shard), slice C's corpus-scale corroboration and the effect-log/ECS/bedrock halves, plus the remaining packaging decisions, are pending |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ## Session continuity

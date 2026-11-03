@@ -23,16 +23,23 @@ module Crig
         @consumed.includes?(index)
       end
 
-      # Read a cassette file. The httpmock shape is either one top-level
-      # `when:`/`then:` pair or an `interactions:` list of them.
+      # Read a cassette file. The httpmock shape is one top-level
+      # `when:`/`then:` pair or an `interactions:` list of them, and a cassette
+      # that records a call more than once (a transport pair, a retry) states
+      # each pair as its own YAML document.
       def self.load(path : String) : self
         text = File.read(path)
-        document = YAML.parse(text)
-        if list = document["interactions"]?.try(&.as_a?)
-          new(path, list.map { |node| Interaction.from_yaml(node) })
-        else
-          new(path, [Interaction.from_yaml(document)])
+        pairs = YAML.parse_all(text).flat_map do |document|
+          next [] of Interaction if document.raw.nil?
+          if list = document["interactions"]?.try(&.as_a?)
+            list.map { |node| Interaction.from_yaml(node) }
+          else
+            [Interaction.from_yaml(document)]
+          end
         end
+        raise ParseError.new("cassette #{path} records no interaction") if pairs.empty?
+
+        new(path, pairs)
       rescue error : IO::Error
         raise ParseError.new("cannot read cassette #{path}: #{error.message}")
       rescue error : YAML::ParseException

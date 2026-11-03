@@ -571,6 +571,20 @@ module Crig
         @kind.length? || @kind.content_filter?
       end
 
+      # The diagnostic an answerless turn states, naming the remedy a known
+      # truncation reason has and staying generic otherwise (upstream
+      # `FinishReason::no_answer_message`).
+      def no_answer_message : String
+        remedy = if @kind.length?
+                   "the turn ran out of output budget before producing one — raise max_tokens for this request"
+                 elsif @kind.content_filter?
+                   "the provider filtered the response — the content, not the budget, is what it objected to"
+                 else
+                   "the turn ended before producing one"
+                 end
+        "the model produced no answer and stopped with finish_reason=#{@kind}; #{remedy}"
+      end
+
       def to_json(json : JSON::Builder) : Nil
         json.string(to_wire)
       end
@@ -711,6 +725,23 @@ module Crig
         Set.new(names)
       else
         Set(String).new
+      end
+    end
+
+    # Whether a turn delivered an answer: real text, a tool call or an image
+    # is one; reasoning alone is scratch work (upstream
+    # `message::turn_delivered_no_answer`).
+    def self.turn_delivered_no_answer(choice : Enumerable(AssistantContent)) : Bool
+      choice.none? do |content|
+        case content.kind
+        when .text?
+          text = content.text
+          !(text.nil? || text.text.empty?)
+        when .tool_call?, .image?
+          true
+        else
+          false
+        end
       end
     end
 
