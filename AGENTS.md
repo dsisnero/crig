@@ -98,7 +98,13 @@ committed as **one** atomic commit before starting the next feature:
    **Where we are** block is refreshed (current focus + next up);
 6. any intentional divergence is documented in the plan and/or the commit
    message, with its upstream source reference and an observable-behavior
-   rationale.
+   rationale;
+7. any behavior postponed to a later phase is registered as a work item in that
+   phase's **Deferred into this phase** list in `plans/v43.md` — with the
+   upstream reference, the file standing in for it today, and the spec that must
+   stay green — in the same commit. A source comment alone is not enough: the
+   source is read while working on the feature, which is exactly where a later
+   session will not look.
 
 ### Commit message
 

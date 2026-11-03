@@ -13,8 +13,9 @@ module Crig
     # `Finish`, and its response is the folded completion response.
     #
     # The call's span (upstream `Operation::fold` builds one from the
-    # request's model) awaits the Phase 6 telemetry slice; the fold takes the
-    # wire's provider name only.
+    # request's model) is owed by Phase 6's `Traced` fold — registered in
+    # `plans/v43.md` Phase 6's "Deferred into this phase" list; the fold takes
+    # the wire's provider name only.
     class Completion < Crig::Wire::Operation
       alias Request = Crig::Completion::Request::CompletionRequest
       alias Event = Crig::Streaming::StreamEvent

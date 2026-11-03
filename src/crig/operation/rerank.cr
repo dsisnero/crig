@@ -10,8 +10,9 @@ module Crig
     # names the query and the documents, the provider answers with a ranking,
     # and the fold stamps the driver's facts on it.
     #
-    # The call's span (upstream's `Traced` fold) awaits the Phase 6 telemetry
-    # slice, as the completion operation's does.
+    # The call's span (upstream's `Traced` fold) is owed by Phase 6 —
+    # registered in `plans/v43.md` Phase 6's "Deferred into this phase" list, as
+    # the completion operation's is.
     struct RerankRequest
       # What the documents are ordered against.
       getter query : String

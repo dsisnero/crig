@@ -87,8 +87,10 @@ module Crig
       # just answered, and after a bounded number of pages.
       #
       # Upstream adds the provider and the request path to a failed page
-      # (`model::listing::with_route`); that enrichment awaits Phase 4's
-      # unified operation error, so a failed page raises what it raised.
+      # (`model::listing::with_route`); that enrichment is owed by Phase 4's
+      # unified operation error — registered in `plans/v43.md` Phase 4's
+      # "Deferred into this phase" list — so a failed page raises what it
+      # raised.
       def list : Crig::ModelList
         model = self
         pages = Crig::Driver.follow_cursors(name, "model_listing") do |cursor|

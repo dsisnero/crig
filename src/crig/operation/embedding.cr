@@ -9,8 +9,9 @@ module Crig
     # the request is the documents, the reply is their vectors, and the fold
     # pairs the two positionally.
     #
-    # The call's span (upstream's `Traced` fold) awaits the Phase 6 telemetry
-    # slice, as the completion operation's does.
+    # The call's span (upstream's `Traced` fold) is owed by Phase 6 —
+    # registered in `plans/v43.md` Phase 6's "Deferred into this phase" list, as
+    # the completion operation's is.
     class Embedding < Crig::Wire::Operation
       alias Request = Array(String)
       alias Event = Crig::Wire::Infallible

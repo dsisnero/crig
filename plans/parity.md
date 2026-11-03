@@ -94,9 +94,10 @@ upstream cell, none blocking the operations):
   (`relevance_score`/`score`) and either document echo
   (`document`/`text`) while keeping the provider's order. Coverage:
   `spec/crig/operation/verify_spec.cr` and
-  `spec/crig/operation/rerank_spec.cr`. Divergences recorded: `Model#verify`'s
-  401/403 reclassification and `Rerank`'s `Traced` span await Phase 4 and
-  Phase 6 respectively.
+  `spec/crig/operation/rerank_spec.cr`. Divergences: `Model#verify`'s 401/403
+  reclassification and the `Verify` wire's authentication verdict are owed by
+  Phase 4, and `Rerank`'s `Traced` span by Phase 6 — both registered in those
+  phases' **Deferred into this phase** lists.
 - `7fdcbab` Phase 7 — Copilot's non-chat routes on the v0.43 wires (upstream
   `providers/copilot/wire.rs`, #2538): `Copilot::Client#config` states the
   COPILOT dialect, the session token and the token-derived endpoint, and
@@ -570,9 +571,14 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
 ### Next up (ordered candidates)
 
 1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
-   request-error classification. This is what the unary failure's HTTP
-   status/header enrichment, the relay's `ErrorReport`, and a failed listing
-   page's provider/path annotation need. Current
+   request-error classification. Its **Deferred into this phase** list in
+   `plans/v43.md` names every item that landed earlier behind a stand-in:
+   `Model#verify`'s 401/403 verdict, a failed page's provider/path
+   (`with_route`), the unary failure's status/headers, the relay's
+   `ErrorReport`/`PromptError::Report`, and the stand-in error families. This is
+   what the unary failure's HTTP status/header enrichment, the relay's
+   `ErrorReport`, and a failed listing page's provider/path annotation need.
+   Current
    stand-ins: `Wire::RequestError`, `Wire::TruncatedError`,
    `MalformedToolInput`, `DuplicateCallId`, `CompletionError` (also behind
    `PromptError.malformed_tool_input`, which stands in for upstream's
@@ -772,6 +778,15 @@ green; parity docs/inventory updated; any intentional divergence documented.
 Commit as one atomic commit whose body names the feature, the changed files,
 the upstream reference (`upstream #NNNN`), and the gate results, so a new
 session can resume from the commit alone.
+
+**Deferring work to a later phase is not done until that phase owes it.** When a
+feature lands with a behavior postponed to a later phase (a span from Phase 6, a
+unified error from Phase 4, a packaging decision from Phase 12), the same commit
+must add the work item to that phase's **Deferred into this phase** list in
+`plans/v43.md`, naming the upstream reference, the source file that stands in
+for it today, and the spec that will have to stay green. A comment at the source
+is not enough on its own: the source is read while working on the feature, so it
+is exactly the place a later session will not look.
 
 **This file is already split.** The detailed phase lists live in
 `plans/parity/<area>.md` and are linked from
