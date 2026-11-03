@@ -82,7 +82,7 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
-- Phase 7 — Copilot's non-chat routes on the v0.43 wires (upstream
+- `7fdcbab` Phase 7 — Copilot's non-chat routes on the v0.43 wires (upstream
   `providers/copilot/wire.rs`, #2538): `Copilot::Client#config` states the
   COPILOT dialect, the session token and the token-derived endpoint, and
   `#identity_headers` carries the editor envelope. `EmbeddingModel` keeps its
