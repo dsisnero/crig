@@ -37,9 +37,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Pick up here (next session)
 
 **Current focus:** Phase 4 — retiring `CompletionError`, the last stand-in.
-Slice 1 landed (the compatible adapters' tail: Mira, DeepSeek, Groq, Hyperbolic,
-Copilot's Responses half and the shared completion helper); the next slice is
-the OpenAI family. Everything else the unified error unblocked has landed
+Slice 1 landed (`8d8b7e3`: the compatible adapters' tail — Mira, DeepSeek,
+Groq, Hyperbolic, Copilot's Responses half and the shared completion helper);
+the next slice is the OpenAI family. Everything else the unified error
+unblocked has landed
 (`Model#verify`'s verdict, a failed page's `with_route`, the transport's
 failures, the relay's report, `EncodeError` on every encode path, the
 wire/writer stand-ins and the embedding boundaries). The epic's recipe, ordered
@@ -56,6 +57,45 @@ complete, and Phase 12's cassette harness is complete.
    `PromptError::Report`). It is also what gives a failed listing page its
    provider and request path (`model::listing::with_route`) and lets the
    `Verify` wire report a refused credential instead of a status.
+
+**Next step — slice 2, the OpenAI family** (one commit; split it into
+*Responses API* then *Chat + xAI* if it gets unwieldy). ≈167 refs, measured at
+`8d8b7e3`, plus 3 in the compatible helper below:
+
+| file | refs | | file | refs |
+| --- | --- | --- | --- | --- |
+| `openai/responses_api.cr` | 52 | | `xai/api.cr` | 19 |
+| `openai/completion.cr` | 51 | | `xai/completion.cr` | 4 |
+| `responses_api/websocket.cr` | 16 | | `xai/streaming.cr` | 1 |
+| `responses_api/streaming.cr` | 9 | | `wire/chat/stream_decoder.cr` | 4 |
+| `responses_api/decoder.cr` | 5 | | `wire/chat/event.cr` | 3 |
+| `responses_api/request_builder.cr` | 3 | | | |
+
+Slice 2 also carries three coupled changes, so land them with it:
+
+- **The compatible-SSE divergence retires.**
+  `OpenAICompatible.provider_response_from_compatible_sse_data`
+  (`internal/openai_chat_completions_compatible.cr:19`) returns
+  `CompletionError?` and becomes `ProviderError?`; the raise at
+  `process_compatible_sse_stream` and
+  `spec/crig/providers/internal/openai_compatible_sse_error_spec.cr` follow it.
+- **The carrier fields flip** (gotcha 4): `PromptError#completion_error`
+  (`src/crig/completion.cr:181/198`) and `StreamingError#completion_error`
+  (`src/crig/agent/prompt_request/streaming.cr:11/18`) hold `ProviderError`,
+  which is what lets the final cut delete the type.
+- **The specs that name the old type in the family** convert with it: the 17
+  files under `spec/crig/providers/openai/` plus
+  `spec/crig/providers/phase_4_request_id_spec.cr` (its OpenAI Responses cell
+  at :44 and its helper at :16) and
+  `spec/crig/phase_2_response_metadata_spec.cr:101`.
+
+Read the recipe table, gotchas 1–5 and the ordering in
+[`plans/v43.md`](./v43.md)'s stand-in item, section "Retiring
+`CompletionError`", before touching a raise site. After the OpenAI family:
+Gemini (69), OpenRouter (45), then Anthropic/Cohere/Ollama/Mistral one commit
+each, then the final cut (delete the type, the bridge,
+`AgentRunner#retryable_provider_failure?`, and
+`spec/crig/completion/error_spec.cr`'s coverage of it).
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the operations):
@@ -79,7 +119,7 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the compatible adapters' tail speaks the unified error (slice 1 of
+- `8d8b7e3` Phase 4 — the compatible adapters' tail speaks the unified error (slice 1 of
   "Retiring `CompletionError`"): Mira, DeepSeek, Groq, Hyperbolic, Copilot's
   Responses half and the shared `Internal::GenericCompletionModel` helper raise
   `Crig::ProviderError` instead of the stand-in. Each site is classified by what
@@ -748,11 +788,13 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
    [`plans/v43.md`](./v43.md)'s stand-in item ("Retiring `CompletionError`") —
    read those before touching a raise site.** Slice order, one commit each:
    1. ~~the compatible adapters' tail (≈23 refs: copilot, groq, hyperbolic,
-      mira, deepseek)~~ — **landed** (plus the shared completion helper);
-      `spec/crig/providers/compatible_error_boundaries_spec.cr`;
+      mira, deepseek)~~ — **landed** at `8d8b7e3` (plus the shared completion
+      helper); `spec/crig/providers/compatible_error_boundaries_spec.cr`;
    2. the OpenAI family (≈167 refs: Chat, Responses API, websocket, xAI, the
       Chat stream decoder), which retires the compatible-SSE divergence and
-      flips the `completion_error` field types;
+      flips the `completion_error` field types — the file list, measured ref
+      counts and the coupled changes are in
+      [Pick up here](#pick-up-here-next-session);
    3. Gemini (69);
    4. OpenRouter (45);
    5. the non-chat legacy families one at a time: Anthropic (23), Cohere (26),
