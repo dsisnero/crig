@@ -77,8 +77,8 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the wire and writer speak the unified error (upstream #2538,
-  #2582): a reply whose frames ran out raises `ProviderError.truncated` (kind
+- `aee6c86` Phase 4 — the wire and writer speak the unified error
+  (upstream #2538, #2582): a reply whose frames ran out raises `ProviderError.truncated` (kind
   `Response`, retryable) instead of `Wire::TruncatedError`; the writer raises
   `ProviderError.malformed_tool_input` and `ProviderError.duplicate_call_id`
   instead of the two `Operation` exceptions, and `Operation::MalformedToolInput`
