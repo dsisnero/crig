@@ -10,6 +10,10 @@ module Crig
 end
 
 require "./crig/provider_response"
+require "./crig/error_kind"
+require "./crig/error_detail"
+require "./crig/error_report"
+require "./crig/provider_error"
 require "./crig/completion"
 require "./crig/markers"
 require "./crig/concurrency"

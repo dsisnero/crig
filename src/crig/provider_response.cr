@@ -4,8 +4,12 @@ module Crig
   class ProviderResponseError
     include JSON::Serializable
 
+    # Always on the wire, null when the transport captured none (upstream's
+    # `Option` field without a skip).
+    @[JSON::Field(emit_null: true)]
     getter status : Int32?
     getter body : String
+    @[JSON::Field(emit_null: true)]
     getter provider_request_id : String?
     @[JSON::Field(emit_null: false)]
     getter code : String?

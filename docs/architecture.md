@@ -148,6 +148,10 @@ src/
 │   │   └── listing.cr              #   Model listing types
 │   │
 │   ├── provider_response.cr        # Provider response parsing
+│   ├── provider_error.cr           # The unified operation error — classification, retry verdict, preserved reply
+│   ├── error_kind.cr               #   Normalized failure classification and its wire codes
+│   ├── error_report.cr             #   A failure's wire form — kind, verdict, provider facts, source chain
+│   ├── error_detail.cr             #   Structured recovery diagnostic (malformed tool input)
 │   ├── concurrency.cr              # Concurrency primitives — Result, channel-backed async helpers
 │   ├── telemetry.cr                # OpenTelemetry tracing — Span, ProviderRequestExt, ProviderResponseExt
 │   │
