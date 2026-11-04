@@ -151,20 +151,21 @@ describe "Driver HTTP transport (v0.43)" do
       headers: HTTP::Headers{"Content-Type" => "application/json"},
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_open(client, transport_request(framing: Crig::HttpClient::Framing::Sse))
     end
 
-    error.message.to_s.should contain("invalid content type")
+    # The wrong endpoint is a transport fault, not the provider's verdict: the
+    # error names what was wrong and carries no provider response.
+    error.kind.should eq(Crig::ErrorKind::Http)
+    error.message.to_s.should contain("content type")
     error.message.to_s.should contain("application/json")
-    # The reply the provider actually sent is the error, so its facts survive.
-    error.provider_response.try(&.status).should eq(200)
-    error.provider_response.try(&.headers).try(&.["Content-Type"]?).should eq("application/json")
+    error.provider_response.should be_nil
   end
 
   it "refuses a reply that names no content type unless the wire relaxed it" do
     strict = HttpTransportSpecClient.new(body: "data: {}\n\n".to_slice, headers: HTTP::Headers.new)
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       transport_open(strict, transport_request(framing: Crig::HttpClient::Framing::Sse))
     end
 
@@ -184,14 +185,16 @@ describe "Driver HTTP transport (v0.43)" do
       headers: HTTP::Headers{"Content-Type" => "application/json", "x-request-id" => "req_9"},
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_open(client, transport_request)
     end
 
-    error.provider_response.try(&.status).should eq(429)
-    error.provider_response.try(&.body).should eq(body)
-    error.provider_response.try(&.provider_request_id).should eq("req_9")
-    error.provider_response.try(&.headers).try(&.["x-request-id"]?).should eq("req_9")
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
+    error.provider_response_status.should eq(429)
+    error.provider_response_body.should eq(body)
+    error.provider_request_id.should eq("req_9")
+    error.provider_response_headers.try(&.["x-request-id"]?).should eq("req_9")
+    error.retryable?.should be_true
   end
 
   it "preserves a transport-reported failure's status, body and headers" do
@@ -200,25 +203,27 @@ describe "Driver HTTP transport (v0.43)" do
       failure: Crig::HttpClient::Error.invalid_status_code_with_details(503, "unavailable", headers),
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_open(client, transport_request)
     end
 
-    error.provider_response.try(&.status).should eq(503)
-    error.provider_response.try(&.body).should eq("unavailable")
-    error.provider_response.try(&.headers).try(&.["x-request-id"]?).should eq("req_5")
-    error.provider_response.try(&.provider_request_id).should eq("req_5")
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
+    error.provider_response_status.should eq(503)
+    error.provider_response_body.should eq("unavailable")
+    error.provider_response_headers.try(&.["x-request-id"]?).should eq("req_5")
+    error.provider_request_id.should eq("req_5")
   end
 
   it "maps a transport failure that names no status to an HTTP error" do
     client = HttpTransportSpecClient.new(failure: Crig::HttpClient::Error.protocol("connection refused"))
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_open(client, transport_request)
     end
 
-    error.kind.http_error?.should be_true
+    error.kind.should eq(Crig::ErrorKind::Http)
     error.provider_response.should be_nil
+    error.retryable?.should be_false
   end
 
   it "reads the request id from the header the wire names, and an empty one as no id" do
@@ -257,19 +262,20 @@ describe "Driver HTTP transport (v0.43)" do
       streaming_headers: HTTP::Headers{"Content-Type" => "text/plain", "x-request-id" => "req_6"},
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_open(client, transport_request(framing: Crig::HttpClient::Framing::Sse), Crig::Wire::Mode::Streaming)
     end
 
-    error.provider_response.try(&.status).should eq(502)
-    error.provider_response.try(&.body).should eq("data: one\n\n")
-    error.provider_response.try(&.provider_request_id).should eq("req_6")
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
+    error.provider_response_status.should eq(502)
+    error.provider_response_body.should eq("data: one\n\n")
+    error.provider_request_id.should eq("req_6")
   end
 
   it "refuses to open a streamed reply for a multipart request" do
     client = HttpTransportSpecClient.new
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_open(
         client,
         transport_request(framing: Crig::HttpClient::Framing::Sse, multipart: true),
@@ -277,7 +283,7 @@ describe "Driver HTTP transport (v0.43)" do
       )
     end
 
-    error.kind.request_error?.should be_true
+    error.kind.should eq(Crig::ErrorKind::Request)
     error.message.to_s.should contain("multipart request cannot open a streamed reply")
     client.streaming_requests.should be_empty
   end
@@ -293,8 +299,8 @@ describe "Driver HTTP transport (v0.43)" do
     frames = opened.frames.each
 
     frames.next.as(Crig::HttpClient::WireFrame).as_str.should eq("one")
-    expect_raises(Crig::Completion::CompletionError) { frames.next }
-    expect_raises(Crig::Completion::CompletionError) { frames.next }
+    expect_raises(Crig::ProviderError) { frames.next }
+    expect_raises(Crig::ProviderError) { frames.next }
   end
 
   it "reads a whole-framed reply as a unary one even in streaming mode" do

@@ -2,7 +2,7 @@ require "http/client"
 require "json"
 require "uri"
 require "../http_client"
-require "../completion"
+require "../provider_error"
 require "../wire/encoded"
 require "../wire/exchange"
 require "../wire/opened"
@@ -23,9 +23,10 @@ module Crig
     # opened ends its frames. Upstream reports that in-band through
     # `Result<WireFrame, ProviderError>`; Crystal's frames carry no error, so a
     # mid-reply failure is raised by the frame iterator (the same reading the
-    # ported `Streamed` documents). Failures are `CompletionError`s with the
-    # status, headers and request id of the reply they report, standing in for
-    # upstream's unified `ProviderError` until Phase 4.
+    # ported `Streamed` documents). Every failure it raises is the unified
+    # `ProviderError`: a non-success reply is preserved whole (status, body,
+    # headers, request id) as `ProviderResponse`, a transport fault is `Http`,
+    # and a request it will not send is `Request`.
     class HttpTransport(C)
       include Crig::Wire::Transport
 
@@ -96,7 +97,7 @@ module Crig
       ) : Crig::Wire::Opened(Crig::HttpClient::WireFrame)
         sent = fetch(client, request, payload)
         if failure = wrong_content_type(sent.headers, payload.framing, payload.relaxed_content_type?)
-          raise rejected_content_type(failure, sent.status, sent.headers, sent.request_id)
+          raise rejected_content_type(failure)
         end
 
         Crig::Wire::Opened(Crig::HttpClient::WireFrame).new(
@@ -122,8 +123,8 @@ module Crig
         if error = result.error
           raise transport_failure(error, payload.request_id_header)
         end
-        response = result.value || raise Crig::Completion::CompletionError.http_error(
-          Crig::HttpClient::Error.protocol("the client answered a streamed send with no reply")
+        response = result.value || raise Crig::ProviderError.response(
+          "the client answered a streamed send with no reply"
         )
 
         # Any status but 200 is a reply the driver will not stream, a 204
@@ -133,7 +134,7 @@ module Crig
         end
         request_id = request_id_from(response.headers, payload.request_id_header)
         if failure = wrong_content_type(response.headers, payload.framing, payload.relaxed_content_type?)
-          raise rejected_content_type(failure, response.status_code, response.headers, request_id)
+          raise rejected_content_type(failure)
         end
 
         Crig::Wire::Opened(Crig::HttpClient::WireFrame).new(
@@ -161,8 +162,8 @@ module Crig
         if error = result.error
           raise transport_failure(error, payload.request_id_header)
         end
-        response = result.value || raise Crig::Completion::CompletionError.http_error(
-          Crig::HttpClient::Error.protocol("the client answered a send with no reply")
+        response = result.value || raise Crig::ProviderError.response(
+          "the client answered a send with no reply"
         )
 
         headers = response.headers
@@ -234,16 +235,18 @@ module Crig
       end
 
       # A non-success reply, preserved whole: its status, its body, the headers
-      # that name the request id, and the request id itself.
+      # that name the request id, and the request id itself (upstream
+      # `ProviderError::ProviderResponse`).
       private def rejected_reply(
         status : Int32,
         body : Bytes,
         headers : HTTP::Headers,
         request_id : String?,
-      ) : Crig::Completion::CompletionError
-        Crig::Completion::CompletionError
-          .from_http_response_with_request_id(status, Crig::HttpClient.decode_text(body), request_id)
+      ) : Crig::ProviderError
+        Crig::ProviderError
+          .from_http_response(status, Crig::HttpClient.decode_text(body))
           .with_response_headers(headers)
+          .with_provider_request_id(request_id)
       end
 
       # A reply the transport refused to stream, read to its end (bounded in
@@ -251,7 +254,7 @@ module Crig
       private def rejected_stream(
         response : Crig::HttpClient::StreamingResponse,
         request_id_header : String?,
-      ) : Crig::Completion::CompletionError
+      ) : Crig::ProviderError
         body = read_rejected_body(response)
         rejected_reply(
           response.status_code,
@@ -275,44 +278,30 @@ module Crig
         bytes
       end
 
-      # A reply that is not the event stream the wire asked for: the status and
-      # headers still say what the provider answered with.
-      private def rejected_content_type(
-        failure : ContentTypeFailure,
-        status : Int32,
-        headers : HTTP::Headers,
-        request_id : String?,
-      ) : Crig::Completion::CompletionError
-        named = (failure.content_type || "").inspect
-        provider_response = Crig::ProviderResponseError.new(status: status, headers: headers)
-          .with_provider_request_id(request_id)
-        Crig::Completion::CompletionError.new(
-          "HttpError: invalid content type was returned: #{named}",
-          Crig::Completion::CompletionError::Kind::HttpError,
-          provider_response: provider_response,
+      # A reply that is not the event stream the wire asked for. It is a
+      # transport fault rather than the provider's verdict — the framer would
+      # read nothing off it — so the reply's own facts do not ride on it, as
+      # upstream's `from_transport_error(InvalidContentType)` keeps none.
+      private def rejected_content_type(failure : ContentTypeFailure) : Crig::ProviderError
+        Crig::ProviderError.from_transport_error(
+          Crig::HttpClient::Error.invalid_content_type(failure.content_type || "")
         )
       end
 
       # The transport's own failure: a reply it reported as an error keeps the
-      # status, body and headers it names; a response-less failure is an HTTP
-      # error.
+      # status, body, headers and request id it names; a response-less failure
+      # is an HTTP error.
       private def transport_failure(
         error : Crig::HttpClient::Error,
         request_id_header : String?,
-      ) : Crig::Completion::CompletionError
-        if status = error.non_success_status
-          headers = error.non_success_headers
-          request_id = headers.try { |named| request_id_from(named, request_id_header) }
-          return Crig::Completion::CompletionError
-            .from_http_response_with_request_id(status, error.non_success_body || "", request_id)
-            .with_response_headers(headers)
-        end
-
-        Crig::Completion::CompletionError.http_error(error)
+      ) : Crig::ProviderError
+        request_id = error.non_success_headers.try { |named| request_id_from(named, request_id_header) }
+        Crig::ProviderError.from_transport_error(error)
+          .with_provider_request_id(request_id)
       end
 
-      private def streamed_multipart_error : Crig::Completion::CompletionError
-        Crig::Completion::CompletionError.invalid_request("a multipart request cannot open a streamed reply")
+      private def streamed_multipart_error : Crig::ProviderError
+        Crig::ProviderError.request("a multipart request cannot open a streamed reply")
       end
 
       private def failed(error : Exception) : Crig::Wire::Opening(Crig::HttpClient::WireFrame)
@@ -329,12 +318,12 @@ module Crig
         @sse : Crig::HttpClient::SseFramer?
         @ndjson : Crig::HttpClient::NdjsonFramer?
         @done : Bool
-        @failure : Crig::Completion::CompletionError?
+        @failure : Crig::ProviderError?
 
         def initialize(
           @stream : Crig::HttpClient::Stream(Crig::HttpClient::Result(Bytes, Crig::HttpClient::Error)),
           framing : Crig::HttpClient::Framing,
-          @on_error : Proc(Crig::HttpClient::Error, Crig::Completion::CompletionError),
+          @on_error : Proc(Crig::HttpClient::Error, Crig::ProviderError),
         )
           @pending = [] of Crig::HttpClient::WireFrame
           @sse = framing.sse? ? Crig::HttpClient::SseFramer.new : nil
@@ -365,7 +354,7 @@ module Crig
           end
         end
 
-        private def conclude(failure : Crig::Completion::CompletionError) : NoReturn
+        private def conclude(failure : Crig::ProviderError) : NoReturn
           @done = true
           @failure = failure
           raise failure

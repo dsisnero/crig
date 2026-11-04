@@ -76,12 +76,13 @@ describe Crig::Providers::OpenAI::CompletionModel do
     server = server.not_nil!
 
     client = Crig::Providers::OpenAI::CompletionsClient.new("test-key", "#{server.base_url}/v1")
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       client.completion_model("gpt-4o").completion(wire_model_prompt)
     end
 
-    error.provider_response.try(&.status).should eq(429)
-    error.provider_response.try(&.headers).try(&.["retry-after"]?).should eq("7")
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
+    error.provider_response_status.should eq(429)
+    error.provider_response_headers.try(&.["retry-after"]?).should eq("7")
     server.close
   end
 end

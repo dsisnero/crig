@@ -13,7 +13,7 @@ private def phase_4_request_id_server(header : String)
   {http_server, "http://127.0.0.1:#{address.port}"}
 end
 
-private def expect_phase_4_request_id(error : Crig::Completion::CompletionError)
+private def expect_phase_4_request_id(error : Crig::Completion::CompletionError | Crig::ProviderError)
   error.kind.provider_response?.should be_true
   error.provider_response_status.should eq(429)
   error.provider_response_body.should eq(%({"error":{"message":"rate limited"}}))
@@ -39,13 +39,15 @@ describe "Phase 4 provider request IDs" do
     http_server, base_url = phase_4_request_id_server("x-request-id")
     client = Crig::Providers::OpenAI::Client.new("test-key", "#{base_url}/v1")
 
+    # The Responses API is still a legacy adapter; the Chat wire already
+    # reports the unified error.
     responses_error = expect_raises(Crig::Completion::CompletionError) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O)
         .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
     end
     expect_phase_4_request_id(responses_error)
 
-    chat_error = expect_raises(Crig::Completion::CompletionError) do
+    chat_error = expect_raises(Crig::ProviderError) do
       client.completions_api.completion_model(Crig::Providers::OpenAI::GPT_4O)
         .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
     end
@@ -57,7 +59,7 @@ describe "Phase 4 provider request IDs" do
     http_server, base_url = phase_4_request_id_server("x-request-id")
     client = Crig::Providers::Groq::Client.new("test-key", base_url)
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       client.completion_model(Crig::Providers::Groq::LLAMA_3_1_8B_INSTANT)
         .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
     end

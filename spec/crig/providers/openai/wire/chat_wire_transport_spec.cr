@@ -92,12 +92,14 @@ describe "Chat wire over the HTTP transport (v0.43)" do
       headers: HTTP::Headers{"Content-Type" => "application/json", "x-request-id" => "req_3"},
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       transport_chat_wire(client).call(transport_chat_request)
     end
 
-    error.provider_response.try(&.status).should eq(401)
-    error.provider_response.try(&.body).should eq(body)
-    error.provider_response.try(&.provider_request_id).should eq("req_3")
+    # The driver hands the transport's unified error through unchanged.
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
+    error.provider_response_status.should eq(401)
+    error.provider_response_body.should eq(body)
+    error.provider_request_id.should eq("req_3")
   end
 end

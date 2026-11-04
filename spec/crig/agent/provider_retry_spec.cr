@@ -8,7 +8,7 @@ class TransientThenSuccessModel
 
   getter calls = 0
 
-  def initialize(@failures : Int32, @retryable : Bool = true)
+  def initialize(@failures : Int32, @retryable : Bool = true, @unified : Bool = false)
   end
 
   def completion(request : Crig::Completion::Request::CompletionRequest)
@@ -30,7 +30,16 @@ class TransientThenSuccessModel
     Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt)
   end
 
-  private def transient_error : Crig::Completion::CompletionError
+  # A wire-driven model fails with the unified error and a legacy adapter with
+  # the stand-in family; the run reads the verdict from either.
+  private def transient_error : Exception
+    if @unified
+      return Crig::ProviderError.from_http_response(
+        @retryable ? 503 : 400,
+        "transient provider failure",
+      )
+    end
+
     response = Crig::ProviderResponseError.without_status("transient provider failure")
     response = @retryable ? response.with_transient(true) : response.with_refusal(true)
     Crig::Completion::CompletionError.new(
@@ -88,6 +97,29 @@ module Crig
       end
 
       model.calls.should eq(4) # initial attempt + 3 retries
+    end
+
+    it "re-issues a retryable failure raised as the unified provider error" do
+      model = TransientThenSuccessModel.new(2, unified: true)
+
+      response = AgentRunner(typeof(model)).new(model)
+        .max_turns(1)
+        .run(Completion::Message.user("answer"))
+
+      response.output.should eq("ok")
+      model.calls.should eq(3)
+    end
+
+    it "does not retry a non-retryable unified provider error" do
+      model = TransientThenSuccessModel.new(10, retryable: false, unified: true)
+
+      expect_raises(Crig::ProviderError, /transient provider failure/) do
+        AgentRunner(typeof(model)).new(model)
+          .max_turns(1)
+          .run(Completion::Message.user("answer"))
+      end
+
+      model.calls.should eq(1)
     end
 
     it "does not retry a non-retryable provider failure" do

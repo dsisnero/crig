@@ -158,7 +158,7 @@ describe Crig::Providers::Copilot::CompletionModel do
     end
     next unless server
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       copilot_wire_client(server.base_url).completion_model("gpt-4o").completion(copilot_wire_prompt)
     end
 
