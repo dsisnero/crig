@@ -82,6 +82,23 @@ module Crig
         Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name)
       end
 
+      # Check that the provider accepts the configured credentials (upstream
+      # `Model::verify`): the verify operation's request is empty and its reply
+      # is not interpreted, so the status is the answer. A 401 or 403 is the
+      # credential's verdict (`ProviderError::InvalidAuthentication`), keeping
+      # the reply; every other failure classifies as it does for any other
+      # operation.
+      #
+      # Only a model on a verify wire has an empty request, so calling this
+      # elsewhere is a compile error, as upstream's `W: Wire<Op = Verify>`
+      # bound is.
+      def verify : Nil
+        call(nil)
+        nil
+      rescue error : Crig::ProviderError
+        raise Crig::ProviderError.authentication(error)
+      end
+
       # Every model the provider lists, every page followed in order
       # (upstream `Model::list`). Paging stops at a cursor that repeats the one
       # just answered, and after a bounded number of pages.

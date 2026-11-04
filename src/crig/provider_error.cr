@@ -188,6 +188,31 @@ module Crig
       new(Variant::DuplicateCallId, duplicate_id: id)
     end
 
+    # A 401 or 403 reply for a credential check is a verdict on the credential
+    # rather than a provider failure (upstream `client/verify.rs`::
+    # `authentication`), keeping the reply — status, body, headers, request id
+    # — so a caller can still read what the server said. Every other failure,
+    # a rejected credential included when it is not 401/403, is unchanged.
+    def self.authentication(error : ProviderError) : self
+      response = error.provider_response
+      return error unless response && error.preserved_reply?
+
+      case response.status
+      when 401, 403
+        invalid_authentication(response)
+      else
+        error
+      end
+    end
+
+    # Whether this failure is the provider's preserved reply (upstream
+    # `ProviderError::ProviderResponse`), rather than a verdict already read off
+    # one: a rejected credential, an expired cache handle, or a report a relay
+    # delivered.
+    def preserved_reply? : Bool
+      @variant.provider_response?
+    end
+
     # The classification this failure reports as. A relayed failure reports as
     # the report it delivered.
     def kind : ErrorKind
