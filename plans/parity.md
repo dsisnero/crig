@@ -77,7 +77,7 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the unified operation error (upstream #2582, #2586):
+- `e1e8f6d` Phase 4 — the unified operation error (upstream #2582, #2586):
   `Crig::ProviderError` is now the one failure type of every provider
   operation, with upstream's variants (`Http`, `Json`, `Url`, `Request`,
   `Response`, `Provider`, `ProviderResponse`, `InvalidAuthentication`,
