@@ -77,7 +77,8 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the relay's report and `PromptError::Report` (upstream #2582):
+- `c8c4d86` Phase 4 — the relay's report and `PromptError::Report`
+  (upstream #2582):
   `PromptError` gained `Kind::Report` carrying a delivered `ErrorReport` as its
   message (unprefixed, as upstream renders it) with the provider facts
   forwarded from a wrapped completion error or the report;
