@@ -87,11 +87,13 @@ module Crig
           item = stream.next_item
           break unless item
           events = @assembler.ingest(item)
-        rescue ex : Crig::Operation::MalformedToolInput
+        rescue error : Crig::ProviderError
           # The reply ended with the call's parse failure: nothing after it is
           # readable, so this is the turn's last event set.
+          detail = error.malformed_input
+          raise error unless detail
           @ended = true
-          events = @assembler.surface_malformed_input(ex)
+          events = @assembler.surface_malformed_input(detail)
         end
         outcome = process(stream, events, item)
         return outcome if outcome
@@ -244,7 +246,7 @@ module Crig
       end
 
       def to_completion_response : Crig::Completion::CompletionResponse(String)
-        raise Crig::Wire::TruncatedError.new
+        raise Crig::ProviderError.truncated
       end
     end
   end

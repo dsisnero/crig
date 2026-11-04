@@ -125,7 +125,7 @@ module Crig
             # ended: some dialects never send the sentinel. A stream that
             # stops without a terminal signal is truncated.
             def eof(writer : Writer) : Crig::Wire::Flow
-              raise Crig::Wire::TruncatedError.new unless @saw_terminal
+              raise Crig::ProviderError.truncated unless @saw_terminal
 
               finish(writer)
             end
@@ -315,7 +315,7 @@ module Crig
               # A bare terminator without valid content cannot establish
               # success.
               unless @saw_any_valid_frame
-                raise Crig::Wire::TruncatedError.new
+                raise Crig::ProviderError.truncated
               end
 
               end_reply(writer, streamed: true)

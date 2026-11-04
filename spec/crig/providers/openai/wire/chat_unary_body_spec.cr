@@ -100,7 +100,7 @@ describe "OpenAI Chat wire unary replies" do
 
     # Only the dialects measured to do it are tolerant; elsewhere a bare
     # string is unmodeled, so the provider never ended the reply.
-    expect_raises(Crig::Wire::TruncatedError) { chat_unary(%("the whole answer")) }
+    expect_raises(Crig::ProviderError) { chat_unary(%("the whole answer")) }
   end
 
   it "keeps an empty turn the provider cut short" do

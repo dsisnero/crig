@@ -62,7 +62,7 @@ module Crig
         return if step(decoder, shared, frame).ended?
       end
       writer = Wire::Out(Op, E, EndT, F).new(shared)
-      raise Wire::TruncatedError.new if decoder.eof(writer).more?
+      raise Crig::ProviderError.truncated if decoder.eof(writer).more?
     end
 
     # Fold a fed reply (upstream `driver::settle`): absorb its event items
@@ -82,7 +82,7 @@ module Crig
         raw: raw,
         provider_request_id: reply.provider_request_id,
       )
-      end_value = shared.end_value || raise Wire::TruncatedError.new
+      end_value = shared.end_value || raise Crig::ProviderError.truncated
       shared.fold.finish(end_value, final)
     end
 

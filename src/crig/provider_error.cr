@@ -215,6 +215,13 @@ module Crig
       @variant.provider_response?
     end
 
+    # Whether the reply stopped before the provider ended it (upstream
+    # `ProviderError::Truncated`): the one failure worth another attempt
+    # besides a transient transport fault or a retryable reply.
+    def truncated? : Bool
+      @variant.truncated?
+    end
+
     # The classification this failure reports as. A relayed failure reports as
     # the report it delivered.
     def kind : ErrorKind

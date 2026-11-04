@@ -36,7 +36,7 @@ module Crig
           end
         end
         flow = @decoder.eof(Crig::Wire::Out(Op, E, EndT, F).new(@shared))
-        raise Crig::Wire::TruncatedError.new if flow.more?
+        raise Crig::ProviderError.truncated if flow.more?
         false
       end
 

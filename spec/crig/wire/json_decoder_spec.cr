@@ -50,7 +50,7 @@ describe Crig::Wire::Json do
     shared = wire_spec_shared
     writer = WireSpecOut.new(shared)
 
-    expect_raises(Crig::Wire::TruncatedError) do
+    expect_raises(Crig::ProviderError) do
       WireSpecJson.new.eof(writer)
     end
   end

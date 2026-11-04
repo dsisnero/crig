@@ -68,7 +68,7 @@ module Crig
         if response = stored_response
           return response.as(Op::Response)
         end
-        end_value = @shared.end_value || raise Crig::Wire::TruncatedError.new
+        end_value = @shared.end_value || raise Crig::ProviderError.truncated
         @shared.fold.finish(end_value, current_reply)
       end
 

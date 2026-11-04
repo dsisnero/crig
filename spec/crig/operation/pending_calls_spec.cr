@@ -161,10 +161,10 @@ describe Crig::Operation::Turn do
     turn = Crig::Operation::Turn.new("openai")
 
     turn.call_fragment(0, pending_fragment(id: "call_same", name: "add", arguments: %({"a":1})))
-    error = expect_raises(Crig::Operation::DuplicateCallId) do
+    error = expect_raises(Crig::ProviderError) do
       turn.call_fragment(1, pending_fragment(id: "call_same", name: "add", arguments: %({"a":2})))
     end
-    error.call_id.should eq("call_same")
+    error.duplicate_id.should eq("call_same")
     error.message.should eq("ResponseError: the provider named two tool calls `call_same`")
   end
 
@@ -263,7 +263,7 @@ describe Crig::Operation::Turn do
     turn = Crig::Operation::Turn.new("openai")
 
     turn.call_fragment(0, pending_fragment(id: "call_1", name: "add", arguments: %({"a":)))
-    expect_raises(Crig::Operation::MalformedToolInput) do
+    expect_raises(Crig::ProviderError) do
       turn.close_pending(items, 0)
     end
     turn.pending_calls.should be_empty

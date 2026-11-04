@@ -19,9 +19,11 @@ private DRIVER_TOOL             = "add"
 # fails while the reply is drained to build the legacy choice sequence, so the
 # error surfaces when the stream is opened rather than while it is iterated
 # (documented divergence, `plans/parity.md`).
-private def driver_malformed_input : Crig::Operation::MalformedToolInput
-  Crig::Operation::MalformedToolInput.new(
-    DRIVER_TOOL, DRIVER_CALL_ID, DRIVER_RAW_ARGS, DRIVER_MALFORMED_DETAIL)
+private def driver_malformed_input : Crig::ProviderError
+  Crig::ProviderError.malformed_tool_input(
+    Crig::Operation::MalformedToolInput.new(
+      DRIVER_TOOL, DRIVER_CALL_ID, DRIVER_RAW_ARGS, DRIVER_MALFORMED_DETAIL)
+  )
 end
 
 # A reply that streams text and then a call the turn does not allow.
@@ -97,7 +99,7 @@ private class InBandMalformedStream
   end
 
   def to_completion_response : Crig::Completion::CompletionResponse(String)
-    raise Crig::Wire::TruncatedError.new
+    raise Crig::ProviderError.truncated
   end
 end
 

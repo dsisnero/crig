@@ -327,8 +327,10 @@ module Crig
     private def drive_streamed_model(driver : StreamedTurnDriver, model : M, request) : StreamedTurnOutcome
       begin
         stream = open_stream(model, request)
-      rescue ex : Operation::MalformedToolInput
-        return driver.drive_malformed(ex)
+      rescue ex : Crig::ProviderError
+        detail = ex.malformed_input
+        raise ex unless detail
+        return driver.drive_malformed(detail)
       end
       driver.drive(stream)
     end

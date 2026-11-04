@@ -141,12 +141,12 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
       CHAT_DONE,
     ])
 
-    error = expect_raises(Crig::Operation::DuplicateCallId) do
+    error = expect_raises(Crig::ProviderError) do
       while stream.next_item
       end
     end
-    error.call_id.should eq("call_same")
-    expect_raises(Crig::Operation::DuplicateCallId) do
+    error.duplicate_id.should eq("call_same")
+    expect_raises(Crig::ProviderError) do
       stream.finish
     end
   end

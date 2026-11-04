@@ -47,13 +47,14 @@ describe Crig::Streaming::RelayedStream do
     events = origin.into_relay.select { |relayed| relayed.kind.item? }
     relayed = Crig::Streaming::RelayedStream.relay("mock", events)
 
-    expect_raises(Crig::Wire::TruncatedError) do
+    error = expect_raises(Crig::ProviderError) do
       while relayed.next_item
       end
     end
-    expect_raises(Crig::Wire::TruncatedError) do
-      relayed.finish
-    end
+    error.truncated?.should be_true
+    error.kind.should eq(Crig::ErrorKind::Response)
+    error.retryable?.should be_true
+    expect_raises(Crig::ProviderError) { relayed.finish }.truncated?.should be_true
   end
 
   it "keeps a relayed error's class" do

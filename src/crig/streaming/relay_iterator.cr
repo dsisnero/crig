@@ -27,11 +27,9 @@ module Crig
           if item = @stream.next_item
             return Crig::Streaming::Relayed.item(item)
           end
-        rescue Crig::Wire::TruncatedError
-          @finished = true
-          return Iterator::Stop::INSTANCE
         rescue error : Crig::ProviderError
           @finished = true
+          return Iterator::Stop::INSTANCE if error.truncated?
           raise Crig::ProviderError.relayed(error.report)
         rescue error : Exception
           @finished = true
@@ -42,11 +40,9 @@ module Crig
           response = @stream.finish
           @finished = true
           Crig::Streaming::Relayed.done(response)
-        rescue Crig::Wire::TruncatedError
-          @finished = true
-          Iterator::Stop::INSTANCE
         rescue error : Crig::ProviderError
           @finished = true
+          return Iterator::Stop::INSTANCE if error.truncated?
           raise Crig::ProviderError.relayed(error.report)
         rescue error : Exception
           @finished = true

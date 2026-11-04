@@ -6,7 +6,6 @@ require "../streaming/event"
 require "../json_utils"
 require "./arguments"
 require "./call_fragment"
-require "./duplicate_call_id"
 require "./finish"
 require "./seal"
 require "./if_malformed"
@@ -257,7 +256,7 @@ module Crig
       end
 
       # Writer: open a tool call with its id and name. A provider id another
-      # call of this reply already used is `DuplicateCallId`.
+      # call of this reply already used is `ProviderError::DuplicateCallId`.
       def open_call(
         id : String,
         name : String,
@@ -265,7 +264,7 @@ module Crig
         provider_issued : Bool = false,
       ) : Int32
         if provider_issued && !@provider_ids.add?(id)
-          raise DuplicateCallId.new(id)
+          raise Crig::ProviderError.duplicate_call_id(id)
         end
 
         draft(CallDraft.new(id, name, item_id, provider_issued))
@@ -344,7 +343,7 @@ module Crig
 
       # Writer: buffer one fragment of the tool call the provider streams
       # under `index`. The call opens when its id and name are both known; a
-      # provider id another call already has is `DuplicateCallId`.
+      # provider id another call already has is `ProviderError::DuplicateCallId`.
       def call_fragment(index : Int32, fragment : CallFragment) : Nil
         pending = @pending[index]? || (@pending[index] = Pending.new)
         if id = fragment.id
@@ -616,7 +615,9 @@ module Crig
           nil
         in .fail?
           @drafts[slot] = ClosedDraft.new
-          raise MalformedToolInput.new(draft.name, draft.id, draft.arguments.text, error.message || "invalid JSON")
+          raise Crig::ProviderError.malformed_tool_input(
+            MalformedToolInput.new(draft.name, draft.id, draft.arguments.text, error.message || "invalid JSON"),
+          )
         end
       end
 

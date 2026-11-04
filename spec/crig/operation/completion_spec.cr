@@ -168,7 +168,7 @@ describe Crig::Operation::Turn do
     slot = turn.open_call("call_1", "lookup")
     turn.push_arguments(slot, "{not json")
 
-    expect_raises(Crig::Operation::MalformedToolInput) do
+    expect_raises(Crig::ProviderError) do
       turn.close_call(items, slot)
     end
   end

@@ -1,12 +1,14 @@
 module Crig
   module Operation
-    # A closed tool call whose accumulated arguments do not parse (upstream
-    # `ProviderError::MalformedToolInput`, #2538).
+    # The payload of a tool block the provider declared complete whose input is
+    # not valid JSON (upstream `error::MalformedToolInput`, #2538).
     #
+    # It is a value, not a failure: the failure it belongs to is
+    # `Crig::ProviderError.malformed_tool_input`, which carries it as its
+    # `malformed_input` and renders it in the report's structured detail.
     # Crystal's `Exception` owns `#message`, so the tool's name is `tool_name`
-    # and the parser's reason is `detail` (documented divergence). The
-    # Phase 4 unified operation error replaces this exception.
-    class MalformedToolInput < Exception
+    # and the parser's reason is `detail` (documented divergence).
+    struct MalformedToolInput
       getter tool_name : String
       getter call_id : String
       # The argument text the reply accumulated, verbatim.
@@ -15,7 +17,6 @@ module Crig
       getter detail : String
 
       def initialize(@tool_name : String, @call_id : String, @raw : String, @detail : String)
-        super("tool call #{@tool_name} (#{@call_id}) sent arguments that do not parse: #{@detail}")
       end
     end
   end

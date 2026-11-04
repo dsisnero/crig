@@ -64,7 +64,7 @@ module Crig
           # The origin's stream ended without folding a response: it was cut
           # short (upstream queues `ProviderError::Truncated`).
           @events_ended = true
-          raise Crig::Wire::TruncatedError.new
+          raise Crig::ProviderError.truncated
         end
 
         case event.kind

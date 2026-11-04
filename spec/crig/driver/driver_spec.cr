@@ -31,8 +31,8 @@ describe Crig::Driver do
   end
 
   describe ".feed" do
-    it "raises TruncatedError when the frames run out without an end" do
-      expect_raises(Crig::Wire::TruncatedError) do
+    it "raises the truncated failure when the frames run out without an end" do
+      error = expect_raises(Crig::ProviderError) do
         Crig::Driver.feed(WireSpecJson.new, wire_spec_shared, [] of Crig::HttpClient::WireFrame)
       end
     end

@@ -77,9 +77,11 @@ describe "Driver model (v0.43)" do
         WireSpecLocalTransport.new([] of Crig::HttpClient::WireFrame),
       )
 
-      expect_raises(Crig::Wire::TruncatedError) do
+      error = expect_raises(Crig::ProviderError) do
         model.call("say hi")
       end
+      error.truncated?.should be_true
+      error.retryable?.should be_true
     end
   end
 end

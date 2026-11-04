@@ -1,18 +1,9 @@
 require "../wire"
 require "./flow"
+require "../provider_error"
 
 module Crig
   module Wire
-    # The reply stopped before the provider ended it: its frames ran out
-    # without the provider's end (upstream `ProviderError::Truncated`, #2538).
-    # Upstream returns this from a decoder's `eof`; Crystal expresses the
-    # upstream `Result` as an exception.
-    class TruncatedError < Exception
-      def initialize
-        super("the reply stopped before the provider ended it")
-      end
-    end
-
     # Synchronous state machine for one reply (upstream `wire::Decoder`,
     # #2538). It classifies frames and decodes known events into the reply's
     # writer, without transport access and without being told how the reply
@@ -32,9 +23,10 @@ module Crig
 
       # The frames ran out without an end. A decoder that already saw the
       # provider's end, in a form the provider sends before its last frame,
-      # ends the reply here; otherwise the reply is truncated.
+      # ends the reply here; otherwise the reply is truncated
+      # (`Crig::ProviderError.truncated`, upstream `ProviderError::Truncated`).
       def eof(writer : OutT) : Flow
-        raise TruncatedError.new
+        raise Crig::ProviderError.truncated
       end
     end
   end

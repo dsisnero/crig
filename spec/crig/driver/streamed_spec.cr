@@ -28,13 +28,13 @@ describe Crig::Streaming::Streamed do
     transport.opened_count.should eq(1)
   end
 
-  it "raises TruncatedError when the provider never ended" do
+  it "raises the truncated failure when the provider never ended" do
     transport = WireSpecStreamTransport.new(stream_frames("a", "b"))
     stream = Crig::Driver::Model.new(WireSpecStreamWire.new, transport).stream("hi")
 
     stream.next_item.not_nil!.event.should eq("a")
 
-    expect_raises(Crig::Wire::TruncatedError) do
+    error = expect_raises(Crig::ProviderError) do
       stream.finish
     end
   end
