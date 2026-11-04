@@ -36,14 +36,14 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — the unified operation error has landed
-(`Crig::ProviderError`, `Crig::ErrorKind`, `Crig::ErrorReport`, the retry and
-transient tables, the report goldens), so what is left is the work it unblocks:
-`Model#verify`'s 401/403 reclassification, a failed listing page's
-provider/path annotation, the unary failure's status/headers, the relay's
-`ErrorReport`, and the request-error classification (`EncodeError`). Phase 2's
-operations are complete, Phase 7 is complete, and Phase 12's cassette harness
-is complete.
+**Current focus:** Phase 4 — retiring `CompletionError`, the last stand-in.
+Everything else the unified error unblocked has landed (`Model#verify`'s
+verdict, a failed page's `with_route`, the transport's failures, the relay's
+report, `EncodeError` on every encode path, the wire/writer stand-ins and the
+embedding boundaries). The epic's recipe, ordered slices (start with the
+compatible adapters' tail) and gotchas are in [`plans/v43.md`](./v43.md)'s
+stand-in item, section "Retiring `CompletionError`". Phase 2's operations are
+complete, Phase 7 is complete, and Phase 12's cassette harness is complete.
 
 1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
@@ -716,22 +716,27 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
 
 ### Next up (ordered candidates)
 
-1. **Phase 4 — migrate the legacy adapters off `CompletionError`.** Every other
+1. **Phase 4 — retire `CompletionError` (the last stand-in).** Every other
    error surface has landed (unified type, report, transport, verdicts, encode
-   classification, wire/writer stand-ins, embedding boundaries), so what is left
-   of the error work is the family the *adapters* still raise. It is an epic:
-   `CompletionError` is the public failure of every legacy provider model and
-   client, with specs pinning its kinds and messages
-   (`spec/crig/completion/error_spec.cr`, the provider specs, the
-   OpenAI-compatible adapter's documented divergence in
-   `src/crig/providers/internal/openai_chat_completions_compatible.cr`).
-   Suggested split, one adapter family per commit, each converted at its own
-   boundary and each collapsing one use of the run's interim bridge
-   (`AgentRunner#retryable_provider_failure?`):
-   - the non-OpenAI chat families (Anthropic, Gemini, Cohere, Ollama,
-     Mistral, Perplexity, xAI) in one or two commits;
-   - the OpenAI-family adapters and the compatible-adapter divergence;
-   - then delete `CompletionError` and the bridge, leaving one failure type.
+   classification, wire/writer stand-ins, embedding boundaries), so the only
+   failure family left is `Crig::Completion::CompletionError`: 440 references
+   in `src/` and 149 across ~60 spec files, ending with the type deleted,
+   `PromptError#/StreamingError#completion_error` typed `ProviderError`, and
+   `AgentRunner#retryable_provider_failure?` gone.
+   **The recipe, the ordered slices and the gotchas are written out in
+   [`plans/v43.md`](./v43.md)'s stand-in item ("Retiring `CompletionError`") —
+   read those before touching a raise site.** Slice order, one commit each:
+   1. the compatible adapters' tail (≈23 refs: copilot, groq, hyperbolic,
+      mira, deepseek) — the slice that fixes the recipe;
+   2. the OpenAI family (≈167 refs: Chat, Responses API, websocket, xAI, the
+      Chat stream decoder), which retires the compatible-SSE divergence and
+      flips the `completion_error` field types;
+   3. Gemini (69);
+   4. OpenRouter (45);
+   5. the non-chat legacy families one at a time: Anthropic (23), Cohere (26),
+      Ollama (25), Mistral (24);
+   6. the final cut: delete the type, the bridge, and
+      `spec/crig/completion/error_spec.cr`'s coverage of it.
    After that, in any order: the tool/memory report conversions
    (`ErrorReport.from(ToolExecutionError)`/`from(MemoryError)` and the
    `ErrorKind::Tool` payload) under the tool-surface item, the error-taxonomy
