@@ -1,3 +1,5 @@
+require "../provider_error"
+
 module Crig
   module Model
     struct Model
@@ -204,6 +206,37 @@ module Crig
           io << "Unknown error: " << @message
         end
       end
+    end
+  end
+
+  module Model
+    # Adds the provider and request path to a failed listing (upstream
+    # `model::listing::with_route`): a preserved reply records them as its
+    # route — its display then appends them, and serialization omits them — and
+    # a decode failure becomes a response error naming them beside a bounded
+    # preview of the body it could not read. Every other failure is unchanged.
+    def self.with_route(error : Crig::ProviderError, provider : String, path : String) : Crig::ProviderError
+      return error.with_provider_route("provider=#{provider} path=#{path}") if error.preserved_reply?
+
+      if error.kind.json?
+        return Crig::ProviderError.response(response_context(provider, path, error.message.to_s))
+      end
+      if error.kind.response?
+        return Crig::ProviderError.response(
+          response_context(provider, path, error.plain_message || error.message.to_s),
+        )
+      end
+
+      error
+    end
+
+    # The context a listing decode failure names: where the page was read from,
+    # what failed, and a bounded preview of the body.
+    private def self.response_context(provider : String, path : String, body : String) : String
+      bytes = body.to_slice
+      preview = ModelListingError.format_response_body_preview(bytes)
+      "provider=#{provider}\npath=#{path}\nparse_error\nbody_bytes=#{bytes.size}\n" \
+      "response_body_preview:\n#{preview}"
     end
   end
 

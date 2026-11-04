@@ -80,4 +80,20 @@ describe "Operation::ModelListing (v0.43)" do
       logs.check(:warn, /hit its #{Crig::Driver::MAX_CONTINUATION_PAGES}-page ceiling/)
     end
   end
+
+  it "names the provider and the request path when a page is rejected" do
+    model = Crig::Driver::Model.new(
+      WireSpecCatalogue.new,
+      WireSpecFailingTransport.new(
+        Crig::ProviderError.from_http_response(404, "Not found"),
+      ),
+    )
+
+    error = expect_raises(Crig::ProviderError) { model.list }
+
+    error.preserved_reply?.should be_true
+    error.provider_response_status.should eq(404)
+    # The concrete path of the request that failed, not the wire's template.
+    error.message.to_s.should contain("[provider=echo path=/v1/models]")
+  end
 end

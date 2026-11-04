@@ -1,4 +1,5 @@
 require "json"
+require "uri"
 require "../wire/mode"
 require "../wire/call"
 require "../wire/exchange"
@@ -43,27 +44,54 @@ module Crig
       # them. The driver writes the transport's request id, whole document,
       # and route onto the reply exactly once, before the fold sees it.
       def call(request)
-        descriptor = @wire.describe
-        op = W::Op.new
-        op.validate(request)
-        call = Wire::Call.new(descriptor, Wire::Mode::Unary)
-        fold = op.fold(request, call)
-        payload = @wire.encode(request, Wire::Mode::Unary)
-        shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
-        opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary)).open
-        shared.request_id = opened.request_id
-        shared.document = opened.document
-        shared.route = opened.route || ""
-        Driver.feed(@wire.decoder, shared, opened.frames)
-        # A whole body is the reply's document; a stream's is what its decoder
-        # recorded.
-        raw = shared.document || JSON::Any.new(nil)
-        reply = Wire::Reply.new(
-          provider: descriptor.name,
-          raw: raw,
-          provider_request_id: shared.request_id,
-        )
-        Driver.settle(shared, reply)
+        perform(request, routed: false)
+      end
+
+      # `call`, with a failure naming the provider and the request path it was
+      # read from (upstream `Model::call_routed`, which listing uses). The path
+      # is the reply's own when it opened, else the concrete path the request
+      # addressed: an encode or transport failure still says where it happened.
+      def call_routed(request)
+        perform(request, routed: true)
+      end
+
+      private def perform(request, routed : Bool)
+        # Assigned before the reply opens so the failure below can name it.
+        path = ""
+        begin
+          descriptor = @wire.describe
+          op = W::Op.new
+          op.validate(request)
+          call = Wire::Call.new(descriptor, Wire::Mode::Unary)
+          fold = op.fold(request, call)
+          payload = @wire.encode(request, Wire::Mode::Unary)
+          path = request_path(payload.request)
+          shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
+          opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary)).open
+          shared.request_id = opened.request_id
+          shared.document = opened.document
+          shared.route = opened.route || ""
+          if route = opened.route
+            path = route
+          end
+          Driver.feed(@wire.decoder, shared, opened.frames)
+          # A whole body is the reply's document; a stream's is what its
+          # decoder recorded.
+          raw = shared.document || JSON::Any.new(nil)
+          reply = Wire::Reply.new(
+            provider: descriptor.name,
+            raw: raw,
+            provider_request_id: shared.request_id,
+          )
+          Driver.settle(shared, reply)
+        rescue error : Crig::ProviderError
+          raise routed ? Crig::Model.with_route(error, name, path) : error
+        end
+      end
+
+      # The concrete path a request addressed, without its query.
+      private def request_path(request : HTTP::Request) : String
+        URI.parse(request.resource).path.presence || ""
       end
 
       # Open a streamed reply (upstream `Model::stream`): the reply's items as
@@ -101,17 +129,13 @@ module Crig
 
       # Every model the provider lists, every page followed in order
       # (upstream `Model::list`). Paging stops at a cursor that repeats the one
-      # just answered, and after a bounded number of pages.
-      #
-      # Upstream adds the provider and the request path to a failed page
-      # (`model::listing::with_route`); that enrichment is owed by Phase 4's
-      # unified operation error — registered in `plans/v43.md` Phase 4's
-      # "Deferred into this phase" list — so a failed page raises what it
-      # raised.
+      # just answered, and after a bounded number of pages. A failed page names
+      # the provider and the request path it was read from
+      # (`model::listing::with_route`, read through `call_routed`).
       def list : Crig::ModelList
         model = self
         pages = Crig::Driver.follow_cursors(name, "model_listing") do |cursor|
-          page = model.call(cursor)
+          page = model.call_routed(cursor)
           {page.models, page.next}
         end
         Crig::ModelList.new(pages.flat_map(&.data))

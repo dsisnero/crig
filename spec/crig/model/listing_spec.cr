@@ -1,8 +1,8 @@
 require "../../spec_helper"
 
-# Ported from `model/listing/tests.rs` (upstream #2613). The `with_route` /
-# `report()` route cells need the unified `ProviderError`/`ErrorReport` surface
-# (Phase 4) and are still pending.
+# Ported from `model/listing/tests.rs` (upstream #2613): the model shapes and
+# the listing failure enrichment (`with_route`) that names the provider and the
+# request path a page was read from.
 describe "Model::Model (v0.43)" do
   it "builds from id with no optional metadata" do
     model = Crig::ModelInfo.from_id("gpt-4")
@@ -115,5 +115,80 @@ describe "Model::ModelListingError response context (v0.43)" do
     error.message.should contain("path=/v1beta/models?pageSize=1000")
     error.message.should contain("parse_error=EOF while parsing an object")
     error.message.should contain(%({"models":[{"displayName":"broken"}]}))
+  end
+end
+
+# A failed listing names the provider and the path its page was read from
+# (ported from `model/listing/tests.rs`): a preserved reply records them as its
+# route, which its display appends and serialization drops; a decode failure
+# names them beside a bounded preview of the body it could not read; and every
+# other failure is unchanged.
+private def listing_route_error(status : Int32, body : String) : Crig::ProviderError
+  Crig::Model.with_route(
+    Crig::ProviderError.from_http_response(status, body).with_provider_request_id("req_1"),
+    "openai",
+    "/v1/models",
+  )
+end
+
+describe "listing failure context (v0.43)" do
+  it "names its provider and path on a rejected listing" do
+    error = listing_route_error(404, "Not found")
+
+    error.preserved_reply?.should be_true
+    error.provider_response_status.should eq(404)
+    error.provider_response_body.should eq("Not found")
+    error.message.should eq(
+      "ProviderResponseError: status 404 Not Found: Not found (request id: req_1) " \
+      "[provider=openai path=/v1/models]"
+    )
+  end
+
+  it "names its provider and path on a listing that did not parse" do
+    json_error =
+      begin
+        JSON.parse("{")
+        raise "expected malformed JSON"
+      rescue ex : JSON::ParseException
+        ex
+      end
+
+    [
+      Crig::ProviderError.json(json_error),
+      Crig::ProviderError.response("Invalid JSON"),
+    ].each do |failure|
+      error = Crig::Model.with_route(failure, "openai", "/v1/models")
+
+      error.kind.should eq(Crig::ErrorKind::Response)
+      error.message.to_s.should start_with("ResponseError: provider=openai\npath=/v1/models\nparse_error\n")
+    end
+  end
+
+  it "leaves a transport failure unchanged by its route" do
+    error = Crig::Model.with_route(
+      Crig::ProviderError.http(Crig::HttpClient::Error.stream_ended),
+      "openai",
+      "/v1/models",
+    )
+
+    error.kind.should eq(Crig::ErrorKind::Http)
+    error.provider_response.should be_nil
+    error.retryable?.should be_true
+  end
+
+  it "keeps its route as a diagnostic, out of serialization" do
+    error = Crig::Model.with_route(
+      Crig::ProviderError.from_http_response(401, "bad key"),
+      "openai",
+      "/v1/models",
+    )
+
+    report = error.report
+    report.message.should contain("[provider=openai path=/v1/models]")
+
+    restored = Crig::ErrorReport.from_json(report.to_json)
+    response = restored.provider_response.should_not be_nil
+    response.route.should be_nil
+    response.status.should eq(401)
   end
 end

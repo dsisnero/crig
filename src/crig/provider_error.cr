@@ -64,8 +64,10 @@ module Crig
     # The two calls the provider named alike.
     getter duplicate_id : String?
 
+    # The message this failure carries before its classification prefix, when
+    # it carries one (`Response` and `Provider` variants); nil otherwise.
+    getter plain_message : String?
     @provider_response : Crig::ProviderResponseError?
-    @plain_message : String?
 
     def initialize(
       @variant : Variant,
@@ -333,6 +335,13 @@ module Crig
     # Attaches the provider's machine-readable code for the failure.
     def with_provider_code(code : String?) : self
       map_response(&.with_code(code))
+    end
+
+    # Records where the reply was read from on the preserved reply, for a
+    # diagnostic a caller logs (upstream `ProviderResponseError::route`). It
+    # never serializes with the reply.
+    def with_provider_route(route : String?) : self
+      map_response(&.with_route(route))
     end
 
     # Replaces the preserved reply's transport retry verdict, used when its

@@ -19,6 +19,11 @@ module Crig
     getter refusal : Bool?
     @[JSON::Field(ignore: true)]
     getter headers : HTTP::Headers?
+    # The provider and request path the reply answered, when the operation
+    # records them for diagnostics (model listing does). It is the caller's
+    # context rather than the provider's reply, so it never serializes.
+    @[JSON::Field(ignore: true)]
+    getter route : String?
 
     def initialize(
       @status : Int32? = nil,
@@ -28,6 +33,7 @@ module Crig
       @code : String? = nil,
       @transient : Bool? = nil,
       @refusal : Bool? = nil,
+      @route : String? = nil,
     )
     end
 
@@ -43,6 +49,11 @@ module Crig
       return self if headers.nil? || @headers
 
       copy(headers: headers)
+    end
+
+    # Records where the reply was read from, for a diagnostic a caller logs.
+    def with_route(route : String?) : self
+      copy(route: route)
     end
 
     # The provider's error code, read back off the body (upstream #2500).
@@ -128,6 +139,7 @@ module Crig
       code : String? = @code,
       transient : Bool? = @transient,
       refusal : Bool? = @refusal,
+      route : String? = @route,
     ) : self
       self.class.new(
         status: status,
@@ -137,6 +149,7 @@ module Crig
         code: code,
         transient: transient,
         refusal: refusal,
+        route: route,
       )
     end
 
@@ -151,6 +164,7 @@ module Crig
         io << @body
       end
       io << " (request id: #{@provider_request_id})" if @provider_request_id
+      io << " [#{@route}]" if @route
     end
   end
 
