@@ -77,7 +77,8 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the embedding boundaries speak the unified error (upstream #2561,
+- `45cf101` Phase 4 — the embedding boundaries speak the unified error
+  (upstream #2561,
   #2582): the width refusal is `ProviderError.mismatched_dimensions` (retiring
   `Wire::MismatchedDimensionsError`, with the payload read through
   `#dimensions`), the vector/document count refusal and the embeddings
