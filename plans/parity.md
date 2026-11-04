@@ -77,7 +77,8 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — a failed listing page names its provider and path (upstream
+- `bbd50f9` Phase 4 — a failed listing page names its provider and path
+  (upstream
   `model/listing.rs::with_route`, #2582): `Crig::Model.with_route` records
   `provider=… path=…` as the preserved reply's route (displayed, never
   serialized) and turns a JSON/response failure into a response error naming
