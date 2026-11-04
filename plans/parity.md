@@ -77,7 +77,8 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the credential verdict (upstream #2582, `client/verify.rs`):
+- `c71c59a` Phase 4 — the credential verdict (upstream #2582,
+  `client/verify.rs`):
   `ProviderError.authentication` reclassifies a 401 or 403 reply as
   `InvalidAuthentication` while keeping the reply (status, body, headers, request
   id) and never retrying it; every other verification failure is unchanged, and
