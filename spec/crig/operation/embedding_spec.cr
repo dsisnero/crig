@@ -52,15 +52,16 @@ describe "Operation::Embedding (v0.43)" do
   end
 
   it "rejects a reply whose vector count differs from the documents sent" do
-    expect_raises(Crig::Embeddings::EmbeddingError, /provider returned 1 embeddings for 2 documents/) do
+    error = expect_raises(Crig::ProviderError, /provider returned 1 embeddings for 2 documents/) do
       WireSpecEmbedding.fold_for(["first", "second"]).finish(WireSpecEmbedding.decoded, WireSpecEmbedding.reply)
     end
+    error.kind.should eq(Crig::ErrorKind::Response)
   end
 
   it "rejects a width that contradicts the one the caller declared" do
     capabilities = Crig::Wire::Capabilities.embedding(32, 768).declaring(768)
 
-    expect_raises(Crig::Wire::MismatchedDimensionsError, /2-dimension vectors/) do
+    expect_raises(Crig::ProviderError, /2-dimension vectors/) do
       WireSpecEmbedding.fold_for(["doc"], capabilities)
         .finish(WireSpecEmbedding.decoded(vectors: [0.5, 0.25]), WireSpecEmbedding.reply)
     end

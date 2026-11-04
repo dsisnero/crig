@@ -66,13 +66,16 @@ describe Crig::Wire::Capabilities do
     it "rejects the first width differing from a positive declaration" do
       capabilities = Crig::Wire::Capabilities.embedding(5, 128).declaring(128)
 
-      error = expect_raises(Crig::Wire::MismatchedDimensionsError) do
+      error = expect_raises(Crig::ProviderError) do
         capabilities.honour_declaration("llamacpp", [128, 1024])
       end
 
-      error.provider.should eq("llamacpp")
-      error.requested.should eq(128)
-      error.returned.should eq(1024)
+      error.kind.should eq(Crig::ErrorKind::Response)
+      error.retryable?.should be_false
+      dimensions = error.dimensions.should_not be_nil
+      dimensions.provider.should eq("llamacpp")
+      dimensions.requested.should eq(128)
+      dimensions.returned.should eq(1024)
       error.message.should eq(
         "llamacpp embedding response returned 1024-dimension vectors, but the model was " \
         "created with 128 dimensions; this provider does not resize embeddings"

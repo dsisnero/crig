@@ -1,28 +1,8 @@
 require "../completion/provider_capabilities"
+require "../provider_error"
 
 module Crig
   module Wire
-    # The provider returned vectors of a width other than the one the caller
-    # declared through an embedding wire's `ndims` argument
-    # (upstream `ProviderError::MismatchedDimensions`, #2561). Raised only
-    # when the width was set explicitly.
-    class MismatchedDimensionsError < Exception
-      # Provider whose response disagreed with the declared width.
-      getter provider : String
-      # Width the caller declared.
-      getter requested : Int32
-      # Width the provider actually returned.
-      getter returned : Int32
-
-      def initialize(@provider : String, @requested : Int32, @returned : Int32)
-        super(
-          "#{@provider} embedding response returned #{@returned}-dimension vectors, but the " \
-          "model was created with #{@requested} dimensions; this provider does not resize " \
-          "embeddings"
-        )
-      end
-    end
-
     # What a runtime accounts for about a model (upstream `wire::Capabilities`,
     # #2613). Each field matters to the operations that name it and is left at
     # its default by the others.
@@ -65,8 +45,9 @@ module Crig
         Capabilities.new(@completion, @max_documents, @ndims, declared)
       end
 
-      # Raises `MismatchedDimensionsError` for the first width differing from a
-      # positive caller declaration. Otherwise succeeds.
+      # Raises `Crig::ProviderError.mismatched_dimensions` for the first width
+      # differing from a positive caller declaration (upstream
+      # `ProviderError::MismatchedDimensions`). Otherwise succeeds.
       def honour_declaration(provider : String, widths : Enumerable(Int32)) : Nil
         # Zero is rig's sentinel for an unknown width, never a claim about
         # one: a model absent from every table this build knows resolves to
@@ -77,7 +58,7 @@ module Crig
         returned = widths.find { |width| width != requested }
         return if returned.nil?
 
-        raise MismatchedDimensionsError.new(provider, requested, returned)
+        raise Crig::ProviderError.mismatched_dimensions(provider, requested, returned)
       end
     end
   end

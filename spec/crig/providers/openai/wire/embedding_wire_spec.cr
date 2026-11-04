@@ -61,8 +61,9 @@ describe "OpenAI embeddings and models wires (v0.43)" do
       WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(reply)]),
     )
 
-    error = expect_raises(Crig::Embeddings::EmbeddingError) { model.call(documents) }
+    error = expect_raises(Crig::ProviderError) { model.call(documents) }
 
+    error.kind.should eq(Crig::ErrorKind::Response)
     error.message.as(String).should contain("1")
     error.message.as(String).should contain("3")
   end
@@ -149,7 +150,8 @@ describe "OpenAI embeddings and models wires (v0.43)" do
       WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(reply)]),
     )
 
-    error = expect_raises(Crig::Embeddings::EmbeddingError) { model.call(["one"]) }
+    error = expect_raises(Crig::ProviderError) { model.call(["one"]) }
+    error.kind.should eq(Crig::ErrorKind::Response)
     error.message.as(String).should contain("openai embedding response omitted required usage")
 
     # Together does not guarantee it, so the same reply succeeds there.

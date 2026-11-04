@@ -98,13 +98,6 @@ module Crig
         def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
           documents = texts.to_a
           wire_model.call(documents)
-        rescue error : Crig::ProviderError
-          # Upstream reports these as request errors; the embedding client keeps
-          # its own error family until Phase 4 unifies them. The driver has
-          # already unwrapped the wire's encode failure, so only a request
-          # failure is translated here.
-          raise error unless error.kind.request?
-          raise Crig::Embeddings::EmbeddingError.new(error.message || "openrouter refused the embedding request")
         end
 
         private def wire_model : Crig::Driver::Model(

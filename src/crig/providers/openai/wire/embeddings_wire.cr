@@ -259,7 +259,7 @@ module Crig
           ) : Crig::Wire::Flow
             usage = event.usage
             if usage.nil? && @requires_usage
-              raise Crig::Embeddings::EmbeddingError.response_error(
+              raise Crig::ProviderError.response(
                 "#{@provider} embedding response omitted required usage"
               )
             end

@@ -35,7 +35,7 @@ module Crig
         vectors = end_value.embeddings
         @capabilities.honour_declaration(@provider, vectors.map(&.vec.size))
         if vectors.size != @documents.size
-          raise Crig::Embeddings::EmbeddingError.response_error(
+          raise Crig::ProviderError.response(
             "provider returned #{vectors.size} embeddings for #{@documents.size} documents"
           )
         end

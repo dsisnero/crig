@@ -163,9 +163,11 @@ describe "OpenRouter non-chat routes on the v0.43 wires" do
     model = Crig::Providers::OpenRouter::EmbeddingModel
       .with_encoding_format(client, "openrouter/embed", 0, Crig::Providers::OpenRouter::EncodingFormat::Base64)
 
-    expect_raises(Crig::Embeddings::EmbeddingError, /base64/) do
+    error = expect_raises(Crig::ProviderError) do
       model.embed_texts(["hello"])
     end
+    error.kind.should eq(Crig::ErrorKind::Request)
+    error.message.to_s.should contain("base64")
     server.requests.should be_empty
 
     http_server.close
