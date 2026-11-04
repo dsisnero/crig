@@ -38,8 +38,10 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 **Current focus:** Phase 4 — retiring `CompletionError`, the last stand-in.
 Slice 1 landed (`8d8b7e3`: the compatible adapters' tail — Mira, DeepSeek,
-Groq, Hyperbolic, Copilot's Responses half and the shared completion helper);
-the next slice is the OpenAI family. Everything else the unified error
+Groq, Hyperbolic, Copilot's Responses half and the shared completion helper)
+and slice 2a too (`180a12b`: the OpenAI family's Responses API half); the next
+slice is 2b — the Chat conversion, `wire/chat`, xAI, and, with them, the
+compatible-SSE divergence and the carrier-field flip. Everything else the unified error
 unblocked has landed
 (`Model#verify`'s verdict, a failed page's `with_route`, the transport's
 failures, the relay's report, `EncodeError` on every encode path, the
@@ -50,28 +52,32 @@ complete, and Phase 12's cassette harness is complete.
 
 1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
-   status/header enrichment and the relay's `ErrorReport` need. Current
-   stand-ins: `Wire::RequestError`, `Wire::TruncatedError`,
-   `MalformedToolInput`, `DuplicateCallId`, `CompletionError` (also behind
-   `PromptError.malformed_tool_input`, which stands in for upstream's
-   `PromptError::Report`). It is also what gives a failed listing page its
-   provider and request path (`model::listing::with_route`) and lets the
-   `Verify` wire report a refused credential instead of a status.
+   status/header enrichment and the relay's `ErrorReport` need. Its stand-ins
+   are down to `CompletionError` itself (the type, the bridge, and the
+   compatible adapters still raising it); `Wire::RequestError`,
+   `Wire::TruncatedError`, `MalformedToolInput`, `DuplicateCallId` and
+   `PromptError.malformed_tool_input` already became the unified type, its
+   payloads or `PromptError::Report`. It is also what gives a failed listing
+   page its provider and request path (`model::listing::with_route`) and lets
+   the `Verify` wire report a refused credential instead of a status.
 
-**Next step — slice 2, the OpenAI family** (one commit; split it into
-*Responses API* then *Chat + xAI* if it gets unwieldy). ≈167 refs, measured at
-`8d8b7e3`, plus 3 in the compatible helper below:
+**Next step — slice 2b, the OpenAI family's Chat half plus xAI** (one commit).
+≈85 refs, measured at `180a12b`:
 
 | file | refs | | file | refs |
 | --- | --- | --- | --- | --- |
-| `openai/responses_api.cr` | 52 | | `xai/api.cr` | 19 |
-| `openai/completion.cr` | 51 | | `xai/completion.cr` | 4 |
-| `responses_api/websocket.cr` | 16 | | `xai/streaming.cr` | 1 |
-| `responses_api/streaming.cr` | 9 | | `wire/chat/stream_decoder.cr` | 4 |
-| `responses_api/decoder.cr` | 5 | | `wire/chat/event.cr` | 3 |
-| `responses_api/request_builder.cr` | 3 | | | |
+| `openai/completion.cr` | 51 | | `wire/chat/stream_decoder.cr` | 4 |
+| `xai/api.cr` | 19 | | `wire/chat/event.cr` | 3 |
+| `xai/completion.cr` | 4 | | compatible helper | 3 |
+| `xai/streaming.cr` | 1 | | | |
 
-Slice 2 also carries three coupled changes, so land them with it:
+The Responses half (slice 2a, `180a12b`) landed the direction rule the Chat
+half follows: a conversion that *builds* a request raises `EncodeError.request`
+and a conversion that *reads* a reply raises `ProviderError.response` /
+`.json`, with the legacy model converting the encode failure at its own
+boundary.
+
+Slice 2b also carries three coupled changes, so land them with it:
 
 - **The compatible-SSE divergence retires.**
   `OpenAICompatible.provider_response_from_compatible_sse_data`
@@ -119,6 +125,29 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
+- `180a12b` Phase 4 — the OpenAI Responses half speaks the unified error (slice 2a
+  of "Retiring `CompletionError`"): `responses_api.cr` and
+  `responses_api/{streaming,websocket,request_builder,decoder}.cr` raise
+  `Crig::ProviderError` (or `Crig::EncodeError` on a request-building path)
+  instead of the stand-in. The classification follows direction, as upstream
+  splits the two: core → wire conversions
+  (`Message.from_core_message`, the `InputItem`/`InputContent`/`Output`/
+  `AssistantContentType` serializers, `convert_user_content`,
+  `require_call_id`, the builder's empty-input and specific-tool-choice
+  refusals) are `EncodeError.request`, with the legacy model converting at
+  `#build_request` (reused by the websocket session) so a model-level caller
+  sees `ProviderError.request`; wire → core reads are
+  `ProviderError.response`, and the chunk defects that were `json_error` are
+  `ProviderError.json`. A non-success reply keeps its status, body, request id
+  and headers; a 2xx error envelope is `ProviderError.provider`; a reply whose
+  stream ended without its terminal object is `ProviderError.truncated`. The
+  websocket session's refused upgrade keeps the reply whole, a connection or
+  handshake failure is the non-retryable transport failure, and an error event
+  is `from_provider_body`. Coverage: the Responses, websocket and
+  request-id/response-metadata cells listed in `plans/v43.md`.
+  Measured after this slice: 328 `CompletionError` occurrences in `src/` and
+  128 across 48 spec files.
+
 - `8d8b7e3` Phase 4 — the compatible adapters' tail speaks the unified error (slice 1 of
   "Retiring `CompletionError`"): Mira, DeepSeek, Groq, Hyperbolic, Copilot's
   Responses half and the shared `Internal::GenericCompletionModel` helper raise
@@ -133,10 +162,10 @@ upstream cell, none blocking the operations):
   in rather than the `OneOrMany.many` shim's `EmptyListError`: the emptiness
   test runs before it. Coverage:
   `spec/crig/providers/compatible_error_boundaries_spec.cr` (10 cells).
-  Remaining in Phase 4: the OpenAI family (slice 2), Gemini, OpenRouter, the
-  non-chat families (Anthropic, Cohere, Ollama, Mistral), the final cut that
-  deletes the type, the tool/memory report conversions, the error-taxonomy
-  specs, credential redaction, and the modality builders.
+  Remaining in Phase 4: the OpenAI family's Chat half + xAI (slice 2b), Gemini,
+  OpenRouter, the non-chat families (Anthropic, Cohere, Ollama, Mistral), the
+  final cut that deletes the type, the tool/memory report conversions, the
+  error-taxonomy specs, credential redaction, and the modality builders.
 
 - `45cf101` Phase 4 — the embedding boundaries speak the unified error
   (upstream #2561,
