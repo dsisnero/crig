@@ -99,7 +99,7 @@ describe Crig::Providers::Together::CompletionModel do
       tool_choice: Crig::Completion::ToolChoice.specific(["alpha", "beta"]),
     )
 
-    expect_raises(Crig::Completion::CompletionError, /Provider only supports forcing exactly one specific tool/) do
+    expect_raises(Crig::ProviderError, /Provider only supports forcing exactly one specific tool/) do
       client.completion_model("meta-llama/Llama-3.3-70B").completion(request)
     end
   end

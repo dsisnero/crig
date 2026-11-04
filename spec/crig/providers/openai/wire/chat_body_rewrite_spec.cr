@@ -118,7 +118,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
       additional_params: JSON.parse(%({"tools":"browser_search"})),
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
         .encode(request, Crig::Wire::Mode::Unary)
     end
@@ -131,7 +131,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
       additional_params: JSON.parse(%({"tools":[{"type":"function","function":{}}]})),
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(
         Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o-mini", request),
       )

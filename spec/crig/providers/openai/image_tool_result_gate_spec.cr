@@ -33,7 +33,7 @@ end
 
 describe "OpenAI Chat image tool-result gate (v0.43)" do
   it "refuses an image tool result when the provider cannot carry it" do
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       build_tool_result_messages(false, image_tool_result_content)
     end
     error.message.to_s.should contain("does not accept an image in a tool result")

@@ -181,8 +181,8 @@ module Crig
               JSON::Any.new(document)
             end
 
-            private def self.unsupported(what : String) : Crig::Completion::CompletionError
-              Crig::Completion::CompletionError.invalid_request(
+            private def self.unsupported(what : String) : Crig::EncodeError
+              Crig::EncodeError.request(
                 "Mistral cannot carry #{what}. Mistral messages accept text, `#{IMAGE}`, " \
                 "`#{AUDIO}`, `#{DOCUMENT}` and `#{FILE}` content; convert the content to " \
                 "one of those before sending it."

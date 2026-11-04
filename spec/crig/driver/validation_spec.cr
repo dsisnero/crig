@@ -10,10 +10,10 @@ describe "Driver request validation (v0.43)" do
     transport = WireSpecCountingTransport.new
     model = Crig::Driver::Model.new(WireSpecGuardedWire.new, transport)
 
-    expect_raises(Crig::Wire::RequestError, "the request is empty") do
+    expect_raises(Crig::ProviderError, "RequestError: the request is empty") do
       model.call("")
     end
-    expect_raises(Crig::Wire::RequestError, "the request is empty") do
+    expect_raises(Crig::ProviderError, "RequestError: the request is empty") do
       model.stream("")
     end
 

@@ -158,7 +158,15 @@ module Crig
             req,
             gateway: "groq",
           )
-          messages = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).messages
+          # The shared conversion rejects a request with an encode failure; the
+          # adapter reports it as the request failure it is (`plans/v43.md`
+          # Phase 4 — the stand-in families retire into the unified type).
+          messages =
+            begin
+              Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).messages
+            rescue error : Crig::EncodeError
+              raise error.into_provider_error
+            end
 
           tool_choice = req.tool_choice.try do |choice|
             case choice.kind

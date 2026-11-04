@@ -84,6 +84,10 @@ module Crig
             provider_request_id: shared.request_id,
           )
           Driver.settle(shared, reply)
+        rescue error : Crig::EncodeError
+          # A wire that cannot build the request fails it as a request failure;
+          # no reply was read, so there is no path to name.
+          raise error.into_provider_error
         rescue error : Crig::ProviderError
           raise routed ? Crig::Model.with_route(error, name, path) : error
         end

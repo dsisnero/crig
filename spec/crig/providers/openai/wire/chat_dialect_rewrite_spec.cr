@@ -39,7 +39,7 @@ end
 
 describe "OpenAI Chat wire llama.cpp, Moonshot and Hugging Face rewrites (v0.43)" do
   it "refuses a specific-function tool choice for llama.cpp" do
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       dialect_wire("llamacpp", Crig::Providers::OpenAI::Wire::Chat::Quirks.llamacpp)
         .encode(dialect_request(Crig::Completion::ToolChoice.specific(["f"])), Crig::Wire::Mode::Unary)
     end
@@ -62,7 +62,7 @@ describe "OpenAI Chat wire llama.cpp, Moonshot and Hugging Face rewrites (v0.43)
   end
 
   it "refuses a specific-function tool choice for Moonshot" do
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       dialect_wire("moonshot", Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot)
         .encode(dialect_request(Crig::Completion::ToolChoice.specific(["f"])), Crig::Wire::Mode::Unary)
     end
@@ -129,7 +129,7 @@ describe "OpenAI Chat wire llama.cpp, Moonshot and Hugging Face rewrites (v0.43)
   end
 
   it "refuses a specific choice naming more than one function" do
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       dialect_wire("openai", Crig::Providers::OpenAI::Wire::Chat::Quirks.openai)
         .encode(
           dialect_request(Crig::Completion::ToolChoice.specific(["add", "subtract"])),

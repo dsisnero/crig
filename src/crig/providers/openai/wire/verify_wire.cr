@@ -4,7 +4,7 @@ require "../../../wire/wire"
 require "../../../wire/encoded"
 require "../../../wire/descriptor"
 require "../../../wire/mode"
-require "../../../wire/request_error"
+require "../../../encode_error"
 require "../../../operation/verify"
 require "../../../operation/verify_decoder"
 require "../config"
@@ -38,7 +38,7 @@ module Crig
           def encode(_request : Op::Request, _mode : Crig::Wire::Mode) : Payload
             path = @provider.dialect.quirks.verify_path
             if path.empty?
-              raise Crig::Wire::RequestError.new(
+              raise Crig::EncodeError.request(
                 "#{@provider.dialect.name} offers no endpoint that checks a credential without consuming tokens"
               )
             end

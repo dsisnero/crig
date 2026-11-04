@@ -80,7 +80,14 @@ module Crig
         end
 
         private def self.from_openai_user_message(message : Crig::Completion::Message) : self
-          converted = Crig::Providers::OpenAI::Chat::Message.from_core_message(message, issuers: ["perplexity"])
+          converted =
+            begin
+              Crig::Providers::OpenAI::Chat::Message.from_core_message(message, issuers: ["perplexity"])
+            rescue error : Crig::EncodeError
+              # The shared conversion refuses a turn it cannot carry; report the
+              # request failure it is.
+              raise error.into_provider_error
+            end
           openai_message = converted.first? || raise Crig::Completion::MessageError.new("Perplexity user message has no provider-compatible content")
           unless converted.size == 1 && openai_message.kind.user?
             raise Crig::Completion::MessageError.new("Perplexity only supports one user message per core turn")

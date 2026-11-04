@@ -27,7 +27,7 @@ describe Crig::Operation::Verify do
 
   it "refuses a dialect whose credential check would cost tokens" do
     # Copilot verifies by token exchange, so its dialect states no path.
-    error = expect_raises(Crig::Wire::RequestError) do
+    error = expect_raises(Crig::EncodeError) do
       verify_wire(Crig::Providers::OpenAI::Wire::Dialects::COPILOT)
         .encode(nil, Crig::Wire::Mode::Unary)
     end

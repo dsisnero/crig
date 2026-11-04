@@ -15,7 +15,7 @@ class WireSpecGuardedOp < Crig::Wire::Operation
   end
 
   def validate(request : Request) : Nil
-    raise Crig::Wire::RequestError.new("the request is empty") if request.empty?
+    raise Crig::ProviderError.request("the request is empty") if request.empty?
   end
 end
 

@@ -118,6 +118,27 @@ describe "credential verification (upstream #2582)" do
       error.retryable?.should be_true
     end
 
+    # Upstream's `?` on `Wire::encode`: the encode failure becomes the
+    # operation's request failure, not a separate error family.
+    it "reports a dialect that cannot verify as a request failure" do
+      model = Crig::Driver::Model.new(
+        Crig::Providers::OpenAI::OpenAIConfig
+          .with_key(Crig::Providers::OpenAI::Wire::Dialects::COPILOT, "sk-test")
+          .verify,
+        WireSpecCountingTransport.new,
+      )
+
+      error = expect_raises(Crig::ProviderError) do
+        model.verify
+      end
+
+      error.kind.should eq(Crig::ErrorKind::Request)
+      error.message.to_s.should contain(
+        "offers no endpoint that checks a credential without consuming tokens"
+      )
+      error.retryable?.should be_false
+    end
+
     it "returns the unit the status stands for when the credential is accepted" do
       model = Crig::Driver::Model.new(
         verify_openai_wire,

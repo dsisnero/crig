@@ -12,7 +12,7 @@ require "../../../wire/mode"
 require "../../../wire/decoder"
 require "../../../wire/flow"
 require "../../../wire/out"
-require "../../../wire/request_error"
+require "../../../encode_error"
 require "../../../wire/reply"
 require "../../../operation/embedding"
 require "../../internal/wire"
@@ -96,7 +96,7 @@ module Crig
 
           def encode(request : Op::Request, _mode : Crig::Wire::Mode) : Payload
             if @encoding_format == ::Crig::Providers::OpenAI::EncodingFormat::Base64
-              raise Crig::Wire::RequestError.new(
+              raise Crig::EncodeError.request(
                 "Rig cannot decode #{@provider.dialect.name} embedding responses encoded as `base64`"
               )
             end
@@ -165,14 +165,14 @@ module Crig
             @ndims || model_width.try(&.default) || ::Crig::Providers::OpenAI.model_dimensions_from_identifier(@model) || 0
           end
 
-          private def unsupported_parameter(parameter : String) : Crig::Wire::RequestError
-            Crig::Wire::RequestError.new(
+          private def unsupported_parameter(parameter : String) : Crig::EncodeError
+            Crig::EncodeError.request(
               "#{@provider.dialect.name} embeddings do not support the `#{parameter}` parameter"
             )
           end
 
-          private def invalid_parameter(requirement : String, parameter : String) : Crig::Wire::RequestError
-            Crig::Wire::RequestError.new(
+          private def invalid_parameter(requirement : String, parameter : String) : Crig::EncodeError
+            Crig::EncodeError.request(
               "#{@provider.dialect.name} embeddings require `#{parameter}` #{requirement}"
             )
           end

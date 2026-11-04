@@ -83,7 +83,7 @@ describe "OpenAI Chat wire Mistral rewrite (v0.43)" do
       }]
     }))
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       Crig::Providers::OpenAI::Wire::Chat::MistralBody.apply(body)
     end
     error.message.to_s.should contain("Mistral cannot carry")

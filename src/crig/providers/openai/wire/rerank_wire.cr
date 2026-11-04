@@ -5,7 +5,7 @@ require "../../../wire/wire"
 require "../../../wire/encoded"
 require "../../../wire/descriptor"
 require "../../../wire/mode"
-require "../../../wire/request_error"
+require "../../../encode_error"
 require "../../../wire/capabilities"
 require "../../../operation/rerank"
 require "../../../operation/stamped"
@@ -154,7 +154,7 @@ module Crig
           def encode(request : Op::Request, _mode : Crig::Wire::Mode) : Payload
             path = @provider.dialect.quirks.rerank_path
             if path.empty?
-              raise Crig::Wire::RequestError.new("#{@provider.dialect.name} offers no reranking endpoint")
+              raise Crig::EncodeError.request("#{@provider.dialect.name} offers no reranking endpoint")
             end
 
             body = JSON.build do |json|

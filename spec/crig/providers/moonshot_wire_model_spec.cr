@@ -102,7 +102,7 @@ describe Crig::Providers::Moonshot::CompletionModel do
       tool_choice: Crig::Completion::ToolChoice.specific(["alpha"]),
     )
 
-    expect_raises(Crig::Completion::CompletionError, /Moonshot does not support forcing a specific tool/) do
+    expect_raises(Crig::ProviderError, /Moonshot does not support forcing a specific tool/) do
       client.completion_model(Crig::Providers::Moonshot::KIMI_K3).completion(request)
     end
   end

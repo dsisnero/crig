@@ -80,7 +80,7 @@ describe Crig::Providers::Together do
       .additional_params(JSON.parse(%({"tools":{"type":"function"}})))
       .build
 
-    expect_raises(Crig::Completion::CompletionError, /additional_params\.tools/) do
+    expect_raises(Crig::EncodeError, /additional_params\.tools/) do
       together_wire_body(request)
     end
   end
@@ -102,7 +102,7 @@ describe Crig::Providers::Together do
       .tool_choice(Crig::Completion::ToolChoice.specific(["lookup", "search"]))
       .build
 
-    expect_raises(Crig::Completion::CompletionError, /exactly one specific tool/) do
+    expect_raises(Crig::EncodeError, /exactly one specific tool/) do
       together_wire_body(request)
     end
   end

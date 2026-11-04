@@ -105,7 +105,7 @@ describe Crig::Operation::Rerank do
   end
 
   it "refuses a dialect that offers no reranking endpoint" do
-    error = expect_raises(Crig::Wire::RequestError) do
+    error = expect_raises(Crig::EncodeError) do
       openai_rerank_wire.encode(rerank_request, Crig::Wire::Mode::Unary)
     end
 

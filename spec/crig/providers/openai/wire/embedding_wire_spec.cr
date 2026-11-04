@@ -220,7 +220,7 @@ describe "OpenAI embeddings and models wires (v0.43)" do
 
   it "refuses a width the dialect cannot honour before the request is built" do
     refusal = ->(dialect : Crig::Providers::OpenAI::Wire::Dialect, name : String, ndims : Int32) do
-      error = expect_raises(Crig::Wire::RequestError) do
+      error = expect_raises(Crig::EncodeError) do
         OpenAIWireSpec.wire(dialect, name, ndims).encode(documents, Crig::Wire::Mode::Unary)
       end
       error.message.as(String)

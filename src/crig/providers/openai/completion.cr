@@ -960,7 +960,7 @@ module Crig
                       else
                         # Reject unsupported images instead of silently removing
                         # tool output (upstream #2613).
-                        raise Crig::Completion::CompletionError.invalid_request(
+                        raise Crig::EncodeError.request(
                           "this provider does not accept an image in a tool result. " \
                           "Official OpenAI refuses it on Chat Completions (and the GPT-5 " \
                           "family accepts the request while ignoring the image); use the " \
@@ -1493,7 +1493,7 @@ module Crig
                 # a caller naming several has no single spelling.
                 names = choice.function_names
                 unless names.size == 1
-                  raise Crig::Completion::CompletionError.invalid_request(
+                  raise Crig::EncodeError.request(
                     "Provider only supports forcing exactly one specific tool"
                   )
                 end
@@ -1517,7 +1517,7 @@ module Crig
             return additional_params unless object.has_key?("tools")
 
             raw = object["tools"]
-            entries = raw.as_a? || raise Crig::Completion::CompletionError.invalid_request(
+            entries = raw.as_a? || raise Crig::EncodeError.request(
               "Invalid OpenAI Chat Completions `additional_params.tools` payload: expected an array"
             )
 
@@ -1550,8 +1550,8 @@ module Crig
             ToolDefinition.new(FunctionDefinition.new(name, description, parameters, strict))
           end
 
-          private def self.invalid_function_tool : Crig::Completion::CompletionError
-            Crig::Completion::CompletionError.invalid_request(
+          private def self.invalid_function_tool : Crig::EncodeError
+            Crig::EncodeError.request(
               "Invalid function tool in OpenAI Chat Completions `additional_params.tools`: " \
               "a function entry requires a name and an object `function`"
             )

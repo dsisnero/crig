@@ -169,7 +169,7 @@ module Crig
             end
 
             private def self.refuse_file_id! : Nil
-              raise Crig::Completion::CompletionError.invalid_request(
+              raise Crig::EncodeError.request(
                 "Provider file IDs are not supported for OpenRouter document inputs"
               )
             end
@@ -253,7 +253,7 @@ module Crig
               return unless choice && choice.function?
 
               name = choice.name || ""
-              raise Crig::Completion::CompletionError.invalid_request(
+              raise Crig::EncodeError.request(
                 "llama.cpp cannot force a specific tool: `llama-server` accepts only " \
                 "`auto`, `none` or `required` for tool_choice and silently treats " \
                 "anything else as `auto`, so requesting `#{name}` would return whichever " \
@@ -273,7 +273,7 @@ module Crig
               return typed unless choice
 
               if choice.function?
-                raise Crig::Completion::CompletionError.invalid_request(
+                raise Crig::EncodeError.request(
                   "Moonshot does not support forcing a specific tool"
                 )
               end
@@ -330,7 +330,7 @@ module Crig
 
               raw = params["tools"]? || return
               params.delete("tools")
-              native = raw.as_a? || raise Crig::Completion::CompletionError.invalid_request(
+              native = raw.as_a? || raise Crig::EncodeError.request(
                 "Groq `additional_params.tools` must be an array of native tool objects"
               )
 

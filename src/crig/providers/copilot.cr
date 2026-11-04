@@ -479,9 +479,12 @@ module Crig
         # response.
         def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
           wire_model.call(texts.to_a)
-        rescue error : Crig::Wire::RequestError
+        rescue error : Crig::ProviderError
           # Upstream reports these as request errors; the embedding client keeps
-          # its own error family until Phase 4 unifies them.
+          # its own error family until Phase 4 unifies them. The driver has
+          # already unwrapped the wire's encode failure, so only a request
+          # failure is translated here.
+          raise error unless error.kind.request?
           raise Crig::Embeddings::EmbeddingError.new(error.message || "copilot refused the embedding request")
         end
 

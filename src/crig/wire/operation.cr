@@ -21,7 +21,9 @@ module Crig
       # Reject a request no provider of this operation can answer. The driver
       # calls it before the request is encoded, so a rejected request reaches
       # no wire or transport. Accepts every request by default; an operation
-      # that rejects one raises `RequestError`.
+      # that rejects one raises the unified request failure
+      # (`Crig::ProviderError`, request-classified), as upstream's
+      # `Operation::validate` returns a `ProviderError`.
       def validate(request : Object) : Nil
       end
     end

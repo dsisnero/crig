@@ -121,7 +121,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::ChatWire do
       ],
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       chat_wire(
         model: "openai/gpt-4o",
         quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
