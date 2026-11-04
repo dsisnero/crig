@@ -32,12 +32,12 @@ module Crig::Providers::OpenAI
     port
   end
 
-  def self.refused_upgrade(port : Int32, model : String = "gpt-5.4") : Crig::Completion::CompletionError
+  def self.refused_upgrade(port : Int32, model : String = "gpt-5.4") : Crig::ProviderError
     client = Client.new("sk-invalid-key", "http://127.0.0.1:#{port}/v1")
     begin
       client.responses_websocket(model)
       raise "the refused upgrade should not connect"
-    rescue error : Crig::Completion::CompletionError
+    rescue error : Crig::ProviderError
       error
     end
   end

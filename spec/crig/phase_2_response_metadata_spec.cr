@@ -98,11 +98,10 @@ describe "v0.42 response metadata through AgentRun" do
   end
 
   it "preserves error body and transport headers for a failed provider attempt" do
-    error = Crig::Completion::CompletionError.from_http_response(
+    error = Crig::ProviderError.from_http_response(
       429,
       %({"error":"rate limited"}),
-      HTTP::Headers{"x-request-id" => "req_retry_123"},
-    )
+    ).with_response_headers(HTTP::Headers{"x-request-id" => "req_retry_123"})
 
     error.provider_response_status.should eq(429)
     error.provider_response_body.should eq(%({"error":"rate limited"}))

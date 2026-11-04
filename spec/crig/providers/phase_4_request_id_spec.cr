@@ -39,9 +39,8 @@ describe "Phase 4 provider request IDs" do
     http_server, base_url = phase_4_request_id_server("x-request-id")
     client = Crig::Providers::OpenAI::Client.new("test-key", "#{base_url}/v1")
 
-    # The Responses API is still a legacy adapter; the Chat wire already
-    # reports the unified error.
-    responses_error = expect_raises(Crig::Completion::CompletionError) do
+    # Both halves of the family report the unified error now.
+    responses_error = expect_raises(Crig::ProviderError) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O)
         .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
     end

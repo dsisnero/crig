@@ -19,7 +19,7 @@ module Crig::Providers::OpenAI
       doc = Crig::Completion::UserContent.document_url("https://example.com/file.txt", Crig::Completion::DocumentMediaType::TXT)
       message = Crig::Completion::Message.user(doc)
 
-      expect_raises(Crig::Completion::CompletionError, /Unsupported document type/) do
+      expect_raises(Crig::EncodeError, /Unsupported document type/) do
         InputItem.from_completion_message(message)
       end
     end

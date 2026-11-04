@@ -20,7 +20,7 @@ describe Crig::Providers::OpenAI::ContentPartChunkPart do
 
   it "errors on a known tag with a defective payload" do
     [%({"type":"output_text","text":42}), %({"type":"summary_text","text":42})].each do |wire|
-      expect_raises(Crig::Completion::CompletionError) do
+      expect_raises(Crig::ProviderError) do
         openai_content_part(JSON.parse(wire))
       end
     end
@@ -28,7 +28,7 @@ describe Crig::Providers::OpenAI::ContentPartChunkPart do
 
   it "errors on a non-string type" do
     [%({"type":42,"text":"hi"}), %({"type":null,"text":"hi"})].each do |wire|
-      expect_raises(Crig::Completion::CompletionError) do
+      expect_raises(Crig::ProviderError) do
         openai_content_part(JSON.parse(wire))
       end
     end

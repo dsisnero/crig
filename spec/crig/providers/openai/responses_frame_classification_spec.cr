@@ -50,14 +50,14 @@ module Crig::Providers::OpenAI
       it "ends the reply on a known terminal with a malformed usage" do
         corrupt = FrameClassificationFixtures.completed(1, JSON.parse(%("banana")))
 
-        error = expect_raises(Crig::Completion::CompletionError) do
+        error = expect_raises(Crig::ProviderError) do
           FrameClassificationFixtures.model.parse_streaming_choices(
             FrameClassificationFixtures.body([corrupt]))
         end
 
         # A data-level defect, not silent truncation: the frame is JSON-shaped
         # but its payload is wrong.
-        error.kind.json_error?.should be_true
+        error.kind.json?.should be_true
       end
 
       it "skips an invented event type and finishes on the genuine terminal" do

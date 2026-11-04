@@ -12,7 +12,7 @@ describe Crig::Providers::OpenAI do
     Crig::Providers::OpenAI.websocket_url("http://localhost:8080/v1").should eq("ws://localhost:8080/v1/responses")
     Crig::Providers::OpenAI.websocket_url("https://api.openai.com/v1/").should eq("wss://api.openai.com/v1/responses")
 
-    expect_raises(Crig::Completion::CompletionError, /Unsupported base URL scheme/) do
+    expect_raises(Crig::ProviderError, /Unsupported base URL scheme/) do
       Crig::Providers::OpenAI.websocket_url("ftp://example.com/v1")
     end
   end
@@ -111,7 +111,7 @@ describe Crig::Providers::OpenAI do
       "tools":[]
     }))
 
-    expect_raises(Crig::Completion::CompletionError, /failed response/) do
+    expect_raises(Crig::ProviderError, /failed response/) do
       Crig::Providers::OpenAI.terminal_response_result(failed)
     end
   end

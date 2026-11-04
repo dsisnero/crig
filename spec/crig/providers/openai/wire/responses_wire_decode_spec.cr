@@ -48,10 +48,10 @@ end
 private def responses_wire_stream_error(
   events : Array(JSON::Any),
   contract : Crig::Providers::OpenAI::Wire::ResponsesContract = Crig::Providers::OpenAI::Wire::ResponsesContract::Openai,
-) : Crig::Completion::CompletionError
+) : Crig::ProviderError
   responses_wire_stream(events, contract)
   raise "the reply must fail"
-rescue error : Crig::Completion::CompletionError
+rescue error : Crig::ProviderError
   error
 end
 

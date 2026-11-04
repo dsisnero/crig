@@ -4,7 +4,7 @@ module Crig
       OPENAI_RESPONSES_EXTRAS_KEY = "openai_responses"
 
       def self.require_call_id(call_id : String?, context : String) : String
-        call_id || raise Crig::Completion::CompletionError.new("#{context} `call_id` is required for OpenAI Responses API")
+        call_id || raise Crig::EncodeError.request("#{context} `call_id` is required for OpenAI Responses API")
       end
 
       def self.build_json_any(& : JSON::Builder ->) : JSON::Any
@@ -264,7 +264,7 @@ module Crig
               end
             end
           in .json_schema?
-            schema = @json_schema || raise Crig::Completion::CompletionError.new("Missing OpenAI structured output schema")
+            schema = @json_schema || raise Crig::EncodeError.request("Missing OpenAI structured output schema")
             OpenAI.build_json_any do |json|
               json.object do
                 json.field "type", "json_schema"
@@ -1072,8 +1072,8 @@ module Crig
             content.unshift(Crig::Completion::AssistantContent.reasoning(reasoning)) unless reasoning.empty? || has_structured_reasoning
           end
 
-          raise Crig::Completion::CompletionError.new("Response contained no parts") if content.empty? && !@status.incomplete?
-          raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") if content.empty? && !@status.incomplete?
+          raise Crig::ProviderError.response("Response contained no parts") if content.empty? && !@status.incomplete?
+          raise Crig::ProviderError.response("Response contained no message or tool call (empty)") if content.empty? && !@status.incomplete?
 
           Crig::Completion::CompletionResponse(JSON::Any).new(
             content,
@@ -1399,7 +1399,7 @@ module Crig
         def to_json_value : JSON::Any
           case @kind
           in .message?
-            message = @message || raise Crig::Completion::CompletionError.new("Missing OpenAI output message")
+            message = @message || raise Crig::EncodeError.request("Missing OpenAI output message")
             OpenAI.build_json_any do |json|
               json.object do
                 json.field "type", "message"
@@ -1419,10 +1419,10 @@ module Crig
               end
             end
           in .function_call?
-            function_call = @function_call || raise Crig::Completion::CompletionError.new("Missing OpenAI output function call")
+            function_call = @function_call || raise Crig::EncodeError.request("Missing OpenAI output function call")
             function_call.to_json_value
           in .reasoning?
-            reasoning = @reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI output reasoning")
+            reasoning = @reasoning || raise Crig::EncodeError.request("Missing OpenAI output reasoning")
             OpenAI.build_json_any do |json|
               json.object do
                 json.field "type", "reasoning"
@@ -1443,7 +1443,7 @@ module Crig
             fields["type"] = JSON::Any.new("compaction")
             JSON.parse(fields.to_json)
           in .unknown?
-            raw_value = @raw_value || raise Crig::Completion::CompletionError.new("Missing raw value for unknown output")
+            raw_value = @raw_value || raise Crig::EncodeError.request("Missing raw value for unknown output")
             raw_value
           end
         end
@@ -1451,10 +1451,10 @@ module Crig
         def to_assistant_content : Array(Crig::Completion::AssistantContent)
           case @kind
           in .message?
-            message = @message || raise Crig::Completion::CompletionError.new("Missing OpenAI output message")
+            message = @message || raise Crig::ProviderError.response("Missing OpenAI output message")
             message.content.map(&.to_completion_content)
           in .function_call?
-            function_call = @function_call || raise Crig::Completion::CompletionError.new("Missing OpenAI output function call")
+            function_call = @function_call || raise Crig::ProviderError.response("Missing OpenAI output function call")
             [Crig::Completion::AssistantContent.tool_call_with_call_id(
               function_call.id,
               function_call.call_id,
@@ -1462,7 +1462,7 @@ module Crig
               function_call.arguments,
             )]
           in .reasoning?
-            reasoning = @reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI output reasoning")
+            reasoning = @reasoning || raise Crig::ProviderError.response("Missing OpenAI output reasoning")
             [reasoning.to_completion_content]
           in .compaction?, .unknown?
             [] of Crig::Completion::AssistantContent
@@ -1801,7 +1801,7 @@ module Crig
           when "tool"
             tool_result(value["tool_call_id"].as_s, value["output"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI user content type: #{value["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenAI user content type: #{value["type"].as_s}")
           end
         end
 
@@ -1833,7 +1833,7 @@ module Crig
               end
             end
           in .audio?
-            input_audio = @input_audio || raise Crig::Completion::CompletionError.new("Missing OpenAI input audio content")
+            input_audio = @input_audio || raise Crig::EncodeError.request("Missing OpenAI input audio content")
             input_audio.to_json_value
           in .tool_result?
             OpenAI.build_json_any do |json|
@@ -1870,9 +1870,9 @@ module Crig
                   when "refusal"
                     Kind::Refusal
                   when nil
-                    raise Crig::Completion::CompletionError.new("Missing OpenAI assistant content type")
+                    raise Crig::ProviderError.response("Missing OpenAI assistant content type")
                   else
-                    raise Crig::Completion::CompletionError.new("Unsupported OpenAI assistant content type")
+                    raise Crig::ProviderError.response("Unsupported OpenAI assistant content type")
                   end
           @text = case @kind
                   in .output_text?
@@ -1987,20 +1987,20 @@ module Crig
           when "reasoning"
             reasoning(OpenAIReasoning.from_json(value.to_json))
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI assistant content type: #{value["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenAI assistant content type: #{value["type"].as_s}")
           end
         end
 
         def to_json_value : JSON::Any
           case @kind
           in .text?
-            text = @text || raise Crig::Completion::CompletionError.new("Missing OpenAI assistant text content")
+            text = @text || raise Crig::EncodeError.request("Missing OpenAI assistant text content")
             text.to_json_value
           in .tool_call?
-            tool_call = @tool_call || raise Crig::Completion::CompletionError.new("Missing OpenAI assistant tool call content")
+            tool_call = @tool_call || raise Crig::EncodeError.request("Missing OpenAI assistant tool call content")
             tool_call.to_json_value
           in .reasoning?
-            reasoning = @reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI assistant reasoning content")
+            reasoning = @reasoning || raise Crig::EncodeError.request("Missing OpenAI assistant reasoning content")
             reasoning.to_json_value
           end
         end
@@ -2084,7 +2084,7 @@ module Crig
           when "tool"
             tool_result(value["tool_call_id"].as_s, value["output"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI message role: #{role}")
+            raise Crig::ProviderError.response("Unsupported OpenAI message role: #{role}")
           end
         end
 
@@ -2183,9 +2183,9 @@ module Crig
 
           if !tool_results.empty?
             return tool_results.map do |content|
-              tool_result = content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
+              tool_result = content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
               entry = tool_result.content.first
-              output = entry.text.try(&.text) || raise Crig::Completion::CompletionError.new("This API only currently supports text tool results")
+              output = entry.text.try(&.text) || raise Crig::EncodeError.request("This API only currently supports text tool results")
               tool_result(
                 OpenAI.require_call_id(tool_result.call_id, "Tool result"),
                 output,
@@ -2194,7 +2194,7 @@ module Crig
           end
 
           converted = other_contents.map { |content| InputItem.convert_user_content(content) }
-          raise Crig::Completion::CompletionError.new("User message did not contain OpenAI Responses-compatible content") if converted.empty?
+          raise Crig::EncodeError.request("User message did not contain OpenAI Responses-compatible content") if converted.empty?
           [user(converted)]
         end
 
@@ -2213,7 +2213,7 @@ module Crig
               content_type = AssistantContentType.text(AssistantContent.output_text(text.text))
               items << assistant([content_type], assistant_id)
             in .tool_call?
-              tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
+              tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
               call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
               items << assistant([
                 AssistantContentType.tool_call(
@@ -2226,12 +2226,12 @@ module Crig
                 ),
               ], assistant_id)
             in .reasoning?
-              reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
+              reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
               if openai_reasoning = OpenAIReasoning.from_core(reasoning)
                 items << assistant([AssistantContentType.reasoning(openai_reasoning)], assistant_id)
               end
             in .image?
-              raise Crig::Completion::CompletionError.new("Assistant image content is not supported in OpenAI Responses API")
+              raise Crig::EncodeError.request("Assistant image content is not supported in OpenAI Responses API")
             end
           end
           items
@@ -2303,23 +2303,23 @@ module Crig
             fields.delete("type")
             compaction(JSON.parse(fields.to_json))
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI input content type: #{value["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenAI input content type: #{value["type"].as_s}")
           end
         end
 
         def to_json_value : JSON::Any
           case @kind
           in .message?
-            message = @message || raise Crig::Completion::CompletionError.new("Missing OpenAI message input content")
+            message = @message || raise Crig::EncodeError.request("Missing OpenAI message input content")
             message.to_json_value
           in .reasoning?
-            reasoning = @reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI reasoning input content")
+            reasoning = @reasoning || raise Crig::EncodeError.request("Missing OpenAI reasoning input content")
             reasoning.to_json_value
           in .function_call?
-            function_call = @function_call || raise Crig::Completion::CompletionError.new("Missing OpenAI function call input content")
+            function_call = @function_call || raise Crig::EncodeError.request("Missing OpenAI function call input content")
             function_call.to_json_value
           in .function_call_output?
-            function_call_output = @function_call_output || raise Crig::Completion::CompletionError.new("Missing OpenAI function call output input content")
+            function_call_output = @function_call_output || raise Crig::EncodeError.request("Missing OpenAI function call output input content")
             function_call_output.to_json_value
           in .compaction?
             fields = (@compaction || JSON.parse("{}")).as_h?.try(&.dup) || {} of String => JSON::Any
@@ -2367,8 +2367,8 @@ module Crig
             new(
               InputContent.function_call_output(
                 ToolResult.new(
-                  (message.tool_call_id || raise Crig::Completion::CompletionError.new("Tool result `call_id` is required for OpenAI Responses API")),
-                  message.output || raise Crig::Completion::CompletionError.new("Missing tool result output"),
+                  (message.tool_call_id || raise Crig::EncodeError.request("Tool result `call_id` is required for OpenAI Responses API")),
+                  message.output || raise Crig::EncodeError.request("Missing tool result output"),
                 )
               )
             )
@@ -2434,7 +2434,7 @@ module Crig
                 items << new(InputContent.message(Message.user(converted)), Role::User) unless converted.empty?
                 pending_user_content = [] of Crig::Completion::UserContent
               end
-              tool_result = content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
+              tool_result = content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
               call_id = OpenAI.require_call_id(tool_result.call_id, "Tool result")
               blocks = tool_result.content.to_a
               if blocks.size == 1 && (single = blocks.first.text)
@@ -2482,7 +2482,7 @@ module Crig
                 message_items[item_id] = items.size - 1 if item_id
               end
             in .tool_call?
-              tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
+              tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
               call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
               items << new(
                 InputContent.function_call(
@@ -2495,12 +2495,12 @@ module Crig
                 )
               )
             in .reasoning?
-              reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
+              reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
               if openai_reasoning = OpenAIReasoning.from_core(reasoning)
                 items << new(InputContent.reasoning(openai_reasoning))
               end
             in .image?
-              raise Crig::Completion::CompletionError.new("Assistant image content is not supported in OpenAI Responses API")
+              raise Crig::EncodeError.request("Assistant image content is not supported in OpenAI Responses API")
             end
           end
           items
@@ -2577,7 +2577,7 @@ module Crig
             return input_text_output(value.to_json)
           end
 
-          image = entry.image || raise Crig::Completion::CompletionError.new("Unsupported tool result content type in Responses API")
+          image = entry.image || raise Crig::EncodeError.request("Unsupported tool result content type in Responses API")
           image_url = case image.data.kind
                       in .base64?
                         media_type = image.media_type.try { |image_media_type| Crig::Completion::MimeType.image_to_mime_type(image_media_type) } || ""
@@ -2585,7 +2585,7 @@ module Crig
                       in .url?
                         image.data.string_value || ""
                       in .raw?, .string?, .file_id?, .unknown?
-                        raise Crig::Completion::CompletionError.new("Unsupported tool result image source in Responses API")
+                        raise Crig::EncodeError.request("Unsupported tool result image source in Responses API")
                       end
           OpenAI.build_json_any do |json|
             json.object do
@@ -2610,18 +2610,18 @@ module Crig
           in .text?
             UserContent.text(content.text.try(&.text) || "")
           in .document?
-            document = content.document || raise Crig::Completion::CompletionError.new("Missing document content")
+            document = content.document || raise Crig::EncodeError.request("Missing document content")
             convert_document_content(document)
           in .image?
-            image = content.image || raise Crig::Completion::CompletionError.new("Missing image content")
+            image = content.image || raise Crig::EncodeError.request("Missing image content")
             convert_image_content(image)
           in .audio?
-            audio = content.audio || raise Crig::Completion::CompletionError.new("Missing audio content")
+            audio = content.audio || raise Crig::EncodeError.request("Missing audio content")
             convert_audio_content(audio)
           in .tool_result?
-            raise Crig::Completion::CompletionError.new("Tool results should be partitioned before content conversion")
+            raise Crig::EncodeError.request("Tool results should be partitioned before content conversion")
           in .video?
-            raise Crig::Completion::CompletionError.new("Unsupported message: #{content.kind}")
+            raise Crig::EncodeError.request("Unsupported message: #{content.kind}")
           end
         end
 
@@ -2648,12 +2648,12 @@ module Crig
               # and reads the type itself (upstream #2632).
               UserContent.file(file_url: document.data.string_value || "")
             else
-              raise Crig::Completion::CompletionError.new("Unsupported document type: #{document.data.kind}")
+              raise Crig::EncodeError.request("Unsupported document type: #{document.data.kind}")
             end
           in .file_id?
             UserContent.file(file_id: document.data.string_value || "")
           in .raw?, .unknown?
-            raise Crig::Completion::CompletionError.new("Raw file data not supported, encode as base64 first")
+            raise Crig::EncodeError.request("Raw file data not supported, encode as base64 first")
           end
         end
 
@@ -2665,7 +2665,7 @@ module Crig
                 in .url?
                   image.data.string_value || ""
                 in .raw?, .string?, .file_id?, .unknown?
-                  raise Crig::Completion::CompletionError.new("Raw file data not supported, encode as base64 first")
+                  raise Crig::EncodeError.request("Raw file data not supported, encode as base64 first")
                 end
 
           UserContent.image(url, image.detail.try(&.to_s.downcase) || "auto")
@@ -2679,7 +2679,7 @@ module Crig
               Crig::Completion::MimeType.audio_to_mime_type(audio.media_type || Crig::Completion::AudioMediaType::MP3).sub("audio/", "")
             ))
           in .url?, .raw?, .file_id?, .string?, .unknown?
-            raise Crig::Completion::CompletionError.new("Unsupported message: #{audio.data.kind}")
+            raise Crig::EncodeError.request("Unsupported message: #{audio.data.kind}")
           end
         end
       end
@@ -2921,19 +2921,20 @@ module Crig
         def completion(request : Crig::Completion::Request::CompletionRequest)
           span = Crig::Span.chat_span("openai", @model, request.preamble, nil)
 
-          payload = create_completion_request(request)
+          payload = build_request(request)
           response = @client.post_json("/responses", payload.to_json_value.to_json)
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, text)
+              .with_provider_request_id(response.headers["x-request-id"]?)
               .with_response_headers(response.headers)
           end
 
           body = CompletionResponsePayload.from_json(text)
           if error = body.error
-            raise Crig::Completion::CompletionError.new(error.message)
+            raise Crig::ProviderError.provider(error.message)
           end
 
           result = parse_completion_response(body)
@@ -2946,7 +2947,7 @@ module Crig
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = create_completion_request(request).with_stream(true).to_json_value.as_h
+          payload = build_request(request).with_stream(true).to_json_value.as_h
           response = @client.post_json(
             "/responses",
             payload.to_json,
@@ -2955,8 +2956,9 @@ module Crig
           text = response.body
 
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, text)
+              .with_provider_request_id(response.headers["x-request-id"]?)
               .with_response_headers(response.headers)
           end
 
@@ -2976,8 +2978,10 @@ module Crig
           choices = parse_streaming_choices(text, repair_envelopes: repair_envelopes)
           terminal = choices.compact_map { |choice| choice.final_response.try(&.terminal) }.last?
           unless terminal
-            raise Crig::Completion::CompletionError.new(
-              "OpenAI Responses reply ended without a terminal response")
+            # The reply stopped before the provider ended it: the same verdict
+            # the driver reaches when a stream's frames run out (upstream
+            # `ProviderError::Truncated`).
+            raise Crig::ProviderError.truncated
           end
 
           streamed = Crig::StreamingCompletionResponse(
@@ -3004,6 +3008,16 @@ module Crig
             @system_instructions_placement,
             @strict_tools,
           ).build(request)
+        end
+
+        # A request the model cannot build is reported as the request failure it
+        # is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        # The Responses wire converts at its own dispatch boundary; this legacy
+        # model (and the websocket session that reuses it) converts here.
+        def build_request(request : Crig::Completion::Request::CompletionRequest) : CompletionRequest
+          create_completion_request(request)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
         end
 
         private def parse_completion_response(body : CompletionResponsePayload) : Crig::Completion::CompletionResponse(JSON::Any)

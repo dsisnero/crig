@@ -262,7 +262,7 @@ SSE
       .additional_params(JSON.parse("true"))
       .build
 
-    expect_raises(Crig::Completion::CompletionError, /Invalid OpenAI Responses additional_params payload/) do
+    expect_raises(Crig::ProviderError, /Invalid OpenAI Responses additional_params payload/) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
   end
@@ -285,7 +285,7 @@ SSE
 
     # Reasoning without ID is skipped (matches upstream behavior), so no input
     # items remain and v0.42 reports the generic empty-input error.
-    expect_raises(Crig::Completion::CompletionError, /must contain at least one item/) do
+    expect_raises(Crig::ProviderError, /must contain at least one item/) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
   end
@@ -790,7 +790,7 @@ describe Crig::Providers::OpenAI::InputItem do
       ),
     )
 
-    expect_raises(Crig::Completion::CompletionError, /Tool result `call_id` is required/) do
+    expect_raises(Crig::EncodeError, /Tool result `call_id` is required/) do
       Crig::Providers::OpenAI::InputItem.from_completion_message(message)
     end
   end
@@ -808,7 +808,7 @@ describe Crig::Providers::OpenAI::InputItem do
       "assistant_message_id",
     )
 
-    expect_raises(Crig::Completion::CompletionError, /Assistant tool call `call_id` is required/) do
+    expect_raises(Crig::EncodeError, /Assistant tool call `call_id` is required/) do
       Crig::Providers::OpenAI::InputItem.from_completion_message(message)
     end
   end

@@ -64,7 +64,7 @@ module Crig
                       else
                         "OpenAI Responses request input must contain at least one item"
                       end
-            raise Crig::Completion::CompletionError.new(message)
+            raise Crig::EncodeError.request(message)
           end
 
           additional_parameters = if additional_params = request.additional_params
@@ -104,7 +104,7 @@ module Crig
 
         private def parse_additional_parameters(value : JSON::Any) : AdditionalParameters
           unless value.raw.is_a?(Hash)
-            raise Crig::Completion::CompletionError.new("Invalid OpenAI Responses additional_params payload")
+            raise Crig::EncodeError.request("Invalid OpenAI Responses additional_params payload")
           end
 
           AdditionalParameters.from_json_value(value)
@@ -122,7 +122,7 @@ module Crig
             JSON::Any.new("required")
           in .specific?
             names = tool_choice.function_names
-            raise Crig::Completion::CompletionError.new("OpenAI Responses specific tool choice requires at least one function name") if names.empty?
+            raise Crig::EncodeError.request("OpenAI Responses specific tool choice requires at least one function name") if names.empty?
 
             if names.size == 1
               JSON.parse(%({"type":"function","name":#{names.first.to_json}}))

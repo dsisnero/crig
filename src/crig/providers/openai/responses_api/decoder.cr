@@ -180,7 +180,7 @@ module Crig
           in .whole?
             replay_whole_response(event.response.as(CompletionResponsePayload), writer)
           in .failure?
-            raise Crig::Completion::CompletionError.from_provider_body(event.raw || "")
+            raise Crig::ProviderError.from_provider_body(event.raw || "")
           in .sentinel?
             # Nothing to write: the provider's end is its terminal event.
             Crig::Wire::Flow::More
@@ -257,7 +257,7 @@ module Crig
               record_terminal(response_chunk.response, writer)
               finish_reply(writer)
             in .response_failed?
-              raise Crig::Completion::CompletionError.from_provider_body(event.raw || "")
+              raise Crig::ProviderError.from_provider_body(event.raw || "")
             in .response_created?, .response_in_progress?
               Crig::Wire::Flow::More
             end
@@ -743,15 +743,15 @@ module Crig
         end
 
         private def require_function_call(item : Output) : OutputFunctionCall
-          item.function_call || raise Crig::Completion::CompletionError.new("Missing OpenAI function call output")
+          item.function_call || raise Crig::ProviderError.response("Missing OpenAI function call output")
         end
 
         private def require_reasoning(item : Output) : OutputReasoning
-          item.reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI reasoning output")
+          item.reasoning || raise Crig::ProviderError.response("Missing OpenAI reasoning output")
         end
 
         private def require_message(item : Output) : OutputMessage
-          item.message || raise Crig::Completion::CompletionError.new("Missing OpenAI message output")
+          item.message || raise Crig::ProviderError.response("Missing OpenAI message output")
         end
       end
     end

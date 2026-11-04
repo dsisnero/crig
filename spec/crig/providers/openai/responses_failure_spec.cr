@@ -15,10 +15,10 @@ module Crig::Providers::OpenAI
     end
 
     # What decoding the reply raises.
-    def self.failure(events : Array(JSON::Any)) : Crig::Completion::CompletionError
+    def self.failure(events : Array(JSON::Any)) : Crig::ProviderError
       begin
         model.completion_from_sse(sse(events))
-      rescue error : Crig::Completion::CompletionError
+      rescue error : Crig::ProviderError
         return error
       end
       raise "the reply must fail"

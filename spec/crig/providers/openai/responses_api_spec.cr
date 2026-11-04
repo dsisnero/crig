@@ -36,7 +36,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
         Crig::Completion::Message.system(instruction),
       ])
 
-      expect_raises(Crig::Completion::CompletionError, /non-system item/) do
+      expect_raises(Crig::EncodeError, /non-system item/) do
         model.create_completion_request(request)
       end
     end
@@ -104,7 +104,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .tool_choice(Crig::Completion::ToolChoice.specific([] of String))
       .build
 
-    expect_raises(Crig::Completion::CompletionError, /at least one function name/) do
+    expect_raises(Crig::EncodeError, /at least one function name/) do
       model.create_completion_request(request)
     end
   end

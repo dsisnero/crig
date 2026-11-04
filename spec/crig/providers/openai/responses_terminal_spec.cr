@@ -115,7 +115,7 @@ module Crig::Providers::OpenAI
         "id":"resp_empty","object":"response","created_at":0,"status":"completed","model":"gpt-5.4","tools":[],"output":[]
       }))
 
-      expect_raises(Crig::Completion::CompletionError, /Response contained no parts/) do
+      expect_raises(Crig::ProviderError, /Response contained no parts/) do
         payload.to_completion_response
       end
     end

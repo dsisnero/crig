@@ -75,7 +75,7 @@ module Crig
           # a skippable unknown part.
           type = value["type"]?.try(&.as_s?)
           unless type
-            raise Crig::Completion::CompletionError.json_error(
+            raise Crig::ProviderError.json(
               Exception.new("OpenAI content part chunk without a string `type`"))
           end
 
@@ -95,7 +95,7 @@ module Crig
           text = value["text"]?.try(&.as_s?)
           return text if text
 
-          raise Crig::Completion::CompletionError.json_error(
+          raise Crig::ProviderError.json(
             Exception.new("OpenAI #{type} content part chunk without a string `text`"))
         end
 
@@ -127,7 +127,7 @@ module Crig
           when "summary_text"
             new(Kind::SummaryText, value["text"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI summary part chunk type: #{value["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenAI summary part chunk type: #{value["type"].as_s}")
           end
         end
       end
@@ -489,7 +489,7 @@ module Crig
           when "response.reasoning_text.done"
             ReasoningTextDone.new(OutputTextChunk.from_json(value.to_json))
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenAI Responses item chunk type: #{value["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenAI Responses item chunk type: #{value["type"].as_s}")
           end
         end
         # ameba:enable Metrics/CyclomaticComplexity
@@ -580,7 +580,7 @@ module Crig
             # an unknown frame: the payload it stated is preserved (upstream
             # `ResponsesEvent`).
             if ResponsesFrames.failure_frame?(data)
-              raise Crig::Completion::CompletionError.from_provider_body(data)
+              raise Crig::ProviderError.from_provider_body(data)
             end
             # An invented frame type is skipped for forward compatibility, so
             # its shape cannot turn it into a corrupt one.
@@ -594,7 +594,7 @@ module Crig
             parsed_chunk = begin
               ResponsesFrames.parse_chunk(data)
             rescue error : Exception
-              raise Crig::Completion::CompletionError.json_error(error)
+              raise Crig::ProviderError.json(error)
             end
 
             case parsed_chunk
@@ -755,15 +755,15 @@ module Crig
         # ameba:enable Metrics/CyclomaticComplexity
 
         private def require_function_call(item : Output) : OutputFunctionCall
-          item.function_call || raise Crig::Completion::CompletionError.new("Missing OpenAI function call output")
+          item.function_call || raise Crig::ProviderError.response("Missing OpenAI function call output")
         end
 
         private def require_reasoning(item : Output) : OutputReasoning
-          item.reasoning || raise Crig::Completion::CompletionError.new("Missing OpenAI reasoning output")
+          item.reasoning || raise Crig::ProviderError.response("Missing OpenAI reasoning output")
         end
 
         private def require_message(item : Output) : OutputMessage
-          item.message || raise Crig::Completion::CompletionError.new("Missing OpenAI message output")
+          item.message || raise Crig::ProviderError.response("Missing OpenAI message output")
         end
 
         # The text part a message item's deltas build: the item's own id, so a

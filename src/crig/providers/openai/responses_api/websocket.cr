@@ -197,7 +197,7 @@ module Crig
         # `HTTP::WebSocket.new` discards that response before raising.
         def self.open_upgrade(url : String, headers : HTTP::Headers) : HTTP::WebSocket
           uri = URI.parse(url)
-          host = uri.hostname || raise Crig::Completion::CompletionError.new("OpenAI websocket URL has no host")
+          host = uri.hostname || raise Crig::ProviderError.request("OpenAI websocket URL has no host")
           tls = uri.scheme.in?("https", "wss")
           port = uri.port || (tls ? 443 : 80)
           path = uri.request_target
@@ -207,7 +207,7 @@ module Crig
           rescue ex : Socket::Error
             # A failure that never reached a provider has no response to
             # preserve and must not pretend otherwise.
-            raise Crig::Completion::CompletionError.new("OpenAI websocket connection failed: #{ex.message}")
+            raise Crig::ProviderError.http(Crig::HttpClient::Error.protocol("OpenAI websocket connection failed: #{ex.message}"))
           end
           socket = if tls
                      context = OpenSSL::SSL::Context::Client.new
@@ -231,13 +231,14 @@ module Crig
             response = HTTP::Client::Response.from_io(socket, ignore_body: true)
             unless response.status.switching_protocols?
               body = read_refusal_body(socket, response.headers)
-              raise Crig::Completion::CompletionError
-                .from_http_response_with_request_id(response.status_code, body, refusal_request_id(response.headers))
+              raise Crig::ProviderError
+                .from_http_response(response.status_code, body)
+                .with_provider_request_id(refusal_request_id(response.headers))
                 .with_response_headers(response.headers)
             end
 
             unless response.headers["Sec-WebSocket-Accept"]? == HTTP::WebSocket::Protocol.key_challenge(key)
-              raise Crig::Completion::CompletionError.new("OpenAI websocket handshake did not verify the challenge")
+              raise Crig::ProviderError.http(Crig::HttpClient::Error.protocol("OpenAI websocket handshake did not verify the challenge"))
             end
 
             HTTP::WebSocket.new(HTTP::WebSocket::Protocol.new(socket, masked: true))
@@ -284,8 +285,8 @@ module Crig
 
         def send_with_options(completion_request : Crig::Completion::Request::CompletionRequest, options : ResponsesWebSocketCreateOptions) : Nil
           ensure_open
-          raise Crig::Completion::CompletionError.new("An OpenAI websocket response is already in flight on this session") if @in_flight
-          request = @model.create_completion_request(completion_request)
+          raise Crig::ProviderError.provider("An OpenAI websocket response is already in flight on this session") if @in_flight
+          request = @model.build_request(completion_request)
           request = CompletionRequest.from_json(request.to_json_value.to_json)
           request.additional_parameters.previous_response_id ||= @previous_response_id
           request.stream = nil
@@ -307,7 +308,7 @@ module Crig
 
         def next_event : ResponsesWebSocketEvent
           ensure_open
-          raise Crig::Completion::CompletionError.new("No OpenAI websocket response is currently in flight on this session") unless @in_flight
+          raise Crig::ProviderError.provider("No OpenAI websocket response is currently in flight on this session") unless @in_flight
           loop do
             payload = receive_payload
             event = parse_server_event(payload)
@@ -345,11 +346,11 @@ module Crig
               done = event.done
               response = done.try(&.as_completion_response)
               return response if response
-              raise Crig::Completion::CompletionError.new("OpenAI websocket turn ended before a terminal response body was available")
+              raise Crig::ProviderError.provider("OpenAI websocket turn ended before a terminal response body was available")
             when .error?
               error = event.error
-              raise Crig::Completion::CompletionError.new(error.to_s) if error
-              raise Crig::Completion::CompletionError.new("OpenAI websocket turn ended with an empty websocket error payload")
+              raise Crig::ProviderError.from_provider_body(error.to_s) if error
+              raise Crig::ProviderError.provider("OpenAI websocket turn ended with an empty websocket error payload")
             else
             end
           end
@@ -368,7 +369,7 @@ module Crig
               payload_to_string(payload)
             when timeout(timeout)
               @failed = true
-              raise Crig::Completion::CompletionError.new("Timed out waiting for the next OpenAI websocket event after #{timeout}")
+              raise Crig::ProviderError.provider("Timed out waiting for the next OpenAI websocket event after #{timeout}")
             end
           else
             payload_to_string(@events.receive)
@@ -380,12 +381,12 @@ module Crig
             payload
           else
             @closed = true
-            raise Crig::Completion::CompletionError.new("The OpenAI websocket connection closed before the turn finished")
+            raise Crig::ProviderError.provider("The OpenAI websocket connection closed before the turn finished")
           end
         end
 
         private def ensure_open : Nil
-          raise Crig::Completion::CompletionError.new("The OpenAI websocket session is closed") if @closed || @failed
+          raise Crig::ProviderError.provider("The OpenAI websocket session is closed") if @closed || @failed
         end
 
         private def update_state_for_event(event : ResponsesWebSocketEvent) : Nil
@@ -426,12 +427,12 @@ module Crig
         when .failed?
           error = response.error
           message = error ? (error.code.empty? ? error.message : "#{error.code}: #{error.message}") : "OpenAI websocket returned a failed response"
-          raise Crig::Completion::CompletionError.new(message)
+          raise Crig::ProviderError.provider(message)
         when .incomplete?
           reason = response.incomplete_details.try(&.reason) || "unknown reason"
-          raise Crig::Completion::CompletionError.new("OpenAI websocket response was incomplete: #{reason}")
+          raise Crig::ProviderError.response("OpenAI websocket response was incomplete: #{reason}")
         else
-          raise Crig::Completion::CompletionError.new("OpenAI websocket response ended with status #{response.status}")
+          raise Crig::ProviderError.provider("OpenAI websocket response ended with status #{response.status}")
         end
       end
 
@@ -496,7 +497,7 @@ module Crig
                  when "https" then "wss"
                  when "http"  then "ws"
                  else
-                   raise Crig::Completion::CompletionError.new("Unsupported base URL scheme for OpenAI websocket mode: #{uri.scheme}")
+                   raise Crig::ProviderError.request("Unsupported base URL scheme for OpenAI websocket mode: #{uri.scheme}")
                  end
         path = "#{uri.path.to_s.rstrip('/')}/responses"
         URI.new(
