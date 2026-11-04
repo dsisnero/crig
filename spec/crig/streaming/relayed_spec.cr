@@ -66,6 +66,25 @@ describe Crig::Streaming::RelayedStream do
     end
   end
 
+  # Upstream's `a_relayed_error_keeps_its_kind`: the origin's failure crosses
+  # the bus as its report, and the relay surfaces that report's kind.
+  it "relays an origin failure as its report" do
+    origin = relay_origin("start", "fail")
+    relayed = Crig::Streaming::RelayedStream.relay("mock", origin.into_relay)
+
+    error = expect_raises(Crig::ProviderError) do
+      while relayed.next_item
+      end
+    end
+
+    error.kind.should eq(Crig::ErrorKind::Provider)
+    error.message.should eq("ProviderError: provider down")
+    report = error.relayed.should_not be_nil
+    report.kind.should eq(Crig::ErrorKind::Provider)
+    report.message.should eq("ProviderError: provider down")
+    report.retryable?.should be_false
+  end
+
   it "relays the origin's items and then its response" do
     origin = relay_origin("start", "hi", "end")
     events = origin.into_relay

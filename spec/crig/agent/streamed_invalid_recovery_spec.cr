@@ -143,8 +143,8 @@ describe "streamed invalid tool call recovery" do
       run.resolve_streamed_invalid_tool_call(partial, invalid, Crig::InvalidToolCallHookAction.fail)
     end
 
-    error.kind.completion_error?.should be_true
-    error.completion_error.not_nil!.kind.response_error?.should be_true
+    error.kind.report?.should be_true
+    error.report.not_nil!.kind.should eq(Crig::ErrorKind::Response)
     error.message.not_nil!.should contain("tool call `add` arrived with malformed JSON input")
     error.message.not_nil!.should contain(MALFORMED_DETAIL)
     # Fail-fast: the turn was not rolled back and no second request is made.

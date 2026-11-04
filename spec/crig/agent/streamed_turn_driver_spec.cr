@@ -227,13 +227,17 @@ private def driver_tool_results(history : Array(Crig::Completion::Message)) : Ar
   end
 end
 
+# Upstream raises `PromptError::Report` for a rejected call, so the failure is
+# the report itself: a response failure naming the call, unprefixed.
 private def driver_assert_report(error : Exception?)
   error.should_not be_nil
   prompt_error = error.as(Crig::Completion::PromptError)
-  prompt_error.kind.completion_error?.should be_true
-  completion_error = prompt_error.completion_error.as(Crig::Completion::CompletionError)
-  completion_error.kind.response_error?.should be_true
-  prompt_error.message.to_s.should contain("tool call `#{DRIVER_TOOL}` arrived with malformed JSON input")
+  prompt_error.kind.report?.should be_true
+  report = prompt_error.report.should_not be_nil
+  report.kind.should eq(Crig::ErrorKind::Response)
+  prompt_error.message.to_s.should start_with(
+    "tool call `#{DRIVER_TOOL}` arrived with malformed JSON input"
+  )
 end
 
 private def driver_executed_anything?(items : Array(Crig::DriveItem)) : Bool

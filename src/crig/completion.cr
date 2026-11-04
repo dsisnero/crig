@@ -160,6 +160,10 @@ module Crig
     class PromptError < Exception
       enum Kind
         CompletionError
+        # A failure that crossed a wire as its report (upstream
+        # `PromptError::Report`): the report is the message, and its provider
+        # facts are read through this error.
+        Report
         MemoryError
         ToolError
         ToolServerError
@@ -175,6 +179,8 @@ module Crig
       getter max_turns : Int32?
       getter reason : String?
       getter completion_error : CompletionError?
+      # The report a relayed failure delivered (upstream `PromptError::Report`).
+      getter report : ErrorReport?
       getter memory_error : Crig::Memory::MemoryError?
       getter tool_error : Crig::ToolSetError?
       getter tool_server_error : Crig::ToolServerError?
@@ -190,6 +196,7 @@ module Crig
         @max_turns : Int32? = nil,
         @reason : String? = nil,
         @completion_error : CompletionError? = nil,
+        @report : ErrorReport? = nil,
         @memory_error : Crig::Memory::MemoryError? = nil,
         @tool_error : Crig::ToolSetError? = nil,
         @tool_server_error : Crig::ToolServerError? = nil,
@@ -202,6 +209,12 @@ module Crig
 
       def self.completion_error(error : CompletionError) : self
         new("CompletionError: #{error.message}", Kind::CompletionError, completion_error: error)
+      end
+
+      # A failure reported over the wire (upstream `PromptError::Report`): the
+      # report's message is this error's, unprefixed.
+      def self.report(report : ErrorReport, chat_history : Array(Message)? = nil) : self
+        new(report.message, Kind::Report, chat_history: chat_history, report: report)
       end
 
       def self.memory_error(error : Crig::Memory::MemoryError) : self
@@ -249,24 +262,45 @@ module Crig
         )
       end
 
-      # A complete tool call whose arguments were not JSON (upstream #2447
-      # `PromptError::Report` carrying an `ErrorKind::Response` report). The
-      # message names the call and what the parser rejected; the raw argument
-      # text stays in the diagnostics, never in the report. Phase 4's unified
-      # operation error replaces the `CompletionError` stand-in.
+      # A complete tool call whose arguments were not JSON (upstream #2447:
+      # `PromptError::Report` carrying a response report). The message names the
+      # call and what the parser rejected; the report stays a plain response
+      # failure, as upstream's `malformed_tool_input_report` builds it.
       def self.malformed_tool_input(
         tool_name : String,
         error : String,
         chat_history : Array(Message)? = nil,
       ) : self
-        msg = "tool call `#{tool_name}` arrived with malformed JSON input: #{error}"
-        new(
-          "CompletionError: #{msg}",
-          Kind::CompletionError,
-          chat_history: chat_history,
-          tool_name: tool_name,
-          completion_error: CompletionError.response_error(msg),
+        report(
+          ErrorReport.new(
+            ErrorKind::Response,
+            "tool call `#{tool_name}` arrived with malformed JSON input: #{error}",
+          ),
+          chat_history,
         )
+      end
+
+      include ProviderResponseHelpers
+
+      # The preserved reply's body, from a wrapped completion error or a
+      # delivered report.
+      def provider_response_body : String?
+        @completion_error.try(&.provider_response_body) || @report.try(&.provider_response_body)
+      end
+
+      # The preserved reply's HTTP status, from either carrier.
+      def provider_response_status : Int32?
+        @completion_error.try(&.provider_response_status) || @report.try(&.provider_response_status)
+      end
+
+      # The provider's transport request id, from either carrier.
+      def provider_request_id : String?
+        @completion_error.try(&.provider_request_id) || @report.try(&.provider_request_id)
+      end
+
+      # The preserved reply's headers, from either carrier.
+      def provider_response_headers : HTTP::Headers?
+        @completion_error.try(&.provider_response_headers) || @report.try(&.provider_response_headers)
       end
     end
 

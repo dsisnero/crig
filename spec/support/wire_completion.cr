@@ -18,7 +18,9 @@ end
 
 # A completion wire whose frames are commands: `start` opens a text part,
 # `end` closes it with a recorded message id, a usage count, and `Finish`,
-# `boom` fails the decode, and any other frame is a text fragment.
+# `boom` fails the decode with a plain failure, `fail` with the unified
+# provider error (upstream `MockStreamEvent::error`), and any other frame is a
+# text fragment.
 class CompletionSpecDecoder < Crig::Wire::Decoder(
   Crig::Operation::Completion,
   Crig::Streaming::StreamEvent,
@@ -58,6 +60,8 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
         return Crig::Wire::Flow::Ended
       when "boom"
         raise WireSpecStreamFailure.new("provider down")
+      when "fail"
+        raise Crig::ProviderError.provider("provider down")
       else
         writer.write_text(slot, text)
       end
