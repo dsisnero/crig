@@ -77,7 +77,7 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — the transport's failures are the unified error (upstream #2582):
+- `5ebf51b` Phase 4 — the transport's failures are the unified error (upstream #2582):
   `Driver::HttpTransport` now raises `Crig::ProviderError` instead of the
   `CompletionError` stand-in, so a unary failure keeps its HTTP status, headers
   and body on the raised error (the streamed rejection already did): a
