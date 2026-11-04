@@ -37,13 +37,15 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Pick up here (next session)
 
 **Current focus:** Phase 4 — retiring `CompletionError`, the last stand-in.
-Everything else the unified error unblocked has landed (`Model#verify`'s
-verdict, a failed page's `with_route`, the transport's failures, the relay's
-report, `EncodeError` on every encode path, the wire/writer stand-ins and the
-embedding boundaries). The epic's recipe, ordered slices (start with the
-compatible adapters' tail) and gotchas are in [`plans/v43.md`](./v43.md)'s
-stand-in item, section "Retiring `CompletionError`". Phase 2's operations are
-complete, Phase 7 is complete, and Phase 12's cassette harness is complete.
+Slice 1 landed (the compatible adapters' tail: Mira, DeepSeek, Groq, Hyperbolic,
+Copilot's Responses half and the shared completion helper); the next slice is
+the OpenAI family. Everything else the unified error unblocked has landed
+(`Model#verify`'s verdict, a failed page's `with_route`, the transport's
+failures, the relay's report, `EncodeError` on every encode path, the
+wire/writer stand-ins and the embedding boundaries). The epic's recipe, ordered
+slices and gotchas are in [`plans/v43.md`](./v43.md)'s stand-in item, section
+"Retiring `CompletionError`". Phase 2's operations are complete, Phase 7 is
+complete, and Phase 12's cassette harness is complete.
 
 1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
@@ -76,6 +78,25 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- Phase 4 — the compatible adapters' tail speaks the unified error (slice 1 of
+  "Retiring `CompletionError`"): Mira, DeepSeek, Groq, Hyperbolic, Copilot's
+  Responses half and the shared `Internal::GenericCompletionModel` helper raise
+  `Crig::ProviderError` instead of the stand-in. Each site is classified by what
+  failed — a reply that does not answer the request is `ProviderError.response`
+  (no choices, the round-tripped message shape, an unknown role/tool type,
+  `EMPTY_RESPONSE_ERROR`), DeepSeek's legacy envelope is
+  `ProviderError.provider`, Groq's unbuildable request is
+  `ProviderError.request`, and a non-success reply is the preserved
+  `from_http_response` plus its headers and the adapter's request-id header.
+  DeepSeek's answerless reply is now the response failure upstream's `Vec` ends
+  in rather than the `OneOrMany.many` shim's `EmptyListError`: the emptiness
+  test runs before it. Coverage:
+  `spec/crig/providers/compatible_error_boundaries_spec.cr` (10 cells).
+  Remaining in Phase 4: the OpenAI family (slice 2), Gemini, OpenRouter, the
+  non-chat families (Anthropic, Cohere, Ollama, Mistral), the final cut that
+  deletes the type, the tool/memory report conversions, the error-taxonomy
+  specs, credential redaction, and the modality builders.
 
 - `45cf101` Phase 4 — the embedding boundaries speak the unified error
   (upstream #2561,
@@ -726,8 +747,9 @@ Earlier work (one line each; `git show <hash>` and the per-item checklist in
    **The recipe, the ordered slices and the gotchas are written out in
    [`plans/v43.md`](./v43.md)'s stand-in item ("Retiring `CompletionError`") —
    read those before touching a raise site.** Slice order, one commit each:
-   1. the compatible adapters' tail (≈23 refs: copilot, groq, hyperbolic,
-      mira, deepseek) — the slice that fixes the recipe;
+   1. ~~the compatible adapters' tail (≈23 refs: copilot, groq, hyperbolic,
+      mira, deepseek)~~ — **landed** (plus the shared completion helper);
+      `spec/crig/providers/compatible_error_boundaries_spec.cr`;
    2. the OpenAI family (≈167 refs: Chat, Responses API, websocket, xAI, the
       Chat stream decoder), which retires the compatible-SSE divergence and
       flips the `completion_error` field types;

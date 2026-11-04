@@ -334,8 +334,12 @@ module Crig
           )
           text = response.body
           unless response.success?
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+            # The reply is preserved as the unified failure (upstream
+            # `ProviderError::ProviderResponse`): the editor envelope's
+            # `x-request-id` is the transport request id a refusal keeps.
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, text)
+              .with_provider_request_id(response.headers["x-request-id"]?)
               .with_response_headers(response.headers)
           end
 
@@ -394,8 +398,11 @@ module Crig
           )
           text = response.body
           unless response.success?
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, text, response.headers["x-request-id"]?)
+            # The streamed half preserves the same reply: a failed SSE request
+            # keeps its status, body, headers and request id.
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, text)
+              .with_provider_request_id(response.headers["x-request-id"]?)
               .with_response_headers(response.headers)
           end
 

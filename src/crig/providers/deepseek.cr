@@ -201,7 +201,7 @@ module Crig
           case value
           when nil, "function" then Function
           else
-            raise Crig::Completion::CompletionError.new("Unknown DeepSeek tool type: #{value}")
+            raise Crig::ProviderError.response("Unknown DeepSeek tool type: #{value}")
           end
         end
       end
@@ -317,7 +317,7 @@ module Crig
           when "tool"
             tool_result(hash["tool_call_id"].as_s, hash["content"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unknown DeepSeek message role")
+            raise Crig::ProviderError.response("Unknown DeepSeek message role")
           end
         end
 
@@ -428,9 +428,10 @@ module Crig
             if reasoning = @reasoning_content
               content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(ISSUER))
             end
-            choice = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
-              content.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-            ) || raise Crig::Completion::CompletionError.new("Response did not contain a valid message or tool call")
+            converted = content.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
+            raise Crig::ProviderError.response("Response did not contain a valid message or tool call") if converted.empty?
+
+            choice = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(converted)
             Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, choice)
           in .tool_result?
             Crig::Completion::Message.tool_result(@tool_call_id || "", @content)
@@ -503,9 +504,9 @@ module Crig
         end
 
         def to_crig_response : Crig::Completion::CompletionResponse(self)
-          choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
+          choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
           unless choice.message.kind.assistant?
-            raise Crig::Completion::CompletionError.new("Response did not contain a valid message or tool call")
+            raise Crig::ProviderError.response("Response did not contain a valid message or tool call")
           end
 
           content = [] of Crig::Completion::AssistantContent
@@ -516,10 +517,10 @@ module Crig
           if reasoning = choice.message.reasoning_content
             content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(ISSUER))
           end
-          choice_value = Crig::OneOrMany(Crig::Completion::AssistantContent).many(content) || raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)")
+          raise Crig::ProviderError.response(Crig::Completion::EMPTY_RESPONSE_ERROR) if content.empty?
 
           Crig::Completion::CompletionResponse(self).new(
-            choice_value,
+            Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
             @usage.token_usage || Crig::Completion::Usage.new,
             self,
             provider: "deepseek",
@@ -742,9 +743,10 @@ module Crig
           ) do |parsed|
             body = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json_value(value) }
             if error = body.error
-              raise Crig::Completion::CompletionError.new(error.message)
+              # The provider's own words, without a preserved HTTP reply.
+              raise Crig::ProviderError.provider(error.message)
             end
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("DeepSeek response did not include a success payload")
+            response_body = body.ok || raise Crig::ProviderError.response("DeepSeek response did not include a success payload")
             response_body.to_crig_response
           end
         end
@@ -759,7 +761,7 @@ module Crig
           request_payload = DeepseekCompletionRequest.new(payload.model, payload.messages, payload.temperature, payload.tools, payload.tool_choice, stream_params)
           response = @client.post_json("/chat/completions", request_payload.to_json_value.to_json, "text/event-stream")
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
+          raise Crig::ProviderError.from_http_response(response.status_code, text).with_response_headers(response.headers) if response.status_code >= 400
 
           profile = StreamingProfile.new
           items, final_usage = Crig::Providers::Internal::OpenAICompatible.process_compatible_sse_stream(

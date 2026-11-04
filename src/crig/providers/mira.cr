@@ -61,7 +61,7 @@ module Crig
           when "assistant"
             Crig::Completion::Message.assistant(@content)
           else
-            raise Crig::Completion::CompletionError.new("Unsupported message role: #{@role}")
+            raise Crig::ProviderError.response("Unsupported message role: #{@role}")
           end
         end
       end
@@ -144,7 +144,7 @@ module Crig
         def to_crig_response : Crig::Completion::CompletionResponse(self)
           case @kind
           in .simple?
-            content = @text || raise Crig::Completion::CompletionError.new("Response contained no text")
+            content = @text || raise Crig::ProviderError.response("Response contained no text")
             Crig::Completion::CompletionResponse(self).new(
               Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text(content)),
               Crig::Completion::Usage.new,
@@ -152,14 +152,14 @@ module Crig
               provider: "mira",
             )
           in .structured?
-            choice = @choices.try(&.first?) || raise Crig::Completion::CompletionError.new("Response contained no choices")
+            choice = @choices.try(&.first?) || raise Crig::ProviderError.response("Response contained no choices")
             message = choice.message.to_core_message
             assistant = message.content.map do |item|
-              content = item.as?(Crig::Completion::AssistantContent) || raise Crig::Completion::CompletionError.new("Received user message in response where assistant message was expected")
+              content = item.as?(Crig::Completion::AssistantContent) || raise Crig::ProviderError.response("Received user message in response where assistant message was expected")
               if content.kind.text?
                 Crig::Completion::AssistantContent.text(content.text.try(&.text) || "")
               else
-                raise Crig::Completion::CompletionError.new("Unsupported content type encountered in Mira response")
+                raise Crig::ProviderError.response("Unsupported content type encountered in Mira response")
               end
             end
             built = Crig::OneOrMany(Crig::Completion::AssistantContent).many(assistant)
@@ -377,7 +377,7 @@ module Crig
         def list_models : Array(String)
           response = get("/v1/models")
           body = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
+          raise Crig::ProviderError.from_http_response(response.status_code, body).with_response_headers(response.headers) if response.status_code >= 400
           parsed = JSON.parse(body)
           parsed["data"].as_a.map(&.["id"].as_s)
         end
@@ -423,7 +423,7 @@ module Crig
           payload = MiraCompletionRequest.from_request(@model, request, true).to_json_value
           response = @client.post_json("/v1/chat/completions", payload.to_json, {"Accept" => "text/event-stream"})
           text = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
+          raise Crig::ProviderError.from_http_response(response.status_code, text).with_response_headers(response.headers) if response.status_code >= 400
 
           profile = StreamingProfile.new
           items, final_usage = Crig::Providers::Internal::OpenAICompatible.process_compatible_sse_stream(

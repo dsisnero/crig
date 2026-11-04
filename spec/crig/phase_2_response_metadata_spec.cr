@@ -145,7 +145,7 @@ describe "v0.42 response metadata through AgentRun" do
       HTTP::Headers{"x-request-id" => "req_transport_429", "Retry-After" => "20"},
     ))
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
         client,
         "/completion",

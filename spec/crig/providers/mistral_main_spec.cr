@@ -389,7 +389,7 @@ describe Crig::Providers::Mistral do
 
     model = Crig::Providers::Mistral::Client.new("key", "http://127.0.0.1:#{address.port}")
       .completion_model("mistral-small-latest")
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       model.completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hi").build)
     end
 

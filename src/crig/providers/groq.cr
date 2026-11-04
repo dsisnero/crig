@@ -88,7 +88,11 @@ module Crig
                              when "hidden" then ReasoningFormat::Hidden
                              when nil      then nil
                              else
-                               raise Crig::Completion::CompletionError.new("Unsupported Groq reasoning format: #{raw}")
+                               # The caller's own `additional_params` named a
+                               # reasoning format this adapter cannot send, so
+                               # the request is refused (upstream
+                               # `ProviderError::Request`).
+                               raise Crig::ProviderError.request("Unsupported Groq reasoning format: #{raw}")
                              end
           include_reasoning = extra.delete("include_reasoning").try(&.as_bool?)
           new(reasoning_format, include_reasoning, extra.empty? ? nil : extra)
@@ -174,7 +178,11 @@ module Crig
             in .none?     then Crig::Providers::OpenAI::Chat::ToolChoice.none
             in .required? then Crig::Providers::OpenAI::Chat::ToolChoice.required
             in .specific?
-              raise Crig::Completion::CompletionError.new("Groq does not support specific function tool choice")
+              # Groq answers a specific function tool choice with an error, so
+              # the request is refused while it is built (upstream
+              # `ProviderError::Request`; the Chat wire carries the same
+              # refusal for the model path).
+              raise Crig::ProviderError.request("Groq does not support specific function tool choice")
             end
           end
 

@@ -146,9 +146,9 @@ module Crig
         end
 
         def to_completion_response : Crig::Completion::CompletionResponse(self)
-          choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
+          choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
           message = choice.message
-          raise Crig::Completion::CompletionError.new("Response did not contain a valid message or tool call") unless message.kind.assistant?
+          raise Crig::ProviderError.response("Response did not contain a valid message or tool call") unless message.kind.assistant?
 
           content = [] of Crig::Completion::AssistantContent
           message.assistant_content.each do |entry|
@@ -167,7 +167,7 @@ module Crig
               call.function.arguments,
             )
           end
-          raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") if content.empty?
+          raise Crig::ProviderError.response(Crig::Completion::EMPTY_RESPONSE_ERROR) if content.empty?
 
           usage = if response_usage = @usage
                     Crig::Completion::Usage.new(

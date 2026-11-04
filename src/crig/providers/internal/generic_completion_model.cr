@@ -17,13 +17,16 @@ module Crig
           response = client.post_json(path, body)
           text = response.body
           if response.status_code >= 400
-            error = if request_id_header
-                      Crig::Completion::CompletionError
-                        .from_http_response_with_request_id(response.status_code, text, response.headers[request_id_header]?)
-                        .with_response_headers(response.headers)
-                    else
-                      Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers)
-                    end
+            # The reply is preserved as the unified failure (upstream
+            # `ProviderError::ProviderResponse`): status, body and headers
+            # survive, and the request id the transport captured is filled in
+            # when the adapter named its header.
+            error = Crig::ProviderError
+              .from_http_response(response.status_code, text)
+              .with_response_headers(response.headers)
+            if request_id_header
+              error = error.with_provider_request_id(response.headers[request_id_header]?)
+            end
             raise error
           end
 
@@ -55,13 +58,16 @@ module Crig
           response = client.post_json(path, body, all_headers)
           text = response.body
           if response.status_code >= 400
-            error = if request_id_header
-                      Crig::Completion::CompletionError
-                        .from_http_response_with_request_id(response.status_code, text, response.headers[request_id_header]?)
-                        .with_response_headers(response.headers)
-                    else
-                      Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers)
-                    end
+            # The reply is preserved as the unified failure (upstream
+            # `ProviderError::ProviderResponse`): status, body and headers
+            # survive, and the request id the transport captured is filled in
+            # when the adapter named its header.
+            error = Crig::ProviderError
+              .from_http_response(response.status_code, text)
+              .with_response_headers(response.headers)
+            if request_id_header
+              error = error.with_provider_request_id(response.headers[request_id_header]?)
+            end
             raise error
           end
 
