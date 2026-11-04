@@ -77,7 +77,8 @@ upstream cell, none blocking the operations):
 
 ### Last landed (newest first; full history in `git log --oneline`)
 
-- Phase 4 — every request-building failure is a request error (upstream #2586,
+- `ab03424` Phase 4 — every request-building failure is a request error
+  (upstream #2586,
   #2582): `Crig::EncodeError` is upstream's wrapper, converting only into
   `ProviderError::Request` and carrying that failure's message. Every encode
   refusal raises it — the Chat wire's file-id and llama.cpp/Moonshot tool-choice
