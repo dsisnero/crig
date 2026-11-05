@@ -1,6 +1,7 @@
 require "http/client"
 require "json"
 require "base64"
+require "../../wire/secret"
 
 module Crig
   module Providers
@@ -84,11 +85,16 @@ module Crig
           end
         end
 
+        # What the authenticator resolved: the token and the account it
+        # belongs to. The token is a `Wire::Secret`, so every rendering of this
+        # value — and of the field itself — is the sentinel; `expose` is the one
+        # way to reach it (upstream #2546).
         struct AuthContext
-          getter access_token : String
+          getter access_token : Crig::Wire::Secret
           getter account_id : String?
 
-          def initialize(@access_token : String, @account_id : String? = nil)
+          def initialize(access_token : String | Crig::Wire::Secret, @account_id : String? = nil)
+            @access_token = access_token.is_a?(Crig::Wire::Secret) ? access_token : Crig::Wire::Secret.from(access_token)
           end
         end
 

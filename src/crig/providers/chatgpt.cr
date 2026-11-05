@@ -156,7 +156,7 @@ module Crig
         # Trigger the OAuth device-code flow. Resolves when user authorizes.
         def oauth_authenticate(authenticator : OAuth::Authenticator) : Nil
           context = authenticator.auth_context
-          @access_token = context.access_token
+          @access_token = context.access_token.expose
           @account_id = context.account_id
         end
 
