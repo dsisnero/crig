@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Gemini's `gcp.gemini` name alignment** (Phase 9's next atomic item), then Cohere's redaction leg, the legacy credential-value sweep and the provider deltas. Phase 9's deferred wires are all done (Anthropic's and Gemini's credential checks, VoyageAI's rerank, which retired `RerankError`); Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the legacy clients' credential-value sweep** (Phase 9), i.e. `Crig::BearerAuth` and each provider's `api_key : String` rendering their token, following `AnthropicKey`/`VoyageAiConfig`; then Cohere's redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,29 +36,24 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Gemini's provider name.** Upstream names the provider
-`gcp.gemini` (`providers/gemini/completion.rs`'s `PROVIDER_NAME`, which its
-`ISSUER` derives from), while the port labels it `gemini` at every site that
-name reaches: the completion, embedding, cached-content and interactions
-descriptors, the reasoning `ISSUER` (`src/crig/providers/gemini.cr`), and a
-completion response's `provider` field
-(`providers/gemini/interactions_api/tests.rs` asserts it equals
-`PROVIDER_NAME`). One atomic change across those sites; the specs that state
-the current label — `spec/crig/providers/gemini/main_spec.cr`,
-`spec/crig/providers/gemini/reasoning_issuer_spec.cr` and
-`spec/crig/wire/wire_model_spec.cr` — move with it, and Gemini's verify wire
-(`src/crig/providers/gemini/verify_wire.cr`, which names the descriptor) is
-the newest caller to check.
+**Current focus: the legacy clients' credential-value sweep** (Phase 9's
+redaction queue, upstream #2546). `Crig::BearerAuth` (`src/crig/client/base.cr`)
+and most providers' `api_key : String` field still render their token — a
+`Client#inspect` states it — where upstream holds a `Secret`. Two working
+patterns exist to copy: `AnthropicKey` (`src/crig/providers/anthropic/client.cr`)
+and `VoyageAI::VoyageAiConfig` (`src/crig/providers/voyageai/config.cr`) hold a
+`Crig::Wire::Secret` and expose the value through one accessor. The sweep is
+mechanical but wide (`azure`, `deepseek`, `groq`, `hyperbolic`, `minimax`,
+`mira`, `moonshot`, `voyageai`, …); land it one family at a time with a
+rendering cell each (`spec/crig/providers/oauth_context_redaction_spec.cr` and
+the VoyageAI config cell are the templates), rather than all at once.
 
 **Then, Phase 9's remaining queue**, all registered in its **Deferred into
 this phase** list:
 
 1. **Cohere's redaction leg** (`a_config_reloads_without_its_credential` and
    the sentinel property) once it has a configuration.
-2. **The legacy clients' credential-value sweep**: `Crig::BearerAuth` and each
-   provider's `api_key : String` field still render their token;
-   `AnthropicKey` (a `Wire::Secret`) and `VoyageAiConfig` are the patterns.
-3. The provider deltas: Anthropic-compatible streaming, the
+2. The provider deltas: Anthropic-compatible streaming, the
    Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
    typesafeai provider.
 
@@ -67,7 +62,8 @@ verdict, a failed page's `with_route`, the transport's failures, the relay's
 report, `EncodeError` on every encode path, the wire/writer stand-ins, the
 embedding boundaries, the whole `error/tests.rs` taxonomy ledger, and the
 credential/diagnostic redaction on every surface that has a wire). Phase 2's
-operations, Phase 7 and Phase 12's cassette harness are complete.
+operations, Phase 7 and Phase 12's cassette harness are complete, and Gemini
+now reports upstream's `gcp.gemini` name everywhere it states one.
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the items above):
@@ -84,12 +80,22 @@ upstream cell, none blocking the items above):
   `ContentPartChunkPart` now preserves one verbatim.
 - **The ported wires are not serializable.** Upstream stores a *wire*; the port
   stores its `OpenAIConfig` and rebuilds the wire from it, which is why the
-  storage cells reload the configuration. Making `ChatWire`/`Responses` carry
-  their configuration (upstream's `Chat { provider, model, … }`) is the change
-  that closes it — `VoyageAI::Wire::Rerank` now serializes itself, credential
-  included only as the sentinel, so it is the working example.
+  storage cells reload the configuration. `VoyageAI::Wire::Rerank` now
+  serializes itself (credential as the sentinel), so it is the working example.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `9b1e89a` Phase 9 — Gemini reports upstream's `gcp.gemini` name. The constant
+  (`PROVIDER_NAME`) is now the one label, and the reasoning `ISSUER` derives
+  from it as upstream's `Issuer::from_static(PROVIDER_NAME)` does; every site
+  that states a name names it — a completion response's `provider`, the
+  interactions span and response, the internal completion helper, and the
+  credential check's descriptor. The item's embedding/cached-content/
+  interactions descriptors do not exist yet (those surfaces are legacy
+  clients), so the item records them as waiting on their wires. Coverage: new
+  `spec/crig/providers/gemini/provider_name_spec.cr` and the label assertions
+  in `gemini/{main,reasoning_issuer,verify}_spec.cr`, which now read the
+  constant.
 
 - `2f94ec8` Phase 9 — VoyageAI's rerank wire (upstream
   `providers/voyageai/wire.rs`), the last wire the phase's deferred list owed.
