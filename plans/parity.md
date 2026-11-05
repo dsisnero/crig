@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's next family** (Phase 9) — the clients holding a bare `api_key : String` (`gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`'s `access_token`), one per commit with a rendering cell; the shared `BearerAuth`, Azure's, Cohere's and DeepSeek's families are done. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's next family** (Phase 9) — the clients holding a bare `api_key : String` (`minimax`, `xiaomimimo`, `zai`, `chatgpt`'s `access_token`), one per commit with a rendering cell; the shared `BearerAuth` and Azure's, Cohere's, DeepSeek's and Gemini's families are done. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -38,15 +38,16 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 **Current focus: the credential sweep, one family at a time** (upstream #2546).
 The shared `Crig::BearerAuth` now holds a `Wire::Secret`, which covers every
-client built from it, and Azure's, Cohere's and DeepSeek's families followed
-(`AzureOpenAIAuth`/`AzureOpenAIClientParams`;
+client built from it, and Azure's, Cohere's, DeepSeek's and Gemini's families
+followed (`AzureOpenAIAuth`/`AzureOpenAIClientParams`;
 `spec/crig/providers/azure_credential_redaction_spec.cr`, `Cohere::Client`/
-`ClientBuilder`; `spec/crig/providers/cohere/credential_redaction_spec.cr`, and
+`ClientBuilder`; `spec/crig/providers/cohere/credential_redaction_spec.cr`,
 `DeepSeek::Client`/`ClientBuilder`;
-`spec/crig/providers/deepseek_credential_redaction_spec.cr`). What is left is
-the clients that hold a bare `api_key : String` (or, for ChatGPT,
-`access_token : String`) and therefore still render their token in `#inspect`:
-`gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`. Take one per commit:
+`spec/crig/providers/deepseek_credential_redaction_spec.cr`, and Gemini's exts
+plus `GeminiApiKey`; `spec/crig/providers/gemini/credential_redaction_spec.cr`).
+What is left is the clients that hold a bare `api_key : String` (or, for
+ChatGPT, `access_token : String`) and therefore still render their token in
+`#inspect`: `minimax`, `xiaomimimo`, `zai`, `chatgpt`. Take one per commit:
 
 1. Wrap the field in `Crig::Wire::Secret` (or reuse the family's existing
    credential type), read it through one accessor, and keep every call site on
@@ -98,11 +99,11 @@ harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
 1. **The credential sweep, one family per commit** (Phase 9, upstream #2546).
-   The shared `Crig::BearerAuth` and Azure's, Cohere's and DeepSeek's families
-   are done. The clients still holding a bare `api_key : String` (or
+   The shared `Crig::BearerAuth` and Azure's, Cohere's, DeepSeek's and Gemini's
+   families are done. The clients still holding a bare `api_key : String` (or
    `access_token : String`) and therefore rendering their token in `#inspect`
-   are: `gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`. The per-family
-   recipe is under [Pick up here](#pick-up-here-next-session).
+   are: `minimax`, `xiaomimimo`, `zai`, `chatgpt`. The per-family recipe is
+   under [Pick up here](#pick-up-here-next-session).
 2. **Cohere's configuration and redaction leg** — the VoyageAI-style config
    (`VoyageAI::VoyageAiConfig` is the newest example) plus
    `a_config_reloads_without_its_credential` and the sentinel property.
@@ -131,10 +132,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3046 examples, 0 failures, 0 errors
+crystal spec                           # 3051 examples, 0 failures, 0 errors
 ```
 
-Last green at DeepSeek's credential-sweep commit (`0ec7f1a`).
+Last green at Gemini's credential-sweep commit (`8ad9d71`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -240,6 +241,15 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `8ad9d71` Phase 9 — the credential sweep's fourth family: Gemini.
+  `GeminiExt`, `GeminiInteractionsExt` and `GeminiApiKey` hold the key as a
+  `Wire::Secret` (`api_key`/`value` are the accessors the `?key=` query and
+  `x-goog-api-key` read), and the clients now hand the secret to each other
+  instead of the exposed value. Coverage:
+  `spec/crig/providers/gemini/credential_redaction_spec.cr` (5 cells, red
+  first); the encoded request's rendering was already the verify wire's cell.
+  Four families remain: `minimax`, `xiaomimimo`, `zai`, `chatgpt`.
 
 - `0ec7f1a` Phase 9 — the credential sweep's third family: DeepSeek.
   `DeepSeek::Client` holds its key as a `Wire::Secret` (`api_key` is the one
