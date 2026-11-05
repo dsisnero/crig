@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's error-taxonomy specs, then its credential/diagnostic redaction (#2546); its modality/span item waits on Phase 6. The unified error, its verify verdict and the tool/memory reports all landed — `CompletionError` and `Client::VerifyError` are deleted, and `ErrorKind::Tool` carries its payload; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's credential/diagnostic redaction (#2546); its modality/span item waits on Phase 6. The unified error, its verify verdict, the tool/memory reports and the `error/tests.rs` taxonomy ledger all landed — `CompletionError` and `Client::VerifyError` are deleted, and `ErrorKind::Tool` carries its payload; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,34 +36,22 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — the error surface is complete. The unified error
-covers every operation, the `CompletionError` and `Client::VerifyError`
-stand-ins are gone, and a tool or memory failure now reports as
-`ErrorKind::Tool` (with its own kind beside it) or `MemoryBackend`/
-`MemoryPolicy`/`Internal`. Three Phase 4 items are still open, in this order:
+**Current focus:** Phase 4 — one item it can close on its own is left: its
+**credential and diagnostic redaction** (upstream #2546). `Wire::Secret` is
+ported (the `[redacted]` sentinel, its `Debug`/JSON form, and an equality that
+compares the stored value) and the OpenAI leg of `wire/secret/tests.rs` is
+pinned. What the item still owes is the cross-provider property — *whatever a
+reloaded wire puts in its request envelope is never the sentinel wearing a
+credential's clothes*, as a bearer token, an `x-api-key` header or a `?key=`
+query (`a_reloaded_wire_sends_no_credential_sentinel`) — which needs
+Anthropic's, Gemini's and Cohere's configurations; those are Phase 9's wires.
+Land what the OpenAI family can state now and register the rest with those
+wires. The diagnostic half is the second thing to check: a resolved credential
+or an encoded request body reaching a log or a failure message.
 
-1. **The error-taxonomy specs** (upstream `error/tests.rs`). The port has
-   paraphrased cells for many of that file's cases, so the first step is to
-   read its cell list against `spec/crig/provider_error_spec.cr`,
-   `spec/crig/error_report_spec.cr`, `spec/crig/encode_error_spec.cr`,
-   `spec/crig/streaming/relayed_spec.cr` and the two new report specs, and port
-   the cells with no counterpart — the ones to check first are
-   `reports_match_the_replaced_error_enums`, `request_building_failures_share_one_shape`,
-   `http_reports_retain_body_and_headers`,
-   `provider_reports_retain_structured_provider_metadata`,
-   `a_provider_response_travels_with_the_report`, and the four
-   `a_relayed_report_*` cells. Two are already paraphrased:
-   `wrapped_memory_error_retains_nested_sources` and the document variant share
-   the `["backend failed", "document"]` chain cell in
-   `spec/crig/provider_error_spec.cr`.
-2. **Credential and diagnostic redaction** (upstream #2546). `Wire::Secret` is
-   ported and the OpenAI leg of `wire/secret/tests.rs` is pinned; the
-   cross-provider cell (`a_reloaded_wire_sends_no_credential_sentinel`) needs
-   Anthropic's, Gemini's and Cohere's configurations, which are Phase 9's
-   wires — so land what the OpenAI family can state now and register the rest
-   with those wires.
-3. **Standardize the modality request builders and unify the GenAI spans**
-   (upstream #2583) — this one moves with Phase 6's `Traced` fold; do it there.
+Phase 4's other item — **standardizing the modality request builders and
+unifying the GenAI spans** (upstream #2583) — moves with Phase 6's `Traced`
+fold; do it there.
 
 **After Phase 4, Phase 9** owes the per-provider wires registered in its own
 deferred list: Anthropic's and Gemini's credential checks on
@@ -75,9 +63,9 @@ VoyageAI's rerank wire on `Crig::Operation::Rerank`. The inventory carries
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
-report, `EncodeError` on every encode path, the wire/writer stand-ins and the
-embedding boundaries). Phase 2's operations, Phase 7 and Phase 12's cassette
-harness are complete.
+report, `EncodeError` on every encode path, the wire/writer stand-ins, the
+embedding boundaries and the whole `error/tests.rs` taxonomy ledger). Phase 2's
+operations, Phase 7 and Phase 12's cassette harness are complete.
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the items above):
@@ -100,6 +88,23 @@ upstream cell, none blocking the items above):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `fc0674c` Phase 4 — the `error/tests.rs` taxonomy ledger is closed. Every cell of that
+  file now has a ported counterpart or is registered at the phase that owns its
+  column, and the ledger is written out in the plan. Two cells were the gaps:
+  `wrapped_memory_error_retains_nested_sources` needed what upstream's
+  `Backend(Box<dyn Error>)` carries, so `MemoryError.backend(error)` now wraps
+  its cause (`"backend error: <display>"`) and the report's source chain
+  reaches the nested error; and the
+  `reports_match_the_replaced_error_enums` goldens were missing their
+  `HttpError(Instance)` row (message, retry verdict). Registered elsewhere:
+  the goldens' `boundary` column and
+  `response_shaped_faults_report_the_decode_boundary` are Phase 6's
+  `ProviderError#boundary`, and the four `vector_*`/`retrieval_wrapping_*`
+  cells are Phase 10's `ErrorReport.from(VectorStoreError)` — both lists name
+  them. Coverage: `spec/crig/memory_spec.cr` and
+  `spec/crig/provider_error_spec.cr`. `make format`, `make lint`, `make test`
+  (3009 examples) green.
 
 - `12aa329` Phase 4 — the tool and memory reports: a tool failure is now an
   `ErrorReport`. `ToolExecutionError#report` builds `ErrorKind::Tool` carrying
