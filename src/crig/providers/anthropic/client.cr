@@ -174,16 +174,26 @@ module Crig
           builder.api_key(input).build
         end
 
-        def default_headers : HTTP::Headers
+        # The request headers every Messages-format endpoint takes (upstream
+        # `AnthropicConfig::headers`): the credential, the API version, and the
+        # betas when any were configured.
+        def messages_headers : HTTP::Headers
           headers = HTTP::Headers{
             "x-api-key"         => @api_key.token,
             "anthropic-version" => @anthropic_version,
-            "content-type"      => "application/json",
-            "accept"            => "application/json",
           }
           unless @anthropic_betas.empty?
             headers["anthropic-beta"] = @anthropic_betas.join(",")
           end
+          headers
+        end
+
+        # The Messages headers plus the JSON content negotiation the POST
+        # endpoints send.
+        def default_headers : HTTP::Headers
+          headers = messages_headers
+          headers["content-type"] = "application/json"
+          headers["accept"] = "application/json"
           headers
         end
 

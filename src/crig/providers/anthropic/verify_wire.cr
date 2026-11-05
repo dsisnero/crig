@@ -41,7 +41,7 @@ module Crig
           def encode(_request : Op::Request, _mode : Crig::Wire::Mode) : Payload
             target = URI.parse(@client.build_uri("/v1/models")).request_target
             http_request = HTTP::Request.new("GET", target)
-            @client.default_headers.each { |name, value| http_request.headers[name] = value }
+            @client.messages_headers.each { |name, value| http_request.headers[name] = value }
             Crig::Wire::Encoded.new(
               http_request,
               Crig::HttpClient::Framing::Whole,

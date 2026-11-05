@@ -188,7 +188,7 @@ describe Crig::Memory::MemoryError do
     error = Crig::Memory::MemoryError.backend(outer)
 
     error.report.source_chain.should eq(["backend failed", "disk"])
-    error.report.message.should eq("backend error: backend failed")
+    error.report.message.should eq("Memory backend error: backend failed")
     error.report.kind.should eq(Crig::ErrorKind::MemoryBackend)
     error.report.retryable.should be_false
   end

@@ -126,6 +126,11 @@ describe "Anthropic's credential check (upstream #2538, #2582)" do
     encoded.request.method.should eq("GET")
     encoded.request.resource.should eq("/v1/models")
     encoded.request.headers["x-api-key"]?.should eq("sk-ant-key")
+    # Upstream's `AnthropicConfig::headers` states the credential, the version
+    # and the betas, and nothing else: a `GET` carries no content negotiation.
+    names = [] of String
+    encoded.request.headers.each { |name, _| names << name.downcase }
+    names.sort.should eq(["anthropic-beta", "anthropic-version", "x-api-key"])
     encoded.framing.should eq(Crig::HttpClient::Framing::Whole)
     encoded.body.bytes?.should be_true
     encoded.body.bytes.not_nil!.size.should eq(0)

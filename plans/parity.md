@@ -134,7 +134,7 @@ upstream cell, none blocking the items above):
   column, and the ledger is written out in the plan. Two cells were the gaps:
   `wrapped_memory_error_retains_nested_sources` needed what upstream's
   `Backend(Box<dyn Error>)` carries, so `MemoryError.backend(error)` now wraps
-  its cause (`"backend error: <display>"`) and the report's source chain
+  its cause (upstream's `"Memory backend error: <display>"`) and the report's source chain
   reaches the nested error; and the
   `reports_match_the_replaced_error_enums` goldens were missing their
   `HttpError(Instance)` row (message, retry verdict). Registered elsewhere:

@@ -18,23 +18,25 @@ module Crig
         super(message, cause)
       end
 
-      def self.backend(message : String, detail : String = "") : self
-        new(Kind::Backend, message, detail)
+      # The display each kind states, as upstream's `#[error(...)]` attributes
+      # do: the kind names itself before the reason.
+      def self.backend(message : String, detail : String = "", cause : Exception? = nil) : self
+        new(Kind::Backend, "Memory backend error: #{message}", detail, cause)
       end
 
       # A backend failure wrapping the error that caused it (upstream's
       # `Backend(Box<dyn Error>)`): the message names the reason and the cause
       # is kept, so the report's source chain reaches the error below it.
       def self.backend(error : Exception) : self
-        new(Kind::Backend, "backend error: #{error.message || error.class.name}", cause: error)
+        backend(error.message || error.class.name, cause: error)
       end
 
       def self.policy(message : String, detail : String = "") : self
-        new(Kind::Policy, message, detail)
+        new(Kind::Policy, "Memory policy error: #{message}", detail)
       end
 
       def self.internal(message : String, detail : String = "") : self
-        new(Kind::Internal, message, detail)
+        new(Kind::Internal, "Memory internal error: #{message}", detail)
       end
 
       # The wire form of this failure (upstream `ErrorReport::from`): a backend
