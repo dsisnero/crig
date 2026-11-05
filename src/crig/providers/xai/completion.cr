@@ -36,7 +36,7 @@ module Crig
         def to_crig_response : Crig::Completion::CompletionResponse(self)
           content = @output.flat_map(&.to_assistant_content)
           choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(content)
-          raise Crig::Completion::CompletionError.new("Response contained no output") unless choice
+          raise Crig::ProviderError.response("Response contained no output") unless choice
 
           Crig::Completion::CompletionResponse(self).new(
             choice,
@@ -87,7 +87,7 @@ module Crig
             when .none?     then JSON::Any.new("none")
             when .required? then JSON::Any.new("required")
             when .specific?
-              name = choice.function_names.first? || raise Crig::Completion::CompletionError.new("xAI requires a function name for a specific tool choice")
+              name = choice.function_names.first? || raise Crig::ProviderError.request("xAI requires a function name for a specific tool choice")
               OpenAI.build_json_any { |json| json.object { json.field "type", "function"; json.field "name", name } }
             end
           end
@@ -187,7 +187,7 @@ module Crig
         end
 
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = XAICompletionRequest.from_request(@model, request, @strict_tools).to_json_value
+          payload = build_request(request).to_json_value
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
@@ -199,15 +199,23 @@ module Crig
           ) do |body|
             parsed = ApiResponse(CompletionResponse).from_json_value(body) { |value| CompletionResponse.from_json(value.to_json) }
             if error = parsed.error
-              raise Crig::Completion::CompletionError.new(error.message)
+              raise Crig::ProviderError.provider(error.message)
             end
-            response_body = parsed.ok || raise Crig::Completion::CompletionError.new("xAI response did not include a success payload")
+            response_body = parsed.ok || raise Crig::ProviderError.response("xAI response did not include a success payload")
             response_body.to_crig_response
           end
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          XAI.send_xai_streaming_request(@client, @model, XAICompletionRequest.from_request(@model, request, @strict_tools))
+          XAI.send_xai_streaming_request(@client, @model, build_request(request))
+        end
+
+        # A request the adapter cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def build_request(request : Crig::Completion::Request::CompletionRequest) : XAICompletionRequest
+          XAICompletionRequest.from_request(@model, request, @strict_tools)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

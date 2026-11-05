@@ -303,30 +303,30 @@ module Crig
               text_parts << require_user_text(user_content)
             in .image?
               has_media = true
-              content_items << image_item(user_content.image || raise Crig::Completion::CompletionError.new("Missing user image"))
+              content_items << image_item(user_content.image || raise Crig::EncodeError.request("Missing user image"))
             in .tool_result?
               flush_user_content(items, text_parts, content_items, has_media)
               has_media = false
-              tool_result = user_content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result")
+              tool_result = user_content.tool_result || raise Crig::EncodeError.request("Missing tool result")
               call_id = tool_result.wire_call_id
               output = tool_result.content.to_a.map do |result_content|
                 case result_content.kind
                 when .text?
                   require_tool_result_text(result_content)
                 when .json?
-                  (result_content.json_value || raise Crig::Completion::CompletionError.new("Missing xAI JSON tool result")).to_json
+                  (result_content.json_value || raise Crig::EncodeError.request("Missing xAI JSON tool result")).to_json
                 when .image?
-                  raise Crig::Completion::CompletionError.new("xAI does not support images in tool results")
+                  raise Crig::EncodeError.request("xAI does not support images in tool results")
                 end
               end.join('\n')
               items << function_call_output(call_id, output)
             in .document?
               has_media = true
-              content_items << document_item(user_content.document || raise Crig::Completion::CompletionError.new("Missing user document"))
+              content_items << document_item(user_content.document || raise Crig::EncodeError.request("Missing user document"))
             in .audio?
-              raise Crig::Completion::CompletionError.new("xAI does not support audio")
+              raise Crig::EncodeError.request("xAI does not support audio")
             in .video?
-              raise Crig::Completion::CompletionError.new("xAI does not support video")
+              raise Crig::EncodeError.request("xAI does not support video")
             end
           end
 
@@ -362,15 +362,15 @@ module Crig
               text_parts << require_assistant_text(assistant_content)
             in .tool_call?
               flush_assistant_text(items, text_parts)
-              tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call")
+              tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call")
               items << function_call(tool_call.wire_call_id, tool_call.function.name, tool_call.function.arguments.to_json)
             in .reasoning?
               flush_assistant_text(items, text_parts)
-              if item = reasoning_item(assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning"))
+              if item = reasoning_item(assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning"))
                 items << item
               end
             in .image?
-              raise Crig::Completion::CompletionError.new("xAI does not support images in assistant content")
+              raise Crig::EncodeError.request("xAI does not support images in assistant content")
             end
           end
 
@@ -386,24 +386,24 @@ module Crig
         end
 
         private def self.require_user_text(content : Crig::Completion::UserContent) : String
-          text = content.text || raise Crig::Completion::CompletionError.new("Missing user text content")
+          text = content.text || raise Crig::EncodeError.request("Missing user text content")
           text.text
         end
 
         private def self.system_text(message : Crig::Completion::Message) : String
           message.content.map do |content|
-            user_content = content.as?(Crig::Completion::UserContent) || raise Crig::Completion::CompletionError.new("xAI system messages require text content")
+            user_content = content.as?(Crig::Completion::UserContent) || raise Crig::EncodeError.request("xAI system messages require text content")
             require_user_text(user_content)
           end.join('\n')
         end
 
         private def self.require_tool_result_text(content : Crig::Completion::ToolResultContent) : String
-          text = content.text || raise Crig::Completion::CompletionError.new("Missing tool-result text content")
+          text = content.text || raise Crig::EncodeError.request("Missing tool-result text content")
           text.text
         end
 
         private def self.require_assistant_text(content : Crig::Completion::AssistantContent) : String
-          text = content.text || raise Crig::Completion::CompletionError.new("Missing assistant text content")
+          text = content.text || raise Crig::EncodeError.request("Missing assistant text content")
           text.text
         end
 
@@ -435,16 +435,16 @@ module Crig
                   media_type = image.media_type ? Crig::Completion::MimeType.image_to_mime_type(image.media_type.as(Crig::Completion::ImageMediaType)) : "image/png"
                   "data:#{media_type};base64,#{image.data.string_value || ""}"
                 when .raw?, .string?, .file_id?
-                  raise Crig::Completion::CompletionError.new("xAI does not support raw image data; use base64 or URL")
+                  raise Crig::EncodeError.request("xAI does not support raw image data; use base64 or URL")
                 end
-          url ||= raise Crig::Completion::CompletionError.new("xAI image URL missing")
+          url ||= raise Crig::EncodeError.request("xAI image URL missing")
           ContentItem.image(url, image.detail.try(&.to_s.downcase))
         end
 
         private def self.document_item(document : Crig::Completion::Document) : ContentItem
           item = case document.data.kind
                  when .url?
-                   url = document.data.string_value || raise Crig::Completion::CompletionError.new("xAI document URL missing")
+                   url = document.data.string_value || raise Crig::EncodeError.request("xAI document URL missing")
                    ContentItem.file(file_url: url)
                  when .base64?
                    media_type = document.media_type ? Crig::Completion::MimeType.document_to_mime_type(document.media_type.as(Crig::Completion::DocumentMediaType)) : "application/pdf"
@@ -452,9 +452,9 @@ module Crig
                  when .string?
                    ContentItem.text(document.data.string_value || "")
                  when .raw?, .file_id?
-                   raise Crig::Completion::CompletionError.new("xAI does not support raw document data; use base64 or URL")
+                   raise Crig::EncodeError.request("xAI does not support raw document data; use base64 or URL")
                  end
-          item || raise Crig::Completion::CompletionError.new("Unsupported xAI document content")
+          item || raise Crig::EncodeError.request("Unsupported xAI document content")
         end
       end
     end

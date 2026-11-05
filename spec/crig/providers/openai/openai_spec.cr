@@ -1408,7 +1408,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
       model: Crig::Providers::OpenAI::GPT_4O,
     )
 
-    expect_raises(Crig::Completion::CompletionError, /no provider-compatible messages after conversion/) do
+    expect_raises(Crig::ProviderError, /no provider-compatible messages after conversion/) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
   end

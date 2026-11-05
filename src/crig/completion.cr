@@ -178,7 +178,7 @@ module Crig
       getter prompt : Message?
       getter max_turns : Int32?
       getter reason : String?
-      getter completion_error : CompletionError?
+      getter completion_error : ProviderError?
       # The report a relayed failure delivered (upstream `PromptError::Report`).
       getter report : ErrorReport?
       getter memory_error : Crig::Memory::MemoryError?
@@ -195,7 +195,7 @@ module Crig
         @prompt : Message? = nil,
         @max_turns : Int32? = nil,
         @reason : String? = nil,
-        @completion_error : CompletionError? = nil,
+        @completion_error : ProviderError? = nil,
         @report : ErrorReport? = nil,
         @memory_error : Crig::Memory::MemoryError? = nil,
         @tool_error : Crig::ToolSetError? = nil,
@@ -207,7 +207,7 @@ module Crig
         super(message)
       end
 
-      def self.completion_error(error : CompletionError) : self
+      def self.completion_error(error : ProviderError) : self
         new("CompletionError: #{error.message}", Kind::CompletionError, completion_error: error)
       end
 

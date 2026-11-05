@@ -105,15 +105,15 @@ module Crig::Providers::OpenAI
     end
   end
 
-  describe "CompletionError error paths" do
+  describe "provider failure paths" do
     it "non-success status preserves status and body via from_http_response" do
-      err = Crig::Completion::CompletionError.from_http_response(503, "service unavailable")
+      err = Crig::ProviderError.from_http_response(503, "service unavailable")
       err.provider_response_status.should eq(503)
       err.provider_response_body.should eq("service unavailable")
     end
 
     it "api error body preserves body via from_provider_body" do
-      err = Crig::Completion::CompletionError.from_provider_body(%({"error":{"message":"rate limit"}}))
+      err = Crig::ProviderError.from_provider_body(%({"error":{"message":"rate limit"}}))
       err.provider_response_status.should be_nil
       err.provider_response_body.should_not be_nil
     end

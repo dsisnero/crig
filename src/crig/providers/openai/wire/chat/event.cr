@@ -23,14 +23,14 @@ module Crig
             getter chunk : ChatFrame?
             getter whole : ChatFrame?
             getter text : String?
-            getter failure : Crig::Completion::CompletionError?
+            getter failure : Crig::ProviderError?
 
             private def initialize(
               @kind : Kind,
               @chunk : ChatFrame? = nil,
               @whole : ChatFrame? = nil,
               @text : String? = nil,
-              @failure : Crig::Completion::CompletionError? = nil,
+              @failure : Crig::ProviderError? = nil,
             )
             end
 
@@ -55,7 +55,7 @@ module Crig
             end
 
             # The wire's error envelope, delivered with a 200 status.
-            def self.failure(error : Crig::Completion::CompletionError) : self
+            def self.failure(error : Crig::ProviderError) : self
               new(Kind::Failure, failure: error)
             end
           end

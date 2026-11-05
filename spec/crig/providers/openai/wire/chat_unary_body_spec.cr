@@ -122,11 +122,11 @@ describe "OpenAI Chat wire unary replies" do
 
   it "rejects an empty turn that ran to completion" do
     ["stop", "tool_calls", "bespoke_reason", nil].each do |reason|
-      error = expect_raises(Crig::Completion::CompletionError) do
+      error = expect_raises(Crig::ProviderError) do
         chat_unary(chat_empty_turn_body(reason))
       end
 
-      error.kind.response_error?.should be_true
+      error.kind.response?.should be_true
       error.message.should eq("ResponseError: #{Crig::Completion::EMPTY_RESPONSE_ERROR}")
     end
   end

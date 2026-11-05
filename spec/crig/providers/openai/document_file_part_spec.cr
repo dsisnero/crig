@@ -46,13 +46,13 @@ describe "OpenAI Chat document file parts (v0.43)" do
   end
 
   it "rejects a URL PDF document" do
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::EncodeError) do
       convert_user_content([document_content(Crig::Completion::DocumentSourceKind.url("https://example.com/x.pdf"), Crig::Completion::DocumentMediaType::PDF)])
     end
   end
 
   it "rejects a raw PDF document" do
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::EncodeError) do
       convert_user_content([document_content(Crig::Completion::DocumentSourceKind.raw(Bytes[0x25, 0x50]), Crig::Completion::DocumentMediaType::PDF)])
     end
   end

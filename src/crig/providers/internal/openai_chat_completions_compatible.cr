@@ -14,9 +14,8 @@ module Crig
         # content chunk that happens to carry an `error`, so the choices guard
         # wins. Only a non-empty string `error` or an object envelope is a
         # provider response, preserving the raw body and its (absent) status.
-        # The unified `ProviderError` of upstream is expressed as
-        # `CompletionError` here (documented divergence; Phase 4).
-        def self.provider_response_from_compatible_sse_data(data : String) : Crig::Completion::CompletionError?
+        # The failure is the unified `ProviderError` upstream reports.
+        def self.provider_response_from_compatible_sse_data(data : String) : Crig::ProviderError?
           value = begin
             JSON.parse(data)
           rescue JSON::ParseException
@@ -37,7 +36,7 @@ module Crig
             return unless choices.empty?
           end
 
-          Crig::Completion::CompletionError.from_provider_body(data)
+          Crig::ProviderError.from_provider_body(data)
         end
 
         struct CompatibleToolCallChunk

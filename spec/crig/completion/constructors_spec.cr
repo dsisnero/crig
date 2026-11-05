@@ -25,7 +25,7 @@ describe Crig::Completion::PromptError do
 
   it "wraps completion, tool, and tool-server errors" do
     completion = Crig::Completion::PromptError.completion_error(
-      Crig::Completion::CompletionError.provider_error("provider down")
+      Crig::ProviderError.provider("provider down")
     )
     tool = Crig::Completion::PromptError.tool_error(
       Crig::ToolSetError.tool_not_found("lookup")

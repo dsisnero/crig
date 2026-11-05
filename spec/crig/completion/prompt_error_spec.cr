@@ -58,9 +58,9 @@ module Crig::Completion
       error.provider_response_body.should be_nil
     end
 
-    it "forwards a wrapped completion error's reply" do
-      completion_error = CompletionError.from_http_response(503, "down")
-      error = PromptError.completion_error(completion_error)
+    it "forwards a wrapped provider failure's reply" do
+      failure = Crig::ProviderError.from_http_response(503, "down")
+      error = PromptError.completion_error(failure)
 
       error.kind.should eq(PromptError::Kind::CompletionError)
       error.provider_response_status.should eq(503)

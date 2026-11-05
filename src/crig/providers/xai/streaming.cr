@@ -10,7 +10,10 @@ module Crig
         payload = OpenAI.merge_json_hashes(payload, {"stream" => JSON::Any.new(true)})
         response = client.post_json("/v1/responses", payload.to_json, {"Accept" => "text/event-stream"})
         text = response.body
-        raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
+        if response.status_code >= 400
+          raise Crig::ProviderError.from_http_response(response.status_code, text)
+            .with_response_headers(response.headers)
+        end
 
         raw_choices = Crig::Providers::OpenAI::ResponsesCompletionModel.new(
           Crig::Providers::OpenAI::Client.new(client.api_key, client.base_url),

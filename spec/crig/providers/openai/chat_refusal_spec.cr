@@ -58,7 +58,7 @@ describe "OpenAI chat refusal normalization" do
 
     empty = openai_chat_refusal_response(%({"role":"assistant","content":null,"refusal":""}))
     empty.text_response.should be_nil
-    expect_raises(Crig::Completion::CompletionError, /empty/) do
+    expect_raises(Crig::ProviderError, /empty/) do
       empty.to_completion_response(JSON.parse(empty.to_json))
     end
   end

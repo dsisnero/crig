@@ -400,7 +400,7 @@ module Crig
     # --- Streamed turn support ---
 
     def record_streamed_completion_call(usage : Completion::Usage) : CompletionCall
-      raise Completion::PromptError.completion_error(Completion::CompletionError.response_error("record_streamed_completion_call called without a pending model call")) unless @state.awaiting_model? || (@rollback_pending && @state.preparing_request?)
+      raise Completion::PromptError.completion_error(Crig::ProviderError.response("record_streamed_completion_call called without a pending model call")) unless @state.awaiting_model? || (@rollback_pending && @state.preparing_request?)
       raise Completion::PromptError.prompt_cancelled(full_history, "duplicate streamed completion call") if @streamed_cc_recorded
       @streamed_cc_recorded = true
       cc = CompletionCall.new(@cc_index, usage)
@@ -682,7 +682,7 @@ module Crig
       if Completion.turn_delivered_no_answer(@items) && (reason = truncating_finish_reason)
         @state = State::Failed
         raise Completion::PromptError.completion_error(
-          Completion::CompletionError.response_error(reason.no_answer_message),
+          Crig::ProviderError.response(reason.no_answer_message),
         )
       end
 

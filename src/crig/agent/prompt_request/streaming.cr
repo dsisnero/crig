@@ -8,14 +8,14 @@ module Crig
     end
 
     getter kind : Kind
-    getter completion_error : Crig::Completion::CompletionError?
+    getter completion_error : Crig::ProviderError?
     getter prompt_error : Crig::Completion::PromptError?
     getter tool_error : Exception?
 
     def initialize(
       message : String,
       @kind : Kind = Kind::Other,
-      @completion_error : Crig::Completion::CompletionError? = nil,
+      @completion_error : Crig::ProviderError? = nil,
       @prompt_error : Crig::Completion::PromptError? = nil,
       @tool_error : Exception? = nil,
     )
@@ -26,7 +26,7 @@ module Crig
       new("CompletionError: #{message}", Kind::Completion)
     end
 
-    def self.completion(error : Crig::Completion::CompletionError) : self
+    def self.completion(error : Crig::ProviderError) : self
       new("CompletionError: #{error.message}", Kind::Completion, completion_error: error)
     end
 

@@ -117,7 +117,7 @@ module Crig
                 @saw_terminal = true
                 finish(writer)
               in .failure?
-                raise event.failure.as(Crig::Completion::CompletionError)
+                raise event.failure.as(Crig::ProviderError)
               end
             end
 
@@ -214,12 +214,12 @@ module Crig
             # ameba:disable Metrics/CyclomaticComplexity
             private def interpret_whole(frame : ChatFrame, writer : Writer) : Crig::Wire::Flow
               @saw_any_valid_frame = true
-              choice = frame.primary || raise Crig::Completion::CompletionError.response_error(
+              choice = frame.primary || raise Crig::ProviderError.response(
                 "Response contained no choices")
               reason = finish_reason(choice)
               message = choice.message
               unless message && message.kind.assistant?
-                raise Crig::Completion::CompletionError.response_error(
+                raise Crig::ProviderError.response(
                   "Response did not contain a valid message or tool call")
               end
 
@@ -258,7 +258,7 @@ module Crig
               # response errors.
               cut_short = @finish_reason.try(&.truncated_output?) || false
               if text.empty? && message.tool_calls.empty? && reasoning.nil? && blocks.empty? && !cut_short
-                raise Crig::Completion::CompletionError.response_error(
+                raise Crig::ProviderError.response(
                   Crig::Completion::EMPTY_RESPONSE_ERROR)
               end
 

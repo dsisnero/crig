@@ -75,18 +75,16 @@ module Crig
         return if tools.empty?
 
         if NO_TOOLS_ON_CHAT.any? { |id| model_matches?(model, id) }
-          raise Crig::Completion::CompletionError.new(
+          raise Crig::EncodeError.request(
             "#{model} cannot call function tools on Chat Completions: it takes them there only " \
-            "at reasoning_effort \"none\", which it does not support. Use the Responses wire.",
-            Crig::Completion::CompletionError::Kind::RequestError)
+            "at reasoning_effort \"none\", which it does not support. Use the Responses wire.")
         end
 
         effort_none = additional_params.try { |params| params["reasoning_effort"]?.try(&.as_s?) } == "none"
         if !effort_none && TOOLS_ONLY_WITHOUT_REASONING.any? { |id| model_matches?(model, id) }
-          raise Crig::Completion::CompletionError.new(
+          raise Crig::EncodeError.request(
             "#{model} calls function tools on Chat Completions only at reasoning_effort \"none\": " \
-            "send `\"reasoning_effort\": \"none\"` in additional_params, or use the Responses wire.",
-            Crig::Completion::CompletionError::Kind::RequestError)
+            "send `\"reasoning_effort\": \"none\"` in additional_params, or use the Responses wire.")
         end
       end
 
@@ -403,19 +401,19 @@ module Crig
                   json.field "type", "text"
                   json.field "text", @text
                 in .image?
-                  image = @image_url || raise Crig::Completion::CompletionError.new("Missing OpenAI image content")
+                  image = @image_url || raise Crig::EncodeError.request("Missing OpenAI image content")
                   json.field "type", "image_url"
                   json.field "image_url" do
                     image.to_json(json)
                   end
                 in .audio?
-                  audio = @input_audio || raise Crig::Completion::CompletionError.new("Missing OpenAI input audio content")
+                  audio = @input_audio || raise Crig::EncodeError.request("Missing OpenAI input audio content")
                   json.field "type", "input_audio"
                   json.field "input_audio" do
                     audio.to_json(json)
                   end
                 in .file?
-                  file = @file || raise Crig::Completion::CompletionError.new("Missing OpenAI file content")
+                  file = @file || raise Crig::EncodeError.request("Missing OpenAI file content")
                   json.field "type", "file"
                   json.field "file" do
                     file.to_json(json)
@@ -810,7 +808,7 @@ module Crig
               content = parse_tool_result_content(hash["content"])
               new(Kind::ToolResult, tool_call_id: hash["tool_call_id"].as_s, tool_result_content: content)
             else
-              raise Crig::Completion::CompletionError.new("Unsupported OpenAI message role: #{hash["role"].as_s}")
+              raise Crig::ProviderError.response("Unsupported OpenAI message role: #{hash["role"].as_s}")
             end
           end
 
@@ -827,7 +825,7 @@ module Crig
               if raw = call.function.arguments_raw
                 next if truncated
                 unless raw.strip.empty?
-                  raise Crig::Completion::CompletionError.new("OpenAI tool call arguments are not valid JSON")
+                  raise Crig::ProviderError.response("OpenAI tool call arguments are not valid JSON")
                 end
               end
               kept << call
@@ -854,18 +852,18 @@ module Crig
           private def self.tool_result_image_url(image : Crig::Completion::Image) : String
             case image.data.kind
             in .url?
-              image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI tool-result image URL is missing")
+              image.data.string_value || raise Crig::EncodeError.request("OpenAI tool-result image URL is missing")
             in .base64?
-              media_type = image.media_type || raise Crig::Completion::CompletionError.new(
+              media_type = image.media_type || raise Crig::EncodeError.request(
                 "a base64 image in a tool result needs a media type to build its data URI")
-              data = image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI tool-result base64 image is missing")
+              data = image.data.string_value || raise Crig::EncodeError.request("OpenAI tool-result base64 image is missing")
               "data:#{Crig::Completion::MimeType.image_to_mime_type(media_type)};base64,#{data}"
             in .raw?
-              raise Crig::Completion::CompletionError.new("raw image bytes are not supported in a tool result; encode as base64 first")
+              raise Crig::EncodeError.request("raw image bytes are not supported in a tool result; encode as base64 first")
             in .file_id?
-              raise Crig::Completion::CompletionError.new("a provider-side file id is not supported in a tool result on this surface; use a URL or base64")
+              raise Crig::EncodeError.request("a provider-side file id is not supported in a tool result on this surface; use a URL or base64")
             in .string?, .unknown?
-              raise Crig::Completion::CompletionError.new("this image carries no usable source; use a URL or base64")
+              raise Crig::EncodeError.request("this image carries no usable source; use a URL or base64")
             end
           end
 
@@ -878,7 +876,7 @@ module Crig
             end
             if document.media_type == Crig::Completion::DocumentMediaType::PDF
               unless data.kind.base64?
-                raise Crig::Completion::CompletionError.new("A PDF document must be base64 or a provider file id")
+                raise Crig::EncodeError.request("A PDF document must be base64 or a provider file id")
               end
               return UserContent.file(FileData.new(
                 file_data: "data:application/pdf;base64,#{data.string_value || ""}",
@@ -887,9 +885,9 @@ module Crig
             end
             case data.kind
             in .base64?, .string?
-              UserContent.text(data.string_value || raise Crig::Completion::CompletionError.new("Document text is missing"))
+              UserContent.text(data.string_value || raise Crig::EncodeError.request("Document text is missing"))
             in .url?, .raw?, .unknown?
-              raise Crig::Completion::CompletionError.new("Documents must be base64 or a string")
+              raise Crig::EncodeError.request("Documents must be base64 or a string")
             in .file_id?
               UserContent.file(FileData.new(file_id: data.string_value))
             end
@@ -914,37 +912,37 @@ module Crig
                   text = user_content.text.try(&.text) || ""
                   pending_user_content << UserContent.text(text)
                 in .image?
-                  image = user_content.image || raise Crig::Completion::CompletionError.new("Missing image content")
+                  image = user_content.image || raise Crig::EncodeError.request("Missing image content")
                   case image.data.kind
                   in .url?
-                    url = image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI image URL is missing")
+                    url = image.data.string_value || raise Crig::EncodeError.request("OpenAI image URL is missing")
                     pending_user_content << UserContent.image(url, image.detail.try(&.to_s.downcase) || "auto")
                   in .base64?
                     media_type = image.media_type.try { |value| Crig::Completion::MimeType.image_to_mime_type(value) } ||
-                                 raise Crig::Completion::CompletionError.new("OpenAI Image URI must have media type")
+                                 raise Crig::EncodeError.request("OpenAI Image URI must have media type")
                     detail = image.detail || Crig::Completion::ImageDetail::Auto
-                    data = image.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI base64 image is missing")
+                    data = image.data.string_value || raise Crig::EncodeError.request("OpenAI base64 image is missing")
                     pending_user_content << UserContent.image("data:#{media_type};base64,#{data}", detail.to_s.downcase)
                   in .raw?, .string?, .file_id?, .unknown?
-                    raise Crig::Completion::CompletionError.new("Unsupported document type: #{image.data.kind}")
+                    raise Crig::EncodeError.request("Unsupported document type: #{image.data.kind}")
                   end
                 in .document?
-                  document = user_content.document || raise Crig::Completion::CompletionError.new("Missing document content")
+                  document = user_content.document || raise Crig::EncodeError.request("Missing document content")
                   pending_user_content << document_user_content(document)
                 in .audio?
-                  audio = user_content.audio || raise Crig::Completion::CompletionError.new("Missing audio content")
+                  audio = user_content.audio || raise Crig::EncodeError.request("Missing audio content")
                   case audio.data.kind
                   in .base64?
-                    data = audio.data.string_value || raise Crig::Completion::CompletionError.new("OpenAI audio data is missing")
+                    data = audio.data.string_value || raise Crig::EncodeError.request("OpenAI audio data is missing")
                     pending_user_content << UserContent.audio(
                       data,
                       Crig::Completion::MimeType.audio_to_mime_type(audio.media_type || Crig::Completion::AudioMediaType::MP3).sub("audio/", ""),
                     )
                   in .url?, .raw?, .file_id?, .unknown?, .string?
-                    raise Crig::Completion::CompletionError.new("URLs are not supported for audio")
+                    raise Crig::EncodeError.request("URLs are not supported for audio")
                   end
                 in .tool_result?
-                  tool_result = user_content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
+                  tool_result = user_content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
                   unless pending_user_content.empty?
                     messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
                     pending_user_content = [] of UserContent
@@ -970,7 +968,7 @@ module Crig
                         )
                       end
                     else
-                      raise Crig::Completion::CompletionError.new("OpenAI tool-result content carries no usable value")
+                      raise Crig::EncodeError.request("OpenAI tool-result content carries no usable value")
                     end
                   end
                   # An image cannot be flattened to a string, so array form is
@@ -982,7 +980,7 @@ module Crig
                                   end
                   messages << self.tool_result(tool_result.wire_call_id, content_value)
                 in .video?
-                  raise Crig::Completion::CompletionError.new("Video is in unsupported format")
+                  raise Crig::EncodeError.request("Video is in unsupported format")
                 end
               end
 
@@ -1005,10 +1003,10 @@ module Crig
                 next unless assistant_content = entry.as?(Crig::Completion::AssistantContent)
                 case assistant_content.kind
                 in .text?
-                  text = assistant_content.text || raise Crig::Completion::CompletionError.new("Missing assistant text content")
+                  text = assistant_content.text || raise Crig::EncodeError.request("Missing assistant text content")
                   text_content << AssistantContent.text(text.text)
                 in .tool_call?
-                  tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
+                  tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
                   tool_calls << ToolCall.new(
                     tool_call.id,
                     Function.new(tool_call.function.name, tool_call.function.arguments),
@@ -1020,11 +1018,11 @@ module Crig
                   issuer = assistant_content.reasoning_issuer
                   next unless issuer && issuers.any? { |name| Crig::Completion::Issuer.new(name).accepts(issuer) }
 
-                  reasoning = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing assistant reasoning content")
+                  reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
                   display_text = reasoning.display_text
                   reasoning_parts << display_text unless display_text.empty?
                 in .image?
-                  raise Crig::Completion::CompletionError.new("The OpenAI Completions API doesn't support image content in assistant messages!")
+                  raise Crig::EncodeError.request("The OpenAI Completions API doesn't support image content in assistant messages!")
                 end
               end
 
@@ -1039,26 +1037,26 @@ module Crig
           def to_core_message(issuer : String = Crig::Providers::OpenAI::ISSUER) : Crig::Completion::Message # ameba:disable Metrics/CyclomaticComplexity
             case @kind
             in .user?
-              user_content = (@user_content || raise Crig::Completion::CompletionError.new("Response did not contain a valid user message")).map do |content|
+              user_content = (@user_content || raise Crig::ProviderError.response("Response did not contain a valid user message")).map do |content|
                 case content.kind
                 in .text?
                   Crig::Completion::UserContent.text(content.text || "")
                 in .image?
-                  image = content.image_url || raise Crig::Completion::CompletionError.new("Missing OpenAI image content")
+                  image = content.image_url || raise Crig::ProviderError.response("Missing OpenAI image content")
                   detail = Crig::Completion::ImageDetail.parse?(image.detail.capitalize) || Crig::Completion::ImageDetail::Auto
                   Crig::Completion::UserContent.image_url(image.url, nil, detail)
                 in .audio?
-                  audio = content.input_audio || raise Crig::Completion::CompletionError.new("Missing OpenAI audio content")
+                  audio = content.input_audio || raise Crig::ProviderError.response("Missing OpenAI audio content")
                   media_type = Crig::Completion::AudioMediaType.parse?(audio.format.upcase) || Crig::Completion::AudioMediaType::MP3
                   Crig::Completion::UserContent.audio(audio.data, media_type)
                 in .file?
-                  file = content.file || raise Crig::Completion::CompletionError.new("Missing OpenAI file content")
+                  file = content.file || raise Crig::ProviderError.response("Missing OpenAI file content")
                   if file_id = file.file_id
                     Crig::Completion::UserContent.document_file_id(file_id)
                   elsif data = file.file_data
                     Crig::Completion::UserContent.document(data, Crig::Completion::DocumentMediaType::PDF)
                   else
-                    raise Crig::Completion::CompletionError.new("OpenAI file content carries neither file_data nor file_id")
+                    raise Crig::ProviderError.response("OpenAI file content carries neither file_data nor file_id")
                   end
                 end
               end
@@ -1087,10 +1085,10 @@ module Crig
               content_one_or_many = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(content)
               Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, content_one_or_many)
             in .tool_result?
-              text = (@tool_result_content || raise Crig::Completion::CompletionError.new("Missing OpenAI tool result content")).as_text
+              text = (@tool_result_content || raise Crig::ProviderError.response("Missing OpenAI tool result content")).as_text
               Crig::Completion::Message.tool_result(@tool_call_id || "", text)
             in .system?
-              text = (@system_content || raise Crig::Completion::CompletionError.new("Missing OpenAI system content")).first.text
+              text = (@system_content || raise Crig::ProviderError.response("Missing OpenAI system content")).first.text
               Crig::Completion::Message.user(text)
             end
           end
@@ -1103,7 +1101,7 @@ module Crig
                 json.object do
                   json.field "role", "system"
                   json.field "content" do
-                    content = @system_content || raise Crig::Completion::CompletionError.new("Missing OpenAI system content")
+                    content = @system_content || raise Crig::ProviderError.response("Missing OpenAI system content")
                     if content.size == 1
                       content.first.to_json(json)
                     else
@@ -1118,7 +1116,7 @@ module Crig
                 json.object do
                   json.field "role", "user"
                   json.field "content" do
-                    content = @user_content || raise Crig::Completion::CompletionError.new("Missing OpenAI user content")
+                    content = @user_content || raise Crig::ProviderError.response("Missing OpenAI user content")
                     if content.size == 1 && content.first.kind.text?
                       json.string(content.first.text || "")
                     else
@@ -1156,7 +1154,7 @@ module Crig
                   json.field "role", "tool"
                   json.field "tool_call_id", @tool_call_id
                   json.field "content" do
-                    (@tool_result_content || raise Crig::Completion::CompletionError.new("Missing OpenAI tool result content")).to_json_value.to_json(json)
+                    (@tool_result_content || raise Crig::ProviderError.response("Missing OpenAI tool result content")).to_json_value.to_json(json)
                   end
                 end
               end
@@ -1195,7 +1193,7 @@ module Crig
             when "file"
               UserContent.file(FileData.from_json(hash["file"].to_json))
             else
-              raise Crig::Completion::CompletionError.new("Unsupported OpenAI user content type: #{hash["type"].as_s}")
+              raise Crig::ProviderError.response("Unsupported OpenAI user content type: #{hash["type"].as_s}")
             end
           end
 
@@ -1213,7 +1211,7 @@ module Crig
                 when "refusal"
                   AssistantContent.refusal(hash["refusal"].as_s)
                 else
-                  raise Crig::Completion::CompletionError.new("Unsupported OpenAI assistant content type: #{hash["type"].as_s}")
+                  raise Crig::ProviderError.response("Unsupported OpenAI assistant content type: #{hash["type"].as_s}")
                 end
               end
             end
@@ -1223,7 +1221,7 @@ module Crig
             hash = value.as_h
             type = hash["type"]?.try(&.as_s?) || "function"
             unless type == "function"
-              raise Crig::Completion::CompletionError.new("Unsupported OpenAI tool call type: #{type}")
+              raise Crig::ProviderError.response("Unsupported OpenAI tool call type: #{type}")
             end
             function = hash["function"]
             name = function["name"].as_s
@@ -1366,10 +1364,10 @@ module Crig
           end
 
           def to_completion_response(raw_response : JSON::Any, provider : String = "openai", reliable_reasoning_count : Bool = true) : Crig::Completion::CompletionResponse(JSON::Any)
-            choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
+            choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
             message = choice.message
             unless message.kind.assistant?
-              raise Crig::Completion::CompletionError.new("Response did not contain a valid message or tool call")
+              raise Crig::ProviderError.response("Response did not contain a valid message or tool call")
             end
 
             content = [] of Crig::Completion::AssistantContent
@@ -1394,7 +1392,7 @@ module Crig
             end
 
             if content.empty?
-              raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)")
+              raise Crig::ProviderError.response("Response contained no message or tool call (empty)")
             end
 
             Crig::Completion::CompletionResponse(JSON::Any).new(
@@ -1624,7 +1622,7 @@ module Crig
               converted.each { |item| full_history << item }
             end
 
-            raise Crig::Completion::CompletionError.new("OpenAI Chat Completions request has no provider-compatible messages after conversion") if full_history.empty?
+            raise Crig::EncodeError.request("OpenAI Chat Completions request has no provider-compatible messages after conversion") if full_history.empty?
 
             OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
 

@@ -57,13 +57,13 @@ describe "OpenAI Chat tool-call truncation (v0.43)" do
   end
 
   it "keeps a malformed completed tool call loud" do
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       one_call("tool_calls", %({ "type": "function", "id": "call_1", "function": { "name": "page", "arguments": "{\\"team\\":" } }))
     end
   end
 
   it "keeps a compound defect loud even beside truncated arguments" do
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       one_call("length", %({ "type": "not_a_real_tool_type", "id": "call_1", "function": { "name": "page", "arguments": "{\\"team\\":" } }))
     end
   end

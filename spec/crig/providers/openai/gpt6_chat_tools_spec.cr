@@ -15,7 +15,7 @@ module Crig::Providers::OpenAI
 
     it "refuses tools on the Chat wire for models that never take them" do
       [GPT_6_ASTRA, GPT_6_1_SOL].each do |model|
-        error = expect_raises(Crig::Completion::CompletionError) do
+        error = expect_raises(Crig::EncodeError) do
           OpenAI.refuse_tools_on_reasoning_chat!(model, ["probe"], nil)
         end
 
@@ -27,7 +27,7 @@ module Crig::Providers::OpenAI
 
     it "refuses tools on gpt-6-sol and gpt-6-luna without reasoning_effort none" do
       [GPT_6_SOL, GPT_6_LUNA].each do |model|
-        error = expect_raises(Crig::Completion::CompletionError) do
+        error = expect_raises(Crig::EncodeError) do
           OpenAI.refuse_tools_on_reasoning_chat!(model, ["probe"], nil)
         end
 
@@ -54,7 +54,7 @@ module Crig::Providers::OpenAI
         .build
       params = Chat::OpenAIRequestParams.new(GPT_6_ASTRA, request)
 
-      expect_raises(Crig::Completion::CompletionError, /cannot call function tools/) do
+      expect_raises(Crig::EncodeError, /cannot call function tools/) do
         Chat::CompletionRequest.from_openai_request_params(params)
       end
     end
