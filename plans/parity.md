@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's next family** (Phase 9) — the clients holding a bare `api_key : String` (`zai`, `chatgpt`'s `access_token`), one per commit with a rendering cell; the shared `BearerAuth` and Azure's, Cohere's, DeepSeek's, Gemini's, MiniMax's and Xiaomi MiMo's families are done. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's last family** (Phase 9) — ChatGPT's `access_token`; every other family is done (the shared `BearerAuth`, `azure`, `cohere`, `deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`), one per commit with a rendering cell. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,21 +36,13 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the credential sweep, one family at a time** (upstream #2546).
+**Current focus: the credential sweep's last family** (upstream #2546).
 The shared `Crig::BearerAuth` now holds a `Wire::Secret`, which covers every
-client built from it, and Azure's, Cohere's, DeepSeek's, Gemini's, MiniMax's and
-Xiaomi MiMo's families followed (`AzureOpenAIAuth`/`AzureOpenAIClientParams`;
-`spec/crig/providers/azure_credential_redaction_spec.cr`, `Cohere::Client`/
-`ClientBuilder`; `spec/crig/providers/cohere/credential_redaction_spec.cr`,
-`DeepSeek::Client`/`ClientBuilder`;
-`spec/crig/providers/deepseek_credential_redaction_spec.cr`, Gemini's exts plus
-`GeminiApiKey`; `spec/crig/providers/gemini/credential_redaction_spec.cr`,
-MiniMax's two clients; `spec/crig/providers/minimax_credential_redaction_spec.cr`,
-and Xiaomi MiMo's two clients;
-`spec/crig/providers/xiaomimimo_credential_redaction_spec.cr`). What is left is
-the clients that hold a bare `api_key : String` (or, for ChatGPT,
-`access_token : String`) and therefore still render their token in `#inspect`:
-`zai`, `chatgpt`. Take one per commit:
+client built from it, and Azure's, Cohere's, DeepSeek's, Gemini's, MiniMax's,
+Xiaomi MiMo's and Z.AI's families followed. What is left is ChatGPT, whose
+client, ext and builder hold an `access_token : String?` and therefore still
+render the token in `#inspect` (its `OAuth::AuthContext` already holds a
+`Wire::Secret`). One commit:
 
 1. Wrap the field in `Crig::Wire::Secret` (or reuse the family's existing
    credential type), read it through one accessor, and keep every call site on
@@ -101,11 +93,8 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **The credential sweep, one family per commit** (Phase 9, upstream #2546).
-   The shared `Crig::BearerAuth` and Azure's, Cohere's, DeepSeek's, Gemini's,
-   MiniMax's and Xiaomi MiMo's families are done. The clients still holding a
-   bare `api_key : String` (or `access_token : String`) and therefore rendering
-   their token in `#inspect` are: `zai`, `chatgpt`. The per-family recipe is
+1. **The credential sweep's last family** (Phase 9, upstream #2546):
+   `chatgpt`'s `access_token`. Everything else is done; the per-family recipe is
    under [Pick up here](#pick-up-here-next-session).
 2. **Cohere's configuration and redaction leg** — the VoyageAI-style config
    (`VoyageAI::VoyageAiConfig` is the newest example) plus
@@ -135,10 +124,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3059 examples, 0 failures, 0 errors
+crystal spec                           # 3063 examples, 0 failures, 0 errors
 ```
 
-Last green at Xiaomi MiMo's credential-sweep commit (`047af46`).
+Last green at Z.AI's credential-sweep commit (`f6682e2`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -244,6 +233,13 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `f6682e2` Phase 9 — the credential sweep's seventh family: Z.AI. Both of its
+  spellings hold the key as a `Wire::Secret` — the OpenAI-compatible
+  `Client`/`ClientBuilder`, and the Anthropic-compatible builder, which now
+  hands its inner `Anthropic::Client` an `AnthropicKey`. Coverage:
+  `spec/crig/providers/zai_credential_redaction_spec.cr` (4 cells, red first).
+  ChatGPT's `access_token` is the sweep's last family.
 
 - `047af46` Phase 9 — the credential sweep's sixth family: Xiaomi MiMo. Both of
   its spellings hold the key as a `Wire::Secret` — the OpenAI-compatible
