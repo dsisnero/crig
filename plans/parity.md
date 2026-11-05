@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 9's remaining wires** (Gemini's credential check, then VoyageAI's rerank), which also carry Phase 4's remaining redaction legs. Anthropic's check landed (wire + client + key redaction); Phase 4 is complete except its modality/span item, which lands with Phase 6 — the unified error, its verify verdict, the tool/memory reports, the `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction all landed. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **VoyageAI's rerank wire** (Phase 9's last deferred wire). Anthropic's and Gemini's credential checks landed (wire + client + redaction), which completes Phase 4's redaction legs; Phase 4 is complete except its modality/span item, which lands with Phase 6. The unified error, its verify verdict, the tool/memory reports, the `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction all landed. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,37 +36,38 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 9's remaining per-provider wires**, in this order:
+**Current focus: VoyageAI's rerank wire** (upstream
+`providers/voyageai/wire.rs`) — the last wire Phase 9's deferred list owes.
+`Crig::Operation::Rerank` and the OpenAI family's `Wire::Rerank`
+(`src/crig/providers/openai/wire/rerank_wire.cr`) already exist, so this is the
+provider surface: VoyageAI's own request shape (`return_documents`, `top_k`,
+`truncation`, its model ids) and its decoder, replacing the legacy
+`RerankModel#rerank` client path — and retiring `RerankError` with it, as the
+embedding boundaries retired theirs. `spec/crig/operation/rerank_spec.cr` holds
+the operation's contract; `spec/crig/providers/openai/wire/embedding_wire_spec.cr`
+is the pattern for a provider's wire spec.
 
-1. **Gemini's credential check** (`providers/gemini/model_listing.rs`: a
-   `VerifyKey` wire, on `Crig::Operation::Verify`). Copy the shape Anthropic's
-   just landed (`src/crig/providers/anthropic/verify_wire.cr`): a `GET` of the
-   dialect's check path with the provider's own headers, `VerifyDecoder`, the
-   client's `#verify` driving it through `Driver::Model` + `HttpTransport`, and
-   `spec/crig/providers/anthropic/verify_spec.cr` as the spec pattern (path and
-   headers, the 401/403 verdict over a real reply, a server failure keeping its
-   reply, the rendering, and the `VerifyClient` contract). Gemini authenticates
-   with a `?key=` **query**, so its cell must also pin
-   `gemini_encoded_debug_redacts_query_without_removing_authentication` — the
-   encoded rendering drops the query and keeps the method and path — which is
-   Phase 4's last redaction leg.
-2. **VoyageAI's rerank wire** (`providers/voyageai/wire.rs`): its own request
-   shape (`return_documents`, `top_k`, `truncation`) and decoder over
-   `Crig::Operation::Rerank`, replacing the legacy `RerankModel#rerank` client
-   path and retiring `RerankError` with it.
+**Then, in Phase 9's remaining queue** (all registered in its **Deferred into
+this phase** list, in this order):
 
-Both are registered in Phase 9's **Deferred into this phase** list, which also
-carries Cohere's redaction leg and the legacy clients' credential-value sweep
-(`Crig::BearerAuth` and each provider's `api_key : String` field still render
-their token; `AnthropicKey` is the `Wire::Secret` pattern to follow). The
-inventory carries a `not started` row for Gemini's client check.
+1. **Align Gemini's provider name with upstream's `gcp.gemini`** — the port
+   labels it `gemini` in the completion/embedding/cached-content/interactions
+   descriptors, the reasoning `ISSUER` and a completion response's `provider`
+   field. One atomic change; the specs that state the current label are named
+   in the item.
+2. **Cohere's redaction leg** and the legacy clients' credential-value sweep
+   (`Crig::BearerAuth`, each provider's `api_key : String` still render their
+   token; `AnthropicKey` is the `Wire::Secret` pattern to follow).
+3. The remaining Phase 9 provider items (Anthropic-compatible streaming,
+   the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, the
+   typesafeai provider).
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
 report, `EncodeError` on every encode path, the wire/writer stand-ins, the
 embedding boundaries, the whole `error/tests.rs` taxonomy ledger, and the
-credential/diagnostic redaction). Phase 2's operations, Phase 7 and Phase 12's
-cassette harness are complete.
+credential/diagnostic redaction on every surface that has a wire). Phase 2's
+operations, Phase 7 and Phase 12's cassette harness are complete.
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the items above):
@@ -89,6 +90,35 @@ upstream cell, none blocking the items above):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `60f1fcf` Phase 9 — Gemini's credential check (upstream
+  `gemini/model_listing.rs::VerifyKey`), which also unifies the corrupt-frame
+  failure. `Gemini::Wire::VerifyKey` `GET`s `{base_url}/v1beta/models` with the
+  `?key=` query the provider's other routes carry, framed `Whole` with an empty
+  body; its decoder is upstream's `VerifyKeyDecoder` — a page carrying
+  `models`/`nextPageToken` must decode (a non-list `models` is corrupt), any
+  other valid body is skipped, and a success verifies with no body at all.
+  `Gemini::Client#verify` drives it through `Driver::Model` + `HttpTransport`.
+  Two vendor-fidelity fixes fell out: `Driver.triage` now raises
+  `ProviderError.json` for a corrupt frame (upstream
+  `Err(ProviderError::from(serde error))`) instead of the bare
+  `JSON::ParseException`, and `Internal::Wire.decode_known` classifies a typed
+  deserialization failure (`JSON::SerializableError`) as corrupt rather than
+  letting it escape. Coverage: new
+  `spec/crig/providers/gemini/verify_spec.cr` (8 cells, including the
+  rendering that keeps method and path and never states the query credential)
+  and `spec/crig/driver/driver_spec.cr`'s two corrupt-frame cells. Registered:
+  upstream names Gemini `gcp.gemini`, the port says `gemini` in its
+  descriptors, issuer and a response's `provider` — one atomic item recorded in
+  Phase 9. Inventory: Gemini's `Client.verify` moved to `ported`, with rows for
+  `VerifyKey`, `VerifyKeyDecoder` and `MODEL_PAGE_MARKERS`.
+
+- `b25d96e` — two fidelity corrections to the landed redaction/report work:
+  `MemoryError` states its kind as upstream's `#[error(...)]` does
+  (`"Memory backend error: …"`, `"Memory policy error: …"`,
+  `"Memory internal error: …"`), and `Anthropic::Client` splits its headers as
+  upstream's `AnthropicConfig::headers` does, so the verify check sends exactly
+  the credential, the version and the betas.
 
 - `905ecab` Phase 9 — Anthropic's credential check (upstream
   `providers/anthropic/wire.rs::Verify`, `client/verify.rs`).
