@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's two remaining items (the `Verify` wire's credential verdict; the tool/memory report conversions, owned by #2589). The unified error landed — `CompletionError` is deleted; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's one remaining item (the tool/memory report conversions, owned by #2589), after which Phase 9 owes Anthropic's and Gemini's verify wires. The unified error and its verify verdict landed — `CompletionError` and `Client::VerifyError` are deleted; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,24 +36,27 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — the two items that remain after the unified error
-landed. The error surface itself is finished: the `CompletionError` stand-in,
-its last eight raise sites and the retry bridge are **gone**, so every provider
-operation fails with `Crig::ProviderError` and the run reads its verdict from
-`#retryable?` alone (the final cut of "Retiring `CompletionError`"). What Phase
-4 still owes, both already registered in [`plans/v43.md`](./v43.md)'s
-**Deferred into this phase** list:
+**Current focus:** Phase 4 — the one item that remains after the unified error
+and its verify verdict landed. The error surface is finished: the
+`CompletionError` stand-in, its raise sites and its retry bridge are gone, and
+so is `Client::VerifyError`; `OpenAI::Client#verify` now drives the dialect's
+verify wire and reads a refused credential as `ProviderError`'s
+`InvalidAuthentication` verdict. What is left:
 
-1. **The `Verify` wire's credential verdict.** Today `Driver::Model#verify`
-   reclassifies a 401/403 reply (`c71c59a`), but the wire itself still reports a
-   refused credential as the status it happened to receive. Upstream's
-   `client/verify.rs` makes the verdict the wire's answer.
-2. **The tool/memory report conversions** —
-   `ErrorReport.from(ToolExecutionError)`/`ErrorReport.from(MemoryError)` and
-   the `ErrorKind::Tool(ToolErrorKind)` payload variant Crystal's enum cannot
-   carry. These are owned by the tool-surface item (#2589) and are listed in
-   the Phase 4 and tool-surface deferred entries; do them with that item, not
-   before it.
+**The tool/memory report conversions** —
+`ErrorReport.from(ToolExecutionError)` and `ErrorReport.from(MemoryError)`
+(upstream `error.rs`), plus the `ErrorKind::Tool(ToolErrorKind)` payload variant
+Crystal's enum cannot carry. They are owned by the tool-surface item (#2589) and
+listed in both the Phase 4 and tool-surface **Deferred into this phase**
+entries in [`plans/v43.md`](./v43.md); land them with that item, not before it.
+
+**After that, Phase 9** owes the per-provider wires registered in its own
+deferred list: Anthropic's and Gemini's credential checks on
+`Crig::Operation::Verify` (their clients' `verify` then follows the
+`OpenAI::Client#verify` shape above — build the dialect's wire, drive it through
+`Driver::Model` + `HttpTransport`, let `#verify` apply the verdict) and
+VoyageAI's rerank wire on `Crig::Operation::Rerank`. The inventory now carries
+`not started` rows for both client checks.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -82,6 +85,26 @@ upstream cell, none blocking the items above):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `8295e5b` Phase 4 — the credential check reaches the client surface: `OpenAI::Client`
+  gains `#config` (the OPENAI dialect, its credential, base URL and
+  instruction placement) and `#verify`, which builds the dialect's verify wire
+  and drives it through `Driver::Model` + `HttpTransport`, so the check is the
+  dialect's `GET` with the bearer credential, a 401 or 403 is
+  `ProviderError`'s `InvalidAuthentication` verdict (reply kept, never
+  retried), and every other failure keeps its reply and retry verdict. The
+  client includes `Crig::Client::VerifyClient`, giving that contract its first
+  production implementor. The `Client::VerifyError` stand-in is **deleted**
+  (upstream replaced the enum with `ProviderError`; `error/tests.rs` names the
+  replacement), and the four cells that exercised it moved onto `ProviderError`.
+  Coverage: new `spec/crig/providers/openai/client_verify_spec.cr` (5 cells: the
+  check path and credential, the 401/403 verdict over a real reply, a 503
+  keeping its reply and `Retry-After` verdict, the configuration the wire is
+  built from, and the interface), the client-interface double, and the
+  funnel/helper specs. Inventory: the v0.42 `VerifyError` rows are dropped and
+  the three client `verify` methods are listed (OpenAI ported; Anthropic and
+  Gemini `not started`, Phase 9). `make format`, `make lint`, `make test`
+  (3002 examples) green.
 
 - `9d7bdfa` Phase 4 — **the final cut** of "Retiring `CompletionError`":
   `Crig::Completion::CompletionError` is deleted, so every provider failure is
