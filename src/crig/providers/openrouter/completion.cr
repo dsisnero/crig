@@ -582,13 +582,13 @@ module Crig
           in .text?
             text(value.text || "")
           in .image?
-            image = value.image_url || raise Crig::Completion::CompletionError.new("Missing OpenAI image URL content")
+            image = value.image_url || raise Crig::EncodeError.request("Missing OpenAI image URL content")
             new(Kind::ImageUrl, image_url: ImageUrl.new(image.url, Crig::Completion::ImageDetail.parse?(image.detail)))
           in .audio?
-            audio = value.input_audio || raise Crig::Completion::CompletionError.new("Missing OpenAI input audio content")
+            audio = value.input_audio || raise Crig::EncodeError.request("Missing OpenAI input audio content")
             new(Kind::InputAudio, input_audio: audio)
           in .file?
-            raise Crig::Completion::CompletionError.new("OpenRouter does not support OpenAI file content parts")
+            raise Crig::EncodeError.request("OpenRouter does not support OpenAI file content parts")
           end
         end
 
@@ -606,7 +606,7 @@ module Crig
           when "video_url"
             new(Kind::VideoUrl, video_url: VideoUrlContent.from_json(hash["video_url"].to_json))
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenRouter user content type: #{hash["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenRouter user content type: #{hash["type"].as_s}")
           end
         end
 
@@ -616,25 +616,25 @@ module Crig
           in .text?
             text(value.text.try(&.text) || "")
           in .image?
-            image = value.image || raise Crig::Completion::CompletionError.new("Missing image content")
+            image = value.image || raise Crig::EncodeError.request("Missing image content")
             url = case image.data.kind
                   in .url?
-                    image.data.string_value || raise Crig::Completion::CompletionError.new("Image URL content is missing")
+                    image.data.string_value || raise Crig::EncodeError.request("Image URL content is missing")
                   in .base64?
-                    media_type = image.media_type || raise Crig::Completion::CompletionError.new("Image media type required for base64 encoding")
+                    media_type = image.media_type || raise Crig::EncodeError.request("Image media type required for base64 encoding")
                     "data:#{Crig::Completion::MimeType.image_to_mime_type(media_type)};base64,#{image.data.string_value}"
                   in .raw?
-                    raise Crig::Completion::CompletionError.new("Raw bytes not supported, encode as base64 first")
+                    raise Crig::EncodeError.request("Raw bytes not supported, encode as base64 first")
                   in .string?
-                    raise Crig::Completion::CompletionError.new("String source not supported for images")
+                    raise Crig::EncodeError.request("String source not supported for images")
                   in .file_id?
-                    raise Crig::Completion::CompletionError.new("File ID source not supported for images, use URL or base64")
+                    raise Crig::EncodeError.request("File ID source not supported for images, use URL or base64")
                   in .unknown?
-                    raise Crig::Completion::CompletionError.new("Image has no data")
+                    raise Crig::EncodeError.request("Image has no data")
                   end
             new(Kind::ImageUrl, image_url: ImageUrl.new(url, image.detail))
           in .document?
-            document = value.document || raise Crig::Completion::CompletionError.new("Missing document content")
+            document = value.document || raise Crig::EncodeError.request("Missing document content")
             case document.data.kind
             in .url?
               filename = default_document_filename(document.media_type)
@@ -650,49 +650,49 @@ module Crig
             in .string?
               text(document.data.string_value || "")
             in .raw?
-              raise Crig::Completion::CompletionError.new("Raw bytes not supported for documents, encode as base64 first")
+              raise Crig::EncodeError.request("Raw bytes not supported for documents, encode as base64 first")
             in .file_id?
-              raise Crig::Completion::CompletionError.new("File ID source not supported for documents, use URL or base64")
+              raise Crig::EncodeError.request("File ID source not supported for documents, use URL or base64")
             in .unknown?
-              raise Crig::Completion::CompletionError.new("Document has no data")
+              raise Crig::EncodeError.request("Document has no data")
             end
           in .audio?
-            audio = value.audio || raise Crig::Completion::CompletionError.new("Missing audio content")
+            audio = value.audio || raise Crig::EncodeError.request("Missing audio content")
             case audio.data.kind
             in .base64?
-              format = audio.media_type || raise Crig::Completion::CompletionError.new("Audio media type required for base64 encoding")
+              format = audio.media_type || raise Crig::EncodeError.request("Audio media type required for base64 encoding")
               audio_base64(audio.data.string_value || "", format)
             in .url?
-              raise Crig::Completion::CompletionError.new("OpenRouter does not support audio URLs, encode as base64 first")
+              raise Crig::EncodeError.request("OpenRouter does not support audio URLs, encode as base64 first")
             in .raw?
-              raise Crig::Completion::CompletionError.new("Raw bytes not supported for audio, encode as base64 first")
+              raise Crig::EncodeError.request("Raw bytes not supported for audio, encode as base64 first")
             in .string?
-              raise Crig::Completion::CompletionError.new("String source not supported for audio")
+              raise Crig::EncodeError.request("String source not supported for audio")
             in .file_id?
-              raise Crig::Completion::CompletionError.new("File ID source not supported for audio, use URL or base64")
+              raise Crig::EncodeError.request("File ID source not supported for audio, use URL or base64")
             in .unknown?
-              raise Crig::Completion::CompletionError.new("Audio has no data")
+              raise Crig::EncodeError.request("Audio has no data")
             end
           in .video?
-            video = value.video || raise Crig::Completion::CompletionError.new("Missing video content")
+            video = value.video || raise Crig::EncodeError.request("Missing video content")
             url = case video.data.kind
                   in .url?
-                    video.data.string_value || raise Crig::Completion::CompletionError.new("Video URL content is missing")
+                    video.data.string_value || raise Crig::EncodeError.request("Video URL content is missing")
                   in .base64?
-                    media_type = video.media_type || raise Crig::Completion::CompletionError.new("Video media type required for base64 encoding")
+                    media_type = video.media_type || raise Crig::EncodeError.request("Video media type required for base64 encoding")
                     "data:#{Crig::Completion::MimeType.video_to_mime_type(media_type)};base64,#{video.data.string_value}"
                   in .raw?
-                    raise Crig::Completion::CompletionError.new("Raw bytes not supported for video, encode as base64 first")
+                    raise Crig::EncodeError.request("Raw bytes not supported for video, encode as base64 first")
                   in .string?
-                    raise Crig::Completion::CompletionError.new("String source not supported for video")
+                    raise Crig::EncodeError.request("String source not supported for video")
                   in .file_id?
-                    raise Crig::Completion::CompletionError.new("File ID source not supported for video, use URL or base64")
+                    raise Crig::EncodeError.request("File ID source not supported for video, use URL or base64")
                   in .unknown?
-                    raise Crig::Completion::CompletionError.new("Video has no data")
+                    raise Crig::EncodeError.request("Video has no data")
                   end
             new(Kind::VideoUrl, video_url: VideoUrlContent.new(url))
           in .tool_result?
-            raise Crig::Completion::CompletionError.new("Tool results should be handled as separate messages")
+            raise Crig::EncodeError.request("Tool results should be handled as separate messages")
           end
         end
 
@@ -792,7 +792,7 @@ module Crig
           when "reasoning.text"
             text(hash["text"]?.try(&.as_s?), hash["signature"]?.try(&.as_s?), hash["id"]?.try(&.as_s?), hash["format"]?.try(&.as_s?), hash["index"]?.try(&.as_i))
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenRouter reasoning detail type: #{hash["type"].as_s}")
+            raise Crig::ProviderError.response("Unsupported OpenRouter reasoning detail type: #{hash["type"].as_s}")
           end
         end
 
@@ -901,7 +901,7 @@ module Crig
               tool_calls: value.tool_calls,
             )
           in .tool_result?
-            tool_call_id = value.tool_call_id || raise Crig::Completion::CompletionError.new("Missing OpenAI tool_call_id")
+            tool_call_id = value.tool_call_id || raise Crig::EncodeError.request("Missing OpenAI tool_call_id")
             tool_result(tool_call_id, value.tool_result_content.try(&.as_text) || "")
           end
         end
@@ -951,7 +951,7 @@ module Crig
           when "tool"
             tool_result(hash["tool_call_id"].as_s, hash["content"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unsupported OpenRouter message role: #{role}")
+            raise Crig::ProviderError.response("Unsupported OpenRouter message role: #{role}")
           end
         end
 
@@ -970,7 +970,7 @@ module Crig
 
             user_items.each do |content|
               if content.kind.tool_result?
-                tool_result = content.tool_result || raise Crig::Completion::CompletionError.new("Missing tool result content")
+                tool_result = content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
                 unless pending_user_content.empty?
                   messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
                   pending_user_content = [] of UserContent
@@ -1002,10 +1002,10 @@ module Crig
               next unless assistant_content = entry.as?(Crig::Completion::AssistantContent)
               case assistant_content.kind
               in .text?
-                text = assistant_content.text || raise Crig::Completion::CompletionError.new("Missing assistant text content")
+                text = assistant_content.text || raise Crig::EncodeError.request("Missing assistant text content")
                 text_content << Crig::Providers::OpenAI::Chat::AssistantContent.text(text.text)
               in .tool_call?
-                tool_call = assistant_content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool call content")
+                tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
                 if additional_params = tool_call.additional_params
                   params = additional_params.as_h?
                   if params && params["type"]?
@@ -1032,7 +1032,7 @@ module Crig
                   issuer = assistant_content.reasoning_issuer
                   next unless issuer && accepted.any?(&.accepts(issuer))
                 end
-                reasoning_block = assistant_content.reasoning || raise Crig::Completion::CompletionError.new("Missing reasoning content")
+                reasoning_block = assistant_content.reasoning || raise Crig::EncodeError.request("Missing reasoning content")
                 if reasoning_block.content.empty?
                   display = reasoning_block.display_text
                   reasoning = display unless display.empty?
@@ -1056,7 +1056,7 @@ module Crig
                   response_only_images = true
                   next
                 end
-                raise Crig::Completion::CompletionError.new("OpenRouter does not support assistant image content in request history; pass images as user image inputs instead")
+                raise Crig::EncodeError.request("OpenRouter does not support assistant image content in request history; pass images as user image inputs instead")
               end
             end
 
@@ -1140,7 +1140,7 @@ module Crig
               when "refusal"
                 Crig::Providers::OpenAI::Chat::AssistantContent.refusal(hash["refusal"].as_s)
               else
-                raise Crig::Completion::CompletionError.new("Unsupported OpenRouter assistant content type: #{hash["type"].as_s}")
+                raise Crig::ProviderError.response("Unsupported OpenRouter assistant content type: #{hash["type"].as_s}")
               end
             end
           end
@@ -1245,10 +1245,10 @@ module Crig
 
         # ameba:disable Metrics/CyclomaticComplexity
         def to_completion_response : Crig::Completion::CompletionResponse(self)
-          choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
+          choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
           message = choice.message
           unless message.kind.assistant?
-            raise Crig::Completion::CompletionError.new("Response did not contain a valid message or tool call")
+            raise Crig::ProviderError.response("Response did not contain a valid message or tool call")
           end
 
           content = message.assistant_content.map(&.to_completion_content)
@@ -1310,7 +1310,7 @@ module Crig
 
           finish_reason = finish_reason_for(choice)
           if content.empty? && !(finish_reason.try(&.kind.length?) || finish_reason.try(&.kind.content_filter?))
-            raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)")
+            raise Crig::ProviderError.response("Response contained no message or tool call (empty)")
           end
 
           Crig::Completion::CompletionResponse(self).new(
@@ -1473,7 +1473,7 @@ module Crig
         end
 
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = self.class.build_request(@model, request, @strict_tools)
+          payload = request_body(request)
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
@@ -1484,16 +1484,16 @@ module Crig
             request.preamble,
           ) do |parsed|
             if err_msg = parsed["message"]?.try(&.as_s?)
-              raise Crig::Completion::CompletionError.new(err_msg)
+              raise Crig::ProviderError.provider(err_msg)
             end
             body = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json(value.to_json) }
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("OpenRouter response did not include a success payload")
+            response_body = body.ok || raise Crig::ProviderError.response("OpenRouter response did not include a success payload")
             response_body.to_completion_response
           end
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = self.class.build_request(@model, request, @strict_tools)
+          payload = request_body(request)
           params = if additional_params = payload.additional_params
                      Crig::Providers::OpenAI.merge_json_values(additional_params, JSON.parse(%({"stream":true})))
                    else
@@ -1515,6 +1515,14 @@ module Crig
 
         def into_agent_builder : Crig::AgentBuilder(self)
           Crig::AgentBuilder(self).new(self)
+        end
+
+        # A request the model cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def request_body(req : Crig::Completion::Request::CompletionRequest) : OpenrouterCompletionRequest
+          self.class.build_request(@model, req, @strict_tools)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
         end
 
         def self.build_request(model : String, req : Crig::Completion::Request::CompletionRequest, strict_tools : Bool) : OpenrouterCompletionRequest

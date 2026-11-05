@@ -67,7 +67,7 @@ describe "OpenRouter generated response images" do
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(image),
     )
 
-    expect_raises(Crig::Completion::CompletionError, /OpenRouter does not support assistant image content/) do
+    expect_raises(Crig::EncodeError, /OpenRouter does not support assistant image content/) do
       Crig::Providers::OpenRouter::Message.from_core_message(message)
     end
   end

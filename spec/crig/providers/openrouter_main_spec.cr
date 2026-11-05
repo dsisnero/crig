@@ -320,7 +320,7 @@ describe Crig::Providers::OpenRouter::UserContent do
     converted.image_url.not_nil!.detail.should eq(Crig::Completion::ImageDetail::Low)
 
     audio = Crig::Completion::UserContent.audio_url("https://example.com/audio.wav", Crig::Completion::AudioMediaType::WAV)
-    expect_raises(Crig::Completion::CompletionError, /base64/) do
+    expect_raises(Crig::EncodeError, /base64/) do
       Crig::Providers::OpenRouter::UserContent.from_core(audio)
     end
   end
@@ -475,7 +475,7 @@ describe Crig::Providers::OpenRouter::UserContent do
     openai_audio.input_audio.not_nil!.data.should eq("audiodata")
     openai_audio.input_audio.not_nil!.format.should eq("flac")
 
-    expect_raises(Crig::Completion::CompletionError, /media type required/) do
+    expect_raises(Crig::EncodeError, /media type required/) do
       Crig::Providers::OpenRouter::UserContent.from_core(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::Image,
@@ -488,7 +488,7 @@ describe Crig::Providers::OpenRouter::UserContent do
       )
     end
 
-    expect_raises(Crig::Completion::CompletionError, /base64/) do
+    expect_raises(Crig::EncodeError, /base64/) do
       Crig::Providers::OpenRouter::UserContent.from_core(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::Image,
@@ -501,7 +501,7 @@ describe Crig::Providers::OpenRouter::UserContent do
       )
     end
 
-    expect_raises(Crig::Completion::CompletionError, /media type/) do
+    expect_raises(Crig::EncodeError, /media type/) do
       Crig::Providers::OpenRouter::UserContent.from_core(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::Video,
@@ -513,7 +513,7 @@ describe Crig::Providers::OpenRouter::UserContent do
       )
     end
 
-    expect_raises(Crig::Completion::CompletionError, /base64/) do
+    expect_raises(Crig::EncodeError, /base64/) do
       Crig::Providers::OpenRouter::UserContent.from_core(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::Video,
@@ -525,7 +525,7 @@ describe Crig::Providers::OpenRouter::UserContent do
       )
     end
 
-    expect_raises(Crig::Completion::CompletionError, /media type required/) do
+    expect_raises(Crig::EncodeError, /media type required/) do
       Crig::Providers::OpenRouter::UserContent.from_core(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::Audio,
@@ -537,7 +537,7 @@ describe Crig::Providers::OpenRouter::UserContent do
       )
     end
 
-    expect_raises(Crig::Completion::CompletionError, /base64/) do
+    expect_raises(Crig::EncodeError, /base64/) do
       Crig::Providers::OpenRouter::UserContent.from_core(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::Audio,

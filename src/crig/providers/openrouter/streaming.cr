@@ -258,8 +258,17 @@ module Crig
               if raw_arguments = arguments.as_s?
                 begin
                   arguments = JSON.parse(raw_arguments)
-                rescue JSON::ParseException
-                  raise Crig::Completion::CompletionError.new("OpenRouter completed tool call contains malformed JSON arguments")
+                rescue error : JSON::ParseException
+                  # A tool block the provider declared complete carried input
+                  # that is not valid JSON (upstream `error::MalformedToolInput`).
+                  raise Crig::ProviderError.malformed_tool_input(
+                    Crig::Operation::MalformedToolInput.new(
+                      name,
+                      id,
+                      raw_arguments,
+                      error.message || "invalid JSON",
+                    ),
+                  )
                 end
               end
               raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenRouter::StreamingCompletionResponse).tool_call(
