@@ -34,7 +34,7 @@ module Crig
           end
 
           def describe : Crig::Wire::Descriptor
-            Crig::Wire::Descriptor.new(Crig::Providers::Gemini::ISSUER)
+            Crig::Wire::Descriptor.new(Crig::Providers::Gemini::PROVIDER_NAME)
           end
 
           def encode(_request : Op::Request, _mode : Crig::Wire::Mode) : Payload

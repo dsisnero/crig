@@ -1809,7 +1809,7 @@ module Crig
             usage || Crig::Completion::Usage.new,
             self,
             response_id: @response_id,
-            provider: "gemini",
+            provider: Crig::Providers::Gemini::PROVIDER_NAME,
             finish_reason: Gemini.normalize_finish_reason(candidate.finish_reason),
           )
         end
@@ -1857,7 +1857,7 @@ module Crig
             @client,
             path,
             payload.to_json,
-            "gemini",
+            Crig::Providers::Gemini::PROVIDER_NAME,
             @model,
             request.preamble,
           ) do |parsed|

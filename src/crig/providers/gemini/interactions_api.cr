@@ -1850,7 +1850,7 @@ module Crig
           end
 
           def completion(request : Crig::Completion::Request::CompletionRequest)
-            span = Crig::Span.chat_span("gemini", @model, request.preamble, nil)
+            span = Crig::Span.chat_span(Crig::Providers::Gemini::PROVIDER_NAME, @model, request.preamble, nil)
 
             payload = build_request(request, false)
             response = @client.post_json("/v1beta/interactions", payload.to_json)
@@ -1881,7 +1881,7 @@ module Crig
               usage: interaction.token_usage || Crig::Completion::Usage.new,
               raw_response: interaction,
               response_id: interaction.id,
-              provider: "gemini",
+              provider: Crig::Providers::Gemini::PROVIDER_NAME,
             )
           end
 

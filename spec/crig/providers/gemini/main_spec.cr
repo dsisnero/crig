@@ -156,7 +156,7 @@ describe Crig::Providers::Gemini::Content do
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,
           reasoning: Crig::Completion::Reasoning.new_with_signature("structured thought", "reuse_sig_456"),
-          reasoning_issuer: Crig::Completion::Issuer.new("gemini"),
+          reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Gemini::PROVIDER_NAME),
         ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
       ),
     )

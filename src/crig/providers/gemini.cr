@@ -12,10 +12,15 @@ require "./gemini/verify_wire"
 module Crig
   module Providers
     module Gemini
-      # The service that issues Gemini reasoning (upstream #2580): the provider
-      # name a decoded thought part is sealed to, and the only issuer a request
-      # here replays.
-      ISSUER = "gemini"
+      # The provider name every Gemini descriptor reports and every response
+      # labels itself with (upstream `completion.rs`'s `PROVIDER_NAME`, #2538).
+      # It is the API family, not the brand: `gcp.gemini`.
+      PROVIDER_NAME = "gcp.gemini"
+
+      # The service that issues Gemini reasoning (upstream #2580): the issuer a
+      # decoded thought part is sealed to, and the only issuer a request here
+      # replays. Upstream derives it from the provider name.
+      ISSUER = PROVIDER_NAME
     end
   end
 end

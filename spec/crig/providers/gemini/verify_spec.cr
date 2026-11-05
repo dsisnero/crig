@@ -141,7 +141,7 @@ describe "Gemini's credential check (upstream #2538, #2582)" do
     encoded.request.method.should eq("GET")
     encoded.request.resource.should eq("/v1beta/models?key=synthetic-gemini-key")
     encoded.framing.should eq(Crig::HttpClient::Framing::Whole)
-    wire.describe.name.should eq("gemini")
+    wire.describe.name.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
     wire.decoder.should be_a(Crig::Providers::Gemini::VerifyKeyDecoder)
 
     # The rendering keeps what identifies the request and states no key.

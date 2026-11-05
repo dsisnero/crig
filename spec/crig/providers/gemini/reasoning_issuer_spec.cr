@@ -26,11 +26,11 @@ describe "Gemini reasoning issuer (v0.43)" do
     )
 
     completion = response.to_completion_response
-    completion.choice.first.reasoning_issuer.not_nil!.name.should eq("gemini")
+    completion.choice.first.reasoning_issuer.not_nil!.name.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
   end
 
   it "replays reasoning Gemini issued" do
-    content = Crig::Providers::Gemini::Content.from_message(gemini_assistant(gemini_reasoning_content("gemini")))
+    content = Crig::Providers::Gemini::Content.from_message(gemini_assistant(gemini_reasoning_content(Crig::Providers::Gemini::PROVIDER_NAME)))
 
     content.parts.size.should eq(1)
     content.parts.first.thought.should be_true
