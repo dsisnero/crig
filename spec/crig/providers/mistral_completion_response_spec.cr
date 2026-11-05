@@ -47,7 +47,7 @@ describe Crig::Providers::Mistral::CompletionResponse do
   end
 
   it "rejects malformed arguments on a completed tool call" do
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::Mistral::CompletionResponse.from_json(%({
         "id":"cmpl-1","object":"chat.completion","created":1,"model":"mistral-small-latest",
         "choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[{

@@ -192,7 +192,7 @@ module Crig
           when "tool"
             tool(hash["name"].as_s, hash["content"].as_s, hash["tool_call_id"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unknown Mistral message role: #{role}")
+            raise Crig::ProviderError.response("Unknown Mistral message role: #{role}")
           end
         end
 
@@ -347,16 +347,21 @@ module Crig
             @tool_calls.each do |call|
               parts << Crig::Completion::AssistantContent.tool_call(call.id, call.function.name, call.function.arguments)
             end
-            Crig::Completion::Message.assistant(Crig::OneOrMany(Crig::Completion::AssistantContent).many(parts))
+            Crig::Completion::Message.new(
+              Crig::Completion::Message::Role::Assistant,
+              Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
+                parts.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
+              ),
+            )
           in .tool?
-            name = @name || raise Crig::Completion::CompletionError.new("Missing Mistral tool name")
-            tool_call_id = @tool_call_id || raise Crig::Completion::CompletionError.new("Missing Mistral tool_call_id")
+            name = @name || raise Crig::ProviderError.response("Missing Mistral tool name")
+            tool_call_id = @tool_call_id || raise Crig::ProviderError.response("Missing Mistral tool_call_id")
             Crig::Completion::Message.user(
               Crig::OneOrMany(Crig::Completion::UserContent).one(
-                Crig::Completion::UserContent.tool_result(
+                Crig::Completion::UserContent.tool_result_with_call_id(
                   name,
-                  Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text(@content)),
-                  tool_call_id
+                  tool_call_id,
+                  Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text(@content))
                 )
               )
             )
@@ -419,7 +424,7 @@ module Crig
             if finish_reason == "length"
               message = message.without_invalid_tool_calls
             else
-              raise Crig::Completion::CompletionError.new("Mistral returned malformed tool arguments for a completed response")
+              raise Crig::ProviderError.response("Mistral returned malformed tool arguments for a completed response")
             end
           end
 
@@ -474,15 +479,15 @@ module Crig
         end
 
         def to_completion_response : Crig::Completion::CompletionResponse(self)
-          choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
-          raise Crig::Completion::CompletionError.new("Response did not contain a valid message or tool call") unless choice.message.kind.assistant?
+          choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
+          raise Crig::ProviderError.response("Response did not contain a valid message or tool call") unless choice.message.kind.assistant?
 
           content = [] of Crig::Completion::AssistantContent
           content << Crig::Completion::AssistantContent.text(choice.message.content) unless choice.message.content.empty?
           choice.message.tool_calls.each do |call|
             content << Crig::Completion::AssistantContent.tool_call(call.id, call.function.name, call.function.arguments)
           end
-          raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)") if content.empty?
+          raise Crig::ProviderError.response("Response contained no message or tool call (empty)") if content.empty?
 
           Crig::Completion::CompletionResponse(self).new(
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
@@ -499,17 +504,17 @@ module Crig
       def self.assistant_content_to_streaming_choice(content : Crig::Completion::AssistantContent) : Crig::RawStreamingChoice(CompletionResponse)?
         case content.kind
         in .text?
-          text = content.text || raise Crig::Completion::CompletionError.new("Missing assistant text content")
+          text = content.text || raise Crig::ProviderError.response("Missing assistant text content")
           Crig::RawStreamingChoice(CompletionResponse).message(text.text)
         in .tool_call?
-          tool_call = content.tool_call || raise Crig::Completion::CompletionError.new("Missing assistant tool-call content")
+          tool_call = content.tool_call || raise Crig::ProviderError.response("Missing assistant tool-call content")
           Crig::RawStreamingChoice(CompletionResponse).tool_call(
             Crig::RawStreamingToolCall.new(tool_call.id, tool_call.function.name, tool_call.function.arguments)
           )
         in .reasoning?
           nil
         in .image?
-          raise Crig::Completion::CompletionError.new("Image content is not supported on Mistral via Crig")
+          raise Crig::ProviderError.response("Image content is not supported on Mistral via Crig")
         end
       end
 
@@ -543,7 +548,7 @@ module Crig
           req.chat_history.each do |message|
             Message.from_core_message(message).each { |item| full_history << item }
           end
-          raise Crig::Completion::CompletionError.new("Mistral request has no provider-compatible messages after conversion") if full_history.empty?
+          raise Crig::EncodeError.request("Mistral request has no provider-compatible messages after conversion") if full_history.empty?
 
           tool_choice = req.tool_choice.try { |choice| mistral_tool_choice(choice) }
 
@@ -567,7 +572,7 @@ module Crig
           elsif choice.specific? && choice.function_names.size == 1
             JSON.parse(%({"type":"function","function":{"name":#{choice.function_names.first.to_json}}}))
           else
-            raise Crig::Completion::CompletionError.new("Mistral requires exactly one function name for a specific tool choice")
+            raise Crig::EncodeError.request("Mistral requires exactly one function name for a specific tool choice")
           end
         end
 
@@ -631,37 +636,37 @@ module Crig
         end
 
         private def convert_request_part(part : JSON::Any) : Tuple(JSON::Any, Bool)
-          part_hash = part.as_h? || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
-          type = part_hash["type"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral request content part is untyped")
+          part_hash = part.as_h? || raise Crig::EncodeError.request("Mistral request content part is untyped")
+          type = part_hash["type"]?.try(&.as_s?) || raise Crig::EncodeError.request("Mistral request content part is untyped")
           case type
           when "text", "refusal"
             key = type == "text" ? "text" : "refusal"
-            text = part_hash[key]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral #{type} content is missing #{key}")
+            text = part_hash[key]?.try(&.as_s?) || raise Crig::EncodeError.request("Mistral #{type} content is missing #{key}")
             {JSON.parse(%({"type":"text","text":#{text.to_json}})), true}
           when "image_url", "input_audio", "document_url", "file"
             {normalized_mistral_chunk(type, part_hash), false}
           when "video_url"
-            raise Crig::Completion::CompletionError.new("Mistral does not support video_url content")
+            raise Crig::EncodeError.request("Mistral does not support video_url content")
           else
-            raise Crig::Completion::CompletionError.new("Mistral does not support content type: #{type}")
+            raise Crig::EncodeError.request("Mistral does not support content type: #{type}")
           end
         end
 
         private def normalized_mistral_chunk(type : String, part : Hash(String, JSON::Any)) : JSON::Any
           case type
           when "image_url"
-            image = part["image_url"]? || raise Crig::Completion::CompletionError.new("Mistral image_url content is missing image_url")
+            image = part["image_url"]? || raise Crig::EncodeError.request("Mistral image_url content is missing image_url")
             JSON.parse(%({"type":"image_url","image_url":#{image.to_json}}))
           when "input_audio"
-            audio = part["input_audio"]? || raise Crig::Completion::CompletionError.new("Mistral input_audio content is missing input_audio")
-            data = audio.as_s? || audio.as_h?.try(&.["data"]?).try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral input_audio content is missing audio data")
+            audio = part["input_audio"]? || raise Crig::EncodeError.request("Mistral input_audio content is missing input_audio")
+            data = audio.as_s? || audio.as_h?.try(&.["data"]?).try(&.as_s?) || raise Crig::EncodeError.request("Mistral input_audio content is missing audio data")
             JSON.parse(%({"type":"input_audio","input_audio":#{data.to_json}}))
           when "document_url"
-            url = part["document_url"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral document_url content is missing document_url")
+            url = part["document_url"]?.try(&.as_s?) || raise Crig::EncodeError.request("Mistral document_url content is missing document_url")
             name = part["document_name"]?.try(&.as_s?)
             JSON.parse(name ? %({"type":"document_url","document_url":#{url.to_json},"document_name":#{name.to_json}}) : %({"type":"document_url","document_url":#{url.to_json}}))
           else
-            file_id = part["file_id"]?.try(&.as_s?) || raise Crig::Completion::CompletionError.new("Mistral file content is missing file_id")
+            file_id = part["file_id"]?.try(&.as_s?) || raise Crig::EncodeError.request("Mistral file content is missing file_id")
             JSON.parse(%({"type":"file","file_id":#{file_id.to_json}}))
           end
         end
@@ -700,8 +705,16 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A request the model cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def request_body(request : Crig::Completion::Request::CompletionRequest) : MistralCompletionRequest
+          MistralCompletionRequest.from_request(@model, request)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = MistralCompletionRequest.from_request(@model, request).to_json_value
+          payload = request_body(request).to_json_value
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
@@ -714,9 +727,9 @@ module Crig
           ) do |parsed|
             body = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json(value.to_json) }
             if error = body.error
-              raise Crig::Completion::CompletionError.new(error.message)
+              raise Crig::ProviderError.provider(error.message)
             end
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("Mistral response did not include a success payload")
+            response_body = body.ok || raise Crig::ProviderError.response("Mistral response did not include a success payload")
             response_body.to_completion_response
           end
         end

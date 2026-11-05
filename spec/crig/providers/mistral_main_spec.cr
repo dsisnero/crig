@@ -32,7 +32,7 @@ describe Crig::Providers::Mistral do
         {"type":"video_url","video_url":{"url":"data:video/mp4;base64,AAAA"}}
       ]}]})))
       .build
-    expect_raises(Crig::Completion::CompletionError, /video_url/) do
+    expect_raises(Crig::EncodeError, /video_url/) do
       Crig::Providers::Mistral::MistralCompletionRequest.from_request("mistral-small-latest", video_request).to_json_value
     end
   end
@@ -411,7 +411,7 @@ describe Crig::Providers::Mistral do
       ),
     )
 
-    expect_raises(Crig::Completion::CompletionError, "Mistral request has no provider-compatible messages after conversion") do
+    expect_raises(Crig::EncodeError, "Mistral request has no provider-compatible messages after conversion") do
       Crig::Providers::Mistral::MistralCompletionRequest.from_request(Crig::Providers::Mistral::MISTRAL_SMALL, request)
     end
   end
