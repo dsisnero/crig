@@ -1,5 +1,6 @@
 require "base64"
 require "http/formdata"
+require "../wire/secret"
 
 module Crig
   module Providers
@@ -55,14 +56,20 @@ module Crig
       end
 
       struct AzureOpenAIClientParams
-        getter api_key : String
+        # The credential, a `Wire::Secret` so a rendering of the parameters
+        # never states it (upstream #2546).
+        getter api_key : Crig::Wire::Secret
         getter version : String
         getter header : String
 
-        def initialize(@api_key : String, @version : String, @header : String)
+        def initialize(api_key : String | Crig::Wire::Secret, @version : String, @header : String)
+          @api_key = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
         end
       end
 
+      # Azure's credential. It is a `Wire::Secret`, so no rendering of the key —
+      # or of a client holding one — states it; `value` is the one way to reach
+      # the value, and only the header that sends it does.
       struct AzureOpenAIAuth
         enum Kind
           ApiKey
@@ -70,25 +77,31 @@ module Crig
         end
 
         getter kind : Kind
-        getter value : String
+        getter secret : Crig::Wire::Secret
 
-        def initialize(@kind : Kind, @value : String)
+        def initialize(@kind : Kind, secret : String | Crig::Wire::Secret)
+          @secret = secret.is_a?(Crig::Wire::Secret) ? secret : Crig::Wire::Secret.from(secret)
         end
 
-        def self.api_key(value : String) : self
+        def self.api_key(value : String | Crig::Wire::Secret) : self
           new(Kind::ApiKey, value)
         end
 
-        def self.token(value : String) : self
+        def self.token(value : String | Crig::Wire::Secret) : self
           new(Kind::Token, value)
+        end
+
+        # The credential itself, for the header that sends it.
+        def value : String
+          @secret.expose
         end
 
         def headers : Hash(String, String)
           case @kind
           in .api_key?
-            {"api-key" => @value}
+            {"api-key" => value}
           in .token?
-            {"Authorization" => "Bearer #{@value}"}
+            {"Authorization" => "Bearer #{value}"}
           end
         end
       end
@@ -109,7 +122,7 @@ module Crig
           self.class.new(auth, @endpoint, @api_version)
         end
 
-        def api_key(token : String) : self
+        def api_key(token : String | Crig::Wire::Secret) : self
           api_key(AzureOpenAIAuth.token(token))
         end
 
