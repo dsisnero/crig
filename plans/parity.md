@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's next family** (Phase 9) — the clients holding a bare `api_key : String` (`cohere`, `deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`'s `access_token`), one per commit with a rendering cell; the shared `BearerAuth` and Azure's family are done. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's next family** (Phase 9) — the clients holding a bare `api_key : String` (`deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`'s `access_token`), one per commit with a rendering cell; the shared `BearerAuth` and Azure's and Cohere's families are done. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -38,12 +38,15 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 **Current focus: the credential sweep, one family at a time** (upstream #2546).
 The shared `Crig::BearerAuth` now holds a `Wire::Secret`, which covers every
-client built from it, and Azure's family followed (`AzureOpenAIAuth` and
-`AzureOpenAIClientParams`; `spec/crig/providers/azure_credential_redaction_spec.cr`).
-What is left is the clients that hold a bare `api_key : String` (or, for
-ChatGPT, `access_token : String`) and therefore still render their token in
-`#inspect`: `cohere`, `deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`,
-`chatgpt`. Take one per commit:
+client built from it, and Azure's and Cohere's families followed
+(`AzureOpenAIAuth`/`AzureOpenAIClientParams`;
+`spec/crig/providers/azure_credential_redaction_spec.cr`, and
+`Cohere::Client`/`ClientBuilder`;
+`spec/crig/providers/cohere/credential_redaction_spec.cr`). What is left is the
+clients that hold a bare `api_key : String` (or, for ChatGPT,
+`access_token : String`) and therefore still render their token in `#inspect`:
+`deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`. Take one per
+commit:
 
 1. Wrap the field in `Crig::Wire::Secret` (or reuse the family's existing
    credential type), read it through one accessor, and keep every call site on
@@ -95,9 +98,9 @@ harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
 1. **The credential sweep, one family per commit** (Phase 9, upstream #2546).
-   The shared `Crig::BearerAuth` and Azure's family are done. The clients still
-   holding a bare `api_key : String` (or `access_token : String`) and therefore
-   rendering their token in `#inspect` are: `cohere`, `deepseek`, `gemini`,
+   The shared `Crig::BearerAuth` and Azure's and Cohere's families are done. The
+   clients still holding a bare `api_key : String` (or `access_token : String`)
+   and therefore rendering their token in `#inspect` are: `deepseek`, `gemini`,
    `minimax`, `xiaomimimo`, `zai`, `chatgpt`. The per-family recipe is under
    [Pick up here](#pick-up-here-next-session).
 2. **Cohere's configuration and redaction leg** — the VoyageAI-style config
@@ -128,10 +131,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3040 examples, 0 failures, 0 errors
+crystal spec                           # 3043 examples, 0 failures, 0 errors
 ```
 
-Last green at the Azure credential-sweep commit (`6b106b9`).
+Last green at Cohere's credential-sweep commit (`2cbb637`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -238,6 +241,15 @@ before treating a stall or an abort as a failure.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- `2cbb637` Phase 9 — the credential sweep's second family: Cohere.
+  `Cohere::Client` holds its key as a `Wire::Secret` (`api_key` is the one
+  accessor and only `default_headers` calls it) and `Cohere::ClientBuilder`
+  holds a `Wire::Secret?`, so neither the builder nor the client states the
+  token while the bearer header still reaches the request. Coverage:
+  `spec/crig/providers/cohere/credential_redaction_spec.cr` (3 cells, red
+  first). Six families remain: `deepseek`, `gemini`, `minimax`, `xiaomimimo`,
+  `zai`, `chatgpt`.
+
 - `6b106b9` Phase 9 — the credential sweep's first family: Azure.
   `AzureOpenAIAuth` holds its api-key or Entra token as a `Wire::Secret`
   (`value` is the one accessor and only `headers` calls it), and
@@ -245,7 +257,7 @@ before treating a stall or an abort as a failure.
   parameters, the builder nor the client states the token while the `api-key`
   header and the Entra bearer still reach the request. Coverage:
   `spec/crig/providers/azure_credential_redaction_spec.cr` (5 cells, red first).
-  Seven families remain: `cohere`, `deepseek`, `gemini`, `minimax`,
+  Seven families remained: `cohere`, `deepseek`, `gemini`, `minimax`,
   `xiaomimimo`, `zai`, `chatgpt`.
 
 - `c1e96be` Phase 9 — the credential sweep starts with the shared
