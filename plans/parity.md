@@ -30,9 +30,9 @@ against `spec/` before trusting one).
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
 | [`plans/v43_phase_0_triage.md`](./v43_phase_0_triage.md) | v0.43.0 delta triage detail (Phase 0) | complete |
 
-Only one phase is live at a time. Resume from **Next up** here, take the item in
-`plans/v43.md`, and refresh this file's **Where we are** block plus the
-`plans/parity/v43-active.md` phase row when the item or phase lands.
+Only one phase is live at a time. Resume from **Pick up here** below, take the
+item it names in `plans/v43.md`, and refresh this file's **Where we are** block
+plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
@@ -88,11 +88,13 @@ conversions (`ErrorReport.from(ToolExecutionError)`/`from(MemoryError)` and the
 #2589. Update `plans/inventory/rust_port_inventory.tsv` for the retired error
 surface in the same commit.
 
-Read the recipe table, gotchas 1–5 and the ordering in
-[`plans/v43.md`](./v43.md)'s stand-in item, section "Retiring
-`CompletionError`", before touching a raise site — and pin the classification
-in specs first (`spec/crig/providers/{gemini,openrouter,ollama,mistral,cohere,
-anthropic}/error_boundaries_spec.cr` are the pattern).
+Before touching a raise site, read the recipe table, gotchas 1–5 and the
+ordering in [`plans/v43.md`](./v43.md)'s stand-in item, section "Retiring
+`CompletionError`", item 6, and pin the classification in specs first
+(`spec/crig/providers/{gemini,openrouter,ollama,mistral,cohere,anthropic}/
+error_boundaries_spec.cr` are the pattern). The remaining work is
+`grep -rn CompletionError src/` (23 matches at `b50be6b`) — nothing else in
+`src/` names the type.
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the operations):
