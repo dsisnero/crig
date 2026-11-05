@@ -2,6 +2,7 @@ require "./anthropic/client"
 require "./anthropic/completion"
 require "./anthropic/streaming"
 require "./anthropic/model_listing"
+require "./anthropic/verify_wire"
 
 module Crig
   module Providers

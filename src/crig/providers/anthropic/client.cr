@@ -20,14 +20,26 @@ module Crig
         end
       end
 
+      # Anthropic's credential. It is a `Wire::Secret`, so no rendering of the
+      # key — or of a client holding one — states it; `token` is the one way to
+      # reach the value, and only the header that sends it does.
       struct AnthropicKey
-        getter token : String
+        getter secret : Crig::Wire::Secret
 
-        def initialize(@token : String)
+        def initialize(@secret : Crig::Wire::Secret)
+        end
+
+        def self.new(token : String) : self
+          new(Crig::Wire::Secret.from(token))
+        end
+
+        # The credential itself, for the request that sends it.
+        def token : String
+          @secret.expose
         end
 
         def to_header : Tuple(String, String)
-          {"x-api-key", @token}
+          {"x-api-key", token}
         end
       end
 
@@ -84,6 +96,8 @@ module Crig
       end
 
       struct Client
+        include Crig::Client::VerifyClient
+
         class WrappedTransport
           def initialize(
             @send_proc : Proc(HTTP::Request, Bytes, Crig::HttpClient::Result(Crig::HttpClient::Response(Crig::HttpClient::LazyBytes), Crig::HttpClient::Error)),
@@ -193,6 +207,20 @@ module Crig
 
         def build_uri(path : String) : String
           "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
+        end
+
+        # Check that the provider accepts the configured credential (upstream
+        # `Client::verify`): the verify wire `GET`s the Messages model list and
+        # the reply's status is the answer. A 401 or 403 is the credential's
+        # verdict (`ProviderError::InvalidAuthentication`), keeping the reply;
+        # every other failure is the provider failure it is.
+        def verify : Nil
+          Crig::Driver::Model.new(
+            Wire::Verify.new(self),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          ).verify
         end
       end
 

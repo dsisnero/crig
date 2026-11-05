@@ -4,9 +4,10 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 9 — its per-provider wires (Anthropic's and
-> Gemini's credential checks, VoyageAI's rerank), which also carry Phase 4's
-> remaining redaction legs and `Client#verify` for those two providers. Phase 4
+> **Being worked on now:** Phase 9 — its remaining per-provider wires
+> (Gemini's credential check, VoyageAI's rerank), which also carry Phase 4's
+> remaining redaction legs. Anthropic's check landed (wire + client + key
+> redaction). Phase 4
 > is complete except its modality/span item, which lands with Phase 6. The
 > unified error, its verify verdict, the tool/memory reports, the
 > `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction are
@@ -210,7 +211,7 @@
 
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 
-**This phase owes** the per-provider wires registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md): Anthropic's and Gemini's credential checks on `Crig::Operation::Verify`, and VoyageAI's rerank wire on `Crig::Operation::Rerank`.
+**This phase owes** the per-provider wires registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md): Gemini's credential check on `Crig::Operation::Verify`, and VoyageAI's rerank wire on `Crig::Operation::Rerank`. Anthropic's landed (`Anthropic::Wire::Verify` + `Anthropic::Client#verify`, with `AnthropicKey` holding its token as a `Wire::Secret`; coverage `spec/crig/providers/anthropic/verify_spec.cr`), so the pattern the remaining two follow is stated in the inventory and the plan.
 
 - [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`.
 - [x] Wire `rejects_forced_tool_choice?` into the agent output-tool flow (upstream #2632): the model interfaces expose the capability and rig's structured-output flow drops a rejected `Required`/`Specific` force, pointing at native output when the wire composes it and otherwise keeping the output tool at `auto`; a caller's own forced choice is left alone. Coverage: `spec/crig/agent/rejects_forced_tool_choice_spec.cr`.
