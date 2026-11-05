@@ -180,3 +180,20 @@ describe Crig::Memory::CompactingMemory(
     memory.tracked_conversations.should eq(1)
   end
 end
+
+describe Crig::Memory::MemoryError do
+  it "reports its kind on the wire (ported from `memory_error_kinds`)" do
+    Crig::Memory::MemoryError.policy("p").report.kind.should eq(Crig::ErrorKind::MemoryPolicy)
+    Crig::Memory::MemoryError.internal("i").report.kind.should eq(Crig::ErrorKind::Internal)
+
+    backend = Crig::Memory::MemoryError.new(
+      Crig::Memory::MemoryError::Kind::Backend,
+      "backend error: disk",
+    )
+    report = backend.report
+    report.kind.should eq(Crig::ErrorKind::MemoryBackend)
+    report.retryable.should be_false
+    report.message.should contain("disk")
+    report.to_json.should eq(Crig::ErrorReport.from_json(report.to_json).to_json)
+  end
+end

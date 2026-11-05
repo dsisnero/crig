@@ -446,13 +446,7 @@ module Crig
     end
 
     protected def self.cause_chain(reason : Exception?) : Array(String)
-      chain = [] of String
-      current = reason
-      while current
-        chain << (current.message || current.class.name)
-        current = current.cause
-      end
-      chain
+      Crig::ErrorReport.source_chain(reason)
     end
   end
 end

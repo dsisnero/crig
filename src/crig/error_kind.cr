@@ -4,8 +4,10 @@ module Crig
   # an error: it serializes as its snake-case code, so a consumer routes on it
   # without parsing a message.
   #
-  # `Tool`'s payload is not modeled: the port's tool error surface is still
-  # upstream #2589's item, registered in `plans/v43.md`.
+  # `Tool`'s payload is not a member here, because a Crystal enum holds no
+  # data: the tool's own classification travels beside the kind on
+  # `ErrorReport#tool_kind` and the report writes it as upstream serializes it
+  # (`{"tool": "timeout"}`).
   enum ErrorKind
     # A transport failure that produced no provider reply: a reset connection,
     # a timeout, a protocol error, an unreadable response. It never carries a
@@ -25,6 +27,13 @@ module Crig
     # with a body, a 2xx error envelope, or a non-HTTP transport's error
     # payload. Status, body, request id and headers are on the report.
     ProviderResponse
+    # A tool failed; `ErrorReport#tool_kind` carries the tool's own
+    # classification.
+    Tool
+    # A conversation-memory backend failed.
+    MemoryBackend
+    # A conversation-memory policy or filter rejected the history.
+    MemoryPolicy
     # An internal invariant was violated.
     Internal
     # The operation was cancelled.
@@ -54,6 +63,9 @@ module Crig
       in .response?            then "response"
       in .provider?            then "provider"
       in .provider_response?   then "provider_response"
+      in .tool?                then "tool"
+      in .memory_backend?      then "memory_backend"
+      in .memory_policy?       then "memory_policy"
       in .internal?            then "internal"
       in .cancelled?           then "cancelled"
       in .timeout?             then "timeout"
@@ -78,6 +90,9 @@ module Crig
       when "response"            then Response
       when "provider"            then Provider
       when "provider_response"   then ProviderResponse
+      when "tool"                then Tool
+      when "memory_backend"      then MemoryBackend
+      when "memory_policy"       then MemoryPolicy
       when "internal"            then Internal
       when "cancelled"           then Cancelled
       when "timeout"             then Timeout

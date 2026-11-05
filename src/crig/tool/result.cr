@@ -1,59 +1,9 @@
 require "json"
+require "./error_kind"
+require "../error_report"
 
 module Crig
   module Tool
-    enum ToolErrorKind
-      InvalidArgs
-      Timeout
-      Cancelled
-      NotFound
-      PermissionDenied
-      RateLimited
-      Provider
-      Network
-      Other
-
-      def as_str : String
-        case self
-        in InvalidArgs      then "invalid_args"
-        in Timeout          then "timeout"
-        in Cancelled        then "cancelled"
-        in NotFound         then "not_found"
-        in PermissionDenied then "permission_denied"
-        in RateLimited      then "rate_limited"
-        in Provider         then "provider"
-        in Network          then "network"
-        in Other            then "other"
-        end
-      end
-
-      def default_retryable : Bool?
-        case self
-        in Timeout, RateLimited, Network                      then true
-        in InvalidArgs, NotFound, PermissionDenied, Cancelled then false
-        in Provider, Other                                    then nil
-        end
-      end
-
-      def default_model_feedback : String
-        case self
-        in InvalidArgs      then "tool arguments were invalid"
-        in Timeout          then "tool execution timed out"
-        in Cancelled        then "tool execution was cancelled"
-        in NotFound         then "the requested tool or resource was not found"
-        in PermissionDenied then "the tool denied the request"
-        in RateLimited      then "the tool was rate limited; try again later"
-        in Provider         then "the tool provider failed"
-        in Network          then "the tool could not reach its upstream service"
-        in Other            then "the tool failed"
-        end
-      end
-
-      def to_s(io : IO) : Nil
-        io << as_str
-      end
-    end
-
     struct ToolExecutionError
       getter kind : ToolErrorKind
       getter message : String
@@ -64,16 +14,21 @@ module Crig
       getter model_output : ToolOutput?
       getter source : Exception?
 
+      # A failure of `kind`. The retry verdict starts as the kind's own default,
+      # as upstream's constructor does; `with_retryable` is the explicit
+      # override.
       def initialize(
-        @kind : ToolErrorKind,
+        kind : ToolErrorKind,
         @message : String,
-        @retryable : Bool? = nil,
+        retryable : Bool? = kind.default_retryable,
         @code : String? = nil,
         @http_status : Int32? = nil,
         @refusal : Bool = false,
         @model_output : ToolOutput? = nil,
         @source : Exception? = nil,
       )
+        @kind = kind
+        @retryable = retryable
       end
 
       private def self.with_defaults(kind : ToolErrorKind, message : String, refusal : Bool = false) : self
@@ -163,6 +118,36 @@ module Crig
 
       def to_s(io : IO) : Nil
         io << @kind.as_str << ": " << @message
+      end
+
+      # Whether the tool may reasonably be re-run: the explicit override when
+      # one was set, else the kind's own default. A kind that leaves it to the
+      # tool is not retryable on the wire (upstream `is_retryable`).
+      # ameba:disable Naming/PredicateName
+      def is_retryable? : Bool
+        override = @retryable
+        return override unless override.nil?
+
+        @kind.default_retryable || false
+      end
+
+      # ameba:enable Naming/PredicateName
+
+      # The wire form of this failure (upstream `ErrorReport::from`): the tool's
+      # own classification, the retry verdict every surface agrees on, the
+      # message, and whatever the tool reported beside it. Nothing is preserved
+      # as a provider reply and no request id travels with a tool failure.
+      def report : Crig::ErrorReport
+        Crig::ErrorReport.new(
+          Crig::ErrorKind::Tool,
+          @message,
+          retryable: is_retryable?,
+          code: @code,
+          http_status: @http_status,
+          refusal: @refusal,
+          source_chain: Crig::ErrorReport.source_chain(@source),
+          tool_kind: @kind,
+        )
       end
 
       # Diagnostics only: the model-visible output and the source's detail are

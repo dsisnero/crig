@@ -3,6 +3,11 @@ require "./error_kind"
 require "./error_detail"
 require "./provider_response"
 
+# `Tool::ToolErrorKind` is deliberately not required here: `Crig::Tool` is a
+# generic module declared in `tool.cr`, which cannot be loaded before the
+# report's dependents (its `include`s need later files), and opening the module
+# non-generically first is a compile error. The kind resolves program-wide.
+
 module Crig
   # A failure crossing a wire boundary (upstream `error::ErrorReport`, #2582):
   # the classification, the retry verdict, the message, and whatever the
@@ -15,7 +20,6 @@ module Crig
   # transport's `transient` verdict decides. `message` is the source's display;
   # `source_chain` is the display of each cause below it, outermost first.
   struct ErrorReport
-    include JSON::Serializable
     include ProviderResponseHelpers
 
     # Normalized classification.
@@ -49,8 +53,12 @@ module Crig
     @[JSON::Field(emit_null: false)]
     getter provider_response : ProviderResponseError?
     # Optional structured recovery diagnostic.
-    @[JSON::Field(emit_null: false)]
     getter detail : ErrorDetail?
+    # The tool's own classification, when this report is a tool failure
+    # (upstream `ErrorKind::Tool(ToolErrorKind)`). A Crystal enum holds no
+    # data, so the payload travels beside the kind and the report writes it as
+    # upstream serializes it: `{"kind":{"tool":"timeout"}}`.
+    getter tool_kind : Tool::ToolErrorKind?
 
     def initialize(
       @kind : ErrorKind,
@@ -63,7 +71,15 @@ module Crig
       @request_id : String? = nil,
       @provider_response : ProviderResponseError? = nil,
       @detail : ErrorDetail? = nil,
+      @tool_kind : Tool::ToolErrorKind? = nil,
     )
+      # Upstream's `Tool` variant always carries its kind and no other variant
+      # does; a pair that disagrees is a construction error, not a report.
+      if @kind.tool? != !@tool_kind.nil?
+        raise ArgumentError.new(
+          @kind.tool? ? "a tool error report must name its tool kind" : "only a tool error report names a tool kind",
+        )
+      end
     end
 
     # Set the retry verdict.
@@ -146,6 +162,111 @@ module Crig
       io << @message
     end
 
+    # The display of each cause below `reason`, outermost first (upstream
+    # `error::source_chain`). Crystal reads them off the exception's `cause`.
+    def self.source_chain(reason : Exception?) : Array(String)
+      chain = [] of String
+      current = reason
+      while current
+        chain << (current.message || current.class.name)
+        current = current.cause
+      end
+      chain
+    end
+
+    # Every field as upstream writes it: `code` and `http_status` always on the
+    # wire (null when absent), the rest only when they carry something. A tool
+    # failure states its kind as an object, which is what upstream's externally
+    # tagged enum serializes.
+    def to_json(json : JSON::Builder) : Nil
+      json.object do
+        json.field "kind" do
+          if tool_kind = @tool_kind
+            json.object { json.field "tool", tool_kind.as_str }
+          else
+            json.string(@kind.code)
+          end
+        end
+        json.field "retryable", @retryable
+        json.field "message", @message
+        json.field "code", @code
+        json.field "http_status", @http_status
+        json.field "refusal", @refusal
+        json.field "source_chain", @source_chain
+        json.field "request_id", @request_id if @request_id
+        json.field "provider_response", @provider_response if @provider_response
+        json.field "detail", @detail if @detail
+      end
+    end
+
+    # Reads what `#to_json` writes, requiring the fields a report cannot be
+    # without and accepting a bare kind code or a tool kind object.
+    # ameba:disable Metrics/CyclomaticComplexity
+    def self.new(pull : JSON::PullParser)
+      kind : ErrorKind? = nil
+      tool_kind : Tool::ToolErrorKind? = nil
+      message : String? = nil
+      retryable : Bool? = nil
+      refusal : Bool? = nil
+      source_chain : Array(String)? = nil
+      code : String? = nil
+      http_status : Int32? = nil
+      request_id : String? = nil
+      provider_response : ProviderResponseError? = nil
+      detail : ErrorDetail? = nil
+
+      pull.read_object do |key|
+        case key
+        when "kind"
+          if pull.kind.begin_object?
+            pull.read_object do |nested|
+              case nested
+              when "tool"
+                kind = ErrorKind::Tool
+                tool_kind = Tool::ToolErrorKind.from_str(pull.read_string)
+              else
+                pull.skip
+              end
+            end
+          else
+            kind = ErrorKind.from_code(pull.read_string)
+          end
+        when "message"           then message = pull.read_string
+        when "retryable"         then retryable = pull.read_bool
+        when "refusal"           then refusal = pull.read_bool
+        when "source_chain"      then source_chain = Array(String).new(pull)
+        when "code"              then code = pull.read_null_or { pull.read_string }
+        when "http_status"       then http_status = pull.read_null_or { pull.read_int.to_i }
+        when "request_id"        then request_id = pull.read_null_or { pull.read_string }
+        when "provider_response" then provider_response = pull.read_null_or { ProviderResponseError.new(pull) }
+        when "detail"            then detail = pull.read_null_or { ErrorDetail.new(pull) }
+        else                          pull.skip
+        end
+      end
+
+      new(
+        require_field(kind, "kind"),
+        require_field(message, "message"),
+        retryable: require_field(retryable, "retryable"),
+        code: code,
+        http_status: http_status,
+        refusal: require_field(refusal, "refusal"),
+        source_chain: require_field(source_chain, "source_chain"),
+        request_id: request_id,
+        provider_response: provider_response,
+        detail: detail,
+        tool_kind: tool_kind,
+      )
+    end
+
+    private def self.require_field(value : T?, name : String) : T forall T
+      return value unless value.nil?
+
+      raise JSON::ParseException.new("missing field '#{name}'", 0, 0)
+    end
+
+    # ameba:enable Metrics/CyclomaticComplexity
+
     private def copy(
       kind : ErrorKind = @kind,
       message : String = @message,
@@ -157,10 +278,11 @@ module Crig
       request_id : String? = @request_id,
       provider_response : ProviderResponseError? = @provider_response,
       detail : ErrorDetail? = @detail,
+      tool_kind : Tool::ToolErrorKind? = @tool_kind,
     ) : self
       ErrorReport.new(
         kind, message, retryable, code, http_status, refusal,
-        source_chain, request_id, provider_response, detail,
+        source_chain, request_id, provider_response, detail, tool_kind,
       )
     end
   end

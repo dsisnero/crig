@@ -1,4 +1,5 @@
 require "sync-map"
+require "./error_report"
 
 module Crig
   module Memory
@@ -27,6 +28,22 @@ module Crig
 
       def self.internal(message : String, detail : String = "") : self
         new(Kind::Internal, message, detail)
+      end
+
+      # The wire form of this failure (upstream `ErrorReport::from`): a backend
+      # failure is `MemoryBackend`, a rejected history is `MemoryPolicy`, and a
+      # violated invariant is `Internal`. None of them is retryable on the wire,
+      # and none carries a provider reply.
+      def report : Crig::ErrorReport
+        Crig::ErrorReport.new(
+          case @kind
+          in .backend?  then Crig::ErrorKind::MemoryBackend
+          in .policy?   then Crig::ErrorKind::MemoryPolicy
+          in .internal? then Crig::ErrorKind::Internal
+          end,
+          message || @kind.to_s,
+          source_chain: Crig::ErrorReport.source_chain(cause),
+        )
       end
     end
 

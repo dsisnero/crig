@@ -177,10 +177,28 @@ describe Crig::ProviderError do
       Crig::ErrorKind::Response.code.should eq("response")
       Crig::ErrorKind::Provider.code.should eq("provider")
       Crig::ErrorKind::ProviderResponse.code.should eq("provider_response")
+      # The code excludes the payload; a tool report states it beside the kind.
+      Crig::ErrorKind::Tool.code.should eq("tool")
+      Crig::ErrorKind::MemoryBackend.code.should eq("memory_backend")
+      Crig::ErrorKind::MemoryPolicy.code.should eq("memory_policy")
       Crig::ErrorKind::Internal.code.should eq("internal")
       Crig::ErrorKind::Cancelled.code.should eq("cancelled")
       Crig::ErrorKind::Timeout.code.should eq("timeout")
+      Crig::ErrorKind::BusClosed.code.should eq("bus_closed")
+      Crig::ErrorKind::HandlerUnavailable.code.should eq("handler_unavailable")
+      Crig::ErrorKind::Divergence.code.should eq("divergence")
+      Crig::ErrorKind::Denied.code.should eq("denied")
       Crig::ErrorKind::Other.code.should eq("other")
+
+      # Every code reads back as the kind it names.
+      [
+        Crig::ErrorKind::Tool,
+        Crig::ErrorKind::MemoryBackend,
+        Crig::ErrorKind::MemoryPolicy,
+        Crig::ErrorKind::Other,
+      ].each do |kind|
+        Crig::ErrorKind.from_code(kind.code).should eq(kind)
+      end
     end
   end
 
