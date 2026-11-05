@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's last family** (Phase 9) — ChatGPT's `access_token`; every other family is done (the shared `BearerAuth`, `azure`, `cohere`, `deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`), one per commit with a rendering cell. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Cohere's configuration and redaction leg** (Phase 9) — a `VoyageAiConfig`-style storable config plus `a_config_reloads_without_its_credential` and the sentinel property — then the provider deltas. The credential sweep is **complete** (every v0.42 client holds a `Wire::Secret`), Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,30 +36,29 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the credential sweep's last family** (upstream #2546).
-The shared `Crig::BearerAuth` now holds a `Wire::Secret`, which covers every
-client built from it, and Azure's, Cohere's, DeepSeek's, Gemini's, MiniMax's,
-Xiaomi MiMo's and Z.AI's families followed. What is left is ChatGPT, whose
-client, ext and builder hold an `access_token : String?` and therefore still
-render the token in `#inspect` (its `OAuth::AuthContext` already holds a
-`Wire::Secret`). One commit:
+**Current focus: Cohere's configuration and redaction leg** (Phase 9, upstream
+#2546). The credential sweep is **complete** — every v0.42 client the port keeps
+holds its credential as a `Wire::Secret` (`BearerAuth`, `AzureOpenAIAuth`/
+`AzureOpenAIClientParams`, `Cohere::Client`/`ClientBuilder`, DeepSeek's client
+and builder, Gemini's exts/`GeminiApiKey`, MiniMax's, Xiaomi MiMo's and Z.AI's
+two clients, ChatGPT's client/ext/builder, Copilot's client/builder), each with
+its own rendering cell under `spec/crig/providers/`. What Phase 9 still owes:
 
-1. Wrap the field in `Crig::Wire::Secret` (or reuse the family's existing
-   credential type), read it through one accessor, and keep every call site on
-   that accessor — `AnthropicKey`, `VoyageAI::VoyageAiConfig` and `BearerAuth`
-   are the three worked examples.
-2. Pin a rendering cell per family: the token reaches the request, and neither
-   `inspect` nor `to_s` states it (`spec/crig/providers/oauth_context_redaction_spec.cr`,
-   the VoyageAI config cell and `spec/crig/providers/azure_credential_redaction_spec.cr`
-   are the templates; write it red first).
-3. Note in the plan which families are done, so the sweep can resume cold.
-
-**Then, Phase 9's remaining queue**, registered in its **Deferred into this
-phase** list: Cohere's configuration and redaction leg
-(`a_config_reloads_without_its_credential` and the sentinel property), and the
-provider deltas — Anthropic-compatible streaming, the
-Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
-typesafeai provider.
+1. **Cohere's storable configuration**, the `VoyageAI::VoyageAiConfig` pattern
+   (`src/crig/providers/voyageai/config.cr` is the worked example): a
+   serializable config holding the credential as a `Wire::Secret` and the API
+   root, with `from_env`, `with_base_url`, a wire factory, and
+   `post_request`-style authentication built from the exposed value.
+2. **Pin the upstream cells red first**: `wire/secret/tests.rs`'s
+   `a_config_reloads_without_its_credential` (a stored config reloads with an
+   empty credential and every rendering is the sentinel) and the
+   `sends_no_sentinel` legs of `a_reloaded_wire_sends_no_credential_sentinel`
+   for Cohere. `spec/crig/providers/voyageai/wire/rerank_spec.cr` and
+   `spec/crig/providers/openai/config_spec.cr` carry the same-shaped cells.
+3. **Then Phase 9's provider deltas**, registered in its **Deferred into this
+   phase** list: Anthropic-compatible streaming, the
+   Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
+   typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -93,26 +92,23 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **The credential sweep's last family** (Phase 9, upstream #2546):
-   `chatgpt`'s `access_token`. Everything else is done; the per-family recipe is
-   under [Pick up here](#pick-up-here-next-session).
-2. **Cohere's configuration and redaction leg** — the VoyageAI-style config
+1. **Cohere's configuration and redaction leg** — the VoyageAI-style config
    (`VoyageAI::VoyageAiConfig` is the newest example) plus
    `a_config_reloads_without_its_credential` and the sentinel property.
-3. **Phase 9's provider deltas**: Anthropic-compatible streaming, the
+2. **Phase 9's provider deltas**: Anthropic-compatible streaming, the
    Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
    typesafeai provider.
-4. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
+3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
    taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
    observing transport with route grouping, the spans for `Completion`,
    `Embedding`/`Embedded` and `Rerank`, and Phase 4's modality-builder/GenAI-span
    unification, which moves here.
-5. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
+4. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
    wires not being serializable. Small and independent, each with its upstream
    cell.
-6. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
+5. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
    Phase 1's data shapes, Phase 8's automatic caching plus its fixtures,
    Phase 10's vector/embedding/loader diffs (including
    `ErrorReport.from(VectorStoreError)` and VoyageAI's embedding wire),
@@ -124,10 +120,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3063 examples, 0 failures, 0 errors
+crystal spec                           # 3070 examples, 0 failures, 0 errors
 ```
 
-Last green at Z.AI's credential-sweep commit (`f6682e2`).
+Last green at the commit that closed the credential sweep (`5d2c05d`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -210,6 +206,12 @@ before treating a stall or an abort as a failure.
 - **An overloaded `self.new` can recurse.** A `self.new(api_key : String |
   Secret)` next to the auto-generated `new(Secret, String)` resolves to itself
   and overflows the stack; put the union in the single `initialize` instead.
+- **Reaching an ivar through an accessor inside `initialize` breaks the
+  "explicitly initialize" check.** Calling `self.api_key` (or any method reading
+  `@secret`) *before* the later ivars are assigned fails with a message naming
+  the **later** ivar ("this 'initialize' doesn't explicitly initialize
+  `@base_url`"), even though its assignment is right there. Resolve the token
+  into locals first, then assign the ivars in order.
 - **`HTTP::Headers` has no `#keys`.** Iterate it (`each { |name, _| }`) to assert
   a header set.
 
@@ -233,6 +235,20 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `5d2c05d` Phase 9 — Copilot's legacy client and builder hold the session
+  token as a `Wire::Secret`, which **closes the credential sweep**: every v0.42
+  client the port keeps now redacts its credential and pins the rendering.
+  Coverage: `spec/crig/providers/copilot_credential_redaction_spec.cr` (4
+  cells, red first, including a `proxy-ep` token that still resolves the
+  endpoint as a secret).
+
+- `aaa2c0e` Phase 9 — ChatGPT's client, ext and builder hold the token as a
+  `Wire::Secret` (`access_token`/`secret` are the accessors; `config` still
+  hands the credential to the wire), and `oauth_authenticate` replaces both the
+  client's secret and its ext. Coverage:
+  `spec/crig/providers/chatgpt_credential_redaction_spec.cr` (3 cells, red
+  first).
 
 - `f6682e2` Phase 9 — the credential sweep's seventh family: Z.AI. Both of its
   spellings hold the key as a `Wire::Secret` — the OpenAI-compatible
