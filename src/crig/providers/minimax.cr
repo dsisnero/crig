@@ -1,4 +1,5 @@
 require "http/client"
+require "../wire/secret"
 
 module Crig
   module Providers
@@ -24,14 +25,15 @@ module Crig
       end
 
       struct ClientBuilder
-        getter api_key : String?
+        getter api_key : Crig::Wire::Secret?
         getter base_url : String
 
-        def initialize(@api_key : String? = nil, @base_url : String = GLOBAL_API_BASE_URL)
+        def initialize(@api_key : Crig::Wire::Secret? = nil, @base_url : String = GLOBAL_API_BASE_URL)
         end
 
-        def api_key(api_key : String) : self
-          self.class.new(api_key, @base_url)
+        def api_key(api_key : String | Crig::Wire::Secret) : self
+          key = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
+          self.class.new(key, @base_url)
         end
 
         def base_url(base_url : String) : self
@@ -52,11 +54,20 @@ module Crig
         end
       end
 
+      # MiniMax's client. The credential is a `Wire::Secret`, so no rendering of
+      # the client states it; `api_key` is the one accessor that reaches the
+      # value, and only the bearer header (or the Anthropic delegation) does.
       struct Client
-        getter api_key : String
+        getter secret : Crig::Wire::Secret
         getter base_url : String
 
-        def initialize(@api_key : String, @base_url : String = GLOBAL_API_BASE_URL)
+        def initialize(secret : String | Crig::Wire::Secret, @base_url : String = GLOBAL_API_BASE_URL)
+          @secret = secret.is_a?(Crig::Wire::Secret) ? secret : Crig::Wire::Secret.from(secret)
+        end
+
+        # The credential itself, for the header that sends it.
+        def api_key : String
+          @secret.expose
         end
 
         def self.builder : ClientBuilder
@@ -156,17 +167,23 @@ module Crig
       end
 
       struct AnthropicClientBuilder
-        getter api_key : String
+        getter secret : Crig::Wire::Secret
         getter base_url : String
         getter anthropic_version : String
         getter anthropic_betas : Array(String)
 
         def initialize(
-          @api_key : String,
+          api_key : String | Crig::Wire::Secret,
           @base_url : String = GLOBAL_ANTHROPIC_API_BASE_URL,
           @anthropic_version : String = Crig::Providers::Anthropic::ANTHROPIC_VERSION_LATEST,
           @anthropic_betas : Array(String) = [] of String,
         )
+          @secret = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
+        end
+
+        # The credential itself, for the Anthropic client this builder builds.
+        def api_key : String
+          @secret.expose
         end
 
         def api_key(api_key : String) : self
@@ -174,7 +191,7 @@ module Crig
         end
 
         def base_url(base_url : String) : self
-          self.class.new(@api_key, base_url, @anthropic_version, @anthropic_betas)
+          self.class.new(@secret, base_url, @anthropic_version, @anthropic_betas)
         end
 
         def global : self
@@ -186,19 +203,19 @@ module Crig
         end
 
         def anthropic_version(version : String) : self
-          self.class.new(@api_key, @base_url, version, @anthropic_betas)
+          self.class.new(@secret, @base_url, version, @anthropic_betas)
         end
 
         def anthropic_beta(beta : String) : self
-          self.class.new(@api_key, @base_url, @anthropic_version, @anthropic_betas + [beta])
+          self.class.new(@secret, @base_url, @anthropic_version, @anthropic_betas + [beta])
         end
 
         def anthropic_betas(betas : Array(String)) : self
-          self.class.new(@api_key, @base_url, @anthropic_version, @anthropic_betas + betas)
+          self.class.new(@secret, @base_url, @anthropic_version, @anthropic_betas + betas)
         end
 
         def build : AnthropicClient
-          AnthropicClient.new(@api_key, @base_url, @anthropic_version, @anthropic_betas)
+          AnthropicClient.new(@secret, @base_url, @anthropic_version, @anthropic_betas)
         end
       end
 
@@ -207,9 +224,10 @@ module Crig
 
         getter inner : Crig::Providers::Anthropic::Client
 
-        def initialize(api_key : String, base_url : String, anthropic_version : String, anthropic_betas : Array(String))
+        def initialize(api_key : String | Crig::Wire::Secret, base_url : String, anthropic_version : String, anthropic_betas : Array(String))
+          secret = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
           @inner = Crig::Providers::Anthropic::Client.new(
-            api_key: api_key,
+            api_key: Crig::Providers::Anthropic::AnthropicKey.new(secret),
             base_url: Anthropic.normalize_anthropic_base_url(base_url),
             anthropic_version: anthropic_version,
             anthropic_betas: anthropic_betas,
