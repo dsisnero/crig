@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the legacy clients' credential-value sweep** (Phase 9), i.e. `Crig::BearerAuth` and each provider's `api_key : String` rendering their token, following `AnthropicKey`/`VoyageAiConfig`; then Cohere's redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the credential sweep's next family** (Phase 9) — the clients holding a bare `api_key : String` (`azure`, `cohere`, `deepseek`, `gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`'s `access_token`), one per commit with a rendering cell; the shared `BearerAuth` is done. Then Cohere's config/redaction leg and the provider deltas. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,26 +36,28 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the legacy clients' credential-value sweep** (Phase 9's
-redaction queue, upstream #2546). `Crig::BearerAuth` (`src/crig/client/base.cr`)
-and most providers' `api_key : String` field still render their token — a
-`Client#inspect` states it — where upstream holds a `Secret`. Two working
-patterns exist to copy: `AnthropicKey` (`src/crig/providers/anthropic/client.cr`)
-and `VoyageAI::VoyageAiConfig` (`src/crig/providers/voyageai/config.cr`) hold a
-`Crig::Wire::Secret` and expose the value through one accessor. The sweep is
-mechanical but wide (`azure`, `deepseek`, `groq`, `hyperbolic`, `minimax`,
-`mira`, `moonshot`, `voyageai`, …); land it one family at a time with a
-rendering cell each (`spec/crig/providers/oauth_context_redaction_spec.cr` and
-the VoyageAI config cell are the templates), rather than all at once.
+**Current focus: the credential sweep, one family at a time** (upstream #2546).
+The shared `Crig::BearerAuth` now holds a `Wire::Secret`, which covers every
+client built from it. What is left is the clients that hold a bare
+`api_key : String` (or, for ChatGPT, `access_token : String`) and therefore
+still render their token in `#inspect`: `azure`, `cohere`, `deepseek`,
+`gemini`, `minimax`, `xiaomimimo`, `zai`, `chatgpt`. Take one per commit:
 
-**Then, Phase 9's remaining queue**, all registered in its **Deferred into
-this phase** list:
+1. Wrap the field in `Crig::Wire::Secret` (or reuse the family's existing
+   credential type), read it through one accessor, and keep every call site on
+   that accessor — `AnthropicKey`, `VoyageAI::VoyageAiConfig` and `BearerAuth`
+   are the three worked examples.
+2. Pin a rendering cell per family: the token reaches the request, and neither
+   `inspect` nor `to_s` states it (`spec/crig/providers/oauth_context_redaction_spec.cr`
+   and the VoyageAI config cell are the templates; write it red first).
+3. Note in the plan which families are done, so the sweep can resume cold.
 
-1. **Cohere's redaction leg** (`a_config_reloads_without_its_credential` and
-   the sentinel property) once it has a configuration.
-2. The provider deltas: Anthropic-compatible streaming, the
-   Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
-   typesafeai provider.
+**Then, Phase 9's remaining queue**, registered in its **Deferred into this
+phase** list: Cohere's configuration and redaction leg
+(`a_config_reloads_without_its_credential` and the sentinel property), and the
+provider deltas — Anthropic-compatible streaming, the
+Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
+typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -84,6 +86,15 @@ upstream cell, none blocking the items above):
   serializes itself (credential as the sentinel), so it is the working example.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `c1e96be` Phase 9 — the credential sweep starts with the shared
+  `Crig::BearerAuth`: it holds a `Wire::Secret`, so every client built from it
+  (`openai`, `groq`, `mira`, `hyperbolic`, `moonshot`, `mistral`,
+  `huggingface`, `voyageai`, `openrouter`, `xai`, `deepseek`, …) stops
+  rendering its token, while `token` and `into_header` still hand it to the
+  request. Coverage: `spec/crig/dyn_client_builder_spec.cr`'s two `BearerAuth`
+  cells. The plan records the sweep's shape and the eight families still to
+  convert.
 
 - `9b1e89a` Phase 9 — Gemini reports upstream's `gcp.gemini` name. The constant
   (`PROVIDER_NAME`) is now the one label, and the reasoning `ISSUER` derives
