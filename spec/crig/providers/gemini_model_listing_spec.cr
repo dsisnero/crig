@@ -52,7 +52,7 @@ describe Crig::Providers::Gemini::GeminiModelLister do
     spawn { http_server.listen }
 
     client = Crig::Providers::Gemini::Client.new("key", "http://127.0.0.1:#{address.port}")
-    expect_raises(Crig::Completion::CompletionError, /missing usable baseModelId and name/) do
+    expect_raises(Crig::ProviderError, /missing usable baseModelId and name/) do
       Crig::Providers::Gemini::GeminiModelLister.new(client).list_all
     end
     http_server.close

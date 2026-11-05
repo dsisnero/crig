@@ -251,7 +251,7 @@ module Crig
               when "file_search_result"
                 new(Kind::FileSearchResult, file_search_result: FileSearchResultDelta.from_json(value.to_json))
               else
-                raise Crig::Completion::CompletionError.new("Unknown Gemini interactions content delta type: #{type}")
+                raise Crig::ProviderError.response("Unknown Gemini interactions content delta type: #{type}")
               end
             end
             # ameba:enable Metrics/CyclomaticComplexity
@@ -313,7 +313,7 @@ module Crig
               when "error"
                 new(Kind::Error, error: ErrorEvent.from_json(value["error"].to_json), event_id: value["event_id"]?.try(&.as_s?))
               else
-                raise Crig::Completion::CompletionError.new("Unknown Gemini interactions SSE event type")
+                raise Crig::ProviderError.response("Unknown Gemini interactions SSE event type")
               end
             end
 
@@ -323,10 +323,13 @@ module Crig
           end
 
           def self.stream(model : InteractionsCompletionModel, request : Crig::Completion::Request::CompletionRequest)
-            payload = model.create_completion_request(request, true)
+            payload = model.build_request(request, true)
             response = model.client.post_json("/v1beta/interactions", payload.to_json, sse: true)
             body = response.body
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
+            if response.status_code >= 400
+              raise Crig::ProviderError.from_http_response(response.status_code, body)
+                .with_response_headers(response.headers)
+            end
             Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(parse_streaming_choices(body))
           end
 
@@ -407,7 +410,7 @@ module Crig
                 final_interaction = interaction
                 final_usage = interaction.usage
               in .error?
-                raise Crig::Completion::CompletionError.new(event.error.as(ErrorEvent).message)
+                raise Crig::ProviderError.from_provider_body(event.error.as(ErrorEvent).to_json)
               in .interaction_start?, .interaction_status_update?, .content_stop?
               end
             end

@@ -33,13 +33,13 @@ module Crig::Providers::Gemini
     it "refuses a mis-targeting handle before it reaches the socket" do
       with_cached_contents_client([] of ScriptedCacheResponse) do |caches, server|
         ["abc?stale", "abc#frag", "abc/def", ""].each do |smuggled|
-          expect_raises(Crig::Completion::CompletionError, /not a cached content handle/) do
+          expect_raises(Crig::ProviderError, /not a cached content handle/) do
             caches.get(smuggled)
           end
-          expect_raises(Crig::Completion::CompletionError, /not a cached content handle/) do
+          expect_raises(Crig::ProviderError, /not a cached content handle/) do
             caches.delete(smuggled)
           end
-          expect_raises(Crig::Completion::CompletionError, /not a cached content handle/) do
+          expect_raises(Crig::ProviderError, /not a cached content handle/) do
             caches.update_expiry(smuggled, CacheExpiry.ttl(60.seconds))
           end
         end
@@ -120,7 +120,7 @@ module Crig::Providers::Gemini
     it "acknowledges an empty-bodied delete but answers no get" do
       with_cached_contents_client([ok.call(""), ok.call("")]) do |caches, _server|
         caches.delete("cachedContents/leaky")
-        expect_raises(Crig::Completion::CompletionError, /not one cached content/) do
+        expect_raises(Crig::ProviderError, /not one cached content/) do
           caches.get("cachedContents/leaky")
         end
       end
@@ -134,10 +134,10 @@ module Crig::Providers::Gemini
 
     it "reports a malformed resource body as a decode error" do
       with_cached_contents_client([ok.call(%({"name":5}))]) do |caches, _server|
-        error = expect_raises(Crig::Completion::CompletionError) do
+        error = expect_raises(Crig::ProviderError) do
           caches.get("leaky")
         end
-        error.kind.json_error?.should be_true
+        error.kind.json?.should be_true
       end
     end
 
@@ -145,10 +145,10 @@ module Crig::Providers::Gemini
       page = %({"cachedContents":[{"name":"cachedContents/a"}]})
       resource = %({"name":"cachedContents/leaky"})
       with_cached_contents_client([ok.call(page), ok.call(resource)]) do |caches, _server|
-        expect_raises(Crig::Completion::CompletionError, /listing page/) do
+        expect_raises(Crig::ProviderError, /listing page/) do
           caches.get("leaky")
         end
-        expect_raises(Crig::Completion::CompletionError, /not a listing page/) do
+        expect_raises(Crig::ProviderError, /not a listing page/) do
           caches.list
         end
       end
@@ -156,10 +156,10 @@ module Crig::Providers::Gemini
 
     it "reports a non-success reply for an existing handle as an expiry" do
       with_cached_contents_client([ScriptedCacheResponse.new(403, %({"error":{"message":"forbidden"}}))]) do |caches, _server|
-        error = expect_raises(Crig::Completion::CompletionError) do
+        error = expect_raises(Crig::ProviderError) do
           caches.get("leaky")
         end
-        error.kind.cache_expired?.should be_true
+        error.kind.provider_response?.should be_true
       end
     end
   end

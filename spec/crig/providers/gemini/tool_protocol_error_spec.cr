@@ -18,10 +18,11 @@ describe "Gemini tool protocol terminals" do
     "MALFORMED_RESPONSE"        => "malformed response from provider",
   }.each do |reason, message|
     it "surfaces #{reason} as a response error" do
-      error = expect_raises(Crig::Completion::CompletionError) do
+      error = expect_raises(Crig::ProviderError) do
         gemini_tool_protocol_response(reason, message).to_completion_response
       end
 
+      error.kind.response?.should be_true
       error.message.to_s.should contain(reason)
       error.message.to_s.should contain(message)
     end

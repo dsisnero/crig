@@ -42,7 +42,7 @@ module Crig
           when "user"  then User
           when "model" then Model
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini role: #{value}")
+            raise Crig::ProviderError.response("Unknown Gemini role: #{value}")
           end
         end
 
@@ -141,7 +141,7 @@ module Crig
           when "LANGUAGE_UNSPECIFIED" then LanguageUnspecified
           when "PYTHON"               then Python
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini execution language: #{value}")
+            raise Crig::ProviderError.response("Unknown Gemini execution language: #{value}")
           end
         end
 
@@ -182,7 +182,7 @@ module Crig
           when "OUTCOME_FAILED"            then Failed
           when "OUTCOME_DEADLINE_EXCEEDED" then DeadlineExceeded
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini code execution outcome: #{value}")
+            raise Crig::ProviderError.response("Unknown Gemini code execution outcome: #{value}")
           end
         end
 
@@ -349,7 +349,7 @@ module Crig
           when Kind::CodeExecutionResult
             code_execution_result(code_execution_result.as(CodeExecutionResult))
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini part kind")
+            raise Crig::ProviderError.response("Unknown Gemini part kind")
           end
         end
         # ameba:enable Metrics/CyclomaticComplexity
@@ -462,7 +462,7 @@ module Crig
           pull.read_end_object
 
           new(
-            part_kind || raise(Crig::Completion::CompletionError.new("Gemini part missing payload")),
+            part_kind || raise(Crig::ProviderError.response("Gemini part missing payload")),
             thought: thought,
             thought_signature: thought_signature,
             additional_params: additional.empty? ? nil : JSON.parse(additional.to_json),
@@ -709,7 +709,7 @@ module Crig
               role: Role::Model
             )
           in .system?
-            raise Crig::Completion::CompletionError.new("Gemini does not support System messages in chat history")
+            raise Crig::EncodeError.request("Gemini does not support System messages in chat history")
           end
         end
 
@@ -782,7 +782,7 @@ module Crig
         def self.try_from(value : JSON::Any) : self
           flattened = Gemini.flatten_schema(value)
           object = flattened.as_h?
-          raise Crig::Completion::CompletionError.new("Expected a JSON object for Schema") unless object
+          raise Crig::EncodeError.request("Expected a JSON object for Schema") unless object
 
           props_source = schema_source_for_properties(object)
           schema_type = Gemini.infer_type(object)
@@ -856,7 +856,7 @@ module Crig
                          end
             FunctionDeclaration.new(tool.name, tool.description, parameters)
           rescue ex
-            raise Crig::Completion::CompletionError.new("Tool '#{tool.name}' could not be converted to a schema: #{ex.message}")
+            raise Crig::EncodeError.request("Tool '#{tool.name}' could not be converted to a schema: #{ex.message}")
           end
 
           new(declarations)
@@ -1035,15 +1035,13 @@ module Crig
         # ameba:disable Metrics/CyclomaticComplexity
         def with_cached_content(name : String) : Nil
           unless name.starts_with?("cachedContents/")
-            raise Crig::Completion::CompletionError.new(
-              "gemini cached content handle should look like `cachedContents/<id>`, got `#{name}`",
-              Crig::Completion::CompletionError::Kind::RequestError)
+            raise Crig::EncodeError.request(
+              "gemini cached content handle should look like `cachedContents/<id>`, got `#{name}`")
           end
 
           if (existing = @cached_content) && existing != name
-            raise Crig::Completion::CompletionError.new(
-              "a Gemini request set cached content twice, to `#{existing}` and `#{name}` — set it one way or the other",
-              Crig::Completion::CompletionError::Kind::RequestError)
+            raise Crig::EncodeError.request(
+              "a Gemini request set cached content twice, to `#{existing}` and `#{name}` — set it one way or the other")
           end
 
           conflicts = [] of String
@@ -1072,11 +1070,10 @@ module Crig
                      else
                        ""
                      end
-            raise Crig::Completion::CompletionError.new(
+            raise Crig::EncodeError.request(
               "a Gemini request using cached content `#{name}` also set #{conflicts.join(" and ")}. " \
               "The cached content already owns the system instruction, tools and tool choice for every " \
-              "request that uses it — move them into the cache, or drop the cache handle.#{caveat}",
-              Crig::Completion::CompletionError::Kind::RequestError)
+              "request that uses it — move them into the cache, or drop the cache handle.#{caveat}")
           end
 
           @cached_content = name
@@ -1317,7 +1314,7 @@ module Crig
           when "MEDIUM"                       then Medium
           when "HIGH"                         then High
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini harm probability: #{value}")
+            raise Crig::ProviderError.response("Unknown Gemini harm probability: #{value}")
           end
         end
 
@@ -1359,7 +1356,7 @@ module Crig
           when "HARM_CATEGORY_CIVIC_INTEGRITY"
             HarmCategoryCivicIntegrity
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini harm category: #{value}")
+            raise Crig::ProviderError.response("Unknown Gemini harm category: #{value}")
           end
         end
 
@@ -1669,7 +1666,7 @@ module Crig
           when "BLOCK_NONE"                       then BlockNone
           when "OFF"                              then Off
           else
-            raise Crig::Completion::CompletionError.new("Unknown Gemini harm block threshold: #{value}")
+            raise Crig::ProviderError.response("Unknown Gemini harm block threshold: #{value}")
           end
         end
 
@@ -1710,12 +1707,12 @@ module Crig
         )
         end
 
-        def self.tool_protocol_error?(finish_reason : FinishReason?, finish_message : String?) : Crig::Completion::CompletionError?
+        def self.tool_protocol_error?(finish_reason : FinishReason?, finish_message : String?) : Crig::ProviderError?
           return unless finish_reason
 
           if finish_reason.malformed_function_call? || finish_reason.unexpected_tool_call? || finish_reason.missing_thought_signature? || finish_reason.too_many_tool_calls? || finish_reason.malformed_response?
             message = finish_message || "no finish message provided"
-            Crig::Completion::CompletionError.new("Gemini stopped with finish_reason=#{finish_reason}: #{message}", Crig::Completion::CompletionError::Kind::ResponseError)
+            Crig::ProviderError.response("Gemini stopped with finish_reason=#{finish_reason}: #{message}")
           end
         end
 
@@ -1725,7 +1722,7 @@ module Crig
         # a reason this version does not know is by definition unknown too, so
         # both travel as a retryable provider response carrying the reason as
         # the code. `BLOCK_REASON_UNSPECIFIED` names no block (upstream #2500).
-        def self.blocked_prompt_error(feedback : PromptFeedback) : Crig::Completion::CompletionError?
+        def self.blocked_prompt_error(feedback : PromptFeedback) : Crig::ProviderError?
           block_reason = feedback.block_reason
           return unless block_reason
           return if block_reason.kind.block_reason_unspecified?
@@ -1740,11 +1737,7 @@ module Crig
                      in .block_reason_unspecified?
                        return
                      end
-          Crig::Completion::CompletionError.new(
-            "ProviderResponseError: #{response}",
-            Crig::Completion::CompletionError::Kind::ProviderResponse,
-            provider_response: response,
-          )
+          Crig::ProviderError.preserved(response)
         end
 
         private def no_candidate_error : NoReturn
@@ -1753,7 +1746,7 @@ module Crig
               raise error
             end
           end
-          raise Crig::Completion::CompletionError.new("No response candidates in response")
+          raise Crig::ProviderError.response("No response candidates in response")
         end
 
         def to_completion_response : Crig::Completion::CompletionResponse(self) # ameba:disable Metrics/CyclomaticComplexity
@@ -1763,7 +1756,7 @@ module Crig
             raise error
           end
 
-          content = candidate.content || raise Crig::Completion::CompletionError.new(
+          content = candidate.content || raise Crig::ProviderError.response(
             "Gemini candidate missing content (finish_reason=#{candidate.finish_reason || "unknown"}, finish_message=#{candidate.finish_message || "no finish message provided"})"
           )
 
@@ -1790,7 +1783,7 @@ module Crig
                   Crig::Completion::ImageDetail::Auto,
                 )
               else
-                raise Crig::Completion::CompletionError.new("Unsupported media type #{inline_data.mime_type}")
+                raise Crig::ProviderError.response("Unsupported media type #{inline_data.mime_type}")
               end
             in .function_call?
               function_call = part.part.function_call.as(FunctionCall)
@@ -1805,7 +1798,7 @@ module Crig
                 ),
               )
             in .function_response?, .file_data?, .executable_code?, .code_execution_result?
-              raise Crig::Completion::CompletionError.new("Response did not contain a message or tool call")
+              raise Crig::ProviderError.response("Response did not contain a message or tool call")
             end
           end
 
@@ -1847,9 +1840,17 @@ module Crig
           Gemini.create_request_body(request)
         end
 
+        # A request the adapter cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        def build_request(request : Crig::Completion::Request::CompletionRequest) : GenerateContentRequest
+          Gemini.create_request_body(request)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
         def completion(request : Crig::Completion::Request::CompletionRequest)
           request_model = Gemini.resolve_request_model(@model, request)
-          payload = Gemini.create_request_body(request)
+          payload = build_request(request)
           path = Gemini.completion_endpoint(request_model)
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
@@ -1928,7 +1929,7 @@ module Crig
         return schema unless defs
 
         defs_object = defs.as_h?
-        raise Crig::Completion::CompletionError.new("$defs must be an object") unless defs_object
+        raise Crig::EncodeError.request("$defs must be an object") unless defs_object
 
         resolved = resolve_refs(schema, defs_object)
         resolved_object = resolved.as_h?
@@ -1944,7 +1945,7 @@ module Crig
         if object = value.as_h?
           if ref_value = object["$ref"]?
             ref_name = parse_ref_path(ref_value.as_s)
-            definition = defs[ref_name]? || raise(Crig::Completion::CompletionError.new("Reference not found: #{ref_value.as_s}"))
+            definition = defs[ref_name]? || raise(Crig::EncodeError.request("Reference not found: #{ref_value.as_s}"))
             return resolve_refs(definition, defs)
           end
 
@@ -1963,10 +1964,10 @@ module Crig
         if fragment = ref_str.lchop?('#')
           return fragment.lchop("/$defs/") if fragment.starts_with?("/$defs/")
           return fragment.lchop("/definitions/") if fragment.starts_with?("/definitions/")
-          raise Crig::Completion::CompletionError.new("Unsupported reference format: #{ref_str}")
+          raise Crig::EncodeError.request("Unsupported reference format: #{ref_str}")
         end
 
-        raise Crig::Completion::CompletionError.new("Only fragment references (#/...) are supported: #{ref_str}")
+        raise Crig::EncodeError.request("Only fragment references (#/...) are supported: #{ref_str}")
       end
 
       def self.extract_type(type_value : JSON::Any) : String?

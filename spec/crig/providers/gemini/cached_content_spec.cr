@@ -14,7 +14,7 @@ module Crig::Providers::Gemini
 
     it "rejects a handle that would retarget the call" do
       ["abc?stale", "abc#frag", "abc/def", ""].each do |bad|
-        expect_raises(Crig::Completion::CompletionError, /not a cached content handle/) do
+        expect_raises(Crig::EncodeError, /not a cached content handle/) do
           Gemini.cached_content_resource_path(bad)
         end
       end
@@ -39,7 +39,7 @@ module Crig::Providers::Gemini
     end
 
     it "rejects an empty cache" do
-      expect_raises(Crig::Completion::CompletionError, /needs contents or a system instruction/) do
+      expect_raises(Crig::EncodeError, /needs contents or a system instruction/) do
         NewCachedContent.new("gemini-2.5-flash").display_name("empty").validate
       end
     end

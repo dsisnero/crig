@@ -22,11 +22,11 @@ module Crig::Providers::Gemini
     Tool.new([FunctionDeclaration.new("probe", "probe")])
   end
 
-  def self.cache_validation_error(request : GenerateContentRequest, handle : String) : Crig::Completion::CompletionError
+  def self.cache_validation_error(request : GenerateContentRequest, handle : String) : Crig::EncodeError
     begin
       request.with_cached_content(handle)
       raise "expected #{handle} to be refused"
-    rescue error : Crig::Completion::CompletionError
+    rescue error : Crig::EncodeError
       error
     end
   end
@@ -148,7 +148,7 @@ module Crig::Providers::Gemini
             request.with_cached_content(handle_value)
             JSON.parse(request.to_json)["cachedContent"].as_s.should eq(handle_value)
           else
-            expect_raises(Crig::Completion::CompletionError) do
+            expect_raises(Crig::EncodeError) do
               request.with_cached_content(handle_value)
             end
           end

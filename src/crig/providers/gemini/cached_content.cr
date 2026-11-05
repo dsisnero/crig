@@ -27,12 +27,11 @@ module Crig
         id = name.starts_with?("cachedContents/") ? name["cachedContents/".size..] : name
         valid = !id.empty? && id.each_char.all? { |char| char.ascii_alphanumeric? || char == '-' || char == '_' }
         unless valid
-          raise Crig::Completion::CompletionError.new(
+          raise Crig::EncodeError.request(
             "`#{name}` is not a cached content handle; expected `cachedContents/<id>` or a bare " \
             "`<id>` of letters, digits, `-` and `_`. The id is spliced into the request path, " \
             "where a `?`, `#` or `/` silently retargets the call at a different resource — " \
-            "and this is the path that deletes",
-            Crig::Completion::CompletionError::Kind::RequestError)
+            "and this is the path that deletes")
         end
         "#{CACHED_CONTENTS_PATH}/#{id}"
       end
@@ -41,12 +40,12 @@ module Crig
       # `CacheExpired` failure, keeping the reply. Other failures are
       # unchanged. Call only for existing handles, never for cache creation
       # (upstream #2379).
-      def self.on_handle(error : Crig::Completion::CompletionError, name : String) : Crig::Completion::CompletionError
+      def self.on_handle(error : Crig::ProviderError, name : String) : Crig::ProviderError
         status = error.provider_response_status
         return error unless status == 403 || status == 404
 
         response = error.provider_response || Crig::ProviderResponseError.new
-        Crig::Completion::CompletionError.cache_expired(name, response)
+        Crig::ProviderError.cache_expired(name, response)
       end
 
       # A relative lifetime or absolute expiry time for cached content.
@@ -147,10 +146,9 @@ module Crig
 
         def validate : Nil
           if @contents.empty? && @system_instruction.nil?
-            raise Crig::Completion::CompletionError.new(
+            raise Crig::EncodeError.request(
               "a cached content needs contents or a system instruction; an empty cache would " \
-              "bill for storage and cache nothing",
-              Crig::Completion::CompletionError::Kind::RequestError)
+              "bill for storage and cache nothing")
           end
         end
 
@@ -259,7 +257,7 @@ module Crig
           content = @resource_value
           return content if @kind.resource? && content
 
-          raise Crig::Completion::CompletionError.response_error(
+          raise Crig::ProviderError.response(
             "the reply carried #{carried}, not one cached content")
         end
 
@@ -280,7 +278,7 @@ module Crig
           in .page?         then @page.try(&.cached_contents) || [] of CachedContent
           in .acknowledged? then [] of CachedContent
           in .resource?
-            raise Crig::Completion::CompletionError.response_error(
+            raise Crig::ProviderError.response(
               "the reply carried #{carried}, not a listing page")
           end
         end
@@ -312,9 +310,9 @@ module Crig
         begin
           JSON.parse(body)
         rescue error : JSON::ParseException
-          raise Crig::Completion::CompletionError.json_error(error)
+          raise Crig::ProviderError.json(error)
         end
-        raise Crig::Completion::CompletionError.json_error(
+        raise Crig::ProviderError.json(
           Exception.new("the reply is neither a cached content, a listing page, nor an acknowledgement"))
       end
 
@@ -350,13 +348,13 @@ module Crig
         end
 
         def create(new : NewCachedContent) : CachedContent
-          new.validate
+          validate_cache(new)
           response = @client.post_json(CACHED_CONTENTS_PATH, new.to_json_value.to_json)
           decode(response).resource
         end
 
         def get(name : String) : CachedContent
-          path = Gemini.cached_content_resource_path(name)
+          path = resource_path(name)
           decode(@client.get(path), name).resource
         end
 
@@ -393,16 +391,30 @@ module Crig
         end
 
         def update_expiry(name : String, expiry : CacheExpiry) : CachedContent
-          path = Gemini.cached_content_resource_path(name)
+          path = resource_path(name)
           field, value = expiry_field_and_value(expiry)
           body = {field => value}.to_json
           decode(@client.patch_json("#{path}?updateMask=#{field}", body), name).resource
         end
 
         def delete(name : String) : Nil
-          path = Gemini.cached_content_resource_path(name)
+          path = resource_path(name)
           decode(@client.delete(path), name).entries
           nil
+        end
+
+        # A request the client cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def resource_path(name : String) : String
+          Gemini.cached_content_resource_path(name)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
+        private def validate_cache(new : NewCachedContent) : Nil
+          new.validate
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
         end
 
         private def list_path(token : String?) : String
@@ -425,8 +437,8 @@ module Crig
         # every other status keeps its provider response (upstream #2379).
         private def decode(response : HTTP::Client::Response, name : String? = nil) : CachedContentReply
           if response.status_code >= 400
-            error = Crig::Completion::CompletionError.from_provider_response(
-              response.status_code, response.body, response.headers)
+            error = Crig::ProviderError.from_http_response(response.status_code, response.body)
+              .with_response_headers(response.headers)
             error = Gemini.on_handle(error, name) if name
             raise error
           end

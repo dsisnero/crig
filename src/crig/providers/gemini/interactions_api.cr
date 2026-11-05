@@ -186,7 +186,7 @@ module Crig
             when .begin_object?
               config(ToolChoiceConfig.new(pull))
             else
-              raise Crig::Completion::CompletionError.new("Unknown Gemini interactions tool choice payload")
+              raise Crig::ProviderError.response("Unknown Gemini interactions tool choice payload")
             end
           end
 
@@ -870,7 +870,7 @@ module Crig
             when "mcp_server_tool_result" then mcp_server_tool_result(McpServerToolResultContent.from_json(value.to_json))
             when "file_search_result"     then file_search_result(FileSearchResultContent.from_json(value.to_json))
             else
-              raise Crig::Completion::CompletionError.new("Unknown Gemini interactions content type: #{type}")
+              raise Crig::ProviderError.response("Unknown Gemini interactions content type: #{type}")
             end
           end
 
@@ -1014,7 +1014,7 @@ module Crig
               contents = message.content.to_a.map { |content| Content.from_assistant_content(content.as(Crig::Completion::AssistantContent)) }
               new(Role::Model, TurnContent.contents(contents))
             in .system?
-              raise Crig::Completion::CompletionError.new("Gemini does not support System messages in chat history")
+              raise Crig::EncodeError.request("Gemini does not support System messages in chat history")
             end
           end
         end
@@ -1195,7 +1195,7 @@ module Crig
             when "file_search"
               file_search(FileSearchTool.from_json(value.to_json))
             else
-              raise Crig::Completion::CompletionError.new("Unknown Gemini interactions tool type: #{type}")
+              raise Crig::ProviderError.response("Unknown Gemini interactions tool type: #{type}")
             end
           end
 
@@ -1296,7 +1296,7 @@ module Crig
                 value["thinking_summaries"]?.try { |entry| ThinkingSummaries.from_json(entry.to_json) }
               )
             else
-              raise Crig::Completion::CompletionError.new("Unknown Gemini interactions agent config")
+              raise Crig::ProviderError.response("Unknown Gemini interactions agent config")
             end
           end
         end
@@ -1342,7 +1342,7 @@ module Crig
             when "failed"          then new(Kind::Failed)
             when "cancelled"       then new(Kind::Cancelled)
             else
-              raise Crig::Completion::CompletionError.new("Unknown Gemini interactions status")
+              raise Crig::ProviderError.response("Unknown Gemini interactions status")
             end
           end
         end
@@ -1770,7 +1770,7 @@ module Crig
           response_format = params.response_format
           response_mime_type = params.response_mime_type
           if response_format && response_mime_type.nil?
-            raise Crig::Completion::CompletionError.new("response_mime_type is required when response_format is set")
+            raise Crig::EncodeError.request("response_mime_type is required when response_format is set")
           end
 
           CreateInteractionRequest.new(
@@ -1825,8 +1825,16 @@ module Crig
             Interactions.create_request_body(@model, request, stream_override)
           end
 
+          # A request the model cannot build is reported as the request failure
+          # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+          def build_request(request : Crig::Completion::Request::CompletionRequest, stream_override : Bool? = nil) : CreateInteractionRequest
+            create_completion_request(request, stream_override)
+          rescue error : Crig::EncodeError
+            raise error.into_provider_error
+          end
+
           def create_interaction(request : Crig::Completion::Request::CompletionRequest) : Interaction
-            @client.create_interaction(create_completion_request(request, false))
+            @client.create_interaction(build_request(request, false))
           end
 
           def get_interaction(interaction_id : String) : Interaction
@@ -1844,9 +1852,12 @@ module Crig
           def completion(request : Crig::Completion::Request::CompletionRequest)
             span = Crig::Span.chat_span("gemini", @model, request.preamble, nil)
 
-            payload = create_completion_request(request, false)
+            payload = build_request(request, false)
             response = @client.post_json("/v1beta/interactions", payload.to_json)
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
+            if response.status_code >= 400
+              raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+                .with_response_headers(response.headers)
+            end
             interaction = Interaction.from_json(response.body)
             result = interaction_to_completion_response(interaction)
             if response = result.raw_response
@@ -1862,7 +1873,7 @@ module Crig
           end
 
           def interaction_to_completion_response(interaction : Interaction) : Crig::Completion::CompletionResponse(Interaction)
-            raise Crig::Completion::CompletionError.new(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).kind})" : "Interaction contained no outputs") if interaction.outputs.empty?
+            raise Crig::ProviderError.response(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).kind})" : "Interaction contained no outputs") if interaction.outputs.empty?
             choices = interaction.outputs.compact_map { |output| assistant_content_from_output(output) }
             choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(choices)
             Crig::Completion::CompletionResponse(Interaction).new(
@@ -1910,8 +1921,8 @@ module Crig
               )
             in .image?
               image = output.image.as(ImageContent)
-              mime_type = image.mime_type || raise Crig::Completion::CompletionError.new("Image output missing mime_type")
-              media_type = Crig::Completion::MimeType.image_from_mime_type(mime_type) || raise Crig::Completion::CompletionError.new("Unsupported image output mime type #{mime_type}")
+              mime_type = image.mime_type || raise Crig::ProviderError.response("Image output missing mime_type")
+              media_type = Crig::Completion::MimeType.image_from_mime_type(mime_type) || raise Crig::ProviderError.response("Unsupported image output mime type #{mime_type}")
               if data = image.data
                 Crig::Completion::AssistantContent.image_base64(data, media_type, Crig::Completion::ImageDetail::Auto)
               elsif uri = image.uri
@@ -1920,7 +1931,7 @@ module Crig
                   image: Crig::Completion::Image.new(Crig::Completion::DocumentSourceKind.url(uri), media_type, Crig::Completion::ImageDetail::Auto),
                 )
               else
-                raise Crig::Completion::CompletionError.new("Image output missing data or uri")
+                raise Crig::ProviderError.response("Image output missing data or uri")
               end
             in .audio?, .document?, .video?, .function_result?, .code_execution_call?, .code_execution_result?, .url_context_call?, .url_context_result?,
                .google_search_call?, .google_search_result?, .mcp_server_tool_call?, .mcp_server_tool_result?, .file_search_result?

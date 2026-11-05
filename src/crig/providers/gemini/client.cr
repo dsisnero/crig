@@ -197,27 +197,39 @@ module Crig
         end
 
         def create_interaction(request : Crig::Providers::Gemini::Interactions::CreateInteractionRequest) : Crig::Providers::Gemini::Interactions::Interaction
-          raise Crig::Completion::CompletionError.new("stream=true requires stream_interaction_events") if request.stream == true
+          raise Crig::ProviderError.request("stream=true requires stream_interaction_events") if request.stream == true
           response = post_json("/v1beta/interactions", request.to_json)
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+              .with_response_headers(response.headers)
+          end
           Crig::Providers::Gemini::Interactions::Interaction.from_json(response.body)
         end
 
         def get_interaction(interaction_id : String) : Crig::Providers::Gemini::Interactions::Interaction
           response = get("/v1beta/interactions/#{interaction_id}")
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+              .with_response_headers(response.headers)
+          end
           Crig::Providers::Gemini::Interactions::Interaction.from_json(response.body)
         end
 
         def stream_interaction_events(request : Crig::Providers::Gemini::Interactions::CreateInteractionRequest) : Crig::Providers::Gemini::Interactions::Streaming::InteractionEventStream
           response = post_json("/v1beta/interactions", request.to_json, sse: true)
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+              .with_response_headers(response.headers)
+          end
           Crig::Providers::Gemini::Interactions::Streaming.parse_event_stream(response.body)
         end
 
         def stream_interaction_events_by_id(interaction_id : String, last_event_id : String? = nil) : Crig::Providers::Gemini::Interactions::Streaming::InteractionEventStream
           response = get(Crig::Providers::Gemini::Interactions.build_interaction_stream_path(interaction_id, last_event_id), sse: true)
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+              .with_response_headers(response.headers)
+          end
           Crig::Providers::Gemini::Interactions::Streaming.parse_event_stream(response.body)
         end
       end

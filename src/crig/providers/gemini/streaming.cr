@@ -92,12 +92,13 @@ module Crig
       struct CompletionModel
         def stream(request : Crig::Completion::Request::CompletionRequest)
           request_model = Gemini.resolve_request_model(@model, request)
-          payload = Gemini.create_request_body(request)
+          payload = build_request(request)
           response = @client.post_json(Gemini.streaming_endpoint(request_model), payload.to_json, sse: true)
           body = response.body
 
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers)
+            raise Crig::ProviderError.from_http_response(response.status_code, body)
+              .with_response_headers(response.headers)
           end
 
           Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(
@@ -122,7 +123,7 @@ module Crig
             data = begin
               StreamGenerateContentResponse.from_json(data_str)
             rescue ex
-              raise Crig::Completion::CompletionError.json_error(ex)
+              raise Crig::ProviderError.json(ex)
             end
 
             choice = data.candidates.first?
@@ -174,15 +175,13 @@ module Crig
           raw_choices
         end
 
-        private def tool_protocol_finish_reason_error(choice : ContentCandidate) : Crig::Completion::CompletionError?
+        private def tool_protocol_finish_reason_error(choice : ContentCandidate) : Crig::ProviderError?
           return unless reason = choice.finish_reason
 
           if reason.malformed_function_call? || reason.unexpected_tool_call? || reason.missing_thought_signature? || reason.too_many_tool_calls? || reason.malformed_response?
             message = choice.finish_message || "no finish message provided"
-            Crig::Completion::CompletionError.new(
-              "Gemini stopped with finish_reason=#{reason}: #{message}",
-              Crig::Completion::CompletionError::Kind::ResponseError,
-            )
+            Crig::ProviderError.response(
+              "Gemini stopped with finish_reason=#{reason}: #{message}")
           end
         end
 

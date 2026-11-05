@@ -12,7 +12,7 @@ describe "Gemini Tool Protocol Finish Reason Errors" do
       "usageMetadata": {"promptTokenCount": 10, "totalTokenCount": 10}
     })
 
-    expect_raises(Crig::Completion::CompletionError, /Gemini stopped/) do
+    expect_raises(Crig::ProviderError, /Gemini stopped/) do
       Crig::Providers::Gemini::GenerateContentResponse.from_json(json).to_completion_response
     end
   end
