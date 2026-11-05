@@ -20,7 +20,7 @@ module Crig::Providers::Anthropic
         CompletionResponse.new([] of Content, "msg_123", CLAUDE_3_5_SONNET, "assistant", Usage.new(7_i64, 2_i64), reason)
       end
       {"tool_use", "max_tokens", "refusal", "pause_turn", "stop_sequence"}.each do |reason|
-        expect_raises(Crig::Completion::CompletionError, "Response contained no message or tool call (empty)") do
+        expect_raises(Crig::ProviderError, "Response contained no message or tool call (empty)") do
           empty_response.call(reason).to_crig_response
         end
       end

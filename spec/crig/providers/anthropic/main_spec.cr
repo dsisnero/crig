@@ -184,7 +184,7 @@ describe Crig::Providers::Anthropic::CompletionModel do
     specific.kind.tool?.should be_true
     specific.name.should eq("lookup_weather")
 
-    expect_raises(Crig::Completion::CompletionError, "Only one tool may be specified to be used by Claude") do
+    expect_raises(Crig::EncodeError, "Only one tool may be specified to be used by Claude") do
       Crig::Providers::Anthropic::ToolChoice.from_core(Crig::Completion::ToolChoice.specific(["a", "b"]))
     end
 
@@ -567,7 +567,7 @@ describe Crig::Providers::Anthropic do
       content: [] of Crig::Providers::Anthropic::Content,
       usage: Crig::Providers::Anthropic::Usage.new(input_tokens: 7, output_tokens: 2),
     )
-    expect_raises(Crig::Completion::CompletionError, /Response contained no message/) do
+    expect_raises(Crig::ProviderError, /Response contained no message/) do
       response.to_crig_response
     end
   end

@@ -72,9 +72,9 @@ module Crig
         end
 
         def self.from_json_value(value : JSON::Any) : self
-          fields = value.as_h? || raise Crig::Completion::CompletionError.new("Invalid Anthropic cache_control payload")
+          fields = value.as_h? || raise Crig::EncodeError.request("Invalid Anthropic cache_control payload")
           unless fields["type"]?.try(&.as_s?) == "ephemeral"
-            raise Crig::Completion::CompletionError.new("Invalid Anthropic cache_control payload")
+            raise Crig::EncodeError.request("Invalid Anthropic cache_control payload")
           end
 
           ttl = case fields["ttl"]?.try(&.as_s?)
@@ -83,7 +83,7 @@ module Crig
                 when "1h"
                   CacheTtl::OneHour
                 else
-                  raise Crig::Completion::CompletionError.new("Invalid Anthropic cache_control payload")
+                  raise Crig::EncodeError.request("Invalid Anthropic cache_control payload")
                 end
           new(Kind::Ephemeral, ttl)
         end
@@ -1110,7 +1110,7 @@ module Crig
             any
           in .specific?
             if value.function_names.size != 1
-              raise Crig::Completion::CompletionError.new("Only one tool may be specified to be used by Claude")
+              raise Crig::EncodeError.request("Only one tool may be specified to be used by Claude")
             end
             tool(value.function_names.first)
           end
@@ -1127,7 +1127,7 @@ module Crig
               json.field "type", "none"
             when Kind::Tool
               json.field "type", "tool"
-              json.field "name", (@name || raise Crig::Completion::CompletionError.new("Missing Anthropic tool choice name"))
+              json.field "name", (@name || raise Crig::EncodeError.request("Missing Anthropic tool choice name"))
             end
           end
         end
@@ -1504,7 +1504,7 @@ module Crig
         def self.from_params(params : AnthropicRequestParams) : self
           # Only reasoning this dialect issued is replayed here.
           req = params.request.replayable_to([Crig::Completion::Issuer.new(Crig::Providers::Anthropic::ISSUER)])
-          max_tokens = req.max_tokens || raise Crig::Completion::CompletionError.new("`max_tokens` must be set for Anthropic")
+          max_tokens = req.max_tokens || raise Crig::EncodeError.request("`max_tokens` must be set for Anthropic")
 
           preserve_mid_conversation = Anthropic.supports_mid_conversation_system_messages?(params.model)
           history_system_messages, chat_messages = Anthropic.split_system_messages_from_history(req.chat_history, preserve_mid_conversation)
@@ -1523,13 +1523,13 @@ module Crig
 
           additional_params = req.additional_params
           unless additional_params.nil? || additional_params.as_h?
-            raise Crig::Completion::CompletionError.new("Anthropic additional_params must be a JSON object")
+            raise Crig::EncodeError.request("Anthropic additional_params must be a JSON object")
           end
           additional_fields = additional_params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
           raw_cache_control = additional_fields.delete("cache_control").try { |value| CacheControl.from_json_value(value) }
           typed_cache_control = params.automatic_caching? ? CacheControl.new(CacheControl::Kind::Ephemeral, params.automatic_caching_ttl) : nil
           if typed_cache_control && raw_cache_control && params.automatic_caching_ttl && typed_cache_control.ttl != raw_cache_control.ttl
-            raise Crig::Completion::CompletionError.new("Anthropic additional_params.cache_control conflicts with the typed automatic caching TTL")
+            raise Crig::EncodeError.request("Anthropic additional_params.cache_control conflicts with the typed automatic caching TTL")
           end
           cache_control = raw_cache_control || typed_cache_control
 
@@ -1701,7 +1701,7 @@ module Crig
                      if @stop_reason == "end_turn" || (@stop_reason == "stop_sequence" && !@stop_sequence.nil?)
                        [] of Crig::Completion::AssistantContent
                      else
-                       raise Crig::Completion::CompletionError.new(EMPTY_RESPONSE_ERROR)
+                       raise Crig::ProviderError.response(EMPTY_RESPONSE_ERROR)
                      end
                    else
                      converted
@@ -1854,9 +1854,9 @@ module Crig
           end
         end
 
-        def completion(request : Crig::Completion::Request::CompletionRequest)
-          span = Crig::Span.chat_span("anthropic", @model, request.preamble, nil)
-
+        # A request the model cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def build_payload(request : Crig::Completion::Request::CompletionRequest) : AnthropicCompletionRequest
           request = if request.max_tokens.nil?
                       if max_tokens = @default_max_tokens
                         Crig::Completion::Request::CompletionRequest.new(
@@ -1872,27 +1872,37 @@ module Crig
                           output_schema: request.output_schema,
                         )
                       else
-                        raise Crig::Completion::CompletionError.new("`max_tokens` must be set for Anthropic")
+                        raise Crig::EncodeError.request("`max_tokens` must be set for Anthropic")
                       end
                     else
                       request
                     end
 
-          payload = AnthropicCompletionRequest.from_params(
+          AnthropicCompletionRequest.from_params(
             AnthropicRequestParams.new(@model, request, @prompt_caching, @strict_tools, @automatic_caching, @automatic_caching_ttl)
           )
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
+        def completion(request : Crig::Completion::Request::CompletionRequest)
+          span = Crig::Span.chat_span("anthropic", @model, request.preamble, nil)
+
+          payload = build_payload(request)
           response = @client.post_json("/v1/messages", payload.to_json_value.to_json)
           body = response.body
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, body, response.headers["request-id"]?)
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, body)
+              .with_provider_request_id(response.headers["request-id"]?)
               .with_response_headers(response.headers)
           end
 
           parsed = JSON.parse(body)
           if parsed["error"]?
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, body, response.headers["request-id"]?)
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, body)
+              .with_provider_request_id(response.headers["request-id"]?)
               .with_response_headers(response.headers)
           end
 

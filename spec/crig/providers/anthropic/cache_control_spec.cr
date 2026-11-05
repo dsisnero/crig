@@ -43,7 +43,7 @@ module Crig::Providers::Anthropic
         .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral"}})))
         .build
 
-      expect_raises(Crig::Completion::CompletionError, "conflicts with the typed automatic caching TTL") do
+      expect_raises(Crig::EncodeError, "conflicts with the typed automatic caching TTL") do
         AnthropicCompletionRequest.from_params(
           AnthropicRequestParams.new(
             CLAUDE_SONNET_4_6,

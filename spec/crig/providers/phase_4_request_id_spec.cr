@@ -26,7 +26,7 @@ describe "Phase 4 provider request IDs" do
     http_server, base_url = phase_4_request_id_server("request-id")
     client = Crig::Providers::Anthropic::Client.new("test-key", base_url)
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::ProviderError) do
       client.completion_model(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
         .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
     end

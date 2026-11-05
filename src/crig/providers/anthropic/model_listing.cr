@@ -22,7 +22,10 @@ module Crig
             path = "/v1/models"
             path += "?#{Crig::Providers::Internal::ModelListing.query_pair("after_id", cursor)}" if cursor
             response = HTTP::Client.get(@client.build_uri(path), headers: headers)
-            raise Crig::Completion::CompletionError.new(response.body) unless response.success?
+            unless response.success?
+              raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+                .with_response_headers(response.headers)
+            end
 
             parsed = JSON.parse(response.body)
             entries = parsed["data"].as_a.map do |entry|

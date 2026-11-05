@@ -254,7 +254,7 @@ module Crig
       ) : {Crig::RawStreamingChoice(StreamingCompletionResponse)?, ToolCallState?, ThinkingState?}
         result = case event.kind
                  when StreamingEventKind::ContentBlockDelta
-                   delta = event.delta || raise Crig::Completion::CompletionError.new("Missing Anthropic content delta")
+                   delta = event.delta || raise Crig::ProviderError.response("Missing Anthropic content delta")
                    case delta.kind
                    when ContentDeltaKind::TextDelta
                      if current_tool_call.nil?
@@ -303,7 +303,7 @@ module Crig
                      end
                      {nil, current_tool_call, thinking_state}
                    when ContentDeltaKind::CitationsDelta
-                     citation = delta.citation || raise Crig::Completion::CompletionError.new("Missing Anthropic citation delta")
+                     citation = delta.citation || raise Crig::ProviderError.response("Missing Anthropic citation delta")
                      additional_params = Crig::Providers::OpenAI.build_json_any do |json|
                        json.object do
                          json.field "citations" do
@@ -318,11 +318,11 @@ module Crig
                      }
                    end
                  when StreamingEventKind::ContentBlockStart
-                   content_block = event.content_block || raise Crig::Completion::CompletionError.new("Missing Anthropic content block")
+                   content_block = event.content_block || raise Crig::ProviderError.response("Missing Anthropic content block")
                    case content_block.kind
                    when Content::Kind::ToolUse
-                     id = content_block.id || raise Crig::Completion::CompletionError.new("Missing Anthropic tool use id")
-                     name = content_block.name || raise Crig::Completion::CompletionError.new("Missing Anthropic tool use name")
+                     id = content_block.id || raise Crig::ProviderError.response("Missing Anthropic tool use id")
+                     name = content_block.name || raise Crig::ProviderError.response("Missing Anthropic tool use name")
                      internal_call_id = Random::Secure.hex(8)
                      tool_call = ToolCallState.new(name, id, internal_call_id, "")
                      {
@@ -459,8 +459,9 @@ module Crig
       end
 
       struct CompletionModel
-        # ameba:disable Metrics/CyclomaticComplexity
-        def stream(request : Crig::Completion::Request::CompletionRequest)
+        # A request the model cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def build_stream_payload(request : Crig::Completion::Request::CompletionRequest) : {Crig::Completion::Request::CompletionRequest, JSON::Any}
           request = if request.max_tokens.nil?
                       if max_tokens = @default_max_tokens
                         Crig::Completion::Request::CompletionRequest.new(
@@ -476,7 +477,7 @@ module Crig
                           output_schema: request.output_schema,
                         )
                       else
-                        raise Crig::Completion::CompletionError.new("`max_tokens` must be set for Anthropic")
+                        raise Crig::EncodeError.request("`max_tokens` must be set for Anthropic")
                       end
                     else
                       request
@@ -493,6 +494,15 @@ module Crig
             )
           ).to_json_value
 
+          {request, payload}
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
+        # ameba:disable Metrics/CyclomaticComplexity
+        def stream(request : Crig::Completion::Request::CompletionRequest)
+          request, payload = build_stream_payload(request)
+
           stream_payload = payload.as_h.dup
           stream_payload["stream"] = JSON::Any.new(true)
 
@@ -507,8 +517,9 @@ module Crig
           response = @client.post_json("/v1/messages", JSON.parse(stream_payload.to_json).to_json)
           body = response.body
           if response.status_code >= 400
-            raise Crig::Completion::CompletionError
-              .from_http_response_with_request_id(response.status_code, body, response.headers["request-id"]?)
+            raise Crig::ProviderError
+              .from_http_response(response.status_code, body)
+              .with_provider_request_id(response.headers["request-id"]?)
               .with_response_headers(response.headers)
           end
 
@@ -536,7 +547,7 @@ module Crig
               response_model = message.model
               raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message_id(message.id)
             when StreamingEventKind::MessageDelta
-              delta = event.message_delta || raise Crig::Completion::CompletionError.new("Missing Anthropic message delta")
+              delta = event.message_delta || raise Crig::ProviderError.response("Missing Anthropic message delta")
               usage = event.usage || PartialUsage.new
               if stop_reason = delta.stop_reason
                 final_usage = PartialUsage.new(
@@ -550,8 +561,8 @@ module Crig
                 finish_reason = Anthropic.finish_reason_from_stop_reason(stop_reason)
               end
             when StreamingEventKind::Error
-              error = event.error || raise Crig::Completion::CompletionError.new("Missing Anthropic streaming error body")
-              raise Crig::Completion::CompletionError.from_provider_body(error.to_json)
+              error = event.error || raise Crig::ProviderError.response("Missing Anthropic streaming error body")
+              raise Crig::ProviderError.from_provider_body(error.to_json)
             end
 
             choice, current_tool_call, current_thinking = Anthropic.handle_event(event, current_tool_call, current_thinking)
