@@ -29,7 +29,8 @@ git log --oneline -10
 git status
 ```
 
-The last commit should be the previous feature (`port: ...`), committed
+The last commit should be the roadmap pointer for the previous feature
+(`docs: ...`), whose parent is the feature itself (`port: ...`), committed
 atomically. The tree should be clean apart from the unrelated pre-existing
 `shard.lock` update — never stage or commit it; stage explicit paths. Finish or
 stash anything else before starting.
