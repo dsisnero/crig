@@ -36,13 +36,17 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — retiring `CompletionError`, the last stand-in.
-Slices 1, 2a, 2b, 3 and 4 have landed (`8d8b7e3`: the compatible adapters'
-tail; `180a12b`: the OpenAI family's Responses API half; `b8f245b`: its Chat
-half plus xAI, which retired the compatible-SSE divergence and flipped the
-carrier fields; `752f63b`: Gemini; `8f2a6ac`: OpenRouter), so the OpenAI
-family, Gemini and OpenRouter now report `ProviderError`; what is left is the
-non-chat legacy families and the final cut. Everything else the unified error
+**Current focus:** Phase 4 — the final cut. Every adapter family now raises
+`ProviderError`: the compatible tail (`8d8b7e3`), the OpenAI family's Responses
+half (`180a12b`) and Chat half plus xAI (`b8f245b`, which also retired the
+compatible-SSE divergence and flipped the carrier fields), Gemini (`752f63b`),
+OpenRouter (`8f2a6ac`), and the non-chat families Ollama (`0a2ff9f`), Mistral
+(`749f3b3`), Cohere (`c660f18`) and Anthropic (`b50be6b`). What is left is the
+final cut: delete `Crig::Completion::CompletionError`, the
+`AgentRunner#retryable_provider_failure?` bridge, and the last stand-in raises
+in `completion/request.cr`, `agent/completion.cr`,
+`streaming/parts_accumulator.cr` and the handful of adapters that still name
+the type. Everything else the unified error
 unblocked has landed
 (`Model#verify`'s verdict, a failed page's `with_route`, the transport's
 failures, the relay's report, `EncodeError` on every encode path, the
@@ -54,44 +58,48 @@ complete, and Phase 12's cassette harness is complete.
 1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Its stand-ins
-   are down to `CompletionError` itself (the type, the bridge, and the
-   non-chat legacy families still raising it — Anthropic, Cohere, Ollama and
-   Mistral); `Wire::RequestError`,
+   are down to `CompletionError` itself (the type, the bridge, and the last
+   shared raise sites — `completion/request.cr`'s request validation,
+   `agent/completion.cr`'s tool-choice guards, `streaming/parts_accumulator.cr`,
+   Perplexity, Venice and the two model listings); `Wire::RequestError`,
    `Wire::TruncatedError`, `MalformedToolInput`, `DuplicateCallId` and
    `PromptError.malformed_tool_input` already became the unified type, its
    payloads or `PromptError::Report`. It is also what gives a failed listing
    page its provider and request path (`model::listing::with_route`) and lets
    the `Verify` wire report a refused credential instead of a status.
 
-**Next step — slice 5, the non-chat legacy families** (one commit each).
-Measured at `8f2a6ac`:
+**Next step — the final cut** (one commit). 23 `CompletionError` occurrences
+remain in `src/`, measured at `b50be6b`:
 
-| family | refs | files |
-| --- | --- | --- |
-| Ollama | 25 | `providers/ollama.cr` |
-| Mistral | 24 | `providers/mistral/completion.cr` |
-| Cohere | 26 | `providers/cohere/{completion,streaming}.cr` |
-| Anthropic | 23 | `providers/anthropic/{completion,streaming,model_listing}.cr` |
+| file | refs |
+| --- | --- |
+| `completion/request.cr` | 5 |
+| `completion.cr` | 4 (the type itself, its `Kind`, the `PromptError` kind) |
+| `perplexity/completion.cr` | 3 |
+| `agent/completion.cr` | 3 |
+| `agent/runner.cr` | 2 (the `retryable_provider_failure?` bridge) |
+| `agent/prompt_request/streaming.cr` | 2 |
+| `streaming/parts_accumulator.cr`, `venice/web_search_mode.cr`,
+  `groq/model_listing.cr`, `extractor.cr` | 1 each |
 
-These are the last adapters with their **own** error families rather than the
-shared Chat conversion, so they need the recipe's classification by hand: the
-response decoders' shape refusals are `ProviderError.response`, a parse is
-`.json`, a non-success reply keeps its status/body/headers/request id, a
-provider's own envelope without a preserved reply is `.provider`, and a request
-the adapter cannot build is `EncodeError.request` with a boundary on the model
-(the same `#build_request` shape the Responses, xAI, Gemini and OpenRouter
-models use). `anthropic/model_listing.cr` and `groq/model_listing.cr` follow
-the Gemini listing cell: a non-success page is the preserved reply and a
-malformed entry is `.response`.
+Order that keeps each step green: convert the remaining raise sites first
+(`completion/request.cr`'s validation is a request failure, `agent/completion.cr`'s
+tool-choice guards are request failures, the streamed malformed tool input is
+`ProviderError.malformed_tool_input`, the two listings follow the Gemini cell,
+Venice's mode parse and Perplexity's decode refusals are `.request`/`.response`,
+and `extractor.cr`'s `ExtractionError.completion_error` follows the carrier);
+then delete `AgentRunner#retryable_provider_failure?` in favour of
+`error.retryable?`; then delete the `CompletionError` class, its `Kind`, its
+`PromptError`/`StreamingError` kind name if it no longer names anything, and
+`spec/crig/completion/error_spec.cr`'s coverage of it (replacing whatever
+behaviour is upstream's with `ProviderError` equivalents); then update
+`plans/inventory/` and close Phase 4.
 
 Read the recipe table, gotchas 1–5 and the ordering in
 [`plans/v43.md`](./v43.md)'s stand-in item, section "Retiring
 `CompletionError`", before touching a raise site — and pin the classification
-in specs first (`spec/crig/providers/{gemini,openrouter}/error_boundaries_spec.cr`
-are the pattern). After the four families: the final cut, which deletes the
-type, the `AgentRunner#retryable_provider_failure?` bridge,
-`PromptError#completion_error`'s remaining use and
-`spec/crig/completion/error_spec.cr`'s coverage of it.
+in specs first (`spec/crig/providers/{gemini,openrouter,ollama,mistral,cohere,
+anthropic}/error_boundaries_spec.cr` are the pattern).
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the operations):
@@ -114,6 +122,20 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `b50be6b`/`c660f18`/`749f3b3`/`0a2ff9f` Phase 4 — the non-chat legacy families
+  speak the unified error (slice 5 of "Retiring `CompletionError`", one commit
+  per family): Anthropic, Cohere, Mistral and Ollama. Each one pins its
+  classification red-first in `spec/crig/providers/<family>/
+  error_boundaries_spec.cr` (9 + 11 + 11 + 7 cells), converts request building
+  to `EncodeError.request` behind a model boundary and reply reading to
+  `ProviderError.response`/`.json`, keeps a non-success reply's status, body,
+  headers (and Anthropic's request id), and reports the reply envelope's own
+  words as `.provider`. Two pre-existing defects surfaced and were fixed:
+  Cohere's not-an-assistant refusal was a bare `Exception`, and Mistral's
+  `to_core_message` assistant/tool branches did not compile when instantiated.
+  Measured after this slice: 23 `CompletionError` occurrences in `src/` and 64
+  across 27 spec files.
 
 - `8f2a6ac` Phase 4 — OpenRouter speaks the unified error (slice 4 of "Retiring
   `CompletionError`"): `openrouter/{completion,streaming}.cr` raise
@@ -204,10 +226,9 @@ upstream cell, none blocking the operations):
   in rather than the `OneOrMany.many` shim's `EmptyListError`: the emptiness
   test runs before it. Coverage:
   `spec/crig/providers/compatible_error_boundaries_spec.cr` (10 cells).
-  Remaining in Phase 4: the non-chat families (Ollama, Mistral, Cohere,
-  Anthropic), the final cut that deletes the type, the tool/memory report
-  conversions, the error-taxonomy specs, credential redaction, and the modality
-  builders.
+  Remaining in Phase 4: the final cut that deletes the type (with the last
+  shared raise sites and the retry bridge), the tool/memory report conversions,
+  the error-taxonomy specs, credential redaction, and the modality builders.
 
 - `45cf101` Phase 4 — the embedding boundaries speak the unified error
   (upstream #2561,
