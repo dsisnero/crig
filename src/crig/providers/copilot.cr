@@ -102,25 +102,33 @@ module Crig
       end
 
       struct CopilotBuilder
-        getter access_token : String?
+        # The session token, a `Wire::Secret?` so no rendering of the builder
+        # states it.
+        getter secret : Crig::Wire::Secret?
         getter base_url : String
         property device_code_handler : Proc(OAuth::DeviceCodePrompt, Nil)?
         property api_key_file : String?
 
         def initialize(
-          @access_token : String? = nil,
+          access_token : (String | Crig::Wire::Secret)? = nil,
           @base_url : String = GITHUB_COPILOT_API_BASE_URL,
           @device_code_handler : Proc(OAuth::DeviceCodePrompt, Nil)? = nil,
           @api_key_file : String? = nil,
         )
+          @secret = access_token.is_a?(String) ? Crig::Wire::Secret.from(access_token) : access_token
         end
 
-        def access_token(token : String) : self
+        # The credential itself.
+        def access_token : String?
+          @secret.try(&.expose)
+        end
+
+        def access_token(token : String | Crig::Wire::Secret) : self
           self.class.new(token, @base_url, @device_code_handler, @api_key_file)
         end
 
         def base_url(url : String) : self
-          self.class.new(@access_token, url, @device_code_handler, @api_key_file)
+          self.class.new(@secret, url, @device_code_handler, @api_key_file)
         end
 
         def oauth : self
@@ -138,20 +146,32 @@ module Crig
         end
 
         def build : Client
-          token = @access_token || raise "GITHUB_COPILOT_ACCESS_TOKEN not set"
-          Client.new(token, @base_url)
+          secret = @secret || raise "GITHUB_COPILOT_ACCESS_TOKEN not set"
+          Client.new(secret, @base_url)
         end
       end
 
+      # The Copilot client. The session token is a `Wire::Secret`, so no
+      # rendering of the client states it; `access_token` and `secret` are the
+      # accessors, and only the envelope (or the wire's configuration) reads
+      # them.
       struct Client
-        getter access_token : String
         getter base_url : String
+        getter secret : Crig::Wire::Secret
 
         def initialize(
-          @access_token : String,
+          access_token : String | Crig::Wire::Secret,
           base_url : String = GITHUB_COPILOT_API_BASE_URL,
         )
-          @base_url = base_url == GITHUB_COPILOT_API_BASE_URL ? self.class.base_url_from_token(@access_token) || base_url : base_url
+          secret = access_token.is_a?(Crig::Wire::Secret) ? access_token : Crig::Wire::Secret.from(access_token)
+          resolved = base_url == GITHUB_COPILOT_API_BASE_URL ? self.class.base_url_from_token(secret.expose) || base_url : base_url
+          @secret = secret
+          @base_url = resolved
+        end
+
+        # The credential itself, for the editor envelope and the wire.
+        def access_token : String
+          @secret.expose
         end
 
         def self.base_url_from_token(token : String) : String?
@@ -186,7 +206,7 @@ module Crig
         # Trigger the OAuth device-code flow. Resolves when user authorizes.
         def oauth_authenticate(authenticator : OAuth::Authenticator) : Nil
           context = authenticator.auth_context
-          @access_token = context.access_token.expose
+          @secret = context.access_token
         end
 
         def completion_model(model : String) : CompletionModel
@@ -198,7 +218,7 @@ module Crig
         # the token-derived endpoint the client resolved.
         def config : Crig::Providers::OpenAI::OpenAIConfig
           Crig::Providers::OpenAI::OpenAIConfig
-            .with_key(Crig::Providers::OpenAI::Wire::Dialects::COPILOT, @access_token)
+            .with_key(Crig::Providers::OpenAI::Wire::Dialects::COPILOT, @secret)
             .with_base_url(@base_url)
         end
 
@@ -206,7 +226,7 @@ module Crig
         # request declares panel intent and a user initiator, as upstream's
         # modality hook does.
         def identity_headers : Hash(String, String)
-          Copilot.default_headers(@access_token, "user", false, Copilot::Intent::Panel)
+          Copilot.default_headers(access_token, "user", false, Copilot::Intent::Panel)
         end
 
         # The catalogue wire: Copilot's own, because the reply names the vendor
@@ -233,7 +253,7 @@ module Crig
           headers : Hash(String, String) = {} of String => String,
         ) : HTTP::Client::Response
           all_headers = HTTP::Headers.new
-          Copilot.default_headers(@access_token, initiator, has_vision, intent).each do |key, value|
+          Copilot.default_headers(access_token, initiator, has_vision, intent).each do |key, value|
             all_headers[key] = value
           end
           all_headers["Content-Type"] = "application/json"
