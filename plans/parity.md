@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **VoyageAI's rerank wire** (Phase 9's last deferred wire). Anthropic's and Gemini's credential checks landed (wire + client + redaction), which completes Phase 4's redaction legs; Phase 4 is complete except its modality/span item, which lands with Phase 6. The unified error, its verify verdict, the tool/memory reports, the `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction all landed. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Gemini's `gcp.gemini` name alignment** (Phase 9's next atomic item), then Cohere's redaction leg, the legacy credential-value sweep and the provider deltas. Phase 9's deferred wires are all done (Anthropic's and Gemini's credential checks, VoyageAI's rerank, which retired `RerankError`); Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,31 +36,31 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: VoyageAI's rerank wire** (upstream
-`providers/voyageai/wire.rs`) — the last wire Phase 9's deferred list owes.
-`Crig::Operation::Rerank` and the OpenAI family's `Wire::Rerank`
-(`src/crig/providers/openai/wire/rerank_wire.cr`) already exist, so this is the
-provider surface: VoyageAI's own request shape (`return_documents`, `top_k`,
-`truncation`, its model ids) and its decoder, replacing the legacy
-`RerankModel#rerank` client path — and retiring `RerankError` with it, as the
-embedding boundaries retired theirs. `spec/crig/operation/rerank_spec.cr` holds
-the operation's contract; `spec/crig/providers/openai/wire/embedding_wire_spec.cr`
-is the pattern for a provider's wire spec.
+**Current focus: Gemini's provider name.** Upstream names the provider
+`gcp.gemini` (`providers/gemini/completion.rs`'s `PROVIDER_NAME`, which its
+`ISSUER` derives from), while the port labels it `gemini` at every site that
+name reaches: the completion, embedding, cached-content and interactions
+descriptors, the reasoning `ISSUER` (`src/crig/providers/gemini.cr`), and a
+completion response's `provider` field
+(`providers/gemini/interactions_api/tests.rs` asserts it equals
+`PROVIDER_NAME`). One atomic change across those sites; the specs that state
+the current label — `spec/crig/providers/gemini/main_spec.cr`,
+`spec/crig/providers/gemini/reasoning_issuer_spec.cr` and
+`spec/crig/wire/wire_model_spec.cr` — move with it, and Gemini's verify wire
+(`src/crig/providers/gemini/verify_wire.cr`, which names the descriptor) is
+the newest caller to check.
 
-**Then, in Phase 9's remaining queue** (all registered in its **Deferred into
-this phase** list, in this order):
+**Then, Phase 9's remaining queue**, all registered in its **Deferred into
+this phase** list:
 
-1. **Align Gemini's provider name with upstream's `gcp.gemini`** — the port
-   labels it `gemini` in the completion/embedding/cached-content/interactions
-   descriptors, the reasoning `ISSUER` and a completion response's `provider`
-   field. One atomic change; the specs that state the current label are named
-   in the item.
-2. **Cohere's redaction leg** and the legacy clients' credential-value sweep
-   (`Crig::BearerAuth`, each provider's `api_key : String` still render their
-   token; `AnthropicKey` is the `Wire::Secret` pattern to follow).
-3. The remaining Phase 9 provider items (Anthropic-compatible streaming,
-   the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, the
-   typesafeai provider).
+1. **Cohere's redaction leg** (`a_config_reloads_without_its_credential` and
+   the sentinel property) once it has a configuration.
+2. **The legacy clients' credential-value sweep**: `Crig::BearerAuth` and each
+   provider's `api_key : String` field still render their token;
+   `AnthropicKey` (a `Wire::Secret`) and `VoyageAiConfig` are the patterns.
+3. The provider deltas: Anthropic-compatible streaming, the
+   Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
+   typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -86,10 +86,28 @@ upstream cell, none blocking the items above):
   stores its `OpenAIConfig` and rebuilds the wire from it, which is why the
   storage cells reload the configuration. Making `ChatWire`/`Responses` carry
   their configuration (upstream's `Chat { provider, model, … }`) is the change
-  that closes it, and it is the same restructure that gave this slice its
-  dialect table.
+  that closes it — `VoyageAI::Wire::Rerank` now serializes itself, credential
+  included only as the sentinel, so it is the working example.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `2f94ec8` Phase 9 — VoyageAI's rerank wire (upstream
+  `providers/voyageai/wire.rs`), the last wire the phase's deferred list owed.
+  `VoyageAI::VoyageAiConfig` holds the credential as a `Wire::Secret` and the
+  API root and serializes (so a host may store it);
+  `VoyageAI::Wire::Rerank` posts the query, the documents, the model and the
+  options the caller set (an unset option is absent — `false` is a value) and
+  declares the 1000-document batch limit; `VoyageAI::Wire::RerankDecoder`
+  reads a ranking or the error envelope Voyage answers a 200 with, which is
+  raised as the preserved body. The legacy `RerankModel#rerank` keeps its
+  surface but drives the wire, and **`RerankError` is retired** — a failed
+  rerank is the unified `ProviderError`. `Driver::Model`'s unary path now
+  enriches a decode failure with the reply's status, request id and headers
+  (upstream `driver.rs`'s `enrich`), which is what lets a 200 error envelope
+  report its status. Coverage: new
+  `spec/crig/providers/voyageai/wire/rerank_spec.cr` (7 cells) plus the
+  converted `voyageai_rerank_spec.cr`; inventory lists the config, wire,
+  decoder, reply and the six upstream cells.
 
 - `60f1fcf` Phase 9 — Gemini's credential check (upstream
   `gemini/model_listing.rs::VerifyKey`), which also unifies the corrupt-frame
