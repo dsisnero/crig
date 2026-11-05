@@ -47,7 +47,7 @@ describe "Gemini reasoning issuer (v0.43)" do
       chat_history: [gemini_assistant(gemini_reasoning_content("openai"))],
     )
 
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::Gemini.create_request_body(request)
     end
   end

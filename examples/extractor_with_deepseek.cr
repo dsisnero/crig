@@ -106,7 +106,7 @@ module Crig::Examples::ExtractorWithDeepSeek
         puts "Note: DeepSeek API is significantly cheaper than OpenAI (~10x cheaper)."
         puts "      Get a free API key at: https://platform.deepseek.com/"
       end
-    rescue ex : Crig::Completion::CompletionError
+    rescue ex : Crig::ProviderError
       STDERR.puts "Error: #{ex.message}"
       STDERR.puts "This could be due to:"
       STDERR.puts "1. Invalid API key"

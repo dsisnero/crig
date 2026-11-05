@@ -339,14 +339,14 @@ module Crig
     # request up to `provider_retries` times (upstream #2500). Nothing is
     # re-dispatched and no turn is spent: the lost attempt leaves no utterance.
     #
-    # A retryable provider failure is re-issued (see
-    # `retryable_provider_failure?` for why either error family counts).
+    # A retryable provider failure is re-issued; every other failure is raised
+    # unchanged.
     private def open_stream(model : M, request)
       retries = 0
       loop do
         return model.stream(request)
-      rescue ex : Exception
-        raise ex unless retryable_provider_failure?(ex)
+      rescue ex : Crig::ProviderError
+        raise ex unless ex.retryable?
 
         retries += 1
         raise ex if retries > @provider_retries
@@ -489,31 +489,16 @@ module Crig
     # Re-issue a completion that ended in a retryable provider failure over the
     # same request, up to `provider_retries` times (upstream #2500). Nothing is
     # re-dispatched and no turn is spent: the lost attempt leaves no utterance.
-    # A non-retryable failure, or an exhausted budget, is raised unchanged. The
-    # verdict is read through `retryable_provider_failure?`, as `open_stream`
-    # does.
+    # A non-retryable failure, or an exhausted budget, is raised unchanged.
     private def call_model(model : M, request)
       retries = 0
       loop do
         return model.completion(request)
-      rescue ex : Exception
-        raise ex unless retryable_provider_failure?(ex)
+      rescue ex : Crig::ProviderError
+        raise ex unless ex.retryable?
 
         retries += 1
         raise ex if retries > @provider_retries
-      end
-    end
-
-    # Whether `error` is a provider failure the same request may retry. A wire
-    # driven by `Driver::Model` fails with the unified `ProviderError` while a
-    # legacy provider adapter still fails with `CompletionError`; both answer
-    # `retryable?` the same way, so the verdict is read from either until the
-    # stand-in families are retired (`plans/v43.md`).
-    private def retryable_provider_failure?(error : Exception) : Bool
-      case error
-      in Crig::ProviderError         then error.retryable?
-      in Completion::CompletionError then error.retryable?
-      in Exception                   then false
       end
     end
 

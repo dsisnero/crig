@@ -83,7 +83,7 @@ describe Crig::Providers::HuggingFace do
       ),
     )
 
-    expect_raises(Crig::Completion::CompletionError, /no message is left once reasoning another service issued is left out/) do
+    expect_raises(Crig::ProviderError, /no message is left once reasoning another service issued is left out/) do
       huggingface_wire_body(request, model: "meta/test-model")
     end
   end

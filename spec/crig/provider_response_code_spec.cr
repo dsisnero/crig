@@ -63,18 +63,12 @@ describe "ProviderResponseError machine code and retry verdict (v0.43)" do
     Crig::ProviderResponseError.without_status("gone").with_status(nil).status.should be_nil
   end
 
-  it "makes a completion error retry by the provider response verdict" do
-    error = Crig::Completion::CompletionError.new(
-      "ProviderResponseError: slow down",
-      Crig::Completion::CompletionError::Kind::ProviderResponse,
-      provider_response: Crig::ProviderResponseError.new(429, "slow down"),
-    )
+  it "makes a provider error retry by the provider response verdict" do
+    error = Crig::ProviderError.preserved(Crig::ProviderResponseError.new(429, "slow down"))
     error.retryable?.should be_true
 
-    refusal = Crig::Completion::CompletionError.new(
-      "ProviderResponseError: blocked",
-      Crig::Completion::CompletionError::Kind::ProviderResponse,
-      provider_response: Crig::ProviderResponseError.new(503, "blocked").with_refusal(true),
+    refusal = Crig::ProviderError.preserved(
+      Crig::ProviderResponseError.new(503, "blocked").with_refusal(true),
     )
     refusal.retryable?.should be_false
   end

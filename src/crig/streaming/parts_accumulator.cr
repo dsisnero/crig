@@ -157,7 +157,7 @@ module Crig
         return
       end
 
-      arguments = end_event.arguments || parse_tool_arguments(input.try(&.arguments), end_event.on_unparseable)
+      arguments = end_event.arguments || parse_tool_arguments(input.try(&.arguments), end_event, name)
       return unless arguments
 
       @finished_tools << end_event.id
@@ -229,14 +229,31 @@ module Crig
       @tool_inputs[id] ||= ToolInput.new(Crig.generate_id)
     end
 
-    private def parse_tool_arguments(value : String?, policy : UnparseableToolInput) : JSON::Any?
+    # The call id a streamed tool call answers with: the provider's own, else
+    # the wire id the frames named it by.
+    private def tool_call_id(end_event : ToolInputEnd) : String
+      end_event.call_id.presence || end_event.tool_id.try(&.as_str) || end_event.id.wire_value? || ""
+    end
+
+    private def parse_tool_arguments(value : String?, end_event : ToolInputEnd, tool_name : String) : JSON::Any?
       return JSON.parse("{}") unless value
       JSON.parse(value)
-    rescue JSON::ParseException
-      case policy
+    rescue error : JSON::ParseException
+      case end_event.on_unparseable
       when .drop?, .keep? then nil
       when .empty_object? then JSON.parse("{}")
-      when .error?        then raise Completion::CompletionError.new("streamed tool input is malformed JSON")
+      when .error?
+        # The call the provider declared complete cannot be assembled: the
+        # same failure the writer raises, carrying what the call was
+        # (upstream `ProviderError::MalformedToolInput`, #2538).
+        raise ProviderError.malformed_tool_input(
+          Operation::MalformedToolInput.new(
+            tool_name,
+            tool_call_id(end_event),
+            value || "",
+            error.message || "invalid JSON",
+          ),
+        )
       end
     end
   end

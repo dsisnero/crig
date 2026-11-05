@@ -110,6 +110,26 @@ describe "v0.42 canonical streaming model" do
     completed.not_nil!.tool_call.function.arguments.as_h.should be_empty
   end
 
+  it "fails an unparseable tool input as the unified malformed-input failure" do
+    id = Crig::StreamPartId.wire("call_1")
+    parts = Crig::PartsAccumulator.new
+    parts.tool_name_delta(id, "weather")
+    parts.tool_arguments_delta(id, "{not json")
+
+    error = expect_raises(Crig::ProviderError) do
+      parts.tool_input_end(
+        Crig::ToolInputEnd.new(id, Crig::UnparseableToolInput::Error, call_id: "call_abc"),
+      )
+    end
+
+    input = error.malformed_input.not_nil!
+    input.tool_name.should eq("weather")
+    input.call_id.should eq("call_abc")
+    input.raw.should eq("{not json")
+    error.kind.response?.should be_true
+    error.message.not_nil!.should contain("tool call `weather` arrived with malformed JSON input")
+  end
+
   it "does not resurrect a finished reasoning entity, but reopens it after a new delta" do
     id = Crig::StreamPartId.wire("reasoning_0")
     parts = Crig::PartsAccumulator.new

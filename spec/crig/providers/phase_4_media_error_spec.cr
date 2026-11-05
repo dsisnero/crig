@@ -8,13 +8,13 @@ private def phase_4_error_server(body : String = %({"error":{"message":"transpor
   {http_server, "http://127.0.0.1:#{address.port}"}
 end
 
-private def expect_phase_4_error_fields(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError | Crig::Completion::CompletionError | Crig::ProviderError, body : String)
+private def expect_phase_4_error_fields(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError | Crig::ProviderError, body : String)
   error.provider_response_status.should eq(429)
   error.provider_response_body.should eq(body)
   error.provider_response_headers.not_nil!["Retry-After"].should eq("21")
 end
 
-private def expect_phase_4_http_error(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError | Crig::Completion::CompletionError, body : String)
+private def expect_phase_4_http_error(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError, body : String)
   error.kind.http_error?.should be_true
   expect_phase_4_error_fields(error, body)
 end
@@ -26,7 +26,7 @@ end
 
 # A model on the v0.43 wire reports a refused reply as a provider response,
 # carrying the status, body and headers the transport saw.
-private def expect_phase_4_provider_response(error : Crig::Completion::CompletionError | Crig::ProviderError, body : String)
+private def expect_phase_4_provider_response(error : Crig::ProviderError, body : String)
   error.kind.provider_response?.should be_true
   expect_phase_4_error_fields(error, body)
 end

@@ -13,7 +13,7 @@ private def phase_4_request_id_server(header : String)
   {http_server, "http://127.0.0.1:#{address.port}"}
 end
 
-private def expect_phase_4_request_id(error : Crig::Completion::CompletionError | Crig::ProviderError)
+private def expect_phase_4_request_id(error : Crig::ProviderError)
   error.kind.provider_response?.should be_true
   error.provider_response_status.should eq(429)
   error.provider_response_body.should eq(%({"error":{"message":"rate limited"}}))

@@ -63,7 +63,7 @@ module Crig
     end
 
     it "raises when tool_choice names a non-existent tool" do
-      expect_raises(Completion::CompletionError) do
+      expect_raises(Crig::ProviderError) do
         allowed_tool_names_for_choice(
           executable_tool_names: Set{"tool_a"},
           tool_choice: Completion::ToolChoice.specific(["nonexistent"]),
@@ -74,7 +74,7 @@ module Crig
     end
 
     it "raises when no tools are available" do
-      expect_raises(Completion::CompletionError) do
+      expect_raises(Crig::ProviderError) do
         allowed_tool_names_for_choice(
           executable_tool_names: Set(String).new,
           tool_choice: Completion::ToolChoice.required,
@@ -85,7 +85,7 @@ module Crig
     end
 
     it "names active_tools in the error when the filter caused the failure" do
-      error = expect_raises(Completion::CompletionError) do
+      error = expect_raises(Crig::ProviderError) do
         allowed_tool_names_for_choice(
           executable_tool_names: Set(String).new,
           tool_choice: Completion::ToolChoice.required,
@@ -99,7 +99,7 @@ module Crig
     end
 
     it "does not blame active_tools for a plain typo" do
-      error = expect_raises(Completion::CompletionError) do
+      error = expect_raises(Crig::ProviderError) do
         allowed_tool_names_for_choice(
           executable_tool_names: Set{"add"},
           tool_choice: Completion::ToolChoice.specific(["nonexistent"]),
@@ -113,7 +113,7 @@ module Crig
     end
 
     it "allows a Specific choice naming a filtered-out tool to name the filter" do
-      error = expect_raises(Completion::CompletionError) do
+      error = expect_raises(Crig::ProviderError) do
         allowed_tool_names_for_choice(
           executable_tool_names: Set{"add"},
           tool_choice: Completion::ToolChoice.specific(["subtract"]),

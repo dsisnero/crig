@@ -14,7 +14,10 @@ module Crig
             @client.build_uri("/models"),
             headers: HTTP::Headers{"Authorization" => "Bearer #{@client.api_key.token}", "Accept" => "application/json"},
           )
-          raise Crig::Completion::CompletionError.new(response.body) unless response.success?
+          unless response.success?
+            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
+              .with_response_headers(response.headers)
+          end
 
           entries = JSON.parse(response.body)["data"].as_a.map do |entry|
             Crig::Model::Model.new(

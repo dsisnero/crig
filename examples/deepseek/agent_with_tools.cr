@@ -261,7 +261,7 @@ if PROGRAM_NAME == __FILE__
     puts "3. Execute code or scripts"
     puts "4. Retrieve real-time information"
   end
-rescue ex : Crig::Completion::CompletionError
+rescue ex : Crig::ProviderError
   STDERR.puts "Error: #{ex.message}"
   STDERR.puts "This could be due to:"
   STDERR.puts "1. Invalid API key"

@@ -52,7 +52,7 @@ module Crig
         end
 
         def to_core_message : Crig::Completion::Message
-          content = @content.as?(String) || raise Crig::Completion::CompletionError.new("Perplexity response content must be text")
+          content = @content.as?(String) || raise Crig::ProviderError.response("Perplexity response content must be text")
           case @role
           in .user?
             Crig::Completion::Message.user(content)
@@ -198,9 +198,9 @@ module Crig
         end
 
         def to_crig_response : Crig::Completion::CompletionResponse(self)
-          choice = @choices.first? || raise Crig::Completion::CompletionError.new("Response contained no choices")
+          choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
           unless choice.message.role.assistant?
-            raise Crig::Completion::CompletionError.new("Response contained no assistant message")
+            raise Crig::ProviderError.response("Response contained no assistant message")
           end
 
           Crig::Completion::CompletionResponse(self).new(

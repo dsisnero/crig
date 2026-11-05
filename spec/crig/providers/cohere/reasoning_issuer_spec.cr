@@ -51,7 +51,7 @@ describe "Cohere reasoning issuer (v0.43)" do
       chat_history: [cohere_assistant(cohere_reasoning_content("openai"))],
     )
 
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::Cohere::CohereCompletionRequest.from_request("command-r", request)
     end
   end

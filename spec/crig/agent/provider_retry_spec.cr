@@ -8,7 +8,7 @@ class TransientThenSuccessModel
 
   getter calls = 0
 
-  def initialize(@failures : Int32, @retryable : Bool = true, @unified : Bool = false)
+  def initialize(@failures : Int32, @retryable : Bool = true)
   end
 
   def completion(request : Crig::Completion::Request::CompletionRequest)
@@ -30,23 +30,12 @@ class TransientThenSuccessModel
     Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt)
   end
 
-  # A wire-driven model fails with the unified error and a legacy adapter with
-  # the stand-in family; the run reads the verdict from either.
+  # The verdict comes off the preserved reply: a transient one may be re-issued,
+  # a refusal may not.
   private def transient_error : Exception
-    if @unified
-      return Crig::ProviderError.from_http_response(
-        @retryable ? 503 : 400,
-        "transient provider failure",
-      )
-    end
-
-    response = Crig::ProviderResponseError.without_status("transient provider failure")
-    response = @retryable ? response.with_transient(true) : response.with_refusal(true)
-    Crig::Completion::CompletionError.new(
-      "ProviderResponseError: transient provider failure",
-      Crig::Completion::CompletionError::Kind::ProviderResponse,
-      provider_response: response,
-    )
+    response = Crig::ProviderResponseError.new(503, "transient provider failure")
+    response = response.with_refusal(true) unless @retryable
+    Crig::ProviderError.preserved(response)
   end
 end
 
@@ -77,7 +66,7 @@ module Crig
     it "respects a configured retry budget and surfaces the failure" do
       model = TransientThenSuccessModel.new(10)
 
-      expect_raises(Completion::CompletionError, /transient provider failure/) do
+      expect_raises(Crig::ProviderError, /transient provider failure/) do
         AgentRunner(typeof(model)).new(model)
           .max_turns(1)
           .provider_retries(1)
@@ -90,7 +79,7 @@ module Crig
     it "gives up after the default retry budget" do
       model = TransientThenSuccessModel.new(10)
 
-      expect_raises(Completion::CompletionError, /transient provider failure/) do
+      expect_raises(Crig::ProviderError, /transient provider failure/) do
         AgentRunner(typeof(model)).new(model)
           .max_turns(1)
           .run(Completion::Message.user("answer"))
@@ -99,33 +88,10 @@ module Crig
       model.calls.should eq(4) # initial attempt + 3 retries
     end
 
-    it "re-issues a retryable failure raised as the unified provider error" do
-      model = TransientThenSuccessModel.new(2, unified: true)
-
-      response = AgentRunner(typeof(model)).new(model)
-        .max_turns(1)
-        .run(Completion::Message.user("answer"))
-
-      response.output.should eq("ok")
-      model.calls.should eq(3)
-    end
-
-    it "does not retry a non-retryable unified provider error" do
-      model = TransientThenSuccessModel.new(10, retryable: false, unified: true)
-
-      expect_raises(Crig::ProviderError, /transient provider failure/) do
-        AgentRunner(typeof(model)).new(model)
-          .max_turns(1)
-          .run(Completion::Message.user("answer"))
-      end
-
-      model.calls.should eq(1)
-    end
-
     it "does not retry a non-retryable provider failure" do
       model = TransientThenSuccessModel.new(10, retryable: false)
 
-      expect_raises(Completion::CompletionError) do
+      expect_raises(Crig::ProviderError) do
         AgentRunner(typeof(model)).new(model)
           .max_turns(1)
           .run(Completion::Message.user("answer"))

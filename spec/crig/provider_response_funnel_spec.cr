@@ -8,11 +8,12 @@ private def assert_provider_response_metadata(error : T, body : String) : Nil fo
 end
 
 describe "provider response error funnel" do
-  it "preserves request ID and headers on a metadata-aware non-success completion error" do
+  it "preserves request ID and headers on a metadata-aware non-success provider error" do
     headers = HTTP::Headers{"Retry-After" => "20", "x-ratelimit-remaining" => "0"}
 
-    error = Crig::Completion::CompletionError
-      .from_http_response_with_request_id(429, %({"error":"slow down"}), "req_abc")
+    error = Crig::ProviderError
+      .from_http_response(429, %({"error":"slow down"}))
+      .with_provider_request_id("req_abc")
       .with_response_headers(headers)
 
     error.kind.provider_response?.should be_true
@@ -27,40 +28,38 @@ describe "provider response error funnel" do
     first_headers = HTTP::Headers{"Retry-After" => "20"}
     later_headers = HTTP::Headers{"Retry-After" => "999"}
 
-    captured = Crig::Completion::CompletionError
+    captured = Crig::ProviderError
       .from_http_response(429, "slow down")
       .with_response_headers(first_headers)
       .with_response_headers(later_headers)
 
-    captured.kind.http_error?.should be_true
+    captured.kind.provider_response?.should be_true
     captured.provider_response_headers.not_nil!["Retry-After"].should eq("20")
 
-    diagnostic = Crig::Completion::CompletionError.provider_error("generated")
+    diagnostic = Crig::ProviderError.provider("generated")
     diagnostic.with_response_headers(first_headers).should be(diagnostic)
   end
 
   it "distinguishes an empty provider body from invalid JSON" do
-    Crig::Completion::CompletionError.from_provider_body("").provider_response_json.should be_nil
+    Crig::ProviderError.from_provider_body("").provider_response_json.should be_nil
 
-    invalid = Crig::Completion::CompletionError.from_provider_body("not json")
+    invalid = Crig::ProviderError.from_provider_body("not json")
     expect_raises(JSON::ParseException) { invalid.provider_response_json }
   end
 
-  it "keeps the upstream display shapes for transport and request-ID errors" do
-    with_id = Crig::Completion::CompletionError
-      .from_http_response_with_request_id(404, %({"error":"nope"}), "req_abc")
+  it "keeps the upstream display shapes for preserved and request-ID errors" do
+    with_id = Crig::ProviderError
+      .from_http_response(404, %({"error":"nope"}))
+      .with_provider_request_id("req_abc")
     with_id.message.should eq(%(ProviderResponseError: status 404 Not Found: {"error":"nope"} (request id: req_abc)))
 
-    without_id = Crig::Completion::CompletionError
-      .from_http_response_with_request_id(404, %({"error":"nope"}), nil)
+    without_id = Crig::ProviderError
+      .from_http_response(404, %({"error":"nope"}))
     without_id.message.should eq(%(ProviderResponseError: status 404 Not Found: {"error":"nope"}))
-
-    contract_less = Crig::Completion::CompletionError.from_http_response(404, %({"error":"nope"}))
-    contract_less.message.should eq(%(HttpError: Invalid status code 404 Not Found with message: {"error":"nope"}))
   end
 
   it "keeps metadata-aware classification when the provider omits its request ID" do
-    error = Crig::Completion::CompletionError.from_http_response_with_request_id(400, "bad", nil)
+    error = Crig::ProviderError.from_http_response(400, "bad")
 
     error.kind.provider_response?.should be_true
     error.provider_request_id.should be_nil

@@ -1,16 +1,4 @@
 require "../../spec_helper"
-describe Crig::Completion::CompletionError do
-  it "behaves as a concrete exception wrapper" do
-    error = Crig::Completion::CompletionError.provider_error("boom")
-    request = Crig::Completion::CompletionError.request_error(Exception.new("bad request"))
-
-    error.message.should eq("ProviderError: boom")
-    error.kind.should eq(Crig::Completion::CompletionError::Kind::ProviderError)
-    request.kind.should eq(Crig::Completion::CompletionError::Kind::RequestError)
-    request.source_error.should be_a(Exception)
-  end
-end
-
 describe Crig::Completion::StructuredOutputError do
   it "behaves as a concrete exception wrapper" do
     prompt = Crig::Completion::PromptError.prompt_cancelled(

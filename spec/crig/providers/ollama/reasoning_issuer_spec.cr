@@ -52,7 +52,7 @@ describe "Ollama reasoning issuer (v0.43)" do
       chat_history: [ollama_assistant(ollama_reasoning_content("openai"))],
     )
 
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::Ollama::OllamaCompletionRequest.from_request("llama3", request)
     end
   end

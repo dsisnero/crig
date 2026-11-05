@@ -121,7 +121,7 @@ module Crig::Examples::DeepSeekStreaming
         puts "2. Handle long responses without waiting for completion"
         puts "3. Implement typing indicators in chat applications"
       end
-    rescue ex : Crig::Completion::CompletionError
+    rescue ex : Crig::ProviderError
       STDERR.puts "Error: #{ex.message}"
       STDERR.puts "This could be due to:"
       STDERR.puts "1. Invalid API key"

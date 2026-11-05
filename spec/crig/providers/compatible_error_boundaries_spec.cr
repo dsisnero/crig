@@ -4,8 +4,8 @@ require "../../spec_helper"
 # (`plans/v43.md`, "Retiring `CompletionError`", slice 1).
 #
 # Each cell pins the classification of a failure these adapters used to raise
-# as a `Crig::Completion::CompletionError`: a reply whose shape does not answer
-# the request is `ProviderError.response`, a provider's own words without a
+# as the retired `Crig::Completion::CompletionError` (now deleted): a reply
+# whose shape does not answer the request is `ProviderError.response`, a provider's own words without a
 # preserved reply are `ProviderError.provider`, a request the adapter cannot
 # build is `ProviderError.request`, and a non-success reply is the preserved
 # `ProviderResponse` carrying its status, body, headers and request id.

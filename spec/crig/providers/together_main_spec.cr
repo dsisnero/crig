@@ -51,7 +51,7 @@ describe Crig::Providers::Together do
       Crig::OneOrMany(Crig::Completion::Message).one(assistant),
     )
 
-    expect_raises(Crig::Completion::CompletionError, /no message is left once reasoning another service issued is left out/) do
+    expect_raises(Crig::ProviderError, /no message is left once reasoning another service issued is left out/) do
       together_wire_body(request)
     end
   end

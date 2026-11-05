@@ -14,7 +14,7 @@ module Crig::Providers::Venice
       when "on"   then On
       when "auto" then Auto
       else
-        raise Crig::Completion::CompletionError.new("Unknown Venice web search mode: #{value}")
+        raise Crig::ProviderError.request("Unknown Venice web search mode: #{value}")
       end
     end
   end

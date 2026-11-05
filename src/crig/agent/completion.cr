@@ -76,7 +76,7 @@ module Crig
     unless has_advertised_tool
       active_tools_caused = pre_filter_tool_names.try { |names| !names.empty? } || false
       hint = active_tools_hint(active_tools_caused)
-      raise Completion::CompletionError.new("ToolChoice::Required forces the model to call a tool, but no tools are advertised this turn.#{hint}")
+      raise Crig::ProviderError.request("ToolChoice::Required forces the model to call a tool, but no tools are advertised this turn.#{hint}")
     end
     executable_tool_names.clone
   end
@@ -88,7 +88,7 @@ module Crig
     pre_filter_tool_names : Set(String)?,
   ) : Set(String)
     if function_names.empty?
-      raise Completion::CompletionError.new("ToolChoice::Specific requires at least one function name")
+      raise Crig::ProviderError.request("ToolChoice::Specific requires at least one function name")
     end
     requested = function_names.to_set
     missing = function_names.reject do |name|
@@ -98,7 +98,7 @@ module Crig
       advertised = executable_tool_names.to_a + (output_tool_name ? [output_tool_name] : [] of String)
       active_tools_caused = pre_filter_tool_names.try { |names| missing.any? { |name| names.includes?(name) } } || false
       hint = active_tools_hint(active_tools_caused)
-      raise Completion::CompletionError.new("ToolChoice::Specific requested tool names not advertised this turn: #{missing}. Advertised: #{advertised}.#{hint}")
+      raise Crig::ProviderError.request("ToolChoice::Specific requested tool names not advertised this turn: #{missing}. Advertised: #{advertised}.#{hint}")
     end
     requested
   end

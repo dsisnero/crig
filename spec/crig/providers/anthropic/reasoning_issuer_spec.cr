@@ -55,7 +55,7 @@ describe "Anthropic reasoning issuer (v0.43)" do
       )
       params = Crig::Providers::Anthropic::AnthropicRequestParams.new("claude-sonnet-4-5", request)
 
-      expect_raises(Crig::Completion::CompletionError) do
+      expect_raises(Crig::ProviderError) do
         Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(params)
       end
     end

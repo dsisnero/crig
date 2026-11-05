@@ -56,7 +56,7 @@ describe "OpenAI Chat reasoning issuer (v0.43)" do
     )
     params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o", request)
 
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
     end
   end

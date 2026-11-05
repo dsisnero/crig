@@ -104,7 +104,7 @@ module Crig
         def replayable_to(issuers : Enumerable(Crig::Completion::Issuer)) : self
           kept = @chat_history.select(&.replays_to(issuers))
           if kept.empty?
-            raise Crig::Completion::CompletionError.invalid_request(
+            raise Crig::ProviderError.request(
               "no message is left once reasoning another service issued is left out"
             )
           end
@@ -133,7 +133,7 @@ module Crig
         # empty text block is not empty.
         def validate_message_content : Nil
           if @chat_history.empty?
-            raise Crig::Completion::CompletionError.invalid_request(
+            raise Crig::ProviderError.request(
               "request has an empty chat history; providers require at least one message",
             )
           end
@@ -144,13 +144,13 @@ module Crig
               next
             when .assistant?
               if message.content.empty?
-                raise Crig::Completion::CompletionError.invalid_request(
+                raise Crig::ProviderError.request(
                   "assistant message at index #{index} has no content; providers reject empty content blocks",
                 )
               end
             when .user?
               if message.content.empty?
-                raise Crig::Completion::CompletionError.invalid_request(
+                raise Crig::ProviderError.request(
                   "user message at index #{index} has no content; providers reject empty content blocks",
                 )
               end
@@ -161,7 +161,7 @@ module Crig
                 next unless result
                 next unless result.content.empty?
 
-                raise Crig::Completion::CompletionError.invalid_request(
+                raise Crig::ProviderError.request(
                   "tool result for `#{result.name}` at index #{position} of the user message at index #{index} has no content; providers reject empty content blocks",
                 )
               end

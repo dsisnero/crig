@@ -71,10 +71,10 @@ describe "Reasoning replay scope (v0.43)" do
         chat_history: [assistant_message(reasoning_content("openai"))],
       )
 
-      error = expect_raises(Crig::Completion::CompletionError) do
+      error = expect_raises(Crig::ProviderError) do
         request.replayable_to(anthropic_only)
       end
-      error.kind.request_error?.should be_true
+      error.kind.request?.should be_true
     end
   end
 

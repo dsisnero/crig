@@ -23,20 +23,20 @@ end
 describe "CompletionRequest#validate_message_content (upstream #2640)" do
   it "rejects an empty chat history at the request boundary" do
     request = empty_request([] of Crig::Completion::Message)
-    error = expect_raises(Crig::Completion::CompletionError) { request.validate_message_content }
+    error = expect_raises(Crig::ProviderError) { request.validate_message_content }
     error.message.not_nil!.should contain("request has an empty chat history; providers require at least one message")
-    error.kind.request_error?.should be_true
+    error.kind.request?.should be_true
   end
 
   it "rejects an empty user message by role and index" do
     request = empty_request([empty_request_message(Crig::Completion::Message::Role::User)])
-    error = expect_raises(Crig::Completion::CompletionError) { request.validate_message_content }
+    error = expect_raises(Crig::ProviderError) { request.validate_message_content }
     error.message.not_nil!.should contain("user message at index 0 has no content")
   end
 
   it "rejects an empty assistant message by role and index" do
     request = empty_request([empty_request_message(Crig::Completion::Message::Role::Assistant)])
-    error = expect_raises(Crig::Completion::CompletionError) { request.validate_message_content }
+    error = expect_raises(Crig::ProviderError) { request.validate_message_content }
     error.message.not_nil!.should contain("assistant message at index 0 has no content")
   end
 
@@ -48,7 +48,7 @@ describe "CompletionRequest#validate_message_content (upstream #2640)" do
       [content.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
 
-    error = expect_raises(Crig::Completion::CompletionError) { empty_request([message]).validate_message_content }
+    error = expect_raises(Crig::ProviderError) { empty_request([message]).validate_message_content }
     error.message.not_nil!.should contain("tool result for `lookup` at index 0 of the user message at index 0 has no content")
   end
 
@@ -80,7 +80,7 @@ describe "CompletionRequest#validate_message_content (upstream #2640)" do
     builder = Crig::Completion::Request::CompletionRequestBuilder.new(
       empty_request_message(Crig::Completion::Message::Role::User),
     )
-    expect_raises(Crig::Completion::CompletionError) { builder.send(model) }
+    expect_raises(Crig::ProviderError) { builder.send(model) }
     model.calls.should eq(0)
   end
 end
