@@ -71,7 +71,6 @@ describe "provider response error funnel" do
     body = %({"error":"slow down"})
 
     assert_provider_response_metadata(Crig::Embeddings::EmbeddingError.from_http_response_with_request_id(429, body, "req_abc").with_response_headers(headers), body)
-    assert_provider_response_metadata(Crig::RerankError.from_http_response_with_request_id(429, body, "req_abc").with_response_headers(headers), body)
     assert_provider_response_metadata(Crig::ImageGenerationError.from_http_response_with_request_id(429, body, "req_abc").with_response_headers(headers), body)
     assert_provider_response_metadata(Crig::AudioGenerationError.from_http_response_with_request_id(429, body, "req_abc").with_response_headers(headers), body)
     assert_provider_response_metadata(Crig::TranscriptionError.from_http_response_with_request_id(429, body, "req_abc").with_response_headers(headers), body)

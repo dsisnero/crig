@@ -1,0 +1,53 @@
+require "json"
+require "uri"
+require "../../wire/secret"
+
+module Crig
+  module Providers
+    module VoyageAI
+      # The settings of a Voyage AI provider (upstream `VoyageAiConfig`,
+      # #2538): serializable, with the credential never written out, so a host
+      # may store one and rebuild its wires from it.
+      struct VoyageAiConfig
+        include JSON::Serializable
+
+        # The credential, sent as `Authorization: Bearer`.
+        getter api_key : Crig::Wire::Secret
+        # The API root, without a trailing slash.
+        getter base_url : String
+
+        # A credential (a bare string or an already-redacted secret) and an API
+        # root.
+        def initialize(
+          api_key : String | Crig::Wire::Secret = Crig::Wire::Secret.new,
+          @base_url : String = VOYAGEAI_API_BASE_URL,
+        )
+          @api_key = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
+        end
+
+        # Voyage AI from `VOYAGE_API_KEY`.
+        def self.from_env : self
+          new(ENV["VOYAGE_API_KEY"]? || raise "VOYAGE_API_KEY not set")
+        end
+
+        # Point the wires at another API root.
+        def with_base_url(base_url : String) : self
+          self.class.new(@api_key, base_url.rstrip('/'))
+        end
+
+        # The reranking wire for `model` (upstream `VoyageAiConfig::rerank`).
+        def rerank(model : String) : Wire::Rerank
+          Wire::Rerank.new(self, model)
+        end
+
+        # A JSON `POST` to `path`, authenticated the way every Voyage route is.
+        def post_request(path : String) : HTTP::Request
+          request = HTTP::Request.new("POST", URI.parse("#{@base_url}#{path}").request_target)
+          request.headers["Content-Type"] = "application/json"
+          request.headers["Authorization"] = "Bearer #{@api_key.expose}"
+          request
+        end
+      end
+    end
+  end
+end

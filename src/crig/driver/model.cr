@@ -74,7 +74,22 @@ module Crig
           if route = opened.route
             path = route
           end
-          Driver.feed(@wire.decoder, shared, opened.frames)
+          # What the reply stated about itself enriches a unary failure, as
+          # upstream's `enrich` does: the status it arrived under, its request
+          # id and its headers. A failure raised while decoding — a provider's
+          # 200 error envelope, a corrupt frame — therefore still reports the
+          # reply it answered.
+          status = opened.status
+          request_id = opened.request_id
+          headers = opened.headers
+          begin
+            Driver.feed(@wire.decoder, shared, opened.frames)
+          rescue error : Crig::ProviderError
+            raise error
+              .with_provider_status(status)
+              .with_provider_request_id(request_id)
+              .with_response_headers(headers)
+          end
           # A whole body is the reply's document; a stream's is what its
           # decoder recorded.
           raw = shared.document || JSON::Any.new(nil)

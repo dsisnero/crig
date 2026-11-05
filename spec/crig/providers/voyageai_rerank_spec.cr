@@ -36,12 +36,13 @@ describe Crig::Providers::VoyageAI::RerankModel do
     address = server.bind_tcp("127.0.0.1", 0)
     spawn { server.listen }
 
-    error = expect_raises(Crig::RerankError) do
+    error = expect_raises(Crig::ProviderError) do
       Crig::Providers::VoyageAI::Client.new("key", "http://127.0.0.1:#{address.port}/v1")
         .rerank_model(Crig::Providers::VoyageAI::RERANK_2_5)
         .rerank("query", ["doc"])
     end
 
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
     error.provider_response_status.should eq(503)
     error.provider_response_body.should eq(body)
     server.close

@@ -44,12 +44,6 @@ module Crig
       err.provider_response_status.should eq(200)
     end
 
-    it "RerankError responds to provider_response helpers" do
-      err = RerankError.from_http_response(200, "ok")
-      err.provider_response_body.should eq("ok")
-      err.provider_response_status.should eq(200)
-    end
-
     it "provider_response_json parses body as JSON" do
       err = ProviderError.from_http_response(200, %({"key":"value"}))
       json = err.provider_response_json

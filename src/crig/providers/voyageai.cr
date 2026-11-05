@@ -2,6 +2,7 @@ require "http/client"
 require "./voyageai/rerank_api_data"
 require "./voyageai/rerank_api_usage"
 require "./voyageai/rerank_api_response"
+require "./voyageai/config"
 require "./voyageai/rerank_model"
 
 module Crig
@@ -149,6 +150,13 @@ module Crig
 
         def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
           EmbeddingModel.new(self, model, ndims)
+        end
+
+        # The configuration this client states (upstream `VoyageAiConfig`): the
+        # credential and the API root its wires are built from. It is data a
+        # host may store, and the credential is never written out.
+        def config : VoyageAiConfig
+          VoyageAiConfig.new(@api_key.token, @base_url)
         end
 
         def post_json(path : String, body : String) : HTTP::Client::Response

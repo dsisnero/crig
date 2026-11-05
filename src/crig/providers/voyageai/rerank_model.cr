@@ -1,8 +1,11 @@
+require "./config"
+require "./wire/rerank"
+
 module Crig::Providers::VoyageAI
   struct RerankModel
     include Crig::RerankModel
 
-    MAX_DOCUMENTS = 1000
+    MAX_DOCUMENTS = Wire::Rerank::MAX_RERANK_DOCUMENTS
 
     getter client : Client
     getter model : String
@@ -11,6 +14,18 @@ module Crig::Providers::VoyageAI
     getter truncation_value : Bool?
 
     def initialize(@client : Client, @model : String, @top_k_value : Int32? = nil, @return_documents : Bool = false, @truncation_value : Bool? = nil)
+    end
+
+    # The reranking wire this model drives (upstream `RerankModel`'s wire).
+    def wire : Wire::Rerank
+      wire = @client.config.rerank(@model).with_return_documents(@return_documents)
+      if top_k = @top_k_value
+        wire = wire.with_top_k(top_k)
+      end
+      # `false` is a value the caller set, so only nil is absent.
+      truncation = @truncation_value
+      wire = wire.with_truncation(truncation) unless truncation.nil?
+      wire
     end
 
     def top_k(value : Int32) : self
@@ -25,33 +40,20 @@ module Crig::Providers::VoyageAI
       self.class.new(@client, @model, @top_k_value, @return_documents, value)
     end
 
-    def rerank(query : String, documents : Array(String)) : Crig::RerankResponse
-      body = request_body(query, documents)
-      response = @client.post_json("/rerank", body.to_json)
-      text = response.body
-      raise Crig::RerankError.from_http_response(response.status_code, text, response.headers) unless response.success?
-
-      envelope = ApiResponse(RerankApiResponse).from_json_value(JSON.parse(text)) { |value| RerankApiResponse.from_json(value.to_json) }
-      if envelope.error
-        raise Crig::RerankError.from_http_response(response.status_code, text, response.headers)
-      end
-      parsed = envelope.ok || raise Crig::RerankError.response_error("VoyageAI response did not include a success payload")
-      results = parsed.data.map { |data| Crig::RerankResult.new(data.index, data.relevance_score, data.document) }
-      tokens = parsed.usage.total_tokens
-      Crig::RerankResponse.new(results, parsed.model, Crig::Completion::Usage.new(input_tokens: tokens, total_tokens: tokens))
+    def max_documents : Int32
+      MAX_DOCUMENTS
     end
 
-    private def request_body(query : String, documents : Array(String)) : JSON::Any
-      Crig::Providers::OpenAI.build_json_any do |json|
-        json.object do
-          json.field "query", query
-          json.field "documents" { json.array { documents.each { |document| json.string(document) } } }
-          json.field "model", @model
-          json.field "top_k", @top_k_value unless @top_k_value.nil?
-          json.field "return_documents", @return_documents
-          json.field "truncation", @truncation_value unless @truncation_value.nil?
-        end
-      end
+    # Order `documents` against `query` (upstream `RerankModel::rerank`): the
+    # wire keeps the provider's order and indices, and a failed call is the
+    # unified `ProviderError`.
+    def rerank(query : String, documents : Array(String)) : Crig::RerankResponse
+      Crig::Driver::Model.new(
+        wire,
+        Crig::Driver::HttpTransport.new(
+          Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+        ),
+      ).call(Crig::Operation::RerankRequest.new(query, documents))
     end
   end
 
