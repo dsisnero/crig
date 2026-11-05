@@ -286,7 +286,7 @@ describe Crig::Providers::Ollama do
       max_tokens: 1024,
       additional_params: JSON.parse(%({"think":"ultra","keep_alive":"-1m","num_ctx":4096}))
     )
-    expect_raises(Crig::Completion::CompletionError, /think/) do
+    expect_raises(Crig::EncodeError, /think/) do
       Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", req)
     end
   end
@@ -311,7 +311,7 @@ describe Crig::Providers::Ollama do
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(video.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
     )
 
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::EncodeError) do
       Crig::Providers::Ollama::Message.from_core_message(message)
     end
   end
@@ -326,7 +326,7 @@ describe Crig::Providers::Ollama do
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(image.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
     )
 
-    expect_raises(Crig::Completion::CompletionError, /base64/) do
+    expect_raises(Crig::EncodeError, /base64/) do
       Crig::Providers::Ollama::Message.from_core_message(message)
     end
   end
@@ -375,7 +375,7 @@ describe Crig::Providers::Ollama do
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
     )
 
-    expect_raises(Crig::Completion::CompletionError, /images in tool results/) do
+    expect_raises(Crig::EncodeError, /images in tool results/) do
       Crig::Providers::Ollama::Message.from_core_message(message)
     end
   end

@@ -346,7 +346,7 @@ module Crig
               json.field "text", @text
             in .image?
               image_url = @image_url
-              raise Crig::Completion::CompletionError.new("Ollama image content is missing image_url") unless image_url
+              raise Crig::EncodeError.request("Ollama image content is missing image_url") unless image_url
               json.field "type", "image"
               json.field "image_url" { image_url.to_json(json) }
             end
@@ -424,7 +424,7 @@ module Crig
           when "tool"
             tool_result(hash["tool_name"].as_s, hash["content"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unknown Ollama role: #{role}")
+            raise Crig::ProviderError.response("Unknown Ollama role: #{role}")
           end
         end
 
@@ -448,20 +448,20 @@ module Crig
 
         private def self.tool_result_from_user_content(content : Crig::Completion::UserContent) : self
           tool_result = content.tool_result
-          raise Crig::Completion::CompletionError.new("Ollama tool result content missing tool_result") unless tool_result
+          raise Crig::EncodeError.request("Ollama tool result content missing tool_result") unless tool_result
 
           content_string = tool_result.content.to_a.map do |tool_result_content|
             case tool_result_content.kind
             in .text?
               text = tool_result_content.text
-              raise Crig::Completion::CompletionError.new("Ollama tool result text content missing text payload") unless text
+              raise Crig::EncodeError.request("Ollama tool result text content missing text payload") unless text
               text.text
             in .json?
               value = tool_result_content.json_value
-              raise Crig::Completion::CompletionError.new("Ollama tool result JSON content missing JSON payload") unless value
+              raise Crig::EncodeError.request("Ollama tool result JSON content missing JSON payload") unless value
               value.to_json
             in .image?
-              raise Crig::Completion::CompletionError.new("Ollama does not support images in tool results")
+              raise Crig::EncodeError.request("Ollama does not support images in tool results")
             end
           end.join('\n')
 
@@ -481,7 +481,7 @@ module Crig
             in .document?
               append_user_document!(texts, content)
             in .audio?, .video?
-              raise Crig::Completion::CompletionError.new("Unsupported Ollama user content: #{content.kind}")
+              raise Crig::EncodeError.request("Unsupported Ollama user content: #{content.kind}")
             in .tool_result?
             end
           end
@@ -491,29 +491,29 @@ module Crig
 
         private def self.append_user_text!(texts : Array(String), content : Crig::Completion::UserContent) : Nil
           text = content.text
-          raise Crig::Completion::CompletionError.new("Ollama user text content missing text payload") unless text
+          raise Crig::EncodeError.request("Ollama user text content missing text payload") unless text
           texts << text.text
         end
 
         private def self.append_user_image!(images : Array(String), content : Crig::Completion::UserContent) : Nil
           image = content.image
-          raise Crig::Completion::CompletionError.new("Ollama image content missing image payload") unless image
+          raise Crig::EncodeError.request("Ollama image content missing image payload") unless image
           unless image.data.kind.base64?
-            raise Crig::Completion::CompletionError.new("Ollama supports only base64 image data")
+            raise Crig::EncodeError.request("Ollama supports only base64 image data")
           end
 
           string_value = image.data.string_value
-          raise Crig::Completion::CompletionError.new("Ollama base64 image is missing string data") unless string_value
+          raise Crig::EncodeError.request("Ollama base64 image is missing string data") unless string_value
           images << string_value
         end
 
         private def self.append_user_document!(texts : Array(String), content : Crig::Completion::UserContent) : Nil
           document = content.document
-          raise Crig::Completion::CompletionError.new("Ollama document content missing document payload") unless document
+          raise Crig::EncodeError.request("Ollama document content missing document payload") unless document
           return unless document.data.kind.base64? || document.data.kind.string? || document.data.kind.url?
 
           string_value = document.data.string_value
-          raise Crig::Completion::CompletionError.new("Ollama document text is missing string data") unless string_value
+          raise Crig::EncodeError.request("Ollama document text is missing string data") unless string_value
           texts << string_value
         end
 
@@ -527,11 +527,11 @@ module Crig
             case content.kind
             in .text?
               text = content.text
-              raise Crig::Completion::CompletionError.new("Ollama assistant text content missing text payload") unless text
+              raise Crig::EncodeError.request("Ollama assistant text content missing text payload") unless text
               text_content << text.text
             in .tool_call?
               tool_call = content.tool_call
-              raise Crig::Completion::CompletionError.new("Ollama assistant tool call missing payload") unless tool_call
+              raise Crig::EncodeError.request("Ollama assistant tool call missing payload") unless tool_call
               tool_calls << ToolCall.from_core(tool_call)
             in .reasoning?
               # Only reasoning this dialect issued is replayed; reasoning
@@ -540,7 +540,7 @@ module Crig
               next unless issuer && Crig::Completion::Issuer.new(ISSUER).accepts(issuer)
 
               reasoning = content.reasoning
-              raise Crig::Completion::CompletionError.new("Ollama assistant reasoning missing payload") unless reasoning
+              raise Crig::EncodeError.request("Ollama assistant reasoning missing payload") unless reasoning
               display = reasoning.display_text
               thinking = display unless display.empty?
             in .image?
@@ -651,7 +651,7 @@ module Crig
         end
 
         def to_completion_response : Crig::Completion::CompletionResponse(self)
-          raise Crig::Completion::CompletionError.new("Chat response does not include an assistant message") unless @message.kind.assistant?
+          raise Crig::ProviderError.response("Chat response does not include an assistant message") unless @message.kind.assistant?
 
           assistant_contents = [] of Crig::Completion::AssistantContent
           if (thinking = @message.thinking) && !thinking.empty?
@@ -665,7 +665,7 @@ module Crig
               tool_call.function.arguments,
             )
           end
-          raise Crig::Completion::CompletionError.new("No content provided") if assistant_contents.empty?
+          raise Crig::ProviderError.response("No content provided") if assistant_contents.empty?
           choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(assistant_contents)
           prompt_tokens = @prompt_eval_count || 0_i64
           completion_tokens = @eval_count || 0_i64
@@ -776,7 +776,7 @@ module Crig
           end
 
           if extra = req.additional_params
-            object = extra.as_h?.try(&.dup) || raise Crig::Completion::CompletionError.new("Ollama additional_params must be an object")
+            object = extra.as_h?.try(&.dup) || raise Crig::EncodeError.request("Ollama additional_params must be an object")
             if think_value = object.delete("think")
               case raw_think = think_value.raw
               when Bool
@@ -788,15 +788,15 @@ module Crig
                 when "low", "medium", "high", "max"
                   think = level
                 else
-                  raise Crig::Completion::CompletionError.new("`think` must be a 'low', 'medium', 'high', 'max' or bool")
+                  raise Crig::EncodeError.request("`think` must be a 'low', 'medium', 'high', 'max' or bool")
                 end
               else
-                raise Crig::Completion::CompletionError.new("`think` must be a 'low', 'medium', 'high', 'max' or bool")
+                raise Crig::EncodeError.request("`think` must be a 'low', 'medium', 'high', 'max' or bool")
               end
             end
             if keep_alive_value = object.delete("keep_alive")
               keep_alive_text = keep_alive_value.as_s?
-              raise Crig::Completion::CompletionError.new("`keep_alive` must be a string") if keep_alive_text.nil?
+              raise Crig::EncodeError.request("`keep_alive` must be a string") if keep_alive_text.nil?
               keep_alive = keep_alive_text
             end
             options_hash = Crig::Providers::OpenAI.merge_json_hashes(options_hash, object)
@@ -903,8 +903,16 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A request the model cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        private def request_body(request : Crig::Completion::Request::CompletionRequest) : OllamaCompletionRequest
+          OllamaCompletionRequest.from_request(@model, request)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = OllamaCompletionRequest.from_request(@model, request)
+          payload = request_body(request)
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
@@ -916,15 +924,15 @@ module Crig
           ) do |parsed|
             result = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json(value.to_json) }
             if error = result.error
-              raise Crig::Completion::CompletionError.new(error.message)
+              raise Crig::ProviderError.provider(error.message)
             end
-            completion_response = result.ok || raise Crig::Completion::CompletionError.new("Ollama response did not include a success payload")
+            completion_response = result.ok || raise Crig::ProviderError.response("Ollama response did not include a success payload")
             completion_response.to_completion_response
           end
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = OllamaCompletionRequest.from_request(@model, request)
+          payload = request_body(request)
           payload = OllamaCompletionRequest.new(
             payload.model,
             payload.messages,
@@ -939,7 +947,10 @@ module Crig
           )
           response = @client.post_json("/api/chat", payload.to_json)
           body = response.body
-          raise Crig::Completion::CompletionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
+          if response.status_code >= 400
+            raise Crig::ProviderError.from_http_response(response.status_code, body)
+              .with_response_headers(response.headers)
+          end
 
           Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(parse_streaming_choices(body))
         end
