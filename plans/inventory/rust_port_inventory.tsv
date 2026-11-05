@@ -469,7 +469,7 @@ src/loaders/pdf.rs::test::test_pdf_loader_bytes	test	ported	spec/crig_spec.cr	Up
 src/loaders/pdf.rs::test::test_pdf_loader_bytes_multi	test	ported	spec/crig/loaders_spec.cr	Multiple in-memory PDFs are loaded and page-split in input order.
 src/markers.rs::struct::Missing	struct	ported	src/crig/markers.cr:4	-
 src/markers.rs::struct::Provided	struct	ported	src/crig/markers.cr:9	-
-src/memory.rs::enum::MemoryError	enum	ported	src/crig/memory.cr:6-32,spec/crig/memory_spec.cr	`Backend`/`Policy`/`Internal` with their messages, and `#report` maps them to `ErrorKind::MemoryBackend`/`MemoryPolicy`/`Internal` as a non-retryable report (upstream #2582).
+src/memory.rs::enum::MemoryError	enum	ported	src/crig/memory.cr:6-38,spec/crig/memory_spec.cr	`Backend`/`Policy`/`Internal` with their messages; a backend failure wraps its cause like upstream's `Backend(Box<dyn Error>)` (`backend(error)` renders `"backend error: <display>"` and keeps the error as the exception's cause), and `#report` maps the three kinds to `ErrorKind::MemoryBackend`/`MemoryPolicy`/`Internal` as a non-retryable report whose source chain reaches the nested error (upstream #2582).
 src/memory.rs::func::new	func	ported	src/crig/memory.cr:90-94	-
 src/memory.rs::method::InMemoryConversationMemory.new	method	ported	src/crig/memory.cr:90-94	-
 src/memory.rs::struct::InMemoryConversationMemory	struct	ported	src/crig/memory.cr:83-129	-

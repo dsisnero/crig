@@ -342,6 +342,12 @@ describe Crig::ProviderError do
             "http", "HttpError: Stream ended", retryable: true),
         },
         {
+          "HttpError(Instance)",
+          Crig::ProviderError.http(Crig::HttpClient::Error.instance(Exception.new("conn reset"))),
+          provider_error_report_json(
+            "http", "HttpError: Http client error: conn reset", retryable: true),
+        },
+        {
           "HttpError(NoHeaders)",
           Crig::ProviderError.http(Crig::HttpClient::Error.no_headers),
           provider_error_report_json(

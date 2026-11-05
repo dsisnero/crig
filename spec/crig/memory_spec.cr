@@ -182,6 +182,17 @@ describe Crig::Memory::CompactingMemory(
 end
 
 describe Crig::Memory::MemoryError do
+  it "keeps a wrapped backend failure's nested sources, outermost first" do
+    inner = Exception.new("disk")
+    outer = Exception.new("backend failed", cause: inner)
+    error = Crig::Memory::MemoryError.backend(outer)
+
+    error.report.source_chain.should eq(["backend failed", "disk"])
+    error.report.message.should eq("backend error: backend failed")
+    error.report.kind.should eq(Crig::ErrorKind::MemoryBackend)
+    error.report.retryable.should be_false
+  end
+
   it "reports its kind on the wire (ported from `memory_error_kinds`)" do
     Crig::Memory::MemoryError.policy("p").report.kind.should eq(Crig::ErrorKind::MemoryPolicy)
     Crig::Memory::MemoryError.internal("i").report.kind.should eq(Crig::ErrorKind::Internal)

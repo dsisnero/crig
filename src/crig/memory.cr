@@ -14,12 +14,19 @@ module Crig
       getter kind : Kind
       getter detail : String
 
-      def initialize(@kind : Kind, message : String, @detail : String = "")
-        super(message)
+      def initialize(@kind : Kind, message : String, @detail : String = "", cause : Exception? = nil)
+        super(message, cause)
       end
 
       def self.backend(message : String, detail : String = "") : self
         new(Kind::Backend, message, detail)
+      end
+
+      # A backend failure wrapping the error that caused it (upstream's
+      # `Backend(Box<dyn Error>)`): the message names the reason and the cause
+      # is kept, so the report's source chain reaches the error below it.
+      def self.backend(error : Exception) : self
+        new(Kind::Backend, "backend error: #{error.message || error.class.name}", cause: error)
       end
 
       def self.policy(message : String, detail : String = "") : self
