@@ -84,6 +84,8 @@ module Crig
       end
 
       struct Client
+        include Crig::Client::VerifyClient
+
         getter ext : GeminiExt
         getter base_url : String
 
@@ -102,6 +104,21 @@ module Crig
 
         def self.from_val(input : GeminiApiKey) : self
           new(input.value)
+        end
+
+        # Check that the provider accepts the configured key (upstream
+        # `Client::verify`): the verify wire `GET`s the model list with the
+        # `?key=` query the rest of the provider uses, and the reply's status is
+        # the answer. A 401 or 403 is the credential's verdict
+        # (`ProviderError::InvalidAuthentication`) keeping the reply; every
+        # other failure is the provider failure it is.
+        def verify : Nil
+          Crig::Driver::Model.new(
+            Wire::VerifyKey.new(self),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          ).verify
         end
 
         def build_uri(path : String, sse : Bool = false) : String

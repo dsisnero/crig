@@ -29,7 +29,12 @@ module Crig
       when .unknown?
         Streaming::Item(E).unknown(event.payload.as(Streaming::UnknownPayload))
       else
-        raise event.error.as(JSON::ParseException)
+        # A corrupt frame ends the reply as the unified decode failure
+        # (upstream `ProviderError::from(serde_json::Error)`): the caller reads
+        # the same kind it reads off any other failed operation.
+        raise Crig::ProviderError.json(
+          event.error || JSON::ParseException.new("malformed frame", 0, 0),
+        )
       end
     end
 

@@ -189,13 +189,24 @@ module Crig
           ::Crig::Wire::WireEvent(T).unknown(event_type, ::Crig::Streaming::UnknownPayload.new(value))
         end
 
+        # A frame the wire recognized must decode: any JSON failure — a parse
+        # error or a typed deserialization one (`JSON::SerializableError`) — is
+        # a corrupt frame, never a skippable unknown (upstream's serde failure
+        # in `classify_*`).
         private def self.decode_known(
           data : String,
           &decode : String -> T
         ) : ::Crig::Wire::WireEvent(T) forall T
           ::Crig::Wire::WireEvent(T).known(decode.call(data))
-        rescue error : JSON::ParseException
-          ::Crig::Wire::WireEvent(T).corrupt(error)
+        rescue error : JSON::Error
+          # A recognized frame that does not decode is corrupt, whether the JSON
+          # did not parse or a typed field did not deserialize
+          # (`JSON::SerializableError`) — upstream's serde error covers both.
+          # `WireEvent`'s corrupt slot holds a parse failure, so both are stated
+          # as one, keeping the parser's words for the driver to classify.
+          ::Crig::Wire::WireEvent(T).corrupt(
+            JSON::ParseException.new(error.message || "malformed frame", 0, 0),
+          )
         end
 
         # Presence and first string value for each requested top-level key.

@@ -7,6 +7,7 @@ require "./gemini/transcription"
 require "./gemini/model_listing"
 require "./gemini/image_generation"
 require "./gemini/cached_content"
+require "./gemini/verify_wire"
 
 module Crig
   module Providers

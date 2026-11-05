@@ -18,8 +18,8 @@ describe Crig::Driver do
       response.text.should eq("hi")
     end
 
-    it "raises on a corrupt frame" do
-      expect_raises(JSON::ParseException) do
+    it "raises the unified decode failure on a corrupt frame" do
+      error = expect_raises(Crig::ProviderError) do
         Crig::Driver.decode_body(
           WireSpecEchoWire.new,
           WireSpecFold.new,
@@ -27,6 +27,9 @@ describe Crig::Driver do
           Crig::Wire::Reply.new(provider: "echo"),
         )
       end
+      error.kind.should eq(Crig::ErrorKind::Json)
+      # The parser's own words survive the classification.
+      error.message.to_s.should start_with("JsonError:")
     end
   end
 
@@ -68,14 +71,16 @@ describe Crig::Driver do
       item.kind.unknown?.should be_true
     end
 
-    it "turns a corrupt frame into the error that ends the reply" do
+    it "turns a corrupt frame into the unified failure that ends the reply" do
       corrupt = Crig::Wire::WireEvent(Tuple(WireSpecEnd, JSON::Any)).corrupt(
         JSON::ParseException.new("bad", 0, 0)
       )
 
-      expect_raises(JSON::ParseException) do
+      error = expect_raises(Crig::ProviderError) do
         Crig::Driver.triage(corrupt)
       end
+      error.kind.should eq(Crig::ErrorKind::Json)
+      error.message.to_s.should contain("bad")
     end
   end
 
