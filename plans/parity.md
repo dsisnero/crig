@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's one remaining item (the tool/memory report conversions, owned by #2589), after which Phase 9 owes Anthropic's and Gemini's verify wires. The unified error and its verify verdict landed — `CompletionError` and `Client::VerifyError` are deleted; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's error-taxonomy specs, then its credential/diagnostic redaction (#2546); its modality/span item waits on Phase 6. The unified error, its verify verdict and the tool/memory reports all landed — `CompletionError` and `Client::VerifyError` are deleted, and `ErrorKind::Tool` carries its payload; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,26 +36,41 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — the one item that remains after the unified error
-and its verify verdict landed. The error surface is finished: the
-`CompletionError` stand-in, its raise sites and its retry bridge are gone, and
-so is `Client::VerifyError`; `OpenAI::Client#verify` now drives the dialect's
-verify wire and reads a refused credential as `ProviderError`'s
-`InvalidAuthentication` verdict. What is left:
+**Current focus:** Phase 4 — the error surface is complete. The unified error
+covers every operation, the `CompletionError` and `Client::VerifyError`
+stand-ins are gone, and a tool or memory failure now reports as
+`ErrorKind::Tool` (with its own kind beside it) or `MemoryBackend`/
+`MemoryPolicy`/`Internal`. Three Phase 4 items are still open, in this order:
 
-**The tool/memory report conversions** —
-`ErrorReport.from(ToolExecutionError)` and `ErrorReport.from(MemoryError)`
-(upstream `error.rs`), plus the `ErrorKind::Tool(ToolErrorKind)` payload variant
-Crystal's enum cannot carry. They are owned by the tool-surface item (#2589) and
-listed in both the Phase 4 and tool-surface **Deferred into this phase**
-entries in [`plans/v43.md`](./v43.md); land them with that item, not before it.
+1. **The error-taxonomy specs** (upstream `error/tests.rs`). The port has
+   paraphrased cells for many of that file's cases, so the first step is to
+   read its cell list against `spec/crig/provider_error_spec.cr`,
+   `spec/crig/error_report_spec.cr`, `spec/crig/encode_error_spec.cr`,
+   `spec/crig/streaming/relayed_spec.cr` and the two new report specs, and port
+   the cells with no counterpart — the ones to check first are
+   `reports_match_the_replaced_error_enums`, `request_building_failures_share_one_shape`,
+   `http_reports_retain_body_and_headers`,
+   `provider_reports_retain_structured_provider_metadata`,
+   `a_provider_response_travels_with_the_report`, and the four
+   `a_relayed_report_*` cells. Two are already paraphrased:
+   `wrapped_memory_error_retains_nested_sources` and the document variant share
+   the `["backend failed", "document"]` chain cell in
+   `spec/crig/provider_error_spec.cr`.
+2. **Credential and diagnostic redaction** (upstream #2546). `Wire::Secret` is
+   ported and the OpenAI leg of `wire/secret/tests.rs` is pinned; the
+   cross-provider cell (`a_reloaded_wire_sends_no_credential_sentinel`) needs
+   Anthropic's, Gemini's and Cohere's configurations, which are Phase 9's
+   wires — so land what the OpenAI family can state now and register the rest
+   with those wires.
+3. **Standardize the modality request builders and unify the GenAI spans**
+   (upstream #2583) — this one moves with Phase 6's `Traced` fold; do it there.
 
-**After that, Phase 9** owes the per-provider wires registered in its own
+**After Phase 4, Phase 9** owes the per-provider wires registered in its own
 deferred list: Anthropic's and Gemini's credential checks on
 `Crig::Operation::Verify` (their clients' `verify` then follows the
-`OpenAI::Client#verify` shape above — build the dialect's wire, drive it through
+`OpenAI::Client#verify` shape — build the dialect's wire, drive it through
 `Driver::Model` + `HttpTransport`, let `#verify` apply the verdict) and
-VoyageAI's rerank wire on `Crig::Operation::Rerank`. The inventory now carries
+VoyageAI's rerank wire on `Crig::Operation::Rerank`. The inventory carries
 `not started` rows for both client checks.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
@@ -85,6 +100,28 @@ upstream cell, none blocking the items above):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `12aa329` Phase 4 — the tool and memory reports: a tool failure is now an
+  `ErrorReport`. `ToolExecutionError#report` builds `ErrorKind::Tool` carrying
+  the tool's own classification, its retry verdict, the message and the tool's
+  code/http status/refusal; `#is_retryable?` answers the explicit override first
+  and the kind's default second, so `retryable`, `is_retryable?` and the report
+  agree for all nine kinds. Because a Crystal enum holds no data, the payload
+  travels beside the kind on `ErrorReport#tool_kind` and the report's JSON —
+  now hand-written so the field can take two shapes — states it as upstream's
+  externally tagged enum does (`{"kind":{"tool":"timeout"}}`), refusing a pair
+  that disagrees in either direction. `ErrorKind` gained `Tool`,
+  `MemoryBackend` and `MemoryPolicy`; `MemoryError#report` maps its three kinds
+  and is never retryable; `ErrorReport.source_chain` is the one chain helper the
+  provider, tool and memory reports share. `ToolErrorKind` moved to
+  `src/crig/tool/error_kind.cr` — one table for name, default retryability and
+  default feedback — and `ToolExecutionError.new` now starts its verdict at the
+  kind's default, as upstream's constructor does. Coverage: new
+  `spec/crig/tool/error_report_spec.cr` (the three ported cells, the wire form
+  and its round-trip, and the invariant), the `memory_error_kinds` cell in
+  `spec/crig/memory_spec.cr`, and the kind-code cell in
+  `spec/crig/provider_error_spec.cr`. `make format`, `make lint`, `make test`
+  (3008 examples) green.
 
 - `8295e5b` Phase 4 — the credential check reaches the client surface: `OpenAI::Client`
   gains `#config` (the OPENAI dialect, its credential, base URL and
