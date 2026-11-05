@@ -1,3 +1,5 @@
+require "../wire/secret"
+
 module Crig
   module Client
     class ClientBuilderError < Exception
@@ -26,20 +28,30 @@ module Crig
       abstract def capable? : Bool
     end
 
+    # A bearer credential. The value is a `Crig::Wire::Secret`, so a client
+    # holding one never renders it; `token` and `into_header` are the ways to
+    # reach it, and each is a place it can leak (upstream holds a `Secret`
+    # here too, #2546).
     struct BearerAuth
       include ApiKey
 
-      getter token : String
+      getter secret : Crig::Wire::Secret
 
-      def initialize(@token : String)
+      def initialize(token : String | Crig::Wire::Secret)
+        @secret = token.is_a?(Crig::Wire::Secret) ? token : Crig::Wire::Secret.from(token)
       end
 
       def self.from(value) : self
         new(value.to_s)
       end
 
+      # The credential itself, for the request that sends it.
+      def token : String
+        @secret.expose
+      end
+
       def into_header : {String, String}
-        {"Authorization", "Bearer #{@token}"}
+        {"Authorization", "Bearer #{token}"}
       end
     end
 

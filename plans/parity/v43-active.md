@@ -7,9 +7,10 @@
 > **Being worked on now:** Phase 9 — its provider deltas are the live work: the
 > deferred wires are done (Anthropic's and Gemini's credential checks,
 > VoyageAI's rerank wire, which also retired `RerankError`), and Gemini now
-> reports upstream's `gcp.gemini` name everywhere it states one, leaving
-> Cohere's redaction leg and the legacy credential-value sweep, then the
-> streaming/citation/cache deltas. Phase 4
+> reports upstream's `gcp.gemini` name everywhere it states one. The legacy
+> credential-value sweep is under way — the shared `Crig::BearerAuth` holds a
+> `Wire::Secret` now — leaving the per-client `api_key : String` families,
+> Cohere's redaction leg and the streaming/citation/cache deltas. Phase 4
 > is complete except its modality/span item, which lands with Phase 6. The
 > unified error, its verify verdict, the tool/memory reports, the
 > `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction are

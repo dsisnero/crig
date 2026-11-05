@@ -184,6 +184,21 @@ describe Crig::BearerAuth do
     auth.into_header.should eq({"Authorization", "Bearer secret"})
     Crig::BearerAuth.from("token").token.should eq("token")
   end
+
+  # The credential is a `Wire::Secret`, so a client that holds one never
+  # states it in its rendering; `token` and `into_header` are the only ways
+  # to reach it (upstream #2546).
+  it "never renders the credential it holds" do
+    auth = Crig::BearerAuth.new("sk-live-do-not-print")
+
+    auth.token.should eq("sk-live-do-not-print")
+    auth.into_header.should eq({"Authorization", "Bearer sk-live-do-not-print"})
+    auth.inspect.should contain("[redacted]")
+    auth.inspect.should_not contain("sk-live-do-not-print")
+    auth.to_s.should_not contain("sk-live-do-not-print")
+    auth.secret.expose.should eq("sk-live-do-not-print")
+    auth.secret.should eq(Crig::Wire::Secret.from("sk-live-do-not-print"))
+  end
 end
 
 describe Crig::Nothing do
