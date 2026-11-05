@@ -1,14 +1,25 @@
 require "http/client"
+require "../../wire/secret"
 
 module Crig
   module Providers
     module Gemini
       GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com"
 
+      # Gemini's credential. It is a `Wire::Secret`, so no rendering of the key —
+      # or of the client, its ext or its builder — states it; `api_key` (on the
+      # exts) and `value` (here) are the accessors that reach it, and only the
+      # query and header that send it do.
       struct GeminiExt
-        getter api_key : String
+        getter secret : Crig::Wire::Secret
 
-        def initialize(@api_key : String)
+        def initialize(secret : String | Crig::Wire::Secret)
+          @secret = secret.is_a?(Crig::Wire::Secret) ? secret : Crig::Wire::Secret.from(secret)
+        end
+
+        # The credential itself, for the `?key=` query that sends it.
+        def api_key : String
+          @secret.expose
         end
       end
 
@@ -16,9 +27,15 @@ module Crig
       end
 
       struct GeminiInteractionsExt
-        getter api_key : String
+        getter secret : Crig::Wire::Secret
 
-        def initialize(@api_key : String)
+        def initialize(secret : String | Crig::Wire::Secret)
+          @secret = secret.is_a?(Crig::Wire::Secret) ? secret : Crig::Wire::Secret.from(secret)
+        end
+
+        # The credential itself, for the `x-goog-api-key` header that sends it.
+        def api_key : String
+          @secret.expose
         end
       end
 
@@ -26,13 +43,19 @@ module Crig
       end
 
       struct GeminiApiKey
-        getter value : String
+        getter secret : Crig::Wire::Secret
 
-        def initialize(@value : String)
+        def initialize(secret : String | Crig::Wire::Secret)
+          @secret = secret.is_a?(Crig::Wire::Secret) ? secret : Crig::Wire::Secret.from(secret)
         end
 
-        def self.from(value : String) : self
+        def self.from(value : String | Crig::Wire::Secret) : self
           new(value)
+        end
+
+        # The credential itself.
+        def value : String
+          @secret.expose
         end
       end
 
@@ -54,7 +77,7 @@ module Crig
 
         def build : Client
           api_key = @api_key || raise "GEMINI_API_KEY not set"
-          Client.new(api_key.value, @base_url)
+          Client.new(api_key.secret, @base_url)
         end
       end
 
@@ -89,7 +112,7 @@ module Crig
         getter ext : GeminiExt
         getter base_url : String
 
-        def initialize(api_key : String, @base_url : String = GEMINI_API_BASE_URL)
+        def initialize(api_key : String | Crig::Wire::Secret, @base_url : String = GEMINI_API_BASE_URL)
           @ext = GeminiExt.new(api_key)
         end
 
@@ -103,7 +126,7 @@ module Crig
         end
 
         def self.from_val(input : GeminiApiKey) : self
-          new(input.value)
+          new(input.secret)
         end
 
         # Check that the provider accepts the configured key (upstream
@@ -153,7 +176,7 @@ module Crig
         end
 
         def interactions_api : InteractionsClient
-          InteractionsClient.new(@ext.api_key, @base_url)
+          InteractionsClient.new(@ext.secret, @base_url)
         end
 
         def completion_model(model : String) : Crig::Providers::Gemini::CompletionModel
@@ -165,7 +188,7 @@ module Crig
         getter ext : GeminiInteractionsExt
         getter base_url : String
 
-        def initialize(api_key : String, @base_url : String = GEMINI_API_BASE_URL)
+        def initialize(api_key : String | Crig::Wire::Secret, @base_url : String = GEMINI_API_BASE_URL)
           @ext = GeminiInteractionsExt.new(api_key)
         end
 
@@ -175,7 +198,7 @@ module Crig
         end
 
         def self.from_val(input : GeminiApiKey) : self
-          new(input.value)
+          new(input.secret)
         end
 
         def build_uri(path : String, sse : Bool = false) : String
@@ -206,7 +229,7 @@ module Crig
         end
 
         def generate_content_api : Client
-          Client.new(@ext.api_key, @base_url)
+          Client.new(@ext.secret, @base_url)
         end
 
         def completion_model(model : String) : Crig::Providers::Gemini::Interactions::InteractionsCompletionModel
