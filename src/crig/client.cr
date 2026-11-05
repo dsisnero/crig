@@ -47,5 +47,4 @@ module Crig
   alias TranscriptionModelHandle = Client::TranscriptionModelHandle
   alias VerifyClient = Client::VerifyClient
   alias VerifyClientDyn = Client::VerifyClientDyn
-  alias VerifyError = Client::VerifyError
 end

@@ -44,12 +44,6 @@ module Crig
       err.provider_response_status.should eq(200)
     end
 
-    it "VerifyError responds to provider_response helpers" do
-      err = Client::VerifyError.from_http_response(200, "ok")
-      err.provider_response_body.should eq("ok")
-      err.provider_response_status.should eq(200)
-    end
-
     it "RerankError responds to provider_response helpers" do
       err = RerankError.from_http_response(200, "ok")
       err.provider_response_body.should eq("ok")

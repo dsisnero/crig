@@ -67,6 +67,8 @@ module Crig
       end
 
       struct Client
+        include Crig::Client::VerifyClient
+
         getter api_key : Crig::BearerAuth
         getter base_url : String
         getter system_instructions_placement : SystemInstructionsPlacement
@@ -114,6 +116,31 @@ module Crig
 
         def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::OpenAI::EmbeddingModel
           Crig::Providers::OpenAI::EmbeddingModel.make(self, model, ndims)
+        end
+
+        # The configuration this client states (upstream `OpenAIConfig` on the
+        # OPENAI dialect): the credential, the base URL, and where Rig's system
+        # instructions go. A wire the client builds reads its provider facts
+        # from here, as the dialect-based clients do with their own configs.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig
+            .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, @api_key.token)
+            .with_base_url(@base_url)
+            .with_system_instructions_placement(@system_instructions_placement)
+        end
+
+        # Check that the provider accepts the configured credential (upstream
+        # `Client::verify`): the verify wire sends the dialect's empty check
+        # request and the reply's status is the answer. A 401 or 403 is the
+        # credential's verdict (`ProviderError::InvalidAuthentication`),
+        # keeping the reply; every other failure is the provider failure it is.
+        def verify : Nil
+          Crig::Driver::Model.new(
+            config.verify,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          ).verify
         end
 
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response

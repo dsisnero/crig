@@ -1,12 +1,4 @@
 require "../spec_helper"
-describe Crig::VerifyError, tags: %w[verify error] do
-  it "builds parity-style verification errors" do
-    Crig::VerifyError.invalid_authentication.message.should eq("invalid authentication")
-    Crig::VerifyError.provider_error("boom").message.should eq("provider error: boom")
-    Crig::VerifyError.http_error("timeout").message.should eq("http error: timeout")
-  end
-end
-
 describe Crig::VerifyClient, tags: %w[verify client] do
   it "verifies through the concrete client interface" do
     client = SuccessfulVerifyClient.new
@@ -16,10 +8,10 @@ describe Crig::VerifyClient, tags: %w[verify client] do
     client.verified?.should be_true
   end
 
-  it "surfaces provider verification failures" do
+  it "surfaces a refused credential as the unified verdict" do
     client = FailingVerifyClient.new
 
-    expect_raises(Crig::VerifyError, "provider error: boom") do
+    expect_raises(Crig::ProviderError, /invalid authentication/) do
       client.verify
     end
   end

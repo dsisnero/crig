@@ -413,8 +413,8 @@ module Crig
         end
 
         # Whether this dialect offers a credential check that does not consume
-        # tokens. Upstream's `verify` wire is not ported, so the check is a
-        # configuration fact rather than an encodable request.
+        # tokens. A dialect without one (a token exchange, say) refuses the
+        # request rather than spending tokens on it.
         def verify? : Bool
           !@dialect.quirks.verify_path.empty?
         end

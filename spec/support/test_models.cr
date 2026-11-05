@@ -1071,7 +1071,9 @@ class FailingVerifyClient
   include Crig::VerifyClient
 
   def verify : Nil
-    raise Crig::VerifyError.provider_error("boom")
+    raise Crig::ProviderError.invalid_authentication(
+      Crig::ProviderResponseError.new(401, "bad key"),
+    )
   end
 end
 
