@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 9's per-provider wires** (Anthropic's and Gemini's credential checks, VoyageAI's rerank), which also carry Phase 4's remaining redaction legs. Phase 4 is complete except its modality/span item, which lands with Phase 6; the unified error, its verify verdict, the tool/memory reports, the `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction all landed — `CompletionError` and `Client::VerifyError` are deleted, `ErrorKind::Tool` carries its payload. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 9's remaining wires** (Gemini's credential check, then VoyageAI's rerank), which also carry Phase 4's remaining redaction legs. Anthropic's check landed (wire + client + key redaction); Phase 4 is complete except its modality/span item, which lands with Phase 6 — the unified error, its verify verdict, the tool/memory reports, the `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction all landed. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,36 +36,30 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 9's per-provider wires.** Phase 4 is complete except its
-modality/span item, which lands with Phase 6. Phase 9 owes, in this order:
+**Current focus: Phase 9's remaining per-provider wires**, in this order:
 
-1. **Anthropic's credential check** (upstream `providers/anthropic/wire.rs`:
-   `AnthropicConfig#verify` → a `Verify` wire). It mirrors the OpenAI family's
-   `Wire::Verify` (`src/crig/providers/openai/wire/verify_wire.cr`): the same
-   `Crig::Operation::Verify` + `VerifyDecoder`, a `GET` of the dialect's check
-   path with Anthropic's own headers (`x-api-key`, `anthropic-version`, the
-   betas), and `EncodeError.request` for a provider that cannot check a
-   credential without spending tokens. The client's `verify` then follows
-   `OpenAI::Client#verify` (`src/crig/providers/openai/client.cr`) — build the
-   wire, drive it through `Driver::Model` + `HttpTransport`, let `#verify` apply
-   the 401/403 verdict — and `spec/crig/driver/verify_spec.cr` is the pattern.
-   This wire also carries the Anthropic legs of upstream #2546:
-   `a_config_reloads_without_its_credential` and
-   `a_reloaded_wire_sends_no_credential_sentinel`, which the inventory lists as
-   `partial` on the OpenAI row and `not started` on the Anthropic one.
-2. **Gemini's credential check** (`providers/gemini/model_listing.rs`: a
-   `VerifyKey` wire, on the same operation), plus Gemini's
-   `gemini_encoded_debug_redacts_query_without_removing_authentication` — its
-   credential travels as a `?key=` query, so the encoded rendering must drop the
-   query while keeping the method and path.
-3. **VoyageAI's rerank wire** (`providers/voyageai/wire.rs`): its own request
+1. **Gemini's credential check** (`providers/gemini/model_listing.rs`: a
+   `VerifyKey` wire, on `Crig::Operation::Verify`). Copy the shape Anthropic's
+   just landed (`src/crig/providers/anthropic/verify_wire.cr`): a `GET` of the
+   dialect's check path with the provider's own headers, `VerifyDecoder`, the
+   client's `#verify` driving it through `Driver::Model` + `HttpTransport`, and
+   `spec/crig/providers/anthropic/verify_spec.cr` as the spec pattern (path and
+   headers, the 401/403 verdict over a real reply, a server failure keeping its
+   reply, the rendering, and the `VerifyClient` contract). Gemini authenticates
+   with a `?key=` **query**, so its cell must also pin
+   `gemini_encoded_debug_redacts_query_without_removing_authentication` — the
+   encoded rendering drops the query and keeps the method and path — which is
+   Phase 4's last redaction leg.
+2. **VoyageAI's rerank wire** (`providers/voyageai/wire.rs`): its own request
    shape (`return_documents`, `top_k`, `truncation`) and decoder over
    `Crig::Operation::Rerank`, replacing the legacy `RerankModel#rerank` client
-   path (and retiring `RerankError` with it).
+   path and retiring `RerankError` with it.
 
-Each is registered in Phase 9's **Deferred into this phase** list, which also
-carries the remaining Cohere redaction leg; the inventory has `not started` rows
-for both client checks.
+Both are registered in Phase 9's **Deferred into this phase** list, which also
+carries Cohere's redaction leg and the legacy clients' credential-value sweep
+(`Crig::BearerAuth` and each provider's `api_key : String` field still render
+their token; `AnthropicKey` is the `Wire::Secret` pattern to follow). The
+inventory carries a `not started` row for Gemini's client check.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -95,6 +89,26 @@ upstream cell, none blocking the items above):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `905ecab` Phase 9 — Anthropic's credential check (upstream
+  `providers/anthropic/wire.rs::Verify`, `client/verify.rs`).
+  `Anthropic::Wire::Verify` holds the client and `GET`s `{base_url}/v1/models`
+  with `x-api-key`, `anthropic-version` and the betas — the Messages API's own
+  model list, so the check spends no tokens — framed `Whole` with an empty body
+  over `Crig::Operation::Verify` + `VerifyDecoder`. `Anthropic::Client#verify`
+  drives it through `Driver::Model` + `HttpTransport` and lets `#verify` apply
+  the verdict, so a 401/403 is `ProviderError`'s `InvalidAuthentication`
+  (reply kept, never retried) and any other failure keeps its reply and retry
+  verdict; the client includes `Crig::Client::VerifyClient`.
+  `AnthropicKey` now holds its token as a `Wire::Secret`, closing a real leak —
+  `Client#inspect` used to print `@token="sk-ant-…"` — while `token` still
+  feeds the `x-api-key` header. Coverage: new
+  `spec/crig/providers/anthropic/verify_spec.cr` (the check's method, path and
+  three headers, the 401/403 verdict over a real reply, a 529 keeping its reply
+  and `Retry-After` verdict, the encoded rendering keeping method and path and
+  never the key, the client's rendering, and the `VerifyClient` contract).
+  Inventory: `Client.verify` moves to `ported` and the wire gets its row.
+  `make format`, `make lint`, `make test` (3017 examples) green.
 
 - `0dc6a68` Phase 4 — credential and diagnostic redaction (#2546). A resolved token no
   longer renders anywhere: `ChatGPT::OAuth::AuthContext` and
