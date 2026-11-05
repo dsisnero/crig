@@ -37,12 +37,13 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 ### Pick up here (next session)
 
 **Current focus:** Phase 4 — retiring `CompletionError`, the last stand-in.
-Slices 1, 2a, 2b and 3 have landed (`8d8b7e3`: the compatible adapters' tail;
-`180a12b`: the OpenAI family's Responses API half; `b8f245b`: its Chat half
-plus xAI, which retired the compatible-SSE divergence and flipped the carrier
-fields; `752f63b`: Gemini), so the OpenAI family and Gemini now report
-`ProviderError`; the next slice is OpenRouter. Everything else the unified
-error unblocked has landed
+Slices 1, 2a, 2b, 3 and 4 have landed (`8d8b7e3`: the compatible adapters'
+tail; `180a12b`: the OpenAI family's Responses API half; `b8f245b`: its Chat
+half plus xAI, which retired the compatible-SSE divergence and flipped the
+carrier fields; `752f63b`: Gemini; `8f2a6ac`: OpenRouter), so the OpenAI
+family, Gemini and OpenRouter now report `ProviderError`; what is left is the
+non-chat legacy families and the final cut. Everything else the unified error
+unblocked has landed
 (`Model#verify`'s verdict, a failed page's `with_route`, the transport's
 failures, the relay's report, `EncodeError` on every encode path, the
 wire/writer stand-ins and the embedding boundaries). The epic's recipe, ordered
@@ -54,7 +55,7 @@ complete, and Phase 12's cassette harness is complete.
    request-error classification. This is what the unary failure's HTTP
    status/header enrichment and the relay's `ErrorReport` need. Its stand-ins
    are down to `CompletionError` itself (the type, the bridge, and the
-   legacy families still raising it — OpenRouter, Anthropic, Cohere, Ollama and
+   non-chat legacy families still raising it — Anthropic, Cohere, Ollama and
    Mistral); `Wire::RequestError`,
    `Wire::TruncatedError`, `MalformedToolInput`, `DuplicateCallId` and
    `PromptError.malformed_tool_input` already became the unified type, its
@@ -62,30 +63,35 @@ complete, and Phase 12's cassette harness is complete.
    page its provider and request path (`model::listing::with_route`) and lets
    the `Verify` wire report a refused credential instead of a status.
 
-**Next step — slice 4, OpenRouter** (one commit). ≈45 refs, measured at the
-Gemini slice:
+**Next step — slice 5, the non-chat legacy families** (one commit each).
+Measured at `8f2a6ac`:
 
-| file | refs |
-| --- | --- |
-| `openrouter/completion.cr` | 44 |
-| `openrouter/streaming.cr` | 1 |
+| family | refs | files |
+| --- | --- | --- |
+| Ollama | 25 | `providers/ollama.cr` |
+| Mistral | 24 | `providers/mistral/completion.cr` |
+| Cohere | 26 | `providers/cohere/{completion,streaming}.cr` |
+| Anthropic | 23 | `providers/anthropic/{completion,streaming,model_listing}.cr` |
 
-OpenRouter's completion model is a legacy HTTP adapter on the shared Chat
-conversion, so it follows the established split: request building is
-`EncodeError.request` with a `#build_request` boundary on the model, reply
-reading is `ProviderError.response`/`.json`, a non-success reply keeps its
-status, body, headers and request id, and a provider's own words without a
-preserved reply are `ProviderError.provider`. Its `PromptError`/`StreamingError`
-carriers already hold `ProviderError` (slice 2b), so no field flip is needed.
+These are the last adapters with their **own** error families rather than the
+shared Chat conversion, so they need the recipe's classification by hand: the
+response decoders' shape refusals are `ProviderError.response`, a parse is
+`.json`, a non-success reply keeps its status/body/headers/request id, a
+provider's own envelope without a preserved reply is `.provider`, and a request
+the adapter cannot build is `EncodeError.request` with a boundary on the model
+(the same `#build_request` shape the Responses, xAI, Gemini and OpenRouter
+models use). `anthropic/model_listing.cr` and `groq/model_listing.cr` follow
+the Gemini listing cell: a non-success page is the preserved reply and a
+malformed entry is `.response`.
 
 Read the recipe table, gotchas 1–5 and the ordering in
 [`plans/v43.md`](./v43.md)'s stand-in item, section "Retiring
 `CompletionError`", before touching a raise site — and pin the classification
-in specs first (the Gemini slice's
-`spec/crig/providers/gemini/error_boundaries_spec.cr` is the pattern). After
-OpenRouter: Anthropic/Cohere/Ollama/Mistral one commit each, then the final cut
-(delete the type, the bridge, `AgentRunner#retryable_provider_failure?`, and
-`spec/crig/completion/error_spec.cr`'s coverage of it).
+in specs first (`spec/crig/providers/{gemini,openrouter}/error_boundaries_spec.cr`
+are the pattern). After the four families: the final cut, which deletes the
+type, the `AgentRunner#retryable_provider_failure?` bridge,
+`PromptError#completion_error`'s remaining use and
+`spec/crig/completion/error_spec.cr`'s coverage of it.
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the operations):
@@ -108,6 +114,19 @@ upstream cell, none blocking the operations):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `8f2a6ac` Phase 4 — OpenRouter speaks the unified error (slice 4 of "Retiring
+  `CompletionError`"): `openrouter/{completion,streaming}.cr` raise
+  `ProviderError` — request building (`UserContent.from_openai`/`from_core`,
+  `Message.from_openai`/`from_core_message`) is `EncodeError.request` behind a
+  `#request_body` boundary, reply reading is `ProviderError.response`, the
+  reply envelope's own `message` is `.provider`, and a streamed completed tool
+  call with unparseable arguments is now
+  `ProviderError.malformed_tool_input` carrying an
+  `Operation::MalformedToolInput` payload. Coverage: new
+  `spec/crig/providers/openrouter/error_boundaries_spec.cr` (13 cells), plus
+  the converted OpenRouter specs. Measured after this slice: 121
+  `CompletionError` occurrences in `src/` and 78 across 31 spec files.
 
 - `752f63b` Phase 4 — Gemini speaks the unified error (slice 3 of "Retiring
   `CompletionError`"): `completion.cr`, `streaming.cr`, `client.cr`,
@@ -185,8 +204,8 @@ upstream cell, none blocking the operations):
   in rather than the `OneOrMany.many` shim's `EmptyListError`: the emptiness
   test runs before it. Coverage:
   `spec/crig/providers/compatible_error_boundaries_spec.cr` (10 cells).
-  Remaining in Phase 4: OpenRouter, the non-chat families (Anthropic, Cohere,
-  Ollama, Mistral), the final cut that deletes the type, the tool/memory report
+  Remaining in Phase 4: the non-chat families (Ollama, Mistral, Cohere,
+  Anthropic), the final cut that deletes the type, the tool/memory report
   conversions, the error-taxonomy specs, credential redaction, and the modality
   builders.
 
