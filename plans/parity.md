@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 4's unified operation error**; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 4's final cut** (delete `CompletionError`, its last eight raise sites and the retry bridge); Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,64 +36,57 @@ Only one phase is live at a time. Resume from **Next up** here, take the item in
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — the final cut. Every adapter family now raises
-`ProviderError`: the compatible tail (`8d8b7e3`), the OpenAI family's Responses
-half (`180a12b`) and Chat half plus xAI (`b8f245b`, which also retired the
-compatible-SSE divergence and flipped the carrier fields), Gemini (`752f63b`),
-OpenRouter (`8f2a6ac`), and the non-chat families Ollama (`0a2ff9f`), Mistral
-(`749f3b3`), Cohere (`c660f18`) and Anthropic (`b50be6b`). What is left is the
-final cut: delete `Crig::Completion::CompletionError`, the
-`AgentRunner#retryable_provider_failure?` bridge, and the last stand-in raises
-in `completion/request.cr`, `agent/completion.cr`,
-`streaming/parts_accumulator.cr` and the handful of adapters that still name
-the type. Everything else the unified error
-unblocked has landed
+**Current focus:** Phase 4 — the final cut, the last step of "Retiring
+`CompletionError`". Every adapter family already raises `ProviderError`: the
+compatible tail (`8d8b7e3`), the OpenAI family's Responses half (`180a12b`) and
+Chat half plus xAI (`b8f245b`, which also retired the compatible-SSE divergence
+and flipped the carrier fields), Gemini (`752f63b`), OpenRouter (`8f2a6ac`),
+and the non-chat families Ollama (`0a2ff9f`), Mistral (`749f3b3`), Cohere
+(`c660f18`) and Anthropic (`b50be6b`). What remains is deleting the type
+itself, its eight remaining raise sites and the retry bridge — the table below
+is the whole job. Everything else the unified error unblocked has landed
 (`Model#verify`'s verdict, a failed page's `with_route`, the transport's
 failures, the relay's report, `EncodeError` on every encode path, the
 wire/writer stand-ins and the embedding boundaries). The epic's recipe, ordered
 slices and gotchas are in [`plans/v43.md`](./v43.md)'s stand-in item, section
-"Retiring `CompletionError`". Phase 2's operations are complete, Phase 7 is
-complete, and Phase 12's cassette harness is complete.
+"Retiring `CompletionError`", item 6. Phase 2's operations, Phase 7 and Phase
+12's cassette harness are complete.
 
-1. **Phase 4 — unified operation error** (a `ProviderError`-style type) and
-   request-error classification. This is what the unary failure's HTTP
-   status/header enrichment and the relay's `ErrorReport` need. Its stand-ins
-   are down to `CompletionError` itself (the type, the bridge, and the last
-   shared raise sites — `completion/request.cr`'s request validation,
-   `agent/completion.cr`'s tool-choice guards, `streaming/parts_accumulator.cr`,
-   Perplexity, Venice and the two model listings); `Wire::RequestError`,
-   `Wire::TruncatedError`, `MalformedToolInput`, `DuplicateCallId` and
-   `PromptError.malformed_tool_input` already became the unified type, its
-   payloads or `PromptError::Report`. It is also what gives a failed listing
-   page its provider and request path (`model::listing::with_route`) and lets
-   the `Verify` wire report a refused credential instead of a status.
+**Next step — the final cut** (one commit). 23 `CompletionError` matches
+remain in `src/`, measured at `b50be6b` — but three of them are only message
+prefixes (`agent/prompt_request/streaming.cr:26/30`, `extractor.cr:24`), so
+there are **20 real references**, and only eight places still *raise*:
 
-**Next step — the final cut** (one commit). 23 `CompletionError` occurrences
-remain in `src/`, measured at `b50be6b`:
+| file | refs | what it is | becomes |
+| --- | --- | --- | --- |
+| `completion/request.cr` | 5 | `invalid_request` on message validation and `replayable_to`'s empty-turn refusal | `ProviderError.request` |
+| `completion.cr` | 4 | the type, its `Kind`, its `prepare` factory, `PromptError::Kind::CompletionError` | **delete** |
+| `perplexity/completion.cr` | 3 | non-text content, no choices, no assistant message | `ProviderError.response` |
+| `agent/completion.cr` | 3 | the tool-choice guards (required-without-tools, specific-without-names, names-unadvertised) | `ProviderError.request` |
+| `agent/runner.cr` | 2 | the `retryable_provider_failure?` bridge (one ref + its comment) | **delete**; loops rescue `ProviderError` |
+| `streaming/parts_accumulator.cr` | 1 | streamed tool input that is malformed JSON | `ProviderError.malformed_tool_input`; `parse_tool_arguments` has only the raw text, but its caller `tool_input_end` has the name/call id/arguments, so build the payload there (`.response` is the fallback) |
+| `groq/model_listing.cr` | 1 | a non-success listing page | the preserved reply, as Gemini's listing cell |
+| `venice/web_search_mode.cr` | 1 | an unknown web-search mode in `additional_params` | `ProviderError.request` |
 
-| file | refs |
-| --- | --- |
-| `completion/request.cr` | 5 |
-| `completion.cr` | 4 (the type itself, its `Kind`, the `PromptError` kind) |
-| `perplexity/completion.cr` | 3 |
-| `agent/completion.cr` | 3 |
-| `agent/runner.cr` | 2 (the `retryable_provider_failure?` bridge) |
-| `agent/prompt_request/streaming.cr` | 2 |
-| `streaming/parts_accumulator.cr`, `venice/web_search_mode.cr`,
-  `groq/model_listing.cr`, `extractor.cr` | 1 each |
+Order that keeps each step green: convert the eight raise sites (spec-first,
+per the pattern below); delete `AgentRunner#retryable_provider_failure?` and let
+the loops rescue `ProviderError` alone; delete the type, its `Kind`, the
+`PromptError`/`StreamingError` `completion_error` carriers and their
+`Kind::CompletionError` names if nothing else uses them; delete
+`spec/crig/completion/error_spec.cr`'s coverage, moving the
+`provider_response_*` helper/funnel/code specs and the
+request-validation/reasoning-replay/tool-choice cells to `ProviderError`
+equivalents. The six new `error_boundaries_spec.cr` files and the
+`*_reasoning_issuer_spec.cr` cells that say `expect_raises(CompletionError)`
+follow the raise sites they exercise.
 
-Order that keeps each step green: convert the remaining raise sites first
-(`completion/request.cr`'s validation is a request failure, `agent/completion.cr`'s
-tool-choice guards are request failures, the streamed malformed tool input is
-`ProviderError.malformed_tool_input`, the two listings follow the Gemini cell,
-Venice's mode parse and Perplexity's decode refusals are `.request`/`.response`,
-and `extractor.cr`'s `ExtractionError.completion_error` follows the carrier);
-then delete `AgentRunner#retryable_provider_failure?` in favour of
-`error.retryable?`; then delete the `CompletionError` class, its `Kind`, its
-`PromptError`/`StreamingError` kind name if it no longer names anything, and
-`spec/crig/completion/error_spec.cr`'s coverage of it (replacing whatever
-behaviour is upstream's with `ProviderError` equivalents); then update
-`plans/inventory/` and close Phase 4.
+Once that lands, `CompletionError` is gone, but **Phase 4 is not closed**: it
+still owes (a) the `Verify` wire reporting a refused credential as an
+authentication verdict rather than a status, and (b) the tool/memory report
+conversions (`ErrorReport.from(ToolExecutionError)`/`from(MemoryError)` and the
+`ErrorKind::Tool` payload), which the plan defers to the tool-surface item
+#2589. Update `plans/inventory/rust_port_inventory.tsv` for the retired error
+surface in the same commit.
 
 Read the recipe table, gotchas 1–5 and the ordering in
 [`plans/v43.md`](./v43.md)'s stand-in item, section "Retiring
@@ -1026,11 +1019,11 @@ a work item.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 306 files, 0 failures (~10 min first compile)
-crystal spec                           # 2925 examples, 0 failures, 0 errors
+ameba src spec                         # 309 files, 0 failures (~10 min first compile)
+crystal spec                           # 3001 examples, 0 failures, 0 errors
 ```
 
-Last green at the embedding-boundaries commit.
+Last green at the non-chat-families commits (`b50be6b`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts.
 Under heavy machine load a full `crystal spec` can stall for 30+ minutes
 without printing (load average 60+); it is not a failure until a re-run under a
@@ -1051,7 +1044,7 @@ are provider/modality follow-ups that largely do not block each other. Phases
 | 1 | Collection and usage semantics | in progress — usage/cache-cost, empty-turn validation, stream vocabulary, and the `ProviderResponseError` verdict are done; the `message.rs`/`provider_response.rs`/`streaming/mod.rs` data-shape and the `Streamed`/`Relayed` wiring are pending |
 | 2 | Wire model and transport ownership | in progress — framing, the frame classifier, `Secret`, `Encoded`/`Body`, the model-listing corpus, the `wire.rs` data-model vocabulary, the synchronous reply-decode core, the `Wire` contract plus the frame-fed `Driver`, the transport reply vocabulary (`Exchange`/`Opened`/`Opening`/`Transport`), `Driver::Model` (`call` + `stream` with `Streaming::Streamed`), request validation (`Operation#validate`/`Wire::RequestError`), the completion operation (`Completion`/`Finish`/`Turn` + `Streamed#partial`/`message_id`/`reasoning_issuer`), the buffered pending-call writer (`CallFragment`/`Pending`/`call_fragment`/`announce_pending`/`decorate_pending(_at)`/`pending_*`/`close_pending`/`drop_pending`/`DuplicateCallId`), the relayed completion stream (`Relayed`/`Streamed#into_relay`/`RelayedStream.relay`), the non-completion operations (`Embedding`/`Embedded`/`Stamp`, `ModelListing`/`ModelPage`/`Driver.follow_cursors`/`Driver::Model#list`), and the OpenAI Chat stream decoder (`Thoughts` + `OpenAI::Wire::Chat`), the HTTP transport (`Driver::HttpTransport` over any `HttpClientExt`), and the bundled client (`HttpClient::Native` over Crystal's `HTTP::Client`, with `ChatWire` + `Driver::Model` proven end to end over a real socket) are done; the `Encoded` observation projector hooks and the observing transport are Phase 6, `Verify`/`Rerank`/`Traced` are pending — which is what leaves the dialect table's rerank-limit policy unported (the per-dialect embedding width/limit policy landed with `Wire::Embeddings`) — and the unary failure enrichment is pending |
 | 3 | Client collapse to `Provider` + `Has*` | not started |
-| 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction, the unified operation error (`Crig::ProviderError`, `Crig::ErrorKind`, `Crig::ErrorReport`, the retry/transient tables, the report goldens), the transport's failures on the unified type, `Model#verify`'s credential verdict, a failed listing page's provider/path, the relay's report with `PromptError::Report`, the request-error classification (`EncodeError` on every encode path), the wire/writer stand-ins, and the embedding boundaries (width/count/usage refusals, no `EmbeddingError` translation) are done; migrating the legacy adapters off `CompletionError`, the tool/memory report conversions, modality builders, credential redaction, and the error-taxonomy specs are pending |
+| 4 | Operations and unified errors | in progress — `ToolOutput`/`ToolExecutionError` debug redaction, the unified operation error (`Crig::ProviderError`, `Crig::ErrorKind`, `Crig::ErrorReport`, the retry/transient tables, the report goldens), the transport's failures on the unified type, `Model#verify`'s credential verdict, a failed listing page's provider/path, the relay's report with `PromptError::Report`, the request-error classification (`EncodeError` on every encode path), the wire/writer stand-ins, the embedding boundaries (width/count/usage refusals, no `EmbeddingError` translation), and **every adapter family off `CompletionError`** (compatible tail, OpenAI Responses + Chat/xAI, Gemini, OpenRouter, Ollama, Mistral, Cohere, Anthropic) are done; what is left is the final cut (delete the type, its last eight raise sites and the retry bridge), the `Verify` credential verdict, the tool/memory report conversions, modality builders, credential redaction, and the error-taxonomy specs |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
