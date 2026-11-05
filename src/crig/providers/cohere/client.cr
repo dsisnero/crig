@@ -1,3 +1,5 @@
+require "../../wire/secret"
+
 module Crig
   module Providers
     module Cohere
@@ -35,17 +37,18 @@ module Crig
       end
 
       struct ClientBuilder
-        getter api_key : String?
+        getter api_key : Crig::Wire::Secret?
         getter base_url : String
 
         def initialize(
-          @api_key : String? = nil,
+          @api_key : Crig::Wire::Secret? = nil,
           @base_url : String = COHERE_API_BASE_URL,
         )
         end
 
-        def api_key(api_key : String) : self
-          self.class.new(api_key, @base_url)
+        def api_key(api_key : String | Crig::Wire::Secret) : self
+          key = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
+          self.class.new(key, @base_url)
         end
 
         def base_url(base_url : String) : self
@@ -58,11 +61,20 @@ module Crig
         end
       end
 
+      # Cohere's client. The credential is a `Wire::Secret`, so no rendering of
+      # the client states it; `api_key` is the one accessor that reaches the
+      # value, and only the header that sends it does.
       struct Client
-        getter api_key : String
+        getter secret : Crig::Wire::Secret
         getter base_url : String
 
-        def initialize(@api_key : String, @base_url : String = COHERE_API_BASE_URL)
+        def initialize(secret : String | Crig::Wire::Secret, @base_url : String = COHERE_API_BASE_URL)
+          @secret = secret.is_a?(Crig::Wire::Secret) ? secret : Crig::Wire::Secret.from(secret)
+        end
+
+        # The credential itself, for the header that sends it.
+        def api_key : String
+          @secret.expose
         end
 
         def self.builder : ClientBuilder
@@ -80,7 +92,7 @@ module Crig
 
         def default_headers : HTTP::Headers
           HTTP::Headers{
-            "authorization" => "Bearer #{@api_key}",
+            "authorization" => "Bearer #{api_key}",
             "content-type"  => "application/json",
             "accept"        => "application/json",
           }

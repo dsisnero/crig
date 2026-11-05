@@ -8,10 +8,11 @@
 > deferred wires are done (Anthropic's and Gemini's credential checks,
 > VoyageAI's rerank wire, which also retired `RerankError`), and Gemini now
 > reports upstream's `gcp.gemini` name everywhere it states one. The legacy
-> credential-value sweep is under way — the shared `Crig::BearerAuth` and
-> Azure's `AzureOpenAIAuth`/`AzureOpenAIClientParams` hold a `Wire::Secret`
-> now — leaving the rest of the per-client `api_key : String` families,
-> Cohere's redaction leg and the streaming/citation/cache deltas. Phase 4
+> credential-value sweep is under way — the shared `Crig::BearerAuth`, Azure's
+> `AzureOpenAIAuth`/`AzureOpenAIClientParams` and Cohere's
+> `Cohere::Client`/`ClientBuilder` hold a `Wire::Secret` now — leaving the rest
+> of the per-client `api_key : String` families, Cohere's redaction leg and the
+> streaming/citation/cache deltas. Phase 4
 > is complete except its modality/span item, which lands with Phase 6. The
 > unified error, its verify verdict, the tool/memory reports, the
 > `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction are
@@ -215,7 +216,7 @@
 
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 
-**This phase's deferred wires are done** (the list in [`plans/v43.md`](../v43.md) records each): Anthropic's and Gemini's credential checks and VoyageAI's rerank wire on `Crig::Operation::Rerank`, which replaced the legacy `RerankModel#rerank` client path and retired `RerankError` — a failed rerank is the unified `ProviderError`, and a 200 error envelope now reports the status it arrived under because `Driver::Model`'s unary path enriches a decode failure as upstream's `enrich` does. Both credential checks landed — Anthropic's (`Anthropic::Wire::Verify` + `Anthropic::Client#verify`, with `AnthropicKey` holding its token as a `Wire::Secret`; `spec/crig/providers/anthropic/verify_spec.cr`) and Gemini's (`Gemini::Wire::VerifyKey` + upstream's own `VerifyKeyDecoder` + `Gemini::Client#verify`, which also pinned the `?key=` rendering and unified the corrupt-frame failure; `spec/crig/providers/gemini/verify_spec.cr`). What remains of the phase besides the rerank wire is the provider-name alignment (`gcp.gemini`), Cohere's redaction leg and the legacy credential-value sweep — Azure's family is swept (`AzureOpenAIAuth` and `AzureOpenAIClientParams` hold a `Wire::Secret`; `spec/crig/providers/azure_credential_redaction_spec.cr`) — and the provider deltas below.
+**This phase's deferred wires are done** (the list in [`plans/v43.md`](../v43.md) records each): Anthropic's and Gemini's credential checks and VoyageAI's rerank wire on `Crig::Operation::Rerank`, which replaced the legacy `RerankModel#rerank` client path and retired `RerankError` — a failed rerank is the unified `ProviderError`, and a 200 error envelope now reports the status it arrived under because `Driver::Model`'s unary path enriches a decode failure as upstream's `enrich` does. Both credential checks landed — Anthropic's (`Anthropic::Wire::Verify` + `Anthropic::Client#verify`, with `AnthropicKey` holding its token as a `Wire::Secret`; `spec/crig/providers/anthropic/verify_spec.cr`) and Gemini's (`Gemini::Wire::VerifyKey` + upstream's own `VerifyKeyDecoder` + `Gemini::Client#verify`, which also pinned the `?key=` rendering and unified the corrupt-frame failure; `spec/crig/providers/gemini/verify_spec.cr`). What remains of the phase besides the rerank wire is the provider-name alignment (`gcp.gemini`), Cohere's redaction leg and the legacy credential-value sweep — Azure's and Cohere's families are swept (`AzureOpenAIAuth`/`AzureOpenAIClientParams` and `Cohere::Client`/`ClientBuilder` hold a `Wire::Secret`; `spec/crig/providers/azure_credential_redaction_spec.cr`, `spec/crig/providers/cohere/credential_redaction_spec.cr`) — and the provider deltas below.
 
 - [x] Anthropic Claude 5.5 families (upstream #2632): add `CLAUDE_OPUS_5_5` and `CLAUDE_SONNET_5_5` (128K default, mid-conversation system support) and `rejects_forced_tool_choice?` for the models that answer a forced tool choice with a 400 (Opus 5.5, Sonnet 5.5, Fable 5.1). Coverage: `spec/crig/providers/anthropic/model_families_spec.cr`.
 - [x] Wire `rejects_forced_tool_choice?` into the agent output-tool flow (upstream #2632): the model interfaces expose the capability and rig's structured-output flow drops a rejected `Required`/`Specific` force, pointing at native output when the wire composes it and otherwise keeping the output tool at `auto`; a caller's own forced choice is left alone. Coverage: `spec/crig/agent/rejects_forced_tool_choice_spec.cr`.
