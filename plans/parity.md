@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: Phase 4's credential/diagnostic redaction (#2546); its modality/span item waits on Phase 6. The unified error, its verify verdict, the tool/memory reports and the `error/tests.rs` taxonomy ledger all landed — `CompletionError` and `Client::VerifyError` are deleted, and `ErrorKind::Tool` carries its payload; Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 9's per-provider wires** (Anthropic's and Gemini's credential checks, VoyageAI's rerank), which also carry Phase 4's remaining redaction legs. Phase 4 is complete except its modality/span item, which lands with Phase 6; the unified error, its verify verdict, the tool/memory reports, the `error/tests.rs` taxonomy ledger and the credential/diagnostic redaction all landed — `CompletionError` and `Client::VerifyError` are deleted, `ErrorKind::Tool` carries its payload. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,36 +36,43 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus:** Phase 4 — one item it can close on its own is left: its
-**credential and diagnostic redaction** (upstream #2546). `Wire::Secret` is
-ported (the `[redacted]` sentinel, its `Debug`/JSON form, and an equality that
-compares the stored value) and the OpenAI leg of `wire/secret/tests.rs` is
-pinned. What the item still owes is the cross-provider property — *whatever a
-reloaded wire puts in its request envelope is never the sentinel wearing a
-credential's clothes*, as a bearer token, an `x-api-key` header or a `?key=`
-query (`a_reloaded_wire_sends_no_credential_sentinel`) — which needs
-Anthropic's, Gemini's and Cohere's configurations; those are Phase 9's wires.
-Land what the OpenAI family can state now and register the rest with those
-wires. The diagnostic half is the second thing to check: a resolved credential
-or an encoded request body reaching a log or a failure message.
+**Current focus: Phase 9's per-provider wires.** Phase 4 is complete except its
+modality/span item, which lands with Phase 6. Phase 9 owes, in this order:
 
-Phase 4's other item — **standardizing the modality request builders and
-unifying the GenAI spans** (upstream #2583) — moves with Phase 6's `Traced`
-fold; do it there.
+1. **Anthropic's credential check** (upstream `providers/anthropic/wire.rs`:
+   `AnthropicConfig#verify` → a `Verify` wire). It mirrors the OpenAI family's
+   `Wire::Verify` (`src/crig/providers/openai/wire/verify_wire.cr`): the same
+   `Crig::Operation::Verify` + `VerifyDecoder`, a `GET` of the dialect's check
+   path with Anthropic's own headers (`x-api-key`, `anthropic-version`, the
+   betas), and `EncodeError.request` for a provider that cannot check a
+   credential without spending tokens. The client's `verify` then follows
+   `OpenAI::Client#verify` (`src/crig/providers/openai/client.cr`) — build the
+   wire, drive it through `Driver::Model` + `HttpTransport`, let `#verify` apply
+   the 401/403 verdict — and `spec/crig/driver/verify_spec.cr` is the pattern.
+   This wire also carries the Anthropic legs of upstream #2546:
+   `a_config_reloads_without_its_credential` and
+   `a_reloaded_wire_sends_no_credential_sentinel`, which the inventory lists as
+   `partial` on the OpenAI row and `not started` on the Anthropic one.
+2. **Gemini's credential check** (`providers/gemini/model_listing.rs`: a
+   `VerifyKey` wire, on the same operation), plus Gemini's
+   `gemini_encoded_debug_redacts_query_without_removing_authentication` — its
+   credential travels as a `?key=` query, so the encoded rendering must drop the
+   query while keeping the method and path.
+3. **VoyageAI's rerank wire** (`providers/voyageai/wire.rs`): its own request
+   shape (`return_documents`, `top_k`, `truncation`) and decoder over
+   `Crig::Operation::Rerank`, replacing the legacy `RerankModel#rerank` client
+   path (and retiring `RerankError` with it).
 
-**After Phase 4, Phase 9** owes the per-provider wires registered in its own
-deferred list: Anthropic's and Gemini's credential checks on
-`Crig::Operation::Verify` (their clients' `verify` then follows the
-`OpenAI::Client#verify` shape — build the dialect's wire, drive it through
-`Driver::Model` + `HttpTransport`, let `#verify` apply the verdict) and
-VoyageAI's rerank wire on `Crig::Operation::Rerank`. The inventory carries
-`not started` rows for both client checks.
+Each is registered in Phase 9's **Deferred into this phase** list, which also
+carries the remaining Cohere redaction leg; the inventory has `not started` rows
+for both client checks.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
 report, `EncodeError` on every encode path, the wire/writer stand-ins, the
-embedding boundaries and the whole `error/tests.rs` taxonomy ledger). Phase 2's
-operations, Phase 7 and Phase 12's cassette harness are complete.
+embedding boundaries, the whole `error/tests.rs` taxonomy ledger, and the
+credential/diagnostic redaction). Phase 2's operations, Phase 7 and Phase 12's
+cassette harness are complete.
 
 **Known gaps found while landing the recent work** (each small, each with an
 upstream cell, none blocking the items above):
@@ -88,6 +95,25 @@ upstream cell, none blocking the items above):
   dialect table.
 
 ### Last landed (newest first; full history in `git log --oneline`)
+
+- `0dc6a68` Phase 4 — credential and diagnostic redaction (#2546). A resolved token no
+  longer renders anywhere: `ChatGPT::OAuth::AuthContext` and
+  `Copilot::OAuth::AuthContext` hold their token as a `Wire::Secret`, so every
+  rendering of the context — and of the field itself — is `[redacted]` while
+  `expose` still hands the token to the client that stores it (one call site
+  each). The rest of the value's contract was already in place and is now
+  pinned as the item's coverage: `Wire::Secret` renders and serializes only the
+  sentinel and reloads it as no credential, `Wire::Body` prints its shape and
+  size, `Wire::Encoded` keeps the method and path and drops scheme, authority,
+  query, headers and body, and the OpenAI family's config/wire round-trip
+  property is asserted on both completion endpoints. Coverage: new
+  `spec/crig/providers/oauth_context_redaction_spec.cr` (the two auth-context
+  cells of `wire/secret/tests.rs`), plus `spec/crig/wire/secret_spec.cr`,
+  `spec/crig/wire/encoded_spec.cr` and
+  `spec/crig/providers/openai/config_spec.cr`. The Anthropic, Cohere and Gemini
+  legs (their config round-trips and Gemini's `?key=` encoded-debug cell) are
+  registered with Phase 9's wires. `make format`, `make lint`, `make test`
+  (3011 examples) green.
 
 - `fc0674c` Phase 4 — the `error/tests.rs` taxonomy ledger is closed. Every cell of that
   file now has a ported counterpart or is registered at the phase that owns its
