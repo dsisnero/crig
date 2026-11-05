@@ -243,7 +243,7 @@ describe Crig::Providers::Cohere::CompletionModel do
       .tool_choice(Crig::Completion::ToolChoice.required)
       .build
 
-    error = expect_raises(Crig::Completion::CompletionError) do
+    error = expect_raises(Crig::EncodeError) do
       Crig::Providers::Cohere::CohereCompletionRequest.from_request(Crig::Providers::Cohere::COMMAND_R, request)
     end
 
@@ -318,7 +318,7 @@ describe Crig::Providers::Cohere::CompletionModel do
         .tool_choice(choice)
         .build
 
-      expect_raises(Crig::Completion::CompletionError) do
+      expect_raises(Crig::EncodeError) do
         Crig::Providers::Cohere::CohereCompletionRequest.from_request(Crig::Providers::Cohere::COMMAND_R, request)
       end
     end
@@ -440,11 +440,11 @@ describe Crig::Providers::Cohere::Streaming::StreamingEvent do
   end
 
   it "rejects malformed and schema-defective known streaming frames" do
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::Cohere::Streaming::StreamingEvent.classify("{not json")
     end
 
-    expect_raises(Crig::Completion::CompletionError) do
+    expect_raises(Crig::ProviderError) do
       Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"content-delta","delta":42}))
     end
   end

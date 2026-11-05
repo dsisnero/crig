@@ -105,13 +105,18 @@ module Crig
           def self.classify(data : String) : self?
             value = JSON.parse(data)
             event_type = value.as_h["type"]?.try(&.as_s?)
-            raise Crig::Completion::CompletionError.new("Cohere streaming event is missing a string type") unless event_type
+            raise Crig::ProviderError.response("Cohere streaming event is missing a string type") unless event_type
             return unless KNOWN_EVENT_TYPES.includes?(event_type)
 
             from_json_value(value)
           rescue ex
-            raise ex if ex.is_a?(Crig::Completion::CompletionError)
-            raise Crig::Completion::CompletionError.new("Invalid Cohere streaming event: #{ex.message}")
+            raise ex if ex.is_a?(Crig::ProviderError)
+            # A frame that is not JSON is a parse failure; a known event whose
+            # payload does not fit its schema is a data-level defect of the
+            # reply.
+            raise Crig::ProviderError.response("Invalid Cohere streaming event: #{ex.message}") if ex.is_a?(JSON::SerializableError)
+            raise Crig::ProviderError.json(ex) if ex.is_a?(JSON::ParseException)
+            raise Crig::ProviderError.response("Invalid Cohere streaming event: #{ex.message}")
           end
 
           def self.from_json_value(value : JSON::Any) : self
@@ -130,7 +135,7 @@ module Crig
             when "message-end"
               new(Kind::MessageEnd, nil, hash["delta"]?.try { |entry| MessageEndDelta.from_json(entry.to_json) })
             else
-              raise Crig::Completion::CompletionError.new("Unknown Cohere streaming event type")
+              raise Crig::ProviderError.response("Unknown Cohere streaming event type")
             end
           end
         end
@@ -140,7 +145,7 @@ module Crig
           end
 
           def stream(request : Crig::Completion::Request::CompletionRequest)
-            payload = CohereCompletionRequest.from_request(@model.model, request)
+            payload = @model.build_request(request)
             params = if additional_params = payload.additional_params
                        Crig::Providers::OpenAI.merge_json_values(additional_params, JSON.parse(%({"stream":true})))
                      else
@@ -149,7 +154,10 @@ module Crig
             request_payload = CohereCompletionRequest.new(payload.model, payload.messages, payload.documents, payload.temperature, payload.max_tokens, payload.tools, payload.tool_choice, params)
             response = @model.client.post_json("/v2/chat", request_payload.to_json_value.to_json)
             text = response.body
-            raise Crig::Completion::CompletionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
+            if response.status_code >= 400
+              raise Crig::ProviderError.from_http_response(response.status_code, text)
+                .with_response_headers(response.headers)
+            end
             Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(parse_streaming_choices(text))
           end
 

@@ -158,7 +158,7 @@ module Crig
           when nil        then nil
           when "function" then Function
           else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere tool type: #{value}")
+            raise Crig::ProviderError.response("Unknown Cohere tool type: #{value}")
           end
         end
 
@@ -295,7 +295,7 @@ module Crig
           when "image_url"
             image_url(hash["image_url"].as_h["url"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere user content type")
+            raise Crig::ProviderError.response("Unknown Cohere user content type")
           end
         end
 
@@ -307,7 +307,7 @@ module Crig
               json.field "text", @text
             in .image_url?
               json.field "type", "image_url"
-              image_url = @image_url || raise Crig::Completion::CompletionError.new("Missing Cohere image_url content")
+              image_url = @image_url || raise Crig::EncodeError.request("Missing Cohere image_url content")
               json.field "image_url" { JSON.parse(image_url.to_json).to_json(json) }
             end
           end
@@ -343,7 +343,7 @@ module Crig
           when "thinking"
             thinking(hash["thinking"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere assistant content type")
+            raise Crig::ProviderError.response("Unknown Cohere assistant content type")
           end
         end
 
@@ -394,7 +394,7 @@ module Crig
           when "tool"
             new(Kind::Tool, hash["id"]?.try(&.as_s?), nil, hash["tool_output"]?.try(&.as_h))
           else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere citation source type")
+            raise Crig::ProviderError.response("Unknown Cohere citation source type")
           end
         end
       end
@@ -493,7 +493,7 @@ module Crig
           when "document"
             document(Document.from_json(hash["document"].to_json))
           else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere tool result content")
+            raise Crig::ProviderError.response("Unknown Cohere tool result content")
           end
         end
 
@@ -505,7 +505,7 @@ module Crig
               json.field "text", @text
             in .document?
               json.field "type", "document"
-              document = @document || raise Crig::Completion::CompletionError.new("Missing Cohere tool result document")
+              document = @document || raise Crig::EncodeError.request("Missing Cohere tool result document")
               json.field "document" { JSON.parse(document.to_json).to_json(json) }
             end
           end
@@ -593,7 +593,7 @@ module Crig
           when "system"
             system(hash["content"].as_s)
           else
-            raise Crig::Completion::CompletionError.new("Unknown Cohere message role")
+            raise Crig::ProviderError.response("Unknown Cohere message role")
           end
         end
 
@@ -626,7 +626,7 @@ module Crig
             json.object do
               case @kind
               in .user?
-                user_content = @user_content || raise Crig::Completion::CompletionError.new("Missing Cohere user content")
+                user_content = @user_content || raise Crig::EncodeError.request("Missing Cohere user content")
                 json.field "role", "user"
                 json.field "content" do
                   json.array { user_content.each(&.to_json(json)) }
@@ -644,7 +644,7 @@ module Crig
                 end
                 json.field "tool_plan", @tool_plan unless @tool_plan.nil?
               in .tool?
-                tool_result_content = @tool_result_content || raise Crig::Completion::CompletionError.new("Missing Cohere tool result content")
+                tool_result_content = @tool_result_content || raise Crig::EncodeError.request("Missing Cohere tool result content")
                 json.field "role", "tool"
                 json.field "content" do
                   json.array { tool_result_content.each(&.to_json(json)) }
@@ -715,13 +715,13 @@ module Crig
         end
 
         private def to_core_user_message : Crig::Completion::Message
-          user_content = @user_content || raise Crig::Completion::CompletionError.new("Missing Cohere user content")
+          user_content = @user_content || raise Crig::ProviderError.response("Missing Cohere user content")
           converted = user_content.to_a.map do |item|
             case item.kind
             in .text?
               Crig::Completion::UserContent.text(item.text || "")
             in .image_url?
-              image_url = item.image_url || raise Crig::Completion::CompletionError.new("Missing Cohere image URL")
+              image_url = item.image_url || raise Crig::ProviderError.response("Missing Cohere image URL")
               Crig::Completion::UserContent.image_url(image_url.url)
             end.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
           end
@@ -762,13 +762,13 @@ module Crig
         end
 
         private def to_core_tool_message : Crig::Completion::Message
-          tool_result_content = @tool_result_content || raise Crig::Completion::CompletionError.new("Missing Cohere tool result content")
+          tool_result_content = @tool_result_content || raise Crig::ProviderError.response("Missing Cohere tool result content")
           converted = tool_result_content.to_a.map do |item|
             case item.kind
             in .text?
               Crig::Completion::ToolResultContent.text(item.text || "")
             in .document?
-              document = item.document || raise Crig::Completion::CompletionError.new("Missing Cohere tool result document")
+              document = item.document || raise Crig::ProviderError.response("Missing Cohere tool result document")
               Crig::Completion::ToolResultContent.text(document.data.to_json)
             end
           end
@@ -801,7 +801,7 @@ module Crig
         end
 
         def message : {Array(AssistantContent), Array(Citation), Array(ToolCall)}
-          @raw_message.kind.assistant? || raise "Completion responses will only return an assistant message"
+          @raw_message.kind.assistant? || raise Crig::ProviderError.response("Completion responses will only return an assistant message")
           {@raw_message.assistant_content, @raw_message.citations, @raw_message.tool_calls}
         end
 
@@ -834,7 +834,7 @@ module Crig
                              )
                            end
 
-          choice = model_response || raise Crig::Completion::CompletionError.new("Response contained no message or tool call (empty)")
+          choice = model_response || raise Crig::ProviderError.response("Response contained no message or tool call (empty)")
           Crig::Completion::CompletionResponse(self).new(
             Crig::OneOrMany(Crig::Completion::AssistantContent).many(choice.to_a),
             @usage.try(&.completion_usage) || Crig::Completion::Usage.new,
@@ -902,9 +902,9 @@ module Crig
 
           if tool_choice = req.tool_choice
             if tool_choice.kind.auto?
-              raise Crig::Completion::CompletionError.new(%("auto" is not an allowed tool_choice value in the Cohere API))
+              raise Crig::EncodeError.request(%("auto" is not an allowed tool_choice value in the Cohere API))
             elsif tool_choice.kind.specific?
-              raise Crig::Completion::CompletionError.new("the Cohere API cannot be forced to call specific tools by name; use ToolChoice::Required and restrict the tools you pass instead")
+              raise Crig::EncodeError.request("the Cohere API cannot be forced to call specific tools by name; use ToolChoice::Required and restrict the tools you pass instead")
             end
           end
 
@@ -913,7 +913,7 @@ module Crig
               params.as_h?.try { |hash| hash["tools"]? }.try(&.as_a?).try { |tools| !tools.empty? }
             end
             if req.tools.empty? && !raw_tools
-              raise Crig::Completion::CompletionError.new("Cohere requires at least one tool when tool_choice is REQUIRED")
+              raise Crig::EncodeError.request("Cohere requires at least one tool when tool_choice is REQUIRED")
             end
           end
 
@@ -964,7 +964,7 @@ module Crig
           when .required? then "REQUIRED"
           when .none?     then "NONE"
           else
-            raise Crig::Completion::CompletionError.new("unsupported Cohere tool_choice")
+            raise Crig::EncodeError.request("unsupported Cohere tool_choice")
           end
         end
       end
@@ -986,8 +986,16 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A request the model cannot build is reported as the request failure
+        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
+        def build_request(request : Crig::Completion::Request::CompletionRequest) : CohereCompletionRequest
+          CohereCompletionRequest.from_request(@model, request)
+        rescue error : Crig::EncodeError
+          raise error.into_provider_error
+        end
+
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = CohereCompletionRequest.from_request(@model, request).to_json_value
+          payload = build_request(request).to_json_value
 
           Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
             @client,
@@ -999,9 +1007,9 @@ module Crig
           ) do |parsed|
             body = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json_value(value) }
             if error = body.error
-              raise Crig::Completion::CompletionError.new(error.message)
+              raise Crig::ProviderError.provider(error.message)
             end
-            response_body = body.ok || raise Crig::Completion::CompletionError.new("Cohere response did not include a success payload")
+            response_body = body.ok || raise Crig::ProviderError.response("Cohere response did not include a success payload")
             response_body.to_crig_response
           end
         end
