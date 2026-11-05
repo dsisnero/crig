@@ -22,7 +22,9 @@ module Crig
       end
 
       struct ChatGPTExt
-        getter access_token : String?
+        # The token, a `Wire::Secret?` so no rendering of the context states it
+        # (upstream #2546).
+        getter secret : Crig::Wire::Secret?
         getter account_id : String?
         getter auth_source : AuthSource
         getter default_instructions : String?
@@ -31,17 +33,24 @@ module Crig
 
         def initialize(
           @auth_source : AuthSource = AuthSource::AccessToken,
-          @access_token : String? = nil,
+          access_token : (String | Crig::Wire::Secret)? = nil,
           @account_id : String? = nil,
           @default_instructions : String? = DEFAULT_INSTRUCTIONS,
           @originator : String = DEFAULT_ORIGINATOR,
           @user_agent : String = DEFAULT_USER_AGENT,
         )
+          @secret = access_token.is_a?(String) ? Crig::Wire::Secret.from(access_token) : access_token
+        end
+
+        # The credential itself, for the request that sends it.
+        def access_token : String?
+          @secret.try(&.expose)
         end
       end
 
       struct ChatGPTBuilder
-        getter access_token : String?
+        # The token, a `Wire::Secret?` so no rendering of the builder states it.
+        getter secret : Crig::Wire::Secret?
         getter account_id : String?
         getter base_url : String
         getter default_instructions : String?
@@ -51,42 +60,48 @@ module Crig
         property auth_file : String?
 
         def initialize(
-          @access_token : String? = nil,
+          access_token : (String | Crig::Wire::Secret)? = nil,
           @account_id : String? = nil,
           @base_url : String = CHATGPT_API_BASE_URL,
           @default_instructions : String? = DEFAULT_INSTRUCTIONS,
           @originator : String = DEFAULT_ORIGINATOR,
           @user_agent : String? = nil,
         )
+          @secret = access_token.is_a?(String) ? Crig::Wire::Secret.from(access_token) : access_token
         end
 
-        def access_token(token : String) : self
+        # The credential itself.
+        def access_token : String?
+          @secret.try(&.expose)
+        end
+
+        def access_token(token : String | Crig::Wire::Secret) : self
           self.class.new(token, @account_id, @base_url, @default_instructions, @originator, @user_agent)
         end
 
         def account_id(id : String) : self
-          self.class.new(@access_token, id, @base_url, @default_instructions, @originator, @user_agent)
+          self.class.new(@secret, id, @base_url, @default_instructions, @originator, @user_agent)
         end
 
         def base_url(url : String) : self
-          self.class.new(@access_token, @account_id, url, @default_instructions, @originator, @user_agent)
+          self.class.new(@secret, @account_id, url, @default_instructions, @originator, @user_agent)
         end
 
         def default_instructions(instructions : String) : self
-          self.class.new(@access_token, @account_id, @base_url, instructions, @originator, @user_agent)
+          self.class.new(@secret, @account_id, @base_url, instructions, @originator, @user_agent)
         end
 
         def originator(originator : String) : self
-          self.class.new(@access_token, @account_id, @base_url, @default_instructions, originator, @user_agent)
+          self.class.new(@secret, @account_id, @base_url, @default_instructions, originator, @user_agent)
         end
 
         def user_agent(agent : String) : self
-          self.class.new(@access_token, @account_id, @base_url, @default_instructions, @originator, agent)
+          self.class.new(@secret, @account_id, @base_url, @default_instructions, @originator, agent)
         end
 
         # Enable OAuth device-code authentication instead of access-token auth.
         def oauth : self
-          self.class.new(@access_token, @account_id, @base_url, @default_instructions, @originator, @user_agent)
+          self.class.new(@secret, @account_id, @base_url, @default_instructions, @originator, @user_agent)
         end
 
         # Set a callback for displaying the device code prompt to the user.
@@ -101,9 +116,9 @@ module Crig
         end
 
         def build : Client
-          token = @access_token || raise "CHATGPT_ACCESS_TOKEN not set"
+          secret = @secret || raise "CHATGPT_ACCESS_TOKEN not set"
           client = Client.new(
-            token,
+            secret,
             @account_id,
             @base_url,
             @default_instructions,
@@ -114,28 +129,37 @@ module Crig
         end
       end
 
+      # The ChatGPT client. The token is a `Wire::Secret`, so no rendering of the
+      # client — or of its ext — states it; `access_token` and `secret` are the
+      # accessors, and only the configuration the wire is built from reads them.
       struct Client
-        getter access_token : String
         getter account_id : String?
         getter base_url : String
         getter ext : ChatGPTExt
+        getter secret : Crig::Wire::Secret
 
         def initialize(
-          @access_token : String,
+          access_token : String | Crig::Wire::Secret,
           @account_id : String? = nil,
           @base_url : String = CHATGPT_API_BASE_URL,
           @default_instructions : String? = DEFAULT_INSTRUCTIONS,
           @originator : String = DEFAULT_ORIGINATOR,
           @user_agent : String = DEFAULT_USER_AGENT,
         )
+          @secret = access_token.is_a?(Crig::Wire::Secret) ? access_token : Crig::Wire::Secret.from(access_token)
           @ext = ChatGPTExt.new(
             auth_source: AuthSource::AccessToken,
-            access_token: @access_token,
+            access_token: @secret,
             account_id: @account_id,
             default_instructions: @default_instructions,
             originator: @originator,
             user_agent: @user_agent,
           )
+        end
+
+        # The credential itself, for the configuration the wire is built from.
+        def access_token : String
+          @secret.expose
         end
 
         def self.builder : ChatGPTBuilder
@@ -156,7 +180,15 @@ module Crig
         # Trigger the OAuth device-code flow. Resolves when user authorizes.
         def oauth_authenticate(authenticator : OAuth::Authenticator) : Nil
           context = authenticator.auth_context
-          @access_token = context.access_token.expose
+          @secret = context.access_token
+          @ext = ChatGPTExt.new(
+            auth_source: AuthSource::AccessToken,
+            access_token: @secret,
+            account_id: context.account_id,
+            default_instructions: @ext.default_instructions,
+            originator: @ext.originator,
+            user_agent: @ext.user_agent,
+          )
           @account_id = context.account_id
         end
 
@@ -172,7 +204,7 @@ module Crig
         def config : Crig::Providers::OpenAI::OpenAIConfig
           config = Crig::Providers::OpenAI::OpenAIConfig.with_key(
             Crig::Providers::OpenAI::Wire::Dialects::CHATGPT,
-            @access_token,
+            @secret,
           ).with_base_url(@base_url)
           if account = @account_id
             config = config.with_account_id(account)
