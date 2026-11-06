@@ -41,6 +41,11 @@ module Crig
           self.class.new(api_key, @base_url)
         end
 
+        # The chat wire for `model` (upstream `CohereConfig::completion`).
+        def completion(model : String) : Wire::Chat
+          Wire::Chat.new(self, model)
+        end
+
         # A JSON `POST` to `path`, authenticated the way every Cohere route is.
         def post_request(path : String) : HTTP::Request
           request = HTTP::Request.new("POST", URI.parse("#{@base_url}#{path}").request_target)
