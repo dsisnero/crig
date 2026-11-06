@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **VoyageAI's embedding wire** (Phase 9) — `VoyageAiConfig#embedding` → `Wire::Embeddings` with `input_type`/`truncation`/`output_dimension` only when set, then its decoder and the upstream cells. Cohere's wire surface (chat both modes, text and image embedding), the whole Anthropic Messages surface, the credential sweep and all four config legs are done; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the last four providers' deltas** (Phase 9) — audit Doubleword, HuggingFace, Mistral and Venice against the pinned tree one at a time, then land whatever is genuinely missing, one provider per commit, then typesafeai. VoyageAI's embedding wire and Cohere's whole wire surface are done, as is the Anthropic Messages surface, the credential sweep and all four config legs; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,32 +36,37 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: VoyageAI's embedding wire** (Phase 9, upstream
-`providers/voyageai/wire.rs`'s `Embeddings`, #2538, #2548). Cohere's wire
-surface is now **complete** — chat in both modes, text embedding and image
-embedding (`b2f471d`, `5affbfc`, `5a82cc8`, `22badb2`) — and VoyageAI is the
-next provider delta. It has a head start too: `VoyageAI::VoyageAiConfig` already
-holds the credential, the API root and `post_request`, and its rerank wire set
-the pattern.
+**Current focus: the last four providers' deltas — audit, then land what is
+missing** (Phase 9, upstream `providers/{doubleword,huggingface,mistral,venice}`,
+#2548). VoyageAI's embedding wire **landed** (`a79e327`), so of the phase's
+provider deltas only the public behavior of those four remains. The first step
+is to establish what that actually is, because the port already implements more
+of them than the item's own list implies — Doubleword's model table
+(`QWEN3_5_4B`…`QWEN3_VL_235B`, `QWEN3_EMBEDDING_8B`) and its dialect's width
+policy, for instance, are in place and pinned by
+`spec/crig/providers/openai/wire/dialect_table_spec.cr`:
 
-1. **`VoyageAiConfig#embedding(model, ndims)` → `Wire::Embeddings`**: `POST
-   /embeddings` with `{model, input}` plus only the options the caller set —
-   `input_type` (`document` for stored chunks, `query` for search queries),
-   `truncation` (**`false` is a value**: only an absent one is omitted — the
-   port has been bitten by that before), and `output_dimension`, which sets the
-   reported width with it. A descriptor reporting the `1024`-document batch limit
-   and the caller's-or-published width.
-2. **The decoder**: vectors only, paired by the operation's fold; usage from the
-   reply's `usage.total_tokens`; the reply names no model, so the wire's own is
-   reported.
-3. **Cells to port from `providers/voyageai/wire/tests.rs`**: the encoded body
-   with every option absent, each option present (including `truncation: false`),
-   the width the wire reports and a caller's override, and the reply's vectors
-   paired with the texts sent. The legacy `EmbeddingModel` keeps its surface
-   (it already drives `post_json`) until Phase 3's collapse.
+1. **Audit one provider at a time** against the pinned tree: diff its upstream
+   module surface (`providers/<name>/…` and the dialect entry that serves it)
+   against the port's, using `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust`
+   for the symbol-level view and the ported `Wire::*` files for the behavior.
+   Record what is genuinely missing in this section before writing code.
+2. **Land one provider per commit**, red first, with the upstream cell named:
+   Mistral's and Venice's non-chat surfaces (embedding, transcription, image and
+   audio generation) are the likeliest gaps, since their chat wires ride
+   `ChatWire` already; Hugging Face's remaining delta is its router behavior
+   beyond `sub_route`; Doubleword's may be nothing at all, in which case the
+   commit is the audit record itself.
+3. **Then the typesafeai provider**: either its surface (upstream #2550) or an
+   explicit divergence with source references in `plans/v43.md`'s Phase 9 list.
 
-Then the remaining Phase 9 provider deltas — Doubleword, HuggingFace, Mistral
-and Venice — plus the typesafeai provider.
+Everything else the unified error unblocked has landed (`Model#verify`'s
+verdict, a failed page's `with_route`, the transport's failures, the relay's
+report, `EncodeError` on every encode path, the wire/writer stand-ins, the
+embedding boundaries, the whole `error/tests.rs` taxonomy ledger, and the
+credential/diagnostic redaction on every surface that has a wire). Phase 2's
+operations, Phase 7 and Phase 12's cassette harness are complete, and Gemini
+now reports upstream's `gcp.gemini` name everywhere it states one.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -95,27 +100,25 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **VoyageAI's embedding wire** (Phase 9, upstream
-   `providers/voyageai/wire.rs`'s `Embeddings`): `VoyageAiConfig#embedding` →
-   `Wire::Embeddings` with its options set only when a caller set them, then its
-   decoder and the upstream cells, with the order under
+1. **The last four providers' deltas** (Phase 9, upstream
+   `providers/{doubleword,huggingface,mistral,venice}`): audit each against the
+   pinned tree, then land what is genuinely missing, one provider per commit,
+   then typesafeai. The audit order and what is already in place are under
    [Pick up here](#pick-up-here-next-session).
-2. **Phase 9's remaining provider deltas**: Doubleword, HuggingFace, Mistral
-   and Venice, plus the typesafeai provider.
-3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
+2. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
    taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
    observing transport with route grouping, the spans for `Completion`,
    `Embedding`/`Embedded` and `Rerank`, and Phase 4's modality-builder/GenAI-span
    unification, which moves here.
-4. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
+3. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
    wires not being serializable. Small and independent, each with its upstream
    cell.
-5. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
+4. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
    Phase 1's data shapes, Phase 8's automatic caching plus its fixtures,
    Phase 10's vector/embedding/loader diffs (including
-   `ErrorReport.from(VectorStoreError)` and VoyageAI's embedding wire),
+   `ErrorReport.from(VectorStoreError)`),
    Phase 11's media normalization, Phase 12's packaging decisions, and
    Phase 13's corpus/release gate.
 
@@ -124,10 +127,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3150 examples, 0 failures, 0 errors
+crystal spec                           # 3156 examples, 0 failures, 0 errors
 ```
 
-Last green at Cohere's image-embedding commit (`22badb2`).
+Last green at VoyageAI's embedding commit (`a79e327`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -239,6 +242,15 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `a79e327` Phase 9 — VoyageAI's embedding wire. `VoyageAI::PROVIDER_NAME` and
+  `VoyageAiConfig#embedding(model, ndims)` return `Wire::Embeddings` (`POST
+  {base_url}/embeddings` with `{model, input}` plus only the options a caller
+  set — `input_type`, `truncation` where `false` is a value, and
+  `output_dimension` which also sets the reported width); the decoder emits
+  vectors the fold pairs with the texts sent, with Voyage's single token count as
+  input and total, and the reply's model reported. Coverage:
+  `spec/crig/providers/voyageai/wire/embeddings_spec.cr` (6 cells, red first).
 
 - `22badb2` Phase 9 — Cohere's image-embedding wire, which completes Cohere's
   wire surface. The port gained `Operation::ImageEmbedding` and
