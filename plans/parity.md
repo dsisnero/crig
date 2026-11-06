@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the typesafeai (jev) provider** (Phase 9's last item) — decide its shape, then land the wire (`JevConfig` + `Wire::Evaluation`, `POST /v1/systemone`, credential redacted) and the typed answers, then the question DSL or a recorded divergence. Every other Phase 9 item is done: the credential sweep, all four config legs, the Anthropic Messages surface, Cohere's whole wire surface, VoyageAI's embedding/rerank wires, and the audited provider tables; `with_static_prefix_cache_ttl` waits on the encoder. Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **typesafeai's typed answers** (Phase 9's last item) — the `Choice`/`Score`/`Noul` shapes and their decoding/validation legs, then the question DSL or a recorded divergence. The crate's Jev wire and configuration landed (`ecbe663`). Every other Phase 9 item is done: the credential sweep, all four config legs, the Anthropic Messages surface, Cohere's whole wire surface, VoyageAI's embedding/rerank wires, and the audited provider tables; `with_static_prefix_cache_ttl` waits on the encoder. Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,52 +36,42 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the typesafeai (jev) provider — decide its shape, then land
-its first slice** (Phase 9's last item, upstream #2550). The four remaining
-provider deltas are **audited and complete** (`60592f3`): Doubleword,
-HuggingFace, Mistral and Venice are identifiers only upstream (their wires ride
-shared machinery), and their tables now match the pinned tree, pinned by
-`spec/crig/providers/provider_delta_audit_spec.cr`. So the phase's last piece is
-`rig-typesafeai`, and it is a **separate crate**, not a `rig-core` provider:
+**Current focus: typesafeai's typed answers** (Phase 9's last item, upstream
+`rig-typesafeai/src/{types,decode}.rs`, #2550). The crate's **first slice
+landed** (`ecbe663`): `Typesafeai::JevConfig` is the wire (the credential as a
+`Wire::Secret`, `jev-latest`, `POST https://api.typesafe.ai/v1/systemone` with
+the model flattened beside `state`/`questions`, `x-typesafe-request-id`,
+`/v1/systemone`), `Request`/`Response` keep the protocol as JSON, and
+`Operation::Evaluation` folds with `Stamped`. `spec/crig/providers/typesafeai/wire_spec.cr`
+pins it, including upstream's `recorded_mixed_batch`.
 
-- Upstream lives at `vendor/rig/crates/rig-typesafeai/`: `wire.rs` (the
-  `Evaluation` operation and the `JevConfig` — token, model `jev-latest`,
-  endpoint `https://api.typesafe.ai/v1/systemone`, credential redacted when
-  printed or serialized), `types.rs` (the request/response and the probability
-  shapes), `decode.rs`, `questions.rs` (the typed `Query`/`Choice`/`Score` DSL
-  and its `Dynamic*` variants), `validation.rs`, `dynamic.rs`, plus
-  `fixtures/{triaged,structured,rounded}.json` and `src/{tests,query_tests}.rs`.
-- The port has **nothing** of it yet.
+Next is the crate's typed layer, in this order, red first:
 
-Take it in this order, red first, and stop to write the divergence instead if
-the first slice shows the DSL cannot be modelled faithfully:
-
-1. **The wire and its configuration**: `JevConfig` (the credential as a
-   `Wire::Secret`, the model and endpoint, `from_env` reading `JEV_TOKEN`, a
-   stored form that redacts) and `Wire::Evaluation` — a unary `POST` of a
-   `Request` framed `Whole`, folded by `Whole` with the transport request id and
-   the reply document stamped on the response. Cells: `redacts_configuration`,
-   and the recorded mixed batch through the driver.
-2. **The typed answers**: `types.rs`'s response shape (answers keyed by the
-   question ids, the `model`, optional `usage`, the provider request id) and
-   `decode.rs`'s per-answer decoding, with the cells `rejects_corrupt_answers`,
-   `rejects_labels_that_decode_to_a_different_variant`,
-   `rejects_duplicate_ids_and_choices` and
-   `bounds_probability_rounding_tolerance` (reported probabilities are preserved
-   as sent — including bounded hundredth-rounding error — never normalized).
-3. **The question DSL**: `questions.rs`'s `Query`/`Choice`/`Score` and their
-   `Named`/`Mapped`/`Joined`/`Dynamic` variants, then
+1. **The answer shapes** (upstream `types.rs::Answer`): a `Choice` answer
+   (`choice`, `probabilities` keyed by criterion, `confidence`), a `Score` answer
+   (`score`, `probabilities` keyed by the legend's indices, `legend`,
+   `confidence`) and a `Noul` answer (`noul`), each decoded from the reply's
+   `answers[question_id]`. Reported probabilities are **preserved as sent** —
+   including bounded hundredth-rounding error — never normalized or rescaled.
+2. **The decoding and validation legs** (`decode.rs`, `validation.rs`): an
+   answer whose `type` tag and payload disagree is an error
+   (`rejects_labels_that_decode_to_a_different_variant`), a corrupt answer is an
+   error rather than a default (`rejects_corrupt_answers`), a batch naming one
+   question id twice or a choice's criteria twice is refused
+   (`rejects_duplicate_ids_and_choices`), and a probability matrix's rounding is
+   bounded (`bounds_probability_rounding_tolerance`). These cells read
+   `vendor/rig/crates/rig-typesafeai/src/tests.rs`.
+3. **The question DSL** (`questions.rs`, `dynamic.rs`): `Query`/`Choice`/`Score`
+   /`Noul` with the `Named`/`Mapped`/`Joined`/`Dynamic` variants, then
    `recorded_structured_batch_into_named_answers`,
    `validates_description_shapes_and_dynamic_counts` and
-   `recorded_rounded_probability_matrix` over the three recorded fixtures.
+   `recorded_rounded_probability_matrix` over the other two fixtures
+   (`structured.json`, `rounded.json`). If the DSL cannot be modelled faithfully
+   with Crystal's generics, record the divergence in `plans/v43.md` **with source
+   references** — but slices 1 and 2 stand on their own and stay.
 
-If the port takes the divergence instead, record in `plans/v43.md` with source
-references: that `rig-typesafeai` is a **separate crate** (not part of
-`rig-core`), what it provides (a typed evaluation client with a query DSL), why
-Crystal's generics are or are not enough for the DSL, and which `rig-core`
-surface the port still honours (`Wire::Evaluation` and `JevConfig` are portable
-on their own). Either way the first slice above is the part worth porting: the
-wire, the config and the recorded batch are `rig-core`-shaped.
+Then the phase is done: Phase 6 (`Traced` and the observation hooks), the three
+known gaps, and the remaining phase work follow.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -123,9 +113,10 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **The typesafeai (jev) provider** (Phase 9's last item, upstream #2550): the
-   wire and `JevConfig`, then the typed answers, then the question DSL — or an
-   explicit, source-referenced divergence. The slices and cells are under
+1. **typesafeai's typed answers** (Phase 9's last item, upstream #2550): the
+   `Choice`/`Score`/`Noul` shapes, then their decoding and validation legs, then
+   the question DSL — or an explicit, source-referenced divergence. The wire and
+   `JevConfig` landed in `ecbe663`; the slices and cells are under
    [Pick up here](#pick-up-here-next-session).
 2. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
@@ -148,10 +139,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3160 examples, 0 failures, 0 errors
+crystal spec                           # 3166 examples, 0 failures, 0 errors
 ```
 
-Last green at the provider-table audit commit (`60592f3`).
+Last green at the Jev-wire commit (`ecbe663`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -286,6 +277,17 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `ecbe663` Phase 9 — typesafeai's Jev wire and configuration. `JevConfig` is
+  the wire (upstream's `impl Wire for JevConfig`): a `Wire::Secret` credential,
+  `jev-latest`, `POST https://api.typesafe.ai/v1/systemone` with the model
+  flattened beside the request's `state`/`questions`, `x-typesafe-request-id`
+  and the `/v1/systemone` route, refusing an empty credential or blank model;
+  `from_env` reads `JEV_TOKEN` and refuses a blank one; the stored form redacts.
+  `Request`/`Response` keep the protocol as JSON, `Operation::Evaluation` folds
+  with `Stamped`, and the decoder is the shared `Wire::Json`. Coverage:
+  `spec/crig/providers/typesafeai/wire_spec.cr` (6 cells, red first), including
+  upstream's `recorded_mixed_batch`.
 
 - `60592f3` Phase 9 — the four remaining provider deltas (Doubleword,
   HuggingFace, Mistral, Venice) turned out to be **identifiers only** upstream:
