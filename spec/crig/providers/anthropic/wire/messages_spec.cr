@@ -18,6 +18,37 @@ private alias MessagesDialects = Crig::Providers::Anthropic::Wire::Dialects
 # `raw_completion_parity_matrix/text_turn_parity.yaml`'s reply body, verbatim.
 MESSAGES_UNARY_BODY = %({"content":[{"text":"parity probe","type":"text"}],"id":"msg_REDACTED_1","model":"claude-haiku-4-5-20251001","role":"assistant","stop_details":null,"stop_reason":"end_turn","stop_sequence":null,"type":"message","usage":{"cache_creation":{"ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"inference_geo":"not_available","input_tokens":14,"output_tokens":6,"service_tier":"standard"}})
 
+# `raw_completion_parity_matrix/streamed_text_turn_parity.yaml`'s reply body,
+# verbatim (an SSE body; `messages_sse_frames` splits it into its `data:`
+# payloads the way a transport's framer would).
+MESSAGES_STREAMED_BODY = "event: message_start\n" +
+                         %(data: {"message":{"content":[],"id":"msg_REDACTED_1","model":"claude-haiku-4-5-20251001","role":"assistant","stop_details":null,"stop_reason":null,"stop_sequence":null,"type":"message","usage":{"cache_creation":{"ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"inference_geo":"not_available","input_tokens":14,"output_tokens":1,"service_tier":"standard"}},"type":"message_start"}) +
+                         "\n\nevent: content_block_start\n" +
+                         %(data: {"content_block":{"text":"","type":"text"},"index":0,"type":"content_block_start"}) +
+                         "\n\nevent: ping\ndata: {\"type\":\"ping\"}\n\n" +
+                         "event: content_block_delta\n" +
+                         %(data: {"delta":{"text":"p","type":"text_delta"},"index":0,"type":"content_block_delta"}) +
+                         "\n\nevent: content_block_delta\n" +
+                         %(data: {"delta":{"text":"arity probe","type":"text_delta"},"index":0,"type":"content_block_delta"}) +
+                         "\n\nevent: content_block_stop\n" +
+                         %(data: {"index":0,"type":"content_block_stop"}) +
+                         "\n\nevent: message_delta\n" +
+                         %(data: {"delta":{"stop_details":null,"stop_reason":"end_turn","stop_sequence":null},"type":"message_delta","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":14,"output_tokens":6}}) +
+                         "\n\nevent: message_stop\n" +
+                         %(data: {"type":"message_stop"}) +
+                         "\n\n"
+
+# The `data:` payload of each event in an SSE body, which is what a transport's
+# framer hands a decoder.
+private def messages_sse_frames(body : String) : Array(String)
+  body.split("\n\n").compact_map do |event|
+    data = event.lines.compact_map do |line|
+      line.starts_with?("data: ") ? line.lchop("data: ") : nil
+    end.join("\n")
+    data.empty? ? nil : data
+  end
+end
+
 private def messages_wire(key : String = "sk-test", model : String = "claude-haiku-4-5") : MessagesWire
   MessagesWire.new(MessagesConfig.new(key), model)
 end
@@ -46,6 +77,16 @@ private def messages_fold(
 ) : Crig::Completion::CompletionResponse(JSON::Any)
   transport = WireSpecStreamTransport.new([Crig::HttpClient::WireFrame.text(body)])
   Crig::Driver::Model.new(wire, transport).call(messages_request)
+end
+
+# Fold a recorded SSE body the way the driver reads a stream.
+private def messages_stream(
+  body : String,
+  wire : MessagesWire = messages_wire,
+)
+  frames = messages_sse_frames(body).map { |data| Crig::HttpClient::WireFrame.text(data) }
+  transport = WireSpecStreamTransport.new(frames)
+  Crig::Driver::Model.new(wire, transport).stream(messages_request)
 end
 
 describe Crig::Providers::Anthropic::Wire::Messages do
@@ -113,11 +154,19 @@ describe Crig::Providers::Anthropic::Wire::Messages do
       .describe.capabilities.completion.rejects_forced_tool_choice?.should be_true
   end
 
-  it "refuses a streamed request until the SSE decoder lands" do
-    error = expect_raises(Crig::EncodeError) do
-      messages_encode(messages_wire, messages_request, Crig::Wire::Mode::Streaming)
-    end
-    error.message.to_s.should contain("stream")
+  it "asks for a stream and frames it as one, and the unary request does not" do
+    unary = messages_encode(messages_wire)
+    unary.framing.should eq(Crig::HttpClient::Framing::Whole)
+    JSON.parse(String.new(unary.body.bytes.not_nil!)).as_h.has_key?("stream").should be_false
+
+    streamed = messages_encode(messages_wire, messages_request, Crig::Wire::Mode::Streaming)
+    streamed.framing.should eq(Crig::HttpClient::Framing::Sse)
+    JSON.parse(String.new(streamed.body.bytes.not_nil!))["stream"].as_bool.should be_true
+  end
+
+  it "defaults a streamed request's tool_choice to auto only when tools are present" do
+    without_tools = messages_encode(messages_wire, messages_request, Crig::Wire::Mode::Streaming)
+    JSON.parse(String.new(without_tools.body.bytes.not_nil!)).as_h.has_key?("tool_choice").should be_false
   end
 
   it "folds a buffered reply into the turn" do
@@ -141,5 +190,147 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     # never `[redacted]`.
     encoded.request.headers["x-api-key"].should eq("")
     encoded.request.headers["x-api-key"].should_not contain("redacted")
+  end
+
+  # upstream `the_same_turn_folds_identically_whether_it_was_buffered_or_streamed`
+  it "folds the same turn identically whether it was buffered or streamed" do
+    buffered = messages_fold(MESSAGES_UNARY_BODY)
+    stream = messages_stream(MESSAGES_STREAMED_BODY)
+    while stream.next_item
+    end
+    streamed = stream.finish
+
+    streamed.choice.should eq(buffered.choice)
+    streamed.usage.should eq(buffered.usage)
+    streamed.model.should eq(buffered.model)
+    streamed.finish_reason.should eq(buffered.finish_reason)
+    streamed.message_id.should eq(buffered.message_id)
+
+    streamed.choice.first.text.not_nil!.text.should eq("parity probe")
+    streamed.usage.output_tokens.should eq(6)
+    streamed.usage.input_tokens.should eq(14)
+  end
+
+  it "folds a streamed thinking block, sealing it with its signature" do
+    body = <<-SSE
+    event: message_start
+    data: {"message":{"content":[],"id":"msg_think","model":"claude-sonnet-5-5","role":"assistant","stop_reason":null,"stop_sequence":null,"type":"message","usage":{"input_tokens":3,"output_tokens":1}},"type":"message_start"}
+
+    event: content_block_start
+    data: {"content_block":{"thinking":"","type":"thinking"},"index":0,"type":"content_block_start"}
+
+    event: content_block_delta
+    data: {"delta":{"thinking":"weighing it","type":"thinking_delta"},"index":0,"type":"content_block_delta"}
+
+    event: content_block_delta
+    data: {"delta":{"signature":"sig-1","type":"signature_delta"},"index":0,"type":"content_block_delta"}
+
+    event: content_block_stop
+    data: {"index":0,"type":"content_block_stop"}
+
+    event: content_block_start
+    data: {"content_block":{"text":"","type":"text"},"index":1,"type":"content_block_start"}
+
+    event: content_block_delta
+    data: {"delta":{"text":"an answer","type":"text_delta"},"index":1,"type":"content_block_delta"}
+
+    event: content_block_stop
+    data: {"index":1,"type":"content_block_stop"}
+
+    event: message_delta
+    data: {"delta":{"stop_reason":"end_turn","stop_sequence":null},"type":"message_delta","usage":{"output_tokens":4}}
+
+    event: message_stop
+    data: {"type":"message_stop"}
+
+    SSE
+
+    stream = messages_stream(body)
+    while stream.next_item
+    end
+    finish = stream.finish
+
+    reasoning = finish.choice.compact_map { |part| part.kind.reasoning? ? part.reasoning : nil }
+    reasoning.size.should eq(1)
+    reasoning[0].display_text.should eq("weighing it")
+    reasoning[0].content.first.signature.should eq("sig-1")
+    finish.choice.last.text.not_nil!.text.should eq("an answer")
+    finish.usage.output_tokens.should eq(4)
+  end
+
+  it "folds a streamed tool call from its argument fragments" do
+    body = <<-SSE
+    event: message_start
+    data: {"message":{"content":[],"id":"msg_call","model":"claude-haiku-4-5","role":"assistant","stop_reason":null,"stop_sequence":null,"type":"message","usage":{"input_tokens":2,"output_tokens":1}},"type":"message_start"}
+
+    event: content_block_start
+    data: {"content_block":{"id":"toolu_1","name":"add","input":{},"type":"tool_use"},"index":0,"type":"content_block_start"}
+
+    event: content_block_delta
+    data: {"delta":{"partial_json":"{\\"a\\":","type":"input_json_delta"},"index":0,"type":"content_block_delta"}
+
+    event: content_block_delta
+    data: {"delta":{"partial_json":"1}","type":"input_json_delta"},"index":0,"type":"content_block_delta"}
+
+    event: content_block_stop
+    data: {"index":0,"type":"content_block_stop"}
+
+    event: message_delta
+    data: {"delta":{"stop_reason":"tool_use","stop_sequence":null},"type":"message_delta","usage":{"output_tokens":5}}
+
+    event: message_stop
+    data: {"type":"message_stop"}
+
+    SSE
+
+    stream = messages_stream(body)
+    while stream.next_item
+    end
+    finish = stream.finish
+
+    calls = finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
+    calls.size.should eq(1)
+    calls[0].provider.try(&.call_id).should eq("toolu_1")
+    calls[0].function.name.should eq("add")
+    calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
+    finish.finish_reason.try(&.kind.tool_calls?).should be_true
+  end
+
+  it "fails a stream that carries the provider's error envelope" do
+    body = <<-SSE
+    event: message_start
+    data: {"message":{"content":[],"id":"msg_err","model":"claude-haiku-4-5","role":"assistant","stop_reason":null,"stop_sequence":null,"type":"message","usage":{"input_tokens":2,"output_tokens":1}},"type":"message_start"}
+
+    event: error
+    data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+
+    SSE
+
+    stream = messages_stream(body)
+    error = expect_raises(Crig::ProviderError) do
+      while stream.next_item
+      end
+    end
+    error.message.to_s.should contain("Overloaded")
+  end
+
+  it "fails a stream that stops without the provider's end" do
+    body = <<-SSE
+    event: message_start
+    data: {"message":{"content":[],"id":"msg_cut","model":"claude-haiku-4-5","role":"assistant","stop_reason":null,"stop_sequence":null,"type":"message","usage":{"input_tokens":2,"output_tokens":1}},"type":"message_start"}
+
+    event: content_block_start
+    data: {"content_block":{"text":"","type":"text"},"index":0,"type":"content_block_start"}
+
+    event: content_block_delta
+    data: {"delta":{"text":"cut","type":"text_delta"},"index":0,"type":"content_block_delta"}
+
+    SSE
+
+    stream = messages_stream(body)
+    expect_raises(Crig::ProviderError) do
+      while stream.next_item
+      end
+    end
   end
 end

@@ -24,9 +24,8 @@ module Crig
         # does: Anthropic requires the field, so a wire that cannot supply one
         # refuses the request here rather than sending one the API rejects.
         #
-        # Divergence (registered in `plans/v43.md`): a streamed request is
-        # refused at encode time until the SSE half of `MessagesDecoder` is
-        # ported, so no request leaves that the decoder cannot fold.
+        # A streamed request adds `"stream": true` to the same body and is
+        # framed as SSE; the decoder folds both shapes into the same turn.
         class Messages
           include Crig::Wire::Wire
 
@@ -81,13 +80,8 @@ module Crig
           end
 
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-            if mode.streaming?
-              raise Crig::EncodeError.request(
-                "the Messages stream decoder is not ported yet, so a streamed request is refused"
-              )
-            end
-
             body = body(request)
+            body = stream_body(body) if mode.streaming?
 
             # Crystal's request carries the request target; the host lives with
             # the transport that opens the connection.
@@ -98,10 +92,10 @@ module Crig
 
             Crig::Wire::Encoded.new(
               http_request,
-              Crig::HttpClient::Framing::Whole,
+              mode.streaming? ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
               request_id_header: @provider.dialect.request_id_header,
               route: "/v1/messages",
-              body: Crig::Wire::Body.new(body.to_json_value.to_json.to_slice),
+              body: Crig::Wire::Body.new(body.to_json.to_slice),
             )
           end
 
@@ -111,7 +105,7 @@ module Crig
           end
 
           # The typed body, with the default `max_tokens` applied.
-          private def body(request : Op::Request) : Crig::Providers::Anthropic::AnthropicCompletionRequest
+          private def body(request : Op::Request) : JSON::Any
             prepared = if request.max_tokens.nil?
                          if max_tokens = @default_max_tokens
                            Crig::Completion::Request::CompletionRequest.new(
@@ -142,7 +136,24 @@ module Crig
                 @automatic_caching,
                 @automatic_caching_ttl,
               )
-            )
+            ).to_json_value
+          end
+
+          # What a streamed request adds to the same body (upstream
+          # `Messages::body`): `"stream": true`, and Anthropic's `tool_choice`
+          # rule — the field is rejected without tools, so it is dropped then,
+          # and defaulted to `auto` when tools are present.
+          private def stream_body(body : JSON::Any) : JSON::Any
+            object = body.as_h.dup
+            object["stream"] = JSON::Any.new(true)
+            if object.has_key?("tools")
+              unless object.has_key?("tool_choice")
+                object["tool_choice"] = JSON::Any.new({"type" => JSON::Any.new("auto")})
+              end
+            else
+              object.delete("tool_choice")
+            end
+            JSON::Any.new(object)
           end
         end
       end
