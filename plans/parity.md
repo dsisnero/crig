@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Cohere's image-embedding wire** (Phase 9) — the `ImageEmbedding` operation and response, a `data:`-URL helper, then `Wire::ImageEmbeddings` with its four upstream cells. Cohere's chat wire (both modes) and text embedding, the whole Anthropic Messages surface, the credential sweep and all four config legs are done; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **VoyageAI's embedding wire** (Phase 9) — `VoyageAiConfig#embedding` → `Wire::Embeddings` with `input_type`/`truncation`/`output_dimension` only when set, then its decoder and the upstream cells. Cohere's wire surface (chat both modes, text and image embedding), the whole Anthropic Messages surface, the credential sweep and all four config legs are done; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,33 +36,32 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Cohere's image-embedding wire** (Phase 9, upstream
-`providers/cohere/wire.rs`'s `ImageEmbeddings`, #2538, #2548). Cohere's text
-embedding **landed** (`5a82cc8`), so the last of this provider's wire surface is
-the image half, which needs three small pieces the port has not built:
+**Current focus: VoyageAI's embedding wire** (Phase 9, upstream
+`providers/voyageai/wire.rs`'s `Embeddings`, #2538, #2548). Cohere's wire
+surface is now **complete** — chat in both modes, text embedding and image
+embedding (`b2f471d`, `5affbfc`, `5a82cc8`, `22badb2`) — and VoyageAI is the
+next provider delta. It has a head start too: `VoyageAI::VoyageAiConfig` already
+holds the credential, the API root and `post_request`, and its rerank wire set
+the pattern.
 
-1. **`Crig::Operation::ImageEmbedding`** and its response type, mirroring
-   upstream's: the request is the images (`Array(Bytes)`), the end is one
-   `ImageEmbeddingResponse` (vectors, usage, response id, `raw`), and the fold
-   names the input — an image has no text, and its bytes must never travel back
-   in a response.
-2. **A `data:`-URL helper** beside the existing `Embeddings.image_media_type`
-   and `image_document` sniffers: the request sends
-   `data:<media-type>;base64,<bytes>`, and an unsniffable format is refused
-   before anything is sent.
-3. **`CohereConfig#image_embedding` → `Wire::ImageEmbeddings`**: `POST
-   /v1/embed` with `{model: embed-english-v3.0, images: [data-url],
-   input_type: "image", embedding_types: ["float"]}`, a batch limit of one (a
-   larger batch is an encode error), and a decoder that refuses anything but
-   exactly one vector and keeps the reply body as `raw`.
+1. **`VoyageAiConfig#embedding(model, ndims)` → `Wire::Embeddings`**: `POST
+   /embeddings` with `{model, input}` plus only the options the caller set —
+   `input_type` (`document` for stored chunks, `query` for search queries),
+   `truncation` (**`false` is a value**: only an absent one is omitted — the
+   port has been bitten by that before), and `output_dimension`, which sets the
+   reported width with it. A descriptor reporting the `1024`-document batch limit
+   and the caller's-or-published width.
+2. **The decoder**: vectors only, paired by the operation's fold; usage from the
+   reply's `usage.total_tokens`; the reply names no model, so the wire's own is
+   reported.
+3. **Cells to port from `providers/voyageai/wire/tests.rs`**: the encoded body
+   with every option absent, each option present (including `truncation: false`),
+   the width the wire reports and a caller's override, and the reply's vectors
+   paired with the texts sent. The legacy `EmbeddingModel` keeps its surface
+   (it already drives `post_json`) until Phase 3's collapse.
 
-Cells to port with it: `an_image_request_carries_exactly_one_image`,
-`an_image_the_provider_will_not_accept_never_reaches_the_wire`,
-`a_single_image_embed_captures_the_bare_document` and the `embedding_types`
-body.
-
-Then the remaining Phase 9 provider deltas — VoyageAI, Doubleword, HuggingFace,
-Mistral and Venice — plus the typesafeai provider.
+Then the remaining Phase 9 provider deltas — Doubleword, HuggingFace, Mistral
+and Venice — plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -96,13 +95,13 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **Cohere's image-embedding wire** (Phase 9, upstream
-   `providers/cohere/wire.rs`'s `ImageEmbeddings`): the `ImageEmbedding`
-   operation and response type, a `data:`-URL helper, then
-   `Wire::ImageEmbeddings` and its four upstream cells, with the slice order
-   under [Pick up here](#pick-up-here-next-session).
-2. **Phase 9's remaining provider deltas**: VoyageAI, Doubleword, HuggingFace,
-   Mistral and Venice, plus the typesafeai provider.
+1. **VoyageAI's embedding wire** (Phase 9, upstream
+   `providers/voyageai/wire.rs`'s `Embeddings`): `VoyageAiConfig#embedding` →
+   `Wire::Embeddings` with its options set only when a caller set them, then its
+   decoder and the upstream cells, with the order under
+   [Pick up here](#pick-up-here-next-session).
+2. **Phase 9's remaining provider deltas**: Doubleword, HuggingFace, Mistral
+   and Venice, plus the typesafeai provider.
 3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
    taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
@@ -125,10 +124,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3144 examples, 0 failures, 0 errors
+crystal spec                           # 3150 examples, 0 failures, 0 errors
 ```
 
-Last green at Cohere's text-embedding commit (`5a82cc8`).
+Last green at Cohere's image-embedding commit (`22badb2`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -240,6 +239,18 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `22badb2` Phase 9 — Cohere's image-embedding wire, which completes Cohere's
+  wire surface. The port gained `Operation::ImageEmbedding` and
+  `Embeddings::ImageEmbeddingResponse` (the fold names each input by its digest,
+  so image bytes never travel back), `Embeddings.validate_image`/`image_data_url`
+  (unsupported format or over 5 MB is a request failure before anything is
+  sent), and `CohereConfig#image_embedding` → `Wire::ImageEmbeddings` with a
+  one-image batch limit, the `1024` width, `input_type: "image"` and
+  `embedding_types: ["float"]`. `Embedded`'s fold takes either embedding
+  response, and the billed units now map like upstream's `to_usage`. Coverage:
+  `spec/crig/providers/cohere/wire/image_embeddings_spec.cr` (6 cells, red
+  first).
 
 - `5a82cc8` Phase 9 — Cohere's text-embedding wire. `CohereConfig#embedding`
   returns `Wire::Embeddings` (`POST /v1/embed`, `search_document` by default,
