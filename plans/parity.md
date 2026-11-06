@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Cohere's configuration and redaction leg** (Phase 9) — a `VoyageAiConfig`-style storable config plus `a_config_reloads_without_its_credential` and the sentinel property — then the provider deltas. The credential sweep is **complete** (every v0.42 client holds a `Wire::Secret`), Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Anthropic's Messages-format dialect vocabulary and `AnthropicConfig`** (Phase 9) — `Dialect`/`Quirks`/`MaxTokens` with the four registered dialects, then the config and its round-trip cell, then the Messages wire the deltas are stated against. The credential sweep is **complete**, as are the three deferred config legs (`VoyageAiConfig`, `CohereConfig`, `GeminiConfig`; `AnthropicConfig` is the last, waiting on the dialect table); Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,29 +36,31 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Cohere's configuration and redaction leg** (Phase 9, upstream
-#2546). The credential sweep is **complete** — every v0.42 client the port keeps
-holds its credential as a `Wire::Secret` (`BearerAuth`, `AzureOpenAIAuth`/
-`AzureOpenAIClientParams`, `Cohere::Client`/`ClientBuilder`, DeepSeek's client
-and builder, Gemini's exts/`GeminiApiKey`, MiniMax's, Xiaomi MiMo's and Z.AI's
-two clients, ChatGPT's client/ext/builder, Copilot's client/builder), each with
-its own rendering cell under `spec/crig/providers/`. What Phase 9 still owes:
+**Current focus: Anthropic's Messages-format dialect vocabulary and
+`AnthropicConfig`** (Phase 9, upstream `providers/anthropic/wire.rs`, #2548,
+#2546). The credential sweep and its config legs are **done** (see Last landed);
+this item is what `AnthropicConfig` — the last of the three deferred config
+round-trips — is waiting on. Take it in this order, red first:
 
-1. **Cohere's storable configuration**, the `VoyageAI::VoyageAiConfig` pattern
-   (`src/crig/providers/voyageai/config.cr` is the worked example): a
-   serializable config holding the credential as a `Wire::Secret` and the API
-   root, with `from_env`, `with_base_url`, a wire factory, and
-   `post_request`-style authentication built from the exposed value.
-2. **Pin the upstream cells red first**: `wire/secret/tests.rs`'s
-   `a_config_reloads_without_its_credential` (a stored config reloads with an
-   empty credential and every rendering is the sentinel) and the
-   `sends_no_sentinel` legs of `a_reloaded_wire_sends_no_credential_sentinel`
-   for Cohere. `spec/crig/providers/voyageai/wire/rerank_spec.cr` and
-   `spec/crig/providers/openai/config_spec.cr` carry the same-shaped cells.
-3. **Then Phase 9's provider deltas**, registered in its **Deferred into this
-   phase** list: Anthropic-compatible streaming, the
-   Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
-   typesafeai provider.
+1. **`Dialect`/`Quirks`/`MaxTokens`** as `Crig::Providers::Anthropic::Wire`
+   data: identity (name, base URL, credential variable, base-URL override
+   variable, request-id header) plus quirks (`max_tokens` default — Anthropic's
+   per-model table vs a gateway's fixed 4096 — and strict tool schemas), with the
+   four registered dialects `ANTHROPIC`, `ZAI`, `MINIMAX`, `XIAOMIMIMO`
+   serializing by name and refusing an unknown name. Upstream cells:
+   `a_dialect_round_trips_by_name_and_rejects_an_unknown_one` and
+   `a_gateway_defaults_max_tokens_to_its_one_documented_ceiling`.
+2. **`AnthropicConfig`** (credential as a `Wire::Secret`, base URL, version,
+   betas, dialect) with `new`/`with_dialect`/`from_env`/`from_env_with`,
+   `normalize_base_url` (`a_base_url_that_already_names_the_endpoint_is_trimmed`)
+   and its round-trip cell: `a_serialized_provider_never_carries_its_key`
+   (upstream's `a_config_reloads_without_its_credential` leg), which closes the
+   last of the three deferred config legs.
+3. **Then the Anthropic wires that consume it** — the Messages `Completion`
+   wire and its `MessagesDecoder`, which is what the Anthropic-compatible
+   streaming/tool/citation/cache deltas (upstream #2548) are stated against —
+   and only then the remaining Phase 9 deltas: Cohere, VoyageAI, Doubleword,
+   HuggingFace, Mistral and Venice, plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -92,12 +94,15 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **Cohere's configuration and redaction leg** — the VoyageAI-style config
-   (`VoyageAI::VoyageAiConfig` is the newest example) plus
-   `a_config_reloads_without_its_credential` and the sentinel property.
-2. **Phase 9's provider deltas**: Anthropic-compatible streaming, the
-   Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas, and the
-   typesafeai provider.
+1. **Anthropic's Messages-format dialect vocabulary and `AnthropicConfig`**
+   (Phase 9, upstream `providers/anthropic/wire.rs`): `Dialect`/`Quirks`/
+   `MaxTokens` with the four registered dialects, then the config and its
+   round-trip cell, then the Messages `Completion` wire and `MessagesDecoder`
+   the Anthropic-compatible deltas are stated against. The slice order, the
+   upstream cells and what already exists are under
+   [Pick up here](#pick-up-here-next-session).
+2. **Phase 9's remaining provider deltas**: Cohere, VoyageAI, Doubleword,
+   HuggingFace, Mistral and Venice, plus the typesafeai provider.
 3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
    taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
@@ -120,10 +125,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3070 examples, 0 failures, 0 errors
+crystal spec                           # 3088 examples, 0 failures, 0 errors
 ```
 
-Last green at the commit that closed the credential sweep (`5d2c05d`).
+Last green at Gemini's config commit (`02eb92b`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -235,6 +240,22 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `02eb92b` Phase 9 — Gemini's storable configuration and redaction leg.
+  `Gemini::GeminiConfig` holds the credential as a `Wire::Secret` and the API
+  root, serializes to upstream's exact stored shape, reloads with no credential,
+  re-takes one with `with_api_key`, reads `GEMINI_API_KEY`, and builds the
+  family's two URIs (`uri` with `?key=`, `interactions_uri` without);
+  `Gemini::Client#config`/`from_config` make it the client's storable form.
+  Coverage: `spec/crig/providers/gemini/config_spec.cr` (9 cells, red first).
+
+- `7ae11ae` Phase 9 — Cohere's storable configuration and redaction leg.
+  `Cohere::CohereConfig` (credential as a `Wire::Secret`, API root, `from_env`,
+  `with_base_url`, `with_api_key`, `post_request`) plus
+  `Cohere::Client#config`/`from_config`; upstream's
+  `a_serialized_config_carries_no_key_material` and the Cohere leg of
+  `a_reloaded_wire_sends_no_credential_sentinel`, restated on the legacy client.
+  Coverage: `spec/crig/providers/cohere/config_spec.cr` (9 cells, red first).
 
 - `5d2c05d` Phase 9 — Copilot's legacy client and builder hold the session
   token as a `Wire::Secret`, which **closes the credential sweep**: every v0.42
