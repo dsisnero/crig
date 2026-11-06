@@ -46,6 +46,13 @@ module Crig
           Wire::Chat.new(self, model)
         end
 
+        # The text-embedding wire for `model`, reporting the width the caller
+        # named or the model's published one (upstream `CohereConfig::embedding`).
+        def embedding(model : String, ndims : Int32? = nil) : Wire::Embeddings
+          width = ndims || Cohere.model_dimensions_from_identifier(model) || 0
+          Wire::Embeddings.new(self, model, width)
+        end
+
         # A JSON `POST` to `path`, authenticated the way every Cohere route is.
         def post_request(path : String) : HTTP::Request
           request = HTTP::Request.new("POST", URI.parse("#{@base_url}#{path}").request_target)
