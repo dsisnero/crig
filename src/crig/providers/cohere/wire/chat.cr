@@ -13,6 +13,7 @@ require "../../../operation/finish"
 require "../../../operation/turn"
 require "../config"
 require "../completion"
+require "../streaming"
 
 module Crig
   module Providers
@@ -32,9 +33,8 @@ module Crig
         # body built through the ported request types, so the wire and the
         # legacy client emit the same request for the same turn.
         #
-        # Divergence (registered in `plans/v43.md`): a streamed request is
-        # refused at encode time until `ChatDecoder`'s SSE half is ported, so no
-        # request leaves that the decoder cannot fold.
+        # A streamed request adds `"stream": true` to the same body and is
+        # framed as SSE; the decoder folds both shapes into the same turn.
         class Chat
           include Crig::Wire::Wire
 
@@ -55,13 +55,8 @@ module Crig
           end
 
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-            if mode.streaming?
-              raise Crig::EncodeError.request(
-                "the Cohere chat stream decoder is not ported yet, so a streamed request is refused"
-              )
-            end
-
             body = CohereCompletionRequest.from_request(@model, request).to_json_value
+            body = stream_body(body) if mode.streaming?
 
             target = URI.parse("#{@provider.base_url}/v2/chat").request_target
             http_request = HTTP::Request.new("POST", target)
@@ -69,7 +64,7 @@ module Crig
             http_request.headers["Authorization"] = "Bearer #{@provider.api_key.expose}"
             Crig::Wire::Encoded.new(
               http_request,
-              Crig::HttpClient::Framing::Whole,
+              mode.streaming? ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
               # Cohere documents no request-id response header: `x-debug-trace-id`
               # is a debug handle, so the normalized id stays unset by design.
               route: "/v2/chat",
@@ -80,17 +75,44 @@ module Crig
           def decoder : Crig::Wire::Decoder(Op, ChatEvent, Frame, Writer)
             ChatDecoder.new
           end
+
+          # What a streamed request adds to the same body (upstream merges it
+          # into `additional_params`): `"stream": true`.
+          private def stream_body(body : JSON::Any) : JSON::Any
+            object = body.as_h.dup
+            object["stream"] = JSON::Any.new(true)
+            JSON::Any.new(object)
+          end
         end
 
-        # One classified chat frame: a buffered `chat` reply body.
+        # One classified chat frame: a buffered reply body, one `data:` payload
+        # of the chat stream, or the stream's `[DONE]` sentinel.
         struct ChatEvent
+          enum Kind
+            # A buffered `POST /v2/chat` reply body.
+            Reply
+            # One streamed event payload.
+            Streamed
+            # The stream's terminal sentinel.
+            Done
+          end
+
+          getter kind : Kind
           getter document : JSON::Any?
 
-          def initialize(@document : JSON::Any? = nil)
+          def initialize(@kind : Kind, @document : JSON::Any? = nil)
           end
 
           def self.reply(document : JSON::Any) : self
-            new(document)
+            new(Kind::Reply, document)
+          end
+
+          def self.streamed(document : JSON::Any) : self
+            new(Kind::Streamed, document)
+          end
+
+          def self.done : self
+            new(Kind::Done)
           end
         end
 
@@ -103,30 +125,220 @@ module Crig
           Crig::HttpClient::WireFrame,
           Writer,
         )
+          @text_slot : Int32?
+          @open_call : Int32?
+          @next_call : Int32
+          @message_id : String?
+          @finish_reason : Crig::Completion::FinishReason?
+          @usage : Crig::Completion::Usage?
+          @saw_any_valid_frame : Bool
+          @saw_terminal : Bool
+
+          def initialize
+            @text_slot = nil
+            @open_call = nil
+            @next_call = 0
+            @message_id = nil
+            @finish_reason = nil
+            @usage = nil
+            @saw_any_valid_frame = false
+            @saw_terminal = false
+          end
+
           def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(ChatEvent)
             text = frame.as_str
+            return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.done) if text == "[DONE]"
+
             document = begin
               JSON.parse(text)
             rescue error : JSON::ParseException
               return Crig::Wire::WireEvent(ChatEvent).corrupt(error)
             end
-            # A reply is recognized by its assistant message; anything else is
-            # preserved rather than guessed at.
+
+            type = document["type"]?.try(&.as_s?)
+            if type && Crig::Providers::Cohere::Streaming::StreamingEvent::KNOWN_EVENT_TYPES.includes?(type)
+              # A known event whose payload does not fit its schema is a corrupt
+              # frame, not an unmodeled one.
+              begin
+                Crig::Providers::Cohere::Streaming::StreamingEvent.from_json_value(document)
+              rescue error : KeyError | TypeCastError | JSON::SerializableError
+                return Crig::Wire::WireEvent(ChatEvent).corrupt(
+                  JSON::ParseException.new("malformed Cohere event: #{error.message}", 0, 0)
+                )
+              end
+              return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.streamed(document))
+            end
+
+            # A buffered reply is recognized by its assistant message; anything
+            # else is preserved rather than guessed at.
             if document["message"]?.try(&.as_h?) && document["id"]?
               return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.reply(document))
             end
 
             Crig::Wire::WireEvent(ChatEvent).unknown(
-              document["type"]?.try(&.as_s?) || "",
+              type || "",
               Crig::Streaming::UnknownPayload.new(document),
             )
           end
 
           def decode(event : ChatEvent, writer : Writer) : Crig::Wire::Flow
-            document = event.document ||
-                       raise Crig::ProviderError.response("Cohere reply carried no chat body")
-            interpret_reply(document, writer)
-            Crig::Wire::Flow::Ended
+            document = event.document
+            case event.kind
+            in .reply?
+              reply = document ||
+                      raise Crig::ProviderError.response("Cohere reply carried no chat body")
+              interpret_reply(reply, writer)
+              Crig::Wire::Flow::Ended
+            in .streamed?
+              streamed = document ||
+                         raise Crig::ProviderError.response("Cohere event carried no payload")
+              interpret_streamed(streamed, writer)
+            in .done?
+              # The sentinel follows the provider's own end; a stream that
+              # reaches it without one is truncated by `eof`.
+              Crig::Wire::Flow::More
+            end
+          end
+
+          # A stream that stops without `message-end` is truncated.
+          def eof(writer : Writer) : Crig::Wire::Flow
+            raise Crig::ProviderError.truncated unless @saw_terminal
+
+            end_reply(writer)
+          end
+
+          # One streamed event (upstream `ChatDecoder::interpret`).
+          private def interpret_streamed(document : JSON::Any, writer : Writer) : Crig::Wire::Flow
+            case document["type"].as_s
+            when "message-start"   then on_message_start(document, writer)
+            when "content-start"   then on_content_start(writer)
+            when "content-delta"   then on_content_delta(document, writer)
+            when "content-end"     then on_content_end(writer)
+            when "tool-call-start" then on_tool_call_start(document, writer)
+            when "tool-call-delta" then on_tool_call_delta(document, writer)
+            when "tool-call-end"   then on_tool_call_end(writer)
+            when "message-end"     then on_message_end(document, writer)
+            else
+              # `tool-plan`/`tool-plan-delta` are display metadata this wire does
+              # not model; anything else is left alone rather than guessed at.
+              Crig::Wire::Flow::More
+            end
+          end
+
+          private def on_message_start(document : JSON::Any, writer : Writer) : Crig::Wire::Flow
+            @saw_any_valid_frame = true
+            @message_id = document["id"]?.try(&.as_s?)
+            if id = @message_id
+              writer.message_id(id)
+            end
+            writer.issued_by(Crig::Completion::Issuer.new(Cohere::ISSUER))
+            Crig::Wire::Flow::More
+          end
+
+          private def on_content_start(writer : Writer) : Crig::Wire::Flow
+            @saw_any_valid_frame = true
+            @text_slot ||= writer.open_text
+            Crig::Wire::Flow::More
+          end
+
+          private def on_content_delta(document : JSON::Any, writer : Writer) : Crig::Wire::Flow
+            @saw_any_valid_frame = true
+            text = document.dig?("delta", "message", "content", "text").try(&.as_s?)
+            if text
+              if slot = @text_slot
+                writer.write_text(slot, text) unless text.empty?
+              end
+            end
+            Crig::Wire::Flow::More
+          end
+
+          private def on_content_end(writer : Writer) : Crig::Wire::Flow
+            close_text(writer)
+            Crig::Wire::Flow::More
+          end
+
+          private def on_tool_call_start(document : JSON::Any, writer : Writer) : Crig::Wire::Flow
+            @saw_any_valid_frame = true
+            start_call(document, writer)
+            Crig::Wire::Flow::More
+          end
+
+          private def on_tool_call_delta(document : JSON::Any, writer : Writer) : Crig::Wire::Flow
+            arguments = document.dig?("delta", "message", "tool_calls", "function", "arguments").try(&.as_s?)
+            if arguments
+              if index = @open_call
+                writer.call_fragment(
+                  index,
+                  Crig::Operation::CallFragment.new(arguments: arguments),
+                ) unless arguments.empty?
+              end
+            end
+            Crig::Wire::Flow::More
+          end
+
+          private def on_tool_call_end(writer : Writer) : Crig::Wire::Flow
+            if index = @open_call
+              @open_call = nil
+              writer.close_pending(index)
+            end
+            Crig::Wire::Flow::More
+          end
+
+          private def on_message_end(document : JSON::Any, writer : Writer) : Crig::Wire::Flow
+            @saw_any_valid_frame = true
+            if reason = document.dig?("delta", "finish_reason").try(&.as_s?)
+              @finish_reason = normalized_finish_reason(FinishReason.from_wire(reason))
+            end
+            if usage = document.dig?("delta", "usage")
+              @usage = Usage.from_json(usage.to_json).completion_usage
+            end
+            @saw_terminal = true
+            end_reply(writer)
+          end
+
+          # A text part ends before anything else opens (a call, or the reply).
+          private def close_text(writer : Writer) : Nil
+            if slot = @text_slot
+              @text_slot = nil
+              writer.end_text(slot)
+            end
+          end
+
+          # A tool call opening: its id and name arrive with the first fragment,
+          # its arguments stream under it (upstream `tool-call-start`).
+          private def start_call(document : JSON::Any, writer : Writer) : Nil
+            close_text(writer)
+            id = document.dig?("delta", "message", "tool_calls", "id").try(&.as_s?)
+            name = document.dig?("delta", "message", "tool_calls", "function", "name").try(&.as_s?)
+            arguments = document.dig?("delta", "message", "tool_calls", "function", "arguments").try(&.as_s?)
+            index = @next_call
+            @next_call += 1
+            @open_call = index
+            writer.call_fragment(
+              index,
+              Crig::Operation::CallFragment.new(id: id, name: name),
+            )
+            if arguments && !arguments.empty?
+              writer.call_fragment(
+                index,
+                Crig::Operation::CallFragment.new(arguments: arguments),
+              )
+            end
+          end
+
+          # The provider's own end of the reply.
+          private def end_reply(writer : Writer) : Crig::Wire::Flow
+            close_text(writer)
+            raise Crig::ProviderError.truncated unless @saw_any_valid_frame
+
+            writer.end(
+              Crig::Operation::Finish.new(
+                usage: @usage || Crig::Completion::Usage.new,
+                reason: @finish_reason,
+                message_id: @message_id,
+                response_id: @message_id,
+              ),
+            )
           end
 
           # The reply body: its parts, then the end.

@@ -19,6 +19,52 @@ COHERE_RECORDED_REQUEST = %({"documents":[],"max_tokens":4,"messages":[{"content
 # That cassette's reply, byte for byte.
 COHERE_UNARY_BODY = %({"finish_reason":"MAX_TOKENS","id":"20ae3cc4-46d2-4e78-8566-83649fbfc218","message":{"content":[{"text":"The ocean,","type":"text"}],"role":"assistant"},"usage":{"billed_units":{"input_tokens":11,"output_tokens":3},"cached_tokens":448,"tokens":{"input_tokens":506,"output_tokens":4}}})
 
+# The same turn as a stream, verbatim from
+# `crates/rig-cassette/fixtures/cassettes/cohere/streaming/streaming_smoke.yaml`
+# (`message-start` carrying the id, an empty `content-start`, `content-delta`
+# text fragments, `content-end`, then `message-end` with usage and finish
+# reason), carrying the unary reply's id, text, usage and finish reason.
+COHERE_STREAM_BODY = "event: message-start\n" +
+                     %(data: {"delta":{"message":{"citations":[],"content":[],"role":"assistant","tool_calls":[],"tool_plan":""}},"id":"20ae3cc4-46d2-4e78-8566-83649fbfc218","type":"message-start"}) +
+                     "\n\n" +
+                     "event: content-start\n" +
+                     %(data: {"delta":{"message":{"content":{"text":"","type":"text"}}},"index":0,"type":"content-start"}) +
+                     "\n\n" +
+                     "event: content-delta\n" +
+                     %(data: {"delta":{"message":{"content":{"text":"The ocean"}}},"index":0,"type":"content-delta"}) +
+                     "\n\n" +
+                     "event: content-delta\n" +
+                     %(data: {"delta":{"message":{"content":{"text":","}}},"index":0,"type":"content-delta"}) +
+                     "\n\n" +
+                     "event: content-end\n" +
+                     %(data: {"index":0,"type":"content-end"}) +
+                     "\n\n" +
+                     "event: message-end\n" +
+                     %(data: {"delta":{"finish_reason":"MAX_TOKENS","usage":{"billed_units":{"input_tokens":11,"output_tokens":3},"cached_tokens":448,"tokens":{"input_tokens":506,"output_tokens":4}}},"type":"message-end"}) +
+                     "\n\n" +
+                     "data: [DONE]\n\n"
+
+# The `data:` payload of each event in an SSE body, which is what a transport's
+# framer hands a decoder.
+private def cohere_sse_frames(body : String) : Array(String)
+  body.split("\n\n").compact_map do |event|
+    data = event.lines.compact_map do |line|
+      line.starts_with?("data: ") ? line.lchop("data: ") : nil
+    end.join("\n")
+    data.empty? ? nil : data
+  end
+end
+
+# Fold a recorded SSE body the way the driver reads a stream.
+private def cohere_stream(
+  body : String,
+  wire : ChatWire = cohere_chat_wire,
+  request : Crig::Completion::Request::CompletionRequest = cohere_recorded_request,
+)
+  frames = cohere_sse_frames(body).map { |data| Crig::HttpClient::WireFrame.text(data) }
+  Crig::Driver::Model.new(wire, WireSpecStreamTransport.new(frames)).stream(request)
+end
+
 private def cohere_chat_wire(
   config : ChatConfig = ChatConfig.new("cohere-test-key"),
   model : String = "command-a-03-2025",
@@ -68,11 +114,19 @@ describe Crig::Providers::Cohere::Wire::Chat do
     JSON.parse(String.new(encoded.body.bytes.not_nil!)).should eq(JSON.parse(COHERE_RECORDED_REQUEST))
   end
 
-  it "refuses a streamed request until the SSE decoder lands" do
-    error = expect_raises(Crig::EncodeError) do
-      cohere_chat_wire.encode(cohere_recorded_request, Crig::Wire::Mode::Streaming)
-    end
-    error.message.to_s.should contain("stream")
+  it "asks for a stream and frames it as one, and the unary request does not" do
+    unary = cohere_chat_wire.encode(cohere_recorded_request, Crig::Wire::Mode::Unary)
+    unary.framing.should eq(Crig::HttpClient::Framing::Whole)
+    JSON.parse(String.new(unary.body.bytes.not_nil!)).as_h.has_key?("stream").should be_false
+
+    streamed = cohere_chat_wire.encode(cohere_recorded_request, Crig::Wire::Mode::Streaming)
+    streamed.framing.should eq(Crig::HttpClient::Framing::Sse)
+    body = JSON.parse(String.new(streamed.body.bytes.not_nil!))
+    body["stream"].as_bool.should be_true
+    # The streamed body is the unary body plus the flag.
+    body.as_h.reject { |key, _| key == "stream" }.should eq(
+      JSON.parse(COHERE_RECORDED_REQUEST).as_h
+    )
   end
 
   it "folds the recorded reply into the turn" do
@@ -107,5 +161,82 @@ describe Crig::Providers::Cohere::Wire::Chat do
 
     encoded.request.headers["Authorization"].should eq("Bearer ")
     encoded.request.headers["Authorization"].should_not contain("redacted")
+  end
+
+  # upstream `a_unary_reply_and_a_streamed_reply_fold_to_the_same_turn`
+  it "folds the same turn identically whether it was buffered or streamed" do
+    buffered = cohere_fold(COHERE_UNARY_BODY)
+    stream = cohere_stream(COHERE_STREAM_BODY)
+    while stream.next_item
+    end
+    streamed = stream.finish
+
+    streamed.choice.should eq(buffered.choice)
+    streamed.usage.should eq(buffered.usage)
+    streamed.finish_reason.should eq(buffered.finish_reason)
+    streamed.response_id.should eq(buffered.response_id)
+
+    streamed.choice.first.text.not_nil!.text.should eq("The ocean,")
+    streamed.usage.input_tokens.should eq(506)
+    streamed.usage.output_tokens.should eq(4)
+    streamed.usage.cached_input_tokens.should eq(448)
+    streamed.finish_reason.try(&.kind.length?).should be_true
+  end
+
+  it "folds a streamed tool call from its fragments" do
+    body = <<-SSE
+    event: message-start
+    data: {"delta":{"message":{"content":[],"tool_calls":[]}},"id":"reply-call","type":"message-start"}
+
+    event: tool-call-start
+    data: {"delta":{"message":{"tool_calls":{"id":"call_1","type":"function","function":{"name":"add","arguments":""}}}},"index":0,"type":"tool-call-start"}
+
+    event: tool-call-delta
+    data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"{\\"a\\":"}}}},"index":0,"type":"tool-call-delta"}
+
+    event: tool-call-delta
+    data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"1}"}}}},"index":0,"type":"tool-call-delta"}
+
+    event: tool-call-end
+    data: {"index":0,"type":"tool-call-end"}
+
+    event: message-end
+    data: {"delta":{"finish_reason":"TOOL_CALL","usage":{"billed_units":{"input_tokens":2,"output_tokens":1}}},"type":"message-end"}
+
+    data: [DONE]
+
+    SSE
+
+    stream = cohere_stream(body)
+    while stream.next_item
+    end
+    finish = stream.finish
+
+    calls = finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
+    calls.size.should eq(1)
+    calls[0].provider.try(&.call_id).should eq("call_1")
+    calls[0].function.name.should eq("add")
+    calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
+    finish.finish_reason.try(&.kind.tool_calls?).should be_true
+  end
+
+  it "fails a stream that stops without the provider's end" do
+    body = <<-SSE
+    event: message-start
+    data: {"delta":{"message":{"content":[]}},"id":"reply-cut","type":"message-start"}
+
+    event: content-start
+    data: {"delta":{"message":{"content":{"text":""}}},"index":0,"type":"content-start"}
+
+    event: content-delta
+    data: {"delta":{"message":{"content":{"text":"cut"}}},"index":0,"type":"content-delta"}
+
+    SSE
+
+    stream = cohere_stream(body)
+    expect_raises(Crig::ProviderError) do
+      while stream.next_item
+      end
+    end
   end
 end
