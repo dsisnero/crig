@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **`AnthropicConfig`'s wire factories and the Messages options** (Phase 9) — `completion(model)` plus the `models`/`verify` factories, then the wire's cache/strict-tool/default-token options, then the Anthropic-compatible deltas. The credential sweep, all four config legs, the Messages-format dialect vocabulary and the Messages wire in **both** modes (buffered and streamed fold alike) are done; Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the dialect-gated strict tools and `AnthropicConfig#models`** (Phase 9) — gate `strict_tools` on `dialect.quirks.strict_tool_schemas`, then the `Models` wire and its factory. The credential sweep, all four config legs, the Messages-format dialect vocabulary, the Messages wire in **both** modes, and the config's `completion`/`verify` factories are done; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,27 +36,26 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: `AnthropicConfig`'s wire factories and the Messages options**
+**Current focus: the dialect-gated strict tools and `AnthropicConfig#models`**
 (Phase 9, upstream `providers/anthropic/wire.rs`, #2548). The dialect
-vocabulary, the config, and the Messages wire in both modes **landed**
-(`26baa7e`, `4ee7d5f`, `dbebec0`); what is left is the surface upstream hangs
-off them:
+vocabulary, the config, the Messages wire in both modes, and the config's
+`completion`/`verify` factories **landed** (`26baa7e`, `4ee7d5f`, `dbebec0`,
+`d4aa3c6`). Two upstream rules are still missing from that surface:
 
-1. **`AnthropicConfig#completion(model)`** returning the `Messages` wire with
-   the dialect's `default_max_tokens`, plus the `models`/`verify` factories —
-   the credential check already exists as `Anthropic::Wire::Verify` and should
-   be rebuilt from a stored configuration rather than a live client.
-2. **The wire's own options**, as upstream's builder methods:
-   `with_default_max_tokens`, `with_prompt_caching`, `with_automatic_caching`
-   (and its one-hour TTL), `with_static_prefix_cache_ttl` — which needs the
-   encoder to carry a static prefix TTL it does not model yet — and
-   `with_strict_tools`.
-3. **Then the Anthropic-compatible deltas** the wire was built for (upstream
-   #2548): the streaming, tool, citation and cache semantics stated per
-   dialect, so a gateway's quirks (a fixed ceiling, no constrained tool
-   schemas) apply to a real request.
+1. **Strict tools are the dialect's to grant.** Upstream passes
+   `strict_tools && dialect.quirks.strict_tool_schemas` to the encoder, so a
+   gateway that does not implement constrained tool schemas leaves rig-generated
+   schemas unchanged. `Messages#encode` currently passes the caller's flag
+   straight through; gate it and pin the cell (a `ZAI` wire with
+   `with_strict_tools` sends its tools untouched, while `ANTHROPIC`'s sends them
+   sanitized and marked strict).
+2. **`AnthropicConfig#models`** and the `Models` wire it returns: `GET
+   {base_url}/v1/models`, one page per call with `after_id` cursoring, decoded
+   into the ported `ModelListing`/`ModelPage` vocabulary (the OpenAI family's
+   `Wire::Models` is the worked example; the legacy
+   `Anthropic::ModelListing` client is what stands in today).
 
-After that, Phase 9's remaining provider deltas: Cohere, VoyageAI, Doubleword,
+Then the remaining Phase 9 provider deltas: Cohere, VoyageAI, Doubleword,
 HuggingFace, Mistral and Venice, plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
@@ -91,11 +90,10 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **`AnthropicConfig`'s wire factories and the Messages options** (Phase 9,
-   upstream `providers/anthropic/wire.rs`): `completion(model)` plus the
-   `models`/`verify` factories, then the wire's cache/strict-tool/default-token
-   options, then the Anthropic-compatible deltas those options serve. The slice
-   order is under [Pick up here](#pick-up-here-next-session).
+1. **The dialect-gated strict tools and `AnthropicConfig#models`** (Phase 9,
+   upstream `providers/anthropic/wire.rs`): gate `strict_tools` on the dialect's
+   `strict_tool_schemas` quirk, then the `Models` wire and its factory. The
+   slices and cells are under [Pick up here](#pick-up-here-next-session).
 2. **Phase 9's remaining provider deltas**: Cohere, VoyageAI, Doubleword,
    HuggingFace, Mistral and Venice, plus the typesafeai provider.
 3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
@@ -120,10 +118,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3119 examples, 0 failures, 0 errors
+crystal spec                           # 3122 examples, 0 failures, 0 errors
 ```
 
-Last green at the Messages SSE-decoder commit (`dbebec0`).
+Last green at the wire-factories commit (`d4aa3c6`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -235,6 +233,18 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `d4aa3c6` Phase 9 — Anthropic's configuration builds its own wires, and the
+  Messages options. `AnthropicConfig#completion(model)` and
+  `#verify` are the factories; `Wire::Verify` now holds a configuration instead
+  of a live client (upstream shape, descriptor from the dialect), with
+  `Anthropic::Client#verify` going through `Client#config`; `Wire::Messages`
+  gained `with_default_max_tokens`, `with_prompt_caching`,
+  `with_automatic_caching`, `with_automatic_caching_1h` and
+  `with_strict_tools`, each returning a copy. `with_static_prefix_cache_ttl` is
+  registered as waiting on the encoder. Coverage:
+  `spec/crig/providers/anthropic/config_spec.cr`, the messages options cells
+  and the rebuilt `verify_spec.cr` — all red first.
 
 - `dbebec0` Phase 9 — Anthropic's Messages SSE decoder, so both modes fold
   alike. `MessagesDecoder` folds `message_start` through `message_stop` (text
