@@ -1,3 +1,4 @@
+require "./gemini/config"
 require "./gemini/client"
 require "./gemini/completion"
 require "./gemini/streaming"

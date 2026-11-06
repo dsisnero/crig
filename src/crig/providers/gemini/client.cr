@@ -129,6 +129,19 @@ module Crig
           new(input.secret)
         end
 
+        # A client from a stored configuration: a reloaded configuration carries
+        # no credential, so the client sends none until one is supplied again.
+        def self.from_config(config : GeminiConfig) : self
+          new(config.api_key, config.base_url)
+        end
+
+        # The configuration this client states (upstream `GeminiConfig`): the
+        # credential and the API root its routes are built from. It is data a
+        # host may store, and the credential is never written out.
+        def config : GeminiConfig
+          GeminiConfig.new(@ext.secret, @base_url)
+        end
+
         # Check that the provider accepts the configured key (upstream
         # `Client::verify`): the verify wire `GET`s the model list with the
         # `?key=` query the rest of the provider uses, and the reply's status is
