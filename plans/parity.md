@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Cohere's `ChatDecoder` SSE half** (Phase 9) — the event state machine, then flipping `Mode::Streaming` on, then the recorded unary/streamed parity cell, then Cohere's embedding and image wires. `Wire::Chat` and its buffered fold, the whole Anthropic Messages surface, the credential sweep and all four config legs are done; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Cohere's embedding and image-embedding wires** (Phase 9) — `Wire::Embeddings` and `Wire::ImageEmbeddings` with the 200-error-envelope path and their five upstream cells. Cohere's chat wire now encodes and folds **both** modes, the whole Anthropic Messages surface is done, as are the credential sweep and all four config legs; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,35 +36,37 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Cohere's `ChatDecoder` SSE half** (Phase 9, upstream
-`providers/cohere/streaming.rs`, #2538, #2548). The chat wire's first slice
-**landed** (`b2f471d`): `Wire::Chat` encodes `POST /v2/chat` with the recorded
-body byte for byte and folds a buffered reply, with a streamed request refused
-at encode for exactly this reason. Turning streaming on is one slice:
+**Current focus: Cohere's embedding and image-embedding wires** (Phase 9,
+upstream `providers/cohere/wire.rs`'s `Embeddings`/`ImageEmbeddings`, #2538,
+#2548). The chat wire now encodes and folds **both** modes (`b2f471d`,
+`5affbfc`), so what Cohere still owes is the rest of its wire surface:
 
-1. **The event state machine**: `message-start` (the reply id), `content-start`/
-   `content-delta`/`content-end` (text fragments into one part), `tool-plan-delta`
-   (Cohere's plan text), `tool-call-start`/`tool-call-delta`/`tool-call-end`
-   (fragments buffered through the shared pending-call writer), `message-end`
-   (finish reason and usage) and the trailing `[DONE]`. An in-band error
-   envelope raises the provider error it carries; a stream without
-   `message-end` is truncated.
-2. **Flip `Mode::Streaming`**: `Chat#encode` stops refusing, adds
-   `"stream": true` to the same body (upstream merges it into
-   `additional_params`) and frames SSE; replace the refusal cell.
-3. **Pin the parity cell**: the recorded `streaming/streaming_smoke.yaml` body
-   (`event:`/`data:` lines) must fold to the same turn upstream's unary
-   recording does — `a_unary_reply_and_a_streamed_reply_fold_to_the_same_turn`,
-   with the id, text, usage and finish reason Cohere records.
+1. **`CohereConfig#embedding(model, ndims)` → `Wire::Embeddings`**: `POST
+   /v1/embed` with `{model, texts, input_type}` (`search_document` by default,
+   `with_input_type` to change it), a descriptor reporting the batch limit (`96`)
+   and the width (the caller's, the model's published one, or `0` when neither
+   names one), and a decoder that emits vectors only — the operation's fold
+   pairs them with the texts that were sent, since the reply is not trusted to
+   echo them in order — keeping the reply id and `meta.billed_units` usage.
+2. **`CohereConfig#image_embedding` → `Wire::ImageEmbeddings`**: `POST
+   /v1/embed` with one image per request (`an_image_request_carries_exactly_one_image`:
+   a larger batch is an encode error), the image validated and sent as a data
+   URL (`an_image_the_provider_will_not_accept_never_reaches_the_wire`),
+   `input_type: "image"` and `embedding_types: ["float"]`, and a decoder that
+   refuses anything but exactly one vector.
+3. **The 200-with-an-error-envelope path both share**: `classify_embed_reply`
+   tries the reply markers (`embeddings`, `message`) then the error envelope,
+   raising the preserved body so the driver stamps the status it arrived under
+   (`an_embedding_reply_keeps_its_whole_body_as_raw`).
 
-Then Cohere's embedding and image-embedding wires with their five cells
-(`an_embedding_reply_pairs_its_vectors_with_the_texts_that_were_sent`,
+Cells to port with them: `an_embedding_reply_pairs_its_vectors_with_the_texts_that_were_sent`,
 `an_embedding_wire_reports_the_models_published_width`,
-`an_image_request_carries_exactly_one_image`,
-`an_image_the_provider_will_not_accept_never_reaches_the_wire`,
-`an_embedding_reply_keeps_its_whole_body_as_raw`), and after them the remaining
-Phase 9 provider deltas — VoyageAI, Doubleword, HuggingFace, Mistral and Venice
-— plus the typesafeai provider.
+`an_embedding_reply_keeps_its_whole_body_as_raw`, and the two image cells above.
+The legacy `EmbeddingModel`/`ImageEmbeddingModel` stay as the client surface
+until Phase 3's collapse.
+
+Then the remaining Phase 9 provider deltas — VoyageAI, Doubleword, HuggingFace,
+Mistral and Venice — plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -98,10 +100,10 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **Cohere's `ChatDecoder` SSE half** (Phase 9, upstream
-   `providers/cohere/streaming.rs`): the event state machine, then flipping
-   `Mode::Streaming` on, then the recorded unary/streamed parity cell, then
-   Cohere's embedding and image wires. The slices and cells are under
+1. **Cohere's embedding and image-embedding wires** (Phase 9, upstream
+   `providers/cohere/wire.rs`'s `Embeddings`/`ImageEmbeddings`):
+   `CohereConfig#embedding`/`#image_embedding`, the shared 200-error-envelope
+   path, and their five upstream cells, with the slice order under
    [Pick up here](#pick-up-here-next-session).
 2. **Phase 9's remaining provider deltas**: VoyageAI, Doubleword, HuggingFace,
    Mistral and Venice, plus the typesafeai provider.
@@ -127,10 +129,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3135 examples, 0 failures, 0 errors
+crystal spec                           # 3138 examples, 0 failures, 0 errors
 ```
 
-Last green at Cohere's chat-wire commit (`b2f471d`).
+Last green at Cohere's stream-decoder commit (`5affbfc`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -242,6 +244,15 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `5affbfc` Phase 9 — Cohere's chat stream decoder, so both modes fold alike.
+  `ChatDecoder` folds `message-start` through `message-end` (text fragments into
+  one part, tool calls assembled from their fragments through the shared
+  pending-call writer, finish reason and usage), ignores the plan events, treats
+  a malformed known event as corrupt and a stream without `message-end` as
+  truncated; `Chat#encode` merges `"stream": true` into the same body and frames
+  SSE. Coverage: `spec/crig/providers/cohere/wire/chat_spec.cr` (9 cells, red
+  first), including the recorded unary/streamed parity pair.
 
 - `b2f471d` Phase 9 — Cohere's chat wire, with its buffered reply folded.
   `CohereConfig#completion(model)` returns `Wire::Chat` (`POST /v2/chat`, the
