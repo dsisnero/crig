@@ -1,0 +1,145 @@
+require "../../../../spec_helper"
+
+# The Messages wire (upstream `providers/anthropic/wire.rs::Messages`, #2538,
+# #2548): `POST {base_url}/v1/messages` with the provider's own headers, one
+# typed body shared by both modes, and a decoder that folds the reply into the
+# turn. Driven from recorded bytes and no socket, as upstream's
+# `providers/anthropic/wire/tests.rs` does.
+#
+# Divergence, registered in `plans/v43.md`: the ported wire encodes the unary
+# mode only and refuses a streamed request at encode time, because the SSE half
+# of `MessagesDecoder` (upstream `providers/anthropic/streaming.rs`) is not
+# ported yet. A refused request fails before anything is sent rather than
+# leaving a stream the decoder cannot fold.
+private alias MessagesWire = Crig::Providers::Anthropic::Wire::Messages
+private alias MessagesConfig = Crig::Providers::Anthropic::AnthropicConfig
+private alias MessagesDialects = Crig::Providers::Anthropic::Wire::Dialects
+
+# `raw_completion_parity_matrix/text_turn_parity.yaml`'s reply body, verbatim.
+MESSAGES_UNARY_BODY = %({"content":[{"text":"parity probe","type":"text"}],"id":"msg_REDACTED_1","model":"claude-haiku-4-5-20251001","role":"assistant","stop_details":null,"stop_reason":"end_turn","stop_sequence":null,"type":"message","usage":{"cache_creation":{"ephemeral_1h_input_tokens":0,"ephemeral_5m_input_tokens":0},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"inference_geo":"not_available","input_tokens":14,"output_tokens":6,"service_tier":"standard"}})
+
+private def messages_wire(key : String = "sk-test", model : String = "claude-haiku-4-5") : MessagesWire
+  MessagesWire.new(MessagesConfig.new(key), model)
+end
+
+private def messages_request(max_tokens : Int32? = 32) : Crig::Completion::Request::CompletionRequest
+  Crig::Completion::Request::CompletionRequest.new(
+    chat_history: [Crig::Completion::Message.user("Reply with exactly: parity probe")],
+    max_tokens: max_tokens,
+  )
+end
+
+# Encode one request and read it back the way the transport would.
+private def messages_encode(
+  wire : MessagesWire,
+  request : Crig::Completion::Request::CompletionRequest = messages_request,
+  mode : Crig::Wire::Mode = Crig::Wire::Mode::Unary,
+) : Crig::Wire::Encoded
+  wire.encode(request, mode)
+end
+
+# Fold one reply body through the wire's own decoder, in the mode the driver
+# would have read it in.
+private def messages_fold(
+  body : String,
+  wire : MessagesWire = messages_wire,
+) : Crig::Completion::CompletionResponse(JSON::Any)
+  transport = WireSpecStreamTransport.new([Crig::HttpClient::WireFrame.text(body)])
+  Crig::Driver::Model.new(wire, transport).call(messages_request)
+end
+
+describe Crig::Providers::Anthropic::Wire::Messages do
+  it "carries the key, the version and the endpoint" do
+    encoded = messages_encode(messages_wire)
+
+    encoded.request.method.should eq("POST")
+    encoded.request.resource.should eq("/v1/messages")
+    encoded.request.headers["x-api-key"].should eq("sk-test")
+    encoded.request.headers["anthropic-version"].should eq(Crig::Providers::Anthropic::ANTHROPIC_VERSION_LATEST)
+    encoded.request.headers["Content-Type"].should eq("application/json")
+    encoded.request.headers.has_key?("anthropic-beta").should be_false
+    encoded.framing.should eq(Crig::HttpClient::Framing::Whole)
+    encoded.request_id_header.should eq("request-id")
+    encoded.route.should eq("/v1/messages")
+  end
+
+  it "sends the betas a configuration requested, joined" do
+    wire = MessagesWire.new(
+      MessagesConfig.new("sk-test").with_beta("a").with_beta("b"),
+      "claude-haiku-4-5",
+    )
+
+    messages_encode(wire).request.headers["anthropic-beta"].should eq("a,b")
+  end
+
+  it "addresses a gateway's own endpoint and name" do
+    wire = MessagesWire.new(
+      MessagesConfig.with_dialect("gateway-key", MessagesDialects::MINIMAX),
+      "MiniMax-M2.7",
+    )
+    encoded = messages_encode(wire)
+
+    encoded.request.resource.should eq("/anthropic/v1/messages")
+    encoded.request.headers["x-api-key"].should eq("gateway-key")
+    wire.describe.name.should eq("minimax")
+  end
+
+  it "defaults max_tokens from the dialect and refuses a model without one" do
+    encoded = messages_encode(messages_wire, messages_request(max_tokens: nil))
+    body = JSON.parse(String.new(encoded.body.bytes.not_nil!))
+
+    # Anthropic's published limit for the model, which the request never named.
+    body["max_tokens"].as_i.should eq(64_000)
+    body["model"].as_s.should eq("claude-haiku-4-5")
+
+    # A model with no published limit and no caller value cannot encode: the
+    # API requires the field.
+    error = expect_raises(Crig::EncodeError) do
+      messages_encode(messages_wire(model: "some-unknown-model"), messages_request(max_tokens: nil))
+    end
+    error.message.to_s.should contain("max_tokens")
+  end
+
+  it "describes the model and the capabilities the dialect states" do
+    descriptor = messages_wire.describe
+
+    descriptor.name.should eq("anthropic")
+    descriptor.model.should eq("claude-haiku-4-5")
+    # Constrained output decoding does not suppress strict tool calls.
+    descriptor.capabilities.completion.composes_native_output_with_tools?.should be_true
+    # Haiku 4.5 takes a forced tool choice; the models that refuse one say so.
+    descriptor.capabilities.completion.rejects_forced_tool_choice?.should be_false
+    MessagesWire.new(MessagesConfig.new("sk-test"), "claude-opus-5-5")
+      .describe.capabilities.completion.rejects_forced_tool_choice?.should be_true
+  end
+
+  it "refuses a streamed request until the SSE decoder lands" do
+    error = expect_raises(Crig::EncodeError) do
+      messages_encode(messages_wire, messages_request, Crig::Wire::Mode::Streaming)
+    end
+    error.message.to_s.should contain("stream")
+  end
+
+  it "folds a buffered reply into the turn" do
+    response = messages_fold(MESSAGES_UNARY_BODY)
+
+    response.choice.first.text.not_nil!.text.should eq("parity probe")
+    response.usage.input_tokens.should eq(14)
+    response.usage.output_tokens.should eq(6)
+    response.model.should eq("claude-haiku-4-5-20251001")
+    response.message_id.should eq("msg_REDACTED_1")
+    response.finish_reason.try(&.kind.stop?).should be_true
+    response.provider.should eq("anthropic")
+  end
+
+  it "sends no credential sentinel from a reloaded configuration" do
+    key = "sk-live-do-not-leak"
+    reloaded = MessagesConfig.from_json(MessagesConfig.new(key).to_json)
+    encoded = messages_encode(MessagesWire.new(reloaded, "claude-haiku-4-5"))
+
+    # The sentinel is not a credential: a reloaded wire carries an empty key,
+    # never `[redacted]`.
+    encoded.request.headers["x-api-key"].should eq("")
+    encoded.request.headers["x-api-key"].should_not contain("redacted")
+  end
+end
