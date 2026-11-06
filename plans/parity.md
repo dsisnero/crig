@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **typesafeai's typed answers** (Phase 9's last item) — the `Choice`/`Score`/`Noul` shapes and their decoding/validation legs, then the question DSL or a recorded divergence. The crate's Jev wire and configuration landed (`ecbe663`). Every other Phase 9 item is done: the credential sweep, all four config legs, the Anthropic Messages surface, Cohere's whole wire surface, VoyageAI's embedding/rerank wires, and the audited provider tables; `with_static_prefix_cache_ttl` waits on the encoder. Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **typesafeai's question DSL** (Phase 9's last item) — the typed constructors, the raw-text validation legs, then the recorded DSL cells or a recorded divergence. The Jev wire, configuration and typed answers landed (`ecbe663`, `8c7f970`). Every other Phase 9 item is done: the credential sweep, all four config legs, the Anthropic Messages surface, Cohere's whole wire surface, VoyageAI's embedding/rerank wires, and the audited provider tables; `with_static_prefix_cache_ttl` waits on the encoder. Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,42 +36,39 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: typesafeai's typed answers** (Phase 9's last item, upstream
-`rig-typesafeai/src/{types,decode}.rs`, #2550). The crate's **first slice
-landed** (`ecbe663`): `Typesafeai::JevConfig` is the wire (the credential as a
-`Wire::Secret`, `jev-latest`, `POST https://api.typesafe.ai/v1/systemone` with
-the model flattened beside `state`/`questions`, `x-typesafe-request-id`,
-`/v1/systemone`), `Request`/`Response` keep the protocol as JSON, and
-`Operation::Evaluation` folds with `Stamped`. `spec/crig/providers/typesafeai/wire_spec.cr`
-pins it, including upstream's `recorded_mixed_batch`.
+**Current focus: typesafeai's question DSL** (Phase 9's last item, upstream
+`rig-typesafeai/src/{questions,validation,dynamic}.rs`, #2550). Two slices have
+landed — the Jev wire and `JevConfig` (`ecbe663`) and the typed answers with
+their validation (`8c7f970`, `spec/crig/providers/typesafeai/answers_spec.cr`) —
+so what is left is the crate's ergonomic layer, then the phase is done:
 
-Next is the crate's typed layer, in this order, red first:
+1. **The typed constructors**: `Choice`/`Score`/`Noul` over a caller's label
+   type, each validating its shape at construction (a choice needs 2–255
+   alternatives with unique labels, a score 2–10 levels with unique variants, a
+   noul's optional criteria exactly `true`/`false`), and `Query`'s
+   `Named`/`Mapped`/`Joined`/`Dynamic` wrappers. In Crystal the label type is a
+   generic parameter bounded by what the decoder needs (`Enum` and `String` are
+   the shapes upstream's tests use), and the "asymmetric labels" cell
+   (`rejects_labels_that_decode_to_a_different_variant`) is the one to port to
+   prove the constructors compare *a label's own spelling* rather than a
+   serialized one.
+2. **The raw-text validation legs**: the duplicate-id half of
+   `rejects_duplicate_ids_and_choices` — a JSON map collapses a repeated key, so
+   `Request` must keep the questions' original text (upstream keeps a
+   `RawValue`) for this to be observable; add it as an optional raw slot rather
+   than a second parser. `validates_description_shapes_and_dynamic_counts`
+   covers the description forms and the dynamic counts.
+3. **The recorded DSL cells**: `recorded_structured_batch_into_named_answers`
+   over `fixtures/structured.json` (including an undescribed choice) and
+   `recorded_rounded_probability_matrix` over `fixtures/rounded.json` (the
+   preserved rounding, asserted against the fixture's own answers).
 
-1. **The answer shapes** (upstream `types.rs::Answer`): a `Choice` answer
-   (`choice`, `probabilities` keyed by criterion, `confidence`), a `Score` answer
-   (`score`, `probabilities` keyed by the legend's indices, `legend`,
-   `confidence`) and a `Noul` answer (`noul`), each decoded from the reply's
-   `answers[question_id]`. Reported probabilities are **preserved as sent** —
-   including bounded hundredth-rounding error — never normalized or rescaled.
-2. **The decoding and validation legs** (`decode.rs`, `validation.rs`): an
-   answer whose `type` tag and payload disagree is an error
-   (`rejects_labels_that_decode_to_a_different_variant`), a corrupt answer is an
-   error rather than a default (`rejects_corrupt_answers`), a batch naming one
-   question id twice or a choice's criteria twice is refused
-   (`rejects_duplicate_ids_and_choices`), and a probability matrix's rounding is
-   bounded (`bounds_probability_rounding_tolerance`). These cells read
-   `vendor/rig/crates/rig-typesafeai/src/tests.rs`.
-3. **The question DSL** (`questions.rs`, `dynamic.rs`): `Query`/`Choice`/`Score`
-   /`Noul` with the `Named`/`Mapped`/`Joined`/`Dynamic` variants, then
-   `recorded_structured_batch_into_named_answers`,
-   `validates_description_shapes_and_dynamic_counts` and
-   `recorded_rounded_probability_matrix` over the other two fixtures
-   (`structured.json`, `rounded.json`). If the DSL cannot be modelled faithfully
-   with Crystal's generics, record the divergence in `plans/v43.md` **with source
-   references** — but slices 1 and 2 stand on their own and stay.
-
-Then the phase is done: Phase 6 (`Traced` and the observation hooks), the three
-known gaps, and the remaining phase work follow.
+If the DSL cannot be modelled faithfully, record the divergence in
+`plans/v43.md` with source references — slices 1 and 2 stand on their own, and
+the wire, the answers and their validation are what a caller actually needs.
+With the DSL landed (or diverged), **Phase 9 is complete**: Phase 6 (`Traced`
+and the observation hooks), the three known gaps and the remaining phase work
+follow.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -113,11 +110,11 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **typesafeai's typed answers** (Phase 9's last item, upstream #2550): the
-   `Choice`/`Score`/`Noul` shapes, then their decoding and validation legs, then
-   the question DSL — or an explicit, source-referenced divergence. The wire and
-   `JevConfig` landed in `ecbe663`; the slices and cells are under
-   [Pick up here](#pick-up-here-next-session).
+1. **typesafeai's question DSL** (Phase 9's last item, upstream #2550): the
+   typed constructors, then the raw-text validation legs, then the recorded DSL
+   cells — or an explicit, source-referenced divergence. The wire, `JevConfig`
+   and the typed answers landed in `ecbe663` and `8c7f970`; the slices and cells
+   are under [Pick up here](#pick-up-here-next-session).
 2. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
    taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
@@ -139,10 +136,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3166 examples, 0 failures, 0 errors
+crystal spec                           # 3173 examples, 0 failures, 0 errors
 ```
 
-Last green at the Jev-wire commit (`ecbe663`).
+Last green at the typed-answers commit (`8c7f970`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -277,6 +274,17 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `8c7f970` Phase 9 — typesafeai's typed answers and their validation.
+  `Question`/`Answer` model the protocol's three shapes each and refuse an
+  unmodeled tag; `Validation` accepts an answer only when it is the question's
+  kind, its labels and legend match, its choice is the maximum, its score is on
+  the probability-weighted mean, and its probabilities and confidence are inside
+  `[0, 1]`, bounding the distribution's sum at `1e-3` exact or
+  `min(size × 0.005, 0.02)` when stated in hundredths — never rescaled.
+  Coverage: `spec/crig/providers/typesafeai/answers_spec.cr` (7 cells, red
+  first), including `rejects_corrupt_answers` and
+  `bounds_probability_rounding_tolerance`.
 
 - `ecbe663` Phase 9 — typesafeai's Jev wire and configuration. `JevConfig` is
   the wire (upstream's `impl Wire for JevConfig`): a `Wire::Secret` credential,
