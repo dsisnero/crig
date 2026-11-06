@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the last four providers' deltas** (Phase 9) — audit Doubleword, HuggingFace, Mistral and Venice against the pinned tree one at a time, then land whatever is genuinely missing, one provider per commit, then typesafeai. VoyageAI's embedding wire and Cohere's whole wire surface are done, as is the Anthropic Messages surface, the credential sweep and all four config legs; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the typesafeai (jev) provider** (Phase 9's last item) — decide its shape, then land the wire (`JevConfig` + `Wire::Evaluation`, `POST /v1/systemone`, credential redacted) and the typed answers, then the question DSL or a recorded divergence. Every other Phase 9 item is done: the credential sweep, all four config legs, the Anthropic Messages surface, Cohere's whole wire surface, VoyageAI's embedding/rerank wires, and the audited provider tables; `with_static_prefix_cache_ttl` waits on the encoder. Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,29 +36,52 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the last four providers' deltas — audit, then land what is
-missing** (Phase 9, upstream `providers/{doubleword,huggingface,mistral,venice}`,
-#2548). VoyageAI's embedding wire **landed** (`a79e327`), so of the phase's
-provider deltas only the public behavior of those four remains. The first step
-is to establish what that actually is, because the port already implements more
-of them than the item's own list implies — Doubleword's model table
-(`QWEN3_5_4B`…`QWEN3_VL_235B`, `QWEN3_EMBEDDING_8B`) and its dialect's width
-policy, for instance, are in place and pinned by
-`spec/crig/providers/openai/wire/dialect_table_spec.cr`:
+**Current focus: the typesafeai (jev) provider — decide its shape, then land
+its first slice** (Phase 9's last item, upstream #2550). The four remaining
+provider deltas are **audited and complete** (`60592f3`): Doubleword,
+HuggingFace, Mistral and Venice are identifiers only upstream (their wires ride
+shared machinery), and their tables now match the pinned tree, pinned by
+`spec/crig/providers/provider_delta_audit_spec.cr`. So the phase's last piece is
+`rig-typesafeai`, and it is a **separate crate**, not a `rig-core` provider:
 
-1. **Audit one provider at a time** against the pinned tree: diff its upstream
-   module surface (`providers/<name>/…` and the dialect entry that serves it)
-   against the port's, using `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust`
-   for the symbol-level view and the ported `Wire::*` files for the behavior.
-   Record what is genuinely missing in this section before writing code.
-2. **Land one provider per commit**, red first, with the upstream cell named:
-   Mistral's and Venice's non-chat surfaces (embedding, transcription, image and
-   audio generation) are the likeliest gaps, since their chat wires ride
-   `ChatWire` already; Hugging Face's remaining delta is its router behavior
-   beyond `sub_route`; Doubleword's may be nothing at all, in which case the
-   commit is the audit record itself.
-3. **Then the typesafeai provider**: either its surface (upstream #2550) or an
-   explicit divergence with source references in `plans/v43.md`'s Phase 9 list.
+- Upstream lives at `vendor/rig/crates/rig-typesafeai/`: `wire.rs` (the
+  `Evaluation` operation and the `JevConfig` — token, model `jev-latest`,
+  endpoint `https://api.typesafe.ai/v1/systemone`, credential redacted when
+  printed or serialized), `types.rs` (the request/response and the probability
+  shapes), `decode.rs`, `questions.rs` (the typed `Query`/`Choice`/`Score` DSL
+  and its `Dynamic*` variants), `validation.rs`, `dynamic.rs`, plus
+  `fixtures/{triaged,structured,rounded}.json` and `src/{tests,query_tests}.rs`.
+- The port has **nothing** of it yet.
+
+Take it in this order, red first, and stop to write the divergence instead if
+the first slice shows the DSL cannot be modelled faithfully:
+
+1. **The wire and its configuration**: `JevConfig` (the credential as a
+   `Wire::Secret`, the model and endpoint, `from_env` reading `JEV_TOKEN`, a
+   stored form that redacts) and `Wire::Evaluation` — a unary `POST` of a
+   `Request` framed `Whole`, folded by `Whole` with the transport request id and
+   the reply document stamped on the response. Cells: `redacts_configuration`,
+   and the recorded mixed batch through the driver.
+2. **The typed answers**: `types.rs`'s response shape (answers keyed by the
+   question ids, the `model`, optional `usage`, the provider request id) and
+   `decode.rs`'s per-answer decoding, with the cells `rejects_corrupt_answers`,
+   `rejects_labels_that_decode_to_a_different_variant`,
+   `rejects_duplicate_ids_and_choices` and
+   `bounds_probability_rounding_tolerance` (reported probabilities are preserved
+   as sent — including bounded hundredth-rounding error — never normalized).
+3. **The question DSL**: `questions.rs`'s `Query`/`Choice`/`Score` and their
+   `Named`/`Mapped`/`Joined`/`Dynamic` variants, then
+   `recorded_structured_batch_into_named_answers`,
+   `validates_description_shapes_and_dynamic_counts` and
+   `recorded_rounded_probability_matrix` over the three recorded fixtures.
+
+If the port takes the divergence instead, record in `plans/v43.md` with source
+references: that `rig-typesafeai` is a **separate crate** (not part of
+`rig-core`), what it provides (a typed evaluation client with a query DSL), why
+Crystal's generics are or are not enough for the DSL, and which `rig-core`
+surface the port still honours (`Wire::Evaluation` and `JevConfig` are portable
+on their own). Either way the first slice above is the part worth porting: the
+wire, the config and the recorded batch are `rig-core`-shaped.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -100,10 +123,9 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **The last four providers' deltas** (Phase 9, upstream
-   `providers/{doubleword,huggingface,mistral,venice}`): audit each against the
-   pinned tree, then land what is genuinely missing, one provider per commit,
-   then typesafeai. The audit order and what is already in place are under
+1. **The typesafeai (jev) provider** (Phase 9's last item, upstream #2550): the
+   wire and `JevConfig`, then the typed answers, then the question DSL — or an
+   explicit, source-referenced divergence. The slices and cells are under
    [Pick up here](#pick-up-here-next-session).
 2. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
@@ -118,19 +140,18 @@ lands with Phase 6. What is left, in the order to take it:
 4. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
    Phase 1's data shapes, Phase 8's automatic caching plus its fixtures,
    Phase 10's vector/embedding/loader diffs (including
-   `ErrorReport.from(VectorStoreError)`),
-   Phase 11's media normalization, Phase 12's packaging decisions, and
-   Phase 13's corpus/release gate.
+   `ErrorReport.from(VectorStoreError)`), Phase 11's media normalization,
+   Phase 12's packaging decisions, and Phase 13's corpus/release gate.
 
 ### Gate baseline
 
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3156 examples, 0 failures, 0 errors
+crystal spec                           # 3160 examples, 0 failures, 0 errors
 ```
 
-Last green at VoyageAI's embedding commit (`a79e327`).
+Last green at the provider-table audit commit (`60592f3`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -221,6 +242,29 @@ before treating a stall or an abort as a failure.
   into locals first, then assign the ivars in order.
 - **`HTTP::Headers` has no `#keys`.** Iterate it (`each { |name, _| }`) to assert
   a header set.
+- **A wire must `expose` a `Wire::Secret`, never interpolate it.** `"Bearer
+  #{@provider.api_key}"` renders the sentinel and sends `Bearer [redacted]`; the
+  reloaded-config sentinel cell caught exactly that in Cohere's chat wire, which
+  is why every wire has one.
+- **A spec transport that must produce a response's `raw` needs
+  `Opened#with_document(...)`.** Frames alone leave `raw` nil, because
+  `Driver::Model` takes `shared.document` from the transport, not from the
+  frames.
+- **The legacy provider reply types often require fields the recorded replies
+  omit** — `Cohere::Meta#warnings`, `VoyageAI::Usage#prompt_tokens` — so a wire
+  that reuses them fails on the recorded fixture. Read the wire's own reply
+  shape (upstream's `CohereEmbeddingResponse`, `VoyageEmbeddingResponse`) instead
+  of coupling to the legacy type.
+- **Through `Driver::Model` an `EncodeError` arrives as `ProviderError`**
+  (`"RequestError: …"`). To pin the encode failure itself, call `wire.encode`
+  directly and assert `error.provider_error.kind.request?`; to prove nothing was
+  sent, drive the wire through a recording transport and assert it recorded
+  nothing.
+- **A `case` over an enum with `when .a?, .b?` and no `else` types the result as
+  nilable.** Add an `else` (or `in` with every member) before using the value.
+- **ameba wants `getter?` for a `Bool` getter** (`has_more`), and flags a
+  `Metrics/CyclomaticComplexity` disable unless *that* method trips it — prefer
+  splitting an event dispatcher into one small handler per event over disabling.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
@@ -242,6 +286,14 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `60592f3` Phase 9 — the four remaining provider deltas (Doubleword,
+  HuggingFace, Mistral, Venice) turned out to be **identifiers only** upstream:
+  their wires ride shared machinery that Phase 7 completed. Their public model
+  tables are now pinned against the pinned tree by
+  `spec/crig/providers/provider_delta_audit_spec.cr` (4 cells, ~50 identifiers
+  plus Mistral's `256` batch cap and Venice's API root), so drift fails a spec.
+  The audit found no gap; typesafeai is the phase's last piece.
 
 - `a79e327` Phase 9 — VoyageAI's embedding wire. `VoyageAI::PROVIDER_NAME` and
   `VoyageAiConfig#embedding(model, ndims)` return `Wire::Embeddings` (`POST
