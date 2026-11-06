@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Anthropic's Messages-format dialect vocabulary and `AnthropicConfig`** (Phase 9) — `Dialect`/`Quirks`/`MaxTokens` with the four registered dialects, then the config and its round-trip cell, then the Messages wire the deltas are stated against. The credential sweep is **complete**, as are the three deferred config legs (`VoyageAiConfig`, `CohereConfig`, `GeminiConfig`; `AnthropicConfig` is the last, waiting on the dialect table); Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Anthropic's Messages `Completion` wire and its `MessagesDecoder`** (Phase 9) — the wire over `AnthropicConfig` (headers, endpoint, unary/stream framing, `default_max_tokens`) and the SSE decoder, then the Anthropic-compatible deltas. The credential sweep, all four config legs (`VoyageAiConfig`, `CohereConfig`, `GeminiConfig`, `AnthropicConfig`) and the Messages-format dialect vocabulary (`Dialect`/`Quirks`/`MaxTokens` + the five dialects) are done; Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,31 +36,34 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Anthropic's Messages-format dialect vocabulary and
-`AnthropicConfig`** (Phase 9, upstream `providers/anthropic/wire.rs`, #2548,
-#2546). The credential sweep and its config legs are **done** (see Last landed);
-this item is what `AnthropicConfig` — the last of the three deferred config
-round-trips — is waiting on. Take it in this order, red first:
+**Current focus: Anthropic's Messages `Completion` wire and its
+`MessagesDecoder`** (Phase 9, upstream `providers/anthropic/wire.rs` +
+`providers/anthropic/streaming.rs`, #2538, #2548). The dialect vocabulary and
+`AnthropicConfig` that state its settings **landed** (`26baa7e`), so the wire
+takes two slices, each red first:
 
-1. **`Dialect`/`Quirks`/`MaxTokens`** as `Crig::Providers::Anthropic::Wire`
-   data: identity (name, base URL, credential variable, base-URL override
-   variable, request-id header) plus quirks (`max_tokens` default — Anthropic's
-   per-model table vs a gateway's fixed 4096 — and strict tool schemas), with the
-   four registered dialects `ANTHROPIC`, `ZAI`, `MINIMAX`, `XIAOMIMIMO`
-   serializing by name and refusing an unknown name. Upstream cells:
-   `a_dialect_round_trips_by_name_and_rejects_an_unknown_one` and
-   `a_gateway_defaults_max_tokens_to_its_one_documented_ceiling`.
-2. **`AnthropicConfig`** (credential as a `Wire::Secret`, base URL, version,
-   betas, dialect) with `new`/`with_dialect`/`from_env`/`from_env_with`,
-   `normalize_base_url` (`a_base_url_that_already_names_the_endpoint_is_trimmed`)
-   and its round-trip cell: `a_serialized_provider_never_carries_its_key`
-   (upstream's `a_config_reloads_without_its_credential` leg), which closes the
-   last of the three deferred config legs.
-3. **Then the Anthropic wires that consume it** — the Messages `Completion`
-   wire and its `MessagesDecoder`, which is what the Anthropic-compatible
-   streaming/tool/citation/cache deltas (upstream #2548) are stated against —
-   and only then the remaining Phase 9 deltas: Cohere, VoyageAI, Doubleword,
-   HuggingFace, Mistral and Venice, plus the typesafeai provider.
+1. **The `Messages` wire**: a `Crig::Wire::Wire` over `Crig::Operation::Completion`
+   whose descriptor is the configuration's dialect name, whose encode is
+   `POST {base_url}/v1/messages` with the config's `headers` (`x-api-key`,
+   `anthropic-version`, `anthropic-beta`), `Framing::Whole` unary and `Sse`
+   streamed with `"stream": true` added to the same body, and whose
+   `default_max_tokens` comes from `Dialect#default_max_tokens`. The provider
+   body is the port's existing `AnthropicCompletionRequest` encoder, so the
+   cells are the port-able halves of `providers/anthropic/wire/tests.rs`:
+   `the_streaming_request_asks_for_a_stream_and_the_unary_one_does_not` and
+   `the_request_carries_the_key_version_and_endpoint`, plus the config's
+   `sends_no_sentinel` leg (rebuild the wire from a reloaded configuration and
+   assert the request carries no `[redacted]`) — the last of the three deferred
+   `a_reloaded_wire_sends_no_credential_sentinel` legs.
+2. **`MessagesDecoder`** (upstream `providers/anthropic/streaming.rs`): the
+   frame-fed decoder that folds SSE into the turn, which is what
+   `the_same_turn_folds_identically_whether_it_was_buffered_or_streamed`
+   asserts. It reuses the port's existing streamed-event vocabulary
+   (`spec/crig/providers/anthropic/streaming_events_spec.cr`) where it agrees.
+
+Then the Anthropic-compatible deltas themselves (streaming/tool/citation/cache
+semantics, #2548) and the remaining Phase 9 provider deltas: Cohere, VoyageAI,
+Doubleword, HuggingFace, Mistral and Venice, plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -94,12 +97,11 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **Anthropic's Messages-format dialect vocabulary and `AnthropicConfig`**
-   (Phase 9, upstream `providers/anthropic/wire.rs`): `Dialect`/`Quirks`/
-   `MaxTokens` with the four registered dialects, then the config and its
-   round-trip cell, then the Messages `Completion` wire and `MessagesDecoder`
-   the Anthropic-compatible deltas are stated against. The slice order, the
-   upstream cells and what already exists are under
+1. **Anthropic's Messages `Completion` wire and its `MessagesDecoder`**
+   (Phase 9, upstream `providers/anthropic/{wire,streaming}.rs`): the wire over
+   `AnthropicConfig`, then the SSE decoder, then the Anthropic-compatible
+   streaming/tool/citation/cache deltas those two are stated against. The slice
+   order, the upstream cells and what already exists are under
    [Pick up here](#pick-up-here-next-session).
 2. **Phase 9's remaining provider deltas**: Cohere, VoyageAI, Doubleword,
    HuggingFace, Mistral and Venice, plus the typesafeai provider.
@@ -125,10 +127,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3088 examples, 0 failures, 0 errors
+crystal spec                           # 3105 examples, 0 failures, 0 errors
 ```
 
-Last green at Gemini's config commit (`02eb92b`).
+Last green at Anthropic's dialect/config commit (`26baa7e`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -240,6 +242,19 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `26baa7e` Phase 9 — Anthropic's Messages-format dialect vocabulary and
+  `AnthropicConfig`. `Wire::MaxTokens` (per-model vs one fixed ceiling),
+  `Wire::Quirks` (`anthropic`/`gateway`), `Wire::Dialect` (identity plus quirks,
+  stored as its registered name, refusing unknown and modified ones) and the
+  five registered dialects (`ANTHROPIC`, `ZAI`, `MINIMAX`, `MOONSHOT`,
+  `XIAOMIMIMO`) with `all`/`by_name` and `normalize_base_url`;
+  `AnthropicConfig` (credential as a `Wire::Secret`, API root, version, betas,
+  dialect) with `from_env_with`, its own `headers` and a stored form whose
+  dialect is its name; `Anthropic::Client#config`/`from_config`; and
+  `Anthropic.default_max_tokens_for_model` (upstream's per-model limits).
+  Coverage: `spec/crig/providers/anthropic/wire/dialect_table_spec.cr` (7 cells)
+  and `spec/crig/providers/anthropic/config_spec.cr` (10 cells), both red first.
 
 - `02eb92b` Phase 9 — Gemini's storable configuration and redaction leg.
   `Gemini::GeminiConfig` holds the credential as a `Wire::Secret` and the API
