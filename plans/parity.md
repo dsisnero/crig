@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the SSE half of Anthropic's `MessagesDecoder`** (Phase 9) — the event state machine, then flipping `Mode::Streaming` on in `Messages#encode`, then the buffered/streamed parity cell. The credential sweep, all four config legs, the Messages-format dialect vocabulary and the Messages wire's buffered fold are done; Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **`AnthropicConfig`'s wire factories and the Messages options** (Phase 9) — `completion(model)` plus the `models`/`verify` factories, then the wire's cache/strict-tool/default-token options, then the Anthropic-compatible deltas. The credential sweep, all four config legs, the Messages-format dialect vocabulary and the Messages wire in **both** modes (buffered and streamed fold alike) are done; Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,33 +36,28 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the SSE half of Anthropic's `MessagesDecoder`** (Phase 9,
-upstream `providers/anthropic/streaming.rs`, #2538, #2548). The Messages wire and
-its buffered fold **landed** (`4ee7d5f`), with the streamed mode refused at
-encode time for exactly this reason; turning it on is one slice:
+**Current focus: `AnthropicConfig`'s wire factories and the Messages options**
+(Phase 9, upstream `providers/anthropic/wire.rs`, #2548). The dialect
+vocabulary, the config, and the Messages wire in both modes **landed**
+(`26baa7e`, `4ee7d5f`, `dbebec0`); what is left is the surface upstream hangs
+off them:
 
-1. **Port the decoder's event state machine**: `message_start` (message id,
-  model, input usage), `content_block_start`/`_delta`/`_stop` for text,
-  thinking (its `thinking_delta` and `signature_delta`), tool use
-  (`input_json_delta` accumulating into the buffered call), citations, and
-  `message_delta`/`message_stop` (output usage, finish reason, the end). `ping`
-  is ignored; an in-band `error` raises the provider error it carries.
-2. **Flip `Mode::Streaming`**: `Messages#encode` stops refusing and returns
-  `Framing::Sse` with `"stream": true` added to the same body (and upsteam's
-  `tool_choice` rule — inserted as `auto` when tools are present, removed
-  otherwise), then replace the refusal cell with upstream's
-  `the_streaming_request_asks_for_a_stream_and_the_unary_one_does_not`.
-3. **Pin the parity cell**: the recorded `streamed_text_turn_parity.yaml` body
-   (`event:`/`data:` lines, verbatim from
-   `providers/anthropic/wire/tests.rs`) must fold to the same choice, usage,
-   model, finish reason and message id as the buffered body the wire already
-   folds — upstream's
-   `the_same_turn_folds_identically_whether_it_was_buffered_or_streamed`.
+1. **`AnthropicConfig#completion(model)`** returning the `Messages` wire with
+   the dialect's `default_max_tokens`, plus the `models`/`verify` factories —
+   the credential check already exists as `Anthropic::Wire::Verify` and should
+   be rebuilt from a stored configuration rather than a live client.
+2. **The wire's own options**, as upstream's builder methods:
+   `with_default_max_tokens`, `with_prompt_caching`, `with_automatic_caching`
+   (and its one-hour TTL), `with_static_prefix_cache_ttl` — which needs the
+   encoder to carry a static prefix TTL it does not model yet — and
+   `with_strict_tools`.
+3. **Then the Anthropic-compatible deltas** the wire was built for (upstream
+   #2548): the streaming, tool, citation and cache semantics stated per
+   dialect, so a gateway's quirks (a fixed ceiling, no constrained tool
+   schemas) apply to a real request.
 
-Then the Anthropic-compatible deltas the two halves are stated against
-(streaming/tool/citation/cache semantics, #2548) and the remaining Phase 9
-provider deltas: Cohere, VoyageAI, Doubleword, HuggingFace, Mistral and Venice,
-plus the typesafeai provider.
+After that, Phase 9's remaining provider deltas: Cohere, VoyageAI, Doubleword,
+HuggingFace, Mistral and Venice, plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -96,12 +91,11 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **The SSE half of Anthropic's `MessagesDecoder`** (Phase 9, upstream
-   `providers/anthropic/streaming.rs`): the event state machine, then flipping
-   `Mode::Streaming` on in `Messages#encode`, then the buffered/streamed parity
-   cell, then the Anthropic-compatible deltas those halves are stated against.
-   The slice order and the upstream cells are under
-   [Pick up here](#pick-up-here-next-session).
+1. **`AnthropicConfig`'s wire factories and the Messages options** (Phase 9,
+   upstream `providers/anthropic/wire.rs`): `completion(model)` plus the
+   `models`/`verify` factories, then the wire's cache/strict-tool/default-token
+   options, then the Anthropic-compatible deltas those options serve. The slice
+   order is under [Pick up here](#pick-up-here-next-session).
 2. **Phase 9's remaining provider deltas**: Cohere, VoyageAI, Doubleword,
    HuggingFace, Mistral and Venice, plus the typesafeai provider.
 3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
@@ -126,10 +120,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3113 examples, 0 failures, 0 errors
+crystal spec                           # 3119 examples, 0 failures, 0 errors
 ```
 
-Last green at the Messages-wire commit (`4ee7d5f`).
+Last green at the Messages SSE-decoder commit (`dbebec0`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -241,6 +235,16 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `dbebec0` Phase 9 — Anthropic's Messages SSE decoder, so both modes fold
+  alike. `MessagesDecoder` folds `message_start` through `message_stop` (text
+  with citations, thinking sealed by its `signature_delta`, tool calls buffered
+  through the shared pending-call writer), ignores `ping`, raises the in-band
+  error envelope, truncates a stream without `message_stop`, and classifies a
+  malformed event as corrupt; `Messages#encode` frames SSE with
+  `"stream": true` and upstream's `tool_choice` rule, retiring the refusal from
+  `4ee7d5f`. Coverage: `spec/crig/providers/anthropic/wire/messages_spec.cr`
+  (14 cells, red first), including the recorded buffered/streamed parity pair.
 
 - `4ee7d5f` Phase 9 — Anthropic's Messages wire, with its buffered reply folded.
   `Wire::Messages` encodes `POST {base_url}/v1/messages` with the
