@@ -16,6 +16,28 @@ timeouts. `CRYSTAL_CACHE_DIR` defaults to `temp/crystal-cache` via the
 `Makefile`; keep scratch data under `./temp`, which is git-ignored and cleared
 by `make clean`.
 
+## Environment
+
+The gates need no credentials: every spec that exercises a `from_env` stubs its
+variables for the duration of the example, so `make format`, `make lint` and
+`make test` pass on a machine with no keys at all. Never add a spec that reads a
+real key.
+
+A live probe — an `examples/*.cr`, a manual `from_env` call, or a request against
+the real API — does need the provider's variable exported. Put it in `~/.zshenv`
+(zsh sources that for every shell, login or not) so a fresh login shell has it.
+Each provider names its own variable in its config or wire (`api_key_env` on the
+dialect), and the recently landed families read:
+
+| Provider | Variable |
+| --- | --- |
+| typesafeai (Jev) | `JEV_TOKEN` (a blank value is refused) |
+| Cohere | `COHERE_API_KEY` |
+| VoyageAI | `VOYAGE_API_KEY` |
+| Anthropic | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` |
+| Gemini | `GEMINI_API_KEY` |
+| Azure | `AZURE_API_KEY` or `AZURE_TOKEN`, `AZURE_ENDPOINT`, `AZURE_API_VERSION` |
+
 ## Upstream relationship
 
 `crig` is a Crystal port of Rig's `rig-core` crate, not a loose wrapper around

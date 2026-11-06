@@ -63,6 +63,10 @@ so what is left is the crate's ergonomic layer, then the phase is done:
    `recorded_rounded_probability_matrix` over `fixtures/rounded.json` (the
    preserved rounding, asserted against the fixture's own answers).
 
+All of it is red-first against stubbed environment variables (see
+[Environment](#environment)); `JEV_TOKEN` is only needed for a *live* probe
+against the real endpoint, and a blank one is refused.
+
 If the DSL cannot be modelled faithfully, record the divergence in
 `plans/v43.md` with source references — slices 1 and 2 stand on their own, and
 the wire, the answers and their validation are what a caller actually needs.
@@ -135,7 +139,7 @@ lands with Phase 6. What is left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 317 files, 0 failures (~10 min first compile)
+ameba src spec                         # 341 files, 0 failures (~10 min first compile)
 crystal spec                           # 3173 examples, 0 failures, 0 errors
 ```
 
@@ -143,7 +147,35 @@ Last green at the typed-answers commit (`8c7f970`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
-before treating a stall or an abort as a failure.
+before treating a stall or an abort as a failure. `ameba` inspects `src` only
+(it excludes `spec/`), so its file count grows with every provider wire.
+
+### Environment
+
+**The gates need no credentials.** Every spec that exercises a `from_env`
+stubs its variables for the duration of the example (the `*_with_env` helpers),
+so `make format`, `make lint` and `make test` pass on a machine with no keys at
+all. Never add a spec that reads a real key.
+
+A **live probe** (an `examples/*.cr`, a manual `from_env` call, or typing the
+next slice's request against the real API) does need the provider's variable
+exported. The ones the recently landed families read:
+
+| Provider | Variable | Read by |
+| --- | --- | --- |
+| typesafeai (Jev) | `JEV_TOKEN` | `Typesafeai::JevConfig.from_env` (a blank value is refused: `"JEV_TOKEN credential is empty"`) |
+| Cohere | `COHERE_API_KEY` | `CohereConfig.from_env` |
+| VoyageAI | `VOYAGE_API_KEY` | `VoyageAiConfig.from_env` |
+| Anthropic | `ANTHROPIC_API_KEY` (+ `ANTHROPIC_BASE_URL`) | `AnthropicConfig.from_env` |
+| Gemini | `GEMINI_API_KEY` | `GeminiConfig.from_env` |
+| Azure | `AZURE_API_KEY` / `AZURE_TOKEN`, `AZURE_ENDPOINT`, `AZURE_API_VERSION` | `Azure::Client.from_env` |
+
+Every other family names its variable in its dialect or config (`api_key_env`),
+so read it there rather than trusting a list that drifts.
+
+**Where to put a key** so a fresh login shell has it: `~/.zshenv` (zsh sources it
+for every shell). The Jev endpoint and model are configuration, not env —
+override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Crystal porting gotchas (learned the hard way; do not rediscover)
 

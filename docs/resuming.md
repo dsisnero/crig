@@ -43,10 +43,14 @@ make lint
 make test
 ```
 
-All three must pass before changing anything. `ameba` and `crystal spec`
-compile the whole project, so give them long timeouts; re-run a full
-`crystal spec` that aborted mid-run under machine load rather than treating the
-abort as a failure.
+All three must pass before changing anything. They need **no credentials** —
+every spec that exercises a `from_env` stubs the variable for its own example —
+so a fresh login shell with no keys is a valid baseline. A *live* probe is the
+one thing that needs a key: see [Environment](development.md#environment) for
+which variable each provider reads and where to put it (`~/.zshenv`).
+`ameba` and `crystal spec` compile the whole project, so give them long
+timeouts; re-run a full `crystal spec` that aborted mid-run under machine load
+rather than treating the abort as a failure.
 
 The upstream checkout must also be pinned correctly:
 
