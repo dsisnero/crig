@@ -1,3 +1,6 @@
+require "./typesafeai/question"
+require "./typesafeai/answer"
+require "./typesafeai/validation"
 require "./typesafeai/request"
 require "./typesafeai/response"
 require "./typesafeai/evaluation"
