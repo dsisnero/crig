@@ -53,6 +53,13 @@ module Crig
           Wire::Embeddings.new(self, model, width)
         end
 
+        # The image-embedding wire (upstream `CohereConfig::image_embedding`).
+        # Cohere Embed v3 embeds images with one fixed model, so this wire names
+        # no model of its own.
+        def image_embedding : Wire::ImageEmbeddings
+          Wire::ImageEmbeddings.new(self)
+        end
+
         # A JSON `POST` to `path`, authenticated the way every Cohere route is.
         def post_request(path : String) : HTTP::Request
           request = HTTP::Request.new("POST", URI.parse("#{@base_url}#{path}").request_target)

@@ -1,6 +1,7 @@
 require "./cohere/config"
 require "./cohere/wire/chat"
 require "./cohere/wire/embeddings"
+require "./cohere/wire/image_embeddings"
 require "./cohere/client"
 require "./cohere/completion"
 require "./cohere/embedding"

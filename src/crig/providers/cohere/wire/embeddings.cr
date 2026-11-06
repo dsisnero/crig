@@ -53,23 +53,43 @@ module Crig
           end
         end
 
-        # The units a `/v1/embed` reply bills.
+        # The units a `/v1/embed` reply bills (upstream `BilledUnits`).
         struct EmbeddingBilledUnits
           include JSON::Serializable
 
           @[JSON::Field(key: "input_tokens")]
-          getter input_tokens : Int32 = 0
+          getter input_tokens : Int32?
           @[JSON::Field(key: "output_tokens")]
-          getter output_tokens : Int32 = 0
-          getter search_units : Int32 = 0
-          getter classifications : Int32 = 0
+          getter output_tokens : Int32?
+          getter search_units : Int32?
+          getter classifications : Int32?
+          getter images : Int32?
 
           def initialize(
-            @input_tokens : Int32 = 0,
-            @output_tokens : Int32 = 0,
-            @search_units : Int32 = 0,
-            @classifications : Int32 = 0,
+            @input_tokens : Int32? = nil,
+            @output_tokens : Int32? = nil,
+            @search_units : Int32? = nil,
+            @classifications : Int32? = nil,
+            @images : Int32? = nil,
           )
+          end
+
+          # The token counters, straight through; `total_tokens` is the sum of
+          # whichever counters Cohere sent — an embed bills input only, so it
+          # reports `input_tokens` and `total_tokens`, no `output_tokens`.
+          def to_usage : Crig::Completion::Usage
+            input = @input_tokens.try(&.to_i64)
+            output = @output_tokens.try(&.to_i64)
+            total = if input.nil? && output.nil?
+                      nil
+                    else
+                      (input || 0_i64) + (output || 0_i64)
+                    end
+            Crig::Completion::Usage.new(
+              input_tokens: input,
+              output_tokens: output,
+              total_tokens: total,
+            )
           end
         end
 
@@ -178,7 +198,7 @@ module Crig
             end
 
             reply = EmbeddingReply.from_json(event.to_json)
-            usage = embed_usage(reply)
+            usage = reply.meta.try(&.billed_units).try(&.to_usage) || Crig::Completion::Usage.new
             vectors = reply.embeddings.map do |vector|
               Crig::Embeddings::Embedding.new("", vector)
             end
@@ -190,20 +210,6 @@ module Crig
                 model: @model,
                 response_id: reply.id,
               )
-            )
-          end
-
-          # The reply's billed units, as the usage the response reports.
-          private def embed_usage(reply : EmbeddingReply) : Crig::Completion::Usage
-            billed = reply.meta.try(&.billed_units)
-            return Crig::Completion::Usage.new unless billed
-
-            input = billed.input_tokens.to_i64
-            output = billed.output_tokens.to_i64
-            Crig::Completion::Usage.new(
-              input_tokens: input,
-              output_tokens: output,
-              total_tokens: input + output,
             )
           end
         end

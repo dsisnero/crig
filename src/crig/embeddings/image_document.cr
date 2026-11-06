@@ -1,5 +1,6 @@
 require "base64"
 require "digest/sha256"
+require "../encode_error"
 
 module Crig
   module Embeddings
@@ -27,6 +28,31 @@ module Crig
       digest = Digest::SHA256.digest(bytes)
       "#{media_type};sha256=#{Base64.urlsafe_encode(digest, false)}"
     end
+
+    # The media type of an image a provider will accept, or a request failure
+    # naming why not (upstream Cohere's `validate_image`): an unsupported format
+    # or an image over `MAX_IMAGE_BYTES`.
+    def self.validate_image(bytes : Bytes) : String
+      if bytes.size > MAX_IMAGE_BYTES
+        raise Crig::EncodeError.request(
+          "image embeddings accept at most #{MAX_IMAGE_BYTES // 1_000_000} MB per image; " \
+          "received #{bytes.size} bytes"
+        )
+      end
+
+      image_media_type(bytes) || raise Crig::EncodeError.request(
+        "image embeddings support PNG, JPEG, WebP, or GIF file bytes"
+      )
+    end
+
+    # The image as the `data:` URL an image-embedding request carries.
+    def self.image_data_url(bytes : Bytes) : String
+      media_type = validate_image(bytes)
+      "data:#{media_type};base64,#{Base64.strict_encode(bytes)}"
+    end
+
+    # The largest image an embedding endpoint accepts in one request.
+    MAX_IMAGE_BYTES = 5_000_000
 
     private def self.starts_with_bytes?(bytes : Bytes, prefix : Bytes) : Bool
       bytes.size >= prefix.size && bytes[0, prefix.size] == prefix
