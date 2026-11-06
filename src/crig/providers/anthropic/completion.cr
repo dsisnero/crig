@@ -1162,6 +1162,19 @@ module Crig
         end
       end
 
+      # The `max_tokens` Anthropic's published per-model output limits give
+      # `model`, or nil when the model is not one of them (upstream
+      # `providers/anthropic/completion.rs::default_max_tokens_for_model`,
+      # #2548). A Messages-format dialect defaults through this; the legacy
+      # client still defaults through `calculate_max_tokens`.
+      def self.default_max_tokens_for_model(model : String) : Int32?
+        if OUTPUT_128K.any? { |id| model_matches?(model, id) }
+          128_000
+        elsif model.starts_with?("claude-opus-4") || model.starts_with?("claude-sonnet-4") || model.starts_with?("claude-haiku-4-5")
+          64_000
+        end
+      end
+
       # Whether `model` is `id` or one of its dated snapshots (`<id>-YYYYMMDD`),
       # and not a later model whose ID merely starts with `id`.
       def self.model_matches?(model : String, id : String) : Bool

@@ -174,6 +174,26 @@ module Crig
           builder.api_key(input).build
         end
 
+        # The configuration this client states (upstream `AnthropicConfig`): the
+        # credential, the API root, the version, the betas and the registered
+        # Anthropic dialect. It is data a host may store, and the credential is
+        # never written out.
+        def config : AnthropicConfig
+          AnthropicConfig.new(
+            @api_key.secret,
+            @base_url,
+            @anthropic_version,
+            @anthropic_betas.dup,
+            Wire::Dialects::ANTHROPIC,
+          )
+        end
+
+        # A client from a stored configuration. A reloaded configuration carries
+        # no credential, so the client sends none until one is supplied again.
+        def self.from_config(config : AnthropicConfig) : self
+          new(AnthropicKey.new(config.api_key), config.base_url, config.version, config.betas.dup)
+        end
+
         # The request headers every Messages-format endpoint takes (upstream
         # `AnthropicConfig::headers`): the credential, the API version, and the
         # betas when any were configured.
