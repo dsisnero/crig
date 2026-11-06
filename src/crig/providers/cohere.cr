@@ -1,3 +1,4 @@
+require "./cohere/config"
 require "./cohere/client"
 require "./cohere/completion"
 require "./cohere/embedding"

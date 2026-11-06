@@ -90,6 +90,20 @@ module Crig
           new(input)
         end
 
+        # A client from a stored configuration (upstream `CohereConfig::connect`
+        # in spirit): a reloaded configuration carries no credential, so the
+        # client sends none until one is supplied again.
+        def self.from_config(config : CohereConfig) : self
+          new(config.api_key, config.base_url)
+        end
+
+        # The configuration this client states (upstream `CohereConfig`): the
+        # credential and the API root its routes are built from. It is data a
+        # host may store, and the credential is never written out.
+        def config : CohereConfig
+          CohereConfig.new(@secret, @base_url)
+        end
+
         def default_headers : HTTP::Headers
           HTTP::Headers{
             "authorization" => "Bearer #{api_key}",
