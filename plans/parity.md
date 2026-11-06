@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **the dialect-gated strict tools and `AnthropicConfig#models`** (Phase 9) — gate `strict_tools` on `dialect.quirks.strict_tool_schemas`, then the `Models` wire and its factory. The credential sweep, all four config legs, the Messages-format dialect vocabulary, the Messages wire in **both** modes, and the config's `completion`/`verify` factories are done; `with_static_prefix_cache_ttl` waits on the encoder. Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Cohere's chat wire** (Phase 9) — `Wire::Chat` then `ChatDecoder` then the embedding/image wires, with the recorded upstream cells. The Anthropic Messages surface is complete (dialect vocabulary, config with `completion`/`models`/`verify`, both encode modes, the SSE decoder, dialect-gated strict tools, the cursor-paged model list); `with_static_prefix_cache_ttl` waits on the encoder. The credential sweep and all four config legs are done; Phase 9's deferred wires and Gemini's `gcp.gemini` alignment are done; Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,27 +36,36 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the dialect-gated strict tools and `AnthropicConfig#models`**
-(Phase 9, upstream `providers/anthropic/wire.rs`, #2548). The dialect
-vocabulary, the config, the Messages wire in both modes, and the config's
-`completion`/`verify` factories **landed** (`26baa7e`, `4ee7d5f`, `dbebec0`,
-`d4aa3c6`). Two upstream rules are still missing from that surface:
+**Current focus: Cohere's chat wire** (Phase 9, upstream
+`providers/cohere/wire.rs` + `providers/cohere/streaming.rs`, #2538, #2548).
+The Anthropic Messages surface is **complete** — dialect vocabulary, config and
+its `completion`/`models`/`verify` factories, both encode modes, the SSE decoder,
+the dialect-gated strict tools and the cursor-paged model list (`26baa7e`,
+`4ee7d5f`, `dbebec0`, `d4aa3c6`, `c60ba00`) — with only
+`with_static_prefix_cache_ttl` registered as waiting on the encoder. Cohere is
+the next provider delta, and it has a head start: `Cohere::CohereConfig` already
+holds the credential, the API root and `post_request`. Take it in this order,
+red first:
 
-1. **Strict tools are the dialect's to grant.** Upstream passes
-   `strict_tools && dialect.quirks.strict_tool_schemas` to the encoder, so a
-   gateway that does not implement constrained tool schemas leaves rig-generated
-   schemas unchanged. `Messages#encode` currently passes the caller's flag
-   straight through; gate it and pin the cell (a `ZAI` wire with
-   `with_strict_tools` sends its tools untouched, while `ANTHROPIC`'s sends them
-   sanitized and marked strict).
-2. **`AnthropicConfig#models`** and the `Models` wire it returns: `GET
-   {base_url}/v1/models`, one page per call with `after_id` cursoring, decoded
-   into the ported `ModelListing`/`ModelPage` vocabulary (the OpenAI family's
-   `Wire::Models` is the worked example; the legacy
-   `Anthropic::ModelListing` client is what stands in today).
+1. **`Wire::Chat`** (`POST /v2/chat`, SSE when streamed): one typed body for both
+   modes, `"stream": true` added in the streamed one, the provider's headers,
+   and the descriptor named from the cohere dialect. Cells ported from
+   `providers/cohere/wire/tests.rs`: `the_mode_is_the_only_difference_between_the_two_requests`
+   over the recorded `RECORDED_REQUEST` fixture, and the request/header half of
+   the config's `sends_no_sentinel` leg.
+2. **`ChatDecoder`** (upstream `providers/cohere/streaming.rs`): Cohere's
+   `message-start`/`content-delta`/`tool-plan-delta`/`tool-call-*`/`message-end`
+   vocabulary folded into the turn, which is what
+   `a_unary_reply_and_a_streamed_reply_fold_to_the_same_turn` asserts.
+3. **The embedding and image-embedding wires** with their cells
+   (`an_embedding_reply_pairs_its_vectors_with_the_texts_that_were_sent`,
+   `an_embedding_wire_reports_the_models_published_width`,
+   `an_image_request_carries_exactly_one_image`,
+   `an_image_the_provider_will_not_accept_never_reaches_the_wire`,
+   `an_embedding_reply_keeps_its_whole_body_as_raw`).
 
-Then the remaining Phase 9 provider deltas: Cohere, VoyageAI, Doubleword,
-HuggingFace, Mistral and Venice, plus the typesafeai provider.
+Then the remaining Phase 9 provider deltas — VoyageAI, Doubleword, HuggingFace,
+Mistral and Venice — plus the typesafeai provider.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -90,12 +99,12 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **The dialect-gated strict tools and `AnthropicConfig#models`** (Phase 9,
-   upstream `providers/anthropic/wire.rs`): gate `strict_tools` on the dialect's
-   `strict_tool_schemas` quirk, then the `Models` wire and its factory. The
-   slices and cells are under [Pick up here](#pick-up-here-next-session).
-2. **Phase 9's remaining provider deltas**: Cohere, VoyageAI, Doubleword,
-   HuggingFace, Mistral and Venice, plus the typesafeai provider.
+1. **Cohere's chat wire** (Phase 9, upstream `providers/cohere/{wire,streaming}.rs`):
+   `Wire::Chat` on the existing `CohereConfig`, then `ChatDecoder`, then the
+   embedding and image-embedding wires, with the recorded upstream cells. The
+   slice order and cells are under [Pick up here](#pick-up-here-next-session).
+2. **Phase 9's remaining provider deltas**: VoyageAI, Doubleword, HuggingFace,
+   Mistral and Venice, plus the typesafeai provider.
 3. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
    (its `error/tests.rs` cells are already registered there from Phase 4's
    taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
@@ -118,10 +127,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 317 files, 0 failures (~10 min first compile)
-crystal spec                           # 3122 examples, 0 failures, 0 errors
+crystal spec                           # 3129 examples, 0 failures, 0 errors
 ```
 
-Last green at the wire-factories commit (`d4aa3c6`).
+Last green at the model-wire commit (`c60ba00`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -233,6 +242,17 @@ before treating a stall or an abort as a failure.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `c60ba00` Phase 9 — Anthropic's strict tools are the dialect's, and its model
+  wire. `Messages#encode` asks for strict validation only when the caller
+  requested it *and* `dialect.quirks.strict_tool_schemas` holds, so a gateway
+  leaves rig-generated schemas untouched; `AnthropicConfig#models` returns the
+  new `Wire::Models` (`GET {base_url}/v1/models`, `after_id` cursoring,
+  percent-encoded, `classify_marker_keyed_frame(["data"])`, a cursor followed
+  only when `has_more` names a non-empty one). That closes the Anthropic
+  Messages surface. Coverage: a `messages_spec` cell contrasting Anthropic's
+  sanitized strict schema with a `ZAI` gateway's untouched one, and
+  `spec/crig/providers/anthropic/wire/models_spec.cr` (6 cells), red first.
 
 - `d4aa3c6` Phase 9 — Anthropic's configuration builds its own wires, and the
   Messages options. `AnthropicConfig#completion(model)` and
