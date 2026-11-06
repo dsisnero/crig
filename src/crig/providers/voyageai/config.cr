@@ -35,6 +35,13 @@ module Crig
           self.class.new(@api_key, base_url.rstrip('/'))
         end
 
+        # The embedding wire for `model`, reporting the width the caller named
+        # or the model's published one (upstream `VoyageAiConfig::embedding`).
+        def embedding(model : String, ndims : Int32? = nil) : Wire::Embeddings
+          width = ndims || VoyageAI.model_dimensions_from_identifier(model) || 0
+          Wire::Embeddings.new(self, model, width)
+        end
+
         # The reranking wire for `model` (upstream `VoyageAiConfig::rerank`).
         def rerank(model : String) : Wire::Rerank
           Wire::Rerank.new(self, model)

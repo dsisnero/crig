@@ -3,11 +3,16 @@ require "./voyageai/rerank_api_data"
 require "./voyageai/rerank_api_usage"
 require "./voyageai/rerank_api_response"
 require "./voyageai/config"
+require "./voyageai/wire/embeddings"
 require "./voyageai/rerank_model"
 
 module Crig
   module Providers
     module VoyageAI
+      # The provider descriptor name (upstream `PROVIDER_NAME`), as records
+      # and telemetry spell it.
+      PROVIDER_NAME = "voyageai"
+
       VOYAGEAI_API_BASE_URL = "https://api.voyageai.com/v1"
 
       VOYAGE_3_LARGE   = "voyage-3-large"
