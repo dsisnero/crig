@@ -147,6 +147,23 @@ describe Crig::Providers::Anthropic::AnthropicConfig do
       CfgConfig.new("sk-key").with_base_url(pasted).base_url.should eq("https://example.invalid")
     end
   end
+  it "builds its own wires from a stored configuration" do
+    config = CfgConfig.with_dialect("gateway-key", CfgDialects::MINIMAX)
+    wire = config.completion("MiniMax-M2.7")
+
+    wire.provider.should eq(config)
+    wire.model.should eq("MiniMax-M2.7")
+    wire.describe.name.should eq("minimax")
+    # A gateway documents one ceiling, so the wire defaults to it.
+    wire.default_max_tokens.should eq(4_096)
+
+    # Anthropic's own models take the published limit instead.
+    CfgConfig.new("sk-key").completion("claude-haiku-4-5").default_max_tokens.should eq(64_000)
+
+    verify = config.verify
+    verify.provider.should eq(config)
+    verify.describe.name.should eq("minimax")
+  end
 end
 
 describe "Anthropic's client and its configuration" do

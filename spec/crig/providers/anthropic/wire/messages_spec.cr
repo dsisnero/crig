@@ -181,6 +181,31 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     response.provider.should eq("anthropic")
   end
 
+  it "takes the options a caller asks for" do
+    wire = messages_wire
+      .with_default_max_tokens(1_024)
+      .with_prompt_caching
+      .with_automatic_caching_1h
+      .with_strict_tools
+
+    wire.default_max_tokens.should eq(1_024)
+    wire.prompt_caching?.should be_true
+    wire.automatic_caching?.should be_true
+    wire.automatic_caching_ttl.should eq(Crig::Providers::Anthropic::CacheTtl::OneHour)
+    wire.strict_tools?.should be_true
+
+    # The caller's default replaces the dialect's.
+    body = JSON.parse(String.new(messages_encode(wire, messages_request(max_tokens: nil)).body.bytes.not_nil!))
+    body["max_tokens"].as_i.should eq(1_024)
+  end
+
+  it "defaults automatic caching to the API's own TTL" do
+    wire = messages_wire.with_automatic_caching
+
+    wire.automatic_caching?.should be_true
+    wire.automatic_caching_ttl.should be_nil
+  end
+
   it "sends no credential sentinel from a reloaded configuration" do
     key = "sk-live-do-not-leak"
     reloaded = MessagesConfig.from_json(MessagesConfig.new(key).to_json)

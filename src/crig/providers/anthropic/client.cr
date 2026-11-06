@@ -246,7 +246,7 @@ module Crig
         # every other failure is the provider failure it is.
         def verify : Nil
           Crig::Driver::Model.new(
-            Wire::Verify.new(self),
+            Wire::Verify.for_client(self),
             Crig::Driver::HttpTransport.new(
               Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
             ),

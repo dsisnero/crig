@@ -57,8 +57,9 @@ module Crig
             @automatic_caching : Bool = false,
             @automatic_caching_ttl : CacheTtl? = nil,
             @strict_tools : Bool = false,
+            default_max_tokens : Int32? = nil,
           )
-            @default_max_tokens = @provider.dialect.default_max_tokens(@model)
+            @default_max_tokens = default_max_tokens || @provider.dialect.default_max_tokens(@model)
           end
 
           # The provider the dialect names, the model, and what the model
@@ -102,6 +103,55 @@ module Crig
           # The decoder for one reply from this dialect.
           def decoder : Crig::Wire::Decoder(Op, MessagesEvent, Frame, Writer)
             MessagesDecoder.new(@provider.dialect.name)
+          end
+
+          # The `max_tokens` a request without one defaults to (upstream
+          # `Messages::with_default_max_tokens`).
+          def with_default_max_tokens(tokens : Int32) : self
+            copy(default_max_tokens: tokens)
+          end
+
+          # Enable cache breakpoints on the system prompt, the final tool and
+          # the final message block (upstream `Messages::with_prompt_caching`).
+          def with_prompt_caching : self
+            copy(prompt_caching: true)
+          end
+
+          # Enable the provider-owned top-level breakpoint, at the API's own TTL
+          # (upstream `Messages::with_automatic_caching`).
+          def with_automatic_caching : self
+            copy(automatic_caching: true, automatic_caching_ttl: nil)
+          end
+
+          # Automatic caching with the one-hour TTL rather than the default five
+          # minutes (upstream `Messages::with_automatic_caching_1h`).
+          def with_automatic_caching_1h : self
+            copy(automatic_caching: true, automatic_caching_ttl: CacheTtl::OneHour)
+          end
+
+          # Request the provider's strict validation for every rig-generated
+          # tool. A dialect that does not implement constrained tool schemas
+          # leaves them unchanged, which the encoder decides.
+          def with_strict_tools : self
+            copy(strict_tools: true)
+          end
+
+          private def copy(
+            default_max_tokens : Int32? = @default_max_tokens,
+            prompt_caching : Bool = @prompt_caching,
+            automatic_caching : Bool = @automatic_caching,
+            automatic_caching_ttl : CacheTtl? = @automatic_caching_ttl,
+            strict_tools : Bool = @strict_tools,
+          ) : self
+            self.class.new(
+              @provider,
+              @model,
+              prompt_caching: prompt_caching,
+              automatic_caching: automatic_caching,
+              automatic_caching_ttl: automatic_caching_ttl,
+              strict_tools: strict_tools,
+              default_max_tokens: default_max_tokens,
+            )
           end
 
           # The typed body, with the default `max_tokens` applied.

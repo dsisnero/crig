@@ -6,7 +6,7 @@ require "../../wire/descriptor"
 require "../../wire/mode"
 require "../../operation/verify"
 require "../../operation/verify_decoder"
-require "./client"
+require "./config"
 
 module Crig
   module Providers
@@ -19,8 +19,10 @@ module Crig
         # answer. The reply body is not interpreted, so a 2xx with no body still
         # verifies and a refusal is the credential's verdict.
         #
-        # The key travels as a header, so `Encoded#inspect` (method and path
-        # only) never states it (#2546).
+        # It holds the configuration rather than a client (upstream's shape), so
+        # a stored configuration rebuilds the check. The key travels as a
+        # header, so `Encoded#inspect` (method and path only) never states it
+        # (#2546).
         class Verify
           include Crig::Wire::Wire
 
@@ -29,22 +31,28 @@ module Crig
           alias Payload = Crig::Wire::Encoded
 
           # The provider this wire speaks to.
-          getter client : Client
+          getter provider : AnthropicConfig
 
-          def initialize(@client : Client)
+          def initialize(@provider : AnthropicConfig)
+          end
+
+          # A check for the client `client`, at the endpoint it resolved.
+          def self.for_client(client : Client) : self
+            new(client.config)
           end
 
           def describe : Crig::Wire::Descriptor
-            Crig::Wire::Descriptor.new("anthropic")
+            Crig::Wire::Descriptor.new(@provider.dialect.name)
           end
 
           def encode(_request : Op::Request, _mode : Crig::Wire::Mode) : Payload
-            target = URI.parse(@client.build_uri("/v1/models")).request_target
+            target = URI.parse("#{@provider.base_url}/v1/models").request_target
             http_request = HTTP::Request.new("GET", target)
-            @client.messages_headers.each { |name, value| http_request.headers[name] = value }
+            @provider.headers.each { |name, value| http_request.headers[name] = value }
             Crig::Wire::Encoded.new(
               http_request,
               Crig::HttpClient::Framing::Whole,
+              request_id_header: @provider.dialect.request_id_header,
               route: "/v1/models",
             )
           end

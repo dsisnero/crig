@@ -48,8 +48,17 @@ private def anthropic_verify_client(base_url : String) : Crig::Providers::Anthro
   )
 end
 
+private def anthropic_verify_config(base_url : String) : Crig::Providers::Anthropic::AnthropicConfig
+  Crig::Providers::Anthropic::AnthropicConfig.new(
+    "sk-ant-key",
+    base_url,
+    "2023-06-01",
+    ["beta-a", "beta-b"],
+  )
+end
+
 private def anthropic_verify_wire(base_url : String) : Crig::Providers::Anthropic::Wire::Verify
-  Crig::Providers::Anthropic::Wire::Verify.new(anthropic_verify_client(base_url))
+  anthropic_verify_config(base_url).verify
 end
 
 describe "Anthropic's credential check (upstream #2538, #2582)" do

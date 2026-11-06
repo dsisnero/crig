@@ -86,6 +86,18 @@ module Crig
           self.class.new(api_key, @base_url, @version, @betas.dup, @dialect)
         end
 
+        # The Messages wire for `model` (upstream `AnthropicConfig::completion`):
+        # the dialect's default `max_tokens` comes with it.
+        def completion(model : String) : Wire::Messages
+          Wire::Messages.new(self, model)
+        end
+
+        # The credential-check wire (upstream `AnthropicConfig::verify`),
+        # rebuilt from this configuration rather than a live client.
+        def verify : Wire::Verify
+          Wire::Verify.new(self)
+        end
+
         # The request headers every Messages-format endpoint takes.
         def headers : HTTP::Headers
           headers = HTTP::Headers{
