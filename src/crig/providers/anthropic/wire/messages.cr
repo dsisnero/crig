@@ -182,11 +182,20 @@ module Crig
                 @model,
                 prepared,
                 @prompt_caching,
-                @strict_tools,
+                # Constrained tool schemas are the dialect's to grant: a gateway
+                # that does not implement them leaves rig-generated schemas
+                # unchanged (upstream `strict_tools && quirks.strict_tool_schemas`).
+                strict_tools_granted?,
                 @automatic_caching,
                 @automatic_caching_ttl,
               )
             ).to_json_value
+          end
+
+          # Whether this wire asks for the provider's strict validation: the
+          # caller asked for it *and* the dialect implements it.
+          private def strict_tools_granted? : Bool
+            @strict_tools && @provider.dialect.quirks.strict_tool_schemas?
           end
 
           # What a streamed request adds to the same body (upstream

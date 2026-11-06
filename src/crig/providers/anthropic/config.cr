@@ -98,6 +98,11 @@ module Crig
           Wire::Verify.new(self)
         end
 
+        # The model-listing wire (upstream `AnthropicConfig::models`).
+        def models : Wire::Models
+          Wire::Models.new(self)
+        end
+
         # The request headers every Messages-format endpoint takes.
         def headers : HTTP::Headers
           headers = HTTP::Headers{

@@ -206,6 +206,42 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     wire.automatic_caching_ttl.should be_nil
   end
 
+  it "grants strict tools only where the dialect implements them" do
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [Crig::Completion::Message.user("probe")],
+      tools: [
+        Crig::Completion::ToolDefinition.new(
+          "lookup",
+          "Look up a thing",
+          JSON.parse(%({"type":"object","properties":{"query":{"type":"string","minLength":2}},"required":["query"]})),
+        ),
+      ],
+      max_tokens: 32,
+    )
+
+    # Anthropic implements constrained tool schemas, so its wire sanitizes the
+    # generated schema and marks the tool strict.
+    strict_body = JSON.parse(
+      String.new(messages_encode(messages_wire.with_strict_tools, request).body.bytes.not_nil!)
+    )
+    strict_body["tools"][0]["strict"].as_bool.should be_true
+    strict_body["tools"][0]["input_schema"]["properties"]["query"]["minLength"]?.should be_nil
+    strict_body["tools"][0]["input_schema"]["additionalProperties"].as_bool.should be_false
+
+    # A gateway documents no constrained schemas, so asking for strict tools
+    # leaves the generated schema exactly as rig built it.
+    gateway = MessagesWire.new(
+      MessagesConfig.with_dialect("gateway-key", MessagesDialects::ZAI),
+      "glm-4",
+    ).with_strict_tools
+    gateway_body = JSON.parse(
+      String.new(messages_encode(gateway, request).body.bytes.not_nil!)
+    )
+    gateway_body["tools"][0]["strict"]?.should be_nil
+    gateway_body["tools"][0]["input_schema"]["properties"]["query"]["minLength"].as_i.should eq(2)
+    gateway_body["tools"][0]["input_schema"].as_h.has_key?("additionalProperties").should be_false
+  end
+
   it "sends no credential sentinel from a reloaded configuration" do
     key = "sk-live-do-not-leak"
     reloaded = MessagesConfig.from_json(MessagesConfig.new(key).to_json)
