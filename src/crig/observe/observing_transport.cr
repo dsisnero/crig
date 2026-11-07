@@ -1,0 +1,144 @@
+require "uri"
+require "../http_client"
+require "../provider_error"
+require "../wire/encoded"
+require "../wire/opened"
+require "../wire/transport"
+require "./attempt_observation"
+
+module Crig
+  module Observe
+    # A transport decorator that records what each send observed (upstream
+    # `AdapterSlot`/`AdapterAttempt` over `driver::HttpTransport`, #2502): the
+    # request's declared route, the reply's status and request id, the facts
+    # its wire's projector reads off every framed payload, and where a failure
+    # was read. The inner transport's reply is handed on unchanged.
+    #
+    # Upstream publishes these through the effect bus. The port has no bus, so
+    # each attempt is kept as a value in `attempts` — the consumer reads them
+    # after the call instead of subscribing to events.
+    class ObservingTransport(T)
+      include Crig::Wire::Transport
+
+      # Every attempt this transport sent, in order.
+      getter attempts : Array(AttemptObservation)
+
+      def initialize(@inner : T, @secrets : Array(String) = [] of String)
+        @attempts = [] of AttemptObservation
+      end
+
+      # Send the payload and hand the reply on. The attempt is recorded when
+      # the reply is first read, so a reply that is never polled reports no
+      # attempt (upstream installs the attempt when the opening is polled).
+      def send(
+        payload : Crig::Wire::Encoded,
+        exchange : Crig::Wire::Exchange,
+      ) : Crig::Wire::Opening(Crig::HttpClient::WireFrame)
+        method = payload.request.method
+        route = payload.route || concrete_route(payload.request)
+        opening = @inner.send(payload, exchange)
+        Crig::Wire::Opening(Crig::HttpClient::WireFrame).new(
+          -> { open(opening, payload, method, route) }
+        )
+      end
+
+      private def open(
+        opening : Crig::Wire::Opening(Crig::HttpClient::WireFrame),
+        payload : Crig::Wire::Encoded,
+        method : String,
+        route : String,
+      ) : Crig::Wire::Opened(Crig::HttpClient::WireFrame)
+        attempt = AttemptObservation.new(method, route, @secrets)
+        @attempts << attempt
+        begin
+          opened = opening.open
+          attempt.status = opened.status
+          attempt.request_id = opened.request_id
+          Crig::Wire::Opened(Crig::HttpClient::WireFrame).new(
+            Projected.new(opened.frames, payload, attempt),
+            request_id: opened.request_id,
+            status: opened.status,
+            headers: opened.headers,
+            route: opened.route,
+            document: opened.document,
+          )
+        rescue error : Crig::ProviderError
+          attempt.boundary = error.boundary
+          project_failure(error, payload, attempt)
+          raise error
+        end
+      end
+
+      # A failed reply's body is still observed: project it frame by frame, so
+      # an envelope that reported usage or a verdict is not lost.
+      private def project_failure(
+        error : Crig::ProviderError,
+        payload : Crig::Wire::Encoded,
+        attempt : AttemptObservation,
+      ) : Nil
+        body = error.provider_response_body
+        return unless body
+        return unless projection = payload.projection
+
+        payload.framing.split(body.to_slice).each do |frame|
+          analysis_only = payload.analysis_only.try(&.call(frame)) == true
+          attempt.frames += 1 unless analysis_only
+          projection.call(payload_bytes(frame), attempt.sink)
+        end
+      end
+
+      private def concrete_route(request : HTTP::Request) : String
+        URI.parse(request.resource).path.presence || "/"
+      end
+
+      private def payload_bytes(frame : Crig::HttpClient::WireFrame) : Bytes
+        if text = frame.text
+          text.to_slice
+        else
+          frame.bytes || Bytes.empty
+        end
+      end
+
+      # The inner reply's frames, projecting each payload before the decoder
+      # sees it. An analysis-only frame is projected but does not advance the
+      # observation's frame position.
+      private class Projected
+        include Iterator(Crig::HttpClient::WireFrame)
+
+        @iterator : Iterator(Crig::HttpClient::WireFrame)
+
+        def initialize(
+          frames : Enumerable(Crig::HttpClient::WireFrame),
+          @payload : Crig::Wire::Encoded,
+          @attempt : AttemptObservation,
+        )
+          @iterator = frames.each
+        end
+
+        def next
+          frame = @iterator.next
+          return stop if frame.is_a?(Iterator::Stop)
+
+          project(frame)
+          frame
+        end
+
+        private def project(frame : Crig::HttpClient::WireFrame) : Nil
+          analysis_only = @payload.analysis_only.try(&.call(frame)) == true
+          @attempt.frames += 1 unless analysis_only
+          return unless projection = @payload.projection
+
+          projection.call(payload_bytes(frame), @attempt.sink)
+        end
+
+        private def payload_bytes(frame : Crig::HttpClient::WireFrame) : Bytes
+          if text = frame.text
+            text.to_slice
+          else
+            frame.bytes || Bytes.empty
+          end
+        end
+      end
+    end
+  end
+end

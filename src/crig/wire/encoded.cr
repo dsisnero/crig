@@ -1,6 +1,7 @@
 require "http/client"
 require "uri"
 require "../http_client"
+require "../observe/observation_sink"
 
 module Crig
   module Wire
@@ -75,6 +76,14 @@ module Crig
       # concrete request path.
       getter route : String?
       getter body : Body
+      # Reads observation facts off each framed reply payload before
+      # normalization discards them; `nil` projects nothing (upstream
+      # `Encoded::project`).
+      getter projection : Proc(Bytes, Crig::Observe::ObservationSink, Nil)?
+      # Whether a frame carries only analysis metadata: it still decodes, but
+      # does not advance observation's frame positions (upstream
+      # `Encoded::analysis_only`).
+      getter analysis_only : Proc(HttpClient::WireFrame, Bool)?
 
       def initialize(
         @request : HTTP::Request,
@@ -83,6 +92,8 @@ module Crig
         @relaxed_content_type : Bool = false,
         @route : String? = nil,
         @body : Body = Body.empty,
+        @projection : Proc(Bytes, Crig::Observe::ObservationSink, Nil)? = nil,
+        @analysis_only : Proc(HttpClient::WireFrame, Bool)? = nil,
       )
       end
 
@@ -99,6 +110,18 @@ module Crig
       # Name the endpoint template observation groups attempts under.
       def with_route(route : String?) : self
         copy(route: route)
+      end
+
+      # Read observation facts off each framed reply payload through
+      # `projection` (upstream `with_projection`).
+      def with_projection(projection : Proc(Bytes, Crig::Observe::ObservationSink, Nil)) : self
+        copy(projection: projection)
+      end
+
+      # Exempt frames `analysis_only` accepts from observation's frame
+      # positions (upstream `with_analysis_only`).
+      def with_analysis_only(analysis_only : Proc(HttpClient::WireFrame, Bool)) : self
+        copy(analysis_only: analysis_only)
       end
 
       def inspect(io : IO) : Nil
@@ -122,8 +145,19 @@ module Crig
         relaxed_content_type : Bool = @relaxed_content_type,
         route : String? = @route,
         body : Body = @body,
+        projection : Proc(Bytes, Crig::Observe::ObservationSink, Nil)? = @projection,
+        analysis_only : Proc(HttpClient::WireFrame, Bool)? = @analysis_only,
       ) : self
-        Encoded.new(request, framing, request_id_header, relaxed_content_type, route, body)
+        Encoded.new(
+          request,
+          framing,
+          request_id_header,
+          relaxed_content_type,
+          route,
+          body,
+          projection,
+          analysis_only,
+        )
       end
 
       # The URI path component, without scheme, authority or query.

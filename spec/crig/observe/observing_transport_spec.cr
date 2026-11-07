@@ -1,0 +1,269 @@
+require "../../spec_helper"
+
+# The observing transport (upstream `AdapterSlot`/`AdapterAttempt` over
+# `driver::HttpTransport`, #2502): each read reply becomes an attempt that
+# names its declared route, carries its status and request id, projects every
+# framed payload through the wire's projector, and records where a failure was
+# read.
+private alias JevObserve = Crig::Observe
+private alias JevWire = Crig::Wire
+private alias JevFrame = Crig::HttpClient::WireFrame
+
+private class ObserveSpecOp < JevWire::Operation
+  alias Request = String
+  alias Event = String
+  alias End = String
+  alias Response = String
+  alias Fold = Crig::Operation::Whole(ObserveSpecOp)
+
+  def fold(_request : Request, _call : JevWire::Call) : Fold
+    Fold.new
+  end
+end
+
+private alias ObserveSpecOut = JevWire::Out(
+  ObserveSpecOp,
+  String,
+  String,
+  Crig::Operation::Whole(ObserveSpecOp),
+)
+
+private class ObserveSpecDecoder < JevWire::Decoder(
+  ObserveSpecOp,
+  String,
+  JevFrame,
+  ObserveSpecOut,
+)
+  def classify(frame : JevFrame) : JevWire::WireEvent(String)
+    JevWire::WireEvent(String).known(frame.as_str)
+  end
+
+  def decode(event : String, writer : ObserveSpecOut) : JevWire::Flow
+    if event.includes?("done")
+      writer.end(event)
+      JevWire::Flow::Ended
+    else
+      JevWire::Flow::More
+    end
+  end
+end
+
+private class ObserveSpecWire
+  include JevWire::Wire
+
+  alias Op = ObserveSpecOp
+  alias Frame = JevFrame
+  alias Payload = JevWire::Encoded
+
+  def initialize(
+    @route : String? = nil,
+    @projection : Proc(Bytes, JevObserve::ObservationSink, Nil)? = nil,
+    @analysis_only : Proc(JevFrame, Bool)? = nil,
+  )
+  end
+
+  def describe : JevWire::Descriptor
+    JevWire::Descriptor.new("observe").model("observe-1")
+  end
+
+  def encode(_request : Op::Request, _mode : JevWire::Mode) : Payload
+    encoded = JevWire::Encoded.new(
+      HTTP::Request.new("POST", "https://observe.invalid/v1/things/42"),
+      Crig::HttpClient::Framing::Whole,
+    )
+    if route = @route
+      encoded = encoded.with_route(route)
+    end
+    if projection = @projection
+      encoded = encoded.with_projection(projection)
+    end
+    if analysis_only = @analysis_only
+      encoded = encoded.with_analysis_only(analysis_only)
+    end
+    encoded
+  end
+
+  def decoder : ObserveSpecDecoder
+    ObserveSpecDecoder.new
+  end
+end
+
+# The transport under observation: ready frames, or a failure that still
+# carries the provider's reply.
+private class ObserveSpecInner
+  include JevWire::Transport
+
+  def initialize(
+    @frames : Array(JevFrame) = [] of JevFrame,
+    @status : Int32? = 200,
+    @request_id : String? = "req-1",
+    @failure : Crig::ProviderError? = nil,
+  )
+  end
+
+  def send(
+    _payload : JevWire::Encoded,
+    _exchange : JevWire::Exchange,
+  ) : JevWire::Opening(JevFrame)
+    if failure = @failure
+      JevWire::Opening(JevFrame).failed(failure)
+    else
+      JevWire::Opening(JevFrame).ready(
+        JevWire::Opened(JevFrame).new(
+          @frames,
+          request_id: @request_id,
+          status: @status,
+        )
+      )
+    end
+  end
+end
+
+# Reads usage and a model off each payload, scrubbing the text it forwards.
+private def observe_projection : Proc(Bytes, JevObserve::ObservationSink, Nil)
+  ->(payload : Bytes, sink : JevObserve::ObservationSink) do
+    value = begin
+      JSON.parse(String.new(payload))
+    rescue JSON::ParseException
+      nil
+    end
+
+    if value
+      if output = value["usage"]?.try(&.["output_tokens"]?).try(&.as_i?)
+        sink.emit(
+          JevObserve::AdapterEvent.usage(
+            JevObserve::AdapterUsage.new(output_tokens: output.to_i64)
+          )
+        )
+      end
+      model = value["model"]?.try(&.as_s?) || "observe-1"
+      sink.provider(JevObserve::AdapterVerdict.new(model: sink.scrub(model)))
+    end
+  end
+end
+
+private def observe_model(
+  transport : JevObserve::ObservingTransport(ObserveSpecInner),
+  wire : ObserveSpecWire = ObserveSpecWire.new,
+) : String
+  Crig::Driver::Model.new(wire, transport).call("request")
+end
+
+describe Crig::Observe::ObservingTransport do
+  it "projects every framed payload into one attempt" do
+    inner = ObserveSpecInner.new([
+      JevFrame.text(%({"usage":{"output_tokens":3},"model":"echo-1"})),
+      JevFrame.text(%({"done":true})),
+    ])
+    transport = JevObserve::ObservingTransport.new(inner)
+
+    response = observe_model(
+      transport,
+      ObserveSpecWire.new(projection: observe_projection),
+    )
+
+    response.should eq(%({"done":true}))
+    transport.attempts.size.should eq(1)
+
+    attempt = transport.attempts.first
+    attempt.method.should eq("POST")
+    # No declared route: the concrete path groups the attempt.
+    attempt.route.should eq("/v1/things/42")
+    attempt.status.should eq(200)
+    attempt.request_id.should eq("req-1")
+    attempt.frames.should eq(2)
+
+    usage = attempt.events.find(&.kind.usage?).not_nil!
+    usage.usage.not_nil!.output_tokens.should eq(3)
+
+    providers = attempt.events.select(&.kind.provider?)
+    providers.size.should eq(2)
+    providers.first.verdict.not_nil!.model.should eq("echo-1")
+  end
+
+  it "groups attempts under the wire's declared route" do
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
+    transport = JevObserve::ObservingTransport.new(inner)
+
+    observe_model(
+      transport,
+      ObserveSpecWire.new(route: "/v1/things/{id}", projection: observe_projection),
+    )
+
+    transport.attempts.first.route.should eq("/v1/things/{id}")
+  end
+
+  it "projects analysis-only frames without advancing the frame position" do
+    ping = JevFrame.text(%({"done":true,"model":"ping"}))
+    inner = ObserveSpecInner.new([JevFrame.text(%({"model":"echo-1"})), ping])
+    transport = JevObserve::ObservingTransport.new(inner)
+
+    observe_model(
+      transport,
+      ObserveSpecWire.new(
+        projection: observe_projection,
+        analysis_only: ->(frame : JevFrame) { frame.as_str.includes?("ping") },
+      ),
+    )
+
+    attempt = transport.attempts.first
+    attempt.frames.should eq(1)
+    attempt.events.select(&.kind.provider?).size.should eq(2)
+  end
+
+  it "projects the reply a failed call failed on" do
+    failure = Crig::ProviderError.from_http_response(400, %({"usage":{"output_tokens":0}}))
+    inner = ObserveSpecInner.new(failure: failure)
+    transport = JevObserve::ObservingTransport.new(inner)
+    wire = ObserveSpecWire.new(projection: observe_projection)
+
+    expect_raises(Crig::ProviderError) do
+      Crig::Driver::Model.new(wire, transport).call("request")
+    end
+
+    attempt = transport.attempts.first
+    attempt.status.should be_nil
+    attempt.boundary.should eq(JevObserve::AdapterErrorBoundary::ProviderResponse)
+
+    usage = attempt.events.find(&.kind.usage?).not_nil!
+    usage.usage.not_nil!.output_tokens.should eq(0)
+  end
+
+  it "scrubs the text a projector forwards" do
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
+    transport = JevObserve::ObservingTransport.new(inner, ["secret-token"])
+    projection = ->(payload : Bytes, sink : JevObserve::ObservationSink) do
+      sink.provider(JevObserve::AdapterVerdict.new(model: sink.scrub("secret-token")))
+    end
+
+    observe_model(transport, ObserveSpecWire.new(projection: projection))
+
+    model = transport.attempts.first.events.first.verdict.not_nil!.model
+    model.should eq("[redacted]")
+  end
+
+  it "records no facts when the wire projects nothing" do
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
+    transport = JevObserve::ObservingTransport.new(inner)
+
+    observe_model(transport)
+
+    attempt = transport.attempts.first
+    attempt.events.should be_empty
+    attempt.frames.should eq(1)
+  end
+
+  it "records no attempt for a reply that is never read" do
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
+    transport = JevObserve::ObservingTransport.new(inner)
+    opening = transport.send(
+      ObserveSpecWire.new.encode("request", JevWire::Mode::Unary),
+      JevWire::Exchange.new(JevWire::Mode::Unary),
+    )
+
+    transport.attempts.should be_empty
+
+    opening.open
+    transport.attempts.size.should eq(1)
+  end
+end

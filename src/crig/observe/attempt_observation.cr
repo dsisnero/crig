@@ -1,0 +1,73 @@
+require "../provider_error"
+require "./adapter_error_boundary"
+require "./adapter_event"
+
+module Crig
+  module Observe
+    # What one transport attempt was observed to be (upstream
+    # `observe::adapter::AdapterAttempt`, #2502), kept as a value the port can
+    # read instead of a bus event: the request's method and declared route,
+    # the reply's status and request id, the facts a projector read off its
+    # frames, and where the attempt ended.
+    class AttemptObservation
+      # HTTP method the attempt sent.
+      getter method : String
+      # Provider-declared route template the attempt is grouped under, never a
+      # credential-bearing URI.
+      getter route : String
+      # The secrets this attempt's diagnostics are scrubbed with.
+      getter secrets : Array(String)
+      # Facts a projector read off the attempt's payloads, in order.
+      getter events : Array(AdapterEvent)
+      # The reply's status, when it arrived.
+      getter status : Int32?
+      # The reply's transport request id, when it named one.
+      getter request_id : String?
+      # Where the attempt failed, when it did.
+      getter boundary : AdapterErrorBoundary?
+      # Complete frames projected, excluding provider-recognized analysis-only
+      # frames.
+      property frames : Int32
+
+      def initialize(
+        @method : String,
+        @route : String,
+        @secrets : Array(String) = [] of String,
+      )
+        @events = [] of AdapterEvent
+        @status = nil
+        @request_id = nil
+        @boundary = nil
+        @frames = 0
+      end
+
+      def status=(status : Int32?) : Nil
+        @status = status
+      end
+
+      def request_id=(request_id : String?) : Nil
+        @request_id = request_id
+      end
+
+      def boundary=(boundary : AdapterErrorBoundary?) : Nil
+        @boundary = boundary
+      end
+
+      # Record one projected fact.
+      def emit(event : AdapterEvent) : Nil
+        @events << event
+      end
+
+      # The sink a projector writes through for this attempt.
+      def sink : ObservationSink
+        ObservationSink.new(self)
+      end
+
+      # Bound and redact diagnostic text from a payload (upstream
+      # `AdapterAttempt::text`): a payload can echo credentials.
+      def text(value : String) : String
+        Crig::Observe.scrub_diagnostic(value, @secrets)
+      end
+    end
+  end
+end
