@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's attempt endings, remaining modality spans and `messages_for_telemetry`** — attempt endings when a call settles (Phase 12's bus item publishes them as they happen), the remaining modality spans, and the telemetry document placement plus wiring the content DTOs into the agent's recording. The `Traced` fold, the canonical spans, `ProviderError#boundary`, the opt-in content-telemetry flag and message DTOs, `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, and truncated-stream retryability landed (`e5f03b6`…`9a024c7`). Gemini's projector waits on its wire (still a legacy client); upstream sets no embedding projectors. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's near-miss adoption warning and tool-use token accounting** — the last Phase 6 cells that do not wait on another phase. Attempt endings and the effect bus are Phase 12's; the remaining modality spans wait on their operations (transcription, image and audio generation are still legacy clients). Everything else in the phase landed (`e5f03b6`…`e81e42e`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, and truncated-stream retryability. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -52,11 +52,13 @@ it, from `plans/v43.md`'s Phase 6:
    cannot know, because the decoder may end before the frames are exhausted;
    Phase 12's effect-bus item publishes the attempts as they happen and owns
    this.
-2. **`messages_for_telemetry` and the content-DTO wiring**: the request inserts
-   its normalized documents after any leading system messages (so telemetry and
-   the sent request agree on placement), and the agent runner records the
-   `SemanticContent` DTOs instead of its own JSON. Then the remaining modality
-   spans (transcription, image and audio generation — still legacy clients).
+2. **The near-miss adoption warning and the tool-use token-accounting cells**:
+   a completion-parent span that declares the marker but misses a required
+   field should warn once per callsite (upstream's
+   `warn_once_on_completion_parent_verdict`) instead of silently opening a
+   fresh span, and the tool-use prompt-token counter needs its own recording
+   cell. Then the remaining modality spans (transcription, image and audio
+   generation — still legacy clients) and Phase 12's attempt endings.
 3. **Treating a truncated stream as retryable** in that adapter (the scrub
    helpers noted the gap), then the remaining modality spans (transcription,
    image and audio generation, whose operations are still legacy clients), the
@@ -145,10 +147,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 374 files, 0 failures (~10 min first compile)
-crystal spec                           # 3278 examples, 0 failures, 0 errors
+crystal spec                           # 3283 examples, 0 failures, 0 errors
 ```
 
-Last green at the content-DTO commit (`9a024c7`).
+Last green at the `messages_for_telemetry` commit (`e81e42e`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -301,7 +303,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | complete except its modality/span item, which moves with Phase 6 — the unified `ProviderError`/`ErrorKind`/`ErrorReport` (with `ErrorKind::Tool` carrying its own kind beside it), the transport's failures, `Model#verify`'s verdict, a failed page's provider/path, the relay's report, `EncodeError` on every encode path, the wire/writer stand-ins, the embedding boundaries, the tool/memory report conversions, the whole `error/tests.rs` taxonomy ledger (with the observe boundary registered at Phase 6), and credential/diagnostic redaction on every surface that has a wire (the `CompletionError` and `Client::VerifyError` stand-ins are deleted; the legacy clients' credential-value sweep is Phase 9's, `BearerAuth` done) |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
-| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), the opt-in content flag with the system-instructions field and the semantic-convention message DTOs, `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, and truncated-stream retryability are done; attempt endings (Phase 12's bus item), `messages_for_telemetry` and the agent DTO wiring, the remaining modality spans and the normalization docs are pending |
+| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), the opt-in content flag with the system-instructions field, the semantic-convention message DTOs with their document placement and agent recording, `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, and truncated-stream retryability are done; the near-miss adoption warning, tool-use token accounting, the remaining modality spans (blocked on their operations) and attempt endings (Phase 12) are pending |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
@@ -311,6 +313,17 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `e81e42e` Phase 6 — `messages_for_telemetry` and the agent's DTO recording.
+  `CompletionRequest#chat_history_with_documents` places the documents' message
+  after any leading system messages (upstream `insert_after_leading_system`),
+  `messages_for_telemetry` is that view, and xAI's private copy of the helper
+  is deleted in favour of it. The agent runner now records the
+  semantic-convention DTOs — input from `messages_for_telemetry` (documents
+  included), output through `Span#record_model_output(content, enabled)` —
+  replacing its own role/content JSON builders. Coverage:
+  `spec/crig/completion/messages_for_telemetry_spec.cr` (5 cells) and the
+  extended runner cells in `spec/crig/telemetry_spec.cr`.
 
 - `9a024c7` Phase 6 — the semantic-convention content DTOs.
   `Telemetry::SemanticContent.input_messages`/`output_messages` state the

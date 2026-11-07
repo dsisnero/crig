@@ -10,11 +10,12 @@
 > `Completion`, `Embedding`/`ImageEmbedding` and `Rerank` (with
 > completion-parent adoption), the completion `Turn`'s span recording, and the
 > request's opt-in content flag with the system-instructions span field. What
-> remains is attempt endings (Phase 12's effect-bus item), `messages_for_telemetry`
-> and wiring the content DTOs into the agent, the remaining modality spans and
-> the normalization docs. `Encoded`'s projector hooks, the observing transport,
-> the Chat/Anthropic/Responses projectors, truncated-stream retryability and the
-> semantic-convention content DTOs landed.
+> remains is the near-miss adoption warning and the tool-use token-accounting
+> cells, the remaining modality spans (blocked on their operations) and attempt
+> endings (Phase 12's effect-bus item). `Encoded`'s projector hooks, the
+> observing transport, the Chat/Anthropic/Responses projectors,
+> truncated-stream retryability, and the content DTOs with their document
+> placement and agent recording landed.
 > Phase 9's last provider surface is complete: **typesafeai** (the Jev wire and
 > `JevConfig`, the typed answers with their validation, and the question DSL —
 > `Choice`/`Score`/`DynamicScore`/`Noul` over a caller's label type,
@@ -148,6 +149,7 @@
 - [x] Restore the observe scrub helpers (upstream #2502): `Crig::Observe.diagnostic_url_secrets` extracts a URL's credentials (userinfo and named query secrets, raw and percent-decoded) and `Crig::Observe.scrub_diagnostic` redacts a diagnostic carrying a secret or sensitive marker, truncates one over 512 characters, and strips control characters. Coverage: `spec/crig/observe_spec.cr` (ported from `observe/adapter/tests.rs`). Treating a truncated stream as retryable remains pending.
 - [x] The observation boundary on the unified error (upstream `error::ProviderError::boundary`, #2502/#2582): `Crig::Observe::AdapterErrorBoundary` names where an attempt failed — request, provider response, decode, transport, unknown — and classifies a typed transport failure by its HTTP kind; `ProviderError#boundary` reads that from the error's classification, and the boundary serializes as its snake-case code. Coverage: `spec/crig/observe/adapter_error_boundary_spec.cr`, plus the boundary column on every report golden and the response-shaped/verdict/request cells in `spec/crig/provider_error_spec.cr` (upstream `reports_match_the_replaced_error_enums` and `response_shaped_faults_report_the_decode_boundary`).
 - [x] Opt-in content telemetry's first leg (upstream #2390): `CompletionRequest#record_telemetry_content` (off by default, set with `record_content_telemetry`, carried through later builder steps and `replayable_to`), `system_instructions` (leading system message, else preamble), `Telemetry.system_instructions_json` and `SpanBuilder#system_instructions` recording the semantic-convention shape as an initial completion-span field. Coverage: `spec/crig/completion/request_spec.cr`, `spec/crig/telemetry/span_builder_spec.cr` and `spec/crig/operation/traced_spec.cr`.
+- [x] `messages_for_telemetry` and the agent's DTO recording (upstream `chat_history_with_documents`/`messages_for_telemetry`, #2390): documents are placed after leading system messages, xAI's duplicate helper is gone, and the runner records the semantic-convention input (with documents) and output. Coverage: `spec/crig/completion/messages_for_telemetry_spec.cr` (5 cells) and the extended runner cells.
 - [x] The semantic-convention content DTOs (upstream `telemetry::input_messages`/`output_messages`, #2390): `Telemetry::SemanticContent` states the GenAI shapes (text, tool_call, tool_call_response, reasoning, media uri/file/blob), `Span#record_model_input`/`#record_model_output` take messages/content plus the opt-in flag, and an output's finish reason is `tool_call`/`unknown`. Coverage: `spec/crig/telemetry/semantic_content_spec.cr` (8 cells).
 - [x] The OpenAI Responses wire's observation projector (upstream `responses_api::wire::project_payload`, #2502): `ResponsesProjection` reads the unary response object and a stream event's nested `response` (usage, `status` as the finish reason unless `in_progress`/`queued`, `incomplete_details.reason` as the detail, model and id) and an `error` event's envelope (nested `error` first, else its own `code`/`message`); a JSON-null `usage`/details field is absent in all three projectors. `Responses#encode` carries it. Coverage: `spec/crig/providers/openai/wire/responses_projection_spec.cr` (9 cells).
 - [x] The Anthropic Messages wire's observation projector (upstream `MessagesDecoder::project`, #2502): `MessagesProjection` reads the unary reply and the `message_start`/`message_delta`/`error` events (nested `message` fields, the payload's usage over the nested one, `delta.stop_reason`, cache-read and thinking tokens, no invented total); a `message_start` is a verdict because it names the model, so its id rides on it. `Messages#encode` carries it. Coverage: `spec/crig/providers/anthropic/wire/messages_projection_spec.cr` (8 cells).
