@@ -145,6 +145,36 @@ module Crig
       end
     end
 
+    # The callsites already warned about an incomplete completion-parent
+    # span. Upstream keeps the same process-global budget per callsite; a
+    # hand-built `Metadata` has no callsite pointer, so the port's budget is
+    # keyed by callsite as well and a test resets it.
+    NEAR_MISS_WARNED = Set(String).new
+
+    # Clear the per-callsite warning budget (upstream's test-only
+    # `reset_near_miss_warnings`): the budget is process-global, so a cell that
+    # asserts the warning must not depend on which cell ran first.
+    def self.reset_near_miss_warnings : Nil
+      NEAR_MISS_WARNED.clear
+    end
+
+    # Warn once per callsite when a completion-parent span declares the marker
+    # but not every required field, so the operator learns why provider
+    # telemetry did not land on their span (upstream
+    # `warn_once_on_completion_parent_verdict`). Adopt and NotAParent are
+    # silent.
+    def self.warn_incomplete_completion_parent(metadata : Tracing::Core::Metadata) : Nil
+      key = metadata.callsite.to_s
+      return if NEAR_MISS_WARNED.includes?(key)
+
+      NEAR_MISS_WARNED << key
+      Tracing.warn(
+        "incomplete completion-parent span",
+        marker: COMPLETION_PARENT_MARKER_FIELD,
+        missing_fields: missing_required_fields(metadata).join(","),
+      )
+    end
+
     # A request's system instructions as the semantic convention serializes
     # them (upstream `system_instructions_json`), or nil when content
     # telemetry is not enabled or there are none.

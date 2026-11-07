@@ -95,7 +95,16 @@ module Crig
 
         metadata = current.metadata
         return unless metadata
-        return unless Crig::Telemetry.classify_completion_parent(metadata).adopt?
+
+        case Crig::Telemetry.classify_completion_parent(metadata)
+        in .adopt?
+          # The conforming parent takes this request's facts.
+        in .reject_missing_fields?
+          Crig::Telemetry.warn_incomplete_completion_parent(metadata)
+          return
+        in .not_a_parent?
+          return
+        end
 
         current.record_field(GEN_AI_OPERATION_NAME, @operation.as_str)
         current.record_field(GEN_AI_PROVIDER_NAME, @provider)
