@@ -138,6 +138,24 @@ module Crig
           @preamble
         end
 
+        # The conversation as the request sends it: the documents' message sits
+        # after any leading system messages, so telemetry and the sent request
+        # agree on placement (upstream `chat_history_with_documents`).
+        def chat_history_with_documents : Array(Crig::Completion::Message)
+          history = @chat_history.dup
+          if documents = normalized_documents
+            insert_at = history.index { |message| !message.role.system? } || history.size
+            history.insert(insert_at, documents)
+          end
+          history
+        end
+
+        # The messages content telemetry records (upstream
+        # `messages_for_telemetry`).
+        def messages_for_telemetry : Array(Crig::Completion::Message)
+          chat_history_with_documents
+        end
+
         # This request as a service replaying reasoning `issuers` issued reads
         # it: assistant messages holding only reasoning none of them opens are
         # left out ([`Message#replays_to`], upstream #2580). Raises a request

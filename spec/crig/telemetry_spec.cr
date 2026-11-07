@@ -111,6 +111,19 @@ module Crig
       input.should_not be_nil
       output.should_not be_nil
       output.not_nil![1].should contain("Hi there!")
+
+      # The attributes carry the semantic-convention DTOs, not a bare
+      # role/content pair: a message is a role and ordered parts, and the
+      # reply states its finish reason.
+      input_json = JSON.parse(input.not_nil![1])
+      input_json[0]["role"].as_s.should eq("user")
+      input_json[0]["parts"][0]["type"].as_s.should eq("text")
+      input_json[0]["parts"][0]["content"].as_s.should contain("hello")
+
+      output_json = JSON.parse(output.not_nil![1])
+      output_json[0]["role"].as_s.should eq("assistant")
+      output_json[0]["parts"][0]["content"].as_s.should contain("Hi there!")
+      output_json[0]["finish_reason"].as_s.should eq("unknown")
     end
 
     it "does not record model content when content telemetry is disabled" do

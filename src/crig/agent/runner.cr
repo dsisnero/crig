@@ -418,7 +418,7 @@ module Crig
 
     private def record_streamed_response_on_span(span : Span, outcome : StreamedTurnOutcome) : Nil
       if @record_content_telemetry
-        span.record_model_output(build_output_messages_json(outcome.choice))
+        span.record_model_output(outcome.choice, true)
       end
       span.record_token_usage(outcome.usage) if outcome.usage.responds_to?(:token_usage)
       if (metadata = outcome.metadata) && (response_id = metadata.identity.response_id)
@@ -502,24 +502,11 @@ module Crig
       end
     end
 
-    private def build_input_messages_json(messages : Array(Completion::Message)) : String
-      JSON.build do |json|
-        json.array do
-          messages.each do |message|
-            json.object do
-              json.field "role", message.role.to_s.downcase
-              if text = message.rag_text
-                json.field "content", text
-              end
-            end
-          end
-        end
-      end
-    end
-
     private def open_chat_span(builder, request) : Span
       input_json = if @record_content_telemetry
-                     build_input_messages_json(request.chat_history.to_a)
+                     Crig::Telemetry::SemanticContent.input_messages(
+                       request.messages_for_telemetry
+                     )
                    end
       Span.chat_span(
         "rig",
@@ -532,27 +519,12 @@ module Crig
 
     private def record_response_on_span(span : Span, response) : Nil
       if @record_content_telemetry
-        span.record_model_output(build_output_messages_json(response.choice.to_a))
+        span.record_model_output(response.choice.to_a, true)
       end
       if response.responds_to?(:raw_response) && (raw = response.raw_response).responds_to?(:get_response_id)
         span.record_response_metadata(raw)
       end
       span.record_token_usage(response.usage) if response.usage.responds_to?(:token_usage)
-    end
-
-    private def build_output_messages_json(content : Array(Completion::AssistantContent)) : String
-      JSON.build do |json|
-        json.array do
-          content.each do |item|
-            json.object do
-              json.field "role", "assistant"
-              if text = item.text.try(&.text)
-                json.field "content", text
-              end
-            end
-          end
-        end
-      end
     end
 
     private def prepare_completion_request(model : M, sprompt, shistory, patch : RequestPatch?) : PreparedCompletionRequest(M)

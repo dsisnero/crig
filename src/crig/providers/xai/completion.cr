@@ -77,7 +77,7 @@ module Crig
           if preamble = request.preamble
             input << Message.system(preamble)
           end
-          chat_history_with_documents(request).each do |message|
+          request.chat_history_with_documents.each do |message|
             input.concat(Message.from_completion_message(message))
           end
 
@@ -102,15 +102,6 @@ module Crig
             request.additional_params,
             strict_tools,
           )
-        end
-
-        private def self.chat_history_with_documents(request : Crig::Completion::Request::CompletionRequest) : Array(Crig::Completion::Message)
-          history = request.chat_history.dup
-          if documents = request.normalized_documents
-            insert_at = history.index { |message| !message.role.system? } || history.size
-            history.insert(insert_at, documents)
-          end
-          history
         end
 
         def to_json_value : JSON::Any
