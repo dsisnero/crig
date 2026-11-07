@@ -4,18 +4,15 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 6 — **the observing transport and projector
-> hooks**. The phase's first slice landed: `ProviderError#boundary` with its
-> `AdapterErrorBoundary`, the `Traced` fold, the canonical spans for
-> `Completion`, `Embedding`/`ImageEmbedding` and `Rerank` (with
-> completion-parent adoption), the completion `Turn`'s span recording, and the
-> request's opt-in content flag with the system-instructions span field. What
-> remains is the near-miss adoption warning and the tool-use token-accounting
-> cells, the remaining modality spans (blocked on their operations) and attempt
-> endings (Phase 12's effect-bus item). `Encoded`'s projector hooks, the
-> observing transport, the Chat/Anthropic/Responses projectors,
-> truncated-stream retryability, and the content DTOs with their document
-> placement and agent recording landed.
+> **Being worked on now:** Phase 10 — **`ErrorReport.from(VectorStoreError)`**.
+> Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
+> spans, completion-parent adoption with its near-miss warning, the opt-in
+> content flag, system instructions and semantic-convention DTOs with their
+> document placement and agent recording, `Encoded`'s projector hooks with the
+> observing transport, the Chat/Anthropic/Responses wire projectors, and
+> truncated-stream retryability. Its non-completion modality spans moved to
+> Phase 11 (they need their operations) and attempt endings to Phase 12's
+> effect-bus item.
 > Phase 9's last provider surface is complete: **typesafeai** (the Jev wire and
 > `JevConfig`, the typed answers with their validation, and the question DSL —
 > `Choice`/`Score`/`DynamicScore`/`Noul` over a caller's label type,

@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's near-miss adoption warning and tool-use token accounting** — the last Phase 6 cells that do not wait on another phase. Attempt endings and the effect bus are Phase 12's; the remaining modality spans wait on their operations (transcription, image and audio generation are still legacy clients). Everything else in the phase landed (`e5f03b6`…`e81e42e`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, and truncated-stream retryability. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 10's `ErrorReport.from(VectorStoreError)`** — the deferred report conversion a store's failure needs (an embedding failure reports as the inner embedding error, a JSON failure as `json`, a datastore failure as `provider`, a filter/builder failure as `request`, a missing id as `response`, and a store's own non-2xx reply keeps its status, body and headers). **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -124,33 +124,30 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **Phase 6 — the observing transport and projector hooks** (current focus,
-   above): `Encoded#with_projection`/`with_analysis_only` over an
-   `ObservationSink`, the transport adapter's per-attempt recording and route
-   grouping, truncated-stream retryability, the remaining modality spans, and
-   opt-in content telemetry. The `Traced` fold, canonical spans and
-   `ProviderError#boundary` are done.
-2. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
+1. **Phase 10 — the vector/embedding/loader diffs** (current focus, above):
+   `ErrorReport.from(VectorStoreError)` first, then the builder/request/LSH and
+   ranking diffs.
+2. **Phase 11 — the media modalities**: the media spans moved from Phase 6
+   (they need their operations), then provider-response normalization and the
+   remaining builder specs.
+3. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
+   shapes**; **Phase 5's signature-slot round-trip specs**.
+4. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
-   wires not being serializable. Small and independent, each with its upstream
-   cell.
-3. **The remaining Phase 9 items** — `with_static_prefix_cache_ttl` (after the
-   encoder), and the provider-removal ledger.
-4. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
-   Phase 1's data shapes, Phase 8's automatic caching plus its fixtures,
-   Phase 10's vector/embedding/loader diffs (including
-   `ErrorReport.from(VectorStoreError)`), Phase 11's media normalization,
-   Phase 12's packaging decisions, and Phase 13's corpus/release gate.
+   wires not being serializable — and Phase 9's `with_static_prefix_cache_ttl`
+   (after the encoder) and provider-removal ledger.
+5. **Phase 12's packaging decisions and the effect-bus observation item**, and
+   **Phase 13's corpus/release gate**.
 
 ### Gate baseline
 
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 374 files, 0 failures (~10 min first compile)
-crystal spec                           # 3283 examples, 0 failures, 0 errors
+crystal spec                           # 3285 examples, 0 failures, 0 errors
 ```
 
-Last green at the `messages_for_telemetry` commit (`e81e42e`).
+Last green at the near-miss warning commit (`c80c82d`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -303,16 +300,27 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | complete except its modality/span item, which moves with Phase 6 — the unified `ProviderError`/`ErrorKind`/`ErrorReport` (with `ErrorKind::Tool` carrying its own kind beside it), the transport's failures, `Model#verify`'s verdict, a failed page's provider/path, the relay's report, `EncodeError` on every encode path, the wire/writer stand-ins, the embedding boundaries, the tool/memory report conversions, the whole `error/tests.rs` taxonomy ledger (with the observe boundary registered at Phase 6), and credential/diagnostic redaction on every surface that has a wire (the `CompletionError` and `Client::VerifyError` stand-ins are deleted; the legacy clients' credential-value sweep is Phase 9's, `BearerAuth` done) |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
-| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), the opt-in content flag with the system-instructions field, the semantic-convention message DTOs with their document placement and agent recording, `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, and truncated-stream retryability are done; the near-miss adoption warning, tool-use token accounting, the remaining modality spans (blocked on their operations) and attempt endings (Phase 12) are pending |
+| 6 | Observe scrub and telemetry spans | complete — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold and canonical completion/embedding/rerank spans (with parent adoption and its near-miss warning), the opt-in content flag, system instructions and semantic-convention DTOs (document placement and agent recording included), `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, truncated-stream retryability and the adoption/near-miss/tool-use cells; the non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's effect-bus item |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
-| 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
-| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; provider-response normalization and the remaining builder specs are pending |
+| 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; `ErrorReport.from(VectorStoreError)` (the next focus), WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
+| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; the GenAI spans for those modalities (moved from Phase 6, waiting on their operations), provider-response normalization and the remaining builder specs are pending |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `c80c82d` Phase 6 — the near-miss completion-parent warning, closing the
+  phase. `Telemetry.warn_incomplete_completion_parent` warns once per callsite
+  when a span declares the marker but misses a required field (naming the
+  marker and the missing fields), is silent for Adopt/NotAParent, and
+  `SpanBuilder#adopt_completion_parent` calls it; `reset_near_miss_warnings`
+  clears the process-global budget for a test. The adoption/near-miss/tool-use
+  test item is closed (the tool-use cell already existed in
+  `spec/telemetry_tool_use_spec.cr`), and the non-completion modality spans are
+  registered in Phase 11's deferred list. Coverage:
+  `spec/crig/telemetry/completion_parent_warning_spec.cr` (2 cells).
 
 - `e81e42e` Phase 6 — `messages_for_telemetry` and the agent's DTO recording.
   `CompletionRequest#chat_history_with_documents` places the documents' message
