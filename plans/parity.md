@@ -24,8 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's observing transport and projector hooks** — `Encoded#with_projection`/`with_analysis_only` (which need the phase's `ObservationSink`), the transport adapter that records each attempt and groups by route, treating a truncated stream as retryable, then the remaining modality spans and opt-in content telemetry. The `Traced` fold, the canonical spans, `ProviderError#boundary` and the opt-in
-system-instructions leg of content telemetry landed (`e5f03b6`, `6938a28`). Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's provider observation and attempt endings** — each provider wire's projector and analysis-only declarations, attempt endings when a call settles, treating a truncated stream as retryable, then the remaining modality spans and the content-telemetry message DTOs. The `Traced` fold, the canonical spans, `ProviderError#boundary`, the opt-in system-instructions leg, `Encoded`'s projector hooks and the observing transport landed (`e5f03b6`, `6938a28`, `428b78a`). Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -37,29 +36,29 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 6 — the observing transport and its projector hooks.**
-Two slices landed: `ProviderError#boundary`, the `Traced` fold, the canonical
+**Current focus: Phase 6 — provider observation and attempt endings.**
+Three slices landed: `ProviderError#boundary`, the `Traced` fold, the canonical
 spans for `Completion`, `Embedding`/`ImageEmbedding` and `Rerank`, and
-completion-parent adoption (`e5f03b6`); then the request's opt-in content flag,
-`system_instructions`, and their initial completion-span field (`6938a28`).
-What is left of the phase, in the order to take it, from `plans/v43.md`'s
-Phase 6:
+completion-parent adoption (`e5f03b6`); the request's opt-in content flag,
+`system_instructions` and their initial completion-span field (`6938a28`); and
+`Encoded#with_projection`/`with_analysis_only` over a port-local
+`ObservationSink`, with the observing transport that records each read reply's
+attempt and groups it by the declared route (`428b78a`). What is left of the
+phase, in the order to take it, from `plans/v43.md`'s Phase 6:
 
-1. **`Encoded#with_projection`/`with_analysis_only` and the `ObservationSink`**
-   they need. The port has no effect bus, so the sink is the port's own
-   attempt record — decide its shape first (a value the transport hands back,
-   not a bus), then add the two `Encoded` hooks over it.
-2. **The observing transport**: `Driver::HttpTransport` records each attempt's
-   `Encoded` observation and groups attempts by the wire's declared route
-   (`Encoded#route`) rather than the concrete path, without changing what a
-   call returns or raises.
+1. **Per-wire observation**: no provider wire sets a projector or an
+   analysis-only predicate yet. Pick the wire whose payloads carry facts worth
+   recording (the OpenAI-compatible embeddings/chat bodies are the natural
+   start), add `with_projection` there, and pin the facts a reply projects.
+2. **Attempt endings**: `decoded`/`error`/`eof`/`partial_frame`/`dropped` need
+   the driver to close an attempt when a call settles. The frame iterator alone
+   cannot know, because the decoder may end before the frames are exhausted.
 3. **Treating a truncated stream as retryable** in that adapter (the scrub
    helpers noted the gap), then the remaining modality spans (transcription,
    image and audio generation, whose operations are still legacy clients), the
    recorded embedding matrix for every keyed provider, the semantic-convention
    message DTOs (`messages_for_telemetry`, input/output messages) and the
-   content-normalization documentation. The request flag and the
-   system-instructions span field are done.
+   content-normalization documentation.
 
 Phase 9 leftovers stay small and independent: `with_static_prefix_cache_ttl`
 waits on the encoder, and the provider-removal/rename ledger is a
@@ -135,11 +134,11 @@ lands with Phase 6. What is left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 363 files, 0 failures (~10 min first compile)
-crystal spec                           # 3235 examples, 0 failures, 0 errors
+ameba src spec                         # 369 files, 0 failures (~10 min first compile)
+crystal spec                           # 3242 examples, 0 failures, 0 errors
 ```
 
-Last green at the content-telemetry commit (`6938a28`).
+Last green at the observing-transport commit (`428b78a`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -292,7 +291,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | complete except its modality/span item, which moves with Phase 6 — the unified `ProviderError`/`ErrorKind`/`ErrorReport` (with `ErrorKind::Tool` carrying its own kind beside it), the transport's failures, `Model#verify`'s verdict, a failed page's provider/path, the relay's report, `EncodeError` on every encode path, the wire/writer stand-ins, the embedding boundaries, the tool/memory report conversions, the whole `error/tests.rs` taxonomy ledger (with the observe boundary registered at Phase 6), and credential/diagnostic redaction on every surface that has a wire (the `CompletionError` and `Client::VerifyError` stand-ins are deleted; the legacy clients' credential-value sweep is Phase 9's, `BearerAuth` done) |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
-| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), and the request's opt-in content flag with the system-instructions span field are done; the observing transport with `Encoded` projector hooks and route grouping, truncated-stream retryability, the remaining modality spans, the message DTOs and the content-normalization docs are pending |
+| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), the request's opt-in content flag with the system-instructions span field, and `Encoded`'s projector hooks with the observing transport (per-attempt record, declared-route grouping) are done; per-wire projectors and attempt endings, truncated-stream retryability, the remaining modality spans, the message DTOs and the content-normalization docs are pending |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
@@ -302,6 +301,19 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `428b78a` Phase 6 — the observing transport and `Encoded`'s projector hooks.
+  `Encoded#with_projection`/`with_analysis_only` carry a wire's projector and
+  analysis-only predicate; `Crig::Observe::ObservationSink` exposes
+  `emit`/`provider`/`scrub` and writes `AdapterEvent` facts (provider verdict
+  with response id, cumulative usage, error envelope).
+  `ObservingTransport(T)` decorates any transport: each read reply becomes an
+  `AttemptObservation` with the declared route (else the concrete path),
+  status, request id and projected facts; analysis-only frames are projected
+  without advancing the frame position; a failed reply's body is projected and
+  its boundary recorded; an unread reply records no attempt. Upstream's
+  effect-bus delivery is a documented divergence (the attempts are values).
+  Coverage: `spec/crig/observe/observing_transport_spec.cr` (7 cells).
 
 - `6938a28` Phase 6 — opt-in content telemetry for completion spans.
   `CompletionRequest#record_telemetry_content` is off by default, set with
