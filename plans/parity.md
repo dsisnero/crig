@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 10's vector/embedding/loader diffs** — the builder/request/LSH and ranking diffs, the store's WASM bounds, and the remaining embedding/loader changes. `ErrorReport.from(VectorStoreError)` landed (`5f0ff75`), closing the phase's deferred list. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 10's builder/request/LSH and ranking diffs** — the request builder, the SQL-condition/filter shapes and the LSH index against upstream, then the in-memory store's ranking beyond determinism and the remaining embedding/loader changes. `ErrorReport.from(VectorStoreError)` (`5f0ff75`) and the store's WASM bounds (`8be5a22`) landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -125,8 +125,8 @@ harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
 1. **Phase 10 — the vector/embedding/loader diffs** (current focus, above):
-   the WASM bounds, the builder/request/LSH diffs and the ranking/loader
-   changes. The store's report conversion is done.
+   the builder/request/LSH diffs and the ranking/loader changes. The store's
+   report conversion and WASM bounds are done.
 2. **Phase 11 — the media modalities**: the media spans moved from Phase 6
    (they need their operations), then provider-response normalization and the
    remaining builder specs.
@@ -144,10 +144,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 374 files, 0 failures (~10 min first compile)
-crystal spec                           # 3290 examples, 0 failures, 0 errors
+crystal spec                           # 3293 examples, 0 failures, 0 errors
 ```
 
-Last green at the store-report commit (`5f0ff75`).
+Last green at the vector-store WASM-bounds commit (`8be5a22`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -304,12 +304,20 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
-| 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port and `ErrorReport.from(VectorStoreError)` are done; WASM bounds (the next focus), the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
+| 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)` and the WASM bounds/`InsertDocuments` trait are done; the builder/request/LSH diffs (the next focus), ranking beyond determinism, embedding/loader changes, and the new store tests are pending |
 | 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; the GenAI spans for those modalities (moved from Phase 6, waiting on their operations), provider-response normalization and the remaining builder specs are pending |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `8be5a22` Phase 10 — the vector store's WASM bounds and insert trait.
+  `VectorStore::InsertDocuments(D)` ports the insert contract (empty-list
+  behavior stays backend-dependent), and it plus `VectorStoreIndex(M, D)`
+  include the port's send/sync markers, which `InMemoryVectorStore` and
+  `InMemoryVectorIndex` inherit. Coverage:
+  `spec/crig/vector_store/wasm_bounds_spec.cr` (3 cells) — the trait markers,
+  their propagation, and the insert contract.
 
 - `5f0ff75` Phase 10 — a vector store failure's report.
   `Crig::VectorStoreError#report` classifies each variant (a wrapped embedding

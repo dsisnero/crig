@@ -4,9 +4,8 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 10 — **the vector/embedding/loader diffs**
-> (the store report landed; next the WASM bounds, then the builder/request/LSH
-> and ranking/loader changes). Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
+> **Being worked on now:** Phase 10 — **the builder/request/LSH and ranking
+> diffs** (the store report and WASM bounds landed). Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
 > spans, completion-parent adoption with its near-miss warning, the opt-in
 > content flag, system instructions and semantic-convention DTOs with their
 > document placement and agent recording, `Encoded`'s projector hooks with the
@@ -255,6 +254,7 @@
 
 - [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).
 - [x] Promote the shared image helpers to the public embeddings surface (upstream #2626): `image_media_type` magic-byte sniffing and `image_document` (URL-safe, unpadded SHA-256 digest; unknown formats default to `application/octet-stream`) now live on `Crig::Embeddings`, and the Cohere image-embedding model reuses them. Coverage: `spec/crig/embeddings/image_document_spec.cr` (with the in-memory store determinism port below).
+- [x] The vector store's WASM bounds (upstream #2561): `VectorStore::InsertDocuments(D)` ports the insert contract and, with `VectorStoreIndex(M, D)`, includes the port's send/sync markers so `InMemoryVectorStore`/`InMemoryVectorIndex` inherit them. Coverage: `spec/crig/vector_store/wasm_bounds_spec.cr` (3 cells).
 - [x] Port the in-memory store determinism fixes (upstream #2561): generated `doc{n}` ids skip occupied ids in `add_documents` and the builder, and ranked results order by descending score then ascending id so equal-score cutoffs are independent of insertion/candidate order. Coverage: `spec/crig/vector_store/determinism_spec.cr` (ported first from `vector_store/in_memory_store/tests.rs`).
 - [x] EPUB `StripXmlProcessor` XML-reference handling (upstream #2561): predefined/numeric/hex references resolve once, whitespace around references is preserved, CDATA stays literal with its own boundaries, markup resets adjacency, and unknown/invalid/unterminated references are errors. Coverage: `spec/crig/loaders/epub/strip_xml_spec.cr`.
 - [ ] Vector-store WASM bounds, builder/request/LSH diffs, in-memory store ranking beyond determinism, and remaining embedding/loader changes are still pending.
