@@ -8,10 +8,12 @@
 > hooks**. The phase's first slice landed: `ProviderError#boundary` with its
 > `AdapterErrorBoundary`, the `Traced` fold, the canonical spans for
 > `Completion`, `Embedding`/`ImageEmbedding` and `Rerank` (with
-> completion-parent adoption), and the completion `Turn`'s span recording. What
+> completion-parent adoption), the completion `Turn`'s span recording, and the
+> request's opt-in content flag with the system-instructions span field. What
 > remains is `Encoded`'s projector hooks over an `ObservationSink`, the
 > transport adapter's per-attempt recording and route grouping, truncated-stream
-> retryability, the remaining modality spans and opt-in content telemetry.
+> retryability, the remaining modality spans, the message DTOs and the
+> content-normalization documentation.
 > Phase 9's last provider surface is complete: **typesafeai** (the Jev wire and
 > `JevConfig`, the typed answers with their validation, and the question DSL —
 > `Choice`/`Score`/`DynamicScore`/`Noul` over a caller's label type,
@@ -139,11 +141,12 @@
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)
 
-**This phase owes** the items registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md). The `Traced` fold, the canonical completion/embedding/rerank spans and `ProviderError#boundary` are done; what remains is `Encoded`'s observation projector hooks (over the phase's `ObservationSink`), the observing transport with route grouping, treating a truncated stream as retryable, the remaining modality spans and opt-in content telemetry.
+**This phase owes** the items registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md). The `Traced` fold, the canonical completion/embedding/rerank spans, `ProviderError#boundary` and the opt-in content-telemetry flag with its system-instructions field are done; what remains is `Encoded`'s observation projector hooks (over the phase's `ObservationSink`), the observing transport with route grouping, treating a truncated stream as retryable, the remaining modality spans, the message DTOs and the content-normalization docs.
 
 - [x] Port bounded SSE tail-byte counting (upstream #2502): `Crig::Observe::SseTail` counts bytes after the most recent SSE event delimiter across body chunks without retaining frame data; a leading BOM is ignored even split across chunks, LF/CRLF/bare-CR delimiters and blank lines are chunking-independent, and a partial trailing frame stays counted. Coverage: `spec/crig/observe/sse_tail_spec.cr` (ported from `observe/sse_tail/tests.rs`).
 - [x] Restore the observe scrub helpers (upstream #2502): `Crig::Observe.diagnostic_url_secrets` extracts a URL's credentials (userinfo and named query secrets, raw and percent-decoded) and `Crig::Observe.scrub_diagnostic` redacts a diagnostic carrying a secret or sensitive marker, truncates one over 512 characters, and strips control characters. Coverage: `spec/crig/observe_spec.cr` (ported from `observe/adapter/tests.rs`). Treating a truncated stream as retryable remains pending.
 - [x] The observation boundary on the unified error (upstream `error::ProviderError::boundary`, #2502/#2582): `Crig::Observe::AdapterErrorBoundary` names where an attempt failed — request, provider response, decode, transport, unknown — and classifies a typed transport failure by its HTTP kind; `ProviderError#boundary` reads that from the error's classification, and the boundary serializes as its snake-case code. Coverage: `spec/crig/observe/adapter_error_boundary_spec.cr`, plus the boundary column on every report golden and the response-shaped/verdict/request cells in `spec/crig/provider_error_spec.cr` (upstream `reports_match_the_replaced_error_enums` and `response_shaped_faults_report_the_decode_boundary`).
+- [x] Opt-in content telemetry's first leg (upstream #2390): `CompletionRequest#record_telemetry_content` (off by default, set with `record_content_telemetry`, carried through later builder steps and `replayable_to`), `system_instructions` (leading system message, else preamble), `Telemetry.system_instructions_json` and `SpanBuilder#system_instructions` recording the semantic-convention shape as an initial completion-span field. Coverage: `spec/crig/completion/request_spec.cr`, `spec/crig/telemetry/span_builder_spec.cr` and `spec/crig/operation/traced_spec.cr`.
 - [x] The `Traced` fold and the canonical GenAI spans (upstream `operation::Traced` and `telemetry::SpanBuilder`, #2390): `Crig::Telemetry::SpanBuilder` names the span by its operation on a `crig::completions`/`crig::modalities` target, declares every field the response may fill, and adopts a conforming completion-parent span; `Crig::Operation::Traced(Op, F)` records the folded response's id, model and usage. `Embedding`/`ImageEmbedding` and `Rerank` fold through it, and `Completion` builds its `chat`/`chat_streaming` span and records the `Turn`'s reply (message id fallback). Coverage: `spec/crig/telemetry/span_builder_spec.cr` and `spec/crig/operation/traced_spec.cr`.
 
 ### Phase 7 — OpenAI-family wire parity (complete)
