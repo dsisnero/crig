@@ -7,6 +7,7 @@ require "./stream_decoder"
 require "./mistral_body"
 require "./deepseek_body"
 require "./openrouter_body"
+require "./projection"
 require "../sub_route"
 require "../../completion"
 require "../../../../wire/wire"
@@ -136,6 +137,7 @@ module Crig
                 request_id_header: @request_id_header,
                 route: @quirks.completion_path,
                 body: Crig::Wire::Body.new(body.to_json.to_slice),
+                projection: Projection::PROJECT,
               )
             end
 
