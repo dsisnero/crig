@@ -28,7 +28,7 @@ module Crig
             Crig::Operation::Rerank,
             Crig::Wire::Infallible,
             Crig::RerankResponse,
-            Crig::Operation::Stamped(Crig::Operation::Rerank),
+            Crig::Operation::Rerank::Fold,
           ),
         )
           RERANK_REPLY_MARKERS = ["data", "message"]
@@ -62,7 +62,7 @@ module Crig
               Crig::Operation::Rerank,
               Crig::Wire::Infallible,
               Crig::RerankResponse,
-              Crig::Operation::Stamped(Crig::Operation::Rerank),
+              Crig::Operation::Rerank::Fold,
             ),
           ) : Crig::Wire::Flow
             unless reply = event.ranking

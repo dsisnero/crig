@@ -1,7 +1,9 @@
 require "../wire/operation"
 require "../wire/call"
 require "../rerank"
+require "../telemetry/span_builder"
 require "./stamped"
+require "./traced"
 
 module Crig
   module Operation
@@ -10,9 +12,6 @@ module Crig
     # names the query and the documents, the provider answers with a ranking,
     # and the fold stamps the driver's facts on it.
     #
-    # The call's span (upstream's `Traced` fold) is owed by Phase 6 —
-    # registered in `plans/v43.md` Phase 6's "Deferred into this phase" list, as
-    # the completion operation's is.
     struct RerankRequest
       # What the documents are ordered against.
       getter query : String
@@ -28,10 +27,20 @@ module Crig
       alias Event = Crig::Wire::Infallible
       alias End = Crig::RerankResponse
       alias Response = Crig::RerankResponse
-      alias Fold = Stamped(Rerank)
+      alias Fold = Crig::Operation::Traced(Rerank, Stamped(Rerank))
 
-      def fold(_request : Request, _call : Crig::Wire::Call) : Fold
-        Fold.new
+      # The stamping fold, recording the response on the call's canonical
+      # rerank span.
+      def fold(_request : Request, call : Crig::Wire::Call) : Fold
+        telemetry = call.wire.telemetry.try(&.call(call.mode)) ||
+                    Crig::Telemetry::GenAiOperation::Rerank
+        span = Crig::Telemetry::SpanBuilder.new(
+          call.wire.name,
+          call.wire.model || "",
+          telemetry,
+        ).build
+        call.instrument(span)
+        Fold.new(Stamped(Rerank).new, span)
       end
     end
   end

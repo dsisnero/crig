@@ -224,6 +224,7 @@ describe Crig::ProviderError do
         report.http_status.should eq(status)
         report.retryable.should be_false
         report.provider_response.should_not be_nil
+        error.boundary.should eq(Crig::Observe::AdapterErrorBoundary::ProviderResponse)
       end
       expired.provider_request_id.should eq("req_c")
     end
@@ -240,6 +241,18 @@ describe Crig::ProviderError do
         report.kind.should eq(Crig::ErrorKind::Request)
         report.retryable.should be_false
         report.source_chain.size.should eq(1)
+        error.boundary.should eq(Crig::Observe::AdapterErrorBoundary::Request)
+      end
+    end
+
+    # upstream `response_shaped_faults_report_the_decode_boundary`
+    it "reports the decode boundary for response-shaped faults" do
+      [
+        Crig::ProviderError.response("openai embedding response omitted required usage"),
+        Crig::ProviderError.mismatched_dimensions("llamacpp", 128, 1024),
+      ].each do |error|
+        error.kind.should eq(Crig::ErrorKind::Response)
+        error.boundary.should eq(Crig::Observe::AdapterErrorBoundary::Decode)
       end
     end
 
@@ -340,18 +353,21 @@ describe Crig::ProviderError do
           Crig::ProviderError.http(Crig::HttpClient::Error.stream_ended),
           provider_error_report_json(
             "http", "HttpError: Stream ended", retryable: true),
+          Crig::Observe::AdapterErrorBoundary::Transport,
         },
         {
           "HttpError(Instance)",
           Crig::ProviderError.http(Crig::HttpClient::Error.instance(Exception.new("conn reset"))),
           provider_error_report_json(
             "http", "HttpError: Http client error: conn reset", retryable: true),
+          Crig::Observe::AdapterErrorBoundary::Unknown,
         },
         {
           "HttpError(NoHeaders)",
           Crig::ProviderError.http(Crig::HttpClient::Error.no_headers),
           provider_error_report_json(
             "http", "HttpError: Request in error state, cannot access headers", retryable: false),
+          Crig::Observe::AdapterErrorBoundary::Request,
         },
         {
           "JsonError",
@@ -360,16 +376,19 @@ describe Crig::ProviderError do
             "json", "JsonError: #{json_error.message}", retryable: false,
             source_chain: [json_error.message.to_s],
           ),
+          Crig::Observe::AdapterErrorBoundary::Decode,
         },
         {
           "ResponseError",
           Crig::ProviderError.response("bad shape"),
           provider_error_report_json("response", "ResponseError: bad shape", retryable: false),
+          Crig::Observe::AdapterErrorBoundary::Decode,
         },
         {
           "ProviderError",
           Crig::ProviderError.provider("provider said no"),
           provider_error_report_json("provider", "ProviderError: provider said no", retryable: false),
+          Crig::Observe::AdapterErrorBoundary::ProviderResponse,
         },
         {
           "UrlError",
@@ -378,6 +397,7 @@ describe Crig::ProviderError do
             "url", "UrlError: relative URL without a base", retryable: false,
             source_chain: ["relative URL without a base"],
           ),
+          Crig::Observe::AdapterErrorBoundary::Request,
         },
         {
           "RequestError",
@@ -386,6 +406,7 @@ describe Crig::ProviderError do
             "request", "RequestError: io broke", retryable: false,
             source_chain: ["io broke"],
           ),
+          Crig::Observe::AdapterErrorBoundary::Request,
         },
         {
           "from_http_response(429)+id+headers",
@@ -399,6 +420,7 @@ describe Crig::ProviderError do
             provider_response: provider_error_response_json(
               %({"error":{"type":"rate_limit"}}), status: 429, request_id: "req_1"),
           ),
+          Crig::Observe::AdapterErrorBoundary::ProviderResponse,
         },
         {
           "from_http_response(400)",
@@ -408,6 +430,7 @@ describe Crig::ProviderError do
             retryable: false, http_status: 400,
             provider_response: provider_error_response_json("plain body", status: 400),
           ),
+          Crig::Observe::AdapterErrorBoundary::ProviderResponse,
         },
         {
           "from_transport_error(503)",
@@ -419,6 +442,7 @@ describe Crig::ProviderError do
             provider_response: provider_error_response_json(
               %({"error":{"code":"overloaded","message":"busy"}}), status: 503),
           ),
+          Crig::Observe::AdapterErrorBoundary::ProviderResponse,
         },
         {
           "from_provider_body+refusal",
@@ -433,6 +457,7 @@ describe Crig::ProviderError do
             provider_response: provider_error_response_json(
               %({"error":{"code":"content_filter"}}), code: "REFUSED", refusal: true),
           ),
+          Crig::Observe::AdapterErrorBoundary::ProviderResponse,
         },
         {
           "from_provider_body+transient",
@@ -441,11 +466,13 @@ describe Crig::ProviderError do
             "provider_response", "ProviderResponseError: sdk said busy", retryable: true,
             provider_response: provider_error_response_json("sdk said busy", transient: true),
           ),
+          Crig::Observe::AdapterErrorBoundary::ProviderResponse,
         },
       ]
 
-      rows.each do |(name, error, expected)|
+      rows.each do |(name, error, expected, boundary)|
         JSON.parse(error.report.to_json).should eq(expected), name
+        error.boundary.should eq(boundary), name
       end
     end
 

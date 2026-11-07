@@ -7,7 +7,7 @@ module WireSpecEmbedding
   def self.fold_for(
     documents : Array(String),
     capabilities : Crig::Wire::Capabilities = Crig::Wire::Capabilities.new,
-  ) : Crig::Operation::Embedded
+  ) : Crig::Operation::Embedding::Fold
     op = Crig::Operation::Embedding.new
     descriptor = Crig::Wire::Descriptor.new("wire").capabilities(capabilities)
     op.fold(documents, Crig::Wire::Call.new(descriptor, Crig::Wire::Mode::Unary))

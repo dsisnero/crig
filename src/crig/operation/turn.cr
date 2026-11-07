@@ -1,4 +1,5 @@
 require "json"
+require "tracing"
 require "deque"
 require "../wire/fold"
 require "../wire/reply"
@@ -107,7 +108,7 @@ module Crig
         new(provider)
       end
 
-      def initialize(@provider : String)
+      def initialize(@provider : String, @span : Tracing::Span? = nil)
         @drafts = [] of Draft
         @next_part = 0
         @issuer = nil
@@ -563,7 +564,15 @@ module Crig
 
       # Fold: the response, from the parts absorbed and the provider's end.
       def finish(end_value : Finish, reply : Crig::Wire::Reply) : Crig::Completion::CompletionResponse(JSON::Any)
-        response(snapshot.map { |part| reseal(part) }, end_value, reply)
+        response = response(snapshot.map { |part| reseal(part) }, end_value, reply)
+        @span.try do |span|
+          span.record_response(
+            response.response_id || response.message_id,
+            response.model,
+            response.usage,
+          )
+        end
+        response
       end
 
       private def response(

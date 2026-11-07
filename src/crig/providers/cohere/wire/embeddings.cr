@@ -165,7 +165,7 @@ module Crig
           Crig::Operation::Embedding,
           Crig::Wire::Infallible,
           Crig::Embeddings::EmbeddingResponse,
-          Crig::Operation::Embedded,
+          Crig::Operation::Embedding::Fold,
         )
 
         # Decodes one `/v1/embed` reply for texts (upstream

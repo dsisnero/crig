@@ -1,27 +1,34 @@
 require "../wire/operation"
 require "../wire/call"
 require "../embeddings/embedding"
+require "../telemetry/span_builder"
 require "./embedded"
+require "./traced"
 
 module Crig
   module Operation
     # Embedding a batch of texts (upstream `operation::Embedding`, #2538):
     # the request is the documents, the reply is their vectors, and the fold
-    # pairs the two positionally.
-    #
-    # The call's span (upstream's `Traced` fold) is owed by Phase 6 —
-    # registered in `plans/v43.md` Phase 6's "Deferred into this phase" list, as
-    # the completion operation's is.
+    # pairs the two positionally and records the response on the call's span.
     class Embedding < Crig::Wire::Operation
       alias Request = Array(String)
       alias Event = Crig::Wire::Infallible
       alias End = Crig::Embeddings::EmbeddingResponse
       alias Response = Crig::Embeddings::EmbeddingResponse
-      alias Fold = Embedded
+      alias Fold = Crig::Operation::Traced(Embedding, Embedded)
 
-      # The fold that will zip the reply's vectors onto `request`.
+      # The fold that will zip the reply's vectors onto `request`, recording
+      # the response on the call's canonical embedding span.
       def fold(request : Request, call : Crig::Wire::Call) : Fold
-        Fold.new(request, call.wire.name, call.wire.capabilities)
+        telemetry = call.wire.telemetry.try(&.call(call.mode)) ||
+                    Crig::Telemetry::GenAiOperation::Embeddings
+        span = Crig::Telemetry::SpanBuilder.new(
+          call.wire.name,
+          call.wire.model || "",
+          telemetry,
+        ).build
+        call.instrument(span)
+        Fold.new(Embedded.new(request, call.wire.name, call.wire.capabilities), span)
       end
     end
   end

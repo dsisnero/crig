@@ -236,7 +236,7 @@ module Crig
             Crig::Operation::Embedding,
             Crig::Wire::Infallible,
             ::Crig::Embeddings::EmbeddingResponse,
-            Crig::Operation::Embedded,
+            Crig::Operation::Embedding::Fold,
           ),
         )
           def initialize(@requires_usage : Bool, @provider : String, @model : String)
@@ -254,7 +254,7 @@ module Crig
               Crig::Operation::Embedding,
               Crig::Wire::Infallible,
               ::Crig::Embeddings::EmbeddingResponse,
-              Crig::Operation::Embedded,
+              Crig::Operation::Embedding::Fold,
             ),
           ) : Crig::Wire::Flow
             usage = event.usage

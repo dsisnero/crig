@@ -35,6 +35,40 @@ class Tracing::Span
       inner.subscriber.record(inner.id, Tracing::Core::Span::Record.new(vs))
     end
   end
+
+  # Record the counters a response's usage carried (upstream
+  # `SpanCombinator::record_token_usage`): a counter the provider did not
+  # report leaves its field unset, and a reported zero is recorded as zero.
+  def record_token_usage(usage : Crig::Completion::GetTokenUsage) : Nil
+    return if disabled?
+    return unless token_usage = usage.token_usage
+
+    record_counter(Crig::Telemetry::GEN_AI_USAGE_INPUT_TOKENS, token_usage.input_tokens)
+    record_counter(Crig::Telemetry::GEN_AI_USAGE_OUTPUT_TOKENS, token_usage.output_tokens)
+    record_counter(Crig::Telemetry::GEN_AI_USAGE_CACHED_INPUT, token_usage.cached_input_tokens)
+    record_counter(Crig::Telemetry::GEN_AI_USAGE_CACHE_CREATION, token_usage.cache_creation_input_tokens)
+    record_counter(Crig::Telemetry::GEN_AI_USAGE_TOOL_USE_PROMPT, token_usage.tool_use_prompt_tokens)
+    record_counter(Crig::Telemetry::GEN_AI_USAGE_REASONING, token_usage.reasoning_tokens)
+  end
+
+  # Record a folded response's identity and usage (upstream
+  # `SpanCombinator::record_response`). A field the provider did not report
+  # stays unset.
+  def record_response(
+    response_id : String?,
+    model : String?,
+    usage : Crig::Completion::GetTokenUsage,
+  ) : Nil
+    return if disabled?
+
+    record_field(Crig::Telemetry::GEN_AI_RESPONSE_ID, response_id) if response_id
+    record_field(Crig::Telemetry::GEN_AI_RESPONSE_MODEL, model) if model
+    record_token_usage(usage)
+  end
+
+  private def record_counter(key : String, value : Int64?) : Nil
+    record_field(key, value) if value
+  end
 end
 
 module Crig

@@ -3,6 +3,7 @@ require "./error_kind"
 require "./error_report"
 require "./provider_response"
 require "./http_client"
+require "./observe/adapter_error_boundary"
 require "./operation/malformed_tool_input"
 
 module Crig
@@ -20,9 +21,8 @@ module Crig
   #
   # Divergences from upstream, registered in `plans/v43.md`: Crystal has no
   # `Result`, so a preserved body that is not JSON raises where upstream
-  # returns `Err`; the observation boundary (`ProviderError::boundary`) belongs
-  # with the observe adapter (Phase 6); a wrapped reason is the exception's
-  # `cause`, which is how the report's source chain is read.
+  # returns `Err`; a wrapped reason is the exception's `cause`, which is how
+  # the report's source chain is read.
   class ProviderError < Exception
     # The provider returned vectors of a width other than the one the caller
     # declared.
@@ -235,6 +235,29 @@ module Crig
       in .provider?                                                     then ErrorKind::Provider
       in .provider_response?, .invalid_authentication?, .cache_expired? then ErrorKind::ProviderResponse
       in .relayed?                                                      then @relayed.try(&.kind) || ErrorKind::Other
+      end
+    end
+
+    # The layer this failure was read at (upstream `ProviderError::boundary`):
+    # a transport failure by its HTTP kind, a JSON or response failure as the
+    # decode, a provider or provider-response failure as the provider's reply,
+    # and every other failure as the request. An observation adapter files an
+    # attempt under it, so a report's kind is never mistaken for where the
+    # failure happened.
+    def boundary : Crig::Observe::AdapterErrorBoundary
+      if error = @http_error
+        return Crig::Observe::AdapterErrorBoundary.from_http(error)
+      end
+
+      case kind
+      in .json?, .response?
+        Crig::Observe::AdapterErrorBoundary::Decode
+      in .provider?, .provider_response?
+        Crig::Observe::AdapterErrorBoundary::ProviderResponse
+      in .http?, .url?, .request?, .tool?, .memory_backend?, .memory_policy?, .internal?,
+         .cancelled?, .timeout?, .bus_closed?, .handler_unavailable?, .divergence?,
+         .denied?, .other?
+        Crig::Observe::AdapterErrorBoundary::Request
       end
     end
 

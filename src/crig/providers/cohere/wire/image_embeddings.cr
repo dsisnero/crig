@@ -118,7 +118,7 @@ module Crig
           Crig::Operation::ImageEmbedding,
           Crig::Wire::Infallible,
           Crig::Embeddings::ImageEmbeddingResponse,
-          Crig::Operation::Embedded,
+          Crig::Operation::ImageEmbedding::Fold,
         )
 
         # Decodes one `/v1/embed` reply for a single image (upstream

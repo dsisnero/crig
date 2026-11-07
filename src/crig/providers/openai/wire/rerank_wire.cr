@@ -84,7 +84,7 @@ module Crig
             Crig::Operation::Rerank,
             Crig::Wire::Infallible,
             Crig::RerankResponse,
-            Crig::Operation::Stamped(Crig::Operation::Rerank),
+            Crig::Operation::Rerank::Fold,
           ),
         )
           def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(RerankReply)
@@ -99,7 +99,7 @@ module Crig
               Crig::Operation::Rerank,
               Crig::Wire::Infallible,
               Crig::RerankResponse,
-              Crig::Operation::Stamped(Crig::Operation::Rerank),
+              Crig::Operation::Rerank::Fold,
             ),
           ) : Crig::Wire::Flow
             usage = event.usage

@@ -2,7 +2,9 @@ require "../wire/operation"
 require "../wire/call"
 require "../embeddings/image_embedding_response"
 require "../embeddings/image_document"
+require "../telemetry/span_builder"
 require "./embedded"
+require "./traced"
 
 module Crig
   module Operation
@@ -16,12 +18,21 @@ module Crig
       alias Event = Crig::Wire::Infallible
       alias End = Crig::Embeddings::ImageEmbeddingResponse
       alias Response = Crig::Embeddings::ImageEmbeddingResponse
-      alias Fold = Embedded
+      alias Fold = Crig::Operation::Traced(ImageEmbedding, Embedded)
 
-      # The fold that will zip the reply's vectors onto `request`'s digests.
+      # The fold that will zip the reply's vectors onto `request`'s digests,
+      # recording the response on the call's canonical embedding span.
       def fold(request : Request, call : Crig::Wire::Call) : Fold
         documents = request.map { |bytes| Crig::Embeddings.image_document(bytes) }
-        Fold.new(documents, call.wire.name, call.wire.capabilities)
+        telemetry = call.wire.telemetry.try(&.call(call.mode)) ||
+                    Crig::Telemetry::GenAiOperation::Embeddings
+        span = Crig::Telemetry::SpanBuilder.new(
+          call.wire.name,
+          call.wire.model || "",
+          telemetry,
+        ).build
+        call.instrument(span)
+        Fold.new(Embedded.new(documents, call.wire.name, call.wire.capabilities), span)
       end
     end
   end

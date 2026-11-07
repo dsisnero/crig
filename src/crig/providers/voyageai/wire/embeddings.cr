@@ -172,7 +172,7 @@ module Crig
           Crig::Operation::Embedding,
           Crig::Wire::Infallible,
           Crig::Embeddings::EmbeddingResponse,
-          Crig::Operation::Embedded,
+          Crig::Operation::Embedding::Fold,
         )
 
         # Decodes one `/embeddings` reply (upstream `EmbeddingsDecoder`, #2538):
