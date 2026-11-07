@@ -58,6 +58,13 @@ module Crig
         getter tool_choice : Crig::Completion::ToolChoice?
         getter additional_params : JSON::Any?
         getter output_schema : JSON::Any?
+        # Opt-in for sensitive request/response/tool content telemetry. Off by
+        # default and never part of the wire form (upstream
+        # `CompletionRequest::record_telemetry_content`).
+        # ameba:disable Naming/QueryBoolMethods
+        getter record_telemetry_content : Bool
+
+        # ameba:enable Naming/QueryBoolMethods
 
         def initialize(
           @chat_history : Array(Crig::Completion::Message),
@@ -71,6 +78,7 @@ module Crig
           @tool_choice : Crig::Completion::ToolChoice? = nil,
           @additional_params : JSON::Any? = nil,
           @output_schema : JSON::Any? = nil,
+          @record_telemetry_content : Bool = false,
         )
         end
 
@@ -87,14 +95,47 @@ module Crig
           tool_choice : Crig::Completion::ToolChoice? = nil,
           additional_params : JSON::Any? = nil,
           output_schema : JSON::Any? = nil,
+          record_telemetry_content : Bool = false,
         )
-          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema)
+          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content)
         end
 
         def output_schema_name : String?
           schema = @output_schema
           return unless schema
           schema["title"]?.try(&.as_s?) || "response_schema"
+        end
+
+        # Opt in to (or out of) sensitive content telemetry. See
+        # `#record_telemetry_content`.
+        def record_content_telemetry(enabled : Bool) : self
+          CompletionRequest.new(
+            @chat_history,
+            @model,
+            @preamble,
+            @documents,
+            @tools,
+            @provider_tools,
+            @temperature,
+            @max_tokens,
+            @tool_choice,
+            @additional_params,
+            @output_schema,
+            enabled,
+          )
+        end
+
+        # The system instructions of this request: the leading system message's
+        # text, else the preamble, which is the message every wire sends first
+        # (upstream reads the leading `Message::System` of `chat_history`).
+        def system_instructions : String?
+          if leading = @chat_history.first?
+            if leading.role.system?
+              text = leading.rag_text
+              return text if text
+            end
+          end
+          @preamble
         end
 
         # This request as a service replaying reasoning `issuers` issued reads
@@ -120,6 +161,7 @@ module Crig
             @tool_choice,
             @additional_params,
             @output_schema,
+            @record_telemetry_content,
           )
         end
 
@@ -234,6 +276,10 @@ module Crig
         getter tool_choice : Crig::Completion::ToolChoice?
         getter additional_params : JSON::Any?
         getter output_schema : JSON::Any?
+        # ameba:disable Naming/QueryBoolMethods
+        getter record_telemetry_content : Bool
+
+        # ameba:enable Naming/QueryBoolMethods
 
         def initialize(
           @prompt : Crig::Completion::Message,
@@ -248,6 +294,7 @@ module Crig
           @tool_choice : Crig::Completion::ToolChoice? = nil,
           @additional_params : JSON::Any? = nil,
           @output_schema : JSON::Any? = nil,
+          @record_telemetry_content : Bool = false,
         )
         end
 
@@ -261,23 +308,23 @@ module Crig
         end
 
         def preamble(value : String) : self
-          self.class.new(@prompt, @request_model, value, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, value, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def model(value : String) : self
-          self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def model_opt(value : String?) : self
-          self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def without_preamble : self
-          self.class.new(@prompt, @request_model, nil, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, nil, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def message(value : Crig::Completion::Message) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history + [value], @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history + [value], @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def messages(values : Array(Crig::Completion::Message)) : self
@@ -285,7 +332,7 @@ module Crig
         end
 
         def document(value : Document) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents + [value], @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents + [value], @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def documents(values : Array(Document)) : self
@@ -293,7 +340,7 @@ module Crig
         end
 
         def tool(value : Crig::Completion::ToolDefinition) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools + [value], @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools + [value], @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def tools(values : Array(Crig::Completion::ToolDefinition)) : self
@@ -301,7 +348,7 @@ module Crig
         end
 
         def provider_tool(value : ProviderToolDefinition) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools + [value], @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools + [value], @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def provider_tools(values : Array(ProviderToolDefinition)) : self
@@ -310,39 +357,45 @@ module Crig
 
         def additional_params(value : JSON::Any) : self
           merged = @additional_params ? merge_json(@additional_params.as(JSON::Any), value) : value
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, merged, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
         end
 
         def additional_params_opt(value : JSON::Any?) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, value, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, value, @output_schema, @record_telemetry_content)
         end
 
         def temperature(value : Float64) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def temperature_opt(value : Float64?) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def max_tokens(value : Int64) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def max_tokens_opt(value : Int64?) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def tool_choice(value : Crig::Completion::ToolChoice) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, value, @additional_params, @output_schema)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, value, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def output_schema(value : JSON::Any) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
         end
 
         def output_schema_opt(value : JSON::Any?) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
+        end
+
+        # Opt in to sensitive content telemetry; every later builder step
+        # carries the choice (upstream `record_content_telemetry`).
+        def record_content_telemetry(enabled : Bool) : self
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, enabled)
         end
 
         def build : CompletionRequest
@@ -366,6 +419,7 @@ module Crig
             tool_choice: @tool_choice,
             additional_params: merged_additional_params,
             output_schema: @output_schema,
+            record_telemetry_content: @record_telemetry_content,
           )
         end
 

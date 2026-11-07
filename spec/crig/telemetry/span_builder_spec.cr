@@ -152,4 +152,43 @@ describe Crig::Telemetry::SpanBuilder do
     fresh_id.should_not eq(ambient_id)
     fresh_id.should_not be_nil
   end
+
+  # upstream `content_attributes_follow_gen_ai_semantic_convention_json_shapes`
+  it "serializes system instructions only when content telemetry is enabled" do
+    Crig::Telemetry.system_instructions_json("follow policy", true).should eq(
+      %([{"type":"text","content":"follow policy"}])
+    )
+    Crig::Telemetry.system_instructions_json("secret", false).should be_nil
+    Crig::Telemetry.system_instructions_json(nil, true).should be_nil
+  end
+
+  # upstream `completion_span_uses_canonical_names_fields_and_initial_attributes`
+  it "records opted-in system instructions as an initial field" do
+    span = nil
+    subscriber = with_span_capture do |_capture|
+      span = SpanBuilder.new("openai", "gpt-5", GenAiOperation::Chat)
+        .system_instructions("system prompt", true)
+        .build
+    end
+
+    attributes = subscriber.spans.first[0]
+    initial = SpanCaptureSubscriber.initial_values(attributes)
+    initial["gen_ai.system_instructions"].should eq(
+      %([{"type":"text","content":"system prompt"}])
+    )
+    span.not_nil!.disabled?.should be_false
+  end
+
+  it "leaves system instructions unrecorded unless they are opted in" do
+    {nil => true, "system prompt" => false}.each do |instructions, enabled|
+      subscriber = with_span_capture do |_capture|
+        SpanBuilder.new("openai", "gpt-5", GenAiOperation::Chat)
+          .system_instructions(instructions, enabled)
+          .build
+      end
+
+      initial = SpanCaptureSubscriber.initial_values(subscriber.spans.first[0])
+      initial.has_key?("gen_ai.system_instructions").should be_false
+    end
+  end
 end

@@ -22,11 +22,14 @@ module Crig
 
       # The fold of a reply from the wire's provider, under the call's
       # canonical completion span (named by the request's model override, else
-      # the wire's, and by the endpoint's own operation when it has one).
+      # the wire's, and by the endpoint's own operation when it has one). Its
+      # system instructions are recorded only when the request opted in.
       def fold(request : Request, call : Crig::Wire::Call) : Fold
         telemetry = call.wire.telemetry.try(&.call(call.mode)) || default_telemetry(call.mode)
         model = request.model || call.wire.model || ""
-        span = Crig::Telemetry::SpanBuilder.new(call.wire.name, model, telemetry).build
+        span = Crig::Telemetry::SpanBuilder.new(call.wire.name, model, telemetry)
+          .system_instructions(request.system_instructions, request.record_telemetry_content)
+          .build
         call.instrument(span)
         Fold.new(call.wire.name, span)
       end

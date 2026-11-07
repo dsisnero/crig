@@ -145,6 +145,22 @@ module Crig
       end
     end
 
+    # A request's system instructions as the semantic convention serializes
+    # them (upstream `system_instructions_json`), or nil when content
+    # telemetry is not enabled or there are none.
+    def self.system_instructions_json(instructions : String?, enabled : Bool) : String?
+      return unless enabled && instructions
+
+      JSON.build do |json|
+        json.array do
+          json.object do
+            json.field "type", "text"
+            json.field "content", instructions
+          end
+        end
+      end
+    end
+
     module ProviderRequestExt(InputMessage)
       abstract def input_messages : Array(InputMessage)
       abstract def system_prompt : String?

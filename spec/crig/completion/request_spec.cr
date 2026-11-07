@@ -44,4 +44,45 @@ describe Crig::Completion::Request::CompletionRequestBuilder do
     request.chat_history.to_a.size.should eq(1)
     request.chat_history.to_a.first.rag_text.should eq("Prompt")
   end
+
+  # upstream `completion/request/tests.rs`: sensitive content telemetry is off
+  # by default and is never part of the request's wire form.
+  it "keeps sensitive content telemetry off until explicitly enabled" do
+    default_request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt").build
+    default_request.record_telemetry_content.should be_false
+
+    opted_in = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
+      .record_content_telemetry(true)
+      .build
+    opted_in.record_telemetry_content.should be_true
+  end
+
+  it "carries the content-telemetry opt-in through later builder steps and a replay" do
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
+      .record_content_telemetry(true)
+      .model("m-1")
+      .temperature(0.2)
+      .build
+
+    request.record_telemetry_content.should be_true
+
+    replay = request.replayable_to([Crig::Completion::Issuer.new("openai")])
+    replay.record_telemetry_content.should be_true
+  end
+
+  it "takes the leading system message, else the preamble, as the system instructions" do
+    from_history = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
+      .message(Crig::Completion::Message.system("Leading system"))
+      .message(Crig::Completion::Message.user("History"))
+      .build
+    from_history.system_instructions.should eq("Leading system")
+
+    from_preamble = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
+      .preamble("Follow policy")
+      .build
+    from_preamble.system_instructions.should eq("Follow policy")
+
+    Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
+      .build.system_instructions.should be_nil
+  end
 end

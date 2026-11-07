@@ -123,6 +123,34 @@ describe Crig::Operation::Traced do
     subscriber.records.should contain({"chat", "gen_ai.response.id", "msg-1"})
   end
 
+  it "records a request's opted-in system instructions on the completion span" do
+    subscriber = with_span_capture do |_capture|
+      call = CrigWire::Call.new(traced_descriptor, CrigWire::Mode::Unary)
+      request = Crig::Completion::Request::CompletionRequest.new(
+        [Crig::Completion::Message.system("Follow policy"), Crig::Completion::Message.user("hi")],
+        record_telemetry_content: true,
+      )
+      CrigOperation::Completion.new.fold(request, call)
+    end
+
+    initial = SpanCaptureSubscriber.initial_values(subscriber.spans.first[0])
+    initial["gen_ai.system_instructions"].should eq(
+      %([{"type":"text","content":"Follow policy"}])
+    )
+  end
+
+  it "leaves system instructions off a completion span that did not opt in" do
+    subscriber = with_span_capture do |_capture|
+      call = CrigWire::Call.new(traced_descriptor, CrigWire::Mode::Unary)
+      request = Crig::Completion::Request::CompletionRequest.new(
+        [Crig::Completion::Message.system("Follow policy"), Crig::Completion::Message.user("hi")],
+      )
+      CrigOperation::Completion.new.fold(request, call)
+    end
+
+    initial = SpanCaptureSubscriber.initial_values(subscriber.spans.first[0])
+    initial.has_key?("gen_ai.system_instructions").should be_false
+  end
   it "does not change what the inner fold returns" do
     response = nil
     with_span_capture do |_capture|

@@ -38,6 +38,15 @@ module Crig
         @request_model : String,
         @operation : GenAiOperation,
       )
+        @system_instructions = nil
+      end
+
+      # Record the request's system instructions as an initial field when
+      # content telemetry is enabled (upstream `SpanBuilder::system_instructions`).
+      # Only a completion span carries them.
+      def system_instructions(instructions : String?, record_content : Bool) : self
+        @system_instructions = Crig::Telemetry.system_instructions_json(instructions, record_content)
+        self
       end
 
       # The span the call runs under.
@@ -47,6 +56,7 @@ module Crig
         end
 
         names = [GEN_AI_OPERATION_NAME, GEN_AI_PROVIDER_NAME, GEN_AI_REQUEST_MODEL]
+        names << GEN_AI_SYSTEM_INSTRUCTIONS if @operation.completion?
         names.concat(DECLARED_FIELDS)
         names.concat(COMPLETION_FIELDS) if @operation.completion?
         fields = Tracing::Field::FieldSet.new(
@@ -62,6 +72,9 @@ module Crig
         record(values, GEN_AI_OPERATION_NAME, @operation.as_str)
         record(values, GEN_AI_PROVIDER_NAME, @provider)
         record(values, GEN_AI_REQUEST_MODEL, @request_model)
+        if instructions = @system_instructions
+          record(values, GEN_AI_SYSTEM_INSTRUCTIONS, instructions)
+        end
         Tracing::Span.new(metadata, values)
       end
 
