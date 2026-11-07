@@ -3,9 +3,25 @@ module Crig
     record SearchResult(D), score : Float64, id : String, document : D, embedding_document : String
     alias TopNResults = Array(Tuple(Float64, String, JSON::Any))
 
+    # Inserting precomputed embeddings into a store (upstream
+    # `vector_store::InsertDocuments`, #2561). Every implementation is
+    # WASM-compatible for send and sync, as the trait's bounds require.
+    module InsertDocuments(D)
+      include Crig::WasmCompatSend
+      include Crig::WasmCompatSync
+
+      # Insert precomputed embeddings for each document. Callers must supply at
+      # least one embedding per document; empty-list behavior is
+      # backend-dependent and is not uniformly validated.
+      abstract def insert_documents(documents : Enumerable(Tuple(D, Crig::OneOrMany(Crig::Embeddings::Embedding))))
+    end
+
     # Interface for vector store indices
     # Types implementing this interface can be used with Agent.dynamic_context
     module VectorStoreIndex(M, D)
+      include Crig::WasmCompatSend
+      include Crig::WasmCompatSync
+
       # Returns the top N most similar documents as (score, id, JSON::Any) tuples
       abstract def top_n_results(request : Crig::VectorSearchRequest) : TopNResults
     end
@@ -100,6 +116,8 @@ module Crig
     # In-memory vector store with the same builder-oriented workflow as upstream:
     # accumulate documents, choose an index strategy, then build the store.
     struct InMemoryVectorStore(D)
+      include InsertDocuments(D)
+
       getter embeddings : Hash(String, Tuple(D, Crig::OneOrMany(Crig::Embeddings::Embedding)))
       getter index_strategy : IndexStrategy
       getter lsh_index : LSHIndex?
