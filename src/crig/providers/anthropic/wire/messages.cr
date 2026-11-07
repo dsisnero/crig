@@ -2,6 +2,7 @@ require "http/client"
 require "uri"
 require "./dialects"
 require "./messages_decoder"
+require "./messages_projection"
 require "../config"
 require "../completion"
 require "../../../wire/wire"
@@ -97,6 +98,7 @@ module Crig
               request_id_header: @provider.dialect.request_id_header,
               route: "/v1/messages",
               body: Crig::Wire::Body.new(body.to_json.to_slice),
+              projection: MessagesProjection::PROJECT,
             )
           end
 
