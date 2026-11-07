@@ -4,13 +4,20 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 6 — **the `Traced` fold and the observation
-> hooks**. Phase 9's last provider surface landed: **typesafeai is complete**
-> (the Jev wire and `JevConfig`, the typed answers with their validation, and
-> the question DSL — `Choice`/`Score`/`DynamicScore`/`Noul` over a caller's
-> label type, `Named`/`Joined`/`Mapped`/`Dynamic` queries, raw-text id
-> validation and `Evaluate`), with `spec/crig/providers/typesafeai/` now
-> carrying eight spec files. The phase's deferred wires are done (Anthropic's
+> **Being worked on now:** Phase 6 — **the observing transport and projector
+> hooks**. The phase's first slice landed: `ProviderError#boundary` with its
+> `AdapterErrorBoundary`, the `Traced` fold, the canonical spans for
+> `Completion`, `Embedding`/`ImageEmbedding` and `Rerank` (with
+> completion-parent adoption), and the completion `Turn`'s span recording. What
+> remains is `Encoded`'s projector hooks over an `ObservationSink`, the
+> transport adapter's per-attempt recording and route grouping, truncated-stream
+> retryability, the remaining modality spans and opt-in content telemetry.
+> Phase 9's last provider surface is complete: **typesafeai** (the Jev wire and
+> `JevConfig`, the typed answers with their validation, and the question DSL —
+> `Choice`/`Score`/`DynamicScore`/`Noul` over a caller's label type,
+> `Named`/`Joined`/`Mapped`/`Dynamic` queries, raw-text id validation and
+> `Evaluate`), with `spec/crig/providers/typesafeai/` carrying eight spec
+> files. The phase's deferred wires are done (Anthropic's
 > and Gemini's credential checks,
 > VoyageAI's rerank wire, which also retired `RerankError`), Gemini reports
 > upstream's `gcp.gemini` name everywhere it states one, and the provider
@@ -27,7 +34,7 @@
 > finished: the `CompletionError` and `Client::VerifyError` stand-ins are
 > deleted, `ErrorKind::Tool` carries its payload, and a resolved token never
 > renders. Phase 2's operations are complete (`Embedding`, `ModelListing`,
-> `Verify` and `Rerank`; `Traced` is Phase 6's), Phase 7 is complete,
+> `Verify` and `Rerank`, with `Traced` landed in Phase 6), Phase 7 is complete,
 > and Phase 12's cassette harness is complete.
 > Per-item checkboxes live in
 > [`plans/v43.md`](../v43.md); this file is the phase-level status roll-up: what
@@ -94,7 +101,7 @@
 - [x] Port the operation's request-validation boundary (upstream #2538): `Crig::Wire::Operation#validate(request)` accepts every request by default, and an operation may raise `Crig::Wire::RequestError` (the pre-Phase-4 expression of `ProviderError::Request`, always a request failure); `Driver::Model#call`/`#stream` run it before encoding, so a rejected request reaches no wire or transport. Coverage: `spec/crig/driver/validation_spec.cr` (ported from `driver/tests.rs`'s `a_request_the_operation_rejects_never_reaches_the_transport`).
 - [x] Port the completion operation's fold and writer (upstream #2538): `Crig::Operation::Completion`, `Finish`, `Turn` (text/reasoning/tool-call drafts, argument accumulation bounded by `MAX_TOOL_INPUT_BYTES`, `Seal`, `IfMalformed`, `MalformedToolInput`), the `Out` completion writer pass-throughs (slots instead of move-only handles), and `Wire::Fold#close` so the frame that ends a reply closes its open parts. Coverage: `spec/crig/operation/completion_spec.cr`.
 - [x] Port the completion `Streamed` surface (upstream #2538): `partial`/`message_id`/`reasoning_issuer`, and a frame that ends the reply drains the items it wrote first. Coverage: `spec/crig/operation/completion_spec.cr`.
-- [x] Port the non-completion operations (upstream #2538, #2379): `Crig::Operation::Embedding` with its `Embedded` fold pairs a reply's vectors positionally with the documents sent (refusing unequal counts, and widths contradicting the caller's declared `ndims` through `Capabilities#honour_declaration`), then `Stamp`s the driver's facts onto the response; `Crig::Operation::ModelListing` is one page per call, and `Driver::Model#list` follows every continuation through the shared `Driver.follow_cursors` (absent cursor, a cursor repeating the one that fetched it, or `MAX_CONTINUATION_PAGES`, warning on the two guards). `Embeddings::EmbeddingResponse` moved to its own file to carry the driver facts. Coverage: `spec/crig/operation/embedding_spec.cr` and `spec/crig/driver/listing_spec.cr` (the embedding cells of `operation/modality/tests.rs` plus the five listing cells of `driver/tests.rs`). `Verify` and `Rerank` landed afterwards: `Verify` is status-only (its decoder accepts any body, including an empty one, and the OpenAI family's wire `GET`s the dialect's credential path, refusing a dialect that would spend tokens) and `Rerank` carries its request/response, the `Stamped` fold, and the OpenAI family's wire (dialect batch limit, either score key, provider order). Coverage: `spec/crig/operation/verify_spec.cr` and `spec/crig/operation/rerank_spec.cr`. `Traced` telemetry waits on Phase 6; the image/audio/transcription operations, `model::listing::with_route` and `Model#verify`'s 401/403 reclassification (Phase 4) are not ported.
+- [x] Port the non-completion operations (upstream #2538, #2379): `Crig::Operation::Embedding` with its `Embedded` fold pairs a reply's vectors positionally with the documents sent (refusing unequal counts, and widths contradicting the caller's declared `ndims` through `Capabilities#honour_declaration`), then `Stamp`s the driver's facts onto the response; `Crig::Operation::ModelListing` is one page per call, and `Driver::Model#list` follows every continuation through the shared `Driver.follow_cursors` (absent cursor, a cursor repeating the one that fetched it, or `MAX_CONTINUATION_PAGES`, warning on the two guards). `Embeddings::EmbeddingResponse` moved to its own file to carry the driver facts. Coverage: `spec/crig/operation/embedding_spec.cr` and `spec/crig/driver/listing_spec.cr` (the embedding cells of `operation/modality/tests.rs` plus the five listing cells of `driver/tests.rs`). `Verify` and `Rerank` landed afterwards: `Verify` is status-only (its decoder accepts any body, including an empty one, and the OpenAI family's wire `GET`s the dialect's credential path, refusing a dialect that would spend tokens) and `Rerank` carries its request/response, the `Stamped` fold, and the OpenAI family's wire (dialect batch limit, either score key, provider order). Coverage: `spec/crig/operation/verify_spec.cr` and `spec/crig/operation/rerank_spec.cr`. `Traced` telemetry landed with Phase 6; the image/audio/transcription operations, `model::listing::with_route` and `Model#verify`'s 401/403 reclassification (Phase 4) are not ported.
 - [ ] The buffered pending-call writer (`call_fragment`/`announce_pending`/`decorate_*`/`pending_*`/`close_pending`/`drop_pending`), `Relayed` (`Streamed.relay`/`into_relay`), the observation projector/slot hooks, and the unary failure's HTTP-status/header enrichment are still pending.
 
 ### Phase 4 — Operations and unified errors (complete; its span item lands with Phase 6)
@@ -132,10 +139,12 @@
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)
 
-**This phase owes** the items registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md): the `Traced` fold for `Completion`, `Embedding`/`Embedded` and `Rerank`, `Encoded`'s observation projector hooks, the observing transport with route grouping, and treating a truncated stream as retryable.
+**This phase owes** the items registered in its "Deferred into this phase" list in [`plans/v43.md`](../v43.md). The `Traced` fold, the canonical completion/embedding/rerank spans and `ProviderError#boundary` are done; what remains is `Encoded`'s observation projector hooks (over the phase's `ObservationSink`), the observing transport with route grouping, treating a truncated stream as retryable, the remaining modality spans and opt-in content telemetry.
 
 - [x] Port bounded SSE tail-byte counting (upstream #2502): `Crig::Observe::SseTail` counts bytes after the most recent SSE event delimiter across body chunks without retaining frame data; a leading BOM is ignored even split across chunks, LF/CRLF/bare-CR delimiters and blank lines are chunking-independent, and a partial trailing frame stays counted. Coverage: `spec/crig/observe/sse_tail_spec.cr` (ported from `observe/sse_tail/tests.rs`).
 - [x] Restore the observe scrub helpers (upstream #2502): `Crig::Observe.diagnostic_url_secrets` extracts a URL's credentials (userinfo and named query secrets, raw and percent-decoded) and `Crig::Observe.scrub_diagnostic` redacts a diagnostic carrying a secret or sensitive marker, truncates one over 512 characters, and strips control characters. Coverage: `spec/crig/observe_spec.cr` (ported from `observe/adapter/tests.rs`). Treating a truncated stream as retryable remains pending.
+- [x] The observation boundary on the unified error (upstream `error::ProviderError::boundary`, #2502/#2582): `Crig::Observe::AdapterErrorBoundary` names where an attempt failed — request, provider response, decode, transport, unknown — and classifies a typed transport failure by its HTTP kind; `ProviderError#boundary` reads that from the error's classification, and the boundary serializes as its snake-case code. Coverage: `spec/crig/observe/adapter_error_boundary_spec.cr`, plus the boundary column on every report golden and the response-shaped/verdict/request cells in `spec/crig/provider_error_spec.cr` (upstream `reports_match_the_replaced_error_enums` and `response_shaped_faults_report_the_decode_boundary`).
+- [x] The `Traced` fold and the canonical GenAI spans (upstream `operation::Traced` and `telemetry::SpanBuilder`, #2390): `Crig::Telemetry::SpanBuilder` names the span by its operation on a `crig::completions`/`crig::modalities` target, declares every field the response may fill, and adopts a conforming completion-parent span; `Crig::Operation::Traced(Op, F)` records the folded response's id, model and usage. `Embedding`/`ImageEmbedding` and `Rerank` fold through it, and `Completion` builds its `chat`/`chat_streaming` span and records the `Turn`'s reply (message id fallback). Coverage: `spec/crig/telemetry/span_builder_spec.cr` and `spec/crig/operation/traced_spec.cr`.
 
 ### Phase 7 — OpenAI-family wire parity (complete)
 
