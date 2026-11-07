@@ -26,7 +26,9 @@ module Crig
         end
 
         def self.from_json_value(value : JSON::Any) : self
-          object = value.as_h
+          object = value.as_h? || raise Crig::ProviderError.request(
+            "a question must be an object"
+          )
           tag = object["type"]?.try(&.as_s?) || raise Crig::ProviderError.request(
             "a question must name a type"
           )
@@ -39,6 +41,19 @@ module Crig
             new(Kind::Noul, object["instructions"]? || JSON::Any.new(nil), object["criteria"]?)
           else
             raise Crig::ProviderError.request("unknown question type `#{tag}`")
+          end
+        end
+
+        # This question as the wire spells it (upstream's serde representation:
+        # the tag, the instructions, and the criteria when a shape carries
+        # them).
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "type", @kind.to_s.downcase
+            json.field("instructions") { json.raw(@instructions.to_json) }
+            if criteria = @criteria
+              json.field("criteria") { json.raw(criteria.to_json) }
+            end
           end
         end
       end

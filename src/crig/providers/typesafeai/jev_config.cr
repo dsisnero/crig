@@ -119,11 +119,7 @@ module Crig
           body = JSON.build do |json|
             json.object do
               json.field "model", @model
-              request.to_object.each do |key, value|
-                json.field key do
-                  value.to_json(json)
-                end
-              end
+              request.write_fields(json)
             end
           end
 

@@ -43,7 +43,9 @@ module Crig
         end
 
         def self.from_json_value(value : JSON::Any) : self
-          object = value.as_h
+          object = value.as_h? || raise Crig::ProviderError.response(
+            "an answer must be an object"
+          )
           tag = object["type"]?.try(&.as_s?) || raise Crig::ProviderError.response(
             "an answer must name a type"
           )
@@ -78,6 +80,42 @@ module Crig
         private def self.parse_legend(value : JSON::Any?) : Hash(String, JSON::Any)
           entries = value.try(&.as_h?) || return {} of String => JSON::Any
           entries
+        end
+
+        # This answer as the wire spells it (upstream's serde representation).
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            case @kind
+            when .choice?
+              json.field "type", "choice"
+              json.field "choice" { json.raw(@choice.to_json) }
+              json.field "probabilities" { probabilities_json(json) }
+              json.field "confidence" { json.raw(@confidence.to_json) }
+            when .score?
+              json.field "type", "score"
+              json.field "score" { json.raw(@score.to_json) }
+              json.field "probabilities" { probabilities_json(json) }
+              json.field "legend" do
+                json.object do
+                  @legend.each do |index, description|
+                    json.field(index) { json.raw(description.to_json) }
+                  end
+                end
+              end
+              json.field "confidence" { json.raw(@confidence.to_json) }
+            when .noul?
+              json.field "type", "noul"
+              json.field "noul" { json.raw(@noul.to_json) }
+            end
+          end
+        end
+
+        private def probabilities_json(json : JSON::Builder) : Nil
+          json.object do
+            @probabilities.each do |label, value|
+              json.field label, value
+            end
+          end
         end
       end
     end
