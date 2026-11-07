@@ -102,6 +102,17 @@ describe Crig::Providers::OpenAI::Wire::Chat::Projection do
     verdict.verdict.not_nil!.finish_reason.should eq("[redacted]")
   end
 
+  it "treats a null usage or details as absent" do
+    attempt = chat_projection_attempt
+    project(%({"usage":null,"choices":[]}), attempt)
+    project(%({"usage":{"prompt_tokens":1,"prompt_tokens_details":null},"choices":[]}), attempt)
+
+    usages = attempt.events.select(&.kind.usage?)
+    usages.size.should eq(1)
+    usages.first.usage.not_nil!.input_tokens.should eq(1)
+    usages.first.usage.not_nil!.cached_input_tokens.should be_nil
+  end
+
   it "projects nothing from a payload that is not JSON" do
     attempt = chat_projection_attempt
     project("[DONE]", attempt)

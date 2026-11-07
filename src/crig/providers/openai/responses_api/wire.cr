@@ -3,6 +3,7 @@ require "json"
 require "uri"
 require "../responses_api"
 require "./request_builder"
+require "./projection"
 require "./decoder"
 require "../wire"
 require "../../../http_client"
@@ -113,6 +114,7 @@ module Crig
             request_id_header: @request_id_header,
             route: @path,
             body: Crig::Wire::Body.new(typed.to_json_value.to_json.to_slice),
+            projection: ResponsesProjection::PROJECT,
           )
           codex ? encoded.with_relaxed_content_type : encoded
         end

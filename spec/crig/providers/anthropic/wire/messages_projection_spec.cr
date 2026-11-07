@@ -136,6 +136,17 @@ describe Crig::Providers::Anthropic::Wire::MessagesProjection do
     verdict.verdict.not_nil!.finish_reason.should eq("[redacted]")
   end
 
+  it "treats a null usage or details as absent" do
+    attempt = messages_projection_attempt
+    project_messages(%({"usage":null}), attempt)
+    project_messages(%({"usage":{"input_tokens":1,"output_tokens_details":null}}), attempt)
+
+    usages = attempt.events.select(&.kind.usage?)
+    usages.size.should eq(1)
+    usages.first.usage.not_nil!.input_tokens.should eq(1)
+    usages.first.usage.not_nil!.reasoning_tokens.should be_nil
+  end
+
   it "projects nothing from a payload that is not JSON" do
     attempt = messages_projection_attempt
     project_messages("event: message_stop", attempt)

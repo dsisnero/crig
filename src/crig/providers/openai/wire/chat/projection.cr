@@ -33,7 +33,7 @@ module Crig
               end
               return unless object
 
-              if usage = object["usage"]?
+              if usage = object["usage"]?.try(&.as_h?)
                 sink.emit(Crig::Observe::AdapterEvent.usage(usage_snapshot(usage)))
               end
 
@@ -58,16 +58,16 @@ module Crig
               end
             end
 
-            private def self.usage_snapshot(usage : JSON::Any) : Crig::Observe::AdapterUsage
+            private def self.usage_snapshot(usage : Hash(String, JSON::Any)) : Crig::Observe::AdapterUsage
               Crig::Observe::AdapterUsage.new(
                 input_tokens: Crig::Observe.lenient_count(usage["prompt_tokens"]?),
                 output_tokens: Crig::Observe.lenient_count(usage["completion_tokens"]?),
                 total_tokens: Crig::Observe.lenient_count(usage["total_tokens"]?),
                 cached_input_tokens: Crig::Observe.lenient_count(
-                  usage["prompt_tokens_details"]?.try(&.["cached_tokens"]?)
+                  usage["prompt_tokens_details"]?.try(&.as_h?).try(&.["cached_tokens"]?)
                 ),
                 reasoning_tokens: Crig::Observe.lenient_count(
-                  usage["completion_tokens_details"]?.try(&.["reasoning_tokens"]?)
+                  usage["completion_tokens_details"]?.try(&.as_h?).try(&.["reasoning_tokens"]?)
                 ),
               )
             end

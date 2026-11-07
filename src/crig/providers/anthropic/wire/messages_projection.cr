@@ -36,7 +36,8 @@ module Crig
             # Anthropic reports the prompt on `message_start` and the answer's
             # running total on each `message_delta`: each is a snapshot of what
             # it knows, never a sum.
-            usage = object["usage"]? || message.try(&.["usage"]?)
+            usage = object["usage"]?.try(&.as_h?) ||
+                    message.try(&.["usage"]?).try(&.as_h?)
             if usage
               sink.emit(Crig::Observe::AdapterEvent.usage(usage_snapshot(usage)))
             end
@@ -65,7 +66,7 @@ module Crig
             (message.try(&.[key]?) || object[key]?).try(&.as_s?)
           end
 
-          private def self.usage_snapshot(usage : JSON::Any) : Crig::Observe::AdapterUsage
+          private def self.usage_snapshot(usage : Hash(String, JSON::Any)) : Crig::Observe::AdapterUsage
             Crig::Observe::AdapterUsage.new(
               input_tokens: Crig::Observe.lenient_count(usage["input_tokens"]?),
               output_tokens: Crig::Observe.lenient_count(usage["output_tokens"]?),
