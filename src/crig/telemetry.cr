@@ -291,6 +291,22 @@ module Crig
         record_field(GEN_AI_OUTPUT_MESSAGES, json)
       end
 
+      # Record the conversation as the semantic-convention input DTOs when
+      # content telemetry is enabled (upstream `record_model_input`).
+      def record_model_input(messages : Array(Crig::Completion::Message), enabled : Bool) : Nil
+        return unless enabled
+
+        record_model_input(Crig::Telemetry::SemanticContent.input_messages(messages))
+      end
+
+      # Record the assistant reply as the semantic-convention output DTOs when
+      # content telemetry is enabled (upstream `record_model_output`).
+      def record_model_output(content : Array(Crig::Completion::AssistantContent), enabled : Bool) : Nil
+        return unless enabled
+
+        record_model_output(Crig::Telemetry::SemanticContent.output_messages(content))
+      end
+
       # Record tool-call arguments when content telemetry is enabled
       # (upstream records gen_ai.tool.call.arguments when opted in).
       def record_tool_call_args(name : String, call_id : String?, args : String?) : Nil
