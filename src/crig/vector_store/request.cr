@@ -345,6 +345,9 @@ module Crig
         self.class.new(@query_value, @samples_value, threshold.to_f64, @additional_params_value, @filter_value)
       end
 
+      # Replaces the backend-specific parameters. Any JSON value is accepted
+      # without validation (upstream `additional_params`): the backend decides
+      # what it means.
       def additional_params(params : JSON::Any) : self
         self.class.new(@query_value, @samples_value, @threshold_value, params, @filter_value)
       end
@@ -360,16 +363,11 @@ module Crig
         samples = @samples_value
         raise BuilderError.new("`samples` is a required variable for building a vector search request") unless samples
 
-        additional_params = @additional_params_value
-        if additional_params && !additional_params.raw.is_a?(Hash(String, JSON::Any))
-          raise BuilderError.new("Expected JSON object for additional params, got something else")
-        end
-
         VectorSearchRequest(F).new(
           query,
           samples,
           threshold: @threshold_value,
-          additional_params: additional_params,
+          additional_params: @additional_params_value,
           filter: @filter_value,
         )
       end
