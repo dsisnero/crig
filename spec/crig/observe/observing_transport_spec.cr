@@ -242,6 +242,23 @@ describe Crig::Observe::ObservingTransport do
     model.should eq("[redacted]")
   end
 
+  it "carries a response id from an id-only payload to the next verdict" do
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
+    transport = JevObserve::ObservingTransport.new(inner)
+    projection = ->(payload : Bytes, sink : JevObserve::ObservationSink) do
+      sink.provider(JevObserve::AdapterVerdict.new, response_id: "resp-9")
+      sink.provider(JevObserve::AdapterVerdict.new(model: "echo-1"))
+    end
+
+    observe_model(transport, ObserveSpecWire.new(projection: projection))
+
+    events = transport.attempts.first.events
+    # An ID-only payload does not manufacture a verdict event of its own.
+    events.size.should eq(1)
+    events.first.kind.provider?.should be_true
+    events.first.response_id.should eq("resp-9")
+  end
+
   it "records no facts when the wire projects nothing" do
     inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
     transport = JevObserve::ObservingTransport.new(inner)

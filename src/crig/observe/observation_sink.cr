@@ -9,7 +9,6 @@ module Crig
     # must go through `scrub`: a payload can echo credentials.
     class ObservationSink
       def initialize(@attempt : AttemptObservation)
-        @pending_response_id = nil
       end
 
       # Record one projected fact.
@@ -21,13 +20,11 @@ module Crig
       # that says nothing does not manufacture an event; a response id waits
       # for the next verdict.
       def provider(verdict : AdapterVerdict, response_id : String? = nil) : Nil
-        if response_id
-          @pending_response_id = response_id
-        end
+        @attempt.pending_response_id = response_id if response_id
         return if verdict.default?
 
-        pending = @pending_response_id
-        @pending_response_id = nil
+        pending = @attempt.pending_response_id
+        @attempt.pending_response_id = nil
         @attempt.emit(AdapterEvent.provider(verdict, pending))
       end
 
@@ -35,8 +32,6 @@ module Crig
       def scrub(value : String) : String
         @attempt.text(value)
       end
-
-      @pending_response_id : String?
     end
   end
 end

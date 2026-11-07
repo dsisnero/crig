@@ -28,6 +28,9 @@ module Crig
       # Complete frames projected, excluding provider-recognized analysis-only
       # frames.
       property frames : Int32
+      # A response id an ID-only payload named, waiting for the next verdict
+      # (upstream keeps it on the attempt, not the sink).
+      property pending_response_id : String?
 
       def initialize(
         @method : String,
@@ -39,6 +42,7 @@ module Crig
         @request_id = nil
         @boundary = nil
         @frames = 0
+        @pending_response_id = nil
       end
 
       def status=(status : Int32?) : Nil
