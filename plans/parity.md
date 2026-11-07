@@ -90,6 +90,12 @@ upstream cell, none blocking the items above):
   stores its `OpenAIConfig` and rebuilds the wire from it, which is why the
   storage cells reload the configuration. `VoyageAI::Wire::Rerank` now
   serializes itself (credential as the sentinel), so it is the working example.
+- **Observation attempts are read after a call, not published as they
+  happen.** `ObservingTransport#attempts` collects an attempt per read reply,
+  where upstream publishes each fact (started/response/projected/eof/finished)
+  on the effect bus. This is deliberate until Phase 12's "Publish observation
+  attempts on an effect bus instead of returning them from the transport"
+  work item (which also owns attempt endings), registered in `plans/v43.md`.
 - **A Jev endpoint the URI layer rejects escapes as a bare `URI::Error`.**
   Upstream's `an_unbuildable_request_is_a_request_failure` expects a
   `Request`-classified `ProviderError` (`"RequestError: invalid uri character"`);

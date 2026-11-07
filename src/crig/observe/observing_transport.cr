@@ -14,9 +14,12 @@ module Crig
     # its wire's projector reads off every framed payload, and where a failure
     # was read. The inner transport's reply is handed on unchanged.
     #
-    # Upstream publishes these through the effect bus. The port has no bus, so
-    # each attempt is kept as a value in `attempts` — the consumer reads them
-    # after the call instead of subscribing to events.
+    # Upstream publishes each fact through the effect bus as it happens. The
+    # port has no bus, so each attempt is kept as a value in `attempts` — the
+    # consumer reads them after the call instead of subscribing to events.
+    # The fix is registered in `plans/v43.md` Phase 12 ("Publish observation
+    # attempts on an effect bus instead of returning them from the transport"),
+    # which also owns attempt endings.
     class ObservingTransport(T)
       include Crig::Wire::Transport
 
