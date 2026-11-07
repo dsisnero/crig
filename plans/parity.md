@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's remaining provider projectors and attempt endings** — the OpenAI Responses and Gemini generate-content projectors (plus Gemini's analysis-only frames and the embedding wires), attempt endings when a call settles, treating a truncated stream as retryable, then the remaining modality spans and the content-telemetry message DTOs. The `Traced` fold, the canonical spans, `ProviderError#boundary`, the opt-in system-instructions leg, `Encoded`'s projector hooks, the observing transport, and the OpenAI Chat and Anthropic Messages projectors landed (`e5f03b6`, `6938a28`, `428b78a`, `68bf430`, `4c71f7e`). Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's attempt endings, embedding projectors and truncated-stream retryability** — attempt endings when a call settles, the embedding wires' projectors, treating a truncated stream as retryable, then the remaining modality spans and the content-telemetry message DTOs (the Gemini generate-content projector waits on that wire, still a legacy client). The `Traced` fold, the canonical spans, `ProviderError#boundary`, the opt-in system-instructions leg, `Encoded`'s projector hooks, the observing transport, and the Chat, Anthropic Messages and OpenAI Responses projectors landed (`e5f03b6`, `6938a28`, `428b78a`, `68bf430`, `4c71f7e`, `5e4a695`). Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -47,13 +47,11 @@ attempt and groups it by the declared route (`428b78a`), and the OpenAI Chat
 wire's projector (`68bf430`). What is left of the phase, in the order to take
 it, from `plans/v43.md`'s Phase 6:
 
-1. **The remaining provider projectors**: the OpenAI Responses wire
-   (`project_payload`), the Gemini generate-content wire
-   (`GenerateContentDecoder::project` plus `is_analysis_only` for its
-   response-id-only frames), and the embedding wires. The shared `Observe`
-   types, the observing transport and the OpenAI Chat and Anthropic Messages
-   projectors are in place; each remaining wire needs its projector and its own
-   cells.
+1. **The embedding wires' projectors** and the Gemini generate-content
+   projector (which waits on that wire — Gemini's completion is still a legacy
+   client). The shared `Observe` types, the observing transport and the Chat,
+   Anthropic Messages and OpenAI Responses projectors are in place; each
+   remaining wire needs its projector and its own cells.
 2. **Attempt endings**: `decoded`/`error`/`eof`/`partial_frame`/`dropped` need
    the driver to close an attempt when a call settles. The frame iterator alone
    cannot know, because the decoder may end before the frames are exhausted.
@@ -144,11 +142,11 @@ lands with Phase 6. What is left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 372 files, 0 failures (~10 min first compile)
-crystal spec                           # 3259 examples, 0 failures, 0 errors
+ameba src spec                         # 373 files, 0 failures (~10 min first compile)
+crystal spec                           # 3270 examples, 0 failures, 0 errors
 ```
 
-Last green at the Anthropic Messages projector commit (`4c71f7e`).
+Last green at the OpenAI Responses projector commit (`5e4a695`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -301,7 +299,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 3 | Client collapse to `Provider` + `Has*` | not started |
 | 4 | Operations and unified errors | complete except its modality/span item, which moves with Phase 6 — the unified `ProviderError`/`ErrorKind`/`ErrorReport` (with `ErrorKind::Tool` carrying its own kind beside it), the transport's failures, `Model#verify`'s verdict, a failed page's provider/path, the relay's report, `EncodeError` on every encode path, the wire/writer stand-ins, the embedding boundaries, the tool/memory report conversions, the whole `error/tests.rs` taxonomy ledger (with the observe boundary registered at Phase 6), and credential/diagnostic redaction on every surface that has a wire (the `CompletionError` and `Client::VerifyError` stand-ins are deleted; the legacy clients' credential-value sweep is Phase 9's, `BearerAuth` done) |
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
-| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), the request's opt-in content flag with the system-instructions span field, `Encoded`'s projector hooks with the observing transport (per-attempt record, declared-route grouping), and the OpenAI Chat and Anthropic Messages wire projectors are done; the OpenAI Responses/Gemini/embedding projectors, attempt endings, truncated-stream retryability, the remaining modality spans, the message DTOs and the content-normalization docs are pending |
+| 6 | Observe scrub and telemetry spans | in progress — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold, the canonical completion/embedding/rerank spans (with parent adoption), the request's opt-in content flag with the system-instructions span field, `Encoded`'s projector hooks with the observing transport (per-attempt record, declared-route grouping), and the Chat, Anthropic Messages and OpenAI Responses wire projectors are done; the embedding and Gemini (wire-blocked) projectors, attempt endings, truncated-stream retryability, the remaining modality spans, the message DTOs and the content-normalization docs are pending |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
@@ -311,6 +309,17 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `5e4a695` Phase 6 — the OpenAI Responses wire's observation projector.
+  `ResponsesProjection` reads the unary response object and a stream event's
+  nested `response` (usage, `status` as the finish reason unless
+  `in_progress`/`queued`, `incomplete_details.reason` as the verdict detail,
+  model and id) and an `error` event's envelope, preferring the nested `error`
+  object over the event's `code`/`message`. `Responses#encode` carries it, and
+  a JSON-null `usage`/details field is now absent in all three projectors
+  rather than an all-nil snapshot. Coverage:
+  `spec/crig/providers/openai/wire/responses_projection_spec.cr` (9 cells) plus
+  a null-usage cell in the Chat and Messages specs.
 
 - `4c71f7e` Phase 6 — the Anthropic Messages wire's observation projector.
   `Providers::Anthropic::Wire::MessagesProjection` reads the unary reply and
