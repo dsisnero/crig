@@ -22,18 +22,29 @@ back to a known-good state.
     | cut -f3 | sort | uniq -c
   ```
 
-## 2. Confirm the working tree
+## 2. Confirm the drive and the working tree
+
+This checkout lives on the external `extreme_ssd` volume, which has dropped
+mid-run. Check the mount first; every `make` target fails confusingly without
+it:
 
 ```bash
+mount | grep extreme_ssd      # must list /dev/diskN sM on /Volumes/extreme_ssd
 git log --oneline -10
 git status
 ```
 
+An `Input/output error`, a session whose working directory disappears, or a
+`crystal` run that dies compiling its own temp binary is the volume, not the
+code: remount with `diskutil mount /dev/diskN sM` (retry; First Aid if it
+refuses), then re-run the gate. `make clean` removes cache/temp artifacts an
+interrupted run leaves.
+
 The last commit should be the roadmap pointer for the previous feature
 (`docs: ...`), whose parent is the feature itself (`port: ...`), committed
-atomically. The tree should be clean apart from the unrelated pre-existing
-`shard.lock` update — never stage or commit it; stage explicit paths. Finish or
-stash anything else before starting.
+atomically. The tree should be clean apart from the two unrelated pre-existing
+modifications — `.env.enc.json` and `shard.lock` — never stage or commit them;
+stage explicit paths. Finish or stash anything else before starting.
 
 ## 3. Confirm a clean baseline
 
@@ -50,7 +61,8 @@ one thing that needs a key: see [Environment](development.md#environment) for
 which variable each provider reads and where to put it (`~/.zshenv`).
 `ameba` and `crystal spec` compile the whole project, so give them long
 timeouts; re-run a full `crystal spec` that aborted mid-run under machine load
-rather than treating the abort as a failure.
+(or because the external volume blinked) rather than treating the abort as a
+failure.
 
 The upstream checkout must also be pinned correctly:
 
@@ -82,7 +94,7 @@ For each feature:
 `plans/parity.md` is already split: its **Plan files** table links every
 per-area plan and marks each one complete/in-progress, naming the file being
 worked on plus the next phase to start. Today those files are
-`plans/parity/v43-active.md` (in progress, Phase 7),
+`plans/parity/v43-active.md` (in progress, Phase 10),
 `plans/parity/v42-historical.md` (complete), and
 `plans/parity/v41-and-earlier.md` (complete), with the per-item v0.43 checklist
 in `plans/v43.md` and the Phase 0 triage in `plans/v43_phase_0_triage.md`.
@@ -108,3 +120,7 @@ the file being worked on there.
 - A full `make test` compiles the whole project: under heavy machine load it can
   sit silent for 30+ minutes before printing. That is not a failure until a
   re-run on a calmer machine fails.
+- The external volume can unmount mid-run (`Input/output error`, or the session's
+  working directory vanishing). Confirm `mount | grep extreme_ssd` before a
+  gate, remount with `diskutil mount /dev/diskN sM`, and re-run. Nothing is lost
+  when it happens: the tree is intact once the volume is back.

@@ -20,11 +20,28 @@ pick up; [plans/v43.md](./v43.md) has the per-item checkbox detail and
 `plans/inventory/` has per-symbol state (its `missing` rows lag the code — verify
 against `spec/` before trusting one).
 
+**Restart after checking the drive** (this checkout lives on the external
+`extreme_ssd` volume, which dropped once mid-run):
+
+```bash
+mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
+git status --short           # only .env.enc.json and shard.lock, never staged
+git log --oneline -1         # the last docs: pointer commit
+make format && make lint && make test
+```
+
+An `Input/output error`, a missing working directory, or a `crystal spec` that
+dies compiling its own temp binary is the **volume**, not a red test: remount
+(`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
+the gate. `make clean` clears the cache/temp artifacts an interrupted run
+leaves. Expect `ameba` 374 files, 0 failures and `crystal spec` 3296 examples,
+0 failures at this commit.
+
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 10's in-memory ranking and embedding/loader diffs** — the store's ranking beyond determinism, then the remaining embedding/loader changes. The store report (`5f0ff75`), WASM bounds (`8be5a22`) and the builder/request/LSH diffs (`2ff11c5`) landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 10's last two cells** — the in-memory ranking characterization (`top_n_ranks_document_by_best_finite_embedding`) and the PDF loader's `file-id-verifiers.pdf` extraction gap (fix it or record the divergence). The store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism fixes and EPUB work landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,40 +53,45 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 6 — provider observation and attempt endings.**
-Three slices landed: `ProviderError#boundary`, the `Traced` fold, the canonical
-spans for `Completion`, `Embedding`/`ImageEmbedding` and `Rerank`, and
-completion-parent adoption (`e5f03b6`); the request's opt-in content flag,
-`system_instructions` and their initial completion-span field (`6938a28`); and
-`Encoded#with_projection`/`with_analysis_only` over a port-local
-`ObservationSink`, with the observing transport that records each read reply's
-attempt and groups it by the declared route (`428b78a`), and the OpenAI Chat
-wire's projector (`68bf430`). What is left of the phase, in the order to take
-it, from `plans/v43.md`'s Phase 6:
+**Current focus: Phase 10's last cells — the ranking cell and the PDF loader
+gap.** Phase 10's deferred list is closed and its report, WASM bounds and
+builder/request/LSH diffs landed (`5f0ff75`, `8be5a22`, `2ff11c5`). Two
+concrete things remain before the phase's tail can close:
 
-1. **Attempt endings**: `decoded`/`error`/`eof`/`partial_frame`/`dropped` need
-   the driver to close an attempt when a call settles. The frame iterator alone
-   cannot know, because the decoder may end before the frames are exhausted;
-   Phase 12's effect-bus item publishes the attempts as they happen and owns
-   this.
-2. **The near-miss adoption warning and the tool-use token-accounting cells**:
-   a completion-parent span that declares the marker but misses a required
-   field should warn once per callsite (upstream's
-   `warn_once_on_completion_parent_verdict`) instead of silently opening a
-   fresh span, and the tool-use prompt-token counter needs its own recording
-   cell. Then the remaining modality spans (transcription, image and audio
-   generation — still legacy clients) and Phase 12's attempt endings.
-3. **Treating a truncated stream as retryable** in that adapter (the scrub
-   helpers noted the gap), then the remaining modality spans (transcription,
-   image and audio generation, whose operations are still legacy clients), the
-   recorded embedding matrix for every keyed provider, the semantic-convention
-   message DTOs (`messages_for_telemetry`, input/output messages) and the
-   content-normalization documentation.
+1. **`top_n_ranks_document_by_best_finite_embedding`** (upstream
+   `vector_store/in_memory_store/tests.rs`): a document that owns both a good
+   embedding and a zero-magnitude (NaN) one must still be returned, ranked by
+   the finite one — not dropped because NaN sorts high. `ranked_results`
+   already skips non-finite scores and keeps the best finite embedding, so the
+   cell is a characterization of behavior that is in place; write it in a new
+   `spec/crig/vector_store/ranking_spec.cr`, next to the order/ties cell that
+   already lives in `spec/crig/vector_store/determinism_spec.cr` ("returns
+   documents best first, ties by id"). `top_n_excludes_non_finite_similarity`
+   is already covered by `filtering_spec.cr`'s threshold cell.
+2. **The PDF loader's `file-id-verifiers.pdf` extraction** (upstream
+   `loaders/pdf/tests.rs`): the ported cell in `spec/crig/loaders_spec.cr`
+   currently expects `{0, ""}, {1, ""}, {2, ""}` pages where upstream expects
+   `"rig-file-id-page-one-verifier-3a91\n"`,
+   `"rig-file-id-page-two-verifier-8c27\n"` and
+   `"rig-file-id-page-three-verifier-f54e\n"`.
+   That is a weakened assertion, not a port. Either make the `pdfbox` path
+   extract those pages (the other two fixtures already extract correctly) or
+   record the divergence in `plans/v43.md` with the fixture and rationale; do
+   not leave the empty strings unexplained. The file-loader and PDF
+   glob/bytes/`from_bytes_multi` cells are otherwise ported
+   (`spec/crig/loaders_spec.cr`).
+3. **After those, Phase 11's media work** is next: its deferred list carries the
+   modality spans moved from Phase 6 (they need the transcription/image/audio
+   operations), then provider-response normalization and the remaining builder
+   specs. Phase 8's automatic caching and Phase 5's signature-slot specs are
+   the portable items after that; Phase 12's packaging decisions and the
+   effect-bus observation item, and Phase 13's corpus/release gate, close the
+   plan.
 
 Phase 9 leftovers stay small and independent: `with_static_prefix_cache_ttl`
 waits on the encoder, and the provider-removal/rename ledger is a
-documentation-only pass. Do them when the encoder lands or between Phase 6
-slices, not as a detour.
+documentation-only pass. Do them when the encoder lands or between phases, not
+as a detour.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -124,9 +146,10 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **Phase 10 — the vector/embedding/loader diffs** (current focus, above):
-   the ranking and loader changes. The store's report conversion, WASM bounds
-   and builder/request/LSH diffs are done.
+1. **Phase 10 — the last two cells** (current focus, above): the mixed
+   finite/NaN ranking characterization and the PDF loader's
+   `file-id-verifiers.pdf` extraction gap. The store's report conversion, WASM
+   bounds, builder/request/LSH diffs, determinism and EPUB work are done.
 2. **Phase 11 — the media modalities**: the media spans moved from Phase 6
    (they need their operations), then provider-response normalization and the
    remaining builder specs.
@@ -149,7 +172,10 @@ crystal spec                           # 3296 examples, 0 failures, 0 errors
 
 Last green at the builder additional-params commit (`2ff11c5`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
-(15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
+(15–20 minutes for a full `crystal spec` here). The checkout is on the external
+`extreme_ssd` volume: if a run dies with an `Input/output error` or a missing
+working directory, confirm the mount (`mount | grep extreme_ssd`), remount it,
+and re-run — that is the environment, not a red test. Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
 before treating a stall or an abort as a failure. `ameba` inspects `src` only
 (it excludes `spec/`), so its file count grows with every provider wire.

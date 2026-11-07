@@ -4,9 +4,10 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 10 — **the in-memory ranking and
-> embedding/loader diffs** (the store report, WASM bounds and
-> builder/request/LSH diffs landed). Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
+> **Being worked on now:** Phase 10 — **the last two cells**: the in-memory
+> ranking characterization and the PDF loader's `file-id-verifiers.pdf`
+> extraction gap (the store report, WASM bounds, builder/request/LSH diffs,
+> determinism and EPUB work landed). Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
 > spans, completion-parent adoption with its near-miss warning, the opt-in
 > content flag, system instructions and semantic-convention DTOs with their
 > document placement and agent recording, `Encoded`'s projector hooks with the
@@ -259,7 +260,13 @@
 - [x] The vector store's WASM bounds (upstream #2561): `VectorStore::InsertDocuments(D)` ports the insert contract and, with `VectorStoreIndex(M, D)`, includes the port's send/sync markers so `InMemoryVectorStore`/`InMemoryVectorIndex` inherit them. Coverage: `spec/crig/vector_store/wasm_bounds_spec.cr` (3 cells).
 - [x] Port the in-memory store determinism fixes (upstream #2561): generated `doc{n}` ids skip occupied ids in `add_documents` and the builder, and ranked results order by descending score then ascending id so equal-score cutoffs are independent of insertion/candidate order. Coverage: `spec/crig/vector_store/determinism_spec.cr` (ported first from `vector_store/in_memory_store/tests.rs`).
 - [x] EPUB `StripXmlProcessor` XML-reference handling (upstream #2561): predefined/numeric/hex references resolve once, whitespace around references is preserved, CDATA stays literal with its own boundaries, markup resets adjacency, and unknown/invalid/unterminated references are errors. Coverage: `spec/crig/loaders/epub/strip_xml_spec.cr`.
-- [ ] Vector-store WASM bounds, builder/request/LSH diffs, in-memory store ranking beyond determinism, and remaining embedding/loader changes are still pending.
+- [ ] Two Phase 10 cells remain: the in-memory ranking characterization
+  `top_n_ranks_document_by_best_finite_embedding` (the behavior is in place; add
+  it in `spec/crig/vector_store/ranking_spec.cr`) and the PDF loader's
+  `file-id-verifiers.pdf` extraction gap (`spec/crig/loaders_spec.cr` pins empty
+  page text where upstream pins three verifier lines — fix the `pdfbox` path or
+  record the divergence with its rationale). The WASM bounds,
+  builder/request/LSH diffs, determinism fixes and EPUB strip-XML are done.
 
 ### Phase 11 — Media modalities (in progress)
 
