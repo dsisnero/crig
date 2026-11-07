@@ -135,10 +135,10 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 369 files, 0 failures (~10 min first compile)
-crystal spec                           # 3242 examples, 0 failures, 0 errors
+crystal spec                           # 3243 examples, 0 failures, 0 errors
 ```
 
-Last green at the observing-transport commit (`428b78a`).
+Last green at the pending-response-id commit.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
