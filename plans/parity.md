@@ -24,7 +24,7 @@ against `spec/` before trusting one).
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **typesafeai's question DSL** (Phase 9's last item) — the typed constructors, the raw-text validation legs, then the recorded DSL cells or a recorded divergence. The Jev wire, configuration and typed answers landed (`ecbe663`, `8c7f970`). Every other Phase 9 item is done: the credential sweep, all four config legs, the Anthropic Messages surface, Cohere's whole wire surface, VoyageAI's embedding/rerank wires, and the audited provider tables; `with_static_prefix_cache_ttl` waits on the encoder. Phase 4 is complete except its modality/span item, which lands with Phase 6. Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 6's `Traced` fold and observation hooks** — `ProviderError#boundary`, `Encoded#with_projection`/`with_analysis_only`, the observing transport with route grouping, the spans for `Completion`, `Embedding`/`Embedded` and `Rerank`, and Phase 4's modality/span item (which moves here). Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -36,51 +36,26 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: typesafeai's question DSL** (Phase 9's last item, upstream
-`rig-typesafeai/src/{questions,validation,dynamic}.rs`, #2550). Two slices have
-landed — the Jev wire and `JevConfig` (`ecbe663`) and the typed answers with
-their validation (`8c7f970`, `spec/crig/providers/typesafeai/answers_spec.cr`) —
-so what is left is the crate's ergonomic layer, then the phase is done:
+**Current focus: Phase 6 — the `Traced` fold and the observation hooks.** Phase
+9's last provider surface (typesafeai's question DSL) landed, so the next
+feature-sized unit is the phase that every remaining provider item waits on.
+Take it in this order, from `plans/v43.md`'s Phase 6:
 
-1. **The typed constructors**: `Choice`/`Score`/`Noul` over a caller's label
-   type, each validating its shape at construction (a choice needs 2–255
-   alternatives with unique labels, a score 2–10 levels with unique variants, a
-   noul's optional criteria exactly `true`/`false`), and `Query`'s
-   `Named`/`Mapped`/`Joined`/`Dynamic` wrappers. In Crystal the label type is a
-   generic parameter bounded by what the decoder needs (`Enum` and `String` are
-   the shapes upstream's tests use), and the "asymmetric labels" cell
-   (`rejects_labels_that_decode_to_a_different_variant`) is the one to port to
-   prove the constructors compare *a label's own spelling* rather than a
-   serialized one.
-2. **The raw-text validation legs**: the duplicate-id half of
-   `rejects_duplicate_ids_and_choices` — a JSON map collapses a repeated key, so
-   `Request` must keep the questions' original text (upstream keeps a
-   `RawValue`) for this to be observable; add it as an optional raw slot rather
-   than a second parser. `validates_description_shapes_and_dynamic_counts`
-   covers the description forms and the dynamic counts.
-3. **The recorded DSL cells**: `recorded_structured_batch_into_named_answers`
-   over `fixtures/structured.json` (including an undescribed choice) and
-   `recorded_rounded_probability_matrix` over `fixtures/rounded.json` (the
-   preserved rounding, asserted against the fixture's own answers).
+1. **`ProviderError#boundary`**: the decode boundary the error taxonomy already
+   registers — `error/tests.rs`'s `boundary` column and
+   `response_shaped_faults_report_the_decode_boundary` were deferred here from
+   Phase 4, so the report learns which surface a response-shaped failure was
+   read at.
+2. **`Encoded#with_projection`/`with_analysis_only`**, then the observing
+   transport that groups replies by route: the transport decorator records what
+   the driver sent and received without changing either.
+3. **The spans** for `Completion`, `Embedding`/`Embedded` and `Rerank`, and
+   Phase 4's modality-builder/GenAI-span unification, which moves here.
 
-All of it is red-first against stubbed environment variables (see
-[Environment](#environment)); `JEV_TOKEN` is only needed for a *live* probe
-against the real endpoint, and a blank one is refused.
-
-If the DSL cannot be modelled faithfully, record the divergence in
-`plans/v43.md` with source references — slices 1 and 2 stand on their own, and
-the wire, the answers and their validation are what a caller actually needs.
-With the DSL landed (or diverged), **Phase 9 is complete**: Phase 6 (`Traced`
-and the observation hooks), the three known gaps and the remaining phase work
-follow.
-
-Everything else the unified error unblocked has landed (`Model#verify`'s
-verdict, a failed page's `with_route`, the transport's failures, the relay's
-report, `EncodeError` on every encode path, the wire/writer stand-ins, the
-embedding boundaries, the whole `error/tests.rs` taxonomy ledger, and the
-credential/diagnostic redaction on every surface that has a wire). Phase 2's
-operations, Phase 7 and Phase 12's cassette harness are complete, and Gemini
-now reports upstream's `gcp.gemini` name everywhere it states one.
+Phase 9 leftovers stay small and independent: `with_static_prefix_cache_ttl`
+waits on the encoder, and the provider-removal/rename ledger is a
+documentation-only pass. Do them when the encoder lands or between Phase 6
+slices, not as a detour.
 
 Everything else the unified error unblocked has landed (`Model#verify`'s
 verdict, a failed page's `with_route`, the transport's failures, the relay's
@@ -107,6 +82,16 @@ upstream cell, none blocking the items above):
   stores its `OpenAIConfig` and rebuilds the wire from it, which is why the
   storage cells reload the configuration. `VoyageAI::Wire::Rerank` now
   serializes itself (credential as the sentinel), so it is the working example.
+- **A Jev endpoint the URI layer rejects escapes as a bare `URI::Error`.**
+  Upstream's `an_unbuildable_request_is_a_request_failure` expects a
+  `Request`-classified `ProviderError` (`"RequestError: invalid uri character"`);
+  `JevConfig#encode` calls `URI.parse`/`HTTP::Request.new` outside any
+  `EncodeError` rescue, so the failure is not yet a provider error. Ports with
+  the other wires' encode-boundary cells.
+- **A Jev reply's repeated answer key is collapsed before `Evaluate` sees it.**
+  `Validation.response_ids(raw)` refuses it given raw text, but the driver
+  keeps the reply as a parsed document, so the evaluation path cannot observe
+  it. Request-side repeats are observable (the question text is kept).
 
 ### Next up (ordered candidates)
 
@@ -114,21 +99,17 @@ Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. What is left, in the order to take it:
 
-1. **typesafeai's question DSL** (Phase 9's last item, upstream #2550): the
-   typed constructors, then the raw-text validation legs, then the recorded DSL
-   cells — or an explicit, source-referenced divergence. The wire, `JevConfig`
-   and the typed answers landed in `ecbe663` and `8c7f970`; the slices and cells
-   are under [Pick up here](#pick-up-here-next-session).
-2. **Phase 6 — the `Traced` fold and the observation hooks**: `ProviderError#boundary`
-   (its `error/tests.rs` cells are already registered there from Phase 4's
-   taxonomy ledger), `Encoded#with_projection`/`with_analysis_only`, the
-   observing transport with route grouping, the spans for `Completion`,
+1. **Phase 6 — the `Traced` fold and the observation hooks** (current focus,
+   above): `ProviderError#boundary`, `Encoded#with_projection`/`with_analysis_only`,
+   the observing transport with route grouping, the spans for `Completion`,
    `Embedding`/`Embedded` and `Rerank`, and Phase 4's modality-builder/GenAI-span
-   unification, which moves here.
-3. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
+   unification.
+2. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
    wires not being serializable. Small and independent, each with its upstream
    cell.
+3. **The remaining Phase 9 items** — `with_static_prefix_cache_ttl` (after the
+   encoder), and the provider-removal ledger.
 4. **The remaining phase work**, per [Chunk status](#chunk-status-by-phase-detail-in-plansv43md):
    Phase 1's data shapes, Phase 8's automatic caching plus its fixtures,
    Phase 10's vector/embedding/loader diffs (including
@@ -139,11 +120,11 @@ lands with Phase 6. What is left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 341 files, 0 failures (~10 min first compile)
-crystal spec                           # 3173 examples, 0 failures, 0 errors
+ameba src spec                         # 360 files, 0 failures (~10 min first compile)
+crystal spec                           # 3212 examples, 0 failures, 0 errors
 ```
 
-Last green at the typed-answers commit (`8c7f970`).
+Last green at the question-DSL commit (`07455ac`).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
@@ -299,13 +280,36 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 6 | Observe scrub and telemetry spans | in progress — scrub helpers and `SseTail` are done; GenAI spans and telemetry tests are pending |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
-| 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), and Gemini's `gcp.gemini` provider name are done; the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, and streaming/tool/citation/cache semantics plus the per-provider deltas and `typesafeai` are pending |
+| 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, and the EPUB strip-XML port are done; WASM bounds, the builder/request/LSH diffs, embedding/loader changes, and the new store tests are pending |
 | 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; provider-response normalization and the remaining builder specs are pending |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- `07455ac` Phase 9 — typesafeai's question DSL, the crate's last slice.
+  `Choice<T>`/`Score<L>`/`DynamicScore`/`Noul` validate their shape at
+  construction (2–255 choice labels whose own spelling round-trips, 2–10
+  unique score variants, a noul's optional `true`/`false` criteria, and
+  instructions/descriptions that are a string, object, array or null) and
+  decode a validated answer into `ChoiceAnswer<T>`/`ScoreAnswer<L>`/
+  `DynamicScoreAnswer`/`NoulAnswer`. `Query` composes with
+  `named`/`join`/`map` over `NamedQuery`/`JoinedQuery`/`MappedQuery`, plus
+  the runtime `QuestionMap<Q>` and `DynamicQuery`;
+  `Validation.request_ids`/`response_ids` read the question/answer object key
+  by key, so a repeated id is refused before it can be collapsed, and
+  `Request#questions_raw` keeps the text that makes the request side
+  observable. `Evaluate.call` sends the validated set and returns
+  `EvaluationResult<A>`. The recorded triage, structured and rounded
+  fixtures are copied to `spec/fixtures/typesafeai/`. Coverage:
+  `spec/crig/providers/typesafeai/{choice,score,dynamic_score,noul,query_composition,dynamic_query,typed_evaluation,recorded_queries}_spec.cr`
+  (52 cells across the directory), including the asymmetric-label,
+  non-string-label, duplicate-id, score-vs-distribution, description-shape,
+  missing/extra-reply-id and both recorded-batch cells. Divergences are
+  documented in `plans/v43.md` (associated types, serde derive, `BTreeMap`
+  ordering, compile-time counts, typed `Proc` mapping, and the reply-side
+  repeat).
 
 - `8c7f970` Phase 9 — typesafeai's typed answers and their validation.
   `Question`/`Answer` model the protocol's three shapes each and refuse an
