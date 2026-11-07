@@ -35,11 +35,14 @@ module Crig
         @source : Exception? = nil,
         @headers : HTTP::Headers? = nil,
       )
-        super(message)
+        # The erased client error is this failure's cause, so a report that
+        # reads the chain reaches what the client lost (upstream's
+        # `Error::source`).
+        super(message, cause: @source)
       end
 
       def self.protocol(message : String) : self
-        new(Kind::Protocol, "Http error: #{message}", detail: message)
+        new(Kind::Protocol, "Http error: #{message}", detail: message, source: Exception.new(message))
       end
 
       def self.invalid_status_code(status_code : Int32) : self
@@ -73,7 +76,12 @@ module Crig
       end
 
       def self.invalid_header_value(message : String) : self
-        new(Kind::InvalidHeaderValue, "Header value outside of legal range: #{message}", detail: message)
+        new(
+          Kind::InvalidHeaderValue,
+          "Header value outside of legal range: #{message}",
+          detail: message,
+          source: Exception.new(message),
+        )
       end
 
       def self.no_headers : self

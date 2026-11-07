@@ -123,6 +123,98 @@ module Crig
       private def source_message : String
         @source_error.try(&.message) || @source_error.to_s
       end
+
+      # How this failure reports (upstream `ErrorReport::from(&VectorStoreError)`):
+      # each variant classifies as its own kind, and a store's own reply keeps
+      # the status, body and headers a caller needs, retryable by the shared
+      # status table.
+      def report : Crig::ErrorReport
+        case @kind
+        in .embedding_error?
+          embedding_report
+        in .json_error?
+          build_report(Crig::ErrorKind::Json)
+        in .datastore_error?
+          build_report(Crig::ErrorKind::Provider)
+        in .filter_error?, .builder_error?
+          build_report(Crig::ErrorKind::Request)
+        in .missing_id_error?
+          build_report(Crig::ErrorKind::Response)
+        in .http_error?
+          http_report
+        in .external_api_error?
+          external_api_report
+        in .other?
+          build_report(Crig::ErrorKind::Other)
+        end
+      end
+
+      # A wrapped embedding failure keeps the inner failure's classification
+      # (kind, status, retryability) and states what the store was doing: its
+      # own message, and its own source chain.
+      private def embedding_report : Crig::ErrorReport
+        base = case inner = @source_error
+               when Crig::ProviderError
+                 inner.report
+               when Crig::VectorStoreError
+                 inner.report
+               when Nil
+                 Crig::ErrorReport.new(Crig::ErrorKind::Other, message.to_s)
+               else
+                 Crig::ErrorReport.new(
+                   Crig::ErrorKind::Other,
+                   inner.message || inner.class.name,
+                   source_chain: Crig::ErrorReport.source_chain(inner),
+                 )
+               end
+        base.with_message(message.to_s).with_source_chain(Crig::ErrorReport.source_chain(@source_error))
+      end
+
+      # A transport failure: a rejected reply keeps its status, body and
+      # headers as the provider's response; a reply-less failure is `Http` and
+      # keeps the transport's retry verdict.
+      private def http_report : Crig::ErrorReport
+        transport = @source_error.as?(Crig::HttpClient::Error)
+        retryable = transport ? Crig::ProviderError.transient_transport(transport) : false
+        if transport && (status = transport.non_success_status)
+          response = Crig::ProviderResponseError.new(
+            status: status,
+            body: transport.non_success_body || "",
+          ).with_headers(transport.non_success_headers)
+          return build_report(Crig::ErrorKind::ProviderResponse, retryable: retryable, response: response)
+        end
+
+        build_report(Crig::ErrorKind::Http, retryable: retryable)
+      end
+
+      # A store's own non-2xx reply: the server answered, so the status
+      # classifies it and its retryability, like any provider reply.
+      private def external_api_report : Crig::ErrorReport
+        status = @status_code || 0
+        response = Crig::ProviderResponseError.new(status: status, body: @detail || "")
+        build_report(
+          Crig::ErrorKind::ProviderResponse,
+          retryable: Crig::ProviderError.retryable_status(status),
+          response: response,
+        )
+      end
+
+      private def build_report(
+        kind : Crig::ErrorKind,
+        retryable : Bool = false,
+        response : Crig::ProviderResponseError? = nil,
+      ) : Crig::ErrorReport
+        Crig::ErrorReport.new(
+          kind,
+          message.to_s,
+          retryable: retryable,
+          code: response.try(&.machine_code),
+          http_status: response.try(&.status),
+          refusal: response.try(&.refusal) == true,
+          source_chain: Crig::ErrorReport.source_chain(@source_error),
+          provider_response: response,
+        )
+      end
     end
 
     class BuilderError < VectorStoreError

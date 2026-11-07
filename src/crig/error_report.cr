@@ -82,6 +82,17 @@ module Crig
       end
     end
 
+    # Restate the message (upstream's struct-update equivalent): a wrapper that
+    # keeps an inner failure's classification still says what it was doing.
+    def with_message(message : String) : self
+      copy(message: message)
+    end
+
+    # Restate the source chain, for the same reason as `with_message`.
+    def with_source_chain(source_chain : Array(String)) : self
+      copy(source_chain: source_chain)
+    end
+
     # Set the retry verdict.
     def with_retryable(retryable : Bool) : self
       copy(retryable: retryable)
