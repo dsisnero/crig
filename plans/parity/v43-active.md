@@ -4,8 +4,9 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 10 — **`ErrorReport.from(VectorStoreError)`**.
-> Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
+> **Being worked on now:** Phase 10 — **the vector/embedding/loader diffs**
+> (the store report landed; next the WASM bounds, then the builder/request/LSH
+> and ranking/loader changes). Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
 > spans, completion-parent adoption with its near-miss warning, the opt-in
 > content flag, system instructions and semantic-convention DTOs with their
 > document placement and agent recording, `Encoded`'s projector hooks with the
