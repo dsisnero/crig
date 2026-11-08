@@ -144,7 +144,7 @@ describe Crig::AudioGenerationClient(FakeAudioGenerationClientModel), tags: %w[a
     response = model.audio_generation_request.text("hello").voice("alloy").send
 
     model.name.should eq("tts-1")
-    response.response.should eq("audio:tts-1")
+    response.raw.as_s.should eq("audio:tts-1")
     model.last_request.try(&.voice).should eq("alloy")
   end
 end
@@ -155,7 +155,7 @@ describe Crig::AudioGenerationClientDyn, tags: %w[audio_generation client_dyn] d
     model = client.audio_generation_model("tts-1")
     response = model.audio_generation_request.text("hello").voice("alloy").send
 
-    response.response.should eq("audio:tts-1")
+    response.raw.as_s.should eq("audio:tts-1")
   end
 end
 
@@ -165,7 +165,7 @@ describe Crig::AudioGenerationModelHandle, tags: %w[audio_generation model_handl
     handle = Crig::AudioGenerationModelHandle.new(inner)
     response = handle.audio_generation_request.text("hello").voice("alloy").send
 
-    response.response.should eq("audio:tts-1")
+    response.raw.as_s.should eq("audio:tts-1")
   end
 
   it "raises on the unsupported make path" do
@@ -182,7 +182,7 @@ describe Crig::ImageGenerationClient(FakeImageGenerationClientModel), tags: %w[i
     response = model.image_generation_request.prompt("draw a cat").width(512).height(768).send
 
     model.name.should eq("dall-e-3")
-    response.response.should eq("image:dall-e-3")
+    response.raw.as_s.should eq("image:dall-e-3")
     model.last_request.try(&.width).should eq(512)
   end
 
@@ -199,7 +199,7 @@ describe Crig::ImageGenerationClientDyn, tags: %w[image_generation client_dyn] d
     model = client.image_generation_model("dall-e-3")
     response = model.image_generation_request.prompt("draw a cat").send
 
-    response.response.should eq("image:dall-e-3")
+    response.raw.as_s.should eq("image:dall-e-3")
   end
 end
 
@@ -209,7 +209,7 @@ describe Crig::ImageGenerationModelHandle, tags: %w[image_generation model_handl
     handle = Crig::ImageGenerationModelHandle.new(inner)
     response = handle.image_generation_request.prompt("draw a cat").send
 
-    response.response.should eq("image:dall-e-3")
+    response.raw.as_s.should eq("image:dall-e-3")
   end
 
   it "raises on the unsupported make path" do
@@ -226,7 +226,7 @@ describe Crig::TranscriptionClient(FakeTranscriptionClientModel), tags: %w[trans
     response = model.transcription_request.data(Bytes[1_u8, 2_u8]).filename("clip.wav").send
 
     model.name.should eq("whisper-1")
-    response.response.should eq("transcription:whisper-1")
+    response.raw.as_s.should eq("transcription:whisper-1")
     model.last_request.try(&.filename).should eq("clip.wav")
   end
 end
@@ -237,7 +237,7 @@ describe Crig::TranscriptionClientDyn, tags: %w[transcription client_dyn] do
     model = client.transcription_model("whisper-1")
     response = model.transcription_request.data(Bytes[1_u8, 2_u8]).send
 
-    response.response.should eq("transcription:whisper-1")
+    response.raw.as_s.should eq("transcription:whisper-1")
   end
 end
 
@@ -247,7 +247,7 @@ describe Crig::TranscriptionModelHandle, tags: %w[transcription model_handle] do
     handle = Crig::TranscriptionModelHandle.new(inner)
     response = handle.transcription_request.data(Bytes[1_u8, 2_u8]).send
 
-    response.response.should eq("transcription:whisper-1")
+    response.raw.as_s.should eq("transcription:whisper-1")
   end
 
   it "raises on the unsupported make path" do

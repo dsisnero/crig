@@ -27,7 +27,7 @@ module Crig
 
           gen_response = GenerateContentResponse.from_json(text)
           image_bytes = extract_first_image(gen_response)
-          Crig::ImageGenerationResponse(Bytes).new(image_bytes, Bytes.new(0))
+          Crig::ImageGenerationResponse.new(image_bytes, raw: parsed)
         end
 
         def image_generation_request : Crig::ImageGenerationRequestBuilder

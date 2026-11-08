@@ -74,10 +74,7 @@ module Crig
           parsed = JSON.parse(response.body)
           text = parsed["text"].as_s
 
-          Crig::TranscriptionResponse(TranscriptionResponse).new(
-            text,
-            TranscriptionResponse.new(text),
-          )
+          Crig::TranscriptionResponse.new(text, raw: parsed)
         end
 
         private def infer_format(filename : String) : String

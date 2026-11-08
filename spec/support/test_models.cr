@@ -285,7 +285,7 @@ class FakeImageGenerationModel
 
   def image_generation(request : Crig::ImageGenerationRequest)
     @last_request = request
-    Crig::ImageGenerationResponse(String).new(Bytes[1_u8, 2_u8, 3_u8], "raw-image")
+    Crig::ImageGenerationResponse.new(Bytes[1_u8, 2_u8, 3_u8], raw: JSON::Any.new("raw-image"))
   end
 
   def image_generation_request : Crig::ImageGenerationRequestBuilder
@@ -300,9 +300,9 @@ class FakeAudioGenerationModel
 
   getter last_request : Crig::AudioGenerationRequest?
 
-  def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse(String)
+  def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
     @last_request = request
-    Crig::AudioGenerationResponse(String).new(Bytes[4_u8, 5_u8], "raw-audio")
+    Crig::AudioGenerationResponse.new(Bytes[4_u8, 5_u8], raw: JSON::Any.new("raw-audio"))
   end
 
   def audio_generation_request : Crig::AudioGenerationRequestBuilder
@@ -319,7 +319,7 @@ class FakeTranscriptionModel
 
   def transcription(request : Crig::TranscriptionRequest)
     @last_request = request
-    Crig::TranscriptionResponse(String).new("hello world", "raw-transcription")
+    Crig::TranscriptionResponse.new("hello world", raw: JSON::Any.new("raw-transcription"))
   end
 
   def transcription_request : Crig::TranscriptionRequestBuilder
@@ -667,7 +667,7 @@ class FakeAudioGenerationClientModel
 
   def audio_generation(request : Crig::AudioGenerationRequest)
     @last_request = request
-    Crig::AudioGenerationResponse(String).new(Bytes[7_u8, 8_u8], "audio:#{@name}")
+    Crig::AudioGenerationResponse.new(Bytes[7_u8, 8_u8], raw: JSON::Any.new("audio:#{@name}"))
   end
 
   def audio_generation_request : Crig::AudioGenerationRequestBuilder
@@ -696,7 +696,7 @@ class FakeImageGenerationClientModel
 
   def image_generation(request : Crig::ImageGenerationRequest)
     @last_request = request
-    Crig::ImageGenerationResponse(String).new(Bytes[9_u8, 10_u8], "image:#{@name}")
+    Crig::ImageGenerationResponse.new(Bytes[9_u8, 10_u8], raw: JSON::Any.new("image:#{@name}"))
   end
 
   def image_generation_request : Crig::ImageGenerationRequestBuilder
@@ -725,7 +725,7 @@ class FakeTranscriptionClientModel
 
   def transcription(request : Crig::TranscriptionRequest)
     @last_request = request
-    Crig::TranscriptionResponse(String).new("text:#{@name}", "transcription:#{@name}")
+    Crig::TranscriptionResponse.new("text:#{@name}", raw: JSON::Any.new("transcription:#{@name}"))
   end
 
   def transcription_request : Crig::TranscriptionRequestBuilder

@@ -28,9 +28,9 @@ module Crig
         def initialize(@created : Int32, @data : Array(ImageGenerationData))
         end
 
-        def to_crig_response : Crig::ImageGenerationResponse(self)
+        def to_crig_response : Crig::ImageGenerationResponse
           image = Base64.decode(data.first.b64_json)
-          Crig::ImageGenerationResponse(self).new(image, self)
+          Crig::ImageGenerationResponse.new(image, raw: JSON.parse(to_json))
         end
       end
 

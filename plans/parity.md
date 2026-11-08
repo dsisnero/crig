@@ -34,14 +34,14 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 374 files, 0 failures and `crystal spec` 3299 examples,
+leaves. Expect `ameba` 377 files, 0 failures and `crystal spec` 3310 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs are closed (the transcription five-case table and the five provider-response cells), leaving the GenAI spans moved from Phase 6 (they need the transcription/image/audio operations and their wires) and the remaining normalization. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs and the three operations with their stamped responses are closed (`spec/crig/operation/media_modality_spec.cr`), leaving the provider wires (`Transcriptions`/`Images`/`Speech`) and the remaining normalization. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -60,20 +60,24 @@ are now closed — the transcription five-case request table and the five
 provider-response cells run verbatim. What remains is the phase's headline:
 
 1. **The GenAI spans for transcription, image generation and audio generation**
-   (moved from Phase 6). Upstream v0.43 removed the media client traits and
-   serves these through `Operation::Transcription`/`ImageGeneration`/
-   `AudioGeneration` (`operation/modality.rs`), each folding through
-   `Operation::Traced` under a canonical span and stamping the driver's facts,
-   with the OpenAI-family wires in `providers/openai/wire/modality.rs`
-   (`Transcriptions`, `Images`, `Speech`) — and Gemini/Mistral/OpenRouter
-   transcription alongside them. The port still serves every modality through
-   its legacy `TranscriptionModel`/`ImageGenerationModel`/`AudioGenerationModel`
-   traits and generic response types, so the work is: reshape the three
-   responses to upstream's non-generic shape (`provider`, `model`,
-   `response_id`, `provider_request_id`, `raw`, `usage`), add the three
-   operations, then port the wires one provider at a time — transcription
-   first (multipart or `input_audio` JSON), then images, then speech. The span,
-   traced and near-miss specs must stay green throughout.
+   (moved from Phase 6). The operations and the response reshape are **done**:
+   `Operation::Transcription`/`ImageGeneration`/`AudioGeneration` port
+   `operation/modality.rs`'s declarations, each folds through `Traced(Stamped)`
+   under its canonical span, and all three responses carry upstream's
+   non-generic facts (`provider`, `model`, `response_id`,
+   `provider_request_id`, `raw`, `usage`) and implement `Operation::Stamp`.
+   Coverage: `spec/crig/operation/media_modality_spec.cr` (5 cells).
+   What remains is the **provider wires** in
+   `providers/openai/wire/modality.rs` (`Transcriptions`, `Images`, `Speech`) —
+   plus Gemini/Mistral/OpenRouter transcription — since the port still serves
+   every modality through its legacy
+   `TranscriptionModel`/`ImageGenerationModel`/`AudioGenerationModel` traits and
+   the clients' hand-rolled request paths. Port them one modality at a time:
+   transcription first (multipart beside the `input_audio` JSON body, the Azure
+   deployment path, the `additional_params` object rule, `audio_format_of`),
+   then images, then speech, moving each provider off the legacy client as its
+   wire lands. The span, traced, near-miss and media-modality specs must stay
+   green throughout.
 2. **Provider-response normalization for the media modalities** — the OpenAI
    transcription usage is done; the image/audio and other providers' shapes are
    open.
@@ -137,11 +141,11 @@ harness are complete; Phase 4 is complete except its modality/span item, which
 lands with Phase 6. **Phase 10 is complete.** What is left, in the order to
 take it:
 
-1. **Phase 11 — the media modalities** (current focus, above): the modalities'
-   builder and provider-response specs are done, so what is left is the media
-   spans — the three operations, the response reshape and the OpenAI-family
-   `Transcriptions`/`Images`/`Speech` wires (then Gemini/Mistral/OpenRouter
-   transcription), plus the remaining provider-response normalization.
+1. **Phase 11 — the media modalities** (current focus, above): the builder and
+   provider-response specs, the three operations and the stamped responses are
+   done, so what is left is the provider wires — `Transcriptions`/`Images`/
+   `Speech` (then Gemini/Mistral/OpenRouter transcription) — plus the remaining
+   provider-response normalization.
 2. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
    shapes**; **Phase 5's signature-slot round-trip specs**.
 3. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
@@ -155,8 +159,8 @@ take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 374 files, 0 failures (~10 min first compile)
-crystal spec                           # 3299 examples, 0 failures, 0 errors
+ameba src spec                         # 377 files, 0 failures (~10 min first compile)
+crystal spec                           # 3310 examples, 0 failures, 0 errors
 ```
 
 Last green at the PDF/ranking commit (`make format`, `make lint`, `make test`),

@@ -4,12 +4,13 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 11 — **the media modalities**: the GenAI spans
-> for transcription/image/audio generation (moved from Phase 6, waiting on
-> their operations), then provider-response normalization and the remaining
-> builder specs. **Phase 10 is complete**: the store report, WASM bounds,
-> builder/request/LSH diffs, determinism, EPUB work, the two finite-ranking
-> cells and the PDF loader's literal-string extraction landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
+> **Being worked on now:** Phase 11 — **the media modalities**: the builder and
+> provider-response specs and the three operations with their stamped responses
+> have landed; what remains is the provider wires (`Transcriptions`/`Images`/
+> `Speech`) and provider-response normalization. **Phase 10 is complete**: the
+> store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
+> the two finite-ranking cells and the PDF loader's literal-string extraction
+> landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
 > spans, completion-parent adoption with its near-miss warning, the opt-in
 > content flag, system instructions and semantic-convention DTOs with their
 > document placement and agent recording, `Encoded`'s projector hooks with the
@@ -271,7 +272,37 @@
 - [x] Transcription builder nonemptiness (upstream #2583): `build` no longer validates data for format or nonemptiness (the v0.42 builder panicked), matching the audio/image builders; `filename(nil)` restores `"file"`, `additional_params_opt(nil)` clears, and `load_file` raises the read error. Upstream's five-case request table is ported whole (defaults, the filename/language/prompt/temperature request, key-by-key `additional_params` merge with nested values replaced, `load_file`'s basename and bytes, and a cleared filename that keeps the audio). Coverage: `spec/crig/transcription_spec.cr` (ported first from `transcription/builder_tests.rs`). The Rust builder's model-free constructor is represented by the Crystal builder's `TranscriptionModel` slot (documented divergence).
 - [x] The transcription provider-response cells (upstream `transcription/provider_response_tests.rs`): all five run against the unified `ProviderError` the v0.43 path fails with — a preserved JSON body (text, no status, parses), a transport rejection (400/body/JSON), a preserved plain-text body (readable, raises on `provider_response_json`), and a provider diagnostic and an unrelated `Response` variant (no reply at all). Coverage: `spec/crig/transcription/provider_response_spec.cr` (5 cells, ported verbatim).
 - [x] OpenAI transcription usage normalization (upstream #2385): `TranscriptionUsage` decodes both billing shapes by their `type` tag — `Duration { seconds }` and `Tokens { input_tokens, input_token_details, output_tokens, total_tokens }` — while a payload matching neither (a missing count, an unknown tag, or `null`) is preserved as `Other`; `TranscriptionResponse#normalize` carries the token counts into `Crig::Completion::Usage` and leaves duration/other/absent usage empty (no invented zeros). Coverage: `spec/crig/providers/openai/transcription_usage_spec.cr` (ported from `providers/openai/transcription/tests.rs`).
-- [ ] The GenAI spans for transcription, image generation and audio generation are still pending: they need the modality operations and their provider wires (upstream declares `Transcription`/`ImageGeneration`/`AudioGeneration` in `operation/modality.rs`, with `Transcriptions`/`Images`/`Speech` wires in `providers/openai/wire/modality.rs`; the port still serves these through legacy client traits). Provider-response normalization beyond OpenAI transcription usage is pending too.
+- [x] The three media operations and their stamped responses. Crystal's
+  `Operation::Transcription`/`ImageGeneration`/`AudioGeneration` port
+  `operation/modality.rs`'s `modality_operation!` declarations: the request is
+  the modality's own request value, the event is `Infallible`, the end and
+  response are its response, the fold is `Traced(Stamped)`, and the span is
+  built from the wire's name and model under `GenAiOperation::Transcription`/
+  `ImageGeneration`/`AudioGeneration` (a call's own telemetry override still
+  wins). The three responses carry upstream's non-generic facts — `provider`,
+  `model`, `response_id`, `provider_request_id`, `raw` beside the payload and
+  the reported `usage` — and implement `Operation::Stamp`, so `stamp!`'s six
+  response types are all covered; the port's generic typed payload was retired
+  and every provider keeps its decoded document in `raw` (a byte-only reply
+  keeps none). Coverage: `spec/crig/operation/media_modality_spec.cr` (5
+  cells) — each modality stamps the driver's facts over the decoder's, drops a
+  model/id the provider reported empty, replaces the reply document, leaves the
+  payload intact, and records its own span name with the response's
+  usage/identity; `spec/crig/telemetry/span_builder_spec.cr`,
+  `spec/crig/operation/traced_spec.cr` and
+  `spec/crig/telemetry/completion_parent_warning_spec.cr` stay green.
+  Divergences: Crystal has no `image`/`audio` features, so those two operations
+  are always compiled; upstream ships no per-modality fold cells (its
+  `operation/modality/tests.rs` pins rerank and embeddings), so the cells
+  characterize the same three facts for each modality.
+- [ ] The provider wires that reach those operations (upstream
+  `providers/openai/wire/modality.rs`'s `Transcriptions`, `Images` and
+  `Speech`, plus Gemini/Mistral/OpenRouter transcription): the port still
+  serves every modality through its legacy `TranscriptionModel`/
+  `ImageGenerationModel`/`AudioGenerationModel` traits and the clients'
+  hand-rolled request paths, so no wire encodes or decodes a media reply yet.
+  Provider-response normalization beyond OpenAI transcription usage is pending
+  too.
 
 ### Phase 12 — Non-core crate splits and ECS scope (in progress)
 

@@ -47,7 +47,7 @@ module Crig
           raise Crig::TranscriptionError.from_http_response(response.status_code, response.body, response.headers) if response.status_code >= 400
 
           parsed = GenerateContentResponse.from_json(response.body)
-          Crig::TranscriptionResponse(GenerateContentResponse).new(extract_text(parsed), parsed)
+          Crig::TranscriptionResponse.new(extract_text(parsed), raw: JSON.parse(response.body))
         end
 
         private def build_generation_config(additional_params : JSON::Any?, temperature : Float64?) : GenerationConfig?

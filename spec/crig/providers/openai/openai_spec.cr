@@ -1739,7 +1739,7 @@ describe Crig::Providers::OpenAI::ImageGenerationModel do
       .image_generation(Crig::ImageGenerationRequest.new("A cat", 1024, 1024))
 
     String.new(response.image).should eq("png-bytes")
-    response.response.created.should eq(1)
+    response.raw["created"].as_i.should eq(1)
 
     posted = server.requests.first
     posted["model"].as_s.should eq(Crig::Providers::OpenAI::DALL_E_3)
@@ -1891,7 +1891,8 @@ describe Crig::Providers::OpenAI::AudioGenerationModel do
       .audio_generation(Crig::AudioGenerationRequest.new("hello", "alloy", 1.25_f32))
 
     String.new(response.audio).should eq("audio-bytes")
-    String.new(response.response).should eq("audio-bytes")
+    # A byte-only reply keeps no provider document.
+    response.raw.raw.should be_nil
 
     posted = server.requests.first
     posted["model"].as_s.should eq(Crig::Providers::OpenAI::TTS_1)

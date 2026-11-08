@@ -75,7 +75,7 @@ module Crig
 
           begin
             image = Base64.decode(first.b64_json)
-            Crig::ImageGenerationResponse(ImageGenerationResponse).new(image, body)
+            Crig::ImageGenerationResponse.new(image, raw: JSON.parse(payload_text))
           rescue ex
             raise Crig::ImageGenerationError.response_error("Base64 decode error: #{ex.message || ex.class.name}")
           end

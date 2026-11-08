@@ -504,7 +504,7 @@ module Crig
           Crig::AudioGenerationRequestBuilder.new(self)
         end
 
-        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse(Bytes)
+        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
           payload = OpenAI.build_json_any do |json|
             json.object do
               json.field "model", @model
@@ -524,7 +524,7 @@ module Crig
           raise Crig::AudioGenerationError.from_http_response(response.status_code, response.body, response.headers) unless response.status_code < 400
 
           bytes = response.body.to_slice
-          Crig::AudioGenerationResponse(Bytes).new(bytes, Bytes.new(bytes.size) { |i| bytes[i] })
+          Crig::AudioGenerationResponse.new(bytes)
         end
       end
 

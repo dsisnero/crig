@@ -24,7 +24,7 @@ describe Crig::ImageGenerationRequestBuilder do
       .send
 
     response.image.should eq(Bytes[1_u8, 2_u8, 3_u8])
-    response.response.should eq("raw-image")
+    response.raw.as_s.should eq("raw-image")
     model.last_request.should_not be_nil
     model.last_request.as(Crig::ImageGenerationRequest).prompt.should eq("draw a cat")
   end
@@ -55,7 +55,7 @@ describe Crig::AudioGenerationRequestBuilder do
       .send
 
     response.audio.should eq(Bytes[4_u8, 5_u8])
-    response.response.should eq("raw-audio")
+    response.raw.as_s.should eq("raw-audio")
     model.last_request.should_not be_nil
     model.last_request.as(Crig::AudioGenerationRequest).text.should eq("hello world")
     model.last_request.as(Crig::AudioGenerationRequest).voice.should eq("alloy")
@@ -126,7 +126,7 @@ describe Crig::TranscriptionRequestBuilder do
       .send
 
     response.text.should eq("hello world")
-    response.response.should eq("raw-transcription")
+    response.raw.as_s.should eq("raw-transcription")
     model.last_request.should_not be_nil
     model.last_request.as(Crig::TranscriptionRequest).filename.should eq("audio.mp3")
   end

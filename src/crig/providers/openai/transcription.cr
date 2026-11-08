@@ -85,7 +85,7 @@ module Crig
         def initialize(@text : String, @usage : TranscriptionUsage? = nil)
         end
 
-        def normalize : Crig::TranscriptionResponse(self)
+        def normalize : Crig::TranscriptionResponse
           usage = Crig::Completion::Usage.new
           if (reported = @usage) && reported.kind.tokens?
             usage = Crig::Completion::Usage.new(
@@ -94,10 +94,12 @@ module Crig
               total_tokens: reported.total_tokens,
             )
           end
-          Crig::TranscriptionResponse(self).new(@text, self, usage)
+          # The reply document is written where the body is still in hand
+          # (`TranscriptionModel#transcription`).
+          Crig::TranscriptionResponse.new(@text, usage: usage)
         end
 
-        def to_crig_response : Crig::TranscriptionResponse(self)
+        def to_crig_response : Crig::TranscriptionResponse
           normalize
         end
       end
@@ -161,7 +163,9 @@ module Crig
             raise Crig::TranscriptionError.from_http_response(response.status_code, text, response.headers)
           end
 
-          TranscriptionResponse.from_json(text).to_crig_response
+          crig_response = TranscriptionResponse.from_json(text).to_crig_response
+          crig_response.raw = parsed
+          crig_response
         end
       end
 

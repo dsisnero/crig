@@ -23,7 +23,7 @@ module Crig::Examples::HuggingFaceImageGeneration
       .send
   end
 
-  def self.write_image(response : Crig::ImageGenerationResponse(String), io : IO) : Nil
+  def self.write_image(response : Crig::ImageGenerationResponse, io : IO) : Nil
     io.write(response.image)
   end
 end

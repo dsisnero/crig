@@ -206,8 +206,8 @@ module Crig
         def initialize(@images : Array(Image))
         end
 
-        def to_crig_response : Crig::ImageGenerationResponse(self)
-          Crig::ImageGenerationResponse(self).new(Base64.decode(@images.first.image), self)
+        def to_crig_response : Crig::ImageGenerationResponse
+          Crig::ImageGenerationResponse.new(Base64.decode(@images.first.image), raw: JSON.parse(to_json))
         end
       end
 
@@ -219,8 +219,8 @@ module Crig
         def initialize(@audio : String)
         end
 
-        def to_crig_response : Crig::AudioGenerationResponse(self)
-          Crig::AudioGenerationResponse(self).new(Base64.decode(@audio), self)
+        def to_crig_response : Crig::AudioGenerationResponse
+          Crig::AudioGenerationResponse.new(Base64.decode(@audio), raw: JSON.parse(to_json))
         end
       end
 
@@ -409,7 +409,7 @@ module Crig
           Crig::AudioGenerationRequestBuilder.new(self)
         end
 
-        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse(AudioGenerationResponse)
+        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
           payload = Crig::Providers::OpenAI.build_json_any do |json|
             json.object do
               json.field "language", @language

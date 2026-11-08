@@ -28,7 +28,7 @@ module Crig
           audio_generation_request.text(text).voice(voice)
         end
 
-        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse(Bytes)
+        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
           payload = Crig::Providers::OpenAI.build_json_any do |json|
             json.object do
               json.field "model", @model
@@ -52,7 +52,7 @@ module Crig
           end
 
           bytes = response.body.to_slice
-          Crig::AudioGenerationResponse(Bytes).new(bytes, Bytes.new(bytes.size) { |i| bytes[i] })
+          Crig::AudioGenerationResponse.new(bytes)
         end
       end
 

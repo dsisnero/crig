@@ -12,7 +12,7 @@ module Crig::Providers::Venice
       Crig::ImageGenerationRequestBuilder.new(self)
     end
 
-    def image_generation(request : Crig::ImageGenerationRequest) : Crig::ImageGenerationResponse(ImageGenerationResponse)
+    def image_generation(request : Crig::ImageGenerationRequest) : Crig::ImageGenerationResponse
       body = ImageGenerationRequest.new(request.prompt, request.width, request.height, request.additional_params).to_json_value(@model).to_json
       response = @client.post_json("/image/generate", body)
       text = response.body

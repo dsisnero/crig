@@ -11,8 +11,9 @@ module Crig
         def initialize(@data : Bytes)
         end
 
-        def to_crig_response : Crig::ImageGenerationResponse(self)
-          Crig::ImageGenerationResponse(self).new(@data, self)
+        # A byte-only reply has no document to keep.
+        def to_crig_response : Crig::ImageGenerationResponse
+          Crig::ImageGenerationResponse.new(@data)
         end
       end
 

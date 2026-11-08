@@ -458,7 +458,7 @@ describe Crig::Providers::Mistral do
     response = mistral_response.to_crig_response
 
     response.text.should eq("Lorem Ipsum is simply dummy text of the printing and typesetting industry.")
-    response.response.model.should eq(Crig::Providers::Mistral::VOXTRAL_MINI)
-    response.response.language.should eq("en")
+    response.raw["model"].as_s.should eq(Crig::Providers::Mistral::VOXTRAL_MINI)
+    response.raw["language"].as_s.should eq("en")
   end
 end

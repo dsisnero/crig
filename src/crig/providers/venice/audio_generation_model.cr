@@ -12,12 +12,12 @@ module Crig::Providers::Venice
       Crig::AudioGenerationRequestBuilder.new(self)
     end
 
-    def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse(String)
+    def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
       body = AudioGenerationRequest.new(request.text, request.voice, request.speed, request.additional_params).to_json_value(@model).to_json
       response = @client.post_json("/audio/speech", body)
       audio = response.body
       raise Crig::AudioGenerationError.from_http_response(response.status_code, audio, response.headers) unless 200 <= response.status_code < 300
-      Crig::AudioGenerationResponse(String).new(audio.to_slice.dup, audio)
+      Crig::AudioGenerationResponse.new(audio.to_slice.dup, raw: JSON::Any.new(audio))
     end
   end
 end

@@ -128,7 +128,8 @@ describe Crig::Providers::XAI::Client do
       .audio_generation(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32, JSON.parse(%({"speaker":"narrator"}))))
 
     String.new(response.audio).should eq("audio-bytes")
-    String.new(response.response).should eq("audio-bytes")
+    # A byte-only reply keeps no provider document.
+    response.raw.raw.should be_nil
 
     posted = server.requests.first
     posted["text"].as_s.should eq("hello")
@@ -180,7 +181,7 @@ describe Crig::Providers::XAI::Client do
       .image_generation(Crig::ImageGenerationRequest.new("A cat", 1024, 1024, JSON.parse(%({"style":"comic"}))))
 
     String.new(response.image).should eq("png-bytes")
-    response.response.data.size.should eq(1)
+    response.raw["data"].as_a.size.should eq(1)
 
     posted = server.requests.first
     posted["model"].as_s.should eq(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)

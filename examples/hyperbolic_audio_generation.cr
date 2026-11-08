@@ -31,7 +31,7 @@ module Crig::Examples::HyperbolicAudioGeneration
     build_request(model, text, voice).send
   end
 
-  def self.write_audio(response : Crig::AudioGenerationResponse(T), io : IO) : Nil forall T
+  def self.write_audio(response : Crig::AudioGenerationResponse, io : IO) : Nil
     io.write(response.audio)
   end
 end

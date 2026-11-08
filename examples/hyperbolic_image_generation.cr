@@ -32,7 +32,7 @@ module Crig::Examples::HyperbolicImageGeneration
     build_request(model, prompt, width, height).send
   end
 
-  def self.write_image(response : Crig::ImageGenerationResponse(T), io : IO) : Nil forall T
+  def self.write_image(response : Crig::ImageGenerationResponse, io : IO) : Nil
     io.write(response.image)
   end
 end

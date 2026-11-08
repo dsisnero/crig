@@ -42,21 +42,21 @@ describe "channel-based model execution" do
     model = FakeAudioGenerationModel.new
     result = model.audio_generation_request.text("hello").voice("alloy").send_async.receive
 
-    result.unwrap.response.should eq("raw-audio")
+    result.unwrap.raw.as_s.should eq("raw-audio")
   end
 
   it "supports async image generation sends" do
     model = FakeImageGenerationModel.new
     result = model.image_generation_request.prompt("draw a cat").send_async.receive
 
-    result.unwrap.response.should eq("raw-image")
+    result.unwrap.raw.as_s.should eq("raw-image")
   end
 
   it "supports async transcription sends" do
     model = FakeTranscriptionModel.new
     result = model.transcription_request.data(Bytes[1_u8, 2_u8]).filename("clip.wav").send_async.receive
 
-    result.unwrap.response.should eq("raw-transcription")
+    result.unwrap.raw.as_s.should eq("raw-transcription")
   end
 
   it "surfaces async transcription failures through the channel result" do

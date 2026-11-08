@@ -1,3 +1,6 @@
+require "./wasm_compat"
+require "./operation/stamp"
+
 module Crig
   class TranscriptionError < Exception
     enum Kind
@@ -93,14 +96,37 @@ module Crig
     abstract def transcription(filename : String, data : Bytes) : TranscriptionRequestBuilder
   end
 
-  struct TranscriptionResponse(T)
+  # A transcript and the provider metadata the driver records on it
+  # (upstream `transcription::TranscriptionResponse`): the text and its usage,
+  # the provider that produced it, the transport request id and the reply
+  # document, so provider-specific data stays reachable through `raw`.
+  class TranscriptionResponse
+    include Crig::Operation::Stamp
+
     getter text : String
-    getter response : T
     # Provider-reported token usage. Unreported counters remain nil; this field
     # does not contain audio duration.
-    getter usage : Completion::Usage
+    property usage : Completion::Usage
+    # Stable descriptor name of the provider that produced this response.
+    property provider : String
+    # Provider-reported model identifier, when the reply named one.
+    property model : String?
+    # Provider-assigned response-scoped identifier, when reported.
+    property response_id : String?
+    # Transport request id from the reply headers, when reported.
+    property provider_request_id : String?
+    # The provider's reply document.
+    property raw : JSON::Any
 
-    def initialize(@text : String, @response : T, @usage : Completion::Usage = Completion::Usage.new)
+    def initialize(
+      @text : String,
+      @usage : Completion::Usage = Completion::Usage.new,
+      @provider : String = "",
+      @model : String? = nil,
+      @response_id : String? = nil,
+      @provider_request_id : String? = nil,
+      @raw : JSON::Any = JSON::Any.new(nil),
+    )
     end
   end
 

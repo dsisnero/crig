@@ -91,7 +91,7 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
       .register("openai", "whisper-1") { Crig::AnyClient.new(FakeTranscriptionClient.new) }
 
     builder.embeddings("openai", "text-embedding-3-large").embed_text("hello").document.should eq("text-embedding-3-large:hello")
-    builder.transcription("openai", "whisper-1").transcription_request.data(Bytes[1_u8]).send.response.should eq("transcription:whisper-1")
+    builder.transcription("openai", "whisper-1").transcription_request.data(Bytes[1_u8]).send.raw.as_s.should eq("transcription:whisper-1")
   end
 
   it "builds image and audio generation models from registered providers" do
@@ -102,14 +102,14 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
     builder.image_generation("openai", "dall-e-3").image_generation_request
       .prompt("draw")
       .send
-      .response
-      .should eq("image:dall-e-3")
+      .raw
+      .as_s.should eq("image:dall-e-3")
     builder.audio_generation("openai", "tts-1").audio_generation_request
       .text("say hello")
       .voice("alloy")
       .send
-      .response
-      .should eq("audio:tts-1")
+      .raw
+      .as_s.should eq("audio:tts-1")
   end
 
   it "raises parity-style not-found errors for missing registrations" do

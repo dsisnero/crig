@@ -68,8 +68,8 @@ module Crig
         )
         end
 
-        def to_crig_response : Crig::TranscriptionResponse(self)
-          Crig::TranscriptionResponse(self).new(@text, self)
+        def to_crig_response : Crig::TranscriptionResponse
+          Crig::TranscriptionResponse.new(@text, raw: JSON.parse(to_json))
         end
       end
 

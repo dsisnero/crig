@@ -1812,7 +1812,7 @@ describe Crig::Examples::HuggingFaceImageGeneration, tags: %w[examples huggingfa
 
   it "writes huggingface generated image bytes to an io" do
     io = IO::Memory.new
-    response = Crig::ImageGenerationResponse(String).new(Bytes[1_u8, 2_u8, 3_u8], "raw-image")
+    response = Crig::ImageGenerationResponse.new(Bytes[1_u8, 2_u8, 3_u8], raw: JSON::Any.new("raw-image"))
 
     Crig::Examples::HuggingFaceImageGeneration.write_image(response, io)
 
@@ -2236,7 +2236,7 @@ describe Crig::Examples::OpenAIAudioGeneration, tags: %w[examples openai_audio_g
 
   it "writes generated audio bytes to an io" do
     io = IO::Memory.new
-    response = Crig::AudioGenerationResponse(String).new(Bytes[1_u8, 2_u8, 3_u8], "raw-audio")
+    response = Crig::AudioGenerationResponse.new(Bytes[1_u8, 2_u8, 3_u8], raw: JSON::Any.new("raw-audio"))
 
     Crig::Examples::OpenAIAudioGeneration.write_audio(response, io)
 
@@ -2299,7 +2299,7 @@ describe Crig::Examples::OpenAIImageGeneration, tags: %w[examples openai_image_g
 
   it "writes generated image bytes to an io" do
     io = IO::Memory.new
-    response = Crig::ImageGenerationResponse(String).new(Bytes[1_u8, 2_u8, 3_u8], "raw-image")
+    response = Crig::ImageGenerationResponse.new(Bytes[1_u8, 2_u8, 3_u8], raw: JSON::Any.new("raw-image"))
 
     Crig::Examples::OpenAIImageGeneration.write_image(response, io)
 
@@ -2416,7 +2416,7 @@ describe Crig::Examples::HyperbolicImageGeneration, tags: %w[examples hyperbolic
 
   it "writes generated hyperbolic image bytes to an io" do
     io = IO::Memory.new
-    response = Crig::ImageGenerationResponse(String).new(Bytes[3_u8, 2_u8, 1_u8], "raw-image")
+    response = Crig::ImageGenerationResponse.new(Bytes[3_u8, 2_u8, 1_u8], raw: JSON::Any.new("raw-image"))
 
     Crig::Examples::HyperbolicImageGeneration.write_image(response, io)
 
@@ -2443,7 +2443,7 @@ describe Crig::Examples::HyperbolicAudioGeneration, tags: %w[examples hyperbolic
 
   it "writes generated audio bytes to an io" do
     io = IO::Memory.new
-    response = Crig::AudioGenerationResponse(String).new(Bytes[1_u8, 2_u8, 3_u8], "raw-audio")
+    response = Crig::AudioGenerationResponse.new(Bytes[1_u8, 2_u8, 3_u8], raw: JSON::Any.new("raw-audio"))
 
     Crig::Examples::HyperbolicAudioGeneration.write_audio(response, io)
 
