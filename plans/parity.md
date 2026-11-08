@@ -316,6 +316,24 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- `bdf04c5` Phase 10 — the finite-ranking cells and literal PDF strings, which
+  close the phase. `spec/crig/vector_store/ranking_spec.cr` ports upstream's
+  `top_n_ranks_document_by_best_finite_embedding` (a document owning a finite
+  and a zero-magnitude/NaN embedding is ranked by the finite one, score pinned
+  finite at `1.0`) and its sibling `top_n_excludes_non_finite_similarity` (a
+  degenerate-only document is absent without any threshold); `ranked_results`
+  already did both, so the cells are characterizations. The PDF extractor now
+  decodes literal-string operands in `Tj` and `TJ` (nested parens, `\(` `\)`
+  `\\`, `\n` `\r` `\t` `\b` `\f`, octal `\ddd`, line continuations) and
+  re-maps single-byte `ToUnicode` codes, so `file-id-verifiers.pdf` extracts
+  upstream's three verifier lines instead of the empty strings the cell used to
+  accept; a generated-PDF cell pins the escapes and the `TJ` mixture. The
+  extractor stays a content-stream operator walk rather than lopdf's full text
+  extractor (documented divergence). `shards update` refreshed the dependencies
+  (pdfbox included) without committing `shard.lock`. Coverage:
+  `spec/crig/vector_store/ranking_spec.cr` (2 cells) and
+  `spec/crig/loaders_spec.cr`.
+
 - `2ff11c5` Phase 10 — the vector-search builder accepts any additional params.
   `VectorSearchRequestBuilder#additional_params` takes any JSON value without
   validation, as upstream does; the port's non-object rejection is gone. The

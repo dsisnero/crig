@@ -4,10 +4,12 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 10 — **the last two cells**: the in-memory
-> ranking characterization and the PDF loader's `file-id-verifiers.pdf`
-> extraction gap (the store report, WASM bounds, builder/request/LSH diffs,
-> determinism and EPUB work landed). Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
+> **Being worked on now:** Phase 11 — **the media modalities**: the GenAI spans
+> for transcription/image/audio generation (moved from Phase 6, waiting on
+> their operations), then provider-response normalization and the remaining
+> builder specs. **Phase 10 is complete**: the store report, WASM bounds,
+> builder/request/LSH diffs, determinism, EPUB work, the two finite-ranking
+> cells and the PDF loader's literal-string extraction landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
 > spans, completion-parent adoption with its near-miss warning, the opt-in
 > content flag, system instructions and semantic-convention DTOs with their
 > document placement and agent recording, `Encoded`'s projector hooks with the
@@ -252,7 +254,7 @@
 - [x] Anthropic mid-conversation system-message placement (upstream #2632): a system message Anthropic would reject in place now moves after the next user turn (deferred) instead of into top-level `system`; it stays in place after a user turn (or an assistant server-tool block) and before an assistant turn (or the end), and is hoisted only when no such slot exists. Coverage: `spec/crig/providers/anthropic/mid_conversation_placement_spec.cr` (ported from `providers/anthropic/completion/tests.rs`).
 - [ ] `with_static_prefix_cache_ttl` and the provider-removal ledger are still pending; the Cohere/VoyageAI/Doubleword/HuggingFace/Mistral/Venice deltas and the typesafeai provider are done.
 
-### Phase 10 — Vector stores, embeddings, loaders (in progress)
+### Phase 10 — Vector stores, embeddings, loaders (complete)
 
 - [x] Port the embedding distance rewrite (upstream #2561): 256-element chunked left-to-right summation for bit-reproducible metrics and clamping of the cosine in `angular_distance` before `acos`. Coverage: `spec/crig/embeddings/distance_spec.cr` (ported first from `embeddings/distance/tests.rs`, split out of `embeddings_spec.cr`).
 - [x] Promote the shared image helpers to the public embeddings surface (upstream #2626): `image_media_type` magic-byte sniffing and `image_document` (URL-safe, unpadded SHA-256 digest; unknown formats default to `application/octet-stream`) now live on `Crig::Embeddings`, and the Cohere image-embedding model reuses them. Coverage: `spec/crig/embeddings/image_document_spec.cr` (with the in-memory store determinism port below).
@@ -260,13 +262,8 @@
 - [x] The vector store's WASM bounds (upstream #2561): `VectorStore::InsertDocuments(D)` ports the insert contract and, with `VectorStoreIndex(M, D)`, includes the port's send/sync markers so `InMemoryVectorStore`/`InMemoryVectorIndex` inherit them. Coverage: `spec/crig/vector_store/wasm_bounds_spec.cr` (3 cells).
 - [x] Port the in-memory store determinism fixes (upstream #2561): generated `doc{n}` ids skip occupied ids in `add_documents` and the builder, and ranked results order by descending score then ascending id so equal-score cutoffs are independent of insertion/candidate order. Coverage: `spec/crig/vector_store/determinism_spec.cr` (ported first from `vector_store/in_memory_store/tests.rs`).
 - [x] EPUB `StripXmlProcessor` XML-reference handling (upstream #2561): predefined/numeric/hex references resolve once, whitespace around references is preserved, CDATA stays literal with its own boundaries, markup resets adjacency, and unknown/invalid/unterminated references are errors. Coverage: `spec/crig/loaders/epub/strip_xml_spec.cr`.
-- [ ] Two Phase 10 cells remain: the in-memory ranking characterization
-  `top_n_ranks_document_by_best_finite_embedding` (the behavior is in place; add
-  it in `spec/crig/vector_store/ranking_spec.cr`) and the PDF loader's
-  `file-id-verifiers.pdf` extraction gap (`spec/crig/loaders_spec.cr` pins empty
-  page text where upstream pins three verifier lines — fix the `pdfbox` path or
-  record the divergence with its rationale). The WASM bounds,
-  builder/request/LSH diffs, determinism fixes and EPUB strip-XML are done.
+- [x] The two finite-ranking cells (upstream `vector_store/in_memory_store/tests.rs`): a document owning both a finite and a zero-magnitude (NaN) embedding is returned ranked by the finite one with a finite score, and a document whose only embedding is degenerate is excluded without a threshold. Coverage: `spec/crig/vector_store/ranking_spec.cr` (2 cells, characterizations of `ranked_results`).
+- [x] The PDF loader's `file-id-verifiers.pdf` extraction (upstream `loaders/pdf/tests.rs`): the extractor now decodes literal-string operands in `Tj` and `TJ` (nested parens, `\(` `\)` `\\`, `\n` `\r` `\t` `\b` `\f`, octal `\ddd`, line continuations) and re-maps single-byte `ToUnicode` codes, so the fixture's three verifier lines extract as upstream expects. Coverage: `spec/crig/loaders_spec.cr` (the ported cell plus a generated-PDF escape/`TJ` cell). Divergence: the extractor stays a content-stream operator walk rather than lopdf's full text extractor.
 
 ### Phase 11 — Media modalities (in progress)
 
