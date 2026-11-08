@@ -457,7 +457,7 @@ src/loaders/mod.rs::func::with_dir	func	ported	src/crig/loaders/file.cr,src/crig
 src/loaders/mod.rs::func::with_glob	func	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,src/crig/loaders/epub/loader.cr,spec/crig/loaders_spec.cr	Concrete loaders expose the shared glob constructor behavior.
 src/loaders/mod.rs::struct::IntoIter	struct	ported	src/crig/loaders/file.cr,src/crig/loaders/pdf.cr,src/crig/loaders/epub/loader.cr	Closure-backed Crystal iterators preserve one-pass loader state transitions.
 src/loaders/pdf.rs::enum::PdfLoaderError	enum	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	PDF loader errors are ported as a Crystal exception with explicit kinds for glob, IO, and PDF parsing failures.
-src/loaders/pdf.rs::func::by_page	func	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	Page chunking is ported with per-page text extraction driven by Pdfbox page streams and embedded ToUnicode maps.
+src/loaders/pdf.rs::func::by_page	func	ported	src/crig/loaders/pdf.cr,spec/crig/loaders_spec.cr	Page chunking is ported with per-page text extraction driven by Pdfbox page streams: hex and literal string operands (with PDF escapes), embedded ToUnicode maps, and nested text arrays.
 src/loaders/pdf.rs::func::ignore_errors	func	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	Error filtering is ported for both generic result streams and page-grouped path results.
 src/loaders/pdf.rs::func::load	func	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	PDF loading is ported on top of `Pdfbox::Loader.load_pdf`.
 src/loaders/pdf.rs::func::load_with_path	func	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	Path-preserving PDF loading is ported.
@@ -468,8 +468,8 @@ src/loaders/pdf.rs::method::PdfFileLoader.ignore_errors	method	ported	src/crig/l
 src/loaders/pdf.rs::method::PdfFileLoader.load	method	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	`PdfFileLoader#load` is ported.
 src/loaders/pdf.rs::method::PdfFileLoader.read	method	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	`PdfFileLoader#read` is ported.
 src/loaders/pdf.rs::struct::PdfFileLoader	struct	ported	src/crig/loaders/pdf.cr,spec/crig_spec.cr	The generic PDF loader state machine is ported as a Crystal enumerable wrapper over chained loader stages.
-src/loaders/pdf.rs::test::test_pdf_loader	test	ported	spec/crig_spec.cr	Upstream PDF loader parity is covered for glob loading and page chunking.
-src/loaders/pdf.rs::test::test_pdf_loader_bytes	test	ported	spec/crig_spec.cr	Upstream byte-loader parity is covered for in-memory PDF loading and page chunking.
+src/loaders/pdf.rs::test::test_pdf_loader	test	ported	spec/crig/loaders_spec.cr	Upstream PDF loader parity is covered for glob loading and page chunking, including the file-id-verifiers fixture's literal-string pages.
+src/loaders/pdf.rs::test::test_pdf_loader_bytes	test	ported	spec/crig/loaders_spec.cr	Upstream byte-loader parity is covered for in-memory PDF loading and page chunking; a generated-PDF cell pins literal escapes and TJ arrays.
 src/loaders/pdf.rs::test::test_pdf_loader_bytes_multi	test	ported	spec/crig/loaders_spec.cr	Multiple in-memory PDFs are loaded and page-split in input order.
 src/markers.rs::struct::Missing	struct	ported	src/crig/markers.cr:4	-
 src/markers.rs::struct::Provided	struct	ported	src/crig/markers.cr:9	-
@@ -3480,6 +3480,9 @@ src/vector_store/in_memory_store.rs::struct::InMemoryVectorStore	struct	ported	s
 src/vector_store/in_memory_store.rs::test::test_auto_ids	test	ported	spec/crig_spec.cr:730-746	Upstream auto-ID insertion behavior is ported against the Crystal store helpers.
 src/vector_store/in_memory_store.rs::test::test_multiple_embeddings	test	ported	spec/crig_spec.cr:795-834	Ported to verify that ranking uses the best embedding per document.
 src/vector_store/in_memory_store.rs::test::test_single_embedding	test	ported	spec/crig_spec.cr:775-793	Ported to verify the single-embedding ranking result and score.
+src/vector_store/in_memory_store.rs::test::top_n_excludes_non_finite_similarity	test	ported	spec/crig/vector_store/ranking_spec.cr	Ported to verify a document whose only embedding is zero-magnitude (NaN cosine) is not returned even without a threshold.
+src/vector_store/in_memory_store.rs::test::top_n_ranks_document_by_best_finite_embedding	test	ported	spec/crig/vector_store/ranking_spec.cr	Ported to verify a document owning a finite and a NaN embedding is ranked by the finite one and its score stays finite.
+src/vector_store/in_memory_store.rs::test::top_n_returns_documents_best_first_then_by_id	test	ported	spec/crig/vector_store/determinism_spec.cr	Ported to verify descending-score ordering with ascending-id ties across runs.
 src/vector_store/lsh.rs::func::clear	func	ported	src/crig/vector_store/lsh.cr:68-71,spec/crig_spec.cr:911-918	LSH index table clearing is ported.
 src/vector_store/lsh.rs::func::hash	func	ported	src/crig/vector_store/lsh.cr:20-30,spec/crig_spec.cr:887-892	Per-table random-projection hashing is ported.
 src/vector_store/lsh.rs::func::insert	func	ported	src/crig/vector_store/lsh.cr:46-55,spec/crig_spec.cr:897-908	LSH bucket insertion is ported.

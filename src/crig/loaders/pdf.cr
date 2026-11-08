@@ -436,8 +436,22 @@ module Crig
 
       private def decode_text_array(line : String, map : Hash(String, String)?) : String
         String.build do |io|
-          line.scan(/<([0-9A-Fa-f]+)>/) do |match|
-            io << decode_hex_text(match[1], map)
+          index = 0
+          while index < line.size
+            case line[index]
+            when '<'
+              close = line.index('>', index)
+              break unless close
+              io << decode_hex_text(line[index + 1, close - index - 1], map)
+              index = close + 1
+            when '('
+              segment = literal_segment(line, index)
+              break unless segment
+              io << decode_literal_text(segment[0], map)
+              index = segment[1]
+            else
+              index += 1
+            end
           end
         end
       end
@@ -445,9 +459,111 @@ module Crig
       private def decode_text_operand(line : String, map : Hash(String, String)?) : String
         if match = line.match(/<([0-9A-Fa-f]+)>\s*Tj$/)
           decode_hex_text(match[1], map)
+        elsif text = literal_operand(line)
+          decode_literal_text(text, map)
         else
           ""
         end
+      end
+
+      # Reads the literal string starting at `open` (or inside a `TJ` array),
+      # returning its escaped source and the index just past the closing `)`.
+      # Parentheses nest and a backslash escapes the next byte, as PDF strings
+      # specify.
+      private def literal_segment(line : String, open : Int32) : Tuple(String, Int32)?
+        depth = 0
+        index = open
+        while index < line.size
+          case line[index]
+          when '\\'
+            index += 2
+            next
+          when '('
+            depth += 1
+          when ')'
+            depth -= 1
+            return {line[open + 1, index - open - 1], index + 1} if depth == 0
+          end
+          index += 1
+        end
+        nil
+      end
+
+      private def literal_operand(line : String) : String?
+        open = line.index('(')
+        return unless open
+        literal_segment(line, open).try(&.[0])
+      end
+
+      # A literal string's bytes are its characters once the escapes are
+      # resolved. A single-byte `ToUnicode` map (two-hex-digit codes) then
+      # re-maps each byte the way the hex path does; a wider map describes
+      # multi-byte codes this operand type cannot carry, so the text stands.
+      private def decode_literal_text(text : String, map : Hash(String, String)?) : String
+        decoded = unescape_literal_string(text)
+        return decoded if map.nil? || map.empty?
+
+        key_length = map.keys.first?.try(&.size) || 4
+        return decoded unless key_length == 2
+
+        String.build do |io|
+          decoded.each_byte do |byte|
+            code = byte.to_s(16).upcase.rjust(2, '0')
+            io << (map[code]? || byte.chr)
+          end
+        end
+      end
+
+      private def unescape_literal_string(text : String) : String
+        String.build do |io|
+          index = 0
+          while index < text.size
+            if text[index] == '\\'
+              index = append_escape(io, text, index + 1)
+            else
+              io << text[index]
+              index += 1
+            end
+          end
+        end
+      end
+
+      # Writes the escape whose backslash sits just before `index`, returning
+      # the index of the next unread character.
+      private def append_escape(io : IO, text : String, index : Int32) : Int32
+        return index if index >= text.size
+
+        escape = text[index]
+        case escape
+        when 'n'            then io << '\n'
+        when 'r'            then io << '\r'
+        when 't'            then io << '\t'
+        when 'b'            then io << '\b'
+        when 'f'            then io << '\f'
+        when '(', ')', '\\' then io << escape
+        when '\r', '\n'
+          # A backslash before an end-of-line splices the next line in.
+          return index + 2 if escape == '\r' && text[index + 1]? == '\n'
+        when '0'..'7'
+          return append_octal_escape(io, text, index)
+        else
+          io << escape
+        end
+        index + 1
+      end
+
+      private def append_octal_escape(io : IO, text : String, index : Int32) : Int32
+        digits = text[index].to_s
+        cursor = index
+        while digits.size < 3
+          cursor += 1
+          next_digit = text[cursor]?
+          break if next_digit.nil?
+          break unless next_digit.as(Char).in?('0'..'7')
+          digits += next_digit.as(Char)
+        end
+        io << (digits.to_i(8) & 0xFF).chr
+        cursor + 1
       end
 
       private def decode_hex_text(hex : String, map : Hash(String, String)?) : String

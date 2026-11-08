@@ -34,14 +34,14 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 374 files, 0 failures and `crystal spec` 3296 examples,
+leaves. Expect `ameba` 374 files, 0 failures and `crystal spec` 3299 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 10's last two cells** — the in-memory ranking characterization (`top_n_ranks_document_by_best_finite_embedding`) and the PDF loader's `file-id-verifiers.pdf` extraction gap (fix it or record the divergence). The store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism fixes and EPUB work landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — the GenAI spans moved from Phase 6 (they need the transcription/image/audio operations), then provider-response normalization and the remaining builder specs. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction (the last port) all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -53,40 +53,21 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 10's last cells — the ranking cell and the PDF loader
-gap.** Phase 10's deferred list is closed and its report, WASM bounds and
-builder/request/LSH diffs landed (`5f0ff75`, `8be5a22`, `2ff11c5`). Two
-concrete things remain before the phase's tail can close:
+**Current focus: Phase 11's media modalities.** Phase 10 is complete — its last
+cells (the finite-ranking characterizations and the PDF loader's literal-string
+extraction) are the work just landed. Phase 11's deferred list carries the
+modality spans moved from Phase 6, which wait on their operations:
 
-1. **`top_n_ranks_document_by_best_finite_embedding`** (upstream
-   `vector_store/in_memory_store/tests.rs`): a document that owns both a good
-   embedding and a zero-magnitude (NaN) one must still be returned, ranked by
-   the finite one — not dropped because NaN sorts high. `ranked_results`
-   already skips non-finite scores and keeps the best finite embedding, so the
-   cell is a characterization of behavior that is in place; write it in a new
-   `spec/crig/vector_store/ranking_spec.cr`, next to the order/ties cell that
-   already lives in `spec/crig/vector_store/determinism_spec.cr` ("returns
-   documents best first, ties by id"). `top_n_excludes_non_finite_similarity`
-   is already covered by `filtering_spec.cr`'s threshold cell.
-2. **The PDF loader's `file-id-verifiers.pdf` extraction** (upstream
-   `loaders/pdf/tests.rs`): the ported cell in `spec/crig/loaders_spec.cr`
-   currently expects `{0, ""}, {1, ""}, {2, ""}` pages where upstream expects
-   `"rig-file-id-page-one-verifier-3a91\n"`,
-   `"rig-file-id-page-two-verifier-8c27\n"` and
-   `"rig-file-id-page-three-verifier-f54e\n"`.
-   That is a weakened assertion, not a port. Either make the `pdfbox` path
-   extract those pages (the other two fixtures already extract correctly) or
-   record the divergence in `plans/v43.md` with the fixture and rationale; do
-   not leave the empty strings unexplained. The file-loader and PDF
-   glob/bytes/`from_bytes_multi` cells are otherwise ported
-   (`spec/crig/loaders_spec.cr`).
-3. **After those, Phase 11's media work** is next: its deferred list carries the
-   modality spans moved from Phase 6 (they need the transcription/image/audio
-   operations), then provider-response normalization and the remaining builder
-   specs. Phase 8's automatic caching and Phase 5's signature-slot specs are
-   the portable items after that; Phase 12's packaging decisions and the
-   effect-bus observation item, and Phase 13's corpus/release gate, close the
-   plan.
+1. **The GenAI spans for transcription, image generation and audio generation**
+   (moved from Phase 6). Once those operations are wires rather than legacy
+   clients, each folds through `Operation::Traced` under a canonical span like
+   `Embedding`/`Rerank` do, recording its response's identity/usage. The span,
+   traced and near-miss specs must stay green.
+2. **Provider-response normalization for the media modalities** — the OpenAI
+   transcription usage is done; the rest of the normalization is open.
+3. **The remaining media builder specs** — the audio/image `additional_params`
+   merge/clear, the transcription nonemptiness changes and the builders'
+   default shapes are done; what a builder spec still does not pin is next.
 
 Phase 9 leftovers stay small and independent: `with_static_prefix_cache_ttl`
 waits on the encoder, and the provider-removal/rename ledger is a
@@ -144,22 +125,19 @@ upstream cell, none blocking the items above):
 
 Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
 harness are complete; Phase 4 is complete except its modality/span item, which
-lands with Phase 6. What is left, in the order to take it:
+lands with Phase 6. **Phase 10 is complete.** What is left, in the order to
+take it:
 
-1. **Phase 10 — the last two cells** (current focus, above): the mixed
-   finite/NaN ranking characterization and the PDF loader's
-   `file-id-verifiers.pdf` extraction gap. The store's report conversion, WASM
-   bounds, builder/request/LSH diffs, determinism and EPUB work are done.
-2. **Phase 11 — the media modalities**: the media spans moved from Phase 6
-   (they need their operations), then provider-response normalization and the
-   remaining builder specs.
-3. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
+1. **Phase 11 — the media modalities** (current focus, above): the media spans
+   moved from Phase 6 (they need their operations), then provider-response
+   normalization and the remaining builder specs.
+2. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
    shapes**; **Phase 5's signature-slot round-trip specs**.
-4. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
+3. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
    wires not being serializable — and Phase 9's `with_static_prefix_cache_ttl`
    (after the encoder) and provider-removal ledger.
-5. **Phase 12's packaging decisions and the effect-bus observation item**, and
+4. **Phase 12's packaging decisions and the effect-bus observation item**, and
    **Phase 13's corpus/release gate**.
 
 ### Gate baseline
@@ -167,10 +145,11 @@ lands with Phase 6. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 374 files, 0 failures (~10 min first compile)
-crystal spec                           # 3296 examples, 0 failures, 0 errors
+crystal spec                           # 3299 examples, 0 failures, 0 errors
 ```
 
-Last green at the builder additional-params commit (`2ff11c5`).
+Last green at the PDF/ranking commit (`make format`, `make lint`, `make test`),
+after `shards update` refreshed the dependencies (pdfbox included).
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). The checkout is on the external
 `extreme_ssd` volume: if a run dies with an `Input/output error` or a missing
@@ -330,7 +309,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
-| 10 | Vector stores, embeddings, loaders | in progress — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait and the builder/request/LSH diffs (including `additional_params`) are done; ranking beyond determinism (the next focus), embedding/loader changes, and the new store tests are pending |
+| 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done; the GenAI spans for those modalities (moved from Phase 6, waiting on their operations), provider-response normalization and the remaining builder specs are pending |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |

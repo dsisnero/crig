@@ -155,7 +155,11 @@ describe Crig::Loaders::PdfFileLoader do
       },
       {
         "vendor/rig/tests/data/file-id-verifiers.pdf",
-        [{0, ""}, {1, ""}, {2, ""}],
+        [
+          {0, "rig-file-id-page-one-verifier-3a91\n"},
+          {1, "rig-file-id-page-two-verifier-8c27\n"},
+          {2, "rig-file-id-page-three-verifier-f54e\n"},
+        ],
       },
       {
         "vendor/rig/tests/data/pages.pdf",
@@ -187,4 +191,58 @@ describe Crig::Loaders::PdfFileLoader do
       "Page\n3\n",
     ])
   end
+
+  # The PDF string operators, beyond the `file-id-verifiers.pdf` fixture: a
+  # literal string's parens nest and its escapes (including octal codes) resolve
+  # the way lopdf's extractor resolves them upstream, and a `TJ` array mixes
+  # literal operands with the kerning numbers.
+  it "extracts literal-string operands and their escapes" do
+    {
+      "(a\\(b\\)c)"            => "a(b)c\n",
+      "(outer (inner) tail)"   => "outer (inner) tail\n",
+      "(line\\nbreak)"         => "line\nbreak\n",
+      "(\\101\\102)"           => "AB\n",
+      "[(Hello) -250 (World)]" => "HelloWorld\n",
+    }.each do |operand, expected|
+      source = "BT\n/F1 12 Tf\n#{operand} #{operand.starts_with?('[') ? "TJ" : "Tj"}\nET"
+      actual = Crig::Loaders::PdfFileLoader(Array(UInt8))
+        .from_bytes(literal_string_pdf(source))
+        .load
+        .ignore_errors
+        .by_page
+        .ignore_errors
+        .to_a
+        .map(&.as(String))
+
+      actual.should eq([expected]), operand
+    end
+  end
+end
+
+# A one-page PDF whose content stream is `content_stream`, with a hand-computed
+# cross-reference table so the loader parses it like any other document.
+def literal_string_pdf(content_stream : String) : Array(UInt8)
+  objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] " \
+    "/Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+    "<< /Length #{content_stream.bytesize} >>\nstream\n#{content_stream}\nendstream",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ]
+
+  io = String::Builder.new
+  io << "%PDF-1.4\n"
+  offsets = [] of Int32
+  objects.each_with_index do |body, index|
+    offsets << io.bytesize
+    io << (index + 1) << " 0 obj\n" << body << "\nendobj\n"
+  end
+
+  xref_offset = io.bytesize
+  io << "xref\n0 " << (objects.size + 1) << "\n0000000000 65535 f \n"
+  offsets.each { |offset| io << offset.to_s.rjust(10, '0') << " 00000 n \n" }
+  io << "trailer\n<< /Size " << (objects.size + 1) << " /Root 1 0 R >>\n"
+  io << "startxref\n" << xref_offset << "\n%%EOF\n"
+  io.to_s.bytes.to_a
 end
