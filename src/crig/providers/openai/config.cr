@@ -443,6 +443,12 @@ module Crig
           Wire::Transcriptions.new(self, model)
         end
 
+        # The image-generation wire for `model` (upstream
+        # `OpenAIConfig::image_generation`).
+        def image_generation(model : String) : Wire::Images
+          Wire::Images.new(self, model)
+        end
+
         # Whether this dialect offers a reranking endpoint.
         def rerank? : Bool
           !@dialect.quirks.rerank_path.empty?

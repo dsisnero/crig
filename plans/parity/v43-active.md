@@ -5,10 +5,10 @@
 > gotchas, gate baseline) and the plan-file index.
 >
 > **Being worked on now:** Phase 11 — **the media modalities**: the builder and
-> provider-response specs, the three operations with their stamped responses
-> and the transcription wire have landed; what remains is the images and speech
-> wires, the provider migration onto them, and provider-response
-> normalization. **Phase 10 is complete**: the
+> provider-response specs, the three operations with their stamped responses,
+> the transcription wire and the images wire have landed; what remains is the
+> speech wire, the provider migration onto the three wires, and
+> provider-response normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
 > landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
@@ -305,9 +305,17 @@
   decoder normalizes a token-billed usage. Coverage:
   `spec/crig/providers/openai/wire/transcription_wire_spec.cr` (8 cells; the
   multipart cell is ported from `wire/modality/tests.rs`).
-- [ ] The images and speech wires (upstream's `Images`/`ImagesDecoder` and
-  `Speech`/`SpeechDecoder`, with `ImageBody`/`SpeechBody`), then the provider
-  migration: every modality still runs through its legacy
+- [x] The image-generation wire (upstream's `Images`/`ImagesDecoder`):
+  `OpenAIConfig#image_generation` builds it, and `ImageBody` names both the body
+  and the reply shape — OpenAI's `size`, xAI's `aspect_ratio` with no `size`,
+  Hyperbolic's keyed `images`, Venice's bare base64 `images` beside its
+  metadata, and the Hugging Face router's raw image bytes (model in the URL,
+  `raw` null). `additional_params` merge last; a reply with no image or a
+  non-base64 payload fails as a response error. Coverage:
+  `spec/crig/providers/openai/wire/image_wire_spec.cr` (8 cells; the xAI cell is
+  ported from `wire/modality/tests.rs`).
+- [ ] The speech wire (upstream's `Speech`/`SpeechDecoder` with `SpeechBody`),
+  then the provider migration: every modality still runs through its legacy
   `TranscriptionModel`/`ImageGenerationModel`/`AudioGenerationModel` trait and
   the clients' hand-rolled request paths. Provider-response normalization beyond
   OpenAI transcription usage is pending too.

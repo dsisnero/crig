@@ -93,6 +93,7 @@ module Crig
               verify_path: "/models",
               image_generation_path: "/v1/image/generation",
               audio_generation_path: "/v1/audio/generation",
+              image_body: ImageBody::Hyperbolic,
             ),
           )
 
@@ -190,6 +191,9 @@ module Crig
               # Transcription and image generation address `/{model}` at the
               # router root, not a fixed path under `/v1`.
               model_is_modality_path: true,
+              # The router's image endpoint takes none of OpenAI's fields and
+              # answers with the image bytes rather than a JSON envelope.
+              image_body: ImageBody::HuggingFace,
             ),
           )
 
@@ -279,6 +283,10 @@ module Crig
             quirks: Quirks.new(
               chat: Chat::Quirks.compatible,
               image_generation_path: "/image/generate",
+              # Its own endpoint, so its own body and its own reply:
+              # `width`/`height` rather than OpenAI's `size`, and `images`
+              # holding the base64 payloads themselves.
+              image_body: ImageBody::Venice,
             ),
           )
 
@@ -364,6 +372,7 @@ module Crig
               transcription_path: "/v1/audio/transcriptions",
               image_generation_path: "/v1/images/generations",
               audio_generation_path: "/v1/tts",
+              image_body: ImageBody::Xai,
               responses: ResponsesQuirks.new(
                 path: "/v1/responses",
                 system_instructions: SystemInstructionsPlacement::InputSystemMessages,
