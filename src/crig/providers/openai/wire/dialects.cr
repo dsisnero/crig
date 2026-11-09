@@ -258,6 +258,9 @@ module Crig
             quirks: Quirks.new(
               chat: Chat::Quirks.openrouter,
               verify_path: "/key",
+              # Its speech-to-text route takes the audio base64 in a JSON
+              # body, not a multipart upload.
+              transcription_body: TranscriptionBody::InputAudioJson,
               embedding: EmbeddingQuirks.new(requires_usage: false),
               # The Responses route accepts system instructions as input
               # messages.

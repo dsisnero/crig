@@ -5,9 +5,10 @@
 > gotchas, gate baseline) and the plan-file index.
 >
 > **Being worked on now:** Phase 11 — **the media modalities**: the builder and
-> provider-response specs and the three operations with their stamped responses
-> have landed; what remains is the provider wires (`Transcriptions`/`Images`/
-> `Speech`) and provider-response normalization. **Phase 10 is complete**: the
+> provider-response specs, the three operations with their stamped responses
+> and the transcription wire have landed; what remains is the images and speech
+> wires, the provider migration onto them, and provider-response
+> normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
 > landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
@@ -295,14 +296,21 @@
   are always compiled; upstream ships no per-modality fold cells (its
   `operation/modality/tests.rs` pins rerank and embeddings), so the cells
   characterize the same three facts for each modality.
-- [ ] The provider wires that reach those operations (upstream
-  `providers/openai/wire/modality.rs`'s `Transcriptions`, `Images` and
-  `Speech`, plus Gemini/Mistral/OpenRouter transcription): the port still
-  serves every modality through its legacy `TranscriptionModel`/
-  `ImageGenerationModel`/`AudioGenerationModel` traits and the clients'
-  hand-rolled request paths, so no wire encodes or decodes a media reply yet.
-  Provider-response normalization beyond OpenAI transcription usage is pending
-  too.
+- [x] The transcription wire (upstream `providers/openai/wire/modality.rs`'s
+  `Transcriptions` and `TranscriptionsDecoder`): `OpenAIConfig#transcription`
+  builds it; the body is the dialect's — OpenAI's multipart upload with the
+  model in the form (never on Azure, whose deployment is in the URL), or
+  OpenRouter's JSON `input_audio` body with `audio_format_of` and a refused
+  top-level prompt; `additional_params` must be an object on either, and the
+  decoder normalizes a token-billed usage. Coverage:
+  `spec/crig/providers/openai/wire/transcription_wire_spec.cr` (8 cells; the
+  multipart cell is ported from `wire/modality/tests.rs`).
+- [ ] The images and speech wires (upstream's `Images`/`ImagesDecoder` and
+  `Speech`/`SpeechDecoder`, with `ImageBody`/`SpeechBody`), then the provider
+  migration: every modality still runs through its legacy
+  `TranscriptionModel`/`ImageGenerationModel`/`AudioGenerationModel` trait and
+  the clients' hand-rolled request paths. Provider-response normalization beyond
+  OpenAI transcription usage is pending too.
 
 ### Phase 12 — Non-core crate splits and ECS scope (in progress)
 

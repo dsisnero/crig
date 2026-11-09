@@ -437,6 +437,12 @@ module Crig
           Wire::Rerank.new(self, model)
         end
 
+        # The transcription wire for `model` (upstream
+        # `OpenAIConfig::transcription`).
+        def transcription(model : String) : Wire::Transcriptions
+          Wire::Transcriptions.new(self, model)
+        end
+
         # Whether this dialect offers a reranking endpoint.
         def rerank? : Bool
           !@dialect.quirks.rerank_path.empty?

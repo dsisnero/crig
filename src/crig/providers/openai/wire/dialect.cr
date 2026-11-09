@@ -2,6 +2,7 @@ require "./auth"
 require "./caller_identity"
 require "./responses_quirks"
 require "./embedding_quirks"
+require "./transcription_body"
 require "./route"
 require "./chat/quirks"
 
@@ -40,6 +41,8 @@ module Crig
           getter verify_path : String
           # The transcription path.
           getter transcription_path : String
+          # Which body the transcription endpoint takes.
+          getter transcription_body : TranscriptionBody
           # The image-generation path.
           getter image_generation_path : String
           # The speech path.
@@ -83,6 +86,7 @@ module Crig
             @models_path : String = "/models",
             @verify_path : String = "/models",
             @transcription_path : String = "/audio/transcriptions",
+            @transcription_body : TranscriptionBody = TranscriptionBody::Multipart,
             @image_generation_path : String = "/images/generations",
             @audio_generation_path : String = "/audio/speech",
             @root_relative_routes : Array(String) = [] of String,
