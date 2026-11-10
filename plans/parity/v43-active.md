@@ -7,7 +7,7 @@
 > **Being worked on now:** Phase 11 — **the media modalities**: the builder and
 > provider-response specs, the three operations with their stamped responses
 > and all three provider wires have landed; what remains is the provider
-> migration onto the three wires (OpenAI done, Azure next; then retiring the legacy media traits) and
+> migration onto the three wires (OpenAI/Azure done, OpenRouter/Groq/Mistral next; then retiring the legacy media traits) and
 > provider-response normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
@@ -329,8 +329,14 @@
   through them, retiring the manual HTTP paths. Metadata and canonical spans
   are covered by six integration cells and seven split model cells. `Call`
   now preserves operation instrumentation and unary request-id telemetry on
-  success/failure (one reference-semantics regression). Azure is next, then
-  the remaining compatible and provider-specific media paths; legacy-trait
+  success/failure (one reference-semantics regression). Azure's three media
+  factories/adapters now use the same driver and AZURE dialect, with deployment
+  routing, API-key/Entra auth, language/usage, metadata, spans and unified errors.
+  Its independent speech version is exposed through client/builder and its
+  environment default; AZURE's unset request-id-header policy is preserved.
+  Coverage: five client cells, three split model cells and Phase 4's error
+  cell. Next: OpenRouter/Groq/Mistral transcription and OpenRouter speech,
+  then the remaining compatible and provider-specific media paths; legacy-trait
   retirement, streamed request-id telemetry and remaining normalization are
   registered in Phase 11's deferred list in `plans/v43.md`.
 

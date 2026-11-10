@@ -34,14 +34,14 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 389 files, 0 failures and `crystal spec` 3345 examples,
+leaves. Expect `ameba` 393 files, 0 failures and `crystal spec` 3350 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), leaving the remaining provider migrations (OpenAI is done), legacy-trait retirement and normalization. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), leaving the remaining provider migrations (OpenAI and Azure are done), legacy-trait retirement and normalization. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -96,7 +96,17 @@ provider-response cells run verbatim. What remains is the phase's headline:
    reaches the driver and unary success/failure records its request id.
    Coverage: `spec/crig/providers/openai/client_media_spec.cr`, the three
    `*_model_spec.cr` files and `spec/crig/wire/call_spec.cr` (14 cells).
-   **Next: Azure's three media paths**, then OpenRouter/Groq/Mistral,
+   **Azure's production migration is done too:** its three factories use the
+   AZURE dialect and its builder adapters delegate to them. Deployment URLs,
+   `/audio/translations`, API-key/Entra auth, transcript language and usage,
+   raw documents and canonical spans are covered by
+   `spec/crig/providers/azure/client_media_spec.cr` (5 cells), the three split
+   model cells and Phase 4's preserved-error cell. `audio_api_version` survives
+   every builder setter; `from_env` reads `AZURE_AUDIO_API_VERSION` or defaults
+   speech to `2025-04-01-preview`, while programmatic clients without one use
+   the general version. Upstream's AZURE dialect names no request-id header,
+   so the response's request id stays nil (rejected-reply headers stay whole).
+   **Next: OpenRouter/Groq/Mistral transcription and OpenRouter speech**, then
    xAI/Hyperbolic/Venice and the provider-specific Gemini/Hugging Face paths.
    After those migrations, retire the compatibility traits and move the
    shared builders onto driver models. These remaining items are registered
@@ -167,7 +177,7 @@ take it:
 1. **Phase 11 — the media modalities** (current focus, above): the builder and
    provider-response specs, the three operations, the stamped responses and all
    three provider wires are done, so what is left is the **provider migration
-   onto the wires** (Azure next; OpenAI done), then legacy-trait retirement
+   onto the wires** (OpenRouter/Groq/Mistral next; OpenAI and Azure done), then legacy-trait retirement
    and the remaining provider-response normalization.
 2. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
    shapes**; **Phase 5's signature-slot round-trip specs**.
@@ -182,12 +192,12 @@ take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 389 files, 0 failures (~10 min first compile)
-crystal spec                           # 3345 examples, 0 failures, 0 errors
+ameba src spec                         # 393 files, 0 failures (~10 min first compile)
+crystal spec                           # 3350 examples, 0 failures, 0 errors
 ```
 
-Last green with OpenAI's production media migration (`make format`,
-`make lint`, `make test`): 389 linted files and 3345 passing examples.
+Last green with Azure's production media migration (`make format`,
+`make lint`, `make test`): 393 linted files and 3350 passing examples.
 The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-speech-verification-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -360,11 +370,22 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
-| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; OpenAI now uses all three wires in production; remaining provider migrations (Azure next), legacy-trait retirement, provider-response normalization and the remaining builder specs are pending |
+| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; OpenAI and Azure now use all three wires in production; remaining provider migrations (OpenRouter/Groq/Mistral next), legacy-trait retirement, provider-response normalization and the remaining builder specs are pending |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 11 — Azure's production media paths use the three shared wires and
+  driver. Client factories and thin builder adapters preserve deployment
+  routing and API-key/Entra authentication; the manual media HTTP paths are
+  retired. The speech API version is configurable on client/builder and reads
+  its own environment variable/default. Language, token usage, provider/raw
+  metadata, canonical spans and unified errors have integration coverage.
+  Upstream's AZURE dialect leaves request-id selection unset, so response ids
+  remain nil while failure headers preserve `apim-request-id`. Coverage: five
+  new client cells, three split model cells and the Phase 4 error cell.
+  Next: OpenRouter/Groq/Mistral transcription and OpenRouter speech.
 
 - Phase 11 — OpenAI's production media paths use the three wires and the
   driver. The new client factories expose driver models directly; existing

@@ -60,23 +60,23 @@ describe "Phase 4 media transport error fidelity" do
       .azure_endpoint(base_url)
       .build
 
-    transcription_error = expect_raises(Crig::TranscriptionError) do
+    transcription_error = expect_raises(Crig::ProviderError) do
       client.transcription_model(Crig::Providers::Azure::GPT_4O)
         .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
-    expect_phase_4_http_error(transcription_error, body)
+    expect_phase_4_provider_response(transcription_error, body)
 
-    image_error = expect_raises(Crig::ImageGenerationError) do
+    image_error = expect_raises(Crig::ProviderError) do
       client.image_generation_model(Crig::Providers::Azure::GPT_4O)
         .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
-    expect_phase_4_http_error(image_error, body)
+    expect_phase_4_provider_response(image_error, body)
 
-    audio_error = expect_raises(Crig::AudioGenerationError) do
+    audio_error = expect_raises(Crig::ProviderError) do
       client.audio_generation_model(Crig::Providers::Azure::GPT_4O)
         .audio_generation(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
     end
-    expect_phase_4_http_error(audio_error, body)
+    expect_phase_4_provider_response(audio_error, body)
     http_server.close
   end
 

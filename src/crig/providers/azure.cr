@@ -110,16 +110,18 @@ module Crig
         getter auth : AzureOpenAIAuth?
         getter endpoint : String?
         getter api_version : String
+        getter audio_api_version : String?
 
         def initialize(
           @auth : AzureOpenAIAuth? = nil,
           @endpoint : String? = nil,
           @api_version : String = DEFAULT_API_VERSION,
+          @audio_api_version : String? = nil,
         )
         end
 
         def api_key(auth : AzureOpenAIAuth) : self
-          self.class.new(auth, @endpoint, @api_version)
+          self.class.new(auth, @endpoint, @api_version, @audio_api_version)
         end
 
         def api_key(token : String | Crig::Wire::Secret) : self
@@ -127,17 +129,22 @@ module Crig
         end
 
         def azure_endpoint(endpoint : String) : self
-          self.class.new(@auth, endpoint, @api_version)
+          self.class.new(@auth, endpoint, @api_version, @audio_api_version)
         end
 
         def api_version(api_version : String) : self
-          self.class.new(@auth, @endpoint, api_version)
+          self.class.new(@auth, @endpoint, api_version, @audio_api_version)
+        end
+
+        # The speech endpoint may use a different Azure API version.
+        def audio_api_version(api_version : String) : self
+          self.class.new(@auth, @endpoint, @api_version, api_version)
         end
 
         def build : Client
           auth = @auth || raise "Neither Azure API key nor token is set"
           endpoint = @endpoint || raise "AZURE_ENDPOINT not set"
-          Client.new(auth, endpoint, @api_version)
+          Client.new(auth, endpoint, @api_version, @audio_api_version)
         end
       end
 
@@ -145,8 +152,9 @@ module Crig
         getter auth : AzureOpenAIAuth
         getter endpoint : String
         getter api_version : String
+        getter audio_api_version : String?
 
-        def initialize(@auth : AzureOpenAIAuth, @endpoint : String, @api_version : String = DEFAULT_API_VERSION)
+        def initialize(@auth : AzureOpenAIAuth, @endpoint : String, @api_version : String = DEFAULT_API_VERSION, @audio_api_version : String? = nil)
         end
 
         def self.builder : ClientBuilder
@@ -164,7 +172,8 @@ module Crig
 
           api_version = ENV["AZURE_API_VERSION"]? || raise "AZURE_API_VERSION not set"
           endpoint = ENV["AZURE_ENDPOINT"]? || raise "AZURE_ENDPOINT not set"
-          new(auth, endpoint, api_version)
+          audio_api_version = ENV["AZURE_AUDIO_API_VERSION"]? || OpenAI::Wire::Dialects::AZURE_DEFAULT_AUDIO_API_VERSION
+          new(auth, endpoint, api_version, audio_api_version)
         end
 
         def self.from_val(input : AzureOpenAIClientParams) : self
@@ -205,18 +214,6 @@ module Crig
 
         def post_chat_completion(deployment_id : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
           post_json(chat_completion_path(deployment_id), body, headers)
-        end
-
-        def post_transcription(deployment_id : String, body : String, content_type : String) : HTTP::Client::Response
-          post(deployment_path(deployment_id, "audio/translations"), body, content_type, "application/json")
-        end
-
-        def post_image_generation(deployment_id : String, body : String) : HTTP::Client::Response
-          post_json(deployment_path(deployment_id, "images/generations"), body)
-        end
-
-        def post_audio_generation(deployment_id : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
-          post_json(deployment_path(deployment_id, "audio/speech"), body, {"Accept" => "application/octet-stream"}.merge(headers))
         end
 
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
@@ -390,147 +387,14 @@ module Crig
         end
       end
 
-      struct TranscriptionModel
-        include Crig::TranscriptionModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String)
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def transcription_request : Crig::TranscriptionRequestBuilder
-          Crig::TranscriptionRequestBuilder.new(self)
-        end
-
-        def transcription(request : Crig::TranscriptionRequest)
-          io = IO::Memory.new
-          form = HTTP::FormData::Builder.new(io)
-          form.file("file", IO::Memory.new(request.data), HTTP::FormData::FileMetadata.new(filename: request.filename))
-          if prompt = request.prompt
-            form.field("prompt", prompt)
-          end
-          if temperature = request.temperature
-            form.field("temperature", temperature.to_s)
-          end
-          if additional_params = request.additional_params
-            additional_params.as_h.each do |key, value|
-              form.field(key, value.to_s)
-            end
-          end
-          form.finish
-
-          response = @client.post_transcription(@model, io.to_s, form.content_type)
-          text = response.body
-          raise Crig::TranscriptionError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(text)
-          if error = parsed["message"]?
-            raise Crig::TranscriptionError.new(error.as_s)
-          elsif error = parsed["error"]?
-            raise Crig::TranscriptionError.new(error["message"].as_s)
-          end
-
-          TranscriptionResponse.from_json(text).to_crig_response
-        end
-      end
-
-      struct ImageGenerationModel
-        include Crig::ImageGenerationModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String)
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def image_generation_request : Crig::ImageGenerationRequestBuilder
-          Crig::ImageGenerationRequestBuilder.new(self)
-        end
-
-        def image_generation(request : Crig::ImageGenerationRequest)
-          payload = OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "prompt", request.prompt
-              json.field "size", "#{request.width}x#{request.height}"
-              json.field "response_format", "b64_json"
-            end
-          end
-
-          merged_payload = if additional_params = request.additional_params
-                             JSON.parse(OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
-                           else
-                             payload
-                           end
-
-          response = @client.post_image_generation(@model, merged_payload.to_json)
-          text = response.body
-          raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers) unless response.success?
-
-          parsed = JSON.parse(text)
-          if error = parsed["message"]?
-            raise Crig::ImageGenerationError.new(error.as_s)
-          elsif error = parsed["error"]?
-            raise Crig::ImageGenerationError.new(error["message"].as_s)
-          end
-
-          ImageGenerationResponse.from_json(text).to_crig_response
-        end
-      end
-
-      struct AudioGenerationModel
-        include Crig::AudioGenerationModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String)
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def audio_generation_request : Crig::AudioGenerationRequestBuilder
-          Crig::AudioGenerationRequestBuilder.new(self)
-        end
-
-        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
-          payload = OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "input", request.text
-              json.field "voice", request.voice
-              json.field "speed", request.speed
-            end
-          end
-
-          merged_payload = if additional_params = request.additional_params
-                             JSON.parse(OpenAI.merge_json_hashes(payload.as_h, additional_params.as_h).to_json)
-                           else
-                             payload
-                           end
-
-          response = @client.post_audio_generation(@model, merged_payload.to_json)
-          raise Crig::AudioGenerationError.from_http_response(response.status_code, response.body, response.headers) unless response.status_code < 400
-
-          bytes = response.body.to_slice
-          Crig::AudioGenerationResponse.new(bytes)
-        end
-      end
-
       struct Client
         include Crig::CompletionClient(Crig::Providers::Azure::CompletionModel)
       end
     end
   end
 end
+
+require "./azure/transcription_model"
+require "./azure/image_generation_model"
+require "./azure/audio_generation_model"
+require "./azure/client_media"
