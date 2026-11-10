@@ -5,9 +5,9 @@
 > gotchas, gate baseline) and the plan-file index.
 >
 > **Being worked on now:** Phase 11 — **the media modalities**: the builder and
-> provider-response specs, the three operations with their stamped responses,
-> the transcription wire and the images wire have landed; what remains is the
-> speech wire, the provider migration onto the three wires, and
+> provider-response specs, the three operations with their stamped responses
+> and all three provider wires have landed; what remains is the provider
+> migration onto the three wires (then retiring the legacy media traits) and
 > provider-response normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
@@ -314,8 +314,18 @@
   non-base64 payload fails as a response error. Coverage:
   `spec/crig/providers/openai/wire/image_wire_spec.cr` (8 cells; the xAI cell is
   ported from `wire/modality/tests.rs`).
-- [ ] The speech wire (upstream's `Speech`/`SpeechDecoder` with `SpeechBody`),
-  then the provider migration: every modality still runs through its legacy
+- [x] The speech wire (upstream's `Speech`/`SpeechDecoder`):
+  `OpenAIConfig#audio_generation` builds it, and `SpeechBody` names both the
+  body and the reply shape — OpenAI's `{model, input, voice, speed}`, xAI's
+  `{text, voice_id, language}` with `eve` as the default voice, and
+  Hyperbolic's `{language, speaker, text, speed}` answered with base64 audio.
+  `additional_params` merge last and the URL carries the speech endpoint's own
+  `api-version` (`#speech_api_version`). Coverage:
+  `spec/crig/providers/openai/wire/speech_wire_spec.cr` (12 cells; three are
+  ported from `wire/modality/tests.rs`), including canonical standard Base64
+  validation matching upstream `BASE64_STANDARD`.
+- [ ] The provider migration onto the three wires (then retiring the legacy
+  media traits): every modality still runs through its
   `TranscriptionModel`/`ImageGenerationModel`/`AudioGenerationModel` trait and
   the clients' hand-rolled request paths. Provider-response normalization beyond
   OpenAI transcription usage is pending too.

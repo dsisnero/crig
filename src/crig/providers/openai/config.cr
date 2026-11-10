@@ -396,6 +396,20 @@ module Crig
           end
         end
 
+        # The `api-version` Azure's speech endpoint is versioned by (upstream
+        # `OpenAIConfig::speech_api_version`): its own when the configuration
+        # names one, else the general one.
+        def speech_api_version : String?
+          @audio_api_version || @api_version
+        end
+
+        # The speech endpoint's URL for `model` (upstream's `uri_versioned`
+        # call in `Speech::encode`): the deployment routing applies, and the
+        # version is the speech endpoint's own.
+        def speech_uri(path : String, model : String? = nil) : String
+          uri_versioned(path, deployment(model), speech_api_version)
+        end
+
         # Resolve a fixed or model-addressed modality URL.
         #
         # Raises when the selected sub-route does not serve model-routed
@@ -447,6 +461,12 @@ module Crig
         # `OpenAIConfig::image_generation`).
         def image_generation(model : String) : Wire::Images
           Wire::Images.new(self, model)
+        end
+
+        # The speech wire for `model` (upstream
+        # `OpenAIConfig::audio_generation`).
+        def audio_generation(model : String) : Wire::Speech
+          Wire::Speech.new(self, model)
         end
 
         # Whether this dialect offers a reranking endpoint.

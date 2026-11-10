@@ -4,6 +4,7 @@ require "./responses_quirks"
 require "./embedding_quirks"
 require "./transcription_body"
 require "./image_body"
+require "./speech_body"
 require "./route"
 require "./chat/quirks"
 
@@ -46,6 +47,8 @@ module Crig
           getter transcription_body : TranscriptionBody
           # Which body and reply the image endpoint takes.
           getter image_body : ImageBody
+          # Which body and reply the speech endpoint takes.
+          getter speech_body : SpeechBody
           # The image-generation path.
           getter image_generation_path : String
           # The speech path.
@@ -91,6 +94,7 @@ module Crig
             @transcription_path : String = "/audio/transcriptions",
             @transcription_body : TranscriptionBody = TranscriptionBody::Multipart,
             @image_body : ImageBody = ImageBody::OpenAi,
+            @speech_body : SpeechBody = SpeechBody::OpenAi,
             @image_generation_path : String = "/images/generations",
             @audio_generation_path : String = "/audio/speech",
             @root_relative_routes : Array(String) = [] of String,

@@ -94,6 +94,9 @@ module Crig
               image_generation_path: "/v1/image/generation",
               audio_generation_path: "/v1/audio/generation",
               image_body: ImageBody::Hyperbolic,
+              # Speech is addressed by *language* here, and answered with the
+              # audio base64-encoded in a JSON envelope.
+              speech_body: SpeechBody::Hyperbolic,
             ),
           )
 
@@ -373,6 +376,7 @@ module Crig
               image_generation_path: "/v1/images/generations",
               audio_generation_path: "/v1/tts",
               image_body: ImageBody::Xai,
+              speech_body: SpeechBody::Xai,
               responses: ResponsesQuirks.new(
                 path: "/v1/responses",
                 system_instructions: SystemInstructionsPlacement::InputSystemMessages,
