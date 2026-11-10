@@ -5,8 +5,9 @@ require "./mode"
 module Crig
   module Wire
     # What the driver knows about a call before its first frame
-    # (upstream #2538).
-    struct Call
+    # (upstream #2538). Reference semantics preserve the instrumentation an
+    # operation writes through upstream's `&mut Call` for the driver's use.
+    class Call
       # What the wire says about itself.
       getter wire : Descriptor
       # How the reply arrives.

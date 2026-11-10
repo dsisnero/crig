@@ -7,7 +7,7 @@
 > **Being worked on now:** Phase 11 — **the media modalities**: the builder and
 > provider-response specs, the three operations with their stamped responses
 > and all three provider wires have landed; what remains is the provider
-> migration onto the three wires (then retiring the legacy media traits) and
+> migration onto the three wires (OpenAI done, Azure next; then retiring the legacy media traits) and
 > provider-response normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
@@ -324,11 +324,15 @@
   `spec/crig/providers/openai/wire/speech_wire_spec.cr` (12 cells; three are
   ported from `wire/modality/tests.rs`), including canonical standard Base64
   validation matching upstream `BASE64_STANDARD`.
-- [ ] The provider migration onto the three wires (then retiring the legacy
-  media traits): every modality still runs through its
-  `TranscriptionModel`/`ImageGenerationModel`/`AudioGenerationModel` trait and
-  the clients' hand-rolled request paths. Provider-response normalization beyond
-  OpenAI transcription usage is pending too.
+- [ ] The provider migration onto the three wires: OpenAI's three client
+  factories now return driver models; its existing builder adapters delegate
+  through them, retiring the manual HTTP paths. Metadata and canonical spans
+  are covered by six integration cells and seven split model cells. `Call`
+  now preserves operation instrumentation and unary request-id telemetry on
+  success/failure (one reference-semantics regression). Azure is next, then
+  the remaining compatible and provider-specific media paths; legacy-trait
+  retirement, streamed request-id telemetry and remaining normalization are
+  registered in Phase 11's deferred list in `plans/v43.md`.
 
 ### Phase 12 — Non-core crate splits and ECS scope (in progress)
 

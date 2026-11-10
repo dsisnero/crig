@@ -58,6 +58,7 @@ module Crig
       private def perform(request, routed : Bool)
         # Assigned before the reply opens so the failure below can name it.
         path = ""
+        call : Wire::Call? = nil
         begin
           descriptor = @wire.describe
           op = W::Op.new
@@ -68,6 +69,7 @@ module Crig
           path = request_path(payload.request)
           shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
           opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary)).open
+          record_request_id(call, opened.request_id)
           shared.request_id = opened.request_id
           shared.document = opened.document
           shared.route = opened.route || ""
@@ -104,7 +106,16 @@ module Crig
           # no reply was read, so there is no path to name.
           raise error.into_provider_error
         rescue error : Crig::ProviderError
+          record_request_id(call, error.provider_request_id)
           raise routed ? Crig::Model.with_route(error, name, path) : error
+        end
+      end
+
+      # The transport request id belongs to the call's instrumented span on
+      # success and on a rejected reply (upstream `driver::record_request_id`).
+      private def record_request_id(call : Wire::Call?, request_id : String?) : Nil
+        if request_id && (span = call.try(&.span))
+          span.record_field("rig.provider_request_id", request_id)
         end
       end
 
