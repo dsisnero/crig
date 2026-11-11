@@ -147,7 +147,7 @@ describe "Azure client media factories" do
       errors = [] of Crig::ProviderError
       capture = with_span_capture do
         begin
-          client.transcription_model("speech").transcription(Crig::TranscriptionRequest.new("abc".to_slice, "a.wav"))
+          client.transcription("speech").call(Crig::TranscriptionRequest.new("abc".to_slice, "a.wav"))
         rescue error : Crig::ProviderError
           errors << error
         end

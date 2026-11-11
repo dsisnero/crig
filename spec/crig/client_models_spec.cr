@@ -218,45 +218,6 @@ describe Crig::ImageGenerationModelHandle, tags: %w[image_generation model_handl
     end
   end
 end
-
-describe Crig::TranscriptionClient(FakeTranscriptionClientModel), tags: %w[transcription client] do
-  it "builds transcription models through the client interface" do
-    client = FakeTranscriptionClient.new
-    model = client.transcription_model("whisper-1")
-    response = model.transcription_request.data(Bytes[1_u8, 2_u8]).filename("clip.wav").send
-
-    model.name.should eq("whisper-1")
-    response.raw.as_s.should eq("transcription:whisper-1")
-    model.last_request.try(&.filename).should eq("clip.wav")
-  end
-end
-
-describe Crig::TranscriptionClientDyn, tags: %w[transcription client_dyn] do
-  it "builds dynamic transcription models" do
-    client = FakeTranscriptionClient.new.as(Crig::TranscriptionClientDyn)
-    model = client.transcription_model("whisper-1")
-    response = model.transcription_request.data(Bytes[1_u8, 2_u8]).send
-
-    response.raw.as_s.should eq("transcription:whisper-1")
-  end
-end
-
-describe Crig::TranscriptionModelHandle, tags: %w[transcription model_handle] do
-  it "wraps a dynamic transcription model for the request builder" do
-    inner = FakeTranscriptionClientModel.new("whisper-1").as(Crig::TranscriptionModelDyn)
-    handle = Crig::TranscriptionModelHandle.new(inner)
-    response = handle.transcription_request.data(Bytes[1_u8, 2_u8]).send
-
-    response.raw.as_s.should eq("transcription:whisper-1")
-  end
-
-  it "raises on the unsupported make path" do
-    expect_raises(Exception, "Invalid method: Cannot make a TranscriptionModelHandle from a client + model identifier") do
-      Crig::TranscriptionModelHandle.make(nil, "whisper-1")
-    end
-  end
-end
-
 describe "media generation error helpers" do
   it "exposes audio-generation error variants with source retention" do
     error = Crig::AudioGenerationError.provider_error("audio failed")
@@ -276,15 +237,5 @@ describe "media generation error helpers" do
     error.kind.should eq(Crig::ImageGenerationError::Kind::ResponseError)
     json.kind.should eq(Crig::ImageGenerationError::Kind::JsonError)
     json.source_error.should be_a(Exception)
-  end
-
-  it "exposes transcription error variants with source retention" do
-    error = Crig::TranscriptionError.http_error(Exception.new("timeout"))
-    provider = Crig::TranscriptionError.provider_error("unavailable")
-
-    error.message.should eq("HttpError: timeout")
-    error.kind.should eq(Crig::TranscriptionError::Kind::HttpError)
-    error.source_error.should be_a(Exception)
-    provider.kind.should eq(Crig::TranscriptionError::Kind::ProviderError)
   end
 end

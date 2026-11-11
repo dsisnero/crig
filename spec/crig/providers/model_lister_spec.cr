@@ -62,16 +62,16 @@ describe Crig::Providers::OpenRouter::AudioGenerationModel do
   end
 end
 
-describe Crig::Providers::OpenRouter::TranscriptionModel do
-  it "instantiates with model constants" do
+describe "Crig::Providers::OpenRouter transcription ids" do
+  it "names the transcription models" do
     Crig::Providers::OpenRouter::WHISPER_1.should eq("openai/whisper-1")
     Crig::Providers::OpenRouter::CHIRP_3.should eq("google/chirp-3")
   end
 
-  it "creates a transcription model through the client" do
+  it "builds the transcription model through the client's factory" do
     client = Crig::Providers::OpenRouter::Client.new("test-key")
-    model = client.transcription_model(Crig::Providers::OpenRouter::WHISPER_1)
-    model.should be_a(Crig::Providers::OpenRouter::TranscriptionModel)
-    model.model.should eq(Crig::Providers::OpenRouter::WHISPER_1)
+    model = client.transcription(Crig::Providers::OpenRouter::WHISPER_1)
+    model.id.should eq(Crig::Providers::OpenRouter::WHISPER_1)
+    model.name.should eq("openrouter")
   end
 end

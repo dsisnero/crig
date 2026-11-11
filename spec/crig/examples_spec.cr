@@ -2259,20 +2259,27 @@ describe Crig::Examples::Transcription, tags: %w[examples transcription] do
     huggingface = Crig::Examples::Transcription.huggingface_model(Crig::Providers::HuggingFace::Client.new("test-key"))
     mistral = Crig::Examples::Transcription.mistral_model(Crig::Providers::Mistral::Client.new("test-key"))
 
-    openai.model.should eq(Crig::Providers::OpenAI::WHISPER_1)
-    gemini.model.should eq(Crig::Providers::Gemini::GEMINI_2_0_FLASH)
-    azure.model.should eq("whisper")
-    groq.model.should eq(Crig::Providers::Groq::WHISPER_LARGE_V3)
-    huggingface.model.should eq("whisper-large-v3")
-    mistral.model.should eq(Crig::Providers::Mistral::VOXTRAL_MINI)
+    openai.id.should eq(Crig::Providers::OpenAI::WHISPER_1)
+    gemini.id.should eq(Crig::Providers::Gemini::GEMINI_2_0_FLASH)
+    azure.id.should eq("whisper")
+    groq.id.should eq(Crig::Providers::Groq::WHISPER_LARGE_V3)
+    huggingface.id.should eq("whisper-large-v3")
+    mistral.id.should eq(Crig::Providers::Mistral::VOXTRAL_MINI)
   end
 
   it "transcribes a file through a provided transcription model" do
     path = "#{Dir.current}/tmp_transcription_fixture.txt"
     File.write(path, "audio-bytes")
     begin
-      text = Crig::Examples::Transcription.transcribe(FakeTranscriptionClientModel.new("whisper-1"), path)
-      text.should eq("text:whisper-1")
+      client = Crig::Providers::HuggingFace::Client.new("hf-key", "http://127.0.0.1:1")
+      model = Crig::Driver::Model.new(
+        client.config.transcription("whisper-large-v3"),
+        WireSpecLocalTransport.new(
+          [Crig::HttpClient::WireFrame.text(%({"text":"text:whisper-large-v3"}))],
+        ),
+      )
+      text = Crig::Examples::Transcription.transcribe(model, path)
+      text.should eq("text:whisper-large-v3")
     ensure
       File.delete(path) if File.exists?(path)
     end

@@ -64,8 +64,7 @@ end
 
 describe Crig::TranscriptionRequestBuilder do
   it "builds transcription requests" do
-    model = FakeTranscriptionModel.new
-    request = Crig::TranscriptionRequestBuilder.new(model)
+    request = Crig::TranscriptionRequestBuilder.new(Bytes.empty)
       .data(Bytes[1_u8, 2_u8, 3_u8])
       .filename("audio.mp3")
       .language("en")
@@ -84,7 +83,6 @@ describe Crig::TranscriptionRequestBuilder do
   end
 
   it "loads transcription data from a file path" do
-    model = FakeTranscriptionModel.new
     dir = File.join(Dir.tempdir, "crig-transcription-builder-#{Random::Secure.hex(8)}")
     Dir.mkdir_p(dir)
     path = File.join(dir, "sample.wav")
@@ -92,7 +90,7 @@ describe Crig::TranscriptionRequestBuilder do
     begin
       File.write(path, "abc")
 
-      request = Crig::TranscriptionRequestBuilder.new(model)
+      request = Crig::TranscriptionRequestBuilder.new(Bytes.empty)
         .load_file(path)
         .build
 
@@ -105,8 +103,7 @@ describe Crig::TranscriptionRequestBuilder do
   end
 
   it "merges transcription additional params" do
-    model = FakeTranscriptionModel.new
-    request = Crig::TranscriptionRequestBuilder.new(model)
+    request = Crig::TranscriptionRequestBuilder.new(Bytes.empty)
       .data(Bytes[1_u8])
       .additional_params(JSON.parse(%({"a":1})))
       .additional_params(JSON.parse(%({"b":2})))
@@ -116,18 +113,5 @@ describe Crig::TranscriptionRequestBuilder do
     params = request.additional_params.as(JSON::Any)
     params["a"].as_i.should eq(1)
     params["b"].as_i.should eq(2)
-  end
-
-  it "sends transcription requests through a model" do
-    model = FakeTranscriptionModel.new
-    response = Crig::TranscriptionRequestBuilder.new(model)
-      .data(Bytes[1_u8, 2_u8])
-      .filename("audio.mp3")
-      .send
-
-    response.text.should eq("hello world")
-    response.raw.as_s.should eq("raw-transcription")
-    model.last_request.should_not be_nil
-    model.last_request.as(Crig::TranscriptionRequest).filename.should eq("audio.mp3")
   end
 end

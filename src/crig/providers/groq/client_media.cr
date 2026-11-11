@@ -3,14 +3,11 @@ require "../openai/wire/transcription_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./transcription_model"
 
 module Crig
   module Providers
     module Groq
       struct Client
-        include Crig::TranscriptionClient(Crig::Providers::Groq::TranscriptionModel)
-
         # The configuration the media wires this client builds come from
         # (upstream `OpenAIConfig` on the GROQ dialect): the credential, the
         # base URL and the dialect's policy.

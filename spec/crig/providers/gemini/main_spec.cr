@@ -475,7 +475,7 @@ describe Crig::Providers::Gemini::CodeExecutionResult do
   end
 end
 
-describe Crig::Providers::Gemini::TranscriptionModel do
+describe "Crig::Providers::Gemini transcription" do
   it "posts generateContent transcription requests and extracts the returned text" do
     server = FakeGeminiGenerateContentServer.new do |_request|
       {
@@ -489,8 +489,8 @@ describe Crig::Providers::Gemini::TranscriptionModel do
     spawn { http_server.listen }
 
     client = Crig::Providers::Gemini::Client.new("gemini-key", "http://127.0.0.1:#{address.port}")
-    response = client.transcription_model("gemini-2.0-flash")
-      .transcription(
+    response = client.transcription("gemini-2.0-flash")
+      .call(
         Crig::TranscriptionRequest.new(
           "abc".to_slice,
           "speech.wav",
@@ -528,8 +528,8 @@ describe Crig::Providers::Gemini::TranscriptionModel do
     client = Crig::Providers::Gemini::Client.new("gemini-key", "http://127.0.0.1:#{address.port}")
 
     error = expect_raises(Crig::ProviderError) do
-      client.transcription_model("gemini-2.0-flash")
-        .transcription(Crig::TranscriptionRequest.new("abc".to_slice, "speech.unknown"))
+      client.transcription("gemini-2.0-flash")
+        .call(Crig::TranscriptionRequest.new("abc".to_slice, "speech.unknown"))
     end
     error.kind.should eq(Crig::ErrorKind::ProviderResponse)
     error.provider_response_status.should eq(400)

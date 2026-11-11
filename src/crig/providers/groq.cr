@@ -255,10 +255,6 @@ module Crig
           CompletionModel.new(self, model)
         end
 
-        def transcription_model(model : String) : TranscriptionModel
-          TranscriptionModel.new(self, model)
-        end
-
         def post_json(path : String, body : String, accept : String = "application/json") : HTTP::Client::Response
           HTTP::Client.exec(
             "POST",
@@ -355,5 +351,4 @@ module Crig
 end
 
 require "./groq/model_listing"
-require "./groq/transcription_model"
 require "./groq/client_media"

@@ -7,5 +7,4 @@ module Crig
   end
 end
 
-require "./transcription_model"
 require "./client_media"

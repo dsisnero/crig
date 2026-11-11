@@ -7,7 +7,6 @@ require "./extractor"
 require "./image_generation"
 require "./model"
 require "./streaming"
-require "./transcription"
 require "./client/base"
 
 require "./client/audio_generation"
@@ -16,7 +15,6 @@ require "./client/completion"
 require "./client/embeddings"
 require "./client/image_generation"
 require "./client/model_listing"
-require "./client/transcription"
 require "./client/verify"
 
 module Crig
@@ -42,9 +40,6 @@ module Crig
   alias ModelLister = Client::ModelLister
   alias ModelListingClient = Client::ModelListingClient
   alias ProviderFactory = Client::ProviderFactory
-  alias TranscriptionClient = Client::TranscriptionClient
-  alias TranscriptionClientDyn = Client::TranscriptionClientDyn
-  alias TranscriptionModelHandle = Client::TranscriptionModelHandle
   alias VerifyClient = Client::VerifyClient
   alias VerifyClientDyn = Client::VerifyClientDyn
 end

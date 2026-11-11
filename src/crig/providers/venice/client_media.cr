@@ -5,12 +5,9 @@ require "../openai/wire/speech_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./transcription_model"
 
 module Crig::Providers::Venice
   struct Client
-    include Crig::TranscriptionClient(Crig::Providers::Venice::TranscriptionModel)
-
     # The configuration the media wires this client builds come from
     # (upstream `OpenAIConfig` on the VENICE dialect): the credential, the base
     # URL and the dialect's policy. The base already carries `/api/v1`, so the

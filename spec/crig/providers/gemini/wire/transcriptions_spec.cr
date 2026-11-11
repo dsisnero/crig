@@ -60,7 +60,7 @@ describe Crig::Providers::Gemini::Wire::Transcriptions do
     part["inlineData"]["mimeType"].as_s.should eq("audio/mpeg")
     part["thought"].as_bool.should be_false
     body["systemInstruction"]["parts"][0]["text"].as_s.should eq(
-      Crig::Providers::Gemini::TRANSCRIPTION_PREAMBLE,
+      Crig::Providers::Gemini::Wire::Transcriptions::TRANSCRIPTION_PREAMBLE,
     )
     body["systemInstruction"]["role"].as_s.should eq("model")
     body["generationConfig"]?.should be_nil

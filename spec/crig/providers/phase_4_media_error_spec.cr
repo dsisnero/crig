@@ -51,8 +51,8 @@ describe "Phase 4 media transport error fidelity" do
       .build
 
     transcription_error = expect_raises(Crig::ProviderError) do
-      client.transcription_model(Crig::Providers::Azure::GPT_4O)
-        .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
+      client.transcription(Crig::Providers::Azure::GPT_4O)
+        .call(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
     expect_phase_4_provider_response(transcription_error, body)
 
@@ -82,8 +82,8 @@ describe "Phase 4 media transport error fidelity" do
     expect_phase_4_provider_response(image_error, body)
 
     transcription_error = expect_raises(Crig::ProviderError) do
-      client.transcription_model("openai/whisper-large-v3")
-        .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
+      client.transcription("openai/whisper-large-v3")
+        .call(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
     expect_phase_4_provider_response(transcription_error, body)
     http_server.close
@@ -101,8 +101,8 @@ describe "Phase 4 media transport error fidelity" do
     expect_phase_4_provider_response(audio_error, body)
 
     transcription_error = expect_raises(Crig::ProviderError) do
-      client.transcription_model("openai/gpt-4o-mini-transcribe")
-        .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
+      client.transcription("openai/gpt-4o-mini-transcribe")
+        .call(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
     expect_phase_4_provider_response(transcription_error, body)
     http_server.close

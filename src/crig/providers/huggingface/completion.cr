@@ -9,6 +9,11 @@ module Crig
       QWEN2_VL             = "Qwen/Qwen2-VL-7B-Instruct"
       QWEN_QVQ_PREVIEW     = "Qwen/QVQ-72B-Preview"
 
+      # Transcription model identifiers (upstream `huggingface.rs`).
+      WHISPER_LARGE_V3       = "openai/whisper-large-v3"
+      WHISPER_LARGE_V3_TURBO = "openai/whisper-large-v3-turbo"
+      WHISPER_SMALL          = "openai/whisper-small"
+
       struct CompletionModel
         include Crig::Completion::CompletionModel
 

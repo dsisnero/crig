@@ -167,10 +167,6 @@ module Crig
         def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
           EmbeddingModel.new(self, model, ndims)
         end
-
-        def transcription_model(model : String) : TranscriptionModel
-          TranscriptionModel.new(self, model)
-        end
       end
     end
   end

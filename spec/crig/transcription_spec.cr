@@ -30,14 +30,14 @@ describe Crig::TranscriptionRequestBuilder do
     begin
       cases = [
         {
-          Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
             .data(Bytes[1_u8, 2_u8, 3_u8])
             .build,
           %({"data":[1,2,3],"filename":"file","language":null,"prompt":null,) +
           %("temperature":null,"additional_params":null}),
         },
         {
-          Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
             .data(Bytes[1_u8])
             .filename("a.mp3")
             .language("en")
@@ -50,7 +50,7 @@ describe Crig::TranscriptionRequestBuilder do
         {
           # Repeated calls merge key by key, later keys winning the whole value
           # — a nested object is replaced, not merged deeper.
-          Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
             .data(Bytes[1_u8])
             .additional_params(JSON.parse(%({"a":1,"nested":{"x":1}})))
             .additional_params(JSON.parse(%({"b":2,"nested":{"y":2}})))
@@ -59,7 +59,7 @@ describe Crig::TranscriptionRequestBuilder do
           %("temperature":null,"additional_params":{"a":1,"b":2,"nested":{"y":2}}}),
         },
         {
-          Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
             .load_file(path)
             .build,
           %({"data":[9,8,7],"filename":"clip.wav","language":null,"prompt":null,) +
@@ -67,7 +67,7 @@ describe Crig::TranscriptionRequestBuilder do
         },
         {
           # Clearing the name restores the default without dropping the audio.
-          Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
             .load_file(path)
             .filename(nil)
             .build,
@@ -86,7 +86,7 @@ describe Crig::TranscriptionRequestBuilder do
   end
 
   it "does not validate data for nonemptiness (upstream #2583)" do
-    request = Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new).build
+    request = Crig::TranscriptionRequestBuilder.new(Bytes.empty).build
 
     request.data.should be_empty
     request.filename.should eq("file")
@@ -94,7 +94,7 @@ describe Crig::TranscriptionRequestBuilder do
   end
 
   it "restores the default filename when cleared" do
-    request = Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+    request = Crig::TranscriptionRequestBuilder.new(Bytes.empty)
       .data(Bytes[1_u8, 2_u8, 3_u8])
       .filename("a.mp3")
       .filename(nil)
@@ -104,7 +104,7 @@ describe Crig::TranscriptionRequestBuilder do
   end
 
   it "clears additional params on none" do
-    request = Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new)
+    request = Crig::TranscriptionRequestBuilder.new(Bytes.empty)
       .data(Bytes[1_u8])
       .additional_params(JSON.parse(%({"a":1})))
       .additional_params_opt(nil)
@@ -115,7 +115,7 @@ describe Crig::TranscriptionRequestBuilder do
 
   it "raises reading a missing file" do
     expect_raises(File::NotFoundError) do
-      Crig::TranscriptionRequestBuilder.new(FakeTranscriptionModel.new).load_file("/nonexistent/rig/clip.wav")
+      Crig::TranscriptionRequestBuilder.new(Bytes.empty).load_file("/nonexistent/rig/clip.wav")
     end
   end
 end

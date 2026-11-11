@@ -8,7 +8,6 @@ end
 require "./huggingface/client"
 require "./huggingface/completion"
 require "./huggingface/image_generation"
-require "./huggingface/transcription"
 
 module Crig
   module Providers

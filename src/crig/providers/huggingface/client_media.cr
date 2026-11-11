@@ -4,14 +4,12 @@ require "../openai/wire/image_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./transcription"
 require "./image_generation"
 
 module Crig
   module Providers
     module HuggingFace
       struct Client
-        include Crig::TranscriptionClient(Crig::Providers::HuggingFace::TranscriptionModel)
         include Crig::ImageGenerationClient(Crig::Providers::HuggingFace::ImageGenerationModel)
 
         # The configuration the media wires this client builds come from

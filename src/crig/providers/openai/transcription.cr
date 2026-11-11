@@ -105,5 +105,3 @@ module Crig
     end
   end
 end
-
-require "./transcription_model"

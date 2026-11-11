@@ -196,8 +196,8 @@ describe Crig::Providers::HuggingFace::CompletionModel do
     )
 
     expect_raises(Crig::Client::ProviderClientError, "transcription endpoint is not supported yet for together") do
-      client.transcription_model(Crig::Providers::HuggingFace::WHISPER_LARGE_V3)
-        .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
+      client.transcription(Crig::Providers::HuggingFace::WHISPER_LARGE_V3)
+        .call(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
   end
 end

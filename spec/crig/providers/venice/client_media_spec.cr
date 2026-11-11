@@ -61,13 +61,17 @@ describe "Venice client media factories" do
     end
   end
 
-  it "keeps the compatibility transcription adapter on the same dialect" do
-    with_venice_media_reply(%({"text":"adapter transcript"})) do |client, _requests, _bodies|
-      model = client.transcription_model(Crig::Providers::Venice::WHISPER_LARGE_V3)
-      model.model.should eq("openai/whisper-large-v3")
-      reply = model.transcription(Crig::TranscriptionRequest.new("abc".to_slice, "clip.mp3"))
-      reply.text.should eq("adapter transcript")
+  it "takes the model-free builder's request through the same wire" do
+    with_venice_media_reply(%({"text":"builder transcript"})) do |client, requests, _bodies|
+      request = Crig::TranscriptionRequestBuilder.new("abc".to_slice)
+        .filename("clip.mp3")
+        .language("en")
+        .build
+      reply = client.transcription(Crig::Providers::Venice::WHISPER_LARGE_V3).call(request)
+
+      reply.text.should eq("builder transcript")
       reply.provider.should eq("venice")
+      requests.first.resource.should eq("/api/v1/audio/transcriptions")
     end
   end
 

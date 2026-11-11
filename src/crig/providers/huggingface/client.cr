@@ -86,10 +86,6 @@ module Crig
           CompletionModel.new(self, model)
         end
 
-        def transcription_model(model : String) : TranscriptionModel
-          TranscriptionModel.new(self, model)
-        end
-
         def image_generation_model(model : String) : ImageGenerationModel
           ImageGenerationModel.new(self, model)
         end

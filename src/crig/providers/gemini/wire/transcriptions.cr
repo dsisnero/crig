@@ -25,6 +25,10 @@ module Crig
           alias Frame = Crig::HttpClient::WireFrame
           alias Payload = Crig::Wire::Encoded
 
+          # The instruction every transcription request carries (upstream
+          # `transcription.rs`'s `TRANSCRIPTION_PREAMBLE`).
+          TRANSCRIPTION_PREAMBLE = "Translate the provided audio exactly. Do not add additional information."
+
           # Default container for a filename this build cannot name, which is
           # upstream's `mime_guess` fallback.
           DEFAULT_AUDIO_MIME = "audio/mpeg"

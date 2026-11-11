@@ -150,8 +150,8 @@ module Crig::Providers::Venice
       spawn { server.listen }
 
       response = Client.new("key", "http://127.0.0.1:#{address.port}")
-        .transcription_model(WHISPER_LARGE_V3)
-        .transcription(Crig::TranscriptionRequest.new(Bytes[1, 2, 3], "audio.mp3"))
+        .transcription(WHISPER_LARGE_V3)
+        .call(Crig::TranscriptionRequest.new(Bytes[1, 2, 3], "audio.mp3"))
 
       response.text.should eq("Rig speaks")
       path, body = received.receive

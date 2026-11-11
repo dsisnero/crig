@@ -310,37 +310,6 @@ class FakeAudioGenerationModel
   end
 end
 
-# Transcription model for request-builder and concurrency specs.
-class FakeTranscriptionModel
-  include Crig::TranscriptionModel
-  include Crig::TranscriptionModelDyn
-
-  getter last_request : Crig::TranscriptionRequest?
-
-  def transcription(request : Crig::TranscriptionRequest)
-    @last_request = request
-    Crig::TranscriptionResponse.new("hello world", raw: JSON::Any.new("raw-transcription"))
-  end
-
-  def transcription_request : Crig::TranscriptionRequestBuilder
-    Crig::TranscriptionRequestBuilder.new(self)
-  end
-end
-
-# Transcription model that raises on every call.
-class FailingTranscriptionModel
-  include Crig::TranscriptionModel
-  include Crig::TranscriptionModelDyn
-
-  def transcription(request : Crig::TranscriptionRequest)
-    raise Crig::TranscriptionError.new("provider unavailable for #{request.filename}")
-  end
-
-  def transcription_request : Crig::TranscriptionRequestBuilder
-    Crig::TranscriptionRequestBuilder.new(self)
-  end
-end
-
 struct FailingEchoTool
   include Crig::Tool(EchoArgs, String)
 
@@ -710,35 +679,6 @@ class FakeImageGenerationClient
 
   def image_generation_model(model : String) : FakeImageGenerationClientModel
     FakeImageGenerationClientModel.new(model)
-  end
-end
-
-class FakeTranscriptionClientModel
-  include Crig::TranscriptionModel
-  include Crig::TranscriptionModelDyn
-
-  getter name : String
-  getter last_request : Crig::TranscriptionRequest?
-
-  def initialize(@name : String)
-  end
-
-  def transcription(request : Crig::TranscriptionRequest)
-    @last_request = request
-    Crig::TranscriptionResponse.new("text:#{@name}", raw: JSON::Any.new("transcription:#{@name}"))
-  end
-
-  def transcription_request : Crig::TranscriptionRequestBuilder
-    Crig::TranscriptionRequestBuilder.new(self)
-  end
-end
-
-class FakeTranscriptionClient
-  include Crig::TranscriptionClient(FakeTranscriptionClientModel)
-  include Crig::TranscriptionClientDyn
-
-  def transcription_model(model : String) : FakeTranscriptionClientModel
-    FakeTranscriptionClientModel.new(model)
   end
 end
 

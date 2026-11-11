@@ -25,7 +25,6 @@ describe Crig::AnyClient do
 
     client.as_completion.should_not be_nil
     client.as_embedding.should be_nil
-    client.as_transcription.should be_nil
     client.as_image_generation.should be_nil
     client.as_audio_generation.should be_nil
   end
@@ -34,14 +33,12 @@ describe Crig::AnyClient do
     client = Crig::AnyClient.new(
       completion: FakeCompletionClient.new.as(Crig::CompletionClientDyn),
       embeddings: FakeEmbeddingsClient.new.as(Crig::EmbeddingsClientDyn),
-      transcription: FakeTranscriptionClient.new.as(Crig::TranscriptionClientDyn),
       image_generation: FakeImageGenerationClient.new.as(Crig::ImageGenerationClientDyn),
       audio_generation: FakeAudioGenerationClient.new.as(Crig::AudioGenerationClientDyn),
     )
 
     client.as_completion.should_not be_nil
     client.as_embedding.should_not be_nil
-    client.as_transcription.should_not be_nil
     client.as_image_generation.should_not be_nil
     client.as_audio_generation.should_not be_nil
   end
@@ -85,13 +82,11 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
     completion.completion_request(Crig::Completion::Message.user("hello")).send(completion).raw_response.should eq("raw:gpt-4o")
   end
 
-  it "builds embedding and transcription models from registered providers" do
+  it "builds embedding models from registered providers" do
     builder = Crig::DynClientBuilder.new
       .register("openai", "text-embedding-3-large") { Crig::AnyClient.new(FakeEmbeddingsClient.new) }
-      .register("openai", "whisper-1") { Crig::AnyClient.new(FakeTranscriptionClient.new) }
 
     builder.embeddings("openai", "text-embedding-3-large").embed_text("hello").document.should eq("text-embedding-3-large:hello")
-    builder.transcription("openai", "whisper-1").transcription_request.data(Bytes[1_u8]).send.raw.as_s.should eq("transcription:whisper-1")
   end
 
   it "builds image and audio generation models from registered providers" do

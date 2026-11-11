@@ -44,10 +44,6 @@ module Crig::Providers::Venice
       AudioGenerationModel.new(self, model)
     end
 
-    def transcription_model(model : String) : Crig::Providers::Venice::TranscriptionModel
-      Crig::Providers::Venice::TranscriptionModel.make(self, model)
-    end
-
     def list_models : Crig::ModelList
       VeniceModelLister.new(self).list_all
     end

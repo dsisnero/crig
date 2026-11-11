@@ -155,7 +155,7 @@ describe "OpenAI client media factories" do
   it "rejects nonobject transcription parameters before issuing an HTTP request" do
     with_openai_media_reply(%({"text":"unused"})) do |client, requests, _bodies|
       error = expect_raises(Crig::ProviderError) do
-        client.transcription_model("whisper-1").transcription(
+        client.transcription("whisper-1").call(
           Crig::TranscriptionRequest.new("abc".to_slice, "a.wav", additional_params: JSON.parse("[]")),
         )
       end

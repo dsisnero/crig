@@ -84,16 +84,15 @@ describe "Gemini client media factories" do
     end
   end
 
-  it "keeps the compatibility adapters on the same wires" do
-    body = %({"candidates":[{"content":{"role":"model","parts":[{"text":"adapter transcript"}]}}],"responseId":"resp-2"})
+  it "takes the model-free builder's request through the same wire" do
+    body = %({"candidates":[{"content":{"role":"model","parts":[{"text":"builder transcript"}]}}],"responseId":"resp-2"})
     with_gemini_media_reply(body) do |client, requests, _bodies|
-      adapter = client.transcription_model("gemini-3-flash-preview")
-      adapter.model.should eq("gemini-3-flash-preview")
-      reply = adapter.transcription_request
+      request = Crig::TranscriptionRequestBuilder.new("abc".to_slice)
         .filename("clip.mp3")
-        .data("abc".to_slice)
-        .send
-      reply.text.should eq("adapter transcript")
+        .build
+      reply = client.transcription("gemini-3-flash-preview").call(request)
+
+      reply.text.should eq("builder transcript")
       reply.provider.should eq("gcp.gemini")
       requests.first.resource.should contain("gemini-3-flash-preview:generateContent")
     end

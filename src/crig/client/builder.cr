@@ -120,14 +120,12 @@ module Crig
     class AnyClient
       getter completion : Crig::CompletionClientDyn?
       getter embeddings : Crig::EmbeddingsClientDyn?
-      getter transcription : Crig::TranscriptionClientDyn?
       getter image_generation : Crig::ImageGenerationClientDyn?
       getter audio_generation : Crig::AudioGenerationClientDyn?
 
       def initialize(
         @completion : Crig::CompletionClientDyn? = nil,
         @embeddings : Crig::EmbeddingsClientDyn? = nil,
-        @transcription : Crig::TranscriptionClientDyn? = nil,
         @image_generation : Crig::ImageGenerationClientDyn? = nil,
         @audio_generation : Crig::AudioGenerationClientDyn? = nil,
       )
@@ -137,7 +135,6 @@ module Crig
         new(
           completion: client.as?(Crig::CompletionClientDyn),
           embeddings: client.as?(Crig::EmbeddingsClientDyn),
-          transcription: client.as?(Crig::TranscriptionClientDyn),
           image_generation: client.as?(Crig::ImageGenerationClientDyn),
           audio_generation: client.as?(Crig::AudioGenerationClientDyn),
         )
@@ -149,10 +146,6 @@ module Crig
 
       def as_embedding : Crig::EmbeddingsClientDyn?
         @embeddings
-      end
-
-      def as_transcription : Crig::TranscriptionClientDyn?
-        @transcription
       end
 
       def as_image_generation : Crig::ImageGenerationClientDyn?
@@ -210,13 +203,6 @@ module Crig
         embeddings = from_env(provider_name, model).as_embedding ||
                      raise DynClientBuilderError.not_capable(key, "Embedding Model")
         embeddings.embedding_model(model)
-      end
-
-      def transcription(provider_name : String, model : String) : Crig::TranscriptionModelDyn
-        key = self.class.to_key(provider_name, model)
-        transcription = from_env(provider_name, model).as_transcription ||
-                        raise DynClientBuilderError.not_capable(key, "transcription model")
-        transcription.transcription_model(model)
       end
 
       def image_generation(provider_name : String, model : String) : Crig::ImageGenerationModelDyn
