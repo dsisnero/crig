@@ -55,8 +55,8 @@ describe Crig::Providers::Ollama::OllamaModelLister do
   end
 end
 
-describe Crig::Providers::OpenRouter::AudioGenerationModel do
-  it "instantiates with model constants" do
+describe "Crig::Providers::OpenRouter speech ids" do
+  it "names the speech models" do
     Crig::Providers::OpenRouter::GPT_4O_MINI_TTS.should eq("openai/gpt-4o-mini-tts-2025-12-15")
     Crig::Providers::OpenRouter::KOKORO_82M.should eq("hexgrad/kokoro-82m")
   end

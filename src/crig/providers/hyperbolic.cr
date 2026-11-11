@@ -213,10 +213,6 @@ module Crig
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
         end
-
-        def audio_generation_model(model : String) : AudioGenerationModel
-          AudioGenerationModel.new(self, model)
-        end
       end
 
       struct CompletionModel

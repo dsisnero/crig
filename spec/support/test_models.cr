@@ -276,23 +276,6 @@ class FakeCompletionClientModel
   end
 end
 
-# Audio-generation model for request-builder and concurrency specs.
-class FakeAudioGenerationModel
-  include Crig::AudioGenerationModel
-  include Crig::AudioGenerationModelDyn
-
-  getter last_request : Crig::AudioGenerationRequest?
-
-  def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
-    @last_request = request
-    Crig::AudioGenerationResponse.new(Bytes[4_u8, 5_u8], raw: JSON::Any.new("raw-audio"))
-  end
-
-  def audio_generation_request : Crig::AudioGenerationRequestBuilder
-    Crig::AudioGenerationRequestBuilder.new(self)
-  end
-end
-
 struct FailingEchoTool
   include Crig::Tool(EchoArgs, String)
 
@@ -604,35 +587,6 @@ class FakeModelLister
 
   def list_all : Crig::ModelList
     Crig::ModelList.new(@client)
-  end
-end
-
-class FakeAudioGenerationClientModel
-  include Crig::AudioGenerationModel
-  include Crig::AudioGenerationModelDyn
-
-  getter name : String
-  getter last_request : Crig::AudioGenerationRequest?
-
-  def initialize(@name : String)
-  end
-
-  def audio_generation(request : Crig::AudioGenerationRequest)
-    @last_request = request
-    Crig::AudioGenerationResponse.new(Bytes[7_u8, 8_u8], raw: JSON::Any.new("audio:#{@name}"))
-  end
-
-  def audio_generation_request : Crig::AudioGenerationRequestBuilder
-    Crig::AudioGenerationRequestBuilder.new(self)
-  end
-end
-
-class FakeAudioGenerationClient
-  include Crig::AudioGenerationClient(FakeAudioGenerationClientModel)
-  include Crig::AudioGenerationClientDyn
-
-  def audio_generation_model(model : String) : FakeAudioGenerationClientModel
-    FakeAudioGenerationClientModel.new(model)
   end
 end
 

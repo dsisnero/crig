@@ -37,13 +37,6 @@ describe "channel-based model execution" do
 
     result.unwrap.should eq(["streamed"])
   end
-
-  it "supports async audio generation sends" do
-    model = FakeAudioGenerationModel.new
-    result = model.audio_generation_request.text("hello").voice("alloy").send_async.receive
-
-    result.unwrap.raw.as_s.should eq("raw-audio")
-  end
 end
 
 describe "channel-based model execution" do
@@ -62,12 +55,5 @@ describe "channel-based model execution" do
     result = model.completion_request("hello").stream_async(model).receive
 
     result.unwrap.should eq(["streamed"])
-  end
-
-  it "supports async audio generation sends" do
-    model = FakeAudioGenerationModel.new
-    result = model.audio_generation_request.text("hello").voice("alloy").send_async.receive
-
-    result.unwrap.raw.as_s.should eq("raw-audio")
   end
 end

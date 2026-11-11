@@ -4,14 +4,11 @@ require "../openai/wire/speech_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./audio_generation_model"
 
 module Crig
   module Providers
     module OpenRouter
       struct Client
-        include Crig::AudioGenerationClient(Crig::Providers::OpenRouter::AudioGenerationModel)
-
         # The gateway's transcription model on the OPENROUTER dialect's wire
         # (upstream `client::OpenAI::transcription`, which every
         # `openai_vendor!` provider shares). Its speech-to-text route takes
@@ -24,11 +21,6 @@ module Crig
         # `client::OpenAI::audio_generation`).
         def audio_generation(model : String) : Crig::Driver::Model(Crig::Providers::OpenAI::Wire::Speech, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
           media_model(config.audio_generation(model))
-        end
-
-        # Compatibility entry point for the existing speech builder.
-        def audio_generation_model(model : String) : Crig::Providers::OpenRouter::AudioGenerationModel
-          Crig::Providers::OpenRouter::AudioGenerationModel.make(self, model)
         end
 
         # The wire's descriptor name and the caller's app identity: the media

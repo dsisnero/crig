@@ -2227,16 +2227,20 @@ describe Crig::Examples::OpenAIAudioGeneration, tags: %w[examples openai_audio_g
     client = Crig::Providers::OpenAI::Client.new("test-key")
     model = Crig::Examples::OpenAIAudioGeneration.build_model(client)
 
-    model.model.should eq(Crig::Providers::OpenAI::TTS_1)
+    model.id.should eq(Crig::Providers::OpenAI::TTS_1)
   end
 
   it "builds and sends the upstream audio generation request helper" do
-    model = FakeAudioGenerationClientModel.new("tts-1")
-    response = Crig::Examples::OpenAIAudioGeneration.generate(model)
+    request = Crig::Examples::OpenAIAudioGeneration.build_request.build
+    request.text.should eq(Crig::Examples::OpenAIAudioGeneration::DEFAULT_TEXT)
+    request.voice.should eq(Crig::Examples::OpenAIAudioGeneration::DEFAULT_VOICE)
 
-    response.audio.should eq(Bytes[7_u8, 8_u8])
-    model.last_request.not_nil!.text.should eq(Crig::Examples::OpenAIAudioGeneration::DEFAULT_TEXT)
-    model.last_request.not_nil!.voice.should eq(Crig::Examples::OpenAIAudioGeneration::DEFAULT_VOICE)
+    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:1")
+    model = Crig::Driver::Model.new(
+      client.config.audio_generation(Crig::Providers::OpenAI::TTS_1),
+      WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.bytes(Bytes[7_u8, 8_u8])]),
+    )
+    Crig::Examples::OpenAIAudioGeneration.generate(model).audio.should eq(Bytes[7_u8, 8_u8])
   end
 
   it "writes generated audio bytes to an io" do
@@ -2453,16 +2457,22 @@ describe Crig::Examples::HyperbolicAudioGeneration, tags: %w[examples hyperbolic
     client = Crig::Providers::Hyperbolic::Client.new("test-key")
     model = Crig::Examples::HyperbolicAudioGeneration.build_model(client)
 
-    model.language.should eq(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_LANG)
+    model.id.should eq(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_LANG)
   end
 
   it "builds and sends the upstream hyperbolic audio generation request helper" do
-    model = FakeAudioGenerationClientModel.new("EN")
-    response = Crig::Examples::HyperbolicAudioGeneration.generate(model)
+    request = Crig::Examples::HyperbolicAudioGeneration.build_request.build
+    request.text.should eq(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_TEXT)
+    request.voice.should eq(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_VOICE)
 
-    response.audio.should eq(Bytes[7_u8, 8_u8])
-    model.last_request.not_nil!.text.should eq(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_TEXT)
-    model.last_request.not_nil!.voice.should eq(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_VOICE)
+    client = Crig::Providers::Hyperbolic::Client.new("test-key", "http://127.0.0.1:1")
+    model = Crig::Driver::Model.new(
+      client.config.audio_generation(Crig::Examples::HyperbolicAudioGeneration::DEFAULT_LANG),
+      WireSpecLocalTransport.new(
+        [Crig::HttpClient::WireFrame.text(%({"audio":"#{Base64.strict_encode(Bytes[7_u8, 8_u8])}"}))],
+      ),
+    )
+    Crig::Examples::HyperbolicAudioGeneration.generate(model).audio.should eq(Bytes[7_u8, 8_u8])
   end
 
   it "writes generated audio bytes to an io" do

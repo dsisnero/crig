@@ -27,10 +27,7 @@ end
 
 describe Crig::AudioGenerationRequestBuilder do
   it "builds audio generation requests" do
-    model = FakeAudioGenerationModel.new
-    request = Crig::AudioGenerationRequestBuilder.new(model)
-      .text("hello world")
-      .voice("alloy")
+    request = Crig::AudioGenerationRequestBuilder.new("hello world", "alloy")
       .speed(1.5_f32)
       .additional_params(JSON.parse(%({"format":"mp3"})))
       .build
@@ -42,18 +39,12 @@ describe Crig::AudioGenerationRequestBuilder do
     request.additional_params.as(JSON::Any)["format"].as_s.should eq("mp3")
   end
 
-  it "sends audio generation requests through a model" do
-    model = FakeAudioGenerationModel.new
-    response = Crig::AudioGenerationRequestBuilder.new(model)
-      .text("hello world")
-      .voice("alloy")
-      .send
-
-    response.audio.should eq(Bytes[4_u8, 5_u8])
-    response.raw.as_s.should eq("raw-audio")
-    model.last_request.should_not be_nil
-    model.last_request.as(Crig::AudioGenerationRequest).text.should eq("hello world")
-    model.last_request.as(Crig::AudioGenerationRequest).voice.should eq("alloy")
+  it "keeps the builder's default speed, as upstream states it" do
+    # `AudioGenerationRequestBuilder::new(text, voice)` defaults `speed` to 1.0.
+    request = Crig::AudioGenerationRequestBuilder.new("hello world", "alloy").build
+    request.text.should eq("hello world")
+    request.voice.should eq("alloy")
+    request.speed.should eq(1.0_f32)
   end
 end
 

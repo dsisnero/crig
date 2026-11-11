@@ -112,8 +112,8 @@ module Crig::Providers::Venice
       spawn { server.listen }
 
       response = Client.new("key", "http://127.0.0.1:#{address.port}")
-        .audio_generation_model(TTS_KOKORO)
-        .audio_generation(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32))
+        .audio_generation(TTS_KOKORO)
+        .call(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32))
 
       response.audio.should eq("audio-bytes".to_slice)
       # Upstream's `SpeechBody::OpenAi` has no default voice: the v0.42

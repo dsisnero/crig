@@ -8,5 +8,4 @@ module Crig
   end
 end
 
-require "./audio_generation_model"
 require "./client_media"

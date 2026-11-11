@@ -9,8 +9,7 @@
 > and all three provider wires have landed; what remains is the provider
 > migration onto the wires (**every media provider is done** — OpenAI, Azure,
 > OpenRouter, Groq, Mistral, xAI, Hyperbolic, Venice, Hugging Face and Gemini,
-> the last on wires of its own; the transcription and image-generation traits
-> are retired, the audio one remains) and
+> the last on wires of its own; **every media model trait is retired**) and
 > provider-response normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction

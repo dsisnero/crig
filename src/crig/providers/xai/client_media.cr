@@ -4,14 +4,11 @@ require "../openai/wire/speech_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./audio_generation"
 
 module Crig
   module Providers
     module XAI
       struct Client
-        include Crig::AudioGenerationClient(Crig::Providers::XAI::AudioGenerationModel)
-
         # The configuration the media wires this client builds come from
         # (upstream `OpenAIConfig` on the XAI dialect): the credential, the base
         # URL and the dialect's policy, which is what makes the requests xAI's.

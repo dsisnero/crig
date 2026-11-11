@@ -47,7 +47,7 @@ describe Crig::Providers::XAI::Client do
   it "exposes xai audio and image generation model helpers" do
     client = Crig::Providers::XAI::Client.new("dummy-key")
 
-    client.audio_generation_model(Crig::Providers::XAI::TTS_1).model.should eq(Crig::Providers::XAI::TTS_1)
+    client.audio_generation(Crig::Providers::XAI::TTS_1).id.should eq(Crig::Providers::XAI::TTS_1)
     client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE).id.should eq(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
   end
 
@@ -124,8 +124,8 @@ describe Crig::Providers::XAI::Client do
     spawn { http_server.listen }
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    response = client.audio_generation_model(Crig::Providers::XAI::TTS_1)
-      .audio_generation(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32, JSON.parse(%({"speaker":"narrator"}))))
+    response = client.audio_generation(Crig::Providers::XAI::TTS_1)
+      .call(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32, JSON.parse(%({"speaker":"narrator"}))))
 
     String.new(response.audio).should eq("audio-bytes")
     # A byte-only reply keeps no provider document.
@@ -152,8 +152,8 @@ describe Crig::Providers::XAI::Client do
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     error = expect_raises(Crig::ProviderError) do
-      client.audio_generation_model(Crig::Providers::XAI::TTS_1)
-        .audio_generation(Crig::AudioGenerationRequest.new("hello", "eve", 1.0_f32))
+      client.audio_generation(Crig::Providers::XAI::TTS_1)
+        .call(Crig::AudioGenerationRequest.new("hello", "eve", 1.0_f32))
     end
 
     error.kind.should eq(Crig::ErrorKind::ProviderResponse)

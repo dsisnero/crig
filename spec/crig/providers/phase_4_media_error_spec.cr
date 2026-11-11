@@ -63,8 +63,8 @@ describe "Phase 4 media transport error fidelity" do
     expect_phase_4_provider_response(image_error, body)
 
     audio_error = expect_raises(Crig::ProviderError) do
-      client.audio_generation_model(Crig::Providers::Azure::GPT_4O)
-        .audio_generation(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
+      client.audio_generation(Crig::Providers::Azure::GPT_4O)
+        .call(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
     end
     expect_phase_4_provider_response(audio_error, body)
     http_server.close
@@ -95,8 +95,8 @@ describe "Phase 4 media transport error fidelity" do
     client = Crig::Providers::OpenRouter::Client.new("or-key", base_url)
 
     audio_error = expect_raises(Crig::ProviderError) do
-      client.audio_generation_model("openai/gpt-4o-mini-tts")
-        .audio_generation(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
+      client.audio_generation("openai/gpt-4o-mini-tts")
+        .call(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
     end
     expect_phase_4_provider_response(audio_error, body)
 
@@ -120,8 +120,8 @@ describe "Phase 4 media transport error fidelity" do
     expect_phase_4_provider_response(image_error, body)
 
     audio_error = expect_raises(Crig::ProviderError) do
-      client.audio_generation_model("en")
-        .audio_generation(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
+      client.audio_generation("en")
+        .call(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
     end
     expect_phase_4_provider_response(audio_error, body)
     http_server.close

@@ -4,14 +4,11 @@ require "../openai/wire/speech_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./audio_generation_model"
 
 module Crig
   module Providers
     module Hyperbolic
       struct Client
-        include Crig::AudioGenerationClient(Crig::Providers::Hyperbolic::AudioGenerationModel)
-
         # The configuration the media wires this client builds come from
         # (upstream `OpenAIConfig` on the HYPERBOLIC dialect): the credential,
         # the base URL and the dialect's policy. The bare host is correct here

@@ -124,9 +124,11 @@ describe "Azure client media factories" do
       model.id.should eq("voice-deployment")
       response = nil
       capture = with_span_capture do
-        response = client.audio_generation_model("voice-deployment")
-          .audio_generation_request.text("hi").voice("alloy").speed(1.25_f32)
-          .additional_params(JSON.parse(%({"response_format":"wav"}))).send
+        request = Crig::AudioGenerationRequestBuilder.new("hi", "alloy")
+          .speed(1.25_f32)
+          .additional_params(JSON.parse(%({"response_format":"wav"})))
+          .build
+        response = client.audio_generation("voice-deployment").call(request)
       end
       reply = response.as(Crig::AudioGenerationResponse)
       reply.audio.should eq("binary\u0000audio".to_slice)
@@ -157,7 +159,7 @@ describe "Azure client media factories" do
           errors << error
         end
         begin
-          client.audio_generation_model("voice").audio_generation(Crig::AudioGenerationRequest.new("hi", "alloy", 1.0_f32))
+          client.audio_generation("voice").call(Crig::AudioGenerationRequest.new("hi", "alloy", 1.0_f32))
         rescue error : Crig::ProviderError
           errors << error
         end

@@ -93,15 +93,12 @@ end
 # Phase 11 retires that family, but it executes through the same factory, so it
 # reports Hyperbolic and hits the same route.
 
-describe Crig::Providers::Hyperbolic::AudioGenerationModel do
+describe "Crig::Providers::Hyperbolic speech through the builder" do
   it "builds the request through the dialect's wire" do
     encoded = Base64.strict_encode("audio-bytes")
     with_hyperbolic_media_reply(%({"audio":"#{encoded}"})) do |client, requests, bodies|
-      response = client.audio_generation_model("EN")
-        .audio_generation_request
-        .text("hello")
-        .voice("narrator")
-        .send
+      request = Crig::AudioGenerationRequestBuilder.new("hello", "narrator").build
+      response = client.audio_generation("EN").call(request)
 
       response.audio.should eq("audio-bytes".to_slice)
       response.provider.should eq("hyperbolic")

@@ -64,10 +64,6 @@ module Crig
           Crig::Providers::XAI::CompletionModel.new(self, model)
         end
 
-        def audio_generation_model(model : String) : Crig::Providers::XAI::AudioGenerationModel
-          Crig::Providers::XAI::AudioGenerationModel.make(self, model)
-        end
-
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
           all_headers = HTTP::Headers{
             "Authorization" => "Bearer #{@api_key.token}",

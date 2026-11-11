@@ -192,10 +192,6 @@ module Crig
           CompletionModel.new(self, model)
         end
 
-        def audio_generation_model(model : String) : AudioGenerationModel
-          AudioGenerationModel.make(self, model)
-        end
-
         def post_embedding(deployment_id : String, body : String) : HTTP::Client::Response
           post_json(deployment_path(deployment_id, "embeddings"), body)
         end
@@ -386,5 +382,4 @@ module Crig
   end
 end
 
-require "./azure/audio_generation_model"
 require "./azure/client_media"

@@ -5,8 +5,8 @@ module Crig
   end
 end
 
+require "./xai/model_ids"
 require "./xai/api"
-require "./xai/audio_generation"
 require "./xai/image_generation"
 require "./xai/client"
 require "./xai/completion"

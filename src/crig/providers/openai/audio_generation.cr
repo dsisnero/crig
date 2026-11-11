@@ -6,5 +6,3 @@ module Crig
     end
   end
 end
-
-require "./audio_generation_model"
