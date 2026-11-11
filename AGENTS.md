@@ -18,6 +18,7 @@ make update         # shards update
 make format         # crystal tool format --check src spec
 make lint           # ameba src spec
 make test           # crystal spec
+make inventory      # verify the parity ledger against the pinned upstream tree
 make clean          # temp/, .crystal-cache/, bin/examples/, probe scratch, sidecars
 make scrub-sidecars # delete macOS AppleDouble ._* sidecars (exFAT/network volumes)
 ```
@@ -60,6 +61,10 @@ mid-run under machine load before treating it as a failure.
 - Pinned checkout: `vendor/rig` (git submodule; see `.gitmodules`).
 - Current parity target: the Rust crate at `vendor/rig/crates/rig-core`,
   release `v0.43.0`, commit `654567eb64274fca00cab86cdd32c86b9913769e`.
+- The ledger is a **current-state** artifact of the pinned baseline — re-base it
+  when the target release changes, never append across versions; the per-release
+  history lives in `plans/inventory/v<NN>_delta_triage.tsv` (added/modified/
+  deleted symbols, one file per release, never edited afterwards).
 - Detailed checklist: `plans/v43.md`. Per-symbol state:
   `plans/inventory/rust_port_inventory.tsv` (its `missing` rows lag the code —
   verify against `spec/` before trusting one).
@@ -98,10 +103,12 @@ committed as **one** atomic commit before starting the next feature:
 1. the API surface is implemented;
 2. upstream tests (or equivalent characterization specs) were written first and
    pass, with no weakened assertions;
-3. gates pass: `make format`, `make lint`, `make test`;
+3. gates pass: `make format`, `make lint`, `make test`, `make inventory`;
 4. parity inventory rows for the feature are updated
    (`plans/inventory/rust_port_inventory.tsv`, and the source/test manifests
-   when the pinned upstream layout changed);
+   when the pinned upstream layout changed) and `make inventory` passes — it
+   checks every row against the pinned tree *and* that each `crystal_refs` file
+   still exists, which is the half that rots when files move;
 5. `plans/parity.md` and `plans/v43.md` statuses are updated and the
    **Where we are** block is refreshed (current focus + next up);
 6. any intentional divergence is documented in the plan and/or the commit

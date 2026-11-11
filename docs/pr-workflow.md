@@ -21,7 +21,7 @@ Before opening or finishing a change:
 3. Run the quality gates:
 
    ```bash
-   make format && make lint && make test
+   make format && make lint && make test && make inventory
    ```
 
 4. Commit one atomic change with the `port: <feature>` message format from

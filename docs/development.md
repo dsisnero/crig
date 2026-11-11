@@ -89,7 +89,7 @@ adaptations without documenting them.
 3. Write the failing Crystal spec first, watch it fail, then implement.
 4. Update `plans/inventory/rust_port_inventory.tsv` before or alongside the
    implementation.
-5. Run `make format`, `make lint`, and `make test`.
+5. Run `make format`, `make lint`, `make test`, and `make inventory`.
 6. Refresh the **Where we are** block in `plans/parity.md`, check the item in
    `plans/v43.md`, and commit one atomic `port:` commit.
 
@@ -97,7 +97,7 @@ adaptations without documenting them.
 
 ```bash
 ./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0
-./scripts/check_port_inventory.sh . plans/inventory/rust_port_inventory.tsv vendor/rig/crates/rig-core rust
+./scripts/check_port_inventory.sh . "" vendor/rig/crates/rig-core rust   # same as `make inventory`
 ./scripts/check_source_parity.sh . plans/inventory/rust_source_parity.tsv vendor/rig/crates/rig-core rust
 ./scripts/check_test_parity.sh . plans/inventory/rust_test_parity.tsv vendor/rig/crates/rig-core rust
 ./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'

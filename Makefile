@@ -25,6 +25,14 @@ lint:
 test:
 	CRYSTAL_CACHE_DIR=$(CRYSTAL_CACHE_DIR) crystal spec
 
+# The curated ledger joins two trees that both churn (the pinned upstream and
+# this repo's own files), so it rots silently unless something checks it. This
+# verifies every ledger row still names an upstream symbol AND that each
+# `crystal_refs` file exists. `PORT_SOURCE_DIR` overrides the pinned tree.
+PORT_SOURCE_DIR ?= vendor/rig/crates/rig-core
+inventory:
+	PORT_VERBOSE=1 ./scripts/check_port_inventory.sh . "" $(PORT_SOURCE_DIR) rust
+
 # Scratch: the build temp, the Crystal cache, built examples, and the probe
 # harness's root-level scratch files.
 clean:
@@ -66,4 +74,4 @@ build-examples:
 		$(MAKE) build-$$example; \
 	done
 
-.PHONY: install update scrub-sidecars format lint test clean build-examples bench-parallel bench-mcp-dispatch
+.PHONY: install update scrub-sidecars format lint test inventory clean build-examples bench-parallel bench-mcp-dispatch

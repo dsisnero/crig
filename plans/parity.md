@@ -252,12 +252,13 @@ take it:
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
    wires not being serializable — and Phase 9's `with_static_prefix_cache_ttl`
    (after the encoder) and provider-removal ledger.
-3. **The ledger's stale rows** (Phase 13's first sub-item): 50 test rows still
-   say "Provider integration test requiring HTTP/SSE mock infrastructure; will
-   be ported in targeted test pass", and 522 rows still name the long-split
-   `spec/crig_spec.cr`. Per the divergence bar in `AGENTS.md` those are not
-   divergences — either name the landed spec cell or register the gap in its
-   phase. Good low-risk work between phases.
+3. **The ledger's remaining triage** (Phase 13's first sub-item): the re-base
+   left 1,293 `missing` rows (1,196 symbols new in v0.43, 96 ambiguous keys) and
+   379 `in_progress` rows that lost their Crystal evidence to the spec-monolith
+   split; 29 rows also still carry the "will be ported in targeted test pass"
+   boilerplate. Per the divergence bar those are not divergences — either name
+   the landed spec cell or register the gap in its phase. Good low-risk work
+   between phases.
 4. **Phase 12's packaging decisions and the effect-bus observation item**, and
    **Phase 13's corpus/release gate**.
 
@@ -267,6 +268,7 @@ take it:
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 389 files, 0 failures (~10 min first compile)
 crystal spec                           # 3350 examples, 0 failures, 0 errors
+make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green with the media-trait retirement (`make format`,
@@ -282,6 +284,32 @@ and re-run — that is the environment, not a red test. Under heavy machine load
 can stall without printing (load average 60+); re-run under a calmer machine
 before treating a stall or an abort as a failure. `ameba` inspects `src` only
 (it excludes `spec/`), so its file count grows with every provider wire.
+
+### The ledger is current-state, not history
+
+`plans/inventory/rust_port_inventory.tsv` is keyed to the **pinned baseline** in
+its own header (`# baseline=v0.43.0 (654567e…)`). It is a join between two trees
+that both churn, so it must be **re-based when the target release changes and
+never appended across versions** — otherwise rows keep describing symbols that
+no longer exist. The per-release history lives in
+`plans/inventory/v<NN>_delta_triage.tsv` (added/modified/deleted, one file per
+release, never edited afterwards).
+
+`make inventory` (`scripts/check_port_inventory.rb`) is what keeps this honest.
+It fails on a duplicate or invalid row, on a row naming an upstream symbol the
+pinned tree lacks, on an upstream symbol no row mentions, and — the half that
+rots fastest — on a `crystal_refs` entry whose **file does not exist**. Line
+anchors (`path:12-18`) are advisory and are not compared: they rot within a
+single release, so re-point them only when you touch the row.
+
+The v0.43 re-base, measured against the previous ledger: 3,894 rows → 3,721.
+1,622 carried over untouched, 807 were the same symbol in a new upstream file
+(the note says `Moved upstream in v0.43: was <old id>`), 1,292 were marked
+`missing` with a triage note (1,196 symbols new in v0.43, 96 ambiguous keys), and
+2,272 rows went with the v0.42 symbols v0.43 deleted — their record is
+`v43_delta_triage.tsv` plus git history. 380 rows lost their Crystal evidence to
+the spec-monolith split and are now `in_progress` with the reason written down,
+rather than claiming `ported` against a file that no longer exists.
 
 ### Environment
 
@@ -466,6 +494,23 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- The parity ledger is re-based on the pinned v0.43 tree and gated. It had been
+  keyed to `v0.42.0` while the target was v0.43.0, so only 39% of its rows
+  matched: 2,362 named symbols v0.43 no longer had, and 2,188 v0.43 symbols had
+  no row at all. The re-base carried 1,622 rows untouched, recovered 807 as
+  moves (`Moved upstream in v0.43: was <old id>`), marked 1,293 `missing` with a
+  triage note, and dropped the 2,272 rows belonging to deleted v0.42 symbols —
+  their record is `v43_delta_triage.tsv` plus git history. `crystal_refs` were
+  repaired as well: absolute paths from the old checkout made repo-relative, `-`
+  placeholders dropped, and 379 rows whose only evidence was the split
+  `spec/crig_spec.cr` demoted to `in_progress` with the reason written into the
+  row. `make inventory` now runs `check_port_inventory.sh`, which fails on a
+  duplicate/invalid row, a stale id, an unmentioned upstream symbol, **and** a
+  `crystal_refs` file that does not exist; it is part of the Definition of Done
+  and the gate baseline. The same check and the current-state-ledger rule went
+  into the `crystal_forge` skills (`472c645`), where the checker had the same
+  blind spot.
 
 - Phase 11 — provider-response normalization lands, closing the phase. All three
   upstream `provider_response_tests.rs` files are ported
