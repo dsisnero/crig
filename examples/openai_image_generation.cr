@@ -4,32 +4,32 @@ module Crig::Examples::OpenAIImageGeneration
   DEFAULT_PATH   = "./output.png"
   DEFAULT_PROMPT = "A castle sitting upon a large mountain, overlooking the water."
 
+  # The driver model the client's factory returns (upstream
+  # `Client::image_generation`); there is no provider-specific model type.
   def self.build_model(
     client : Crig::Providers::OpenAI::Client,
     model : String = Crig::Providers::OpenAI::DALL_E_2,
-  ) : Crig::Providers::OpenAI::ImageGenerationModel
-    client.image_generation_model(model)
+  )
+    client.image_generation(model)
   end
 
   def self.build_request(
-    model : Crig::ImageGenerationModel,
     prompt : String = DEFAULT_PROMPT,
     width : Int32 = 1024,
     height : Int32 = 1024,
   ) : Crig::ImageGenerationRequestBuilder
-    model.image_generation_request
-      .prompt(prompt)
+    Crig::ImageGenerationRequestBuilder.new(prompt)
       .width(width)
       .height(height)
   end
 
   def self.generate(
-    model : Crig::ImageGenerationModel,
+    model,
     prompt : String = DEFAULT_PROMPT,
     width : Int32 = 1024,
     height : Int32 = 1024,
   )
-    build_request(model, prompt, width, height).send
+    model.call(build_request(prompt, width, height).build)
   end
 
   def self.write_image(response : Crig::ImageGenerationResponse, io : IO) : Nil

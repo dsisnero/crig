@@ -44,13 +44,6 @@ describe "channel-based model execution" do
 
     result.unwrap.raw.as_s.should eq("raw-audio")
   end
-
-  it "supports async image generation sends" do
-    model = FakeImageGenerationModel.new
-    result = model.image_generation_request.prompt("draw a cat").send_async.receive
-
-    result.unwrap.raw.as_s.should eq("raw-image")
-  end
 end
 
 describe "channel-based model execution" do
@@ -76,12 +69,5 @@ describe "channel-based model execution" do
     result = model.audio_generation_request.text("hello").voice("alloy").send_async.receive
 
     result.unwrap.raw.as_s.should eq("raw-audio")
-  end
-
-  it "supports async image generation sends" do
-    model = FakeImageGenerationModel.new
-    result = model.image_generation_request.prompt("draw a cat").send_async.receive
-
-    result.unwrap.raw.as_s.should eq("raw-image")
   end
 end

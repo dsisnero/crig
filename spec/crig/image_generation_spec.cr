@@ -2,7 +2,7 @@ require "../spec_helper"
 
 describe Crig::ImageGenerationRequestBuilder do
   it "defaults width and height to 256 and additional params to none" do
-    request = Crig::ImageGenerationRequestBuilder.new(FakeImageGenerationModel.new, "lake").build
+    request = Crig::ImageGenerationRequestBuilder.new("lake").build
 
     request.prompt.should eq("lake")
     request.width.should eq(256)
@@ -11,7 +11,7 @@ describe Crig::ImageGenerationRequestBuilder do
   end
 
   it "sets width and height" do
-    request = Crig::ImageGenerationRequestBuilder.new(FakeImageGenerationModel.new, "lake")
+    request = Crig::ImageGenerationRequestBuilder.new("lake")
       .width(1024)
       .height(512)
       .build
@@ -21,14 +21,14 @@ describe Crig::ImageGenerationRequestBuilder do
   end
 
   it "merges repeated additional params and clears on none" do
-    request = Crig::ImageGenerationRequestBuilder.new(FakeImageGenerationModel.new, "lake")
+    request = Crig::ImageGenerationRequestBuilder.new("lake")
       .additional_params(JSON.parse(%({"a":1,"nested":{"x":1}})))
       .additional_params(JSON.parse(%({"b":2,"nested":{"y":2}})))
       .build
 
     request.additional_params.should eq(JSON.parse(%({"a":1,"b":2,"nested":{"y":2}})))
 
-    cleared = Crig::ImageGenerationRequestBuilder.new(FakeImageGenerationModel.new, "lake")
+    cleared = Crig::ImageGenerationRequestBuilder.new("lake")
       .additional_params(JSON.parse(%({"a":1})))
       .additional_params_opt(nil)
       .build

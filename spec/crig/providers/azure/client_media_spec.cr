@@ -152,7 +152,7 @@ describe "Azure client media factories" do
           errors << error
         end
         begin
-          client.image_generation_model("image").image_generation(Crig::ImageGenerationRequest.new("hi", 512, 512))
+          client.image_generation("image").call(Crig::ImageGenerationRequest.new("hi", 512, 512))
         rescue error : Crig::ProviderError
           errors << error
         end

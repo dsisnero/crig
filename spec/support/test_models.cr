@@ -276,23 +276,6 @@ class FakeCompletionClientModel
   end
 end
 
-# Image-generation model for request-builder and concurrency specs.
-class FakeImageGenerationModel
-  include Crig::ImageGenerationModel
-  include Crig::ImageGenerationModelDyn
-
-  getter last_request : Crig::ImageGenerationRequest?
-
-  def image_generation(request : Crig::ImageGenerationRequest)
-    @last_request = request
-    Crig::ImageGenerationResponse.new(Bytes[1_u8, 2_u8, 3_u8], raw: JSON::Any.new("raw-image"))
-  end
-
-  def image_generation_request : Crig::ImageGenerationRequestBuilder
-    Crig::ImageGenerationRequestBuilder.new(self)
-  end
-end
-
 # Audio-generation model for request-builder and concurrency specs.
 class FakeAudioGenerationModel
   include Crig::AudioGenerationModel
@@ -650,35 +633,6 @@ class FakeAudioGenerationClient
 
   def audio_generation_model(model : String) : FakeAudioGenerationClientModel
     FakeAudioGenerationClientModel.new(model)
-  end
-end
-
-class FakeImageGenerationClientModel
-  include Crig::ImageGenerationModel
-  include Crig::ImageGenerationModelDyn
-
-  getter name : String
-  getter last_request : Crig::ImageGenerationRequest?
-
-  def initialize(@name : String)
-  end
-
-  def image_generation(request : Crig::ImageGenerationRequest)
-    @last_request = request
-    Crig::ImageGenerationResponse.new(Bytes[9_u8, 10_u8], raw: JSON::Any.new("image:#{@name}"))
-  end
-
-  def image_generation_request : Crig::ImageGenerationRequestBuilder
-    Crig::ImageGenerationRequestBuilder.new(self)
-  end
-end
-
-class FakeImageGenerationClient
-  include Crig::ImageGenerationClient(FakeImageGenerationClientModel)
-  include Crig::ImageGenerationClientDyn
-
-  def image_generation_model(model : String) : FakeImageGenerationClientModel
-    FakeImageGenerationClientModel.new(model)
   end
 end
 

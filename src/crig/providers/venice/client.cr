@@ -2,7 +2,6 @@ module Crig::Providers::Venice
   struct Client
     include Crig::CompletionClient(Crig::Providers::OpenAI::CompletionModel)
     include Crig::EmbeddingsClient(Crig::Providers::OpenAI::EmbeddingModel)
-    include Crig::ImageGenerationClient(ImageGenerationModel)
     include Crig::AudioGenerationClient(AudioGenerationModel)
     include Crig::Client::ModelListingClient
 
@@ -34,10 +33,6 @@ module Crig::Providers::Venice
 
     def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::OpenAI::EmbeddingModel
       Crig::Providers::OpenAI::EmbeddingModel.make(Crig::Providers::OpenAI::Client.new(@api_key, @base_url), model, ndims)
-    end
-
-    def image_generation_model(model : String) : ImageGenerationModel
-      ImageGenerationModel.new(self, model)
     end
 
     def audio_generation_model(model : String) : AudioGenerationModel

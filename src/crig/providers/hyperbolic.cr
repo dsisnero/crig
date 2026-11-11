@@ -214,10 +214,6 @@ module Crig
           CompletionModel.new(self, model)
         end
 
-        def image_generation_model(model : String) : ImageGenerationModel
-          ImageGenerationModel.new(self, model)
-        end
-
         def audio_generation_model(model : String) : AudioGenerationModel
           AudioGenerationModel.new(self, model)
         end

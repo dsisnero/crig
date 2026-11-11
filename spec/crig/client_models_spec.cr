@@ -175,49 +175,6 @@ describe Crig::AudioGenerationModelHandle, tags: %w[audio_generation model_handl
   end
 end
 
-describe Crig::ImageGenerationClient(FakeImageGenerationClientModel), tags: %w[image_generation client] do
-  it "builds image generation models through the client interface" do
-    client = FakeImageGenerationClient.new
-    model = client.image_generation_model("dall-e-3")
-    response = model.image_generation_request.prompt("draw a cat").width(512).height(768).send
-
-    model.name.should eq("dall-e-3")
-    response.raw.as_s.should eq("image:dall-e-3")
-    model.last_request.try(&.width).should eq(512)
-  end
-
-  it "supports the custom image-generation helper" do
-    client = FakeImageGenerationClient.new
-
-    client.custom_image_generation_model("custom-model").name.should eq("custom-model")
-  end
-end
-
-describe Crig::ImageGenerationClientDyn, tags: %w[image_generation client_dyn] do
-  it "builds dynamic image generation models" do
-    client = FakeImageGenerationClient.new.as(Crig::ImageGenerationClientDyn)
-    model = client.image_generation_model("dall-e-3")
-    response = model.image_generation_request.prompt("draw a cat").send
-
-    response.raw.as_s.should eq("image:dall-e-3")
-  end
-end
-
-describe Crig::ImageGenerationModelHandle, tags: %w[image_generation model_handle] do
-  it "wraps a dynamic image model for the request builder" do
-    inner = FakeImageGenerationClientModel.new("dall-e-3").as(Crig::ImageGenerationModelDyn)
-    handle = Crig::ImageGenerationModelHandle.new(inner)
-    response = handle.image_generation_request.prompt("draw a cat").send
-
-    response.raw.as_s.should eq("image:dall-e-3")
-  end
-
-  it "raises on the unsupported make path" do
-    expect_raises(Exception, "Invalid method: Cannot make an ImageGenerationModelHandle from a client + model identifier") do
-      Crig::ImageGenerationModelHandle.make(nil, "dall-e-3")
-    end
-  end
-end
 describe "media generation error helpers" do
   it "exposes audio-generation error variants with source retention" do
     error = Crig::AudioGenerationError.provider_error("audio failed")
@@ -227,15 +184,5 @@ describe "media generation error helpers" do
     error.kind.should eq(Crig::AudioGenerationError::Kind::ProviderError)
     request.kind.should eq(Crig::AudioGenerationError::Kind::RequestError)
     request.source_error.should be_a(Exception)
-  end
-
-  it "exposes image-generation error variants with source retention" do
-    error = Crig::ImageGenerationError.response_error("bad image")
-    json = Crig::ImageGenerationError.json_error(Exception.new("bad json"))
-
-    error.message.should eq("ResponseError: bad image")
-    error.kind.should eq(Crig::ImageGenerationError::Kind::ResponseError)
-    json.kind.should eq(Crig::ImageGenerationError::Kind::JsonError)
-    json.source_error.should be_a(Exception)
   end
 end

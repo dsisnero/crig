@@ -48,7 +48,7 @@ describe Crig::Providers::XAI::Client do
     client = Crig::Providers::XAI::Client.new("dummy-key")
 
     client.audio_generation_model(Crig::Providers::XAI::TTS_1).model.should eq(Crig::Providers::XAI::TTS_1)
-    client.image_generation_model(Crig::Providers::XAI::GROK_IMAGINE_IMAGE).model.should eq(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
+    client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE).id.should eq(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
   end
 
   it "posts xai responses requests and parses the returned response" do
@@ -177,10 +177,11 @@ describe Crig::Providers::XAI::Client do
     spawn { http_server.listen }
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    response = client.image_generation_model(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
-      .image_generation(Crig::ImageGenerationRequest.new("A cat", 1024, 1024, JSON.parse(%({"style":"comic"}))))
+    response = client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
+      .call(Crig::ImageGenerationRequest.new("A cat", 1024, 1024, JSON.parse(%({"style":"comic"}))))
 
     String.new(response.image).should eq("png-bytes")
+    # The port stamps the reply document onto every wire response.
     response.raw["data"].as_a.size.should eq(1)
 
     posted = server.requests.first
@@ -204,8 +205,8 @@ describe Crig::Providers::XAI::Client do
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     error = expect_raises(Crig::ProviderError) do
-      client.image_generation_model(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
-        .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
+      client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
+        .call(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
 
     error.kind.should eq(Crig::ErrorKind::ProviderResponse)

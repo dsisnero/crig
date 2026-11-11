@@ -120,13 +120,11 @@ module Crig
     class AnyClient
       getter completion : Crig::CompletionClientDyn?
       getter embeddings : Crig::EmbeddingsClientDyn?
-      getter image_generation : Crig::ImageGenerationClientDyn?
       getter audio_generation : Crig::AudioGenerationClientDyn?
 
       def initialize(
         @completion : Crig::CompletionClientDyn? = nil,
         @embeddings : Crig::EmbeddingsClientDyn? = nil,
-        @image_generation : Crig::ImageGenerationClientDyn? = nil,
         @audio_generation : Crig::AudioGenerationClientDyn? = nil,
       )
       end
@@ -135,7 +133,6 @@ module Crig
         new(
           completion: client.as?(Crig::CompletionClientDyn),
           embeddings: client.as?(Crig::EmbeddingsClientDyn),
-          image_generation: client.as?(Crig::ImageGenerationClientDyn),
           audio_generation: client.as?(Crig::AudioGenerationClientDyn),
         )
       end
@@ -146,10 +143,6 @@ module Crig
 
       def as_embedding : Crig::EmbeddingsClientDyn?
         @embeddings
-      end
-
-      def as_image_generation : Crig::ImageGenerationClientDyn?
-        @image_generation
       end
 
       def as_audio_generation : Crig::AudioGenerationClientDyn?
@@ -203,13 +196,6 @@ module Crig
         embeddings = from_env(provider_name, model).as_embedding ||
                      raise DynClientBuilderError.not_capable(key, "Embedding Model")
         embeddings.embedding_model(model)
-      end
-
-      def image_generation(provider_name : String, model : String) : Crig::ImageGenerationModelDyn
-        key = self.class.to_key(provider_name, model)
-        image_generation = from_env(provider_name, model).as_image_generation ||
-                           raise DynClientBuilderError.not_capable(key, "Image generation")
-        image_generation.image_generation_model(model)
       end
 
       def audio_generation(provider_name : String, model : String) : Crig::AudioGenerationModelDyn

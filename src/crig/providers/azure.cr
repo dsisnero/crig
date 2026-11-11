@@ -192,10 +192,6 @@ module Crig
           CompletionModel.new(self, model)
         end
 
-        def image_generation_model(model : String) : ImageGenerationModel
-          ImageGenerationModel.make(self, model)
-        end
-
         def audio_generation_model(model : String) : AudioGenerationModel
           AudioGenerationModel.make(self, model)
         end
@@ -390,6 +386,5 @@ module Crig
   end
 end
 
-require "./azure/image_generation_model"
 require "./azure/audio_generation_model"
 require "./azure/client_media"

@@ -2,9 +2,7 @@ require "../spec_helper"
 
 describe Crig::ImageGenerationRequestBuilder do
   it "builds image generation requests" do
-    model = FakeImageGenerationModel.new
-    request = Crig::ImageGenerationRequestBuilder.new(model)
-      .prompt("draw a cat")
+    request = Crig::ImageGenerationRequestBuilder.new("draw a cat")
       .width(512)
       .height(768)
       .additional_params(JSON.parse(%({"style":"pixel"})))
@@ -17,16 +15,13 @@ describe Crig::ImageGenerationRequestBuilder do
     request.additional_params.as(JSON::Any)["style"].as_s.should eq("pixel")
   end
 
-  it "sends image generation requests through a model" do
-    model = FakeImageGenerationModel.new
-    response = Crig::ImageGenerationRequestBuilder.new(model)
-      .prompt("draw a cat")
-      .send
-
-    response.image.should eq(Bytes[1_u8, 2_u8, 3_u8])
-    response.raw.as_s.should eq("raw-image")
-    model.last_request.should_not be_nil
-    model.last_request.as(Crig::ImageGenerationRequest).prompt.should eq("draw a cat")
+  it "keeps the builder's defaults, as upstream states them" do
+    # `ImageGenerationRequestBuilder::new(prompt)` defaults the dimensions to
+    # 256x256.
+    request = Crig::ImageGenerationRequestBuilder.new("draw a cat").build
+    request.prompt.should eq("draw a cat")
+    request.width.should eq(256)
+    request.height.should eq(256)
   end
 end
 

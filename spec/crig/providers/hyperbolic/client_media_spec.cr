@@ -89,26 +89,9 @@ describe "Hyperbolic client media factories" do
   end
 end
 
-# The builder adapters that satisfy `ImageGenerationClient`/`AudioGenerationClient`
-# stay until Phase 11 retires the legacy traits, but they execute through the
-# same factories, so they report Hyperbolic and hit the same routes.
-describe Crig::Providers::Hyperbolic::ImageGenerationModel do
-  it "builds the request through the dialect's wire" do
-    encoded = Base64.strict_encode("png-bytes")
-    with_hyperbolic_media_reply(%({"images":[{"image":"#{encoded}"}]})) do |client, requests, _bodies|
-      response = client.image_generation_model(Crig::Providers::Hyperbolic::SDXL_TURBO)
-        .image_generation_request
-        .prompt("a red circle")
-        .width(256)
-        .height(512)
-        .send
-
-      response.image.should eq("png-bytes".to_slice)
-      response.provider.should eq("hyperbolic")
-      requests.first.resource.should eq("/v1/image/generation")
-    end
-  end
-end
+# The audio builder adapter that satisfies `AudioGenerationClient` stays until
+# Phase 11 retires that family, but it executes through the same factory, so it
+# reports Hyperbolic and hits the same route.
 
 describe Crig::Providers::Hyperbolic::AudioGenerationModel do
   it "builds the request through the dialect's wire" do

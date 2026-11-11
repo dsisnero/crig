@@ -85,10 +85,6 @@ module Crig
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
         end
-
-        def image_generation_model(model : String) : ImageGenerationModel
-          ImageGenerationModel.new(self, model)
-        end
       end
     end
   end

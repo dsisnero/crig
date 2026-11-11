@@ -73,7 +73,11 @@ module Crig::Providers::Venice
         "id":"abc","images":["aGVsbG8="],
         "timing":{"inference_duration":1.0,"inferencePreprocessingTime":2.0,"inferenceQueueTime":3.0,"total":6.0}
       })))
-      response.to_crig_response.image.should eq("hello".to_slice)
+      # Upstream models this reply as a typed document; the bytes the wire
+      # decodes are pinned in `spec/crig/providers/venice/client_media_spec.cr`.
+      response.id.should eq("abc")
+      response.images.should eq(["aGVsbG8="])
+      Base64.decode_string(response.images.first).should eq("hello")
       response.timing.not_nil!.inference_queue_time.should eq(3.0)
     end
   end
@@ -90,8 +94,8 @@ module Crig::Providers::Venice
       spawn { server.listen }
 
       response = Client.new("key", "http://127.0.0.1:#{address.port}")
-        .image_generation_model(VENICE_SD35)
-        .image_generation(Crig::ImageGenerationRequest.new("circle", 256, 512))
+        .image_generation(VENICE_SD35)
+        .call(Crig::ImageGenerationRequest.new("circle", 256, 512))
 
       response.image.should eq("hello".to_slice)
       body.receive.should eq(JSON.parse(%({"model":"venice-sd35","prompt":"circle","width":256,"height":512})))
@@ -129,8 +133,8 @@ module Crig::Providers::Venice
 
       error = expect_raises(Crig::ProviderError) do
         Client.new("key", "http://127.0.0.1:#{address.port}")
-          .image_generation_model(VENICE_SD35)
-          .image_generation(Crig::ImageGenerationRequest.new("circle", 256, 256))
+          .image_generation(VENICE_SD35)
+          .call(Crig::ImageGenerationRequest.new("circle", 256, 256))
       end
 
       error.kind.should eq(Crig::ErrorKind::ProviderResponse)

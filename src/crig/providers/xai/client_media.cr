@@ -5,13 +5,11 @@ require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
 require "./audio_generation"
-require "./image_generation"
 
 module Crig
   module Providers
     module XAI
       struct Client
-        include Crig::ImageGenerationClient(Crig::Providers::XAI::ImageGenerationModel)
         include Crig::AudioGenerationClient(Crig::Providers::XAI::AudioGenerationModel)
 
         # The configuration the media wires this client builds come from

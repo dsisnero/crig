@@ -2,25 +2,35 @@ require "../src/crig"
 
 module Crig::Examples::HuggingFaceImageGeneration
   MODEL          = "stabilityai/stable-diffusion-3-medium-diffusers"
-  DEFAULT_PROMPT = "A castle sitting upon a large mountain, overlooking the water."
   DEFAULT_PATH   = "./output.png"
+  DEFAULT_PROMPT = "A castle sitting upon a large mountain, overlooking the water."
 
+  # The driver model the client's factory returns (upstream
+  # `Client::image_generation`); there is no provider-specific model type.
   def self.build_model(
     client : Crig::Providers::HuggingFace::Client,
     model : String = MODEL,
-  ) : Crig::Providers::HuggingFace::ImageGenerationModel
-    client.image_generation_model(model)
+  )
+    client.image_generation(model)
+  end
+
+  def self.build_request(
+    prompt : String = DEFAULT_PROMPT,
+    width : Int32 = 1024,
+    height : Int32 = 1024,
+  ) : Crig::ImageGenerationRequestBuilder
+    Crig::ImageGenerationRequestBuilder.new(prompt)
+      .width(width)
+      .height(height)
   end
 
   def self.generate(
-    model : Crig::ImageGenerationModel,
+    model,
     prompt : String = DEFAULT_PROMPT,
+    width : Int32 = 1024,
+    height : Int32 = 1024,
   )
-    model.image_generation_request
-      .prompt(prompt)
-      .width(1024)
-      .height(1024)
-      .send
+    model.call(build_request(prompt, width, height).build)
   end
 
   def self.write_image(response : Crig::ImageGenerationResponse, io : IO) : Nil

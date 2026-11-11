@@ -4,14 +4,11 @@ require "../openai/wire/image_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./image_generation"
 
 module Crig
   module Providers
     module HuggingFace
       struct Client
-        include Crig::ImageGenerationClient(Crig::Providers::HuggingFace::ImageGenerationModel)
-
         # The configuration the media wires this client builds come from
         # (upstream `OpenAIConfig` on the HUGGINGFACE dialect): the credential,
         # the base URL, and the backend the router forwards to, which decides

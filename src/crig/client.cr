@@ -4,7 +4,6 @@ require "./agent"
 require "./completion"
 require "./embeddings"
 require "./extractor"
-require "./image_generation"
 require "./model"
 require "./streaming"
 require "./client/base"
@@ -13,7 +12,6 @@ require "./client/audio_generation"
 require "./client/builder"
 require "./client/completion"
 require "./client/embeddings"
-require "./client/image_generation"
 require "./client/model_listing"
 require "./client/verify"
 
@@ -34,9 +32,6 @@ module Crig
   alias EmbeddingsClient = Client::EmbeddingsClient
   alias EmbeddingsClientDyn = Client::EmbeddingsClientDyn
   alias FinalCompletionResponse = Client::FinalCompletionResponse
-  alias ImageGenerationClient = Client::ImageGenerationClient
-  alias ImageGenerationClientDyn = Client::ImageGenerationClientDyn
-  alias ImageGenerationModelHandle = Client::ImageGenerationModelHandle
   alias ModelLister = Client::ModelLister
   alias ModelListingClient = Client::ModelListingClient
   alias ProviderFactory = Client::ProviderFactory

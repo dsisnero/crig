@@ -1797,17 +1797,22 @@ describe Crig::Examples::HuggingFaceImageGeneration, tags: %w[examples huggingfa
     client = Crig::Providers::HuggingFace::Client.new("test-key")
     model = Crig::Examples::HuggingFaceImageGeneration.build_model(client)
 
-    model.model.should eq(Crig::Examples::HuggingFaceImageGeneration::MODEL)
+    model.id.should eq(Crig::Examples::HuggingFaceImageGeneration::MODEL)
   end
 
   it "builds and sends the upstream huggingface image generation request helper" do
-    model = FakeImageGenerationClientModel.new("stabilityai/stable-diffusion-3-medium-diffusers")
-    response = Crig::Examples::HuggingFaceImageGeneration.generate(model)
+    request = Crig::Examples::HuggingFaceImageGeneration.build_request
+    request = request.build
+    request.prompt.should eq(Crig::Examples::HuggingFaceImageGeneration::DEFAULT_PROMPT)
+    request.width.should eq(1024)
+    request.height.should eq(1024)
 
-    response.image.should eq(Bytes[9_u8, 10_u8])
-    model.last_request.not_nil!.prompt.should eq(Crig::Examples::HuggingFaceImageGeneration::DEFAULT_PROMPT)
-    model.last_request.not_nil!.width.should eq(1024)
-    model.last_request.not_nil!.height.should eq(1024)
+    client = Crig::Providers::HuggingFace::Client.new("hf-key", "http://127.0.0.1:1")
+    model = Crig::Driver::Model.new(
+      client.config.image_generation(Crig::Examples::HuggingFaceImageGeneration::MODEL),
+      WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.bytes(Bytes[9_u8, 10_u8])]),
+    )
+    Crig::Examples::HuggingFaceImageGeneration.generate(model).image.should eq(Bytes[9_u8, 10_u8])
   end
 
   it "writes huggingface generated image bytes to an io" do
@@ -2291,17 +2296,23 @@ describe Crig::Examples::OpenAIImageGeneration, tags: %w[examples openai_image_g
     client = Crig::Providers::OpenAI::Client.new("test-key")
     model = Crig::Examples::OpenAIImageGeneration.build_model(client)
 
-    model.model.should eq(Crig::Providers::OpenAI::DALL_E_2)
+    model.id.should eq(Crig::Providers::OpenAI::DALL_E_2)
   end
 
   it "builds and sends the upstream image generation request helper" do
-    model = FakeImageGenerationClientModel.new("dall-e-2")
-    response = Crig::Examples::OpenAIImageGeneration.generate(model)
+    request = Crig::Examples::OpenAIImageGeneration.build_request.build
+    request.prompt.should eq(Crig::Examples::OpenAIImageGeneration::DEFAULT_PROMPT)
+    request.width.should eq(1024)
+    request.height.should eq(1024)
 
-    response.image.should eq(Bytes[9_u8, 10_u8])
-    model.last_request.not_nil!.prompt.should eq(Crig::Examples::OpenAIImageGeneration::DEFAULT_PROMPT)
-    model.last_request.not_nil!.width.should eq(1024)
-    model.last_request.not_nil!.height.should eq(1024)
+    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:1")
+    model = Crig::Driver::Model.new(
+      client.config.image_generation(Crig::Providers::OpenAI::DALL_E_2),
+      WireSpecLocalTransport.new(
+        [Crig::HttpClient::WireFrame.text(%({"data":[{"b64_json":"#{Base64.strict_encode(Bytes[9_u8, 10_u8])}"}]}))],
+      ),
+    )
+    Crig::Examples::OpenAIImageGeneration.generate(model).image.should eq(Bytes[9_u8, 10_u8])
   end
 
   it "writes generated image bytes to an io" do
@@ -2408,17 +2419,23 @@ describe Crig::Examples::HyperbolicImageGeneration, tags: %w[examples hyperbolic
     client = Crig::Providers::Hyperbolic::Client.new("test-key")
     model = Crig::Examples::HyperbolicImageGeneration.build_model(client)
 
-    model.model.should eq(Crig::Providers::Hyperbolic::SDXL_TURBO)
+    model.id.should eq(Crig::Providers::Hyperbolic::SDXL_TURBO)
   end
 
   it "builds and sends the upstream hyperbolic image generation request helper" do
-    model = FakeImageGenerationClientModel.new("sdxl-turbo")
-    response = Crig::Examples::HyperbolicImageGeneration.generate(model)
+    request = Crig::Examples::HyperbolicImageGeneration.build_request.build
+    request.prompt.should eq(Crig::Examples::HyperbolicImageGeneration::DEFAULT_PROMPT)
+    request.width.should eq(1024)
+    request.height.should eq(1024)
 
-    response.image.should eq(Bytes[9_u8, 10_u8])
-    model.last_request.not_nil!.prompt.should eq(Crig::Examples::HyperbolicImageGeneration::DEFAULT_PROMPT)
-    model.last_request.not_nil!.width.should eq(1024)
-    model.last_request.not_nil!.height.should eq(1024)
+    client = Crig::Providers::Hyperbolic::Client.new("test-key", "http://127.0.0.1:1")
+    model = Crig::Driver::Model.new(
+      client.config.image_generation(Crig::Providers::Hyperbolic::SDXL_TURBO),
+      WireSpecLocalTransport.new(
+        [Crig::HttpClient::WireFrame.text(%({"images":[{"image":"#{Base64.strict_encode(Bytes[9_u8, 10_u8])}"}]}))],
+      ),
+    )
+    Crig::Examples::HyperbolicImageGeneration.generate(model).image.should eq(Bytes[9_u8, 10_u8])
   end
 
   it "writes generated hyperbolic image bytes to an io" do

@@ -10,7 +10,6 @@ module Crig
   module Providers
     module OpenAI
       struct Client
-        include Crig::ImageGenerationClient(Crig::Providers::OpenAI::ImageGenerationModel)
         include Crig::AudioGenerationClient(Crig::Providers::OpenAI::AudioGenerationModel)
 
         # The transcription model bound to the configured HTTP transport
@@ -29,11 +28,6 @@ module Crig
         # `client::OpenAI::audio_generation`).
         def audio_generation(model : String) : Crig::Driver::Model(Wire::Speech, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
           media_model(config.audio_generation(model))
-        end
-
-        # Compatibility entry point for the existing image builder.
-        def image_generation_model(model : String) : ImageGenerationModel
-          ImageGenerationModel.new(self, model)
         end
 
         # Compatibility entry point for the existing speech builder.

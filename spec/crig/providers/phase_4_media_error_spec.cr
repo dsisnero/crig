@@ -57,8 +57,8 @@ describe "Phase 4 media transport error fidelity" do
     expect_phase_4_provider_response(transcription_error, body)
 
     image_error = expect_raises(Crig::ProviderError) do
-      client.image_generation_model(Crig::Providers::Azure::GPT_4O)
-        .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
+      client.image_generation(Crig::Providers::Azure::GPT_4O)
+        .call(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
     expect_phase_4_provider_response(image_error, body)
 
@@ -76,8 +76,8 @@ describe "Phase 4 media transport error fidelity" do
     client = Crig::Providers::HuggingFace::Client.new("hf-key", base_url)
 
     image_error = expect_raises(Crig::ProviderError) do
-      client.image_generation_model("black-forest-labs/FLUX.1-schnell")
-        .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
+      client.image_generation("black-forest-labs/FLUX.1-schnell")
+        .call(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
     expect_phase_4_provider_response(image_error, body)
 
@@ -114,8 +114,8 @@ describe "Phase 4 media transport error fidelity" do
     client = Crig::Providers::Hyperbolic::Client.new("hyperbolic-key", base_url)
 
     image_error = expect_raises(Crig::ProviderError) do
-      client.image_generation_model("image-model")
-        .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
+      client.image_generation("image-model")
+        .call(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
     expect_phase_4_provider_response(image_error, body)
 

@@ -178,8 +178,8 @@ describe Crig::Providers::HuggingFace::CompletionModel do
     next unless server
 
     response = huggingface_wire_client(server.base_url)
-      .image_generation_model(Crig::Providers::HuggingFace::Flux1)
-      .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
+      .image_generation(Crig::Providers::HuggingFace::Flux1)
+      .call(Crig::ImageGenerationRequest.new("draw", 256, 256))
 
     response.image.should eq("PNG".to_slice)
     server.requests.first.path

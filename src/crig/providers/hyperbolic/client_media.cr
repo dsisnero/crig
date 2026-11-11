@@ -4,14 +4,12 @@ require "../openai/wire/speech_wire"
 require "../../driver/model"
 require "../../driver/http_transport"
 require "../../http_client/native"
-require "./image_generation_model"
 require "./audio_generation_model"
 
 module Crig
   module Providers
     module Hyperbolic
       struct Client
-        include Crig::ImageGenerationClient(Crig::Providers::Hyperbolic::ImageGenerationModel)
         include Crig::AudioGenerationClient(Crig::Providers::Hyperbolic::AudioGenerationModel)
 
         # The configuration the media wires this client builds come from

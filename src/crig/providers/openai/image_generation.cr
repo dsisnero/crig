@@ -36,5 +36,3 @@ module Crig
     end
   end
 end
-
-require "./image_generation_model"

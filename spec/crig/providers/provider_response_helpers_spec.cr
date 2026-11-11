@@ -26,12 +26,6 @@ module Crig
       err.provider_response_status.should eq(200)
     end
 
-    it "ImageGenerationError responds to provider_response helpers" do
-      err = ImageGenerationError.from_http_response(200, "ok")
-      err.provider_response_body.should eq("ok")
-      err.provider_response_status.should eq(200)
-    end
-
     it "AudioGenerationError responds to provider_response helpers" do
       err = AudioGenerationError.from_http_response(200, "ok")
       err.provider_response_body.should eq("ok")

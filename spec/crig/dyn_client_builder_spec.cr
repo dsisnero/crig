@@ -25,7 +25,6 @@ describe Crig::AnyClient do
 
     client.as_completion.should_not be_nil
     client.as_embedding.should be_nil
-    client.as_image_generation.should be_nil
     client.as_audio_generation.should be_nil
   end
 
@@ -33,13 +32,11 @@ describe Crig::AnyClient do
     client = Crig::AnyClient.new(
       completion: FakeCompletionClient.new.as(Crig::CompletionClientDyn),
       embeddings: FakeEmbeddingsClient.new.as(Crig::EmbeddingsClientDyn),
-      image_generation: FakeImageGenerationClient.new.as(Crig::ImageGenerationClientDyn),
       audio_generation: FakeAudioGenerationClient.new.as(Crig::AudioGenerationClientDyn),
     )
 
     client.as_completion.should_not be_nil
     client.as_embedding.should_not be_nil
-    client.as_image_generation.should_not be_nil
     client.as_audio_generation.should_not be_nil
   end
 end
@@ -89,16 +86,10 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
     builder.embeddings("openai", "text-embedding-3-large").embed_text("hello").document.should eq("text-embedding-3-large:hello")
   end
 
-  it "builds image and audio generation models from registered providers" do
+  it "builds audio generation models from registered providers" do
     builder = Crig::DynClientBuilder.new
-      .register("openai", "dall-e-3") { Crig::AnyClient.new(FakeImageGenerationClient.new) }
       .register("openai", "tts-1") { Crig::AnyClient.new(FakeAudioGenerationClient.new) }
 
-    builder.image_generation("openai", "dall-e-3").image_generation_request
-      .prompt("draw")
-      .send
-      .raw
-      .as_s.should eq("image:dall-e-3")
     builder.audio_generation("openai", "tts-1").audio_generation_request
       .text("say hello")
       .voice("alloy")
