@@ -527,10 +527,13 @@ describe Crig::Providers::Gemini::TranscriptionModel do
 
     client = Crig::Providers::Gemini::Client.new("gemini-key", "http://127.0.0.1:#{address.port}")
 
-    expect_raises(Crig::TranscriptionError, /bad transcription/) do
+    error = expect_raises(Crig::ProviderError) do
       client.transcription_model("gemini-2.0-flash")
         .transcription(Crig::TranscriptionRequest.new("abc".to_slice, "speech.unknown"))
     end
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
+    error.provider_response_status.should eq(400)
+    error.provider_response_body.should eq(%({"error":"bad transcription"}))
 
     http_server.close
   end

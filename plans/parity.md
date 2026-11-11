@@ -34,14 +34,14 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 404 files, 0 failures and `crystal spec` 3376 examples,
+leaves. Expect `ameba` 409 files, 0 failures and `crystal spec` 3389 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and the provider migrations are OpenAI, Azure, OpenRouter, Groq, Mistral, xAI, Hyperbolic, Venice and Hugging Face — every `openai_vendor!` media provider. What is left is Gemini's own media wires, legacy-trait retirement and provider-response normalization. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and **every media provider is migrated**, Gemini included — it is the one provider whose wires are its own rather than the shared OpenAI-shaped ones. What is left of Phase 11 is legacy-trait retirement and provider-response normalization. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -142,13 +142,19 @@ provider-response cells run verbatim. What remains is the phase's headline:
    body (upstream sends the shared multipart body) and the
    `/hf-inference/models/` prefix on modality URLs (upstream resolves
    `{base}/{model}`, as its own modality test pins).
-   **Next: Gemini's transcription and image generation** — the last media
-   provider, and the only one whose wires are its own rather than the shared
-   OpenAI-shaped ones (`gemini/transcription.rs`, `gemini/image_generation.rs`
-   with their upstream test files). After that, retire the compatibility
-   traits and move the shared builders onto driver models. These remaining
-   items are registered in Phase 11's deferred list; keep the span, traced,
-   near-miss and media-modality specs green throughout.
+   **Gemini closes the media migrations**, and it is the one provider whose
+   wires are its own: both are `generateContent` calls, one with the audio
+   inline under a transcription instruction, the other asked for image output
+   (`gemini/wire/{transcriptions,images}.cr` with their decoders). That needed
+   two additions to the provider's shared shapes — `GenerationConfig` gained
+   upstream's `responseModalities` and the port gained `ResponseModality`, and
+   a `Part` now serializes `thought: false` instead of omitting it, which is
+   what upstream's pinned transcription body states.
+   **Next: retire the compatibility traits** and move the shared builders onto
+   driver models — that is Phase 11's last item and the port's only remaining
+   media divergence. The remaining items are registered in Phase 11's deferred
+   list; keep the span, traced, near-miss and media-modality specs green
+   throughout.
 2. **Provider-response normalization for the media modalities** — the OpenAI
    transcription usage is done; the image/audio and other providers' shapes are
    open.
@@ -215,7 +221,7 @@ take it:
    provider-response specs, the three operations, the stamped responses and all
    three provider wires are done, so what is left is the **provider migration
    onto the wires** (OpenAI, Azure, OpenRouter, Groq, Mistral, xAI, Hyperbolic
-   Venice and Hugging Face are done; Gemini's own media wires come next), then
+   Venice, Hugging Face and Gemini are done — every media provider), then
    legacy-trait retirement and the remaining provider-response normalization.
 2. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
    shapes**; **Phase 5's signature-slot round-trip specs**.
@@ -235,12 +241,12 @@ take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 404 files, 0 failures (~10 min first compile)
-crystal spec                           # 3376 examples, 0 failures, 0 errors
+ameba src spec                         # 409 files, 0 failures (~10 min first compile)
+crystal spec                           # 3389 examples, 0 failures, 0 errors
 ```
 
-Last green with the Hugging Face media migration (`make format`,
-`make lint`, `make test`): 404 linted files and 3376 passing examples.
+Last green with the Gemini media migration (`make format`,
+`make lint`, `make test`): 409 linted files and 3389 passing examples.
 The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-openrouter-media-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -429,11 +435,30 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
-| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic and Venice (the media each vendor declares) and Hugging Face (its model-addressed routes); remaining: Gemini's own media wires, legacy-trait retirement, provider-response normalization and the remaining builder specs |
+| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); remaining: legacy-trait retirement, provider-response normalization and the remaining builder specs |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 11 — Gemini transcribes and generates images on wires of its own.
+  Both are `POST /v1beta/models/{model}:generateContent?key=…`: transcription
+  sends the audio inline, base64-encoded, under a transcription system
+  instruction (with `additional_params` as the generation config and a request
+  temperature outranking it); image generation sends the prompt as a text part
+  with `responseModalities: ["IMAGE"]` and the aspect ratio the dimensions
+  imply, deep-merging `additional_params` last. The decoders read the first
+  candidate's visible text and first non-thought image part, stamping the
+  reply's `modelVersion`/`responseId` and Gemini's normalized usage. Two shared
+  shapes grew to match upstream: `GenerationConfig#response_modalities` with the
+  `ResponseModality` enum, and `Part` now serializing `thought: false` rather
+  than omitting it. Upstream's test files are ported whole (the recorded
+  `generateContent` request, the image body and its additional-params
+  override, the first-non-thought-image decode, the text-only rejection, the
+  blocked-prompt document and the recorded nano-banana reply) plus four
+  integration cells. One narrow, documented divergence: the audio MIME type
+  comes from a container table with upstream's `audio/mpeg` fallback instead of
+  the `mime_guess` crate. Next: retire the compatibility traits.
 
 - Phase 11 — Hugging Face, the last `openai_vendor!` media provider, runs
   transcription and images on the shared wires. `config` carries the sub-route;

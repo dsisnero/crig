@@ -421,7 +421,11 @@ module Crig
 
         def to_json(json : JSON::Builder) : Nil
           json.object do
-            if thought = @thought
+            # A part states whether it is a thought even when that is `false`:
+            # upstream serializes `thought: Some(false)` rather than omitting it
+            # (see the pinned transcription body in
+            # `gemini/transcription/tests.rs`).
+            unless (thought = @thought).nil?
               json.field "thought", thought
             end
             if signature = @thought_signature
@@ -942,6 +946,9 @@ module Crig
         property logprobs : Int32?
         @[JSON::Field(key: "thinkingConfig")]
         property thinking_config : ThinkingConfig?
+        # Modalities requested from models that produce more than text.
+        @[JSON::Field(key: "responseModalities")]
+        property response_modalities : Array(ResponseModality)?
         @[JSON::Field(key: "imageConfig")]
         property image_config : ImageConfig?
 
@@ -961,6 +968,7 @@ module Crig
           @response_logprobs : Bool? = nil,
           @logprobs : Int32? = nil,
           @thinking_config : ThinkingConfig? = nil,
+          @response_modalities : Array(ResponseModality)? = nil,
           @image_config : ImageConfig? = nil,
         )
         end
@@ -971,9 +979,42 @@ module Crig
             @top_p.nil? && @top_k.nil? && @presence_penalty.nil? && @frequency_penalty.nil? &&
             @response_mime_type.nil? && @response_schema.nil? && @internal_response_json_schema.nil? &&
             @response_json_schema.nil? && @response_logprobs.nil? && @logprobs.nil? &&
-            @thinking_config.nil? && @image_config.nil?
+            @thinking_config.nil? && @response_modalities.nil? && @image_config.nil?
         end
         # ameba:enable Metrics/CyclomaticComplexity
+      end
+
+      # Response modalities supported by Gemini's multimodal-output models
+      # (upstream `completion::ResponseModality`).
+      enum ResponseModality
+        Text
+        Image
+        Audio
+
+        def to_wire : String
+          case self
+          in .text?  then "TEXT"
+          in .image? then "IMAGE"
+          in .audio? then "AUDIO"
+          end
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.string(to_wire)
+        end
+
+        def self.parse(value : String) : self
+          case value
+          when "TEXT"  then Text
+          when "IMAGE" then Image
+          when "AUDIO" then Audio
+          else              raise Crig::ProviderError.response("Unknown Gemini response modality: #{value}")
+          end
+        end
+
+        def self.new(pull : JSON::PullParser)
+          parse(pull.read_string)
+        end
       end
 
       struct AdditionalParameters

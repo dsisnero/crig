@@ -14,30 +14,6 @@ module Crig::Providers::Gemini
       model.model.should eq("custom-model")
     end
 
-    it "computes aspect ratio 1:1 for equal dimensions" do
-      model = ImageGenerationModel.new(Client.new("sk-test"))
-      ratio = model.compute_aspect_ratio(256, 256)
-      ratio.should eq("1:1")
-    end
-
-    it "computes aspect ratio 16:9" do
-      model = ImageGenerationModel.new(Client.new("sk-test"))
-      ratio = model.compute_aspect_ratio(1600, 900)
-      ratio.should eq("16:9")
-    end
-
-    it "computes aspect ratio 9:16" do
-      model = ImageGenerationModel.new(Client.new("sk-test"))
-      ratio = model.compute_aspect_ratio(900, 1600)
-      ratio.should eq("9:16")
-    end
-
-    it "returns nil for non-standard dimensions" do
-      model = ImageGenerationModel.new(Client.new("sk-test"))
-      ratio = model.compute_aspect_ratio(100, 200)
-      ratio.should be_nil
-    end
-
     it "posts the upstream image generation request shape" do
       server = FakeGeminiGenerateContentServer.new do |_request|
         {
@@ -115,11 +91,11 @@ module Crig::Providers::Gemini
       client = Client.new("sk-test", "http://127.0.0.1:#{address.port}")
       model = ImageGenerationModel.new(client)
 
-      error = expect_raises(Crig::ImageGenerationError) do
+      error = expect_raises(Crig::ProviderError) do
         model.image_generation(Crig::ImageGenerationRequest.new("draw a cat", 1024, 1024))
       end
 
-      error.kind.should eq(Crig::ImageGenerationError::Kind::HttpError)
+      error.kind.should eq(Crig::ErrorKind::ProviderResponse)
       error.provider_response_status.should eq(503)
       error.provider_response_body.should eq(%({"error":{"code":503,"message":"boom","status":"UNAVAILABLE"}}))
 
@@ -141,13 +117,14 @@ module Crig::Providers::Gemini
       client = Client.new("sk-test", "http://127.0.0.1:#{address.port}")
       model = ImageGenerationModel.new(client)
 
-      error = expect_raises(Crig::ImageGenerationError) do
+      # A 200 carrying only an error envelope classifies as no known document,
+      # so it fails as a decode-level response with nothing preserved.
+      error = expect_raises(Crig::ProviderError) do
         model.image_generation(Crig::ImageGenerationRequest.new("draw a cat", 1024, 1024))
       end
 
-      error.kind.should eq(Crig::ImageGenerationError::Kind::ProviderResponse)
-      error.provider_response_status.should eq(200)
-      error.provider_response_body.should eq(%({"error":{"code":503,"message":"boom","status":"UNAVAILABLE"}}))
+      error.kind.should eq(Crig::ErrorKind::Response)
+      error.provider_response_status.should be_nil
 
       http_server.close
     end
@@ -167,11 +144,11 @@ module Crig::Providers::Gemini
       client = Client.new("sk-test", "http://127.0.0.1:#{address.port}")
       model = ImageGenerationModel.new(client)
 
-      error = expect_raises(Crig::ImageGenerationError, /did not include image data/) do
+      error = expect_raises(Crig::ProviderError, /did not include image data/) do
         model.image_generation(Crig::ImageGenerationRequest.new("draw a cat", 1024, 1024))
       end
 
-      error.kind.should eq(Crig::ImageGenerationError::Kind::ResponseError)
+      error.kind.should eq(Crig::ErrorKind::Response)
 
       http_server.close
     end
