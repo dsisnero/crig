@@ -7,9 +7,10 @@
 > **Being worked on now:** Phase 11 — **the media modalities**: the builder and
 > provider-response specs, the three operations with their stamped responses
 > and all three provider wires have landed; what remains is the provider
-> migration onto the three wires (OpenAI, Azure, OpenRouter, Groq, Mistral,
-> xAI, Hyperbolic and Venice done; then the provider-specific Gemini/Hugging
-> Face paths, retiring the legacy media traits) and
+> migration onto the three wires (every `openai_vendor!` media provider is
+> done — OpenAI, Azure, OpenRouter, Groq, Mistral, xAI, Hyperbolic, Venice and
+> Hugging Face; then Gemini's own media wires, retiring the legacy media
+> traits) and
 > provider-response normalization. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
@@ -340,8 +341,10 @@
   cell. OpenRouter/Groq/Mistral and xAI/Hyperbolic/Venice are migrated too
   (their client cells and adapter cells are green, and Phase 4's OpenRouter and
   Hyperbolic error cells now expect the unified error; Venice transcription
-  finally reports `venice` instead of `openai`). Next: the provider-specific
-  Gemini/Hugging Face paths; legacy-trait retirement,
+  finally reports `venice` instead of `openai`). Hugging Face closes the
+  `openai_vendor!` sweep, with its model-addressed routes and its retired
+  `inputs`-JSON body and `/hf-inference/models/` prefix. Next: Gemini's own
+  media wires; legacy-trait retirement,
   streamed request-id telemetry and remaining normalization are registered in
   Phase 11's deferred list in `plans/v43.md`.
 

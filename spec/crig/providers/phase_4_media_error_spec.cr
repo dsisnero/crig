@@ -8,20 +8,10 @@ private def phase_4_error_server(body : String = %({"error":{"message":"transpor
   {http_server, "http://127.0.0.1:#{address.port}"}
 end
 
-private def expect_phase_4_error_fields(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError | Crig::ProviderError, body : String)
+private def expect_phase_4_error_fields(error : Crig::ProviderError, body : String)
   error.provider_response_status.should eq(429)
   error.provider_response_body.should eq(body)
   error.provider_response_headers.not_nil!["Retry-After"].should eq("21")
-end
-
-private def expect_phase_4_http_error(error : Crig::AudioGenerationError | Crig::ImageGenerationError | Crig::TranscriptionError, body : String)
-  error.kind.http_error?.should be_true
-  expect_phase_4_error_fields(error, body)
-end
-
-private def expect_phase_4_http_error(error : Crig::ProviderError, body : String)
-  error.kind.should eq(Crig::ErrorKind::Http)
-  expect_phase_4_error_fields(error, body)
 end
 
 # A model on the v0.43 wire reports a refused reply as a provider response,
@@ -85,17 +75,17 @@ describe "Phase 4 media transport error fidelity" do
     http_server, base_url = phase_4_error_server(body)
     client = Crig::Providers::HuggingFace::Client.new("hf-key", base_url)
 
-    image_error = expect_raises(Crig::ImageGenerationError) do
+    image_error = expect_raises(Crig::ProviderError) do
       client.image_generation_model("black-forest-labs/FLUX.1-schnell")
         .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
-    expect_phase_4_http_error(image_error, body)
+    expect_phase_4_provider_response(image_error, body)
 
-    transcription_error = expect_raises(Crig::TranscriptionError) do
+    transcription_error = expect_raises(Crig::ProviderError) do
       client.transcription_model("openai/whisper-large-v3")
         .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
-    expect_phase_4_http_error(transcription_error, body)
+    expect_phase_4_provider_response(transcription_error, body)
     http_server.close
   end
 

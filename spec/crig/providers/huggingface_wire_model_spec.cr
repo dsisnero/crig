@@ -166,8 +166,11 @@ describe Crig::Providers::HuggingFace::CompletionModel do
   end
 
   it "keeps image generation on the router's model path" do
-    # Characterization: `model_is_modality_path` addresses the model as the
-    # endpoint's path, so the modality half never goes through the chat wire.
+    # `model_is_modality_path` addresses the model as the endpoint's path, so
+    # the modality half never goes through the chat wire. Upstream's
+    # `modality_uri` resolves `{base}/{model}` without the sub-route slug — its
+    # own modality test pins `https://router.huggingface.co/stabilityai/...` —
+    # so the port's v0.42 `/hf-inference/models/` prefix is gone.
     server = LocalSpecServer.start do |context|
       context.response.content_type = "image/png"
       context.response.print("PNG")
@@ -180,7 +183,7 @@ describe Crig::Providers::HuggingFace::CompletionModel do
 
     response.image.should eq("PNG".to_slice)
     server.requests.first.path
-      .should eq("/hf-inference/models/#{Crig::Providers::HuggingFace::Flux1}")
+      .should eq("/#{Crig::Providers::HuggingFace::Flux1}")
     server.close
   end
 
@@ -192,7 +195,7 @@ describe Crig::Providers::HuggingFace::CompletionModel do
       Crig::Providers::HuggingFace::SubProvider.together,
     )
 
-    expect_raises(Crig::TranscriptionError, "transcription endpoint is not supported yet for together") do
+    expect_raises(Crig::Client::ProviderClientError, "transcription endpoint is not supported yet for together") do
       client.transcription_model(Crig::Providers::HuggingFace::WHISPER_LARGE_V3)
         .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end

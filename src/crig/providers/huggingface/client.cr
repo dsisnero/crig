@@ -82,26 +82,6 @@ module Crig
           new(input)
         end
 
-        # The router's modality URLs: `{base}/{sub-provider}/{model}`, the shape
-        # the router serves transcription and image generation at. The chat half
-        # does not use this — it drives the wire, whose path is the dialect's.
-        def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{subprovider}/#{path.lstrip('/')}"
-        end
-
-        def post_json(path : String, body : String, accept : String = "application/json") : HTTP::Client::Response
-          HTTP::Client.exec(
-            "POST",
-            build_uri(path),
-            headers: HTTP::Headers{
-              "Authorization" => "Bearer #{@api_key.token}",
-              "Content-Type"  => "application/json",
-              "Accept"        => accept,
-            },
-            body: body,
-          )
-        end
-
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
         end
