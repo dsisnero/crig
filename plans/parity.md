@@ -34,14 +34,14 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 389 files, 0 failures and `crystal spec` 3342 examples,
+leaves. Expect `ameba` 389 files, 0 failures and `crystal spec` 3350 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and **every media provider is migrated**, Gemini included — it is the one provider whose wires are its own rather than the shared OpenAI-shaped ones. What is left of Phase 11 is provider-response normalization: the legacy-trait retirement is complete — no media model trait remains. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and **every media provider is migrated**, Gemini included — it is the one provider whose wires are its own rather than the shared OpenAI-shaped ones. **Phase 11 is complete**: the legacy-trait retirement and the media provider-response normalization both landed. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -166,15 +166,17 @@ provider-response cells run verbatim. What remains is the phase's headline:
    is gone, every provider's `image_generation_model` adapter is gone, and
    `Crig::ImageGenerationError` went with the last raiser — Venice's port-era
    `to_crig_response`, which upstream does not have.
-   **Audio generation closes the retirement**: its builder is model-free
-   (`new(text, voice)`, speed defaulting to 1.0), the trait trio and
-   `Crig::AudioGenerationClient(M)` are gone, the dyn builder's audio arm is
-   gone, the six providers' adapters are gone, and
-   `Crig::AudioGenerationError` went with the last raiser. **No legacy media
-   model trait remains**, so Phase 11's only outstanding work is
-   provider-response normalization (its image/audio shapes), registered in
-   Phase 11's deferred list. Keep the span, traced, near-miss and
-   media-modality specs green throughout.
+   **Audio generation closed the retirement** and the phase's last item —
+   provider-response normalization — is done too: all three upstream
+   `provider_response_tests.rs` files are ported (transcription, image, audio),
+   each pinning the same four shapes through the unified `ProviderError`.
+   **Phase 11 is complete.** What is left in the plan is Phase 8's automatic
+   caching, Phase 1's data shapes, Phase 5's signature round-trips, the three
+   known gaps, Phase 9's leftovers, Phase 12's packaging decisions and Phase
+   13's release gate — see **Next up** below.
+   The retirement also left the inventory naming 22 retired files; those paths
+   are re-pointed. The 522 rows still naming the long-split `spec/crig_spec.cr`
+   are Phase 13's ledger reconciliation, and that item now states the count.
 2. **Provider-response normalization for the media modalities** — the OpenAI
    transcription usage is done; the image/audio and other providers' shapes are
    open.
@@ -246,16 +248,17 @@ take it:
    the remaining provider-response normalization.
 2. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
    shapes**; **Phase 5's signature-slot round-trip specs**.
-3. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
+2. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
    the flushed call before a terminal error, `SummaryPartChunkPart`, and the
    wires not being serializable — and Phase 9's `with_static_prefix_cache_ttl`
    (after the encoder) and provider-removal ledger.
-4. **The ledger's stale divergence rows** (Phase 13's first sub-item): 50 test
-   rows still say "Provider integration test requiring HTTP/SSE mock
-   infrastructure; will be ported in targeted test pass". Per the divergence bar
-   in `AGENTS.md` those are not divergences — either name the landed spec cell
-   or register the gap in its phase. Good low-risk work between phases.
-5. **Phase 12's packaging decisions and the effect-bus observation item**, and
+3. **The ledger's stale rows** (Phase 13's first sub-item): 50 test rows still
+   say "Provider integration test requiring HTTP/SSE mock infrastructure; will
+   be ported in targeted test pass", and 522 rows still name the long-split
+   `spec/crig_spec.cr`. Per the divergence bar in `AGENTS.md` those are not
+   divergences — either name the landed spec cell or register the gap in its
+   phase. Good low-risk work between phases.
+4. **Phase 12's packaging decisions and the effect-bus observation item**, and
    **Phase 13's corpus/release gate**.
 
 ### Gate baseline
@@ -263,11 +266,11 @@ take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 389 files, 0 failures (~10 min first compile)
-crystal spec                           # 3342 examples, 0 failures, 0 errors
+crystal spec                           # 3350 examples, 0 failures, 0 errors
 ```
 
 Last green with the media-trait retirement (`make format`,
-`make lint`, `make test`): 389 linted files and 3342 passing examples.
+`make lint`, `make test`): 389 linted files and 3350 passing examples.
 The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-openrouter-media-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -458,11 +461,24 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
-| 11 | Media modalities | in progress — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); remaining: provider-response normalization for the image and audio modalities, plus the remaining builder specs (every media model trait is retired) |
+| 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 11 — provider-response normalization lands, closing the phase. All three
+  upstream `provider_response_tests.rs` files are ported
+  (`spec/crig/{transcription,image_generation,audio_generation}/provider_response_spec.cr`),
+  each pinning the same four shapes through the unified `ProviderError`: a
+  preserved JSON body with no status, a transport rejection keeping its
+  status/body/JSON, and the two variants (a provider diagnostic, an unrelated
+  `Response`) that report no reply at all. The three retirement commits had left
+  the inventory naming 22 retired files (`*_model.cr` adapters, their specs, and
+  the deleted `media_error_spec.cr`); those pointers are re-pointed at the live
+  media factories, media cells and the new provider-response specs. Phase 13's
+  ledger item now states the remaining debt exactly: 522 rows still name the
+  long-split `spec/crig_spec.cr`.
 
 - Phase 11 — the audio-generation capability traits are retired, closing the
   item. `Crig::AudioGenerationRequestBuilder` is model-free

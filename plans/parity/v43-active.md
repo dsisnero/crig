@@ -4,13 +4,12 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** Phase 11 — **the media modalities**: the builder and
-> provider-response specs, the three operations with their stamped responses
-> and all three provider wires have landed; what remains is the provider
-> migration onto the wires (**every media provider is done** — OpenAI, Azure,
-> OpenRouter, Groq, Mistral, xAI, Hyperbolic, Venice, Hugging Face and Gemini,
-> the last on wires of its own; **every media model trait is retired**) and
-> provider-response normalization. **Phase 10 is complete**: the
+> **Being worked on now:** none — **Phase 11 is complete**. Its builder and
+> provider-response specs, the three operations with their stamped responses,
+> all three provider wires, every media provider's migration (Gemini on wires of
+> its own), the retirement of every media model trait and the media
+> provider-response normalization all landed. The next phase is Phase 8's
+> automatic caching (see `plans/parity.md`'s **Next up**). **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
 > landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
