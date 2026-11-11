@@ -34,7 +34,7 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 394 files, 0 failures and `crystal spec` 3361 examples,
+leaves. Expect `ameba` 394 files, 0 failures and `crystal spec` 3364 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -172,7 +172,13 @@ provider-response cells run verbatim. What remains is the phase's headline:
    serde's `RawValue`; the port scans, since `JSON::PullParser#read_raw`
    re-emits what it parsed), digests one boundary per content, estimates tokens
    as scrubbed bytes over four, tells a user turn from a tool result, and builds
-   both the stripped replay body and the `cachedContents` create body.
+   both the stripped replay body and the `cachedContents` create body. Its
+   cells also pin two traps: a `covers` beyond the content count is refused
+   explicitly (`Array` clamps a count past the end in every spelling, so a
+   sub-slice would silently cache the whole array), and an explicit `null`
+   prefix field counts as *absent* — a rule
+   about the body, not its serializer, since upstream's own requests send
+   `"toolConfig": null` and a cache must not digest a field no model saw.
    **Next: the stateful `CacheBook`** — `AutoCache`'s ski-rental policy, the
    event/report vocabulary with its `CacheCost` conversion, and the book's
    plan/observe/created/retired/lost/extended/restore over lines, lives and
@@ -281,12 +287,12 @@ take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 394 files, 0 failures (~10 min first compile)
-crystal spec                           # 3361 examples, 0 failures, 0 errors
+crystal spec                           # 3364 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green with Gemini's automatic-cache request math (`make format`,
-`make lint`, `make test`): 394 linted files and 3361 passing examples.
+`make lint`, `make test`): 394 linted files and 3364 passing examples.
 The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-openrouter-media-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.

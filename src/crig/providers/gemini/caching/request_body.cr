@@ -41,7 +41,15 @@ module Crig
               if key == "contents"
                 contents = RawJSON.array_elements(value) || return
               elsif slot = PREFIX_KEYS.index(key)
-                # A `null` prefix field is absent, not an empty one.
+                # A `null` prefix field is absent, as upstream states it ("when
+                # present and not null"). This is a rule about the *body*, not
+                # about how it was serialized: upstream's own requests carry
+                # explicit nulls — its pinned transcription body sends
+                # `"safetySettings": null` and `"toolConfig": null` — and a
+                # cache that folded a null into its prefix would digest and
+                # store a field no model ever saw. The port's own serializer
+                # omits nil fields, so nulls reach here through replayed bodies
+                # and `additional_params` pass-through.
                 prefix[slot] = value unless value == "null"
               else
                 has_cached_content = true if key == "cachedContent" && value != "null"
@@ -158,6 +166,14 @@ module Crig
             display_name : String,
             ttl_secs : UInt64,
           ) : Bytes?
+            # The bound is stated rather than left to a sub-slice. `Array`
+            # clamps a `count` past the end in *both* spellings — `[0, count]`
+            # and `[0...count]` — and the `?` form returns nil only when the
+            # *start* is out of range, so `contents[0...covers]?` silently
+            # returns the whole array. (`Slice#[0, count]` does raise
+            # IndexError, but a raise is not the contract here: upstream's
+            # `contents.get(..covers)?` returns `Option`, and
+            # `Array#to_unsafe_slice` is private.) Hence the explicit check.
             return if covers > parsed.contents.size
 
             covered = covers > 0 ? parsed.contents[0, covers] : [] of String

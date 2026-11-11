@@ -66,6 +66,33 @@ describe "Gemini automatic-cache request math" do
     parsed.rest.should eq([{"cachedContent", %("cachedContents/abc")}])
   end
 
+  it "treats an explicit null prefix field as absent for caching" do
+    # Upstream's rule is about the body, not its serializer: its own requests
+    # carry explicit nulls (`"toolConfig": null` in the pinned transcription
+    # body), and a cache must not digest or store a field no model saw.
+    with_null = %({"contents":[{"role":"user","parts":[{"text":"hi"}]}],"tools":null})
+    without = %({"contents":[{"role":"user","parts":[{"text":"hi"}]}]})
+
+    parsed_null = cache_request_math.parse(with_null.to_slice).not_nil!
+    parsed_absent = cache_request_math.parse(without.to_slice).not_nil!
+
+    parsed_null.prefix[1].should be_nil
+    # Same digests: a null field is worth nothing to a cache.
+    cache_request_math.digests("gemini-3.8-flash", parsed_null).should eq(
+      cache_request_math.digests("gemini-3.8-flash", parsed_absent),
+    )
+    # And it is not written into the cache body.
+    body = cache_request_math.cache_body("gemini-3.8-flash", parsed_null, 1, "rig-run", 60_u64).not_nil!
+    String.new(body).should_not contain("tools")
+  end
+
+  it "returns nil for a body whose contents are not an array" do
+    # Upstream deserializes `contents` into a list, so an explicit null fails
+    # the whole parse rather than reading as "no contents".
+    cache_request_math.parse(%({"contents":null}).to_slice).should be_nil
+    cache_request_math.parse(%({"contents":{}}).to_slice).should be_nil
+  end
+
   it "returns nil for a body that is not a JSON object" do
     cache_request_math.parse("not json".to_slice).should be_nil
     cache_request_math.parse("[]".to_slice).should be_nil
@@ -164,6 +191,10 @@ describe "Gemini automatic-cache request math" do
     parsed.should_not be_nil
   end
 
+  # Both bodies state the bound explicitly: `Array` clamps a `count` past the
+  # end in both `[start, count]` and `[start...end]` spellings, so a sub-slice
+  # would quietly cache the whole array instead of reporting upstream's
+  # `Option`/nil.
   it "refuses to strip or cache more contents than the request has" do
     parsed = cache_request_math.parse(cache_sample_body.to_slice).not_nil!
     lease = Crig::Providers::Gemini::Caching::Lease.new(
@@ -177,5 +208,30 @@ describe "Gemini automatic-cache request math" do
 
     cache_request_math.stripped(parsed, lease).should be_nil
     cache_request_math.cache_body("gemini-3.8-flash", parsed, 5, "rig-run", 60_u64).should be_nil
+  end
+
+  it "accepts a covers at either boundary" do
+    parsed = cache_request_math.parse(cache_sample_body.to_slice).not_nil!
+
+    # None covered is a prefix cache; all of them is a conversation cache.
+    empty = cache_request_math.cache_body("gemini-3.8-flash", parsed, 0, "rig-run", 60_u64)
+    empty.should_not be_nil
+    JSON.parse(String.new(empty.not_nil!))["contents"]?.should be_nil
+
+    full = cache_request_math.cache_body("gemini-3.8-flash", parsed, 2, "rig-run", 60_u64)
+    full.should_not be_nil
+    JSON.parse(String.new(full.not_nil!))["contents"].as_a.size.should eq(2)
+
+    # A lease covering everything has nothing left to replay.
+    lease = Crig::Providers::Gemini::Caching::Lease.new(
+      name: "cachedContents/all",
+      digest: "d9",
+      covers: 2,
+      tokens: 1_800_u64,
+      expires_at: 1_000_u64,
+      model: "gemini-3.8-flash",
+    )
+    replayed = JSON.parse(String.new(cache_request_math.stripped(parsed, lease).not_nil!))
+    replayed["contents"].as_a.should be_empty
   end
 end
