@@ -1,5 +1,4 @@
 require "http/client"
-require "http/formdata"
 
 module Crig
   module Providers
@@ -348,67 +347,13 @@ module Crig
         end
       end
 
-      struct TranscriptionModel
-        include Crig::TranscriptionModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String)
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def transcription_request : Crig::TranscriptionRequestBuilder
-          Crig::TranscriptionRequestBuilder.new(self)
-        end
-
-        def transcription(request : Crig::TranscriptionRequest)
-          io = IO::Memory.new
-          form = HTTP::FormData::Builder.new(io)
-          form.field("model", @model)
-          form.file("file", IO::Memory.new(request.data), HTTP::FormData::FileMetadata.new(filename: request.filename))
-          form.field("language", request.language) if request.language
-          form.field("prompt", request.prompt) if request.prompt
-          form.field("temperature", request.temperature.to_s) if request.temperature
-          if additional_params = request.additional_params
-            additional_params.as_h.each do |key, value|
-              form.field(key, value.to_s)
-            end
-          end
-          form.finish
-
-          response = HTTP::Client.exec(
-            "POST",
-            @client.build_uri("/audio/transcriptions"),
-            headers: HTTP::Headers{
-              "Authorization" => "Bearer #{@client.api_key.token}",
-              "Content-Type"  => form.content_type,
-              "Accept"        => "application/json",
-            },
-            body: io.to_s,
-          )
-          body = response.body
-          raise Crig::TranscriptionError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(body)
-          if message = parsed["message"]?.try(&.as_s?)
-            raise Crig::TranscriptionError.new(message)
-          end
-
-          response_body = Crig::Providers::OpenAI::TranscriptionResponse.from_json(body)
-          response_body.to_crig_response
-        end
-      end
-
       struct Client
         include Crig::CompletionClient(Crig::Providers::Groq::CompletionModel)
-        include Crig::TranscriptionClient(Crig::Providers::Groq::TranscriptionModel)
       end
     end
   end
 end
 
 require "./groq/model_listing"
+require "./groq/transcription_model"
+require "./groq/client_media"

@@ -104,17 +104,17 @@ describe "Phase 4 media transport error fidelity" do
     http_server, base_url = phase_4_error_server(body)
     client = Crig::Providers::OpenRouter::Client.new("or-key", base_url)
 
-    audio_error = expect_raises(Crig::AudioGenerationError) do
+    audio_error = expect_raises(Crig::ProviderError) do
       client.audio_generation_model("openai/gpt-4o-mini-tts")
         .audio_generation(Crig::AudioGenerationRequest.new("speak", "alloy", 1.0_f32))
     end
-    expect_phase_4_http_error(audio_error, body)
+    expect_phase_4_provider_response(audio_error, body)
 
-    transcription_error = expect_raises(Crig::TranscriptionError) do
+    transcription_error = expect_raises(Crig::ProviderError) do
       client.transcription_model("openai/gpt-4o-mini-transcribe")
         .transcription(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))
     end
-    expect_phase_4_http_error(transcription_error, body)
+    expect_phase_4_provider_response(transcription_error, body)
     http_server.close
   end
 

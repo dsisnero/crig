@@ -41,7 +41,15 @@ mid-run under machine load before treating it as a failure.
 1. Upstream Rust behavior, tests, and fixtures are the source of truth;
    `vendor/rig` wins over local preference.
 2. Port behavior, not style — preserve upstream semantics before introducing
-   Crystal idioms, and document every intentional divergence.
+   Crystal idioms, and document every intentional divergence. A divergence is
+   only acceptable when **(a) Crystal cannot express the upstream behavior**
+   (no equivalent primitive, or the runtime forbids it), or **(b) Crystal does
+   it better** for the user without changing observable behavior. "It is easier
+   here", "the legacy shape already exists" and "we will align later" are not
+   grounds for a divergence: either port it, or register the work item in the
+   target phase's **Deferred into this phase** list with its upstream
+   reference, the file standing in for it today, and the spec that must stay
+   green.
 3. Port upstream tests early (red before green) and never weaken assertions.
 4. Track parity in `plans/parity.md` and `plans/inventory/`.
 5. Commit one completed feature at a time, as one atomic commit.

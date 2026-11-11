@@ -32,8 +32,21 @@ module Crig
           getter provider : OpenAIConfig
           # The speech model (Hyperbolic's language tag).
           getter model : String
+          # Headers the calling client stamps onto the request, after the
+          # dialect's own (a gateway's identity envelope).
+          getter headers : Hash(String, String)
 
-          def initialize(@provider : OpenAIConfig, @model : String)
+          def initialize(
+            @provider : OpenAIConfig,
+            @model : String,
+            @headers : Hash(String, String) = {} of String => String,
+          )
+          end
+
+          # Stamp the calling client's headers onto every request this wire
+          # builds (upstream's per-client default headers).
+          def with_headers(headers : Hash(String, String)) : self
+            Speech.new(@provider, @model, headers)
           end
 
           def describe : Crig::Wire::Descriptor
@@ -58,6 +71,7 @@ module Crig
             http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
             http_request.headers["Content-Type"] = "application/json"
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @headers.each { |name, value| http_request.headers[name] = value }
 
             Crig::Wire::Encoded.new(
               http_request,
