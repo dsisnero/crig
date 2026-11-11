@@ -34,14 +34,14 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 389 files, 0 failures and `crystal spec` 3350 examples,
+leaves. Expect `ameba` 394 files, 0 failures and `crystal spec` 3361 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and **every media provider is migrated**, Gemini included — it is the one provider whose wires are its own rather than the shared OpenAI-shaped ones. **Phase 11 is complete**: the legacy-trait retirement and the media provider-response normalization both landed. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and **every media provider is migrated**, Gemini included — it is the one provider whose wires are its own rather than the shared OpenAI-shaped ones. **Phase 11 is complete**: the legacy-trait retirement and the media provider-response normalization both landed. **Phase 8 is now the live phase** — its first automatic-caching slice (Gemini's cache request math) landed; the stateful `CacheBook` and the `Caching` transport follow. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -166,6 +166,20 @@ provider-response cells run verbatim. What remains is the phase's headline:
    is gone, every provider's `image_generation_model` adapter is gone, and
    `Crig::ImageGenerationError` went with the last raiser — Venice's port-era
    `to_crig_response`, which upstream does not have.
+   **Phase 8 is the live phase now.** Its first automatic-caching slice landed:
+   `Gemini::Caching::RequestBody` parses a `generateContent` body into prefix,
+   contents and rest keeping each value's **exact source bytes** (upstream uses
+   serde's `RawValue`; the port scans, since `JSON::PullParser#read_raw`
+   re-emits what it parsed), digests one boundary per content, estimates tokens
+   as scrubbed bytes over four, tells a user turn from a tool result, and builds
+   both the stripped replay body and the `cachedContents` create body.
+   **Next: the stateful `CacheBook`** — `AutoCache`'s ski-rental policy, the
+   event/report vocabulary with its `CacheCost` conversion, and the book's
+   plan/observe/created/retired/lost/extended/restore over lines, lives and
+   lineages — then the third slice, the `Caching` transport with
+   `prove`/`close`. Both are registered in Phase 8's checklist with their
+   upstream references and this feature's spec as the standing one.
+
    **Audio generation closed the retirement** and the phase's last item —
    provider-response normalization — is done too: all three upstream
    `provider_response_tests.rs` files are ported (transcription, image, audio),
@@ -266,13 +280,13 @@ take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 389 files, 0 failures (~10 min first compile)
-crystal spec                           # 3350 examples, 0 failures, 0 errors
+ameba src spec                         # 394 files, 0 failures (~10 min first compile)
+crystal spec                           # 3361 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the media-trait retirement (`make format`,
-`make lint`, `make test`): 389 linted files and 3350 passing examples.
+Last green with Gemini's automatic-cache request math (`make format`,
+`make lint`, `make test`): 394 linted files and 3361 passing examples.
 The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-openrouter-media-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -486,7 +500,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | complete — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold and canonical completion/embedding/rerank spans (with parent adoption and its near-miss warning), the opt-in content flag, system instructions and semantic-convention DTOs (document placement and agent recording included), `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, truncated-stream retryability and the adoption/near-miss/tool-use cells; the non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's effect-bus item |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
-| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, and the usage mappings are done; automatic caching enablement and fixture specs are pending |
+| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, the usage mappings and automatic caching's request math are done; the stateful `CacheBook`, the `Caching` transport and the caching/usage fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
@@ -494,6 +508,22 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 8 — Gemini's automatic-cache request math. `Caching::RequestBody` reads
+  a `generateContent` body's bytes and nothing else: `parse` separates the
+  prefix (`systemInstruction`, `tools`, `toolConfig` in their fixed order), the
+  contents and the rest, keeping each value's **exact source bytes**;
+  `digests` hashes the model and prefix once and then each content boundary, so
+  a request finds the longest cache the book already holds; `estimate` counts
+  tokens as bytes over four after scrubbing thought signatures; `is_user_text`
+  tells a user's new turn from a tool result; and `stripped`/`cache_body` build
+  the two bodies a cached request needs, in upstream's field order. Upstream
+  takes raw values from serde; the port scans them in `Caching::RawJSON`,
+  because `JSON::PullParser#read_raw` re-emits what it parsed rather than the
+  source span. Coverage:
+  `spec/crig/providers/gemini/caching/request_body_spec.cr` (11 cells, written
+  as characterization from the Rust — upstream ships no unit tests for the
+  file). Next: the stateful `CacheBook`, then the `Caching` transport.
 
 - The parity ledger is re-based on the pinned v0.43 tree and gated. It had been
   keyed to `v0.42.0` while the target was v0.43.0, so only 39% of its rows

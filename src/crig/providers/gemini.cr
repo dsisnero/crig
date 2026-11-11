@@ -9,6 +9,7 @@ require "./gemini/image_generation"
 require "./gemini/cached_content"
 require "./gemini/verify_wire"
 require "./gemini/client_media"
+require "./gemini/caching"
 
 module Crig
   module Providers
