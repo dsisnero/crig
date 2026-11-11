@@ -4,7 +4,6 @@ module Crig::Providers::Venice
     include Crig::EmbeddingsClient(Crig::Providers::OpenAI::EmbeddingModel)
     include Crig::ImageGenerationClient(ImageGenerationModel)
     include Crig::AudioGenerationClient(AudioGenerationModel)
-    include Crig::TranscriptionClient(Crig::Providers::OpenAI::TranscriptionModel)
     include Crig::Client::ModelListingClient
 
     getter api_key : String
@@ -23,10 +22,6 @@ module Crig::Providers::Venice
 
     def build_uri(path : String) : String
       "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
-    end
-
-    def post_json(path : String, body : String) : HTTP::Client::Response
-      HTTP::Client.exec("POST", build_uri(path), headers: HTTP::Headers{"Authorization" => "Bearer #{@api_key}", "Content-Type" => "application/json", "Accept" => "application/json"}, body: body)
     end
 
     def completion_model(model : String) : Crig::Providers::OpenAI::CompletionModel
@@ -49,8 +44,8 @@ module Crig::Providers::Venice
       AudioGenerationModel.new(self, model)
     end
 
-    def transcription_model(model : String) : Crig::Providers::OpenAI::TranscriptionModel
-      Crig::Providers::OpenAI::TranscriptionModel.new(Crig::Providers::OpenAI::Client.new(@api_key, @base_url), model)
+    def transcription_model(model : String) : Crig::Providers::Venice::TranscriptionModel
+      Crig::Providers::Venice::TranscriptionModel.make(self, model)
     end
 
     def list_models : Crig::ModelList

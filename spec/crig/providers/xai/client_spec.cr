@@ -151,12 +151,12 @@ describe Crig::Providers::XAI::Client do
     spawn { http_server.listen }
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    error = expect_raises(Crig::AudioGenerationError) do
+    error = expect_raises(Crig::ProviderError) do
       client.audio_generation_model(Crig::Providers::XAI::TTS_1)
         .audio_generation(Crig::AudioGenerationRequest.new("hello", "eve", 1.0_f32))
     end
 
-    error.kind.http_error?.should be_true
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
     error.provider_response_status.should eq(503)
     error.provider_response_body.should eq(%({"error":"boom","code":"503"}))
     error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
@@ -203,12 +203,12 @@ describe Crig::Providers::XAI::Client do
     spawn { http_server.listen }
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    error = expect_raises(Crig::ImageGenerationError) do
+    error = expect_raises(Crig::ProviderError) do
       client.image_generation_model(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
         .image_generation(Crig::ImageGenerationRequest.new("draw", 256, 256))
     end
 
-    error.kind.http_error?.should be_true
+    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
     error.provider_response_status.should eq(503)
     error.provider_response_body.should eq(%({"error":"boom","code":"503"}))
     error.provider_response_headers.not_nil!["Retry-After"].should eq("20")

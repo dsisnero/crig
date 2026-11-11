@@ -1,4 +1,10 @@
 module Crig::Providers::Venice
+  # Compatibility adapter for the existing speech builder. Execution is the
+  # v0.43 wire/driver path (upstream `venice` is an `openai_vendor!`, so its
+  # speech is the shared `Speech` wire on the VENICE dialect, whose body is
+  # `SpeechBody::OpenAi`'s: the caller's voice goes out verbatim); the legacy
+  # contract remains until every provider and the shared builders migrate
+  # (Phase 11).
   struct AudioGenerationModel
     include Crig::AudioGenerationModel
 
@@ -8,16 +14,16 @@ module Crig::Providers::Venice
     def initialize(@client : Client, @model : String)
     end
 
+    def self.make(client : Client, model : String) : self
+      new(client, model)
+    end
+
     def audio_generation_request : Crig::AudioGenerationRequestBuilder
       Crig::AudioGenerationRequestBuilder.new(self)
     end
 
     def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
-      body = AudioGenerationRequest.new(request.text, request.voice, request.speed, request.additional_params).to_json_value(@model).to_json
-      response = @client.post_json("/audio/speech", body)
-      audio = response.body
-      raise Crig::AudioGenerationError.from_http_response(response.status_code, audio, response.headers) unless 200 <= response.status_code < 300
-      Crig::AudioGenerationResponse.new(audio.to_slice.dup, raw: JSON::Any.new(audio))
+      @client.audio_generation(@model).call(request)
     end
   end
 end

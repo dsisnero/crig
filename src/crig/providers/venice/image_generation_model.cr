@@ -1,4 +1,10 @@
 module Crig::Providers::Venice
+  # Compatibility adapter for the existing image builder. Execution is the
+  # v0.43 wire/driver path (upstream `venice` is an `openai_vendor!`, so its
+  # images are the shared `Images` wire on the VENICE dialect: `/image/generate`
+  # with `width`/`height`, answered by bare base64 payloads in `images`); the
+  # legacy contract remains until every provider and the shared builders
+  # migrate (Phase 11).
   struct ImageGenerationModel
     include Crig::ImageGenerationModel
 
@@ -8,16 +14,16 @@ module Crig::Providers::Venice
     def initialize(@client : Client, @model : String)
     end
 
+    def self.make(client : Client, model : String) : self
+      new(client, model)
+    end
+
     def image_generation_request : Crig::ImageGenerationRequestBuilder
       Crig::ImageGenerationRequestBuilder.new(self)
     end
 
     def image_generation(request : Crig::ImageGenerationRequest) : Crig::ImageGenerationResponse
-      body = ImageGenerationRequest.new(request.prompt, request.width, request.height, request.additional_params).to_json_value(@model).to_json
-      response = @client.post_json("/image/generate", body)
-      text = response.body
-      raise Crig::ImageGenerationError.from_http_response(response.status_code, text, response.headers) unless 200 <= response.status_code < 300
-      ImageGenerationResponse.from_json_value(JSON.parse(text)).to_crig_response
+      @client.image_generation(@model).call(request)
     end
   end
 end

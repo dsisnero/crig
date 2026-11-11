@@ -78,20 +78,6 @@ module Crig::Providers::Venice
     end
   end
 
-  describe ImageGenerationRequest do
-    it "uses Venice's native image body" do
-      ImageGenerationRequest.new("a red circle", 256, 512).to_json_value(VENICE_SD35).should eq(
-        JSON.parse(%({"model":"venice-sd35","prompt":"a red circle","width":256,"height":512})),
-      )
-    end
-  end
-
-  describe AudioGenerationRequest do
-    it "uses Venice's default voice when none is supplied" do
-      AudioGenerationRequest.new("hello", "", 1.0_f32).to_json_value(TTS_KOKORO)["voice"].as_s.should eq("af_sky")
-    end
-  end
-
   describe "native endpoint transport" do
     it "posts Venice's native image body" do
       body = Channel(JSON::Any).new(1)
@@ -112,7 +98,7 @@ module Crig::Providers::Venice
       server.close
     end
 
-    it "posts TTS requests with Venice's default voice" do
+    it "posts the caller's voice verbatim, as the shared body does" do
       body = Channel(JSON::Any).new(1)
       server = HTTP::Server.new do |context|
         body.send(JSON.parse(context.request.body.not_nil!.gets_to_end))
@@ -126,7 +112,9 @@ module Crig::Providers::Venice
         .audio_generation(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32))
 
       response.audio.should eq("audio-bytes".to_slice)
-      body.receive.should eq(JSON.parse(%({"model":"tts-kokoro","input":"hello","voice":"af_sky","speed":1.0})))
+      # Upstream's `SpeechBody::OpenAi` has no default voice: the v0.42
+      # `af_sky` fallback was this port's invention.
+      body.receive.should eq(JSON.parse(%({"model":"tts-kokoro","input":"hello","voice":"","speed":1.0})))
       server.close
     end
 
@@ -139,12 +127,13 @@ module Crig::Providers::Venice
       address = server.bind_tcp("127.0.0.1", 0)
       spawn { server.listen }
 
-      error = expect_raises(Crig::ImageGenerationError) do
+      error = expect_raises(Crig::ProviderError) do
         Client.new("key", "http://127.0.0.1:#{address.port}")
           .image_generation_model(VENICE_SD35)
           .image_generation(Crig::ImageGenerationRequest.new("circle", 256, 256))
       end
 
+      error.kind.should eq(Crig::ErrorKind::ProviderResponse)
       error.provider_response_status.should eq(404)
       error.provider_response_body.should eq(%({"error":"Specified model not found: nope"}))
       server.close

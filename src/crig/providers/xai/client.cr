@@ -33,9 +33,6 @@ module Crig
       end
 
       struct Client
-        include Crig::AudioGenerationClient(Crig::Providers::XAI::AudioGenerationModel)
-        include Crig::ImageGenerationClient(Crig::Providers::XAI::ImageGenerationModel)
-
         getter api_key : Crig::BearerAuth
         getter base_url : String
 

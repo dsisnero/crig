@@ -1,6 +1,3 @@
-require "base64"
-require "http/client"
-
 module Crig
   module Providers
     module Hyperbolic
@@ -189,41 +186,6 @@ module Crig
         end
       end
 
-      struct Image
-        include JSON::Serializable
-
-        getter image : String
-
-        def initialize(@image : String)
-        end
-      end
-
-      struct ImageGenerationResponse
-        include JSON::Serializable
-
-        getter images : Array(Image)
-
-        def initialize(@images : Array(Image))
-        end
-
-        def to_crig_response : Crig::ImageGenerationResponse
-          Crig::ImageGenerationResponse.new(Base64.decode(@images.first.image), raw: JSON.parse(to_json))
-        end
-      end
-
-      struct AudioGenerationResponse
-        include JSON::Serializable
-
-        getter audio : String
-
-        def initialize(@audio : String)
-        end
-
-        def to_crig_response : Crig::AudioGenerationResponse
-          Crig::AudioGenerationResponse.new(Base64.decode(@audio), raw: JSON.parse(to_json))
-        end
-      end
-
       struct Client
         getter api_key : Crig::BearerAuth
         getter base_url : String
@@ -258,23 +220,6 @@ module Crig
 
         def audio_generation_model(model : String) : AudioGenerationModel
           AudioGenerationModel.new(self, model)
-        end
-
-        def post_json(path : String, body : String, accept : String = "application/json") : HTTP::Client::Response
-          HTTP::Client.exec(
-            "POST",
-            build_uri(path),
-            headers: HTTP::Headers{
-              "Authorization" => "Bearer #{@api_key.token}",
-              "Content-Type"  => "application/json",
-              "Accept"        => accept,
-            },
-            body: body,
-          )
-        end
-
-        def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
         end
       end
 
@@ -342,102 +287,11 @@ module Crig
         end
       end
 
-      struct ImageGenerationModel
-        include Crig::ImageGenerationModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String)
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def self.with_model(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def image_generation_request : Crig::ImageGenerationRequestBuilder
-          Crig::ImageGenerationRequestBuilder.new(self)
-        end
-
-        def image_generation(request : Crig::ImageGenerationRequest)
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model_name", @model
-              json.field "prompt", request.prompt
-              json.field "height", request.height
-              json.field "width", request.width
-            end
-          end
-          payload = if params = request.additional_params
-                      JSON.parse(Crig::Providers::OpenAI.merge_json_hashes(payload.as_h, params.as_h).to_json)
-                    else
-                      payload
-                    end
-
-          response = @client.post_json("/v1/image/generation", payload.to_json)
-          body = response.body
-          raise Crig::ImageGenerationError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(body)
-          envelope = ApiResponse(ImageGenerationResponse).from_json_value(parsed) { |value| ImageGenerationResponse.from_json(value.to_json) }
-          if error = envelope.error
-            raise Crig::ImageGenerationError.new(error.message)
-          end
-          image_response = envelope.ok || raise Crig::ImageGenerationError.new("Hyperbolic image response did not include a success payload")
-          image_response.to_crig_response
-        end
-      end
-
-      struct AudioGenerationModel
-        include Crig::AudioGenerationModel
-
-        getter client : Client
-        getter language : String
-
-        def initialize(@client : Client, @language : String)
-        end
-
-        def self.make(client : Client, language : String) : self
-          new(client, language)
-        end
-
-        def audio_generation_request : Crig::AudioGenerationRequestBuilder
-          Crig::AudioGenerationRequestBuilder.new(self)
-        end
-
-        def audio_generation(request : Crig::AudioGenerationRequest) : Crig::AudioGenerationResponse
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "language", @language
-              json.field "speaker", request.voice
-              json.field "text", request.text
-              json.field "speed", request.speed
-            end
-          end
-
-          response = @client.post_json("/v1/audio/generation", payload.to_json)
-          body = response.body
-          raise Crig::AudioGenerationError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(body)
-          envelope = ApiResponse(AudioGenerationResponse).from_json_value(parsed) { |value| AudioGenerationResponse.from_json(value.to_json) }
-          if error = envelope.error
-            raise Crig::AudioGenerationError.new(error.message)
-          end
-          audio_response = envelope.ok || raise Crig::AudioGenerationError.new("Hyperbolic audio response did not include a success payload")
-          audio_response.to_crig_response
-        end
-      end
-
       struct Client
         include Crig::CompletionClient(Crig::Providers::Hyperbolic::CompletionModel)
-        include Crig::ImageGenerationClient(Crig::Providers::Hyperbolic::ImageGenerationModel)
-        include Crig::AudioGenerationClient(Crig::Providers::Hyperbolic::AudioGenerationModel)
       end
     end
   end
 end
+
+require "./hyperbolic/client_media"
