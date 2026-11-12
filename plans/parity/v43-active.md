@@ -5,13 +5,15 @@
 > gotchas, gate baseline) and the plan-file index.
 >
 > **Being worked on now:** **Phase 8 — Gemini caching and usage mapping**, its
-> automatic-caching item. Three of its four slices have landed (the request math
-> in `gemini/caching/request_body.cr`, the stateful `CacheBook`, and the book's
-> `prove`/`close`); what is left is the `Caching` transport with
-> `Model::caching(&book)`, then the two items it deferred — a `cachedContents`
-> wire so `prove`/`close` take a driver model, and the serde on the caching
-> vocabulary — then the phase's caching/usage fixture specs. `plans/parity.md`'s
-> **Pick up here** is the resume point. **Phase 11 is complete**: every media
+> automatic-caching item. All four of its slices have landed (the request math
+> in `gemini/caching/request_body.cr`, the stateful `CacheBook`, the book's
+> `prove`/`close`, and the `Caching` transport in
+> `gemini/caching/caching_transport.cr`); what is left is the two items the
+> slices deferred — a `cachedContents` wire so `prove`/`close` take a driver
+> model, and the serde on the caching vocabulary — the phase's caching/usage
+> fixture specs, and `Model::caching(&book)`, which waits on Gemini's
+> generate-content wire. `plans/parity.md`'s **Pick up here** is the resume
+> point. **Phase 11 is complete**: every media
 > provider migrated (Gemini on wires of its own), every media model trait
 > retired, all three provider-response test files ported. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
@@ -248,8 +250,9 @@
 - [x] Gemini `CachedContentClient` HTTP lifecycle and pagination (upstream #2375): create/get/list/expiry-update/delete over `cachedContents`, cursor-following listing that stops on absent/empty/repeated cursors and percent-encodes the cursor, handle validation before any request is built, and page/acknowledgement/resource reply classification with named-shape and decode errors. Coverage: `spec/crig/providers/gemini/cached_content_client_spec.cr`.
 - [x] Cached-content status triage (upstream #2379): a non-2xx `cachedContents` reply is triaged by status, a request naming an existing handle maps 403/404 to `CacheExpired` (keeping the reply and handle name), `create` and other statuses surface a provider response, and an empty body still carries its status. Coverage: `spec/crig/providers/gemini/cached_content_status_triage_spec.cr`.
 - [x] Cached-content audit fixes (upstream #2379): the listing stops at the driver's shared 1000-page ceiling (and on a repeated cursor, with warnings), and the tools-conflict message names only the fields actually set, gated on function declarations. Coverage: `spec/crig/providers/gemini/cached_content_listing_ceiling_spec.cr`, `spec/crig/providers/gemini/cached_content_request_spec.cr`.
-- [x] Automatic caching enablement, three of four slices (upstream #2628): the request math (`Gemini::Caching::RequestBody` — parse with exact source bytes, per-boundary digests, token estimate, user-turn detection, stripped replay body and `cachedContents` create body), the stateful `CacheBook` (`AutoCache`'s ski-rental policy, the event/report vocabulary with `to_cache_cost`, and `plan`/`observe`/`created`/`retired`/`lost`/`extended`/`restore` over lines, lives and lineages), and the book's I/O (`prove` keeps only leases Google still has, `close` deletes and retires). Coverage: `spec/crig/providers/gemini/caching/{request_body,cache_book,cache_book_io}_spec.cr` (29 cells; upstream ships no unit tests for either file, so they are characterization cells). Two items are registered in `plans/v43.md`: a `cachedContents` wire so `prove`/`close` take a driver model rather than the concrete client, and the serde on the event/report vocabulary.
-- [ ] Automatic caching's fourth slice — the `Caching` transport with `Model::caching(&book)` (create under a per-prefix lock, strip, retire, extend, record usage, re-send once after a 403) — and the phase's Gemini caching/usage fixture specs are still pending.
+- [x] Automatic caching enablement, three of the four slices (upstream #2628): the request math (`Gemini::Caching::RequestBody` — parse with exact source bytes, per-boundary digests, token estimate, user-turn detection, stripped replay body and `cachedContents` create body), the stateful `CacheBook` (`AutoCache`'s ski-rental policy, the event/report vocabulary with `to_cache_cost`, and `plan`/`observe`/`created`/`retired`/`lost`/`extended`/`restore` over lines, lives and lineages), and the book's I/O (`prove` keeps only leases Google still has, `close` deletes and retires). Coverage: `spec/crig/providers/gemini/caching/{request_body,cache_book,cache_book_io}_spec.cr` (29 cells; upstream ships no unit tests for either file, so they are characterization cells). Two items are registered in `plans/v43.md`: a `cachedContents` wire so `prove`/`close` take a driver model rather than the concrete client, and the serde on the event/report vocabulary.
+- [x] Automatic caching's fourth slice, the `Caching` transport (`Crig::Providers::Gemini::Caching::Transport`, upstream `client/gemini_caching.rs`'s `Caching`): per generate-content payload it retires, creates under a per-prefix lock, deletes what a roll overgrows, extends near expiry, sends the stripped body, records each reply's usage through `observe`/`touched`, and re-sends inline exactly once after a 403; a payload it does not understand passes through byte for byte. `ThoughtReplay` is ported beside it. Coverage: `spec/crig/providers/gemini/caching/caching_transport_spec.cr` (9 cells) and `spec/crig/providers/gemini/thought_replay_spec.cr` (3 cells).
+- [ ] `Model::caching(&book)` (deferred: it needs a `Model<GenerateContent, T>`, and Gemini's generate-content wire is still a legacy client) and the phase's Gemini caching/usage fixture specs are still pending.
 
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 

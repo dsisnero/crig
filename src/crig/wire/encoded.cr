@@ -112,6 +112,15 @@ module Crig
         copy(route: route)
       end
 
+      # The same request with `bytes` as its body, every other fact unchanged
+      # (upstream `client/gemini_caching.rs`'s `with_body`, which a caching
+      # transport uses to send a body it rewrote). A request's target, framing
+      # and observation hooks belong to the wire that built it, so only the
+      # body moves.
+      def with_bytes(bytes : Bytes) : self
+        copy(body: Body.new(bytes))
+      end
+
       # Read observation facts off each framed reply payload through
       # `projection` (upstream `with_projection`).
       def with_projection(projection : Proc(Bytes, Crig::Observe::ObservationSink, Nil)) : self
