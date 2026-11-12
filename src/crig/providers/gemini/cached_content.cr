@@ -1,5 +1,7 @@
 require "log"
 
+require "./cached_content/request"
+
 module Crig
   module Providers
     module Gemini
@@ -447,7 +449,24 @@ module Crig
       end
 
       struct Client
-        def cached_contents(page_size : Int32 = MAX_CACHE_PAGE_SIZE) : CachedContentClient
+        # Gemini's explicit context cache on its own wire (upstream
+        # `client/gemini.rs`'s `cached_contents`): create, read, list, update the
+        # expiry of, and delete `cachedContents` through the driver.
+        def cached_contents(
+          page_size : Int32 = MAX_CACHE_PAGE_SIZE,
+        ) : Crig::Driver::Model(Wire::CachedContents, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            Wire::CachedContents.new(config, page_size),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url)),
+            ),
+          )
+        end
+
+        # The port's own `cachedContents` client, which predates the wire: it
+        # owns its transport instead of driving one. Retiring it in favour of
+        # the model's verbs is registered in `plans/v43.md` Phase 8.
+        def cached_content_client(page_size : Int32 = MAX_CACHE_PAGE_SIZE) : CachedContentClient
           CachedContentClient.new(self, page_size)
         end
       end

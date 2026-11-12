@@ -12,6 +12,7 @@ require "./client/completion"
 require "./client/embeddings"
 require "./client/model_listing"
 require "./client/verify"
+require "./client/cached_content"
 
 module Crig
   module Client

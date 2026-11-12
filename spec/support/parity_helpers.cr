@@ -325,7 +325,7 @@ def with_cached_contents_client(
   Fiber.yield
   client = Crig::Providers::Gemini::Client.new("test-key", "http://127.0.0.1:#{address.port}")
   begin
-    yield client.cached_contents(page_size), server
+    yield client.cached_content_client(page_size), server
   ensure
     http_server.close
   end

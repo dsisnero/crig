@@ -2,32 +2,47 @@ require "../../../../spec_helper"
 
 # The cache book's I/O against the `cachedContents` resource (upstream
 # `client/gemini_caching.rs`): `prove` keeps the checkpointed leases Google still
-# has, `close` deletes the ones it does not need. A stub client stands in for
-# Google so the decisions are pinned without a server.
-private class CacheStubClient < Crig::Providers::Gemini::CachedContentClient
-  getter gets = [] of String
-  getter deletes = [] of String
+# has, `close` deletes the ones it does not need. Both take a `cachedContents`
+# model, as upstream does, so a stub transport stands in for Google.
+private class CacheBookIoTransport
+  include Crig::Wire::Transport
 
-  def initialize
-    super(Crig::Providers::Gemini::Client.new("test-key", "http://127.0.0.1:1"))
-  end
+  record Send, method : String, path : String
 
-  # The resource Google would return, or the failure it would raise.
-  property resources = {} of String => Crig::Providers::Gemini::CachedContent
+  getter sends = [] of Send
+  # The resource body Google would answer with, per request path.
+  property bodies = {} of String => String
+  # The failure a read or a delete raises, per request path.
   property failures = {} of String => Crig::ProviderError
   property delete_failures = {} of String => Crig::ProviderError
 
-  def get(name : String) : Crig::Providers::Gemini::CachedContent
-    @gets << name
-    raise @failures[name] if @failures.has_key?(name)
+  def send(
+    payload : Crig::Wire::Encoded,
+    exchange : Crig::Wire::Exchange,
+  ) : Crig::Wire::Opening(Crig::HttpClient::WireFrame)
+    path = URI.parse(payload.request.resource).path
+    delete = payload.request.method == "DELETE"
+    @sends << Send.new(payload.request.method, path)
 
-    @resources[name]? || raise Crig::ProviderError.response("no cache named #{name}")
-  end
+    failure = delete ? @delete_failures[path]? : @failures[path]?
+    return Crig::Wire::Opening(Crig::HttpClient::WireFrame).failed(failure) if failure
 
-  def delete(name : String) : Nil
-    @deletes << name
-    raise @delete_failures[name] if @delete_failures.has_key?(name)
+    body = @bodies[path]? || "{}"
+    Crig::Wire::Opening.ready(
+      Crig::Wire::Opened(Crig::HttpClient::WireFrame).new([Crig::HttpClient::WireFrame.text(body)]),
+    )
   end
+end
+
+private def cache_io_model(
+  transport : CacheBookIoTransport,
+) : Crig::Driver::Model(Crig::Providers::Gemini::Wire::CachedContents, CacheBookIoTransport)
+  Crig::Driver::Model.new(
+    Crig::Providers::Gemini::Wire::CachedContents.new(
+      Crig::Providers::Gemini::GeminiConfig.new("test-key", "http://127.0.0.1:1"),
+    ),
+    transport,
+  )
 end
 
 private def cache_io_book(now : UInt64 = 1_000_u64) : Crig::Providers::Gemini::Caching::CacheBook
@@ -45,10 +60,12 @@ private def cache_io_lease(name : String, digest : String) : Crig::Providers::Ge
   )
 end
 
-private def cache_io_resource(name : String, display_name : String?) : Crig::Providers::Gemini::CachedContent
-  Crig::Providers::Gemini::CachedContent.from_json(
-    %({"name":"#{name}","model":"models/m","displayName":#{display_name.nil? ? "null" : display_name.to_json}}),
-  )
+private def cache_io_path(name : String) : String
+  "/v1beta/#{name}"
+end
+
+private def cache_io_resource(name : String, display_name : String?) : String
+  %({"name":"#{name}","model":"models/m","displayName":#{display_name.nil? ? "null" : display_name.to_json}})
 end
 
 private def cache_io_expired(name : String) : Crig::ProviderError
@@ -65,16 +82,23 @@ describe "Gemini cache book I/O" do
     stale = cache_io_lease("cachedContents/stale", "b" * 64)
     book.restore([kept, stale])
 
-    caches = CacheStubClient.new
+    transport = CacheBookIoTransport.new
     # The display name ends with the first 40 characters of the digest, which is
     # how a resumed run recognizes its own cache.
-    caches.resources[kept.name] = cache_io_resource(kept.name, "rig-cache-#{Crig::Providers::Gemini::Caching::RequestBody.short_digest(kept.digest)}")
+    transport.bodies[cache_io_path(kept.name)] = cache_io_resource(
+      kept.name,
+      "rig-cache-#{Crig::Providers::Gemini::Caching::RequestBody.short_digest(kept.digest)}",
+    )
     # A cache under the right name but a different digest is somebody else's.
-    caches.resources[stale.name] = cache_io_resource(stale.name, "rig-cache-unknown")
+    transport.bodies[cache_io_path(stale.name)] = cache_io_resource(stale.name, "rig-cache-unknown")
 
-    book.prove(caches).should eq(1)
+    book.prove(cache_io_model(transport)).should eq(1)
 
-    caches.gets.should eq(["cachedContents/kept", "cachedContents/stale"])
+    transport.sends.map(&.method).should eq(["GET", "GET"])
+    transport.sends.map(&.path).should eq([
+      cache_io_path("cachedContents/kept"),
+      cache_io_path("cachedContents/stale"),
+    ])
     book.leases.map(&.name).should eq(["cachedContents/kept"])
     # A cache that no longer matches is forgotten, and said to be lost.
     book.report.lost.should eq(["cachedContents/stale"])
@@ -86,10 +110,10 @@ describe "Gemini cache book I/O" do
     gone = cache_io_lease("cachedContents/gone", "c" * 64)
     book.restore([gone])
 
-    caches = CacheStubClient.new
-    caches.failures[gone.name] = cache_io_expired(gone.name)
+    transport = CacheBookIoTransport.new
+    transport.failures[cache_io_path(gone.name)] = cache_io_expired(gone.name)
 
-    book.prove(caches).should eq(0)
+    book.prove(cache_io_model(transport)).should eq(0)
     book.leases.should be_empty
     book.report.lost.should eq(["cachedContents/gone"])
   end
@@ -100,14 +124,18 @@ describe "Gemini cache book I/O" do
     second = cache_io_lease("cachedContents/second", "e" * 64)
     book.restore([first, second])
 
-    caches = CacheStubClient.new
+    transport = CacheBookIoTransport.new
     # The second cache is already gone: a 403 counts as deleted, as upstream
     # states it.
-    caches.delete_failures[second.name] = cache_io_expired(second.name)
+    transport.delete_failures[cache_io_path(second.name)] = cache_io_expired(second.name)
 
-    book.close(caches)
+    book.close(cache_io_model(transport))
 
-    caches.deletes.should eq(["cachedContents/first", "cachedContents/second"])
+    transport.sends.map(&.method).should eq(["DELETE", "DELETE"])
+    transport.sends.map(&.path).should eq([
+      cache_io_path("cachedContents/first"),
+      cache_io_path("cachedContents/second"),
+    ])
     book.leases.should be_empty
     book.report.retired.should eq(["cachedContents/first", "cachedContents/second"])
     book.events.map(&.kind.to_s).should eq(["Retired", "Retired"])
