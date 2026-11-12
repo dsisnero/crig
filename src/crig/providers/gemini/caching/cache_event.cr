@@ -5,6 +5,12 @@ module Crig
         # Something that happened to a cache (upstream `caching::CacheEvent`, a
         # tagged enum there). The fields each kind carries are the ones its name
         # says; the rest stay nil.
+        #
+        # Upstream derives serde on it, so a host can log a run or store its
+        # events. It writes the way that derive does: an externally tagged enum,
+        # the variant name as the object's only key and the fields under their
+        # snake_case names. An absent `status` is written as null, since a
+        # missing `Option` is null rather than skipped.
         struct CacheEvent
           enum Kind
             # A cache was created.
@@ -79,6 +85,123 @@ module Crig
 
           def self.create_failed(status : Int32?, message : String, at : UInt64) : self
             new(Kind::CreateFailed, at, status: status, message: message)
+          end
+
+          # The event as the derived serializer writes it.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field(@kind.to_s) do
+                json.object do
+                  case @kind
+                  in .created?
+                    json.field("name", @name)
+                    json.field("tokens", @tokens)
+                    json.field("estimated", @estimated)
+                    json.field("covers", @covers)
+                    json.field("ttl_secs", @ttl_secs)
+                    json.field("at", @at)
+                  in .retired?
+                    json.field("name", @name)
+                    json.field("at", @at)
+                  in .lost?
+                    json.field("name", @name)
+                    json.field("at", @at)
+                  in .extended?
+                    json.field("name", @name)
+                    json.field("expires_at", @expires_at)
+                    json.field("at", @at)
+                  in .create_failed?
+                    json.field("status", @status)
+                    json.field("message", @message)
+                    json.field("at", @at)
+                  end
+                end
+              end
+            end
+          end
+
+          # A stored or logged event. One kind per object: its name is the key
+          # and the fields it carries are the value, and a field a kind states
+          # is required unless it is the status a failed creation may lack.
+          def self.from_json(json : String) : self
+            object = JSON.parse(json).as_h?
+            unless object && object.size == 1
+              raise JSON::ParseException.new("a cache event carries exactly one kind", 0, 0)
+            end
+
+            tag, value = object.first
+            body = value.as_h?
+            unless body
+              raise JSON::ParseException.new("the cache event #{tag} carries no fields", 0, 0)
+            end
+
+            case tag
+            when "Created"
+              created(
+                name: string_field(body, "name", tag),
+                tokens: uint_field(body, "tokens", tag),
+                estimated: uint_field(body, "estimated", tag),
+                covers: uint_field(body, "covers", tag).to_i32,
+                ttl_secs: uint_field(body, "ttl_secs", tag),
+                at: uint_field(body, "at", tag),
+              )
+            when "Retired"
+              retired(string_field(body, "name", tag), uint_field(body, "at", tag))
+            when "Lost"
+              lost(string_field(body, "name", tag), uint_field(body, "at", tag))
+            when "Extended"
+              extended(
+                string_field(body, "name", tag),
+                uint_field(body, "expires_at", tag),
+                uint_field(body, "at", tag),
+              )
+            when "CreateFailed"
+              create_failed(
+                status_field(body, tag),
+                string_field(body, "message", tag),
+                uint_field(body, "at", tag),
+              )
+            else
+              raise JSON::ParseException.new("unknown cache event #{tag}", 0, 0)
+            end
+          end
+
+          # An event nested in a host's own document.
+          def self.new(pull : JSON::PullParser)
+            from_json(pull.read_raw)
+          end
+
+          private def self.string_field(
+            body : Hash(String, JSON::Any),
+            key : String,
+            tag : String,
+          ) : String
+            body[key]?.try(&.as_s?) ||
+              raise JSON::ParseException.new("the cache event #{tag} carries no #{key}", 0, 0)
+          end
+
+          private def self.uint_field(
+            body : Hash(String, JSON::Any),
+            key : String,
+            tag : String,
+          ) : UInt64
+            value = body[key]?.try(&.as_i64?)
+            unless value && value >= 0
+              raise JSON::ParseException.new("the cache event #{tag} carries no #{key}", 0, 0)
+            end
+            value.to_u64
+          end
+
+          # A failed creation's status is the one field a kind may lack.
+          private def self.status_field(body : Hash(String, JSON::Any), tag : String) : Int32?
+            raw = body["status"]?
+            return if raw.nil? || raw.raw.nil?
+
+            value = raw.as_i?
+            unless value
+              raise JSON::ParseException.new("the cache event #{tag} carries no status", 0, 0)
+            end
+            value.to_i32
           end
         end
       end
