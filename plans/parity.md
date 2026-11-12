@@ -33,7 +33,12 @@ make format && make lint && make test
 An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
-the gate. `make clean` clears the cache/temp artifacts an interrupted run
+the gate. Find the device with `diskutil list | grep extreme_ssd`. Two details
+worth knowing: `diskutil mount` can print `Volume on diskNsM failed to mount`
+while the volume nevertheless appears — check `ls /Volumes` and write a file
+before believing it — and the tool layer cannot shell into a working directory
+that does not exist, so while the volume is out the session has to move
+(`session_move`) to a path that does, remount, and move back. `make clean` clears the cache/temp artifacts an interrupted run
 leaves. Expect `ameba` 401 files, 0 failures and `crystal spec` 3376 examples,
 0 failures at this commit.
 

@@ -9,9 +9,10 @@ module Crig
         # create and retire is decided by `CacheBook#plan` from bytes alone; this
         # is the part that asks Google.
         #
-        # Upstream takes a transport-generic `Model<CachedContents, T>`; the
-        # port's `CachedContentClient` already owns its transport, so it is the
-        # argument.
+        # Upstream takes a transport-generic `Model<CachedContents, T>`. The
+        # port cannot yet: cached contents have no `Wire` (registered in
+        # `plans/v43.md` Phase 8), so the concrete client that stands in for one
+        # is the argument until that lands.
         class CacheBook
           # Keep each lease only if Google still has a cache under its name whose
           # display name ends with the lease's digest, and forget the rest.
