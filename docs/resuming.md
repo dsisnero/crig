@@ -50,11 +50,13 @@ stage explicit paths. Finish or stash anything else before starting.
 
 ```bash
 make format
-make lint
-make test
+CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
+make inventory
 ```
 
-All three must pass before changing anything. They need **no credentials** —
+All four must pass before changing anything (`make inventory` checks the parity
+ledger against the pinned upstream tree and that every `crystal_refs` file still
+exists). They need **no credentials** —
 every spec that exercises a `from_env` stubs the variable for its own example —
 so a fresh login shell with no keys is a valid baseline. A *live* probe is the
 one thing that needs a key: see [Environment](development.md#environment) for
@@ -84,9 +86,11 @@ For each feature:
 1. Read the upstream source under `vendor/rig/crates/rig-core` and the nearest
    upstream tests.
 2. Port the tests first (red → green); never weaken assertions.
-3. Satisfy the **Definition of done** in `AGENTS.md` (API, tests, gates,
-   inventory rows, `plans/parity.md` + `plans/v43.md` status and **Where we
-   are** refresh, divergences).
+3. Satisfy the **Definition of done** in `AGENTS.md` (API, tests, the four
+   gates including `make inventory`, inventory rows, `plans/parity.md` +
+   `plans/v43.md` status and **Where we are** refresh, divergences — and any
+   deferred behaviour registered as a Phase work item with its upstream
+   reference, its stand-in file and the specs that must stay green).
 4. Commit atomically with the `port: ...` message format from `AGENTS.md`.
 
 ## If the plan is split

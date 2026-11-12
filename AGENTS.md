@@ -1,9 +1,12 @@
 # crig
 
-> **How to resume:** read `plans/parity.md` first and use its **Where we are**
-> block (current focus + ordered "Next up"), then run `make lint` and
-> `make test` to confirm a clean baseline. Details:
-> [docs/resuming.md](docs/resuming.md). Do not re-derive state from git.
+> **How to resume:** read `plans/parity.md` first — the plan-files row names the
+> live phase and **Pick up here** names the next feature with its files — then
+> run the four gates (`make format`, `make lint`, `make test`,
+> `make inventory`) to confirm a clean baseline. Keep `CRYSTAL_CACHE_DIR` off the
+> repo volume; see that file's **Environment** section for the drive's failure
+> modes. Details: [docs/resuming.md](docs/resuming.md). Do not re-derive state
+> from git.
 
 Crystal port of the Rust `rig-core` crate from
 [0xPlaygrounds/rig](https://github.com/0xPlaygrounds/rig), vendored at
@@ -74,13 +77,18 @@ mid-run under machine load before treating it as a failure.
 `plans/parity.md` is the single source of truth for where we are. At the start
 of every session:
 
-1. Read `plans/parity.md` and use its **Where we are** block to find the current
-   focus, the ordered "Next up" list, the **Crystal porting gotchas**, and
-   per-area chunk status. Do not re-derive state from git history.
+1. Read `plans/parity.md`: the plan-files row names the live phase, **Pick up
+   here** names the next feature with its files and the specs to keep green,
+   and that file also holds the **Next up** queue, the **Crystal porting
+   gotchas**, per-area chunk status and the gate baseline. Do not re-derive
+   state from git history.
 2. Skim `git log --oneline -10` and `git status`. The last commit should be the
    previous feature (`port: ...`); the tree should be clean apart from the
-   unrelated pre-existing `shard.lock` update. Finish or stash anything else.
-3. Run `make lint` and `make test` before changes to confirm a clean baseline.
+   unrelated pre-existing `.env.enc.json`/`shard.lock` changes. Finish or stash
+   anything else.
+3. Run `make format`, `make lint`, `make test` and `make inventory` before
+   changes to confirm a clean baseline (keep `CRYSTAL_CACHE_DIR` off the repo
+   volume — see that file's **Environment** section).
 
 See [docs/resuming.md](docs/resuming.md) for the full resume checklist.
 

@@ -4,12 +4,16 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** none — **Phase 11 is complete**. Its builder and
-> provider-response specs, the three operations with their stamped responses,
-> all three provider wires, every media provider's migration (Gemini on wires of
-> its own), the retirement of every media model trait and the media
-> provider-response normalization all landed. The next phase is Phase 8's
-> automatic caching (see `plans/parity.md`'s **Next up**). **Phase 10 is complete**: the
+> **Being worked on now:** **Phase 8 — Gemini caching and usage mapping**, its
+> automatic-caching item. Three of its four slices have landed (the request math
+> in `gemini/caching/request_body.cr`, the stateful `CacheBook`, and the book's
+> `prove`/`close`); what is left is the `Caching` transport with
+> `Model::caching(&book)`, then the two items it deferred — a `cachedContents`
+> wire so `prove`/`close` take a driver model, and the serde on the caching
+> vocabulary — then the phase's caching/usage fixture specs. `plans/parity.md`'s
+> **Pick up here** is the resume point. **Phase 11 is complete**: every media
+> provider migrated (Gemini on wires of its own), every media model trait
+> retired, all three provider-response test files ported. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
 > the two finite-ranking cells and the PDF loader's literal-string extraction
 > landed. Phase 6 is complete: `ProviderError#boundary`, the `Traced` fold and canonical
@@ -244,7 +248,8 @@
 - [x] Gemini `CachedContentClient` HTTP lifecycle and pagination (upstream #2375): create/get/list/expiry-update/delete over `cachedContents`, cursor-following listing that stops on absent/empty/repeated cursors and percent-encodes the cursor, handle validation before any request is built, and page/acknowledgement/resource reply classification with named-shape and decode errors. Coverage: `spec/crig/providers/gemini/cached_content_client_spec.cr`.
 - [x] Cached-content status triage (upstream #2379): a non-2xx `cachedContents` reply is triaged by status, a request naming an existing handle maps 403/404 to `CacheExpired` (keeping the reply and handle name), `create` and other statuses surface a provider response, and an empty body still carries its status. Coverage: `spec/crig/providers/gemini/cached_content_status_triage_spec.cr`.
 - [x] Cached-content audit fixes (upstream #2379): the listing stops at the driver's shared 1000-page ceiling (and on a repeated cursor, with warnings), and the tools-conflict message names only the fields actually set, gated on function declarations. Coverage: `spec/crig/providers/gemini/cached_content_listing_ceiling_spec.cr`, `spec/crig/providers/gemini/cached_content_request_spec.cr`.
-- [ ] Automatic caching enablement and Gemini fixture specs are still pending.
+- [x] Automatic caching enablement, three of four slices (upstream #2628): the request math (`Gemini::Caching::RequestBody` — parse with exact source bytes, per-boundary digests, token estimate, user-turn detection, stripped replay body and `cachedContents` create body), the stateful `CacheBook` (`AutoCache`'s ski-rental policy, the event/report vocabulary with `to_cache_cost`, and `plan`/`observe`/`created`/`retired`/`lost`/`extended`/`restore` over lines, lives and lineages), and the book's I/O (`prove` keeps only leases Google still has, `close` deletes and retires). Coverage: `spec/crig/providers/gemini/caching/{request_body,cache_book,cache_book_io}_spec.cr` (29 cells; upstream ships no unit tests for either file, so they are characterization cells). Two items are registered in `plans/v43.md`: a `cachedContents` wire so `prove`/`close` take a driver model rather than the concrete client, and the serde on the event/report vocabulary.
+- [ ] Automatic caching's fourth slice — the `Caching` transport with `Model::caching(&book)` (create under a per-prefix lock, strip, retire, extend, record usage, re-send once after a 403) — and the phase's Gemini caching/usage fixture specs are still pending.
 
 ### Phase 9 — Anthropic, Cohere, and remaining provider conformance (in progress)
 

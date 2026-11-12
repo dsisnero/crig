@@ -14,20 +14,24 @@ Status legend: `complete`, `in progress`, `not started`.
 
 ## Where we are
 
-**Resuming with a small context window?** Read this section top to bottom, then
-run the three commands under [Gate baseline](#gate-baseline). That is enough to
-pick up; [plans/v43.md](./v43.md) has the per-item checkbox detail and
-`plans/inventory/` has per-symbol state (its `missing` rows lag the code — verify
-against `spec/` before trusting one).
+**Resuming with a small context window?** Read this section top to bottom: the
+plan-files row says which phase is live, [Pick up here](#pick-up-here-next-session)
+names the next feature and its files, then run the four commands under
+[Gate baseline](#gate-baseline). That is enough to pick up;
+[plans/v43.md](./v43.md) has the per-item checkbox detail and `plans/inventory/`
+has per-symbol state (its `missing` rows lag the code — verify against `spec/`
+before trusting one).
 
 **Restart after checking the drive** (this checkout lives on the external
-`extreme_ssd` volume, which dropped once mid-run):
+`exFAT` volume `extreme_ssd`, which has dropped repeatedly under sustained IO —
+see [Environment](#environment) for the symptoms and the recovery):
 
 ```bash
 mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
-git log --oneline -1         # the last completed feature commit
-make format && make lint && make test
+git log --oneline -3         # the last completed feature commit
+make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
+make inventory
 ```
 
 An `Input/output error`, a missing working directory, or a `crystal spec` that
@@ -61,7 +65,7 @@ failures at this commit.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 11's media modalities** — its builder and provider-response specs, the three operations with their stamped responses and all three provider wires are closed (`spec/crig/operation/media_modality_spec.cr`, `spec/crig/providers/openai/wire/{transcription,image,speech}_wire_spec.cr`), and **every media provider is migrated**, Gemini included — it is the one provider whose wires are its own rather than the shared OpenAI-shaped ones. **Phase 11 is complete**: the legacy-trait retirement and the media provider-response normalization both landed. **Phase 8 is now the live phase** — its first automatic-caching slice (Gemini's cache request math) landed; the stateful `CacheBook` and the `Caching` transport follow. **Phase 10 is complete**: the store report (`5f0ff75`), WASM bounds (`8be5a22`), builder/request/LSH diffs (`2ff11c5`), determinism and EPUB work, the two finite-ranking cells and the PDF loader's literal-string extraction all landed. **Phase 6 is complete** (`e5f03b6`…`c80c82d`): the `Traced` fold, canonical spans, `ProviderError#boundary`, opt-in content telemetry (flag, DTOs, document placement, agent recording), `Encoded`'s projector hooks, the observing transport, the Chat/Anthropic/Responses projectors, truncated-stream retryability, and the near-miss adoption warning; its non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's bus item. Every Phase 9 provider surface is done, including typesafeai's wire, typed answers and question DSL (`ecbe663`, `8c7f970`, `07455ac`); what remains of Phase 9 is `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger. Phase 4 is complete except its modality/span item, and Phases 2 (including `Verify` and `Rerank`), 7 and 12's harness are complete — see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 8, automatic caching** — its request math, stateful `CacheBook` and book I/O have landed; the `Caching` transport, the `cachedContents` wire it deferred and the phase's fixture specs are what remain. **Phases 2, 4, 6, 7, 10, 11 and 12's harness are complete** — Phase 11 closed with every media provider migrated, every media model trait retired and the media provider-response cells ported. Phase 8's open items, and each completed phase's detail, are in the checklist itself; see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -73,245 +77,85 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 11's media modalities.** Phase 10 is complete; its last
-cells (the finite-ranking characterizations and the PDF loader's literal-string
-extraction) landed before this. Phase 11's builder and provider-response specs
-are now closed — the transcription five-case request table and the five
-provider-response cells run verbatim. What remains is the phase's headline:
+**Current focus: Phase 8 — Gemini caching and usage mapping, automatic caching.**
 
-1. **The GenAI spans for transcription, image generation and audio generation**
-   (moved from Phase 6). The operations and the response reshape are **done**:
-   `Operation::Transcription`/`ImageGeneration`/`AudioGeneration` port
-   `operation/modality.rs`'s declarations, each folds through `Traced(Stamped)`
-   under its canonical span, and all three responses carry upstream's
-   non-generic facts (`provider`, `model`, `response_id`,
-   `provider_request_id`, `raw`, `usage`) and implement `Operation::Stamp`.
-   Coverage: `spec/crig/operation/media_modality_spec.cr` (5 cells).
-   The **transcription wire** has landed too:
-   `OpenAIConfig#transcription(model)` builds `Wire::Transcriptions`, which
-   `POST`s multipart (OpenAI, model in the form; Azure's deployment in the URL)
-   or OpenRouter's base64 `input_audio` JSON, with the `additional_params`
-   object rule and `audio_format_of`; coverage is
-   `spec/crig/providers/openai/wire/transcription_wire_spec.cr` (8 cells).
-   The **images wire** has landed too:
-   `OpenAIConfig#image_generation(model)` builds `Wire::Images`, whose
-   `ImageBody` (on the dialect's quirks) names both the body and the reply
-   shape — OpenAI's `size`, xAI's `aspect_ratio` with no `size`, Hyperbolic's
-   keyed `images`, Venice's bare base64 `images`, and the Hugging Face router's
-   raw image bytes; coverage is
-   `spec/crig/providers/openai/wire/image_wire_spec.cr` (8 cells).
-   The **speech wire** has landed too, closing the trilogy:
-   `OpenAIConfig#audio_generation(model)` builds `Wire::Speech`, whose
-   `SpeechBody` names OpenAI's, xAI's (`voice_id`/`language`, `eve` default) and
-   Hyperbolic's (language-addressed, base64 envelope) shapes, with the speech
-   endpoint's own `api-version`; coverage is
-   `spec/crig/providers/openai/wire/speech_wire_spec.cr` (12 cells).
-   **OpenAI's production migration is done:** `Client#transcription`,
-   `#image_generation` and `#audio_generation` return driver models bound to
-   those wires and the configured native HTTP transport. The existing
-   `*_model` builder adapters delegate to them, so they also stamp provider,
-   request id, raw document and usage, emit canonical spans and fail through
-   `ProviderError`. OpenAI images no longer inject `response_format`, matching
-   the wire. `Wire::Call` now has reference semantics, so instrumentation
-   reaches the driver and unary success/failure records its request id.
-   Coverage: `spec/crig/providers/openai/client_media_spec.cr`, the three
-   `*_model_spec.cr` files and `spec/crig/wire/call_spec.cr` (14 cells).
-   **Azure's production migration is done:** its three factories use the
-   AZURE dialect and its builder adapters delegate to them. Deployment URLs,
-   `/audio/translations`, API-key/Entra auth, transcript language and usage,
-   raw documents and canonical spans are covered by
-   `spec/crig/providers/azure/client_media_spec.cr` (5 cells), the three split
-   model cells and Phase 4's preserved-error cell. `audio_api_version` survives
-   every builder setter; `from_env` reads `AZURE_AUDIO_API_VERSION` or defaults
-   speech to `2025-04-01-preview`, while programmatic clients without one use
-   the general version. Upstream's AZURE dialect names no request-id header,
-   so the response's request id stays nil (rejected-reply headers stay whole).
-   **OpenRouter, Groq and Mistral are migrated too:** all three are
-   `openai_vendor!` upstream, so each client's transcription factory returns a
-   driver model on the shared `Transcriptions` wire over its own dialect, and
-   OpenRouter's speech factory does the same on `Speech`. OpenRouter transcribes
-   with the dialect's base64 `input_audio` body and speaks with the shared
-   speech body (its legacy `response_format: "mp3"` is gone, matching
-   `SpeechBody::OpenAi`); Groq and Mistral transcribe as multipart uploads on
-   their own routes, and Mistral's untagged usage invents no counters (its
-   segments/audio seconds stay readable over `raw`). The gateway's app identity
-   now reaches a media wire through the `with_headers` hook the two media wires
-   gained. Coverage:
-   `spec/crig/providers/{openrouter,groq,mistral}/client_media_spec.cr`, the
-   three `*_model_spec.cr` adapter cells and Phase 4's OpenRouter error cell
-   (13 new cells).
-   **xAI, Hyperbolic and Venice are migrated too:** each client gained `config`
-   and its media factories, and their builder adapters delegate. xAI images
-   take `aspect_ratio` with no `size` and its speech route takes no model at
-   all (`eve` default voice), both stamping `x-request-id`; Hyperbolic images
-   name the model with `model_name` and answer in an `images` envelope, while
-   its speech is addressed by *language* instead of a model id and returns the
-   audio base64 inside JSON; Venice keeps transcription and speech on the
-   shared bodies relative to its `/api/v1` base and moves only the image route
-   to `/image/generate`. Venice's transcription used to be an
-   `OpenAI::TranscriptionModel` on an `OpenAI::Client` and reported
-   `provider: "openai"`; it now reports `venice`. Their v0.42-only surface
-   (xAI/Hyperbolic reply envelopes and hand-written `post_json` helpers,
-   Venice's own request serializers and its `af_sky` default voice) was retired
-   rather than carried, per the divergence bar.
-   **Hugging Face is migrated too**, closing the `openai_vendor!` sweep: the
-   same factory/delegating-adapter shape on the HUGGINGFACE dialect, with
-   `model_is_modality_path` addressing the model as `{base}/{model}` and the
-   wire's `modality_uri` refusing every backend but `hf-inference`. Two v0.42
-   shapes were retired as upstream's: the `{"inputs": base64}` transcription
-   body (upstream sends the shared multipart body) and the
-   `/hf-inference/models/` prefix on modality URLs (upstream resolves
-   `{base}/{model}`, as its own modality test pins).
-   **Gemini closes the media migrations**, and it is the one provider whose
-   wires are its own: both are `generateContent` calls, one with the audio
-   inline under a transcription instruction, the other asked for image output
-   (`gemini/wire/{transcriptions,images}.cr` with their decoders). That needed
-   two additions to the provider's shared shapes — `GenerationConfig` gained
-   upstream's `responseModalities` and the port gained `ResponseModality`, and
-   a `Part` now serializes `thought: false` instead of omitting it, which is
-   what upstream's pinned transcription body states.
-   **The transcription half of the trait retirement is done.** Upstream v0.43
-   has no capability traits at all: a client's factory returns `Model<Op>` and
-   the builders name no model. So `Crig::TranscriptionRequestBuilder` is now
-   model-free (`new(data)`, `from_file`, `build`), a caller hands the built
-   request to the model's `call`, and `send`/`send_async` went with the trait
-   along with `TranscriptionModel`/`TranscriptionModelDyn`/
-   `TranscriptionModelHandle`, `Crig::TranscriptionClient(M)`, the dyn
-   builder's transcription arm, the eight providers' `transcription_model`
-   adapters, and `Crig::TranscriptionError` (nothing in `src/` raised it).
-   **Image generation is retired the same way.** Its builder is model-free
-   (`new(prompt)`, dimensions defaulting to 256x256), the trait/`*Dyn`/`*Handle`
-   trio and `Crig::ImageGenerationClient(M)` (with its
-   `custom_image_generation_model` helper) are gone, the dyn builder's image arm
-   is gone, every provider's `image_generation_model` adapter is gone, and
-   `Crig::ImageGenerationError` went with the last raiser — Venice's port-era
-   `to_crig_response`, which upstream does not have.
-   **Phase 8 is the live phase now.** Its first automatic-caching slice landed:
-   `Gemini::Caching::RequestBody` parses a `generateContent` body into prefix,
-   contents and rest keeping each value's **exact source bytes** (upstream uses
-   serde's `RawValue`; the port scans, since `JSON::PullParser#read_raw`
-   re-emits what it parsed), digests one boundary per content, estimates tokens
-   as scrubbed bytes over four, tells a user turn from a tool result, and builds
-   both the stripped replay body and the `cachedContents` create body. Its
-   cells also pin two traps: a `covers` beyond the content count is refused
-   explicitly (`Array` clamps a count past the end in every spelling, so a
-   sub-slice would silently cache the whole array), and an explicit `null`
-   prefix field counts as *absent* — a rule
-   about the body, not its serializer, since upstream's own requests send
-   `"toolConfig": null` and a cache must not digest a field no model saw.
-   **The stateful `CacheBook` landed next**, the ski-rental decision itself:
-   leases by digest, lifetimes by name, per-prefix lineages, and per-line
-   premium/EWMA/gaps; `plan` creates a prefix cache once a second conversation
-   shares the prefix, rolls a conversation cache once the input premium covers
-   the new one, goes inline above the implicit ceiling while implicit caching
-   serves, never retries a refused size until the line grows, and extends a
-   cache about to expire. `CacheReport#to_cache_cost` bills the created tokens
-   and token-hours. Its cells run on an injected clock, so the arithmetic is
-   exact.
-   **The book's I/O landed next**: `prove` keeps a checkpointed lease only if
-   Google still has a cache whose display name ends with its short digest
-   (forgetting the rest as lost), and `close` deletes what is left, counting a
-   403/404 as already gone. `ProviderError` gained `#cache_expired?` for that
-   test.
-   **Next: the fourth slice** — the `Caching` transport that applies a plan to
-   each payload (create under a per-prefix lock, strip, retire, extend, record
-   usage, re-send once after a 403) plus `Model::caching(&book)` — then Phase
-   8's caching/usage fixture specs.
+Phase 11 (media modalities) is **complete**: every media provider migrated, every
+media model trait retired, all three provider-response test files ported. Its
+commits are in **Last landed** — do not re-open it.
 
-   **Audio generation closed the retirement** and the phase's last item —
-   provider-response normalization — is done too: all three upstream
-   `provider_response_tests.rs` files are ported (transcription, image, audio),
-   each pinning the same four shapes through the unified `ProviderError`.
-   **Phase 11 is complete.** What is left in the plan is Phase 8's automatic
-   caching, Phase 1's data shapes, Phase 5's signature round-trips, the three
-   known gaps, Phase 9's leftovers, Phase 12's packaging decisions and Phase
-   13's release gate — see **Next up** below.
-   The retirement also left the inventory naming 22 retired files; those paths
-   are re-pointed. The 522 rows still naming the long-split `spec/crig_spec.cr`
-   are Phase 13's ledger reconciliation, and that item now states the count.
-2. **Provider-response normalization for the media modalities** — the OpenAI
-   transcription usage is done; the image/audio and other providers' shapes are
-   open.
+Automatic caching (upstream `providers/gemini/caching.rs` +
+`client/gemini_caching.rs`, #2628) is three slices in, one out:
 
-Phase 9 leftovers stay small and independent: `with_static_prefix_cache_ttl`
-waits on the encoder, and the provider-removal/rename ledger is a
-documentation-only pass. Do them when the encoder lands or between phases, not
-as a detour.
+- [x] **Request math** — `Gemini::Caching::RequestBody`: parse a
+  `generateContent` body into prefix/contents/rest keeping exact source bytes,
+  digests per content boundary, token estimate, user-turn detection, and both
+  the stripped replay body and the `cachedContents` create body.
+- [x] **The stateful `CacheBook`** — `AutoCache`'s ski-rental policy, the
+  event/report vocabulary, and `plan`/`observe`/`created`/`retired`/`lost`/
+  `extended`/`restore` over lines, lives and lineages.
+- [x] **The book's I/O** — `prove` (keep only leases Google still has) and
+  `close` (delete and retire, 403 counts as gone).
+- [ ] **The `Caching` transport** ← this is the next feature.
 
-Everything else the unified error unblocked has landed (`Model#verify`'s
-verdict, a failed page's `with_route`, the transport's failures, the relay's
-report, `EncodeError` on every encode path, the wire/writer stand-ins, the
-embedding boundaries, the whole `error/tests.rs` taxonomy ledger, and the
-credential/diagnostic redaction on every surface that has a wire). Phase 2's
-operations, Phase 7 and Phase 12's cassette harness are complete, and Gemini
-now reports upstream's `gcp.gemini` name everywhere it states one.
+**Next session, in order:**
 
-**Known gaps found while landing the recent work** (each small, each with an
-upstream cell, none blocking the items above):
+1. **The `Caching` transport and `Model::caching(&book)`** — the last ~390 lines
+   of `client/gemini_caching.rs`. Everything it drives already exists:
+   `CacheBook#plan` decides, `RequestBody` parses/digests/strips, `prove`/`close`
+   do the resource I/O, `CachedContentClient` has create/get/list/update/delete.
+   What is missing is the `Crig::Wire::Transport` wrapper that, for each
+   `generateContent`/`streamGenerateContent` payload: parses the body, digests
+   it, calls `plan`, creates a cache under a per-prefix lock when the plan says
+   so, sends the stripped body when it reads one, applies `retire`/`extend`,
+   records the reply's usage through `observe` and `touched`, and re-sends
+   inline exactly once after a 403. Read the Rust end to end first — the
+   `plan`/`observe`/`created`/`extended` call sites *are* the contract. Keep
+   green: `spec/crig/providers/gemini/caching/{request_body,cache_book,cache_book_io}_spec.cr`
+   (29 cells) and the Gemini completion/streaming cells the wrapper carries.
+2. **The registered `cachedContents` wire** (Phase 8 deferred item):
+   `Operation::ContextCache` + `CachedContentFold`, a `CachedContents` wire and
+   decoder, then `prove`/`close` take `Driver::Model(CachedContents, T)` instead
+   of the concrete client — the shape `VerifyKey` already has.
+3. **Serialize the caching vocabulary** (Phase 8 deferred item): the
+   externally-tagged `CacheEvent`, plus `CreatedCache` and `CacheReport`, as
+   upstream derives them.
+4. **Phase 8's caching/usage fixture specs** — the phase's last checklist item
+   (`- [ ] Add Gemini request/response fixture specs for caching and usage`).
 
-- **A flushed tool call before a terminal error is lost.** The port decodes a
-  whole reply before yielding anything, so upstream's
-  `flushed_tool_call_then_error` (a call fully delivered, then an error — the
-  call must be yielded before the failure) and
-  `a_transport_error_follows_the_delivered_tool_call` cannot pass as written.
-  Fixing them means carrying an in-band error item through the raw-choice
-  stream so the consumer sees the call first.
-- **`SummaryPartChunkPart` has not had the content-part treatment.** It still
-  requires a string `type`/`text` and raises on an unmodeled tag, where
-  `ContentPartChunkPart` now preserves one verbatim.
-- **The ported wires are not serializable.** Upstream stores a *wire*; the port
-  stores its `OpenAIConfig` and rebuilds the wire from it, which is why the
-  storage cells reload the configuration. `VoyageAI::Wire::Rerank` now
-  serializes itself (credential as the sentinel), so it is the working example.
-- **Observation attempts are read after a call, not published as they
-  happen.** `ObservingTransport#attempts` collects an attempt per read reply,
-  where upstream publishes each fact (started/response/projected/eof/finished)
-  on the effect bus. This is deliberate until Phase 12's "Publish observation
-  attempts on an effect bus instead of returning them from the transport"
-  work item (which also owns attempt endings), registered in `plans/v43.md`.
-- **A Jev endpoint the URI layer rejects escapes as a bare `URI::Error`.**
-  Upstream's `an_unbuildable_request_is_a_request_failure` expects a
-  `Request`-classified `ProviderError` (`"RequestError: invalid uri character"`);
-  `JevConfig#encode` calls `URI.parse`/`HTTP::Request.new` outside any
-  `EncodeError` rescue, so the failure is not yet a provider error. Ports with
-  the other wires' encode-boundary cells.
-- **Stream request-id telemetry is still pending.** `Call` now preserves the
-  operation's span and unary calls record transport ids on it. `Model#stream`
-  still does not carry that span into `WireStreamed`'s lazy opening, so stream
-  request-id recording remains registered in Phase 11's deferred list.
-- **A Jev reply's repeated answer key is collapsed before `Evaluate` sees it.**
-  `Validation.response_ids(raw)` refuses it given raw text, but the driver
-  keeps the reply as a parsed document, so the evaluation path cannot observe
-  it. Request-side repeats are observable (the question text is kept).
+**After Phase 8**, in order: **Phase 1's data shapes**, **Phase 5's
+signature-slot round-trip specs**, the three known gaps recorded under
+[Next up](#next-up-ordered-candidates) item 3, Phase 9's leftovers
+(`with_static_prefix_cache_ttl` waits on the encoder; the provider-removal
+ledger is docs-only), Phase 12's packaging decisions, Phase 13's release gate.
+
+**Before writing any code:** `make format && make lint && make test &&
+make inventory` must be green at the current commit (401 files, 3379 examples,
+3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
+[Environment](#environment).
 
 ### Next up (ordered candidates)
 
-Phase 2 (including `Verify` and `Rerank`), Phase 7 and Phase 12's cassette
-harness are complete; Phase 4 is complete except its modality/span item, which
-lands with Phase 6. **Phase 10 is complete.** What is left, in the order to
-take it:
+Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, and
+so is Phase 12's cassette harness. What is left, in the order to take it:
 
-1. **Phase 11 — the media modalities** (current focus, above): the builder and
-   provider-response specs, the three operations, the stamped responses and all
-   three provider wires are done, so what is left is the **provider migration
-   onto the wires** (OpenAI, Azure, OpenRouter, Groq, Mistral, xAI, Hyperbolic
-   Venice, Hugging Face and Gemini are done — every media provider), then the
-   legacy-trait retirement (complete — all three media families retired) and
-   the remaining provider-response normalization.
-2. **Phase 8 — automatic caching** plus its fixtures; **Phase 1's data
-   shapes**; **Phase 5's signature-slot round-trip specs**.
-2. **The three known gaps** under [Pick up here](#pick-up-here-next-session) —
-   the flushed call before a terminal error, `SummaryPartChunkPart`, and the
-   wires not being serializable — and Phase 9's `with_static_prefix_cache_ttl`
-   (after the encoder) and provider-removal ledger.
-3. **The ledger's remaining triage** (Phase 13's first sub-item): the re-base
+1. **Phase 8 — automatic caching** (current focus: [Pick up here](#pick-up-here-next-session)):
+   the `Caching` transport and `Model::caching(&book)` come first, then the two
+   items that slice deferred (the `cachedContents` wire, the caching
+   vocabulary's serde), then the phase's Gemini caching/usage fixture specs.
+2. **Phase 1's data shapes** and **Phase 5's signature-slot round-trip specs** —
+   each independent and feature-sized.
+3. **The three known gaps** — the flushed call before a terminal error,
+   `SummaryPartChunkPart`, and the wires not being serializable — plus Phase 9's
+   `with_static_prefix_cache_ttl` (after the encoder) and its provider-removal
+   ledger (docs-only).
+4. **The ledger's remaining triage** (Phase 13's first sub-item): the re-base
    left 1,293 `missing` rows (1,196 symbols new in v0.43, 96 ambiguous keys) and
-   379 `in_progress` rows that lost their Crystal evidence to the spec-monolith
-   split; 29 rows also still carry the "will be ported in targeted test pass"
-   boilerplate. Per the divergence bar those are not divergences — either name
-   the landed spec cell or register the gap in its phase. Good low-risk work
-   between phases.
-4. **Phase 12's packaging decisions and the effect-bus observation item**, and
+   379 `in_progress` rows that lost their Crystal evidence when the spec
+   monolith was split; 29 rows still carry the "will be ported in targeted test
+   pass" boilerplate. Per the divergence bar those are not divergences — either
+   name the landed spec cell or register the gap in its phase. Good low-risk
+   work between phases.
+5. **Phase 12's packaging decisions and the effect-bus observation item**, and
    **Phase 13's corpus/release gate**.
 
 ### Gate baseline
@@ -538,7 +382,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | complete — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold and canonical completion/embedding/rerank spans (with parent adoption and its near-miss warning), the opt-in content flag, system instructions and semantic-convention DTOs (document placement and agent recording included), `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, truncated-stream retryability and the adoption/near-miss/tool-use cells; the non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's effect-bus item |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
-| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, the usage mappings, and automatic caching's request math, stateful `CacheBook` and book I/O (`prove`/`close`) are done; the wrapping `Caching` transport and the caching/usage fixture specs are pending |
+| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, the usage mappings, and automatic caching's three landed slices (request math, stateful `CacheBook`, book I/O) are done; **next is the wrapping `Caching` transport + `Model::caching`**, then the two deferred items it registered (`cachedContents` wire, caching-vocabulary serde), then the phase's caching/usage fixture specs |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
@@ -634,8 +478,8 @@ override them with `JevConfig#with_endpoint` / `#model`.
   constant's last home. `spec/crig/media_error_spec.cr` retired whole — its
   subject was the three legacy media errors, and `ProviderError`'s header
   retention is pinned by Phase 4's cells. **No legacy media model trait
-  remains**; Phase 11's only outstanding work is provider-response
-  normalization.
+  remains** at that point; provider-response normalization followed in the next
+  commit.
 
 - Phase 11 — the image-generation capability traits are retired too, the same
   way as transcription's. `Crig::ImageGenerationRequestBuilder` is model-free
