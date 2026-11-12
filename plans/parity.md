@@ -34,7 +34,7 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 394 files, 0 failures and `crystal spec` 3364 examples,
+leaves. Expect `ameba` 400 files, 0 failures and `crystal spec` 3364 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -179,12 +179,18 @@ provider-response cells run verbatim. What remains is the phase's headline:
    prefix field counts as *absent* — a rule
    about the body, not its serializer, since upstream's own requests send
    `"toolConfig": null` and a cache must not digest a field no model saw.
-   **Next: the stateful `CacheBook`** — `AutoCache`'s ski-rental policy, the
-   event/report vocabulary with its `CacheCost` conversion, and the book's
-   plan/observe/created/retired/lost/extended/restore over lines, lives and
-   lineages — then the third slice, the `Caching` transport with
-   `prove`/`close`. Both are registered in Phase 8's checklist with their
-   upstream references and this feature's spec as the standing one.
+   **The stateful `CacheBook` landed next**, the ski-rental decision itself:
+   leases by digest, lifetimes by name, per-prefix lineages, and per-line
+   premium/EWMA/gaps; `plan` creates a prefix cache once a second conversation
+   shares the prefix, rolls a conversation cache once the input premium covers
+   the new one, goes inline above the implicit ceiling while implicit caching
+   serves, never retries a refused size until the line grows, and extends a
+   cache about to expire. `CacheReport#to_cache_cost` bills the created tokens
+   and token-hours. Its cells run on an injected clock, so the arithmetic is
+   exact.
+   **Next: the third slice** — the `Caching` transport with `prove`/`close`
+   (upstream `client/gemini_caching.rs`) — then Phase 8's caching/usage fixture
+   specs.
 
    **Audio generation closed the retirement** and the phase's last item —
    provider-response normalization — is done too: all three upstream
@@ -286,13 +292,13 @@ take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 394 files, 0 failures (~10 min first compile)
-crystal spec                           # 3364 examples, 0 failures, 0 errors
+ameba src spec                         # 400 files, 0 failures (~10 min first compile)
+crystal spec                           # 3376 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green with Gemini's automatic-cache request math (`make format`,
-`make lint`, `make test`): 394 linted files and 3364 passing examples.
+`make lint`, `make test`): 400 linted files and 3376 passing examples.
 The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-openrouter-media-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -506,7 +512,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 5 | Transcripts, ids, reasoning provenance | in progress — counter/newtype ids, the transcript validator, the reasoning-provenance primitives (`Issuer`, `SealedReasoning`, `Reasoning#sealed`, the OpenAI-family issuer helpers), the sealed-reasoning message wiring plus `replayable_to`/`replays_to`, and the Anthropic, Gemini, Ollama, Cohere, OpenAI Chat, OpenRouter, and relay-front encoders (decode attribution and request-side replay) are done; the model label (`ModelRef`) is done and the signature-slot round-trip specs are pending |
 | 6 | Observe scrub and telemetry spans | complete — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold and canonical completion/embedding/rerank spans (with parent adoption and its near-miss warning), the opt-in content flag, system instructions and semantic-convention DTOs (document placement and agent recording included), `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, truncated-stream retryability and the adoption/near-miss/tool-use cells; the non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's effect-bus item |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
-| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, the usage mappings and automatic caching's request math are done; the stateful `CacheBook`, the `Caching` transport and the caching/usage fixture specs are pending |
+| 8 | Gemini caching and usage mapping | in progress — cached-content request types/client/status triage, listing ceiling, the usage mappings, automatic caching's request math and its stateful `CacheBook` are done; the `Caching` transport and the caching/usage fixture specs are pending |
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, and **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation) are done; `with_static_prefix_cache_ttl` (waiting on the encoder) and the provider-removal ledger are pending |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
@@ -514,6 +520,23 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | not started |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 8 — Gemini's cache book, the decision half of automatic caching.
+  `AutoCache` pins the policy (TTL 3,600s, implicit floor/ceiling 4,096/16,000,
+  minimum cache 1,024 tokens, minimum gain 256, cached-read 0.1, storage
+  0.5/0.75 an hour); `CacheEvent`/`CreatedCache`/`CacheReport` are what the book
+  emits, with `to_cache_cost` billing created tokens as writes plus token-hours.
+  `CacheBook#plan` is upstream's ski-rental: a prefix cache is made only once a
+  second conversation shares the prefix (a cache read once never pays); a
+  conversation cache rolls once the input premium covers the new cache and its
+  storage, holding everything but the newest content; above the implicit ceiling
+  while implicit caching serves the book stays inline instead of paying twice;
+  a refused creation is not retried until the line grows past it by `min_gain`;
+  and a cache that would expire before the line's next call is extended (twice
+  the longest gap, capped at 81 minutes). Coverage:
+  `spec/crig/providers/gemini/caching/cache_book_spec.cr` (12 cells on an
+  injected clock). Next: the `Caching` transport, which applies a plan and adds
+  `prove`/`close`.
 
 - Phase 8 — Gemini's automatic-cache request math. `Caching::RequestBody` reads
   a `generateContent` body's bytes and nothing else: `parse` separates the

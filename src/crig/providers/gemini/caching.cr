@@ -23,5 +23,11 @@ end
 
 require "./caching/raw_json"
 require "./caching/lease"
+require "./caching/auto_cache"
+require "./caching/created_cache"
+require "./caching/cache_event"
+require "./caching/cache_report"
 require "./caching/parsed"
 require "./caching/request_body"
+require "./caching/plan"
+require "./caching/cache_book"

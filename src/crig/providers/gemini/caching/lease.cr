@@ -18,8 +18,8 @@ module Crig
           getter covers : Int32
           # Its size, as Gemini counted it when it was created.
           getter tokens : UInt64
-          # Unix seconds.
-          getter expires_at : UInt64
+          # Unix seconds. The book pushes this back when it extends a cache.
+          property expires_at : UInt64
           # The model the cache belongs to.
           getter model : String
 
