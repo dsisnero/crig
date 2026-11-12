@@ -306,6 +306,14 @@ module Crig
 
     # ameba:enable Naming/QueryBoolMethods
 
+    # Whether this failure is a context cache that expired or was deleted
+    # underneath its holder (a `403`/`404` for an existing `cachedContents`
+    # handle, upstream #2379). A cache book asks this to tell a cache that is
+    # already gone — which counts as deleted — from a delete that really failed.
+    def cache_expired? : Bool
+      @variant.cache_expired?
+    end
+
     # The preserved provider reply, when this failure carries one: its own, or
     # the one a relayed report delivered.
     def provider_response : Crig::ProviderResponseError?
