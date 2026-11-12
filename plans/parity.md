@@ -38,9 +38,24 @@ worth knowing: `diskutil mount` can print `Volume on diskNsM failed to mount`
 while the volume nevertheless appears — check `ls /Volumes` and write a file
 before believing it — and the tool layer cannot shell into a working directory
 that does not exist, so while the volume is out the session has to move
-(`session_move`) to a path that does, remount, and move back. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 401 files, 0 failures and `crystal spec` 3376 examples,
-0 failures at this commit.
+(`session_move`) to a path that does, remount, and move back.
+
+`make clean` clears the cache/temp artifacts an interrupted run leaves — but on
+this volume deleting a few hundred of them can itself stall, so retry it. Keep
+the Crystal cache **off** the volume too:
+`CRYSTAL_CACHE_DIR=/private/tmp/crig-<topic>-cache make lint test`. A stale
+`temp/crystal-cache` left inside the repo (the Makefile's default when the
+variable is unset) makes even `ameba` fail with `Unable to get file info:
+'temp/crystal-cache/…dwarf': Input/output error`, which reads like a lint
+failure and is not one.
+
+A run blocked on this volume sits at **0% CPU** for a long time and still
+finishes: a full `crystal spec` took 37 minutes at the end of a session that had
+already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
+a run is hung, and let it run — killing it wastes the whole compile.
+
+Expect `ameba` 401 files, 0 failures and `crystal spec` 3379 examples, 0
+failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
