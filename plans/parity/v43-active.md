@@ -4,14 +4,14 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **Phase 1 — the stored data shape**, its media values.
-> **Phase 5 is done but not closed**: its round-trip specs landed with the
-> persisted document they needed (`Message`'s role-tagged shape and
-> `UserContent`'s parts, which had no serialization at all), and only its
-> stateful handle round-trips remain, which wait on Phase 12's effect/serve
-> layers. **Phase 8 is done but not closed** for `Model::caching(&book)` (Gemini's
-> generate-content wire) and the `CachedContentClient` retirement.
-> `plans/parity.md`'s **Pick up here** is the resume point. **Phase 11 is complete**: every media
+> **Being worked on now:** **Phase 1 — the stream vocabulary in the remaining
+> provider decoders**. The phase's stored data shape is aligned: the conversation
+> document, its parts, and the media values inside them write what the pinned
+> tree derives. **Phase 5 is done but not closed** (its stateful handle
+> round-trips wait on Phase 12's effect/serve layers) and so is **Phase 8**
+> (`Model::caching(&book)` waits on Gemini's generate-content wire, and the
+> `CachedContentClient` retires over that wire). `plans/parity.md`'s
+> **Pick up here** is the resume point. **Phase 11 is complete**: every media
 > provider migrated (Gemini on wires of its own), every media model trait
 > retired, all three provider-response test files ported. **Phase 10 is complete**: the
 > store report, WASM bounds, builder/request/LSH diffs, determinism, EPUB work,
@@ -150,6 +150,8 @@
 - [x] Scope the remaining relay fronts to their own issuer (upstream #2580): `Chat::OpenAIRequestParams` carries the dialect's `gateway` (default `"openai"`) and `upstream_reasoning_issuer` flag and derives its issuers from `OpenAI::Wire.replay_reasoning_issuers`, so `from_openai_request_params` replays the request through `replayable_to` and filters reasoning parts with those issuers; `Message.from_core_message` takes the issuers (defaulting to `"openai"`) and `Message#to_core_message` seals a decoded `reasoning_content` to the codec's issuer. Azure (`azure.openai`), Groq, Hyperbolic, Doubleword, and the direct `from_core_message` dialects (Moonshot, Minimax, Z.AI, Xiaomi MiMo, Copilot, Perplexity, Together) now name their own gateway, and DeepSeek gained `DeepSeek::ISSUER` (`"deepseek"`) with decode sealing, encode filtering, and a request `replayable_to` — so reasoning issued by one service (or left unsealed) never reaches another's wire. Coverage: `spec/crig/providers/openai/relay_reasoning_issuer_spec.cr` and `spec/crig/providers/deepseek_reasoning_issuer_spec.cr` (ported from `operation/completion/tests.rs`'s `deepseek_replays_only_its_own_reasoning`).
 
 - [x] Round-trip specs for transcripts, ids, signatures and reasoning provenance (upstream #2578), and the persisted document they needed: `Message` (a role-tagged object — a system message's content as one string, a user message's parts as an array, an assistant message's `id` beside its parts) and `UserContent` (each part under serde's lowercase `type` tag: `text`, `toolresult`, `image`, `audio`, `video`, `document`) had **no** serialization, so no conversation could be stored. The round trip also caught two losses: `AssistantContent`'s tool call wrote `tool_call` where serde writes `toolcall`, and `ToolCall` dropped the port's own pre-v0.43 `call_id`, so a restored call forgot the id its provider gave it. Coverage: `spec/crig/completion/message_round_trip_spec.cr` (8 cells — the stored shape, the restore with every call id, signature and issuer intact, the replay that still gates on the issuer, a turn sealed elsewhere being dropped, a session's `RunId`/`ConversationId`/`ModelRef` surviving, and upstream's three `vec_content_serde` cells) and `spec/crig/streaming/transcript_round_trip_spec.cr` (2 cells — signatures restore as written, and a stopped stream restores only as a prefix).
+
+- [x] Align the stored media values with the v0.43 shape (upstream #2578): a media type stores as serde's lowercase variant name (`"png"`, `"markdown"`) and a document source kind as camelCase (`"fileId"`), through one `Crig::Completion::StoredMedia` module so a part is written the same way wherever it appears; the `MediaType` helper enum stores the externally tagged shape (`{"Image":"png"}`). Reading accepts either spelling, and reading a camelCase source kind works at all now — the read side had no `fileId` case. Coverage: `spec/crig/completion/media_value_spec.cr` (6 cells).
 
 ### Phase 6 — Observe scrub and telemetry spans (in progress)
 

@@ -1,3 +1,5 @@
+require "./stored_media"
+
 module Crig
   module Completion
     # The response error a provider that reported success while returning
@@ -505,7 +507,8 @@ module Crig
             json.field "type", "string"
             json.field "value", @string_value
           in .file_id?
-            json.field "type", "file_id"
+            # Upstream derives camelCase for this enum's variants.
+            json.field "type", "fileId"
             json.field "value", @string_value
           in .unknown?
             json.field "type", "unknown"
@@ -549,6 +552,9 @@ module Crig
         when "base64" then base64(string_value || "")
         when "raw"    then raw(bytes_value || Bytes.empty)
         when "string" then string(string_value || "")
+          # Upstream names this one in camelCase; the port wrote `file_id` before
+          # it matched, and a document stored then still loads.
+        when "fileId", "file_id" then file_id(string_value || "")
         else
           unknown
         end
@@ -648,55 +654,58 @@ module Crig
         new(Kind::Video, video: media_type)
       end
 
+      # Upstream's helper enum is externally tagged, so the kind is the object's
+      # only key and the stored media type its value: `{"Image":"png"}`.
       def to_json(json : JSON::Builder) : Nil
+        case @kind
+        in .image?
+          write_kind(json, "Image", @image)
+        in .audio?
+          write_kind(json, "Audio", @audio)
+        in .document?
+          write_kind(json, "Document", @document)
+        in .video?
+          write_kind(json, "Video", @video)
+        end
+      end
+
+      private def write_kind(
+        json : JSON::Builder,
+        kind : String,
+        media : (ImageMediaType | AudioMediaType | VideoMediaType | DocumentMediaType)?,
+      ) : Nil
+        return unless media
+
         json.object do
-          case @kind
-          in .image?
-            json.field "kind", "image"
-            json.field "value", @image.to_s.downcase
-          in .audio?
-            json.field "kind", "audio"
-            json.field "value", @audio.to_s.downcase
-          in .document?
-            json.field "kind", "document"
-            json.field "value", @document.to_s
-          in .video?
-            json.field "kind", "video"
-            json.field "value", @video.to_s.downcase
-          end
+          json.field(kind) { json.string(StoredMedia.stored(media)) }
         end
       end
 
       def self.new(pull : JSON::PullParser)
-        kind = nil
-        value = nil
+        object = JSON::Any.new(pull).as_h? ||
+                 raise MessageError.new("A media type must be a JSON object")
 
-        pull.read_begin_object
-        until pull.kind.end_object?
-          key = pull.read_object_key
-          case key
-          when "kind"
-            kind = pull.read_string
-          when "value"
-            value = pull.read_string
+        object.each do |kind, stored|
+          name = stored.as_s? || raise MessageError.new("A media type states no name")
+          case kind
+          when "Image"
+            return image(stored_media(ImageMediaType, name, "image"))
+          when "Audio"
+            return audio(stored_media(AudioMediaType, name, "audio"))
+          when "Document"
+            return document(stored_media(DocumentMediaType, name, "document"))
+          when "Video"
+            return video(stored_media(VideoMediaType, name, "video"))
           else
-            pull.skip
+            raise MessageError.new("Unknown media type kind: #{kind}")
           end
         end
-        pull.read_end_object
+        raise MessageError.new("A media type names no kind")
+      end
 
-        case kind
-        when "image"
-          image(MimeType.image_from_mime_type("image/#{value}").as(ImageMediaType))
-        when "audio"
-          audio(MimeType.audio_from_mime_type("audio/#{value}").as(AudioMediaType))
-        when "document"
-          document(DocumentMediaType.parse(value.as(String)))
-        when "video"
-          video(MimeType.video_from_mime_type("video/#{value}").as(VideoMediaType))
-        else
-          raise MessageError.new("Unknown media type kind: #{kind}")
-        end
+      private def self.stored_media(type : T.class, name : String, kind : String) : T forall T
+        StoredMedia.parse(type, name) ||
+          raise MessageError.new("Unknown #{kind} media type: #{name}")
       end
       # ameba:enable Metrics/CyclomaticComplexity
     end
@@ -884,7 +893,7 @@ module Crig
       def write_fields(json : JSON::Builder) : Nil
         json.field "data", @data
         if media_type = @media_type
-          json.field "media_type", media_type.to_s
+          json.field "media_type", StoredMedia.stored(media_type)
         end
         if detail = @detail
           json.field "detail", detail.to_s.downcase
@@ -924,7 +933,7 @@ module Crig
       def write_fields(json : JSON::Builder) : Nil
         json.field "data", @data
         if media_type = @media_type
-          json.field "media_type", media_type.to_s
+          json.field "media_type", StoredMedia.stored(media_type)
         end
         if params = @additional_params
           json.field "additional_params", params
@@ -961,7 +970,7 @@ module Crig
       def write_fields(json : JSON::Builder) : Nil
         json.field "data", @data
         if media_type = @media_type
-          json.field "media_type", media_type.to_s
+          json.field "media_type", StoredMedia.stored(media_type)
         end
         if params = @additional_params
           json.field "additional_params", params
@@ -998,7 +1007,7 @@ module Crig
       def write_fields(json : JSON::Builder) : Nil
         json.field "data", @data
         if media_type = @media_type
-          json.field "media_type", media_type.to_s
+          json.field "media_type", StoredMedia.stored(media_type)
         end
         if params = @additional_params
           json.field "additional_params", params
@@ -1084,7 +1093,7 @@ module Crig
           json(object["value"]? || raise MessageError.new("Tool-result JSON content requires value"))
         when "image"
           data = object["data"]? || raise MessageError.new("Tool-result image content requires data")
-          media_type = object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) }
+          media_type = object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(ImageMediaType, name) }
           detail = object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) }
           new(Kind::Image, image: Image.new(DocumentSourceKind.from_json(data.to_json), media_type, detail, object["additional_params"]?))
         else
@@ -1401,26 +1410,26 @@ module Crig
         when "image"
           new(Kind::Image, image: Image.new(
             user_data_source(object),
-            object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) },
+            object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(ImageMediaType, name) },
             object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) },
             object["additional_params"]?,
           ))
         when "audio"
           new(Kind::Audio, audio: Audio.new(
             user_data_source(object),
-            object["media_type"]?.try(&.as_s?).try { |name| AudioMediaType.parse(name) },
+            object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(AudioMediaType, name) },
             object["additional_params"]?,
           ))
         when "video"
           new(Kind::Video, video: Video.new(
             user_data_source(object),
-            object["media_type"]?.try(&.as_s?).try { |name| VideoMediaType.parse(name) },
+            object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(VideoMediaType, name) },
             object["additional_params"]?,
           ))
         when "document"
           new(Kind::Document, document: Document.new(
             user_data_source(object),
-            object["media_type"]?.try(&.as_s?).try { |name| DocumentMediaType.parse(name) },
+            object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(DocumentMediaType, name) },
             object["additional_params"]?,
           ))
         else
@@ -1548,7 +1557,7 @@ module Crig
           new(Kind::Reasoning, reasoning: Reasoning.new(contents, object["id"]?.try(&.as_s?)), reasoning_issuer: issuer)
         when "image"
           data = object["data"]? || raise MessageError.new("Tagged assistant image content requires data")
-          media_type = object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) }
+          media_type = object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(ImageMediaType, name) }
           detail = object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) }
           new(Kind::Image, image: Image.new(DocumentSourceKind.from_json(data.to_json), media_type, detail, object["additional_params"]?))
         else

@@ -30,7 +30,8 @@ describe "v0.42 completion message compatibility" do
     # `toolcall`: v0.43 renamed the tag v0.42 wrote as `tool_call`.
     tool_call.to_json.should eq(%({"type":"toolcall","id":"call_abc","function":{"name":"get_weather","arguments":{"city":"Denver"}}}))
     reasoning.to_json.should eq(%({"type":"reasoning","id":"reason_123","content":[{"type":"text","content":{"text":"check forecast","signature":"sig_123"}}]}))
-    image.to_json.should eq(%({"type":"image","data":{"type":"base64","value":"YWJj"},"media_type":"PNG"}))
+    # A media type stores as serde's lowercase name, not the variant's.
+    image.to_json.should eq(%({"type":"image","data":{"type":"base64","value":"YWJj"},"media_type":"png"}))
 
     Crig::Completion::AssistantContent.from_json(tool_call.to_json).tool_call.not_nil!.function.name.should eq("get_weather")
     Crig::Completion::AssistantContent.from_json(reasoning.to_json).reasoning.not_nil!.first_signature.should eq("sig_123")
