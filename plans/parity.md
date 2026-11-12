@@ -58,14 +58,14 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 408 files, 0 failures and `crystal spec` 3420 examples, 0
+Expect `ameba` 408 files, 0 failures and `crystal spec` 3427 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 8, automatic caching** — all four slices have landed (request math, the stateful `CacheBook`, the book I/O, the `Caching` transport), and so has the `cachedContents` wire the book's I/O now stands on; the caching vocabulary's serde and the phase's fixture specs are what remain, plus `Model::caching(&book)` (blocked on Gemini's generate-content wire) and the retirement of the port's own `CachedContentClient`. **Phases 2, 4, 6, 7, 10, 11 and 12's harness are complete** — Phase 11 closed with every media provider migrated, every media model trait retired and the media provider-response cells ported. Phase 8's open items, and each completed phase's detail, are in the checklist itself; see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 8, automatic caching** — all four slices have landed (request math, the stateful `CacheBook`, the book I/O, the `Caching` transport), and so has the `cachedContents` wire the book's I/O now stands on; every checkable item in it is green — only its two deferred items remain (`Model::caching(&book)`, blocked on Gemini's generate-content wire, and the retirement of the port's own `CachedContentClient`) — so the **next feature is Phase 5's round-trip specs**. **Phases 2, 4, 6, 7, 10, 11 and 12's harness are complete** — Phase 11 closed with every media provider migrated, every media model trait retired and the media provider-response cells ported. Phase 8's open items, and each completed phase's detail, are in the checklist itself; see [Pick up here](#pick-up-here-next-session) |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -77,48 +77,37 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 8 — Gemini caching and usage mapping, automatic caching.**
+**Current focus: Phase 5 — transcripts, ids and reasoning provenance.**
 
-Phase 11 (media modalities) is **complete**: every media provider migrated, every
-media model trait retired, all three provider-response test files ported. Its
-commits are in **Last landed** — do not re-open it.
-
-Automatic caching (upstream `providers/gemini/caching.rs` +
-`client/gemini_caching.rs`, #2628) is four slices in:
-
-- [x] **Request math** — `Gemini::Caching::RequestBody`: parse a
-  `generateContent` body into prefix/contents/rest keeping exact source bytes,
-  digests per content boundary, token estimate, user-turn detection, and both
-  the stripped replay body and the `cachedContents` create body.
-- [x] **The stateful `CacheBook`** — `AutoCache`'s ski-rental policy, the
-  event/report vocabulary, and `plan`/`observe`/`created`/`retired`/`lost`/
-  `extended`/`restore` over lines, lives and lineages.
-- [x] **The book's I/O** — `prove` (keep only leases Google still has) and
-  `close` (delete and retire, 403 counts as gone).
-- [x] **The `Caching` transport** — `Gemini::Caching::Transport` applies a plan
-  to every generate-content payload: retire, create under a per-prefix lock,
-  delete what a roll overgrows, extend near expiry, send the stripped body,
-  `observe` each reply's usage, `touched`, and re-send inline once after a 403.
-  `ThoughtReplay` is ported beside it (`src/crig/providers/gemini/thought_replay.cr`).
-- [x] **The `cachedContents` wire** — `Operation::ContextCache` +
-  `CachedContentFold`, `CachedContentRequest`, the `Wire::CachedContents` wire
-  and its decoder, and the model verbs, so `prove`/`close` take a
-  `Driver::Model(CachedContents, T)` as upstream does.
-- [x] **The caching vocabulary's serde** — the externally-tagged `CacheEvent`,
-  plus `CreatedCache` and `CacheReport`, written and read as upstream derives
-  them (sorted `reads`, a `Lease` per live cache, every report field required).
+**Phase 8 (Gemini caching and usage mapping) is done but not closed**: every
+checkable item landed — the automatic-caching request math, the stateful
+`CacheBook`, the book's I/O, the `Caching` transport, the `cachedContents` wire
+with its model verbs, the caching vocabulary's serde, and the recorded
+caching/usage fixture specs — and its two registered deferred items are what keep
+the phase open: `Model::caching(&book)` (it needs a
+`Model<GenerateContent, T>`, and Gemini's generate-content wire is still a legacy
+client) and the retirement of the port's own `CachedContentClient` over the
+wire's model verbs. Do not re-open the landed work.
 
 **Next session, in order:**
 
-1. **Phase 8's caching/usage fixture specs** — the phase's last checklist item
-   (`- [ ] Add Gemini request/response fixture specs for caching and usage`):
-   recorded Gemini request/response documents driving the caching and usage
-   paths end to end.
-2. **`Model::caching(&book)`** (Phase 8 deferred item) — waits on Gemini's
-   generate-content wire, which Phase 6's projector item registers; take them
-   together.
-3. **Retire the port's `CachedContentClient`** (Phase 8 deferred item) over the
-   wire's model verbs, keeping the four `cached_content*` specs green.
+1. **Phase 5's round-trip specs** — its last checklist item (`- [ ] Add
+   round-trip specs for transcripts, ids, signatures, and reasoning
+   provenance`): a transcript with tool calls, ids, sealed reasoning and
+   signatures recorded, replayed through the provider path, and restored, with
+   nothing dropped and nothing reattributed. Read the landed primitives first —
+   `Crig::Transcript`, `Crig::Completion::Issuer`/`SealedReasoning`, the
+   `AssistantContent#reasoning_issuer` replay scope — and keep
+   `spec/crig/completion/reasoning_provenance_spec.cr`,
+   `spec/crig/providers/openai/reasoning_issuer_spec.cr` and
+   `spec/crig/transcript_spec.cr` green.
+2. **Phase 1's remaining stream-vocabulary wiring** — its parent item is green
+   for the OpenAI Chat decoder only; the next provider's decoder takes the same
+   vocabulary. Read `spec/crig/providers/openai/wire/chat_stream_spec.cr` for the
+   shape a wired decoder is pinned by.
+3. **Phase 8's two deferred items** when Gemini's generate-content wire lands
+   (Phase 6's projector item registers it): take `Model::caching(&book)` and the
+   `CachedContentClient` retirement together with that wire.
 
 **After Phase 8**, in order: **Phase 1's data shapes**, **Phase 5's
 signature-slot round-trip specs**, the three known gaps recorded under
@@ -127,7 +116,7 @@ signature-slot round-trip specs**, the three known gaps recorded under
 ledger is docs-only), Phase 12's packaging decisions, Phase 13's release gate.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (408 files, 3420 examples,
+make inventory` must be green at the current commit (408 files, 3427 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -136,12 +125,13 @@ make inventory` must be green at the current commit (408 files, 3420 examples,
 Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, and
 so is Phase 12's cassette harness. What is left, in the order to take it:
 
-1. **Phase 8 — automatic caching** (current focus: [Pick up here](#pick-up-here-next-session)):
-   the phase's Gemini caching/usage fixture specs come next; `Model::caching(&book)`
-   follows Gemini's generate-content wire, and the port's `CachedContentClient`
-   retires over the wire's model verbs.
-2. **Phase 1's data shapes** and **Phase 5's signature-slot round-trip specs** —
-   each independent and feature-sized.
+1. **Phase 5's round-trip specs** (current focus: [Pick up here](#pick-up-here-next-session)):
+   transcripts, ids, signatures and reasoning provenance recorded, replayed and
+   restored. **Phase 8 is done but not closed** — only `Model::caching(&book)`
+   (blocked on Gemini's generate-content wire) and the `CachedContentClient`
+   retirement remain there.
+2. **Phase 1's remaining stream-vocabulary wiring** — each provider's decoder
+   takes the same vocabulary the OpenAI Chat one is pinned by.
 3. **The three known gaps** — the flushed call before a terminal error,
    `SummaryPartChunkPart`, and the wires not being serializable — plus Phase 9's
    `with_static_prefix_cache_ttl` (after the encoder) and its provider-removal
@@ -161,13 +151,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 408 files, 0 failures (~10 min first compile)
-crystal spec                           # 3420 examples, 0 failures, 0 errors
+crystal spec                           # 3427 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the caching vocabulary's serde (`make format`, `make lint`,
-`make test`): 408 linted files and 3420 passing examples, 3721 ledger items.
-The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-vocab-cache`
+Last green with the recorded Gemini caching/usage fixtures (`make format`,
+`make lint`, `make test`): 408 linted files and 3427 passing examples, 3721
+ledger items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-fix-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts

@@ -98,9 +98,11 @@ module Crig
           @contents = [] of JSON::Any
         end
 
-        # Append a user-role text content block.
+        # Append a user-role text content block. The part serializes the way
+        # upstream's `Part` does, `thought` included: the recorded
+        # `cachedContents` requests Google accepted carry it.
         def content(text : String) : self
-          @contents << JSON.parse(%({"role":"user","parts":[{"text":#{text.to_json}}]}))
+          @contents << text_part(text, "user")
           self
         end
 
@@ -111,8 +113,13 @@ module Crig
         end
 
         def system_instruction(text : String) : self
-          @system_instruction = JSON.parse(%({"role":"model","parts":[{"text":#{text.to_json}}]}))
+          @system_instruction = text_part(text, "model")
           self
+        end
+
+        # One text part, as upstream's `Part::from(text)` serializes it.
+        private def text_part(text : String, role : String) : JSON::Any
+          JSON.parse(%({"parts":[{"text":#{text.to_json},"thought":false}],"role":#{role.to_json}}))
         end
 
         # Set the tools inherited by requests using this cache.
