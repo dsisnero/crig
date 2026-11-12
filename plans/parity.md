@@ -34,7 +34,7 @@ An `Input/output error`, a missing working directory, or a `crystal spec` that
 dies compiling its own temp binary is the **volume**, not a red test: remount
 (`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
 the gate. `make clean` clears the cache/temp artifacts an interrupted run
-leaves. Expect `ameba` 400 files, 0 failures and `crystal spec` 3364 examples,
+leaves. Expect `ameba` 400 files, 0 failures and `crystal spec` 3376 examples,
 0 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
