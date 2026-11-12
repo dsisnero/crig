@@ -26,7 +26,9 @@ describe "v0.42 completion message compatibility" do
     )
     image = Crig::Completion::AssistantContent.image_base64("YWJj", Crig::Completion::ImageMediaType::PNG)
 
-    tool_call.to_json.should eq(%({"type":"tool_call","id":"call_abc","function":{"name":"get_weather","arguments":{"city":"Denver"}}}))
+    # The variant names are serde's lowercase ones, so a tool call is
+    # `toolcall`: v0.43 renamed the tag v0.42 wrote as `tool_call`.
+    tool_call.to_json.should eq(%({"type":"toolcall","id":"call_abc","function":{"name":"get_weather","arguments":{"city":"Denver"}}}))
     reasoning.to_json.should eq(%({"type":"reasoning","id":"reason_123","content":[{"type":"text","content":{"text":"check forecast","signature":"sig_123"}}]}))
     image.to_json.should eq(%({"type":"image","data":{"type":"base64","value":"YWJj"},"media_type":"PNG"}))
 

@@ -83,6 +83,15 @@ module Crig
       def self.from(text : String) : self
         new(text)
       end
+
+      # The text's fields, for a document that tags them with its own `type`
+      # (a user or assistant part, or a tool result's content).
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "text", @text
+        if params = @additional_params
+          json.field "additional_params", params
+        end
+      end
     end
 
     struct ToolFunction
@@ -162,18 +171,27 @@ module Crig
       end
 
       def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "id", @id
-          if provider = @provider
-            json.field "provider", provider
-          end
-          json.field "function", @function
-          if signature = @signature
-            json.field "signature", signature
-          end
-          if params = @additional_params
-            json.field "additional_params", params
-          end
+        json.object { write_fields(json) }
+      end
+
+      # The call's fields, for a document that tags them with its own `type`.
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "id", @id
+        # The port's own pre-v0.43 call identity, kept beside the v0.43
+        # `ProviderCallId` so a restored call still knows the id its provider
+        # gave it.
+        if call_id = @call_id
+          json.field "call_id", call_id
+        end
+        if provider = @provider
+          json.field "provider", provider
+        end
+        json.field "function", @function
+        if signature = @signature
+          json.field "signature", signature
+        end
+        if params = @additional_params
+          json.field "additional_params", params
         end
       end
 
@@ -188,6 +206,7 @@ module Crig
         new(
           id,
           function,
+          object["call_id"]?.try(&.as_s?),
           signature: object["signature"]?.try(&.as_s?),
           additional_params: object["additional_params"]?,
           provider: provider,
@@ -860,6 +879,20 @@ module Crig
       def self.string(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil, additional_params : JSON::Any? = nil) : self
         new(DocumentSourceKind.string(data), media_type, detail, additional_params)
       end
+
+      # This part's fields, for a document that tags them with its own `type`.
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "data", @data
+        if media_type = @media_type
+          json.field "media_type", media_type.to_s
+        end
+        if detail = @detail
+          json.field "detail", detail.to_s.downcase
+        end
+        if params = @additional_params
+          json.field "additional_params", params
+        end
+      end
     end
 
     struct Audio
@@ -885,6 +918,17 @@ module Crig
 
       def self.string(data : String, media_type : AudioMediaType? = nil, additional_params : JSON::Any? = nil) : self
         new(DocumentSourceKind.string(data), media_type, additional_params)
+      end
+
+      # This part's fields, for a document that tags them with its own `type`.
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "data", @data
+        if media_type = @media_type
+          json.field "media_type", media_type.to_s
+        end
+        if params = @additional_params
+          json.field "additional_params", params
+        end
       end
     end
 
@@ -912,6 +956,17 @@ module Crig
       def self.string(data : String, media_type : VideoMediaType? = nil, additional_params : JSON::Any? = nil) : self
         new(DocumentSourceKind.string(data), media_type, additional_params)
       end
+
+      # This part's fields, for a document that tags them with its own `type`.
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "data", @data
+        if media_type = @media_type
+          json.field "media_type", media_type.to_s
+        end
+        if params = @additional_params
+          json.field "additional_params", params
+        end
+      end
     end
 
     struct Document
@@ -937,6 +992,17 @@ module Crig
 
       def self.string(data : String, media_type : DocumentMediaType? = nil, additional_params : JSON::Any? = nil) : self
         new(DocumentSourceKind.string(data), media_type, additional_params)
+      end
+
+      # This part's fields, for a document that tags them with its own `type`.
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "data", @data
+        if media_type = @media_type
+          json.field "media_type", media_type.to_s
+        end
+        if params = @additional_params
+          json.field "additional_params", params
+        end
       end
     end
 
@@ -994,26 +1060,14 @@ module Crig
           in .text?
             text = @text || raise MessageError.new("Tool-result text content is missing text")
             json.field "type", "text"
-            json.field "text", text.text
-            if params = text.additional_params
-              json.field "additional_params", params
-            end
+            text.write_fields(json)
           in .json?
             json.field "type", "json"
             json.field "value", @json_value
           in .image?
             image = @image || raise MessageError.new("Tool-result image content is missing image")
             json.field "type", "image"
-            json.field "data", image.data
-            if media_type = image.media_type
-              json.field "media_type", media_type.to_s
-            end
-            if detail = image.detail
-              json.field "detail", detail.to_s.downcase
-            end
-            if params = image.additional_params
-              json.field "additional_params", params
-            end
+            image.write_fields(json)
           end
         end
       end
@@ -1176,15 +1230,18 @@ module Crig
       end
 
       def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "call", @call
-          if provider = @provider
-            json.field "provider", provider
-          end
-          json.field "name", @name
-          json.field "content" do
-            json.array { @content.each(&.to_json(json)) }
-          end
+        json.object { write_fields(json) }
+      end
+
+      # The result's fields, for a document that tags them with its own `type`.
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "call", @call
+        if provider = @provider
+          json.field "provider", provider
+        end
+        json.field "name", @name
+        json.field "content" do
+          json.array { @content.each(&.to_json(json)) }
         end
       end
 
@@ -1299,6 +1356,82 @@ module Crig
       def self.document_url(url : String, media_type : DocumentMediaType? = nil) : self
         new(Kind::Document, document: Document.new(DocumentSourceKind.url(url), media_type))
       end
+
+      # A user part as the v0.43 shape stores it (upstream
+      # `completion::message::UserContent`, `#[serde(tag = "type", rename_all =
+      # "lowercase")]`): the variant name is the `type` tag — `text`,
+      # `toolresult`, `image`, `audio`, `video`, `document` — and the part's own
+      # fields ride beside it.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          case @kind
+          in .text?
+            json.field "type", "text"
+            (@text || raise MessageError.new("User text content is missing text")).write_fields(json)
+          in .tool_result?
+            json.field "type", "toolresult"
+            (@tool_result || raise MessageError.new("User tool result content is missing its result")).write_fields(json)
+          in .image?
+            json.field "type", "image"
+            (@image || raise MessageError.new("User image content is missing image")).write_fields(json)
+          in .audio?
+            json.field "type", "audio"
+            (@audio || raise MessageError.new("User audio content is missing audio")).write_fields(json)
+          in .video?
+            json.field "type", "video"
+            (@video || raise MessageError.new("User video content is missing video")).write_fields(json)
+          in .document?
+            json.field "type", "document"
+            (@document || raise MessageError.new("User document content is missing document")).write_fields(json)
+          end
+        end
+      end
+
+      # A user part a host stored, in the shape `to_json` writes.
+      def self.new(pull : JSON::PullParser)
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("User content must be a JSON object")
+        type = object["type"]?.try(&.as_s?) || raise MessageError.new("User content requires a type tag")
+
+        case type
+        when "text"
+          new(Kind::Text, text: Text.from_json(value.to_json))
+        when "toolresult"
+          new(Kind::ToolResult, tool_result: ToolResult.from_json(value.to_json))
+        when "image"
+          new(Kind::Image, image: Image.new(
+            user_data_source(object),
+            object["media_type"]?.try(&.as_s?).try { |name| ImageMediaType.parse(name) },
+            object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) },
+            object["additional_params"]?,
+          ))
+        when "audio"
+          new(Kind::Audio, audio: Audio.new(
+            user_data_source(object),
+            object["media_type"]?.try(&.as_s?).try { |name| AudioMediaType.parse(name) },
+            object["additional_params"]?,
+          ))
+        when "video"
+          new(Kind::Video, video: Video.new(
+            user_data_source(object),
+            object["media_type"]?.try(&.as_s?).try { |name| VideoMediaType.parse(name) },
+            object["additional_params"]?,
+          ))
+        when "document"
+          new(Kind::Document, document: Document.new(
+            user_data_source(object),
+            object["media_type"]?.try(&.as_s?).try { |name| DocumentMediaType.parse(name) },
+            object["additional_params"]?,
+          ))
+        else
+          raise MessageError.new("Unknown user content type: #{type}")
+        end
+      end
+
+      private def self.user_data_source(object : Hash(String, JSON::Any)) : DocumentSourceKind
+        data = object["data"]? || raise MessageError.new("Media content requires data")
+        DocumentSourceKind.from_json(data.to_json)
+      end
     end
 
     struct AssistantContent
@@ -1363,31 +1496,17 @@ module Crig
         new(Kind::Image, image: Image.new(DocumentSourceKind.base64(data), media_type, detail))
       end
 
-      # ameba:disable Metrics/CyclomaticComplexity
       def to_json(json : JSON::Builder) : Nil
         json.object do
           case @kind
           in .text?
             text = @text || raise MessageError.new("Assistant text content is missing text")
             json.field "type", "text"
-            json.field "text", text.text
-            if params = text.additional_params
-              json.field "additional_params", params
-            end
+            text.write_fields(json)
           in .tool_call?
             tool_call = @tool_call || raise MessageError.new("Assistant tool call content is missing its call")
-            json.field "type", "tool_call"
-            json.field "id", tool_call.id
-            if provider = tool_call.provider
-              json.field "provider", provider
-            end
-            json.field "function", tool_call.function
-            if signature = tool_call.signature
-              json.field "signature", signature
-            end
-            if params = tool_call.additional_params
-              json.field "additional_params", params
-            end
+            json.field "type", "toolcall"
+            tool_call.write_fields(json)
           in .reasoning?
             reasoning = @reasoning || raise MessageError.new("Assistant reasoning content is missing reasoning")
             json.field "type", "reasoning"
@@ -1405,16 +1524,7 @@ module Crig
           in .image?
             image = @image || raise MessageError.new("Assistant image content is missing image")
             json.field "type", "image"
-            json.field "data", image.data
-            if media_type = image.media_type
-              json.field "media_type", media_type.to_s
-            end
-            if detail = image.detail
-              json.field "detail", detail.to_s.downcase
-            end
-            if params = image.additional_params
-              json.field "additional_params", params
-            end
+            image.write_fields(json)
           end
         end
       end
@@ -1428,7 +1538,7 @@ module Crig
         when "text"
           text = object["text"]?.try(&.as_s?) || raise MessageError.new("Tagged assistant text content requires text")
           self.text(text, object["additional_params"]?)
-        when "tool_call"
+        when "toolcall"
           new(Kind::ToolCall, tool_call: ToolCall.from_json(value.to_json))
         when "reasoning"
           contents = object["content"]?.try(&.as_a?).try do |items|
@@ -1445,7 +1555,6 @@ module Crig
           raise MessageError.new("Unknown assistant content type: #{type}")
         end
       end
-      # ameba:enable Metrics/CyclomaticComplexity
     end
 
     struct Message
@@ -1589,6 +1698,91 @@ module Crig
           end
         end
         nil
+      end
+
+      # A message as the v0.43 shape stores it (upstream
+      # `completion::message::Message`, `#[serde(tag = "role", rename_all =
+      # "lowercase")]`): a role-tagged object whose `content` is the system text
+      # alone for a system message, the user-visible parts for a user message,
+      # and the assistant's id beside its parts. Each part keeps its own `type`
+      # tag, so a tool call's ids and a reasoning block's signature and issuer
+      # survive the round trip.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "role", @role.to_s.downcase
+          case @role
+          in .system?
+            json.field "content", system_text
+          in .assistant?
+            json.field "id", @id
+            json.field "content" do
+              write_content(json)
+            end
+          in .user?
+            json.field "content" do
+              write_content(json)
+            end
+          end
+        end
+      end
+
+      # A message a host stored, in the shape `to_json` writes.
+      def self.new(pull : JSON::PullParser)
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise MessageError.new("Message must be a JSON object")
+        role = object["role"]?.try(&.as_s?) || raise MessageError.new("Message requires a role")
+
+        case role
+        when "system"
+          system(object["content"]?.try(&.as_s?) ||
+                 raise MessageError.new("System message requires content text"))
+        when "user"
+          new(
+            Role::User,
+            message_content(object, role).map do |item|
+              UserContent.from_json(item.to_json).as(UserContent | AssistantContent)
+            end,
+          )
+        when "assistant"
+          new(
+            Role::Assistant,
+            message_content(object, role).map do |item|
+              AssistantContent.from_json(item.to_json).as(UserContent | AssistantContent)
+            end,
+            object["id"]?.try(&.as_s?),
+          )
+        else
+          raise MessageError.new("Unknown message role: #{role}")
+        end
+      end
+
+      private def write_content(json : JSON::Builder) : Nil
+        json.array do
+          @content.each do |part|
+            case part
+            in UserContent      then part.to_json(json)
+            in AssistantContent then part.to_json(json)
+            end
+          end
+        end
+      end
+
+      # The text a system message states. Upstream stores a system message's
+      # content as one string, so a system message holding anything else is a
+      # message that shape cannot carry.
+      private def system_text : String
+        part = @content.first?
+        text = part.try { |item| item.as?(UserContent).try(&.text) }
+        if @content.size == 1 && text
+          text.text
+        else
+          raise MessageError.new("A system message stores exactly one text")
+        end
+      end
+
+      private def self.message_content(object : Hash(String, JSON::Any), role : String) : Array(JSON::Any)
+        object["content"]?.try(&.as_a?) ||
+          raise MessageError.new("A #{role} message requires an array of content")
       end
     end
 
