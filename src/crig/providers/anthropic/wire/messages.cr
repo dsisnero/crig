@@ -47,6 +47,9 @@ module Crig
           getter? automatic_caching : Bool
           # TTL for the automatic breakpoint. `nil` takes the API default.
           getter automatic_caching_ttl : CacheTtl?
+          # TTL for the static prefix (tools and system), independent of the
+          # conversation tail. `nil` inherits the top-level TTL.
+          getter static_prefix_cache_ttl : CacheTtl?
           # Whether rig-generated tools ask for the provider's strict
           # validation.
           getter? strict_tools : Bool
@@ -58,6 +61,7 @@ module Crig
             @automatic_caching : Bool = false,
             @automatic_caching_ttl : CacheTtl? = nil,
             @strict_tools : Bool = false,
+            @static_prefix_cache_ttl : CacheTtl? = nil,
             default_max_tokens : Int32? = nil,
           )
             @default_max_tokens = default_max_tokens || @provider.dialect.default_max_tokens(@model)
@@ -138,12 +142,21 @@ module Crig
             copy(strict_tools: true)
           end
 
+          # Give the static prefix (tools and system) its own lifetime, apart
+          # from the conversation tail's (upstream
+          # `Messages::with_static_prefix_cache_ttl`). On its own it marks the
+          # prefix without asking for a tail breakpoint.
+          def with_static_prefix_cache_ttl(ttl : CacheTtl) : self
+            copy(static_prefix_cache_ttl: ttl)
+          end
+
           private def copy(
             default_max_tokens : Int32? = @default_max_tokens,
             prompt_caching : Bool = @prompt_caching,
             automatic_caching : Bool = @automatic_caching,
             automatic_caching_ttl : CacheTtl? = @automatic_caching_ttl,
             strict_tools : Bool = @strict_tools,
+            static_prefix_cache_ttl : CacheTtl? = @static_prefix_cache_ttl,
           ) : self
             self.class.new(
               @provider,
@@ -152,6 +165,7 @@ module Crig
               automatic_caching: automatic_caching,
               automatic_caching_ttl: automatic_caching_ttl,
               strict_tools: strict_tools,
+              static_prefix_cache_ttl: static_prefix_cache_ttl,
               default_max_tokens: default_max_tokens,
             )
           end
@@ -190,6 +204,7 @@ module Crig
                 strict_tools_granted?,
                 @automatic_caching,
                 @automatic_caching_ttl,
+                static_prefix_cache_ttl: @static_prefix_cache_ttl,
               )
             ).to_json_value
           end

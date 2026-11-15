@@ -199,6 +199,23 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     body["max_tokens"].as_i.should eq(1_024)
   end
 
+  it "gives the static prefix its own lifetime" do
+    wire = messages_wire.with_static_prefix_cache_ttl(Crig::Providers::Anthropic::CacheTtl::OneHour)
+
+    wire.static_prefix_cache_ttl.should eq(Crig::Providers::Anthropic::CacheTtl::OneHour)
+    wire.prompt_caching?.should be_false
+
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [Crig::Completion::Message.user("Reply with exactly: parity probe")],
+      preamble: "System prompt",
+      max_tokens: 32,
+    )
+    body = JSON.parse(String.new(messages_encode(wire, request).body.bytes.not_nil!))
+    body["system"].as_a.last["cache_control"]["ttl"].as_s.should eq("1h")
+    # The prefix alone: no provider-owned tail breakpoint.
+    body["cache_control"]?.should be_nil
+  end
+
   it "defaults automatic caching to the API's own TTL" do
     wire = messages_wire.with_automatic_caching
 

@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 409 files, 0 failures and `crystal spec` 3443 examples, 0
+Expect `ameba` 409 files, 0 failures and `crystal spec` 3450 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -109,11 +109,11 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
 **After Phase 8**, in order: **Phase 1's data shapes**, **Phase 5's
 signature-slot round-trip specs**, the three known gaps recorded under
 [Next up](#next-up-ordered-candidates) item 3, Phase 9's leftovers
-(`with_static_prefix_cache_ttl` waits on the encoder; the provider-removal
-ledger is docs-only), Phase 12's packaging decisions, Phase 13's release gate.
+(`with_static_prefix_cache_ttl` has landed; the provider-removal ledger is
+docs-only and still open), Phase 12's packaging decisions, Phase 13's release gate.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (409 files, 3443 examples,
+make inventory` must be green at the current commit (409 files, 3450 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -122,18 +122,19 @@ make inventory` must be green at the current commit (409 files, 3443 examples,
 Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, and
 so is Phase 12's cassette harness. What is left, in the order to take it:
 
-1. **Phase 1's remaining stream-vocabulary wiring** (current focus:
-   [Pick up here](#pick-up-here-next-session)): each provider's stream decoder
-   takes the same vocabulary the OpenAI Chat one is pinned by. The phase's stored
-   data shape (the conversation document, its parts, the media values) is
-   aligned and green. **Phases 5 and 8 are done but not closed** — Phase 5 waits
-   on Phase 12's effect/serve layers for its stateful handle round-trips, and
-   Phase 8 on `Model::caching(&book)` (Gemini's generate-content wire) and the
-   `CachedContentClient` retirement.
-3. **The three known gaps** — the flushed call before a terminal error,
-   `SummaryPartChunkPart`, and the wires not being serializable — plus Phase 9's
-   `with_static_prefix_cache_ttl` (after the encoder) and its provider-removal
-   ledger (docs-only).
+1. **The ported wires as storable values** (current focus:
+   [Pick up here](#pick-up-here-next-session)): upstream derives
+   `Serialize`/`Deserialize` on every wire, so a host stores one in
+   configuration; the port reloads by rebuilding. Start with
+   `Anthropic::Wire::Messages`.
+2. **Ollama's completion wire and its NDJSON stream decoder** (registered in
+   `plans/v43.md` Phase 1) — the last provider whose stream is still a legacy
+   buffer, and the last consumer of the v0.43 stream vocabulary. Gemini's
+   generate-content wire comes with Phase 6's projector item.
+3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
+   `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
+   and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
+   layers for its stateful handle round-trips.
 4. **The ledger's remaining triage** (Phase 13's first sub-item): the re-base
    left 1,293 `missing` rows (1,196 symbols new in v0.43, 96 ambiguous keys) and
    379 `in_progress` rows that lost their Crystal evidence when the spec
@@ -149,13 +150,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 409 files, 0 failures (~10 min first compile)
-crystal spec                           # 3443 examples, 0 failures, 0 errors
+crystal spec                           # 3450 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the stored media values (`make format`, `make lint`,
-`make test`): 409 linted files and 3443 passing examples, 3721 ledger items. The
-gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-media-cache`
+Last green with the Anthropic static-prefix cache TTL (`make format`,
+`make lint`, `make test`): 409 linted files and 3450 passing examples, 3721
+ledger items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-ttl-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts

@@ -44,11 +44,17 @@ module Crig
       ANTHROPIC_VERSION_2023_01_01 = "2023-01-01"
       ANTHROPIC_VERSION_2023_06_01 = "2023-06-01"
 
+      # A cache marker's lifetime (upstream `CacheTtl`). Five minutes is the
+      # API's default, stated explicitly when a caller asks for it.
       enum CacheTtl
+        FiveMinutes
         OneHour
 
         def to_wire : String
-          "1h"
+          case self
+          in .five_minutes? then "5m"
+          in .one_hour?     then "1h"
+          end
         end
       end
 
@@ -80,6 +86,8 @@ module Crig
           ttl = case fields["ttl"]?.try(&.as_s?)
                 when nil
                   nil
+                when "5m"
+                  CacheTtl::FiveMinutes
                 when "1h"
                   CacheTtl::OneHour
                 else
@@ -1553,13 +1561,17 @@ module Crig
                      history_system_messages.map { |text| SystemContent.text(text) }
                    end
 
-          Anthropic.apply_cache_control(
-            system,
-            messages,
-            tools,
-            cache_control,
-            additional_fields["tools"]?.try(&.as_a?),
-          ) if params.prompt_caching?
+          if params.prompt_caching? || params.static_prefix_cache_ttl
+            Anthropic.apply_cache_control(
+              system,
+              messages,
+              tools,
+              cache_control,
+              additional_fields["tools"]?.try(&.as_a?),
+              prompt_caching: params.prompt_caching?,
+              static_prefix_cache_ttl: params.static_prefix_cache_ttl,
+            )
+          end
           additional_params = additional_fields.empty? ? nil : JSON.parse(additional_fields.to_json)
 
           output_config = req.output_schema.try do |schema|
@@ -1734,15 +1746,51 @@ module Crig
         delegate token_usage, to: @usage
       end
 
+      # Mark the cache breakpoints a request asked for: the static prefix (the
+      # last tool and the system block), the conversation tail under manual
+      # caching, or both.
       def self.apply_cache_control(
         system : Array(SystemContent),
         messages : Array(Message),
         tools : Array(ToolDefinition) = [] of ToolDefinition,
         top_level_cache_control : CacheControl? = nil,
         provider_tools : Array(JSON::Any)? = nil,
+        prompt_caching : Bool = true,
+        static_prefix_cache_ttl : CacheTtl? = nil,
       ) : Nil
-        cache_control = top_level_cache_control || CacheControl.ephemeral
+        # Anthropic requires one-hour markers to precede five-minute ones, and
+        # the static prefix precedes the conversation tail.
+        if static_prefix_cache_ttl.try(&.five_minutes?) &&
+           top_level_cache_control.try(&.ttl).try(&.one_hour?)
+          raise Crig::EncodeError.request(
+            "`with_static_prefix_cache_ttl(CacheTtl::FiveMinutes)` conflicts with the 1-hour " \
+            "top-level cache TTL (`with_automatic_caching_1h` or a raw top-level " \
+            "`cache_control`): Anthropic requires 1h markers to precede 5-minute ones, and the " \
+            "static prefix precedes the conversation tail")
+        end
 
+        tail_control = top_level_cache_control || CacheControl.ephemeral
+        # A static-prefix TTL outranks the top-level one on the prefix, so the
+        # two halves of the conversation can live for different lifetimes.
+        prefix_control = static_prefix_cache_ttl.try { |ttl| CacheControl.new(CacheControl::Kind::Ephemeral, ttl) } ||
+                         tail_control
+
+        apply_prefix_cache_control(system, tools, provider_tools, prefix_control) if prompt_caching || static_prefix_cache_ttl
+        return unless prompt_caching
+
+        # A top-level breakpoint owns the tail, so the messages are only
+        # cleared of their own markers.
+        apply_tail_cache_control(messages, tail_control, mark: top_level_cache_control.nil?)
+      end
+
+      # The prefix's breakpoints: the last tool (a provider tool when the request
+      # carries one) and the last system block.
+      private def self.apply_prefix_cache_control(
+        system : Array(SystemContent),
+        tools : Array(ToolDefinition),
+        provider_tools : Array(JSON::Any)?,
+        cache_control : CacheControl,
+      ) : Nil
         if provider_tools && !provider_tools.empty?
           tool_index = provider_tools.size - 1
           tool = provider_tools[tool_index].as_h?.try(&.dup)
@@ -1761,7 +1809,16 @@ module Crig
           last_system.cache_control = cache_control
           system[system_index] = last_system
         end
+      end
 
+      # The conversation tail's breakpoint, under manual caching only: every
+      # message's marker is cleared first, and the last content block of the
+      # last message is marked unless a top-level breakpoint owns the tail.
+      private def self.apply_tail_cache_control(
+        messages : Array(Message),
+        cache_control : CacheControl,
+        mark : Bool,
+      ) : Nil
         messages.each_with_index do |message, index|
           cleared_content = message.content.to_a.map do |content|
             updated = content
@@ -1772,15 +1829,15 @@ module Crig
           messages[index] = Message.new(message.role, Crig::OneOrMany(Content).many(cleared_content))
         end
 
-        unless messages.empty? || top_level_cache_control
-          message_index = messages.size - 1
-          last_message = messages[message_index]
-          content = last_message.content.to_a
-          last_content = content.pop
-          last_content.cache_control = cache_control
-          content << last_content
-          messages[message_index] = Message.new(last_message.role, Crig::OneOrMany(Content).many(content))
-        end
+        return if messages.empty? || !mark
+
+        message_index = messages.size - 1
+        last_message = messages[message_index]
+        content = last_message.content.to_a
+        last_content = content.pop
+        last_content.cache_control = cache_control
+        content << last_content
+        messages[message_index] = Message.new(last_message.role, Crig::OneOrMany(Content).many(content))
       end
 
       struct SystemContent
@@ -1940,7 +1997,11 @@ module Crig
         getter? automatic_caching : Bool
         getter automatic_caching_ttl : CacheTtl?
 
-        def initialize(@model : String, @request : Crig::Completion::Request::CompletionRequest, @prompt_caching : Bool = false, @strict_tools : Bool = false, @automatic_caching : Bool = false, @automatic_caching_ttl : CacheTtl? = nil)
+        # A TTL for the static prefix (tools and system), independent of the
+        # conversation tail. `nil` inherits the top-level TTL.
+        getter static_prefix_cache_ttl : CacheTtl?
+
+        def initialize(@model : String, @request : Crig::Completion::Request::CompletionRequest, @prompt_caching : Bool = false, @strict_tools : Bool = false, @automatic_caching : Bool = false, @automatic_caching_ttl : CacheTtl? = nil, @static_prefix_cache_ttl : CacheTtl? = nil)
         end
       end
 
