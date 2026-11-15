@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 409 files, 0 failures and `crystal spec` 3466 examples, 0
+Expect `ameba` 410 files, 0 failures and `crystal spec` 3470 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -108,18 +108,20 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
 **Next session, in order:**
 
 1. **The OpenAI Chat wire's stored form** (registered in `plans/v43.md` Phase 9)
-   — the last piece of the wire-storage gap. It still carries its dialect's facts
-   (the host's headers among them) as separate fields, so storing it would write
-   a credential; convert it the way the Responses wire just was — hold
-   `OpenAIConfig`, derive the rest, build the headers in `encode` — then store
-   upstream's field set. Read
-   `spec/crig/providers/openai/wire/wire_storage_spec.cr` for the shape to extend
-   and `src/crig/providers/openai/responses_api/wire.cr` for the conversion just
-   done.
-2. **Ollama's completion wire and its NDJSON stream decoder** (registered in
+   — the last piece of the wire-storage gap, and **blocked in a way worth
+   knowing**: it carries its dialect's facts (the host's headers among them) as
+   separate fields, and the ~12 legacy dialect providers that build it
+   (`groq`, `azure`, `copilot`, `zai`, `minimax`, `xiaomi mi mo`, …) hold a
+   credential string and a base URL rather than an `OpenAIConfig`, so each has to
+   gain one before the wire can hold it. That is the legacy-client migration
+   Phase 9's provider-removal ledger tracks; take the two together. The
+   conversion recipe is `src/crig/providers/openai/responses_api/wire.cr`.
+2. **Ollama's chat wire and its NDJSON stream decoder** (registered in
    `plans/v43.md` Phase 1) — the last provider whose stream is still a legacy
-   buffer, and the last consumer of the v0.43 stream vocabulary. Gemini's
-   generate-content wire comes with Phase 6's projector item.
+   buffer, and the last consumer of the v0.43 stream vocabulary. Its daemon
+   configuration landed (`OllamaConfig`, stored and redacted); the wire and the
+   decoder sit on it. Upstream's `providers/ollama/wire.rs` is the reference, and
+   Gemini's generate-content wire comes with Phase 6's projector item.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement.
 
@@ -130,7 +132,7 @@ the effect-bus observation item, and Phase 13's corpus/release gate. Phase 9's
 only leftover is its docs-only provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (409 files, 3466 examples,
+make inventory` must be green at the current commit (410 files, 3470 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -144,10 +146,12 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
    `Serialize`/`Deserialize` on every wire, so a host stores one in
    configuration; the port reloads by rebuilding. Start with
    `Anthropic::Wire::Messages`.
-2. **Ollama's completion wire and its NDJSON stream decoder** (registered in
+2. **Ollama's chat wire and its NDJSON stream decoder** (registered in
    `plans/v43.md` Phase 1) — the last provider whose stream is still a legacy
-   buffer, and the last consumer of the v0.43 stream vocabulary. Gemini's
-   generate-content wire comes with Phase 6's projector item.
+   buffer, and the last consumer of the v0.43 stream vocabulary. Its daemon
+   configuration landed (`OllamaConfig`, stored and redacted); the wire and the
+   decoder sit on it. Upstream's `providers/ollama/wire.rs` is the reference, and
+   Gemini's generate-content wire comes with Phase 6's projector item.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
    and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
@@ -166,14 +170,14 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 409 files, 0 failures (~10 min first compile)
-crystal spec                           # 3466 examples, 0 failures, 0 errors
+ameba src spec                         # 410 files, 0 failures (~10 min first compile)
+crystal spec                           # 3470 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the OpenAI Responses wire as a storable value (`make format`,
-`make lint`, `make test`): 409 linted files and 3466 passing examples, 3721
-ledger items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-respstore-cache`
+Last green with Ollama's daemon configuration (`make format`, `make lint`,
+`make test`): 410 linted files and 3470 passing examples, 3721 ledger items. The
+gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-ollama-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts

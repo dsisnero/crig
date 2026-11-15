@@ -1,4 +1,5 @@
 require "http/client"
+require "./ollama/config"
 
 module Crig
   module Providers

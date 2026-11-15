@@ -4,9 +4,13 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **the ported wires as storable values, family by
-> family** — upstream derives `Serialize`/`Deserialize` on every wire, so a host
-> stores one in configuration. The **Anthropic family's three wires now store**
+> **Being worked on now:** **Ollama's daemon configuration and its wire** — the
+> last provider whose stream is still a legacy buffer. `OllamaConfig` landed
+> (stored, credential redacted, both address and token optional); the `Chat` wire
+> and its NDJSON decoder sit on it next. The wire-storage thread is otherwise
+> done: every family's configuration-based wires store, and the OpenAI **Chat**
+> wire is the one piece left, blocked on the legacy dialect providers gaining an
+> `OpenAIConfig`. The **Anthropic family's three wires now store**
 > (`Wire::Messages` with its whole caching vocabulary, `Wire::Verify` and
 > `Wire::Models` as their configuration alone), so do **the Gemini family's
 > four**, which now hold the configuration rather than a live client, as
