@@ -56,6 +56,15 @@ module Crig
           in .one_hour?     then "1h"
           end
         end
+
+        # The lifetime a stored name states, or nil for one this build does not
+        # know.
+        def self.from_wire?(name : String) : self?
+          case name
+          when "5m" then FiveMinutes
+          when "1h" then OneHour
+          end
+        end
       end
 
       struct CacheControl

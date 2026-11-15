@@ -79,6 +79,17 @@ module Crig
             Crig::Wire::Descriptor.new(@provider.dialect.name)
           end
 
+          # The stored form (upstream's derive): the configuration, and nothing
+          # else — the endpoint and headers are the dialect's.
+          def to_json(json : JSON::Builder) : Nil
+            json.object { json.field("provider") { @provider.to_json(json) } }
+          end
+
+          # The listing a stored document describes.
+          def self.from_json(string : String) : self
+            new(AnthropicConfig.from_json_value(JSON.parse(string)["provider"]))
+          end
+
           def encode(cursor : Op::Request, _mode : Crig::Wire::Mode) : Payload
             target = URI.parse(request_uri(cursor)).request_target
             http_request = HTTP::Request.new("GET", target)

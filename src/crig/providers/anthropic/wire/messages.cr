@@ -111,6 +111,52 @@ module Crig
             MessagesDecoder.new(@provider.dialect.name)
           end
 
+          # The stored form (upstream's derive): the configuration, the model,
+          # the dialect-derived `max_tokens` default, and the caching
+          # vocabulary. An absent TTL keeps its key, written as null.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field("provider") { @provider.to_json(json) }
+              json.field("model", @model)
+              json.field("default_max_tokens", @default_max_tokens)
+              json.field("prompt_caching", @prompt_caching)
+              json.field("automatic_caching", @automatic_caching)
+              json.field("automatic_caching_ttl", @automatic_caching_ttl.try(&.to_wire))
+              json.field("static_prefix_cache_ttl", @static_prefix_cache_ttl.try(&.to_wire))
+              json.field("strict_tools", @strict_tools)
+            end
+          end
+
+          # The wire a stored document describes. A field this build does not
+          # model is ignored, as the derive does (the provider configuration
+          # inside it refuses one). A stored `default_max_tokens` of null falls
+          # back to the dialect's, which is what constructing the wire does.
+          def self.from_json(string : String) : self
+            from_json_value(JSON.parse(string))
+          end
+
+          def self.from_json_value(value : JSON::Any) : self
+            object = value.as_h
+            new(
+              provider: AnthropicConfig.from_json_value(object["provider"]),
+              model: object["model"].as_s,
+              prompt_caching: object["prompt_caching"]?.try(&.as_bool?) || false,
+              automatic_caching: object["automatic_caching"]?.try(&.as_bool?) || false,
+              automatic_caching_ttl: read_ttl(object["automatic_caching_ttl"]?),
+              strict_tools: object["strict_tools"]?.try(&.as_bool?) || false,
+              static_prefix_cache_ttl: read_ttl(object["static_prefix_cache_ttl"]?),
+              default_max_tokens: object["default_max_tokens"]?.try(&.as_i?).try(&.to_i32),
+            )
+          end
+
+          private def self.read_ttl(value : JSON::Any?) : CacheTtl?
+            name = value.try(&.as_s?)
+            return unless name
+
+            CacheTtl.from_wire?(name) ||
+              raise ArgumentError.new("unknown cache TTL `#{name}` in a stored Messages wire")
+          end
+
           # The `max_tokens` a request without one defaults to (upstream
           # `Messages::with_default_max_tokens`).
           def with_default_max_tokens(tokens : Int32) : self
