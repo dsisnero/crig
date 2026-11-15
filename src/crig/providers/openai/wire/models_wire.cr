@@ -119,6 +119,17 @@ module Crig
             Crig::Wire::Descriptor.new(@provider.dialect.name)
           end
 
+          # The stored form (upstream's derive): the configuration, and nothing
+          # else. A calling client's identity headers are not part of it.
+          def to_json(json : JSON::Builder) : Nil
+            json.object { json.field("provider") { @provider.to_json(json) } }
+          end
+
+          # The listing a stored document describes.
+          def self.from_json(string : String) : self
+            new(OpenAIConfig.from_json_value(JSON.parse(string)["provider"]))
+          end
+
           # The catalogue is one page, so a cursor never follows.
           def encode(_cursor : Op::Request, _mode : Crig::Wire::Mode) : Payload
             target = URI.parse(@provider.uri(@provider.dialect.quirks.models_path)).request_target

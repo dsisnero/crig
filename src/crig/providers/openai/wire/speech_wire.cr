@@ -82,6 +82,21 @@ module Crig
             )
           end
 
+          # The stored form (upstream's derive): the configuration and the
+          # model. A calling client's identity headers are not part of it.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field("provider") { @provider.to_json(json) }
+              json.field("model", @model)
+            end
+          end
+
+          # The wire a stored document describes.
+          def self.from_json(string : String) : self
+            value = JSON.parse(string)
+            new(OpenAIConfig.from_json_value(value["provider"]), value["model"].as_s)
+          end
+
           def decoder : SpeechDecoder
             SpeechDecoder.new(@provider.dialect.quirks.speech_body)
           end

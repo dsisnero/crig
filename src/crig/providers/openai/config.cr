@@ -239,6 +239,14 @@ module Crig
           self.class.with_key(dialect, @api_key)
         end
 
+        # Re-supply the credential a reloaded configuration no longer carries,
+        # keeping every other setting — the counterpart of Anthropic's and
+        # Gemini's `with_api_key`.
+        def with_api_key(api_key : String | Crig::Wire::Secret) : self
+          secret = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
+          copy(api_key: secret)
+        end
+
         # Route through a Hugging Face sub-provider.
         def with_sub_route(sub_route : Wire::SubRoute) : self
           copy(sub_route: sub_route)

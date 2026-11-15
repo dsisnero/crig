@@ -120,6 +120,22 @@ module Crig
             TranscriptionsDecoder.new
           end
 
+          # The stored form (upstream's derive): the configuration and the
+          # model. A calling client's identity headers are not part of it — a
+          # session token is a credential.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field("provider") { @provider.to_json(json) }
+              json.field("model", @model)
+            end
+          end
+
+          # The wire a stored document describes.
+          def self.from_json(string : String) : self
+            value = JSON.parse(string)
+            new(OpenAIConfig.from_json_value(value["provider"]), value["model"].as_s)
+          end
+
           # OpenAI's multipart upload: the audio as a file part beside the
           # per-request options.
           private def multipart_body(request : Op::Request) : Crig::HttpClient::MultipartForm

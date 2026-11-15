@@ -134,6 +134,35 @@ module Crig
             )
           end
 
+          # The stored form (upstream's derive): the configuration, the model
+          # and the per-wire defaults, with an absent one kept as null. A
+          # calling client's identity headers are not part of it — a session
+          # token is a credential.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field("provider") { @provider.to_json(json) }
+              json.field("model", @model)
+              json.field("ndims", @ndims)
+              json.field("encoding_format", @encoding_format.try(&.to_wire))
+              json.field("user", @user)
+            end
+          end
+
+          # The wire a stored document describes.
+          def self.from_json(string : String) : self
+            value = JSON.parse(string)
+            new(
+              OpenAIConfig.from_json_value(value["provider"]),
+              value["model"].as_s,
+              ndims: value["ndims"]?.try(&.as_i?).try(&.to_i32),
+              encoding_format: value["encoding_format"]?.try(&.as_s?).try do |name|
+                EncodingFormat.from_wire?(name) ||
+                  raise ArgumentError.new("unknown encoding format `#{name}` in a stored embeddings wire")
+              end,
+              user: value["user"]?.try(&.as_s?),
+            )
+          end
+
           def decoder : EmbeddingsDecoder
             EmbeddingsDecoder.new(quirks.requires_usage?, @provider.dialect.name, @model)
           end

@@ -12,6 +12,14 @@ module Crig
         def to_wire : String
           to_s.downcase
         end
+
+        # The encoding a stored name states (upstream's `snake_case` renaming).
+        def self.from_wire?(name : String) : self?
+          case name
+          when "float"  then Float
+          when "base64" then Base64
+          end
+        end
       end
 
       # One embedded input. A relay that omits `object` and `index` (Copilot's

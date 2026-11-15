@@ -35,6 +35,19 @@ module Crig
             Crig::Wire::Descriptor.new(@provider.dialect.name)
           end
 
+          # The stored form (upstream's derive): the configuration, and nothing
+          # else. A calling client's identity headers are not part of it — a
+          # session token is a credential, and upstream's struct has no such
+          # field.
+          def to_json(json : JSON::Builder) : Nil
+            json.object { json.field("provider") { @provider.to_json(json) } }
+          end
+
+          # The check a stored document describes.
+          def self.from_json(string : String) : self
+            new(OpenAIConfig.from_json_value(JSON.parse(string)["provider"]))
+          end
+
           def encode(_request : Op::Request, _mode : Crig::Wire::Mode) : Payload
             path = @provider.dialect.quirks.verify_path
             if path.empty?

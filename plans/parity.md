@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 409 files, 0 failures and `crystal spec` 3460 examples, 0
+Expect `ameba` 409 files, 0 failures and `crystal spec` 3465 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -86,7 +86,15 @@ reloaded by rebuilding. The **Anthropic family's three wires now store**
 `Wire::Models` as their configuration alone), and so do **the Gemini family's
 four** — which now hold the configuration rather than a live client, as
 upstream's do (`Wire::VerifyKey`, `Wire::Transcriptions`, `Wire::Images`,
-`Wire::CachedContents`). Everything else that queue carried
+`Wire::CachedContents`). The **OpenAI family's** configuration-based wires store
+as well (`Embeddings`, `Transcriptions`, `Speech`, `Models`, `Verify`), with a
+rule worth keeping: a per-client **identity header is never stored** — upstream's
+structs have no such field and a session token is a credential.
+
+The one piece left of the gap is the OpenAI **Chat** and **Responses** wires,
+which carry a host's headers as a plain `Hash` instead of holding
+`OpenAIConfig`; that conversion is registered in `plans/v43.md` Phase 9 and is
+the next feature. Everything else that queue carried
 is done: `SummaryPartChunkPart` is ported, the "flushed call" is upstream
 behavior rather than a gap, Phase 9's `with_static_prefix_cache_ttl` landed, and
 Phase 1's stream vocabulary is wired for every decoder that has a wire.
@@ -98,13 +106,14 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
 
 **Next session, in order:**
 
-1. **The remaining wire families, stored** — **the OpenAI family** (`Chat`,
-   `Responses`, the embedding/transcription/image/speech/models/verify wires),
-   whose config leg still states its storage cells as reload-then-rebuild. Read
-   `spec/crig/providers/anthropic/wire/messages_storage_spec.cr` and
-   `spec/crig/providers/gemini/wire/wire_storage_spec.cr` for the shape a stored
-   wire is pinned by: the exact document, no key material, the credential taken
-   again, the same request encoded, and an unmodeled field ignored.
+1. **The OpenAI Chat and Responses wires' stored form** (registered in
+   `plans/v43.md` Phase 9) — the last piece of the wire-storage gap. Both carry
+   the host's headers as a plain `Hash(String, String)` (the credential and a
+   gateway's session envelope among them), so they must first hold
+   `OpenAIConfig` and build their headers in `encode`, as the family's other
+   wires already do. Then store upstream's field set. Read
+   `spec/crig/providers/openai/wire/wire_storage_spec.cr` for the shape to
+   extend — it already pins that identity headers are not stored.
 2. **Ollama's completion wire and its NDJSON stream decoder** (registered in
    `plans/v43.md` Phase 1) — the last provider whose stream is still a legacy
    buffer, and the last consumer of the v0.43 stream vocabulary. Gemini's
@@ -119,7 +128,7 @@ the effect-bus observation item, and Phase 13's corpus/release gate. Phase 9's
 only leftover is its docs-only provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (409 files, 3460 examples,
+make inventory` must be green at the current commit (409 files, 3465 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -156,13 +165,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 409 files, 0 failures (~10 min first compile)
-crystal spec                           # 3460 examples, 0 failures, 0 errors
+crystal spec                           # 3465 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the Gemini wires as storable values (`make format`,
-`make lint`, `make test`): 409 linted files and 3460 passing examples, 3721
-ledger items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gemstore-cache`
+Last green with the OpenAI wires as storable values (`make format`,
+`make lint`, `make test`): 409 linted files and 3465 passing examples, 3721
+ledger items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-openstore-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
