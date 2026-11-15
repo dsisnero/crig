@@ -4,10 +4,11 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **Ollama's daemon configuration and its wire** — the
-> last provider whose stream is still a legacy buffer. `OllamaConfig` landed
-> (stored, credential redacted, both address and token optional); the `Chat` wire
-> and its NDJSON decoder sit on it next. The wire-storage thread is otherwise
+> **Being worked on now:** **Ollama's wire** — the last provider whose stream is
+> still a legacy buffer. `OllamaConfig`, the `Chat` wire and its NDJSON
+> `OllamaDecoder` have landed, so the v0.43 stream vocabulary has every consumer
+> it can have before Gemini's generate-content wire; what is left is migrating
+> the legacy `CompletionModel` onto it. The wire-storage thread is otherwise
 > done: every family's configuration-based wires store, and the OpenAI **Chat**
 > wire is the one piece left, blocked on the legacy dialect providers gaining an
 > `OpenAIConfig`. The **Anthropic family's three wires now store**

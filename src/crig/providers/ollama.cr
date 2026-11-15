@@ -6,6 +6,10 @@ module Crig
     module Ollama
       OLLAMA_API_BASE_URL = "http://localhost:11434"
 
+      # The provider name every Ollama descriptor and response reports
+      # (upstream `providers/ollama.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "ollama"
+
       # The service that issues Ollama reasoning (upstream #2580): the provider
       # name a decoded thinking block is sealed to, and the only issuer a
       # request here replays.
@@ -235,11 +239,15 @@ module Crig
       struct ToolCall
         include JSON::Serializable
 
+        # The daemon's id for the call, when it sent one. A locally minted
+        # handle never travels upstream: results correlate by `tool_name`.
+        @[JSON::Field(emit_null: false)]
+        getter id : String?
         @[JSON::Field(key: "type")]
         getter type : ToolType = ToolType::Function
         getter function : Function
 
-        def initialize(@function : Function, @type : ToolType = ToolType::Function)
+        def initialize(@function : Function, @type : ToolType = ToolType::Function, @id : String? = nil)
         end
 
         def self.from_core(tool_call : Crig::Completion::ToolCall) : self
@@ -1045,3 +1053,6 @@ module Crig
     end
   end
 end
+
+# The wire decodes this file's response types, so it loads after them.
+require "./ollama/wire/chat"
