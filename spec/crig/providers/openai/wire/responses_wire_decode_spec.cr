@@ -8,12 +8,14 @@ require "../../../../spec_helper"
 private def responses_wire(
   contract : Crig::Providers::OpenAI::Wire::ResponsesContract = Crig::Providers::OpenAI::Wire::ResponsesContract::Openai,
 ) : Crig::Providers::OpenAI::Responses
-  Crig::Providers::OpenAI::Responses.new(
-    provider: "openai",
-    model: "gpt-4o",
-    headers: {"Authorization" => "Bearer test-key"},
-    contract: contract,
-  )
+  # The contract is the dialect's, so the wire a stored configuration rebuilds
+  # is the one the matching dialect builds.
+  dialect = case contract
+            in .openai? then Crig::Providers::OpenAI::Wire::Dialects::OPENAI
+            in .xai?    then Crig::Providers::OpenAI::Wire::Dialects::XAI
+            in .codex?  then Crig::Providers::OpenAI::Wire::Dialects::CHATGPT
+            end
+  Crig::Providers::OpenAI::OpenAIConfig.with_key(dialect, "test-key").responses("gpt-4o")
 end
 
 private def responses_request : Crig::Completion::Request::CompletionRequest

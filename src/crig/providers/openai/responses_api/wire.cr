@@ -34,62 +34,77 @@ module Crig
         alias Frame = Crig::HttpClient::WireFrame
         alias Payload = Crig::Wire::Encoded
 
-        # The provider descriptor name (`"openai"`), as records and telemetry
-        # name it.
-        getter provider : String
+        # Which provider, and how to reach it. The contract, the endpoint path,
+        # the headers and the instruction placement all come from the dialect,
+        # so a stored configuration rebuilds the same wire (upstream's shape).
+        getter provider : OpenAIConfig
         # The model this wire addresses.
         getter model : String
-        # Where the dialect's API lives, without the endpoint path.
-        getter base_url : String
-        # Which Responses contract the endpoint speaks.
-        getter contract : Crig::Providers::OpenAI::Wire::ResponsesContract
         # Tools added to every request from this wire.
         getter tools : Array(ResponsesToolDefinition)
         # Whether Rig-generated tools request OpenAI's strict validation.
         getter? strict_tools : Bool
         # Where Rig's system instructions go.
         getter system_instructions : SystemInstructionsPlacement
-        # The gateway's own instructions, merged ahead of the caller's
-        # preamble. `nil` when the endpoint expects none.
-        getter instructions : String?
-        # Headers the host adds to every request (authentication, identity).
-        # The wire adds none of its own beyond the content type.
-        getter headers : Hash(String, String)
-        # The reply header carrying the provider's transport request id.
-        getter request_id_header : String?
-        # The endpoint path appended to the base URL. xAI's endpoint lives
-        # under `/v1/responses`; every other dialect answers on `/responses`.
-        getter path : String
-        # Whether the endpoint relays another vendor's reasoning state, so the
-        # reply's reasoning is issued by the upstream model rather than this
-        # gateway.
-        getter? upstream_reasoning_issuer : Bool
 
         def initialize(
-          @provider : String,
+          @provider : OpenAIConfig,
           @model : String,
-          @base_url : String = Crig::Providers::OpenAI::OPENAI_API_BASE_URL,
-          @contract : Crig::Providers::OpenAI::Wire::ResponsesContract = Crig::Providers::OpenAI::Wire::ResponsesContract::Openai,
           @tools : Array(ResponsesToolDefinition) = [] of ResponsesToolDefinition,
           @strict_tools : Bool = false,
           @system_instructions : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions,
-          @instructions : String? = nil,
-          @headers : Hash(String, String) = {} of String => String,
-          @request_id_header : String? = "x-request-id",
-          @path : String = "/responses",
-          @upstream_reasoning_issuer : Bool = false,
         )
+        end
+
+        # The provider descriptor name (`"openai"`), as records and telemetry
+        # name it.
+        def provider_name : String
+          @provider.dialect.name
+        end
+
+        # Where the dialect's API lives, without the endpoint path.
+        def base_url : String
+          @provider.base_url
+        end
+
+        # Which Responses contract the endpoint speaks.
+        def contract : Crig::Providers::OpenAI::Wire::ResponsesContract
+          @provider.dialect.quirks.responses.contract
+        end
+
+        # The gateway's own instructions, merged ahead of the caller's preamble.
+        # `nil` when the endpoint expects none.
+        def instructions : String?
+          @provider.instructions
+        end
+
+        # The reply header carrying the provider's transport request id.
+        def request_id_header : String?
+          @provider.dialect.request_id_header
+        end
+
+        # The endpoint path appended to the base URL. xAI's endpoint lives under
+        # `/v1/responses`; every other dialect answers on `/responses`.
+        def path : String
+          @provider.dialect.quirks.responses.path
+        end
+
+        # Whether the endpoint relays another vendor's reasoning state, so the
+        # reply's reasoning is issued by the upstream model rather than this
+        # gateway.
+        def upstream_reasoning_issuer? : Bool
+          @provider.dialect.quirks.chat.upstream_reasoning_issuer?
         end
 
         # What a runtime accounts for about this endpoint. The xAI contract
         # does not compose native structured output with tools.
         def describe : Crig::Wire::Descriptor
-          Crig::Wire::Descriptor.new(@provider)
+          Crig::Wire::Descriptor.new(provider_name)
             .model(@model)
             .capabilities(
               Crig::Wire::Capabilities.completion(
                 Crig::Completion::ProviderCapabilities.new
-                  .with_native_output_tool_composition(!@contract.xai?)
+                  .with_native_output_tool_composition(!contract.xai?)
               )
             )
         end
@@ -100,19 +115,19 @@ module Crig
         # asked for one whatever the caller wanted: the reply is framed the
         # same way either way, and the driver folds it.
         def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-          codex = @contract.codex?
+          codex = contract.codex?
           streaming = mode.streaming? || codex
           typed = responses_request(request, streaming)
 
           http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
           http_request.headers["Content-Type"] = "application/json"
-          @headers.each { |name, value| http_request.headers[name] = value }
+          @provider.headers.each { |name, value| http_request.headers[name] = value }
 
           encoded = Crig::Wire::Encoded.new(
             http_request,
             streaming ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
-            request_id_header: @request_id_header,
-            route: @path,
+            request_id_header: request_id_header,
+            route: path,
             body: Crig::Wire::Body.new(typed.to_json_value.to_json.to_slice),
             projection: ResponsesProjection::PROJECT,
           )
@@ -125,9 +140,9 @@ module Crig
         # scopes its replay to that upstream.
         def decoder : Crig::Wire::Decoder(Op, ResponsesEvent, Frame, ResponsesWriter)
           ResponsesDecoder.new(
-            @provider,
-            repair_envelopes: @contract.codex?,
-            upstream_reasoning_issuer: @upstream_reasoning_issuer,
+            provider_name,
+            repair_envelopes: contract.codex?,
+            upstream_reasoning_issuer: upstream_reasoning_issuer?,
           )
         end
 
@@ -149,11 +164,11 @@ module Crig
             typed = typed.with_tools(tools)
           end
 
-          if gateway = @instructions
+          if gateway = instructions
             typed = typed.with_instructions(merge_instructions(gateway, typed.instructions))
           end
 
-          typed = apply_contract(typed) if @contract.codex?
+          typed = apply_contract(typed) if contract.codex?
           streaming ? typed.with_stream(true) : typed
         end
 
@@ -183,12 +198,6 @@ module Crig
         # backend that rejects or ignores top-level `instructions`.
         def with_system_instructions_as_messages : self
           with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
-        end
-
-        # Record the reply's reasoning as issued by the upstream model, for a
-        # gateway that relays another vendor's reasoning state.
-        def with_upstream_reasoning_issuer : self
-          copy(upstream_reasoning_issuer: true)
         end
 
         # The codex gateway takes the turn and the tools; sampling, storage,
@@ -228,36 +237,52 @@ module Crig
         end
 
         private def uri : String
-          "#{@base_url.rstrip('/')}/#{@path.lstrip('/')}"
+          "#{base_url.rstrip('/')}/#{path.lstrip('/')}"
         end
 
         private def copy(
-          provider : String = @provider,
+          provider : OpenAIConfig = @provider,
           model : String = @model,
-          base_url : String = @base_url,
-          contract : Crig::Providers::OpenAI::Wire::ResponsesContract = @contract,
           tools : Array(ResponsesToolDefinition) = @tools,
           strict_tools : Bool = @strict_tools,
           system_instructions : SystemInstructionsPlacement = @system_instructions,
-          instructions : String? = @instructions,
-          headers : Hash(String, String) = @headers,
-          request_id_header : String? = @request_id_header,
-          path : String = @path,
-          upstream_reasoning_issuer : Bool = @upstream_reasoning_issuer,
         ) : self
           Responses.new(
             provider: provider,
             model: model,
-            base_url: base_url,
-            contract: contract,
             tools: tools,
             strict_tools: strict_tools,
             system_instructions: system_instructions,
-            instructions: instructions,
-            headers: headers,
-            request_id_header: request_id_header,
-            path: path,
-            upstream_reasoning_issuer: upstream_reasoning_issuer,
+          )
+        end
+
+        # The stored form (upstream's derive): the configuration, the model, the
+        # wire's own tools, and its two settings. The calling client's identity
+        # headers are not part of it — a session token is a credential and
+        # upstream's struct has no such field.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field("provider") { @provider.to_json(json) }
+            json.field("model", @model)
+            json.field("tools") { json.array { @tools.each(&.to_json(json)) } }
+            json.field("strict_tools", @strict_tools)
+            json.field("system_instructions", OpenAIConfig.placement_name(@system_instructions))
+          end
+        end
+
+        # The wire a stored document describes.
+        def self.from_json(string : String) : self
+          value = JSON.parse(string)
+          new(
+            OpenAIConfig.from_json_value(value["provider"]),
+            value["model"].as_s,
+            tools: value["tools"]?.try(&.as_a?).try do |tools|
+              tools.map { |tool| ResponsesToolDefinition.from_json(tool.to_json) }
+            end || [] of ResponsesToolDefinition,
+            strict_tools: value["strict_tools"]?.try(&.as_bool?) || false,
+            system_instructions: value["system_instructions"]?.try(&.as_s?).try do |name|
+              OpenAIConfig.parse_placement(name)
+            end || SystemInstructionsPlacement::Instructions,
           )
         end
       end

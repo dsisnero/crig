@@ -11,32 +11,26 @@ require "../../../../spec_helper"
 # request (`spec/crig/providers/chatgpt_dialect_spec.cr`), which builds it with
 # this wire's `responses_request`, rather than pinned twice.
 private def responses_wire_openai : Crig::Providers::OpenAI::Responses
-  Crig::Providers::OpenAI::Responses.new(
-    provider: "openai",
-    model: "gpt-4o",
-  )
+  Crig::Providers::OpenAI::OpenAIConfig.with_key(
+    Crig::Providers::OpenAI::Wire::Dialects::OPENAI,
+    "test-key",
+  ).responses("gpt-4o")
 end
 
+# The codex dialect carries the contract, the path, the instruction placement
+# and the gateway's own instructions, so a configuration builds the whole wire.
 private def responses_wire_chatgpt : Crig::Providers::OpenAI::Responses
-  Crig::Providers::OpenAI::Responses.new(
-    provider: "chatgpt",
-    model: "gpt-5.4",
-    base_url: "https://chatgpt.com/backend-api/codex",
-    contract: Crig::Providers::OpenAI::Wire::ResponsesContract::Codex,
-    system_instructions: Crig::Providers::OpenAI::SystemInstructionsPlacement::AllInstructions,
-    instructions: Crig::Providers::ChatGPT::DEFAULT_INSTRUCTIONS,
-  )
+  Crig::Providers::OpenAI::OpenAIConfig.with_key(
+    Crig::Providers::OpenAI::Wire::Dialects::CHATGPT,
+    "test-key",
+  ).responses("gpt-5.4")
 end
 
 private def responses_wire_xai : Crig::Providers::OpenAI::Responses
-  Crig::Providers::OpenAI::Responses.new(
-    provider: "xai",
-    model: "grok-4",
-    base_url: "https://api.x.ai",
-    contract: Crig::Providers::OpenAI::Wire::ResponsesContract::Xai,
-    system_instructions: Crig::Providers::OpenAI::SystemInstructionsPlacement::InputSystemMessages,
-    path: "/v1/responses",
-  )
+  Crig::Providers::OpenAI::OpenAIConfig.with_key(
+    Crig::Providers::OpenAI::Wire::Dialects::XAI,
+    "test-key",
+  ).responses("grok-4")
 end
 
 private def responses_wire_prompt : Crig::Completion::Request::CompletionRequest

@@ -159,7 +159,10 @@ describe Crig::Providers::OpenAI::ResponsesProjection do
   end
 
   it "is carried by the Responses wire's encoded request" do
-    wire = Crig::Providers::OpenAI::Responses.new(provider: "openai", model: "gpt-4o")
+    wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+      Crig::Providers::OpenAI::Wire::Dialects::OPENAI,
+      "test-key",
+    ).responses("gpt-4o")
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("say hi")],
     )

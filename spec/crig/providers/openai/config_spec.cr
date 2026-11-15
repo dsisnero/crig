@@ -142,7 +142,15 @@ describe "the OpenAI provider configuration (v0.43)" do
     wire = config.responses("gpt-5.4")
     rebuilt = restored.responses("gpt-5.4")
     rebuilt.system_instructions.should eq(wire.system_instructions)
-    rebuilt.provider.should eq("chatgpt")
+    # The wire holds the whole configuration, so a reloaded one is the same
+    # wire: the same dialect (and therefore provider name), contract and
+    # instructions.
+    rebuilt.provider.dialect.name.should eq("chatgpt")
+    # Everything but the credential the reloaded configuration no longer carries.
+    rebuilt.provider.base_url.should eq(wire.provider.base_url)
+    rebuilt.provider.instructions.should eq(wire.provider.instructions)
+    rebuilt.provider.api_key.empty?.should be_true
+    rebuilt.contract.should eq(Crig::Providers::OpenAI::Wire::ResponsesContract::Codex)
     rebuilt.contract.should eq(Crig::Providers::OpenAI::Wire::ResponsesContract::Codex)
   end
 

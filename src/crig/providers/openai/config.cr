@@ -341,21 +341,16 @@ module Crig
           end
         end
 
-        # The Responses wire for `model`.
+        # The Responses wire for `model`. It holds this configuration, so every
+        # endpoint fact — the contract, the path, the headers, the instruction
+        # placement — is the dialect's, and a stored configuration rebuilds the
+        # same wire.
         def responses(model : String) : Responses
-          quirks = @dialect.quirks
           Responses.new(
-            provider: @dialect.name,
-            model: model,
-            base_url: @base_url,
-            contract: quirks.responses.contract,
-            strict_tools: quirks.responses.strict_tools_by_default?,
+            self,
+            model,
+            strict_tools: @dialect.quirks.responses.strict_tools_by_default?,
             system_instructions: system_instructions_placement,
-            instructions: @instructions,
-            headers: headers,
-            request_id_header: @dialect.request_id_header,
-            path: quirks.responses.path,
-            upstream_reasoning_issuer: quirks.chat.upstream_reasoning_issuer?,
           )
         end
 

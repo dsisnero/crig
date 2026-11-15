@@ -98,6 +98,53 @@ describe "a stored OpenAI wire" do
     encoded.request.headers["Authorization"].should eq("Bearer sk-live-openai")
   end
 
+  it "stores the Responses wire, and rebuilds the same request" do
+    config = StoredOpenAIConfig.with_key(
+      Crig::Providers::OpenAI::Wire::Dialects::XAI,
+      "xai-stored-key",
+    )
+    live = config.responses("grok-4")
+
+    stored = live.to_json
+    stored.should_not contain("xai-stored-key")
+    shape = JSON.parse(stored)
+    shape.as_h.keys.sort.should eq(%w[model provider strict_tools system_instructions tools])
+    shape["model"].as_s.should eq("grok-4")
+    shape["tools"].as_a.should be_empty
+    shape["strict_tools"].as_bool.should be_false
+    shape["system_instructions"].as_s.should eq("input_system_messages")
+
+    reloaded = Crig::Providers::OpenAI::Responses.from_json(stored)
+    reloaded.provider.api_key.expose.should be_empty
+    reloaded.model.should eq("grok-4")
+    # The dialect carries the contract, the path and the endpoint's quirks, so a
+    # reloaded wire addresses the same place the live one did.
+    reloaded.contract.should eq(Crig::Providers::OpenAI::Wire::ResponsesContract::Xai)
+    reloaded.path.should eq("/v1/responses")
+    reloaded.system_instructions.should eq(
+      Crig::Providers::OpenAI::SystemInstructionsPlacement::InputSystemMessages,
+    )
+
+    restored = Crig::Providers::OpenAI::Responses.new(
+      reloaded.provider.with_api_key("xai-stored-key"),
+      reloaded.model,
+      tools: reloaded.tools,
+      strict_tools: reloaded.strict_tools?,
+      system_instructions: reloaded.system_instructions,
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [Crig::Completion::Message.user("say hi")],
+    )
+    live_encoded = live.encode(request, Crig::Wire::Mode::Unary)
+    restored_encoded = restored.encode(request, Crig::Wire::Mode::Unary)
+
+    restored_encoded.request.resource.should eq(live_encoded.request.resource)
+    restored_encoded.request.headers["Authorization"].should eq("Bearer xai-stored-key")
+    JSON.parse(String.new(restored_encoded.body.bytes.not_nil!)).should eq(
+      JSON.parse(String.new(live_encoded.body.bytes.not_nil!)),
+    )
+  end
+
   it "does not store the calling client's identity headers" do
     # A gateway's session envelope rides on the wire the client builds, not on
     # the stored one: it is a credential, and upstream's structs have no such
