@@ -45,7 +45,10 @@ module Crig::Providers::Ollama
         error.kind.response?.should be_true
       end
 
-      it "keeps the reply envelope's own words as the provider's failure" do
+      it "reports a 200 reply that is not a record as a decode failure" do
+        # The wire reads the daemon's record shape, as upstream's does: a body
+        # that is not one is a decode failure. The legacy model's own envelope
+        # handling is gone with it.
         server = LocalSpecServer.start do |context|
           context.response.status_code = 200
           context.response.content_type = "application/json"
@@ -55,11 +58,10 @@ module Crig::Providers::Ollama
         client = Client.new(Crig::Nothing.new, server.base_url)
         model = client.completion_model("llama3")
 
-        error = expect_raises(Crig::ProviderError, /not found/) do
+        error = expect_raises(Crig::ProviderError) do
           model.completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi").build)
         end
-
-        error.kind.provider?.should be_true
+        error.kind.json?.should be_true
       end
 
       it "keeps a refused streamed request's status, body and headers" do

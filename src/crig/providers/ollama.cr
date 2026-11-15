@@ -912,107 +912,38 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
-        # A request the model cannot build is reported as the request failure
-        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
-        private def request_body(request : Crig::Completion::Request::CompletionRequest) : OllamaCompletionRequest
-          OllamaCompletionRequest.from_request(@model, request)
-        rescue error : Crig::EncodeError
-          raise error.into_provider_error
-        end
-
+        # A unary turn goes through the v0.43 wire (upstream #2538): the wire
+        # sends the daemon's typed request and its decoder folds the record
+        # shape, so the model and the wire read one reply the same way.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = request_body(request)
+          span = Crig::Span.chat_span("ollama", @model, request.preamble, nil)
+          response = wire_model.call(request)
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/api/chat",
-            payload.to_json,
-            "ollama",
-            @model,
-            request.preamble,
-          ) do |parsed|
-            result = ApiResponse(CompletionResponse).from_json_value(parsed) { |value| CompletionResponse.from_json(value.to_json) }
-            if error = result.error
-              raise Crig::ProviderError.provider(error.message)
-            end
-            completion_response = result.ok || raise Crig::ProviderError.response("Ollama response did not include a success payload")
-            completion_response.to_completion_response
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          response
         end
 
+        # A streamed turn goes through the same wire as a unary one: the wire
+        # decodes the daemon's NDJSON into typed events, and `WireChoices`
+        # presents them as the legacy choice sequence with the folded turn as
+        # the terminal record.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = request_body(request)
-          payload = OllamaCompletionRequest.new(
-            payload.model,
-            payload.messages,
-            payload.temperature,
-            payload.tools,
-            true,
-            payload.think,
-            payload.max_tokens,
-            payload.keep_alive,
-            payload.format,
-            payload.options,
-          )
-          response = @client.post_json("/api/chat", payload.to_json)
-          body = response.body
-          if response.status_code >= 400
-            raise Crig::ProviderError.from_http_response(response.status_code, body)
-              .with_response_headers(response.headers)
-          end
-
-          Crig::StreamingCompletionResponse(StreamingCompletionResponse).stream_raw_choices(parse_streaming_choices(body))
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
-        private def parse_streaming_choices(text : String) : Array(Crig::RawStreamingChoice(StreamingCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(StreamingCompletionResponse)
-          tool_calls_final = [] of ToolCall
-          text_response = ""
-          thinking_response = ""
-
-          text.each_line do |line|
-            stripped = line.strip
-            next if stripped.empty?
-            response = CompletionResponse.from_json(stripped)
-
-            if response.message.kind.assistant?
-              if thinking = response.message.thinking
-                unless thinking.empty?
-                  thinking_response += thinking
-                  raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).reasoning_delta(nil, thinking)
-                end
-              end
-
-              unless response.message.content.empty?
-                text_response += response.message.content
-                raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).message(response.message.content)
-              end
-
-              response.message.tool_calls.each do |tool_call|
-                tool_calls_final << tool_call
-                raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).tool_call(
-                  Crig::RawStreamingToolCall.new("", tool_call.function.name, tool_call.function.arguments)
-                )
-              end
-            end
-
-            next unless response.done
-
-            raw_choices << Crig::RawStreamingChoice(StreamingCompletionResponse).final_response(
-              StreamingCompletionResponse.new(
-                response.done_reason,
-                response.total_duration,
-                response.load_duration,
-                response.prompt_eval_count,
-                response.prompt_eval_duration,
-                response.eval_count,
-                response.eval_duration,
-              )
-            )
-            break
-          end
-
-          raw_choices
+        private def wire_model : Crig::Driver::Model(
+          Wire::Chat,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          Crig::Driver::Model.new(
+            Crig::Providers::Ollama::OllamaConfig.new(@client.base_url).completion(@model),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

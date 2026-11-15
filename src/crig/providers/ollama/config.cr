@@ -60,6 +60,11 @@ module Crig
           self.class.new(@base_url, api_key)
         end
 
+        # The chat wire for `model` (upstream `OllamaConfig::completion`).
+        def completion(model : String) : Wire::Chat
+          Wire::Chat.new(self, model)
+        end
+
         # One request to `path`, with the credential only when there is one.
         def request(method : String, path : String) : HTTP::Request
           request = HTTP::Request.new(method, "#{@base_url}#{path}")

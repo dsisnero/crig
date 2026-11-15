@@ -44,7 +44,12 @@ module Crig
             frame : Crig::HttpClient::WireFrame,
           ) : Crig::Wire::WireEvent(Crig::Providers::Ollama::CompletionResponse)
             Crig::Providers::Internal::Wire.classify_untyped_line(frame.as_str.to_slice) do |json|
+              # The record shape is a hand-written parser, so a body of the wrong
+              # shape fails as a cast or a missing key rather than a serde error.
               Crig::Providers::Ollama::CompletionResponse.from_json(json)
+            rescue error : TypeCastError | KeyError
+              # It is still one decode failure.
+              raise JSON::ParseException.new("malformed Ollama record: #{error.message}", 0, 0)
             end
           end
 

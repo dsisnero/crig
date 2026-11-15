@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 412 files, 0 failures and `crystal spec` 3481 examples, 0
+Expect `ameba` 412 files, 0 failures and `crystal spec` 3484 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -115,13 +115,16 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    credential string and a base URL rather than an `OpenAIConfig`, so each has to
    gain one before the wire can hold it. That is the legacy-client migration
    Phase 9's provider-removal ledger tracks; take the two together. The
-   conversion recipe is `src/crig/providers/openai/responses_api/wire.cr`.
-2. **Migrate Ollama's legacy `CompletionModel` onto its new wire** (registered
-   in `plans/v43.md` Phase 1) — the wire and its NDJSON decoder landed, so the
-   v0.43 stream vocabulary now has every consumer it can have before Gemini's
-   generate-content wire (which comes with Phase 6's projector item). What is
-   left is the legacy client's own buffered `stream`, which should go through
-   the wire like every other provider's.
+   conversion recipe is `src/crig/providers/openai/responses_api/wire.cr`, and
+   the Ollama migration just landed is the provider-side example: one
+   configuration, one wire, the legacy model delegating to it.
+2. **The ledger's remaining triage** (Phase 13's first sub-item) — the re-base
+   left `missing` rows and `in_progress` rows whose reasons are written down but
+   whose evidence does not name a landed cell, plus a handful of rows mis-triaged
+   by a same-named symbol elsewhere in the tree (one was fixed while landing
+   Ollama's config). Per the divergence bar those are not divergences: each row
+   either names the landed spec cell or registers its gap in a phase. Good
+   low-risk work between phases, and `make inventory` verifies every re-point.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement.
 
@@ -132,7 +135,7 @@ the effect-bus observation item, and Phase 13's corpus/release gate. Phase 9's
 only leftover is its docs-only provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (412 files, 3481 examples,
+make inventory` must be green at the current commit (412 files, 3484 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -146,12 +149,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
    `Serialize`/`Deserialize` on every wire, so a host stores one in
    configuration; the port reloads by rebuilding. Start with
    `Anthropic::Wire::Messages`.
-2. **Migrate Ollama's legacy `CompletionModel` onto its new wire** (registered
-   in `plans/v43.md` Phase 1) — the wire and its NDJSON decoder landed, so the
-   v0.43 stream vocabulary now has every consumer it can have before Gemini's
-   generate-content wire (which comes with Phase 6's projector item). What is
-   left is the legacy client's own buffered `stream`, which should go through
-   the wire like every other provider's.
+2. **The ledger's remaining triage** (Phase 13's first sub-item) — the re-base
+   left `missing` rows and `in_progress` rows whose reasons are written down but
+   whose evidence does not name a landed cell, plus a handful of rows mis-triaged
+   by a same-named symbol elsewhere in the tree (one was fixed while landing
+   Ollama's config). Per the divergence bar those are not divergences: each row
+   either names the landed spec cell or registers its gap in a phase. Good
+   low-risk work between phases, and `make inventory` verifies every re-point.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
    and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
@@ -171,13 +175,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 412 files, 0 failures (~10 min first compile)
-crystal spec                           # 3481 examples, 0 failures, 0 errors
+crystal spec                           # 3484 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with Ollama's chat wire and decoder (`make format`, `make lint`,
-`make test`): 412 linted files and 3481 passing examples, 3721 ledger items. The
-gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-ollamawire-cache`
+Last green with Ollama's model on its wire (`make format`, `make lint`,
+`make test`): 412 linted files and 3484 passing examples, 3721 ledger items. The
+gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-ollamamig-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
