@@ -6,7 +6,7 @@ require "../../../../spec_helper"
 # send JSON and read a whole reply; no request-id header comes back.
 private def gemini_transcription_wire(model : String = "gemini-3-flash-preview")
   Crig::Providers::Gemini::Wire::Transcriptions.new(
-    Crig::Providers::Gemini::Client.new("test-key"),
+    Crig::Providers::Gemini::GeminiConfig.new("test-key", "http://127.0.0.1:1"),
     model,
   )
 end

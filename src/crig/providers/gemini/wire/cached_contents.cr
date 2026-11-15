@@ -77,6 +77,24 @@ module Crig
             CachedContentsDecoder.new
           end
 
+          # The stored form (upstream's derive): the configuration and the
+          # listing page size.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field("provider") { @provider.to_json(json) }
+              json.field("page_size", @page_size)
+            end
+          end
+
+          # The wire a stored document describes.
+          def self.from_json(string : String) : self
+            value = JSON.parse(string)
+            new(
+              GeminiConfig.from_json(value["provider"].to_json),
+              value["page_size"].as_i.to_i32,
+            )
+          end
+
           # The handle a verb targets. A verb that names none is a request the
           # caller built wrong, not one the provider can answer.
           private def handle_of(request : Op::Request) : String

@@ -28,9 +28,14 @@ module Crig
           alias Payload = Crig::Wire::Encoded
 
           # The provider this wire speaks to.
-          getter client : Client
+          getter provider : GeminiConfig
 
-          def initialize(@client : Client)
+          def initialize(@provider : GeminiConfig)
+          end
+
+          # A check for `client`, at the API root it resolved.
+          def self.for_client(client : Client) : self
+            new(client.config)
           end
 
           def describe : Crig::Wire::Descriptor
@@ -38,7 +43,7 @@ module Crig
           end
 
           def encode(_request : Op::Request, _mode : Crig::Wire::Mode) : Payload
-            target = URI.parse(@client.build_uri("/v1beta/models")).request_target
+            target = URI.parse(@provider.uri("/v1beta/models")).request_target
             Crig::Wire::Encoded.new(
               HTTP::Request.new("GET", target),
               Crig::HttpClient::Framing::Whole,
@@ -48,6 +53,18 @@ module Crig
 
           def decoder : Crig::Providers::Gemini::VerifyKeyDecoder
             Crig::Providers::Gemini::VerifyKeyDecoder.new
+          end
+
+          # The stored form (upstream's derive): the configuration, and nothing
+          # else — the endpoint and the credential's placement are the
+          # provider's.
+          def to_json(json : JSON::Builder) : Nil
+            json.object { json.field("provider") { @provider.to_json(json) } }
+          end
+
+          # The check a stored document describes.
+          def self.from_json(string : String) : self
+            new(GeminiConfig.from_json(JSON.parse(string)["provider"].to_json))
           end
         end
       end

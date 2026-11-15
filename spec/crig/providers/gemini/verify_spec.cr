@@ -132,7 +132,7 @@ describe "Gemini's credential check (upstream #2538, #2582)" do
   end
 
   it "renders the check without removing or stating its authentication" do
-    wire = Crig::Providers::Gemini::Wire::VerifyKey.new(
+    wire = Crig::Providers::Gemini::Wire::VerifyKey.for_client(
       gemini_verify_client("https://generativelanguage.googleapis.com"),
     )
     encoded = wire.encode(nil, Crig::Wire::Mode::Unary)

@@ -27,11 +27,11 @@ module Crig
           alias Payload = Crig::Wire::Encoded
 
           # The provider this wire speaks to.
-          getter client : Client
+          getter provider : GeminiConfig
           # Name of the image model.
           getter model : String
 
-          def initialize(@client : Client, @model : String)
+          def initialize(@provider : GeminiConfig, @model : String)
           end
 
           def describe : Crig::Wire::Descriptor
@@ -41,7 +41,7 @@ module Crig
           def encode(request : Op::Request, _mode : Crig::Wire::Mode) : Payload
             body = create_request_body(request)
             path = "/v1beta/models/#{@model}:generateContent"
-            http_request = HTTP::Request.new("POST", URI.parse(@client.build_uri(path)).request_target)
+            http_request = HTTP::Request.new("POST", URI.parse(@provider.uri(path)).request_target)
             http_request.headers["Content-Type"] = "application/json"
 
             # Gemini reports no transport request-id header.
@@ -55,6 +55,21 @@ module Crig
 
           def decoder : ImagesDecoder
             ImagesDecoder.new
+          end
+
+          # The stored form (upstream's derive): the configuration and the
+          # model.
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field("provider") { @provider.to_json(json) }
+              json.field("model", @model)
+            end
+          end
+
+          # The wire a stored document describes.
+          def self.from_json(string : String) : self
+            value = JSON.parse(string)
+            new(GeminiConfig.from_json(value["provider"].to_json), value["model"].as_s)
           end
 
           # The prompt as a text part, with `responseModalities: ["IMAGE"]` and

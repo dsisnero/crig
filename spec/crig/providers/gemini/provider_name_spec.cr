@@ -21,7 +21,7 @@ describe "Gemini's provider name (upstream PROVIDER_NAME)" do
   end
 
   it "labels the credential check's descriptor with it" do
-    wire = Crig::Providers::Gemini::Wire::VerifyKey.new(
+    wire = Crig::Providers::Gemini::Wire::VerifyKey.for_client(
       Crig::Providers::Gemini::Client.new("key", "https://generativelanguage.googleapis.com"),
     )
 

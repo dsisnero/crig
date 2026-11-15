@@ -5,7 +5,7 @@ require "../../../../spec_helper"
 # whose reply carries the image base64-encoded in an `inlineData` part.
 private def gemini_image_wire
   Crig::Providers::Gemini::Wire::Images.new(
-    Crig::Providers::Gemini::Client.new("test-key"),
+    Crig::Providers::Gemini::GeminiConfig.new("test-key", "http://127.0.0.1:1"),
     "gemini-2.5-flash-image",
   )
 end
