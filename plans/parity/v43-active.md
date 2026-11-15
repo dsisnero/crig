@@ -6,9 +6,10 @@
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
 > sub-item) — the re-base left `missing` and `in_progress` rows whose evidence
-> does not name a landed cell. Its **mis-pointed** rows are now caught and
-> fixed: five named another provider's source, and
-> `spec/crig/ledger_refs_spec.cr` fails if one appears again. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
+> does not name a landed cell. Its **mis-pointed** rows are caught and fixed
+> (five named another provider's source), and its deferred-test boilerplate is
+> now a **ratchet** — 29 rows became 25 when Ollama's `think`-level cells were
+> ported. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
 > its NDJSON `OllamaDecoder`, and the legacy `CompletionModel` migrated onto it,
 > so the v0.43 stream vocabulary has every consumer it can have before Gemini's
 > generate-content wire. The wire-storage thread is otherwise
