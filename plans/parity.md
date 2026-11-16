@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 413 files, 0 failures and `crystal spec` 3530 examples, 0
+Expect `ameba` 413 files, 0 failures and `crystal spec` 3540 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -136,7 +136,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (413 files, 3530 examples,
+make inventory` must be green at the current commit (413 files, 3540 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -166,12 +166,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 413 files, 0 failures (~10 min first compile)
-crystal spec                           # 3530 examples, 0 failures, 0 errors
+crystal spec                           # 3540 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the message helpers (`make format`, `make lint`, `make test`):
-413 linted files and 3530 passing examples, 3721
+Last green with the request builder's plain-value cells (`make format`,
+`make lint`, `make test`): 413 linted files and 3540 passing examples, 3721
 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -394,6 +394,21 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the request builder's plain-value cells, and the provider-tool
+  ordering they exposed. Porting `completion/request/plain_value_tests.rs`'s
+  builder cells (`spec/crig/completion/request_builder_plain_value_spec.cr`,
+  10 cells, red first) found that provider-hosted tools could not be replaced:
+  the builder merged them into `additional_params` at `build`, so a later
+  `additional_params` naming `tools` still sent them and a `nil` re-materialized
+  them. `Request.provider_tools_in_params` now appends a hosted tool where
+  upstream does — as the tool is added — and the builder drops its list when a
+  payload names `tools`, so a later payload replaces or clears them. The two
+  preamble cells stay unported and are **registered in Phase 1's deferred
+  list**: the port keeps the preamble as a field rather than inserting a system
+  message, so a second `preamble` collapses to the last instead of adding a
+  system turn ahead of the first. The triage ratchet moves to 1,173. Next: the
+  rest of the ledger's triage, a family at a time.
 
 - Phase 13 — the message helpers, and the accessor rows behind them. Three
   upstream helpers had no port counterpart:

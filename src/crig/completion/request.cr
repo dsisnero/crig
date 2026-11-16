@@ -1,6 +1,20 @@
 module Crig
   module Completion
     module Request
+      # `params` with `provider_tools` appended to its `tools` key (upstream
+      # `merge_provider_tools_into_additional_params`): a provider-hosted tool
+      # lives in the passthrough payload, so a later `additional_params` that
+      # names `tools` replaces it and a `nil` clears it.
+      def self.provider_tools_in_params(
+        params : JSON::Any?,
+        provider_tools : Enumerable(ProviderToolDefinition),
+      ) : JSON::Any
+        fields = params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
+        existing = fields["tools"]?.try(&.as_a?.dup) || [] of JSON::Any
+        fields["tools"] = JSON.parse((existing + provider_tools.map(&.to_json_value)).to_json)
+        JSON.parse(fields.to_json)
+      end
+
       # The keys `additional_params` carries that the request also sets as a
       # typed field (upstream `completion::request::shadowed_typed_fields`):
       # the provider's conversion decides precedence, so the builder names what
@@ -290,10 +304,7 @@ module Crig
           additional_params : JSON::Any?,
           provider_tools : Array(ProviderToolDefinition),
         ) : JSON::Any?
-          params_hash = additional_params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
-          existing = params_hash["tools"]?.try(&.as_a?.dup) || [] of JSON::Any
-          params_hash["tools"] = JSON.parse((existing + provider_tools.map(&.to_json_value)).to_json)
-          JSON.parse(params_hash.to_json)
+          Crig::Completion::Request.provider_tools_in_params(additional_params, provider_tools)
         end
       end
 
@@ -385,7 +396,22 @@ module Crig
         end
 
         def provider_tool(value : ProviderToolDefinition) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools + [value], @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          provider_tools = @provider_tools + [value]
+          self.class.new(
+            @prompt,
+            @request_model,
+            @preamble,
+            @chat_history,
+            @documents,
+            @tools,
+            provider_tools,
+            @temperature,
+            @max_tokens,
+            @tool_choice,
+            Crig::Completion::Request.provider_tools_in_params(@additional_params, [value]),
+            @output_schema,
+            @record_telemetry_content,
+          )
         end
 
         def provider_tools(values : Array(ProviderToolDefinition)) : self
@@ -406,11 +432,22 @@ module Crig
           ).each { |key| warn_shadowed(key) }
 
           merged = @additional_params ? merge_json(@additional_params.as(JSON::Any), value) : value
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
         end
 
         def additional_params_opt(value : JSON::Any?) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, value, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, value, @output_schema, @record_telemetry_content)
+        end
+
+        # The provider tools a request still carries after a passthrough
+        # payload is set: a payload naming `tools` replaces them, and a `nil`
+        # clears them, since they live in that payload (upstream keeps no
+        # separate list).
+        private def provider_tools_after(value : JSON::Any?) : Array(ProviderToolDefinition)
+          return [] of ProviderToolDefinition if value.nil?
+          return [] of ProviderToolDefinition if value.try(&.as_h?).try(&.has_key?("tools"))
+
+          @provider_tools
         end
 
         def temperature(value : Float64) : self
@@ -455,14 +492,6 @@ module Crig
         end
 
         def build : CompletionRequest
-          merged_additional_params = if @provider_tools.empty?
-                                       @additional_params
-                                     else
-                                       params = @additional_params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
-                                       existing = params["tools"]?.try(&.as_a?.dup) || [] of JSON::Any
-                                       params["tools"] = JSON.parse((existing + @provider_tools.map(&.to_json_value)).to_json)
-                                       JSON.parse(params.to_json)
-                                     end
           CompletionRequest.new(
             @chat_history + [@prompt],
             model: @request_model,
@@ -473,7 +502,7 @@ module Crig
             temperature: @temperature,
             max_tokens: @max_tokens,
             tool_choice: @tool_choice,
-            additional_params: merged_additional_params,
+            additional_params: @additional_params,
             output_schema: @output_schema,
             record_telemetry_content: @record_telemetry_content,
           )
