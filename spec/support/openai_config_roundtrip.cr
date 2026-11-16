@@ -4,9 +4,10 @@ require "../spec_helper"
 # (`wire/secret/tests.rs`): a configuration a host may persist carries no
 # credential, and reloading it reports no credential rather than the sentinel.
 #
-# The ported wires are not themselves serializable, so a wire's leg reloads the
-# configuration and rebuilds the wire from it, which is the same observable
-# contract: what the reloaded wire sends carries no credential.
+# Every wire the configuration builds stores too (see
+# `spec/crig/providers/openai/wire/wire_storage_spec.cr`), so a wire's leg here
+# reloads the configuration and rebuilds the wire from it: the same observable
+# contract, and the one a host that keeps only the configuration has.
 def openai_config_reloads_without_its_credential(
   config : Crig::Providers::OpenAI::OpenAIConfig,
   key : String,

@@ -15,19 +15,20 @@
 > appears in no row at all. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
 > its NDJSON `OllamaDecoder`, and the legacy `CompletionModel` migrated onto it,
 > so the v0.43 stream vocabulary has every consumer it can have before Gemini's
-> generate-content wire. The wire-storage thread is otherwise
-> done: every family's configuration-based wires store, and the OpenAI **Chat**
-> wire is the one piece left, blocked on the legacy dialect providers gaining an
-> `OpenAIConfig`. The **Anthropic family's three wires now store**
+> generate-content wire. The wire-storage thread is **done**: every family's
+> configuration-based wires store, and the OpenAI **Chat** wire — the last
+> piece, blocked on the legacy dialect providers gaining an `OpenAIConfig` —
+> now holds one, derives its endpoint facts from the dialect and stores
+> upstream's field set. The **Anthropic family's three wires now store**
 > (`Wire::Messages` with its whole caching vocabulary, `Wire::Verify` and
 > `Wire::Models` as their configuration alone), so do **the Gemini family's
 > four**, which now hold the configuration rather than a live client, as
 > upstream's do, and so do **the OpenAI family's** configuration-based wires
-> (`Embeddings`, `Transcriptions`, `Speech`, `Models`, `Verify`, and now
-> **Responses**, which holds `OpenAIConfig` and derives its dialect's contract,
-> path and headers) — with one rule: a per-client identity header is never
-> stored. The OpenAI **Chat** wire is the last piece, registered as its own
-> item. **Phase 9's last behavioural item landed**
+> (`Embeddings`, `Transcriptions`, `Speech`, `Models`, `Verify`, **Responses**
+> and **Chat**, the last two holding `OpenAIConfig` and deriving their dialect's
+> contract, path and headers) — with one rule: a per-client identity header is
+> never stored. With that, the wire-storage thread has no open item. **Phase 9's
+> last behavioural item landed**
 > (`with_static_prefix_cache_ttl`), leaving only its docs-only provider-removal
 > ledger. Phase 1's stream vocabulary is wired for every decoder that has a
 > wire, and Ollama's wire is registered next. **Phases 5 and 8 are done but not

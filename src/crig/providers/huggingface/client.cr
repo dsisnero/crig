@@ -85,6 +85,19 @@ module Crig
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
         end
+
+        # The configuration every wire this client builds comes from
+        # (upstream `OpenAIConfig`): the router's dialect, the credential, the
+        # router's base URL and the backend it forwards to, which the chat
+        # rewrite qualifies the model for. It is data a host may store, and the
+        # credential is never written out.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::HUGGINGFACE,
+            @api_key.token,
+          ).with_base_url(@base_url)
+            .with_sub_route(@subprovider)
+        end
       end
     end
   end

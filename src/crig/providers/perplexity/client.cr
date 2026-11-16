@@ -115,6 +115,17 @@ module Crig
           Crig::Providers::Perplexity::CompletionModel.new(self, model)
         end
 
+        # The configuration every wire this client builds comes from
+        # (upstream `OpenAIConfig`): the Perplexity dialect, the credential and
+        # the base URL the client holds. It is data a host may store, and the
+        # credential is never written out.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::PERPLEXITY,
+            @api_key.token,
+          ).with_base_url(@base_url)
+        end
+
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
           all_headers = HTTP::Headers{
             "Authorization" => "Bearer #{@api_key.token}",

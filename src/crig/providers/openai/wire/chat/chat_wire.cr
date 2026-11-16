@@ -40,61 +40,76 @@ module Crig
             alias Frame = Crig::HttpClient::WireFrame
             alias Payload = Crig::Wire::Encoded
 
-            # The provider descriptor name (`"openai"`), as records and
-            # telemetry name it, and the reasoning issuer this dialect owns.
-            getter provider : String
+            # Which provider, and how to reach it. Everything that is not the
+            # model or this wire's own options — the credential header, the
+            # base URL, the quirks, the endpoint path, the request-id header
+            # and the Azure deployment routing — is the configuration's, so a
+            # stored configuration rebuilds the same wire (upstream's shape).
+            getter provider : OpenAIConfig
             # The model this wire addresses.
             getter model : String
-            # What the dialect adds to the shared shape.
-            getter quirks : Quirks
-            # Where the dialect's API lives, without the endpoint path.
-            getter base_url : String
             # Whether tool schemas are sanitized for strict mode.
             getter? strict_tools : Bool
             # Whether tool-result content serializes as arrays.
             getter? tool_result_array_content : Bool
-            # Headers the host adds to every request (authentication,
-            # identity). The wire adds none of its own beyond the content
-            # type.
-            getter headers : Hash(String, String)
-            # The reply header carrying the provider's transport request id,
-            # when the dialect reports one.
-            getter request_id_header : String?
             # Whether the request asks the provider to cache the prompt
             # (OpenRouter's ephemeral `cache_control` on the system prompt).
             getter? prompt_caching : Bool
-            # The backend the router forwards to, which decides how a model is
-            # addressed (Hugging Face's Fireworks sub-provider qualifies it).
-            getter sub_route : Crig::Providers::OpenAI::Wire::SubRoute
-            # The `api-version` an Azure deployment target carries. Empty for
-            # a dialect that does not version its endpoints.
-            getter api_version : String
+            # Headers a wrapping host stamps onto the request, after the
+            # configuration's own (a gateway's editor envelope). Not part of
+            # the stored form: upstream passes these through an
+            # `encode_with_headers` closure, and a session token is a
+            # credential.
+            getter headers : Hash(String, String)
 
             def initialize(
-              @provider : String,
+              @provider : OpenAIConfig,
               @model : String,
-              @base_url : String = Crig::Providers::OpenAI::OPENAI_API_BASE_URL,
-              @quirks : Quirks = Quirks.openai,
               @strict_tools : Bool = false,
               @tool_result_array_content : Bool = false,
-              @headers : Hash(String, String) = {} of String => String,
-              @request_id_header : String? = nil,
               @prompt_caching : Bool = false,
-              @sub_route : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.default,
-              @api_version : String = "",
+              @headers : Hash(String, String) = {} of String => String,
             )
+            end
+
+            # The provider descriptor name (`"openai"`), as records and
+            # telemetry name it, and the reasoning issuer this dialect owns.
+            def provider_name : String
+              @provider.dialect.name
+            end
+
+            # Where the dialect's API lives, without the endpoint path.
+            def base_url : String
+              @provider.base_url
+            end
+
+            # What the dialect adds to the shared shape.
+            def quirks : Quirks
+              @provider.dialect.quirks.chat
+            end
+
+            # The reply header carrying the provider's transport request id,
+            # when the dialect reports one.
+            def request_id_header : String?
+              @provider.dialect.request_id_header
+            end
+
+            # The backend the router forwards to, which decides how a model is
+            # addressed (Hugging Face's Fireworks sub-provider qualifies it).
+            def sub_route : Crig::Providers::OpenAI::Wire::SubRoute
+              @provider.sub_route || Crig::Providers::OpenAI::Wire::SubRoute.default
             end
 
             # What a runtime accounts for about this endpoint. Structured
             # output composes with tools exactly where the dialect maps an
             # `output_schema` to `response_format`.
             def describe : Crig::Wire::Descriptor
-              Crig::Wire::Descriptor.new(@provider)
+              Crig::Wire::Descriptor.new(provider_name)
                 .model(@model)
                 .capabilities(
                   Crig::Wire::Capabilities.completion(
                     Crig::Completion::ProviderCapabilities.new
-                      .with_native_output_tool_composition(@quirks.supports_response_format?)
+                      .with_native_output_tool_composition(quirks.supports_response_format?)
                   )
                 )
             end
@@ -105,19 +120,19 @@ module Crig
             # is refused here, before anything is sent: dropping the document
             # would turn a legible local error into an opaque gateway 400.
             def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-              self.class.refuse_file_ids!(request) unless @quirks.accepts_file_ids?
+              self.class.refuse_file_ids!(request) unless quirks.accepts_file_ids?
 
               params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
                 @model,
                 request,
                 @strict_tools,
                 @tool_result_array_content,
-                @quirks.supports_image_tool_results?,
-                @quirks.supports_response_format?,
-                @quirks.response_format_with_tools?,
-                gateway: @provider,
-                upstream_reasoning_issuer: @quirks.upstream_reasoning_issuer?,
-                supports_tools: @quirks.supports_tools?,
+                quirks.supports_image_tool_results?,
+                quirks.supports_response_format?,
+                quirks.response_format_with_tools?,
+                gateway: provider_name,
+                upstream_reasoning_issuer: quirks.upstream_reasoning_issuer?,
+                supports_tools: quirks.supports_tools?,
               )
               typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
               typed = prepare(typed)
@@ -129,13 +144,14 @@ module Crig
               # with the transport that opens the connection.
               http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
               http_request.headers["Content-Type"] = "application/json"
+              @provider.headers.each { |name, value| http_request.headers[name] = value }
               @headers.each { |name, value| http_request.headers[name] = value }
 
               Crig::Wire::Encoded.new(
                 http_request,
                 mode.streaming? ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
-                request_id_header: @request_id_header,
-                route: @quirks.completion_path,
+                request_id_header: request_id_header,
+                route: quirks.completion_path,
                 body: Crig::Wire::Body.new(body.to_json.to_slice),
                 projection: Projection::PROJECT,
               )
@@ -143,7 +159,7 @@ module Crig
 
             # The decoder for one reply from this dialect.
             def decoder : Crig::Wire::Decoder(Op, ChatEvent, Frame, Writer)
-              StreamDecoder.new(@provider, @quirks)
+              StreamDecoder.new(provider_name, quirks)
             end
 
             # Refuse a document or image that is only a provider file id
@@ -176,11 +192,32 @@ module Crig
               )
             end
 
+            # Sanitize tool schemas for strict mode and send `strict: true`.
+            def with_strict_tools : self
+              copy(strict_tools: true)
+            end
+
+            # Serialize tool-result content as arrays.
+            def with_tool_result_array_content : self
+              copy(tool_result_array_content: true)
+            end
+
+            # Ask the provider to cache the prompt.
+            def with_prompt_caching : self
+              copy(prompt_caching: true)
+            end
+
+            # Stamp a host's own headers onto every request this wire builds,
+            # after the configuration's (a gateway's editor envelope).
+            def with_headers(headers : Hash(String, String)) : self
+              copy(headers: headers)
+            end
+
             # Apply the dialect's typed rewrite before the body is built
             # (upstream `Chat::prepare`): a field the dialect renames or
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
-              case @quirks.rewrite
+              case quirks.rewrite
               in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?
                 typed
               in .groq_compound_tools?
@@ -210,7 +247,7 @@ module Crig
             # Apply the dialect's body rewrite after the streaming parameters
             # are merged (upstream `Chat::finalize`).
             private def finalize_body(body : JSON::Any) : JSON::Any
-              case @quirks.rewrite
+              case quirks.rewrite
               in .none?, .groq_compound_tools?, .llama_cpp?, .moonshot?, .hugging_face_router?
                 body
               in .mistral?
@@ -307,7 +344,7 @@ module Crig
             private def qualify_huggingface_model(
               typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
             ) : Crig::Providers::OpenAI::Chat::CompletionRequest
-              model = @sub_route.model_identifier(typed.model)
+              model = sub_route.model_identifier(typed.model)
               return typed if model == typed.model
 
               Crig::Providers::OpenAI::Chat::CompletionRequest.new(
@@ -401,22 +438,18 @@ module Crig
             # puts the deployment in the URL and versions it with
             # `api-version`; the deployment is the handle's model, so a
             # per-request override changes the body but never the endpoint
-            # (upstream `Chat::encode_with_headers`).
+            # (upstream `Chat::encode_with_headers`, whose deployment is the
+            # wire's model).
             private def uri : String
-              path = @quirks.completion_path
-              case @quirks.routing
-              in .path?
-                "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
-              in .azure_deployment?
-                "#{@base_url.rstrip('/')}/openai/deployments/#{@model.lstrip('/')}#{path}" \
-                "?api-version=#{@api_version}"
-              end
+              path = quirks.completion_path
+              deployment = quirks.routing.azure_deployment? ? @model : nil
+              @provider.uri(path, deployment)
             end
 
             # The resolved model, not the handle's, decides the spelling: a
             # per-request override changes which endpoint answers.
             private def modern_output_cap?(model : String) : Bool
-              case @quirks.output_cap
+              case quirks.output_cap
               in .legacy?
                 false
               in .open_ai_reasoning_families?
@@ -427,7 +460,7 @@ module Crig
             # Ask for a stream, and for the usage chunk a dialect reports one
             # in, preserving any stream options the caller already set.
             private def stream_body(body : JSON::Any) : JSON::Any
-              body = stream_usage(body) if @quirks.stream_include_usage?
+              body = stream_usage(body) if quirks.stream_include_usage?
               Crig::JSONUtils.merge(body, JSON.parse(%({"stream":true})))
             end
 
@@ -441,6 +474,50 @@ module Crig
               else
                 Crig::JSONUtils.merge(body, JSON.parse(%({"stream_options":{"include_usage":true}})))
               end
+            end
+
+            private def copy(
+              provider : OpenAIConfig = @provider,
+              model : String = @model,
+              strict_tools : Bool = @strict_tools,
+              tool_result_array_content : Bool = @tool_result_array_content,
+              prompt_caching : Bool = @prompt_caching,
+              headers : Hash(String, String) = @headers,
+            ) : self
+              ChatWire.new(
+                provider: provider,
+                model: model,
+                strict_tools: strict_tools,
+                tool_result_array_content: tool_result_array_content,
+                prompt_caching: prompt_caching,
+                headers: headers,
+              )
+            end
+
+            # The stored form (upstream's derive): the configuration, the model
+            # and the wire's three options. A wrapping host's headers are not
+            # part of it — a session token is a credential and upstream's
+            # struct has no such field.
+            def to_json(json : JSON::Builder) : Nil
+              json.object do
+                json.field("provider") { @provider.to_json(json) }
+                json.field("model", @model)
+                json.field("strict_tools", @strict_tools)
+                json.field("tool_result_array_content", @tool_result_array_content)
+                json.field("prompt_caching", @prompt_caching)
+              end
+            end
+
+            # The wire a stored document describes.
+            def self.from_json(string : String) : self
+              value = JSON.parse(string)
+              new(
+                OpenAIConfig.from_json_value(value["provider"]),
+                value["model"].as_s,
+                strict_tools: value["strict_tools"]?.try(&.as_bool?) || false,
+                tool_result_array_content: value["tool_result_array_content"]?.try(&.as_bool?) || false,
+                prompt_caching: value["prompt_caching"]?.try(&.as_bool?) || false,
+              )
             end
           end
         end

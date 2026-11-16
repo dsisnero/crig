@@ -14,11 +14,7 @@ private def body_rewrite_wire(
   quirks : Crig::Providers::OpenAI::Wire::Chat::Quirks,
   model : String = "m",
 ) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-    provider: provider,
-    model: model,
-    quirks: quirks,
-  )
+  chat_wire_config(provider: provider, quirks: quirks).chat(model)
 end
 
 private def body_rewrite_body(encoded : Crig::Wire::Encoded) : JSON::Any

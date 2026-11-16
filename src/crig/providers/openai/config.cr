@@ -20,12 +20,13 @@ module Crig
       # `providers::openai::wire::OpenAIConfig`, #2538): serializable, with the
       # credential never written out, and the dialect selected by name.
       #
-      # A host that stores a wire stores its configuration: the ported wires
-      # are not themselves serializable, so [`#chat`], [`#responses`] and
-      # [`#completion`] rebuild the wire a stored configuration describes.
-      # Upstream puts this configuration on a transport with `connect`; the
-      # port's provider clients own their transport (the client collapse is
-      # Phase 3), so a client builds its wires from the configuration instead.
+      # A host that stores a wire stores its configuration: every wire this
+      # configuration builds is serializable and reloads without a credential,
+      # and [`#chat`], [`#responses`] and [`#completion`] also rebuild one from
+      # a configuration the host reloaded itself. Upstream puts this
+      # configuration on a transport with `connect`; the port's provider
+      # clients own their transport (the client collapse is Phase 3), so a
+      # client builds its wires from the configuration instead.
       struct OpenAIConfig
         # The fields a stored configuration may carry; an unknown one is an
         # error rather than a silently dropped setting (upstream
@@ -355,19 +356,12 @@ module Crig
         end
 
         # The chat-completions wire for `model`, whatever the dialect's
-        # completion route.
+        # completion route. It holds this configuration, so every endpoint fact
+        # — the quirks, the path, the credential header, the request-id header,
+        # the sub-route and Azure's deployment routing — is the dialect's, and a
+        # stored configuration rebuilds the same wire.
         def chat(model : String) : Wire::Chat::ChatWire
-          quirks = @dialect.quirks
-          Wire::Chat::ChatWire.new(
-            provider: @dialect.name,
-            model: model,
-            base_url: @base_url,
-            quirks: quirks.chat,
-            headers: headers,
-            request_id_header: @dialect.request_id_header,
-            sub_route: sub_route_or_default,
-            api_version: @api_version || "",
-          )
+          Wire::Chat::ChatWire.new(self, model)
         end
 
         # The embeddings wire for `model` (upstream `OpenAIConfig::embedding`):

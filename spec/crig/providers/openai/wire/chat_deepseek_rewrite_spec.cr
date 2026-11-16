@@ -9,11 +9,8 @@ require "../../../../spec_helper"
 # echoed tool calls, and forced tool choices suppressed unless thinking is
 # explicitly disabled.
 private def deepseek_wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-    provider: "deepseek",
-    model: "deepseek-v4-flash",
-    quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek,
-  )
+  chat_wire_config(provider: "deepseek", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek)
+    .chat("deepseek-v4-flash")
 end
 
 private def deepseek_body(encoded : Crig::Wire::Encoded) : JSON::Any

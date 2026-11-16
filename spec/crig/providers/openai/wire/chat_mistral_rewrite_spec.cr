@@ -9,11 +9,8 @@ require "../../../../spec_helper"
 # rig#2290 bug where an attached image vanished and an ordinary completion
 # answered a prompt the caller never sent.
 private def mistral_wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-    provider: "mistral",
-    model: "mistral-small-latest",
-    quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.mistral,
-  )
+  chat_wire_config(provider: "mistral", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.mistral)
+    .chat("mistral-small-latest")
 end
 
 private def mistral_body(encoded : Crig::Wire::Encoded) : JSON::Any
@@ -146,7 +143,8 @@ describe "OpenAI Chat wire Mistral rewrite (v0.43)" do
     request = mistral_prompt(Crig::Completion::UserContent.image_url("https://x.invalid/a.png"))
 
     body = mistral_body(
-      Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(provider: "openai", model: "gpt-4.1-nano")
+      chat_wire_config(provider: "openai", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openai)
+        .chat("gpt-4.1-nano")
         .encode(request, Crig::Wire::Mode::Unary)
     )
     body["messages"][0]["content"][0]["type"].as_s.should eq("image_url")

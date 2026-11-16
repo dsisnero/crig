@@ -13,12 +13,7 @@ private def transport_chat_wire(
   Crig::Driver::HttpTransport(HttpTransportSpecClient),
 )
   Crig::Driver::Model.new(
-    Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-      provider: "openai",
-      model: "gpt-4.1-nano",
-      headers: {"Authorization" => "Bearer test-key"},
-      request_id_header: "x-request-id",
-    ),
+    chat_wire_config(request_id_header: "x-request-id").chat("gpt-4.1-nano"),
     Crig::Driver::HttpTransport.new(client),
   )
 end

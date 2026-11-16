@@ -8,11 +8,8 @@ require "../../spec_helper"
 # `spec/crig/providers/openai/wire/chat_dialect_rewrite_spec.cr`; the provider's
 # own requests are covered by `moonshot_wire_model_spec.cr`.
 private def moonshot_wire_body(model : String, request : Crig::Completion::Request::CompletionRequest) : JSON::Any
-  wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-    provider: "moonshot",
-    model: model,
-    quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot,
-  )
+  wire = chat_wire_config(provider: "moonshot", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot)
+    .chat(model)
   encoded = wire.encode(request, Crig::Wire::Mode::Unary)
   bytes = encoded.body.bytes || raise "a chat request body is bytes"
   JSON.parse(String.new(bytes))

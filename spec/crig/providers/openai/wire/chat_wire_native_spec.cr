@@ -11,13 +11,10 @@ private def native_chat_wire(
   Crig::Driver::HttpTransport(Crig::HttpClient::Native),
 )
   Crig::Driver::Model.new(
-    Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-      provider: "openai",
-      model: "gpt-4.1-nano",
+    chat_wire_config(
       base_url: "#{base_url}/v1",
-      headers: {"Authorization" => "Bearer test-key"},
       request_id_header: "x-request-id",
-    ),
+    ).chat("gpt-4.1-nano"),
     Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(base_url)),
   )
 end

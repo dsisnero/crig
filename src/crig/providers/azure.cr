@@ -192,6 +192,24 @@ module Crig
           CompletionModel.new(self, model)
         end
 
+        # The configuration every wire this client builds comes from
+        # (upstream `OpenAIConfig`): the Azure dialect, the credential and how
+        # it is sent (an account key's `api-key` header or an Entra bearer
+        # token), the resource endpoint and the API version every route
+        # carries. It is data a host may store, and the credential is never
+        # written out.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          auth = @auth
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::AZURE,
+            auth.secret,
+          ).with_base_url(@endpoint)
+            .with_api_version(@api_version)
+            .with_auth(
+              auth.kind.token? ? Crig::Providers::OpenAI::Wire::Auth::Bearer : Crig::Providers::OpenAI::Wire::Auth::ApiKeyHeader
+            )
+        end
+
         def post_embedding(deployment_id : String, body : String) : HTTP::Client::Response
           post_json(deployment_path(deployment_id, "embeddings"), body)
         end
@@ -354,14 +372,7 @@ module Crig
           Crig::Providers::OpenAI::Wire::Chat::ChatWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-            provider: "azure.openai",
-            model: @model,
-            base_url: @client.endpoint,
-            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.azure,
-            headers: @client.auth.headers,
-            api_version: @client.api_version,
-          )
+          wire = @client.config.chat(@model)
           Crig::Driver::Model.new(
             wire,
             Crig::Driver::HttpTransport.new(

@@ -7,12 +7,12 @@ require "../../../../spec_helper"
 # `reasoning`, image parts lose the shared fidelity hint, and prompt caching
 # marks the first system message with an ephemeral `cache_control`.
 private def openrouter_wire(prompt_caching : Bool = false) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+  wire = chat_wire_config(
     provider: "openrouter",
-    model: "openai/gpt-5.2",
     quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
-    prompt_caching: prompt_caching,
-  )
+  ).chat("openai/gpt-5.2")
+  wire = wire.with_prompt_caching if prompt_caching
+  wire
 end
 
 private def openrouter_body(encoded : Crig::Wire::Encoded) : JSON::Any
@@ -80,7 +80,7 @@ describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
     )
 
     body = openrouter_body(
-      Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(provider: "openai", model: "gpt-4.1-nano")
+      chat_wire_config.chat("gpt-4.1-nano")
         .encode(history, Crig::Wire::Mode::Unary)
     )
     body["messages"].as_a[0]["content"].as_a[0]["image_url"]["detail"].as_s.should eq("high")
@@ -129,17 +129,12 @@ describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
     )
 
     cached = openrouter_body(
-      Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-        provider: "openai",
-        model: "gpt-4.1-nano",
-        prompt_caching: true,
-      ).encode(request, Crig::Wire::Mode::Unary)
+      chat_wire_config.chat("gpt-4.1-nano").with_prompt_caching
+        .encode(request, Crig::Wire::Mode::Unary)
     )
     plain = openrouter_body(
-      Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-        provider: "openai",
-        model: "gpt-4.1-nano",
-      ).encode(request, Crig::Wire::Mode::Unary)
+      chat_wire_config.chat("gpt-4.1-nano")
+        .encode(request, Crig::Wire::Mode::Unary)
     )
     cached.to_json.should eq(plain.to_json)
   end

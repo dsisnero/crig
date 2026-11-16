@@ -8,7 +8,7 @@ require "../../../../spec_helper"
 # the tool exchange, and the three dialects differ in whether content arrays
 # flatten, whether names are stripped, and whether same-role turns merge.
 private def plain_text_wire(provider : String, quirks : Crig::Providers::OpenAI::Wire::Chat::Quirks) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(provider: provider, model: "m", quirks: quirks)
+  chat_wire_config(provider: provider, quirks: quirks).chat("m")
 end
 
 private def plain_text_body(encoded : Crig::Wire::Encoded) : JSON::Any

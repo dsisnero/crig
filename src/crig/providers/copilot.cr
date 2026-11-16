@@ -372,26 +372,24 @@ module Crig
             .stream_raw_choices(choices, final)
         end
 
-        # The wire this model's Chat half drives: the dialect's baseline quirks
-        # with the editor-identity envelope. The headers are built per request
-        # because `x-request-id` is minted there, and the reply's own
-        # `x-request-id` is the transport request id a refusal keeps.
+        # The wire this model's Chat half drives: the configuration the client
+        # states (its dialect and endpoint), with the editor-identity envelope
+        # stamped on top. The headers are built per request because
+        # `x-request-id` is minted there, and the reply's own `x-request-id` is
+        # the transport request id a refusal keeps. Upstream hands the same
+        # envelope through `encode_with_headers`'s closure, which keeps it out
+        # of the stored wire.
         private def wire_model(request : Crig::Completion::Request::CompletionRequest) : Crig::Driver::Model(
           Crig::Providers::OpenAI::Wire::Chat::ChatWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-            provider: "copilot",
-            model: @model,
-            base_url: @client.base_url,
-            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.compatible,
-            headers: Copilot.default_headers(
+          wire = @client.config.chat(@model).with_headers(
+            Copilot.default_headers(
               @client.access_token,
               Copilot.request_initiator(request),
               Copilot.request_has_vision(request),
               @intent,
-            ),
-            request_id_header: "x-request-id",
+            )
           )
           Crig::Driver::Model.new(
             wire,

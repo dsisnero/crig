@@ -61,6 +61,17 @@ module Crig
           CompletionModel.new(self, model)
         end
 
+        # The configuration every wire this client builds comes from
+        # (upstream `OpenAIConfig`): the Doubleword dialect, the credential and
+        # the base URL the client holds. It is data a host may store, and the
+        # credential is never written out.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::DOUBLEWORD,
+            @api_key.token,
+          ).with_base_url(@base_url)
+        end
+
         def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
           EmbeddingModel.make(self, model, ndims)
         end

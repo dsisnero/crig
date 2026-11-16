@@ -145,6 +145,74 @@ describe "a stored OpenAI wire" do
     )
   end
 
+  it "stores the Chat wire, and rebuilds the same request" do
+    config = stored_openai_config
+    live = config.chat("gpt-4.1-nano").with_strict_tools.with_tool_result_array_content
+
+    stored = live.to_json
+    stored.should_not contain("sk-stored-openai")
+    shape = JSON.parse(stored)
+    shape.as_h.keys.sort.should eq(
+      %w[model prompt_caching provider strict_tools tool_result_array_content],
+    )
+    shape["model"].as_s.should eq("gpt-4.1-nano")
+    shape["strict_tools"].as_bool.should be_true
+    shape["tool_result_array_content"].as_bool.should be_true
+    shape["prompt_caching"].as_bool.should be_false
+
+    reloaded = Crig::Providers::OpenAI::Wire::Chat::ChatWire.from_json(stored)
+    reloaded.provider.api_key.expose.should be_empty
+    reloaded.model.should eq("gpt-4.1-nano")
+    # The configuration carries the dialect, so every endpoint fact a reloaded
+    # wire needs is the one the live wire had.
+    reloaded.provider_name.should eq("openai")
+    reloaded.quirks.should eq(config.dialect.quirks.chat)
+    reloaded.request_id_header.should eq("x-request-id")
+    reloaded.strict_tools?.should be_true
+    reloaded.tool_result_array_content?.should be_true
+    reloaded.prompt_caching?.should be_false
+
+    restored = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+      reloaded.provider.with_api_key("sk-stored-openai"),
+      reloaded.model,
+      strict_tools: reloaded.strict_tools?,
+      tool_result_array_content: reloaded.tool_result_array_content?,
+      prompt_caching: reloaded.prompt_caching?,
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [Crig::Completion::Message.user("say hi")],
+    )
+    live_encoded = live.encode(request, Crig::Wire::Mode::Unary)
+    restored_encoded = restored.encode(request, Crig::Wire::Mode::Unary)
+
+    restored_encoded.request.resource.should eq(live_encoded.request.resource)
+    restored_encoded.request.headers["Authorization"].should eq("Bearer sk-stored-openai")
+    restored_encoded.route.should eq(live_encoded.route)
+    JSON.parse(String.new(restored_encoded.body.bytes.not_nil!)).should eq(
+      JSON.parse(String.new(live_encoded.body.bytes.not_nil!)),
+    )
+  end
+
+  it "does not store the Chat wire's calling client envelope" do
+    stamped = stored_openai_config.chat("gpt-4.1-nano")
+      .with_headers({"session_id" => "copilot-session-token"})
+
+    stored = stamped.to_json
+    stored.should_not contain("copilot-session-token")
+    stamped.encode(
+      Crig::Completion::Request::CompletionRequest.new(
+        chat_history: [Crig::Completion::Message.user("say hi")],
+      ),
+      Crig::Wire::Mode::Unary,
+    ).request.headers["session_id"].should eq("copilot-session-token")
+
+    reloaded = Crig::Providers::OpenAI::Wire::Chat::ChatWire.from_json(stored)
+    reloaded.headers.should be_empty
+    reloaded.with_headers({"session_id" => "copilot-session-token"}).headers[
+      "session_id",
+    ].should eq("copilot-session-token")
+  end
+
   it "does not store the calling client's identity headers" do
     # A gateway's session envelope rides on the wire the client builds, not on
     # the stored one: it is a credential, and upstream's structs have no such

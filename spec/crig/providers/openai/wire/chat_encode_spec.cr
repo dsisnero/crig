@@ -11,12 +11,11 @@ private def chat_wire(
   quirks : Crig::Providers::OpenAI::Wire::Chat::Quirks = Crig::Providers::OpenAI::Wire::Chat::Quirks.openai,
   request_id_header : String? = "x-request-id",
 ) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+  chat_wire_config(
     provider: provider,
-    model: model,
     quirks: quirks,
     request_id_header: request_id_header,
-  )
+  ).chat(model)
 end
 
 private def chat_prompt(text : String = "Reply with exactly the single word: pong") : Crig::Completion::Request::CompletionRequest

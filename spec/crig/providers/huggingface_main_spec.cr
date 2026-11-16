@@ -13,13 +13,12 @@ private def huggingface_wire_body(
   model : String = Crig::Providers::HuggingFace::META_LLAMA_3_1,
   subprovider : Crig::Providers::HuggingFace::SubProvider = Crig::Providers::HuggingFace::SubProvider.hf_inference,
 ) : JSON::Any
-  wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+  wire = chat_wire_config(
     provider: "huggingface",
-    model: model,
     base_url: Crig::Providers::HuggingFace::HUGGINGFACE_API_BASE_URL,
     quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.huggingface,
     sub_route: subprovider,
-  )
+  ).chat(model)
   encoded = wire.encode(request, Crig::Wire::Mode::Unary)
   bytes = encoded.body.bytes || raise "a chat request body is bytes"
   JSON.parse(String.new(bytes))

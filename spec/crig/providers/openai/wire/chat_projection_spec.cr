@@ -131,10 +131,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::Projection do
   end
 
   it "is carried by the chat wire's encoded request" do
-    wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-      provider: "openai",
-      model: "gpt-4.1-nano",
-    )
+    wire = chat_wire_config.chat("gpt-4.1-nano")
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("hi")],
     )

@@ -1922,18 +1922,12 @@ module Crig
         getter model : String
         getter? strict_tools : Bool
         getter? tool_result_array_content : Bool
-        getter? supports_image_tool_results : Bool
-        getter? supports_response_format : Bool
-        getter? response_format_with_tools : Bool
 
         def initialize(
           @client : CompletionsClient,
           @model : String,
           @strict_tools : Bool = false,
           @tool_result_array_content : Bool = false,
-          @supports_image_tool_results : Bool = false,
-          @supports_response_format : Bool = true,
-          @response_format_with_tools : Bool = false,
         )
         end
 
@@ -1942,21 +1936,15 @@ module Crig
         end
 
         def with_model(model : String) : self
-          self.class.new(@client, model, @strict_tools, @tool_result_array_content, @supports_image_tool_results, @supports_response_format, @response_format_with_tools)
+          self.class.new(@client, model, @strict_tools, @tool_result_array_content)
         end
 
         def with_strict_tools : self
-          self.class.new(@client, @model, true, @tool_result_array_content, @supports_image_tool_results, @supports_response_format, @response_format_with_tools)
+          self.class.new(@client, @model, true, @tool_result_array_content)
         end
 
         def with_tool_result_array_content : self
-          self.class.new(@client, @model, @strict_tools, true, @supports_image_tool_results, @supports_response_format, @response_format_with_tools)
-        end
-
-        # Declare that the endpoint carries images in `role:"tool"` messages
-        # (llama.cpp does; official OpenAI Chat Completions does not).
-        def with_supports_image_tool_results : self
-          self.class.new(@client, @model, @strict_tools, @tool_result_array_content, true, @supports_response_format, @response_format_with_tools)
+          self.class.new(@client, @model, @strict_tools, true)
         end
 
         def composes_native_output_with_tools? : Bool
@@ -1985,30 +1973,19 @@ module Crig
           response
         end
 
-        # This model as the Chat wire and its transport. The wire names the
-        # endpoint path; the client owns the host, so the transport resolves
-        # the request's target against the base URL's origin (the base may
-        # carry a `/v1` prefix the path already repeats).
+        # This model as the Chat wire and its transport. The wire is the
+        # client's configuration's (upstream `wire::Chat`, whose every endpoint
+        # fact comes from `provider.dialect`), with this handle's two options
+        # on top. The wire names the endpoint path; the client owns the host, so
+        # the transport resolves the request's target against the base URL's
+        # origin (the base may carry a `/v1` prefix the path already repeats).
         private def wire_model : Crig::Driver::Model(
           Crig::Providers::OpenAI::Wire::Chat::ChatWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          quirks = Crig::Providers::OpenAI::Wire::Chat::Quirks.new(
-            output_cap: Crig::Providers::OpenAI::Wire::Chat::OutputCap::OpenAiReasoningFamilies,
-            supports_image_tool_results: @supports_image_tool_results,
-            supports_response_format: @supports_response_format,
-            response_format_with_tools: @response_format_with_tools,
-          )
-          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-            provider: "openai",
-            model: @model,
-            base_url: @client.base_url,
-            quirks: quirks,
-            strict_tools: @strict_tools,
-            tool_result_array_content: @tool_result_array_content,
-            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
-            request_id_header: "x-request-id",
-          )
+          wire = @client.config.chat(@model)
+          wire = wire.with_strict_tools if @strict_tools
+          wire = wire.with_tool_result_array_content if @tool_result_array_content
           Crig::Driver::Model.new(
             wire,
             Crig::Driver::HttpTransport.new(

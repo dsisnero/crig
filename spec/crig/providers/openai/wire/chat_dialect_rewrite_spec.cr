@@ -12,12 +12,11 @@ private def dialect_wire(
   model : String = "m",
   sub_route : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.default,
 ) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
+  chat_wire_config(
     provider: provider,
-    model: model,
     quirks: quirks,
     sub_route: sub_route,
-  )
+  ).chat(model)
 end
 
 private def dialect_body(encoded : Crig::Wire::Encoded) : JSON::Any

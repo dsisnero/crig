@@ -78,6 +78,17 @@ module Crig
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
         end
+
+        # The configuration every wire this client builds comes from
+        # (upstream `OpenAIConfig`): the Moonshot dialect, the credential and
+        # the base URL the client holds, global or China. It is data a host may
+        # store, and the credential is never written out.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(
+            Crig::Providers::OpenAI::Wire::Dialects::MOONSHOT,
+            @api_key.token,
+          ).with_base_url(@base_url)
+        end
       end
 
       struct CompletionModel
@@ -124,13 +135,7 @@ module Crig
           Crig::Providers::OpenAI::Wire::Chat::ChatWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-            provider: "moonshot",
-            model: @model,
-            base_url: @client.base_url,
-            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot,
-            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
-          )
+          wire = @client.config.chat(@model)
           Crig::Driver::Model.new(
             wire,
             Crig::Driver::HttpTransport.new(

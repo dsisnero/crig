@@ -187,6 +187,16 @@ module Crig
           Crig::Providers::OpenAI::CompletionModel.new(self, model)
         end
 
+        # The configuration this client states (upstream `OpenAIConfig` on the
+        # OPENAI dialect): the credential and the base URL. A wire the client
+        # builds reads its provider facts from here, as the dialect-based
+        # clients do with their own configs.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig
+            .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, @api_key.token)
+            .with_base_url(@base_url)
+        end
+
         def responses_api : Client
           Client.new(@api_key, @base_url, @system_instructions_placement)
         end

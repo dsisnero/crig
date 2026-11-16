@@ -66,14 +66,7 @@ module Crig
           Crig::Providers::OpenAI::Wire::Chat::ChatWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
-            provider: "huggingface",
-            model: @model,
-            base_url: @client.base_url,
-            quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.huggingface,
-            headers: {"Authorization" => "Bearer #{@client.api_key.token}"},
-            sub_route: @client.subprovider,
-          )
+          wire = @client.config.chat(@model)
           Crig::Driver::Model.new(
             wire,
             Crig::Driver::HttpTransport.new(
