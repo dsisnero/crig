@@ -274,7 +274,13 @@ module Crig
       getter description : String
       getter parameters : JSON::Any
 
+      # A tool the model may call by `name` (upstream
+      # `ToolDefinition::new(ToolName, …)`): a definition with no name is a tool
+      # the model can never call, so an empty one is refused here. A stored
+      # document still decodes through the plain `name` field, as upstream's
+      # struct does.
       def initialize(@name : String, @description : String, @parameters : JSON::Any)
+        raise Crig::Completion::MessageError.new("A tool definition name cannot be empty") if @name.empty?
       end
     end
 
