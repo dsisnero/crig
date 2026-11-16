@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 412 files, 0 failures and `crystal spec` 3516 examples, 0
+Expect `ameba` 412 files, 0 failures and `crystal spec` 3522 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -121,7 +121,8 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    plus the Responses `service_tier`), and `spec/crig/ledger_triage_spec.cr` is
    a ratchet on the re-base's own triage markers, which stand at **1,239** rows
    (1,293 → 1,246 with the `WireIds` family and the four adapter-pair cells,
-   then → 1,239 with the completion response's plain-value accessors). What is
+   then → 1,239 with the completion response's plain-value accessors, then
+   → 1,237 with the request builder's shadowed typed fields). What is
    left is the bulk re-pointing: name the landed cell on every
    `missing`/`in_progress` row whose behavior has since landed, and register the
    rest in a phase — taking a family at a time, since a cluster like the
@@ -135,7 +136,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (412 files, 3516 examples,
+make inventory` must be green at the current commit (412 files, 3522 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -165,12 +166,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 412 files, 0 failures (~10 min first compile)
-crystal spec                           # 3516 examples, 0 failures, 0 errors
+crystal spec                           # 3522 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the completion response's plain-value accessors (`make format`,
-`make lint`, `make test`): 412 linted files and 3516 passing examples, 3721
+Last green with the request builder's shadowed typed fields (`make format`,
+`make lint`, `make test`): 412 linted files and 3522 passing examples, 3721
 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -393,6 +394,19 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the request builder's shadowed typed fields. A passthrough
+  parameter that names a typed field was sent beside the typed one with no
+  signal, so a caller's `additional_params` could override `temperature`,
+  `max_tokens`, `tool_choice`, `model` or `tools` invisibly. Upstream's
+  `shadowed_typed_fields` (#2600) now reports the intersection with the fields
+  the request sets, and every builder setter warns with upstream's two
+  wordings — the provider decides how `tools` and `response_format` combine,
+  the rest it overrides — with `tools` warning once, when the first tool
+  arrives. Coverage: `spec/crig/completion/shadowed_typed_fields_spec.cr`
+  (6 cells; the intersection cell ported from `request/tests.rs`, the rest
+  captured through `Log.capture`). The triage ratchet moves to 1,237. Next: the
+  rest of the ledger's triage, a family at a time.
 
 - Phase 13 — the completion response's plain-value accessors. `CompletionResponse`
   had no `text`, `reasoning`, `tool_calls` or `message`, so every caller

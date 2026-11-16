@@ -16,8 +16,10 @@ require "../spec_helper"
 # (`spec/crig/providers/internal/wire_ids_spec.cr`,
 # `spec/crig/providers/adapter_pairs_spec.cr`), then → 1,239 with the
 # completion response's plain-value accessors
-# (`spec/crig/completion/plain_value_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 1_239
+# (`spec/crig/completion/plain_value_spec.cr`), then → 1,237 with the
+# request's shadowed typed fields
+# (`spec/crig/completion/shadowed_typed_fields_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 1_237
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

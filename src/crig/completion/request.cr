@@ -1,6 +1,22 @@
 module Crig
   module Completion
     module Request
+      # The keys `additional_params` carries that the request also sets as a
+      # typed field (upstream `completion::request::shadowed_typed_fields`):
+      # the provider's conversion decides precedence, so the builder names what
+      # it is overriding instead of sending two spellings silently. `typed` is
+      # each field's key and whether this request sets it; a non-object
+      # passthrough shadows nothing.
+      def self.shadowed_typed_fields(
+        additional_params : JSON::Any?,
+        typed : Enumerable(Tuple(String, Bool)),
+      ) : Array(String)
+        params = additional_params.try(&.as_h?)
+        return [] of String unless params
+
+        typed.select { |(key, set)| set && params.has_key?(key) }.map(&.[0])
+      end
+
       struct ProviderToolDefinition
         include JSON::Serializable
 
@@ -330,10 +346,12 @@ module Crig
         end
 
         def model(value : String) : self
+          warn_if_shadowed("model", true)
           self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def model_opt(value : String?) : self
+          warn_if_shadowed("model", !value.nil?)
           self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
@@ -358,6 +376,7 @@ module Crig
         end
 
         def tool(value : Crig::Completion::ToolDefinition) : self
+          warn_if_shadowed("tools", @tools.empty?)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools + [value], @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
@@ -374,6 +393,18 @@ module Crig
         end
 
         def additional_params(value : JSON::Any) : self
+          Crig::Completion::Request.shadowed_typed_fields(
+            value,
+            [
+              {"temperature", !@temperature.nil?},
+              {"max_tokens", !@max_tokens.nil?},
+              {"tool_choice", !@tool_choice.nil?},
+              {"model", !@request_model.nil?},
+              {"tools", !@tools.empty?},
+              {"response_format", !@output_schema.nil?},
+            ],
+          ).each { |key| warn_shadowed(key) }
+
           merged = @additional_params ? merge_json(@additional_params.as(JSON::Any), value) : value
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
         end
@@ -383,30 +414,37 @@ module Crig
         end
 
         def temperature(value : Float64) : self
+          warn_if_shadowed("temperature", true)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def temperature_opt(value : Float64?) : self
+          warn_if_shadowed("temperature", !value.nil?)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def max_tokens(value : Int64) : self
+          warn_if_shadowed("max_tokens", true)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def max_tokens_opt(value : Int64?) : self
+          warn_if_shadowed("max_tokens", !value.nil?)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def tool_choice(value : Crig::Completion::ToolChoice) : self
+          warn_if_shadowed("tool_choice", true)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, value, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def output_schema(value : JSON::Any) : self
+          warn_if_shadowed("response_format", true)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
         end
 
         def output_schema_opt(value : JSON::Any?) : self
+          warn_if_shadowed("response_format", !value.nil?)
           self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
         end
 
@@ -463,6 +501,27 @@ module Crig
           request = build
           request.validate_message_content
           model.stream_async(request)
+        end
+
+        # Log a typed field the passthrough already carries (upstream
+        # `warn_if_shadowed`).
+        private def warn_if_shadowed(key : String, set : Bool) : Nil
+          return if Crig::Completion::Request.shadowed_typed_fields(@additional_params, [{key, set}]).empty?
+
+          warn_shadowed(key)
+        end
+
+        # The provider decides how a passthrough `tools` or `response_format`
+        # combines with the typed field; every other key overrides it
+        # (upstream `warn_shadowed`).
+        private def warn_shadowed(key : String) : Nil
+          if key == "tools" || key == "response_format"
+            Log.warn do
+              "additional_params also carries `#{key}`; the provider decides how it combines with the typed field"
+            end
+          else
+            Log.warn { "additional_params overrides the typed `#{key}` field set on the same request" }
+          end
         end
 
         private def merge_json(left : JSON::Any, right : JSON::Any) : JSON::Any
