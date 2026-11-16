@@ -127,10 +127,13 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another
    provider's source (five such rows were re-pointed), and
    `spec/crig/ledger_boilerplate_spec.cr` is a **ratchet** on the deferred-test
-   boilerplate (29 → 25 after Ollama's `think`-level cells were ported). What
-   remains of the boilerplate: ChatGPT and Copilot's auth records, OpenAI's
-   document content parts, the `response_format` tool-turn pair, and the
-   Responses `service_tier` strings — each needs its cell ported.
+   boilerplate (29 → 16: Ollama's `think`-level cells were ported, and OpenAI's
+   nine document/`response_format` rows turned out to be already covered and
+   merely mis-triaged). What remains is the **ChatGPT and Copilot auth
+   records** — the one group whose cells do not exist yet, though their types are
+   ported (`src/crig/providers/{chatgpt,copilot}/oauth.cr`) — plus Copilot's
+   response-shape and error-envelope cells and the Responses `service_tier`
+   strings.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement.
 
@@ -164,10 +167,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
    `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another
    provider's source (five such rows were re-pointed), and
    `spec/crig/ledger_boilerplate_spec.cr` is a **ratchet** on the deferred-test
-   boilerplate (29 → 25 after Ollama's `think`-level cells were ported). What
-   remains of the boilerplate: ChatGPT and Copilot's auth records, OpenAI's
-   document content parts, the `response_format` tool-turn pair, and the
-   Responses `service_tier` strings — each needs its cell ported.
+   boilerplate (29 → 16: Ollama's `think`-level cells were ported, and OpenAI's
+   nine document/`response_format` rows turned out to be already covered and
+   merely mis-triaged). What remains is the **ChatGPT and Copilot auth
+   records** — the one group whose cells do not exist yet, though their types are
+   ported (`src/crig/providers/{chatgpt,copilot}/oauth.cr`) — plus Copilot's
+   response-shape and error-envelope cells and the Responses `service_tier`
+   strings.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
    and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
