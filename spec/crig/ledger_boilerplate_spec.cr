@@ -8,7 +8,7 @@ require "../spec_helper"
 #
 # The count below is a **ratchet**: it only goes down. Lower it with each slice
 # that clears a group of rows, and never raise it.
-private LEDGER_BOILERPLATE_CEILING = 16
+private LEDGER_BOILERPLATE_CEILING = 11
 private LEDGER_BOILERPLATE_PHRASE  = "will be ported in targeted test pass"
 
 private def ledger_boilerplate_rows : Array(String)

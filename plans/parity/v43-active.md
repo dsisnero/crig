@@ -8,10 +8,11 @@
 > sub-item) — the re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
-> now a **ratchet**, down from 29 to 16: Ollama's `think`-level cells were
-> ported, and OpenAI's nine document/`response_format` rows were already covered
-> and merely mis-triaged. What remains is ChatGPT's and Copilot's auth records,
-> the one group whose cells do not exist yet. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
+> now a **ratchet**, down from 29 to 11: Ollama's `think`-level cells were
+> ported, OpenAI's nine document/`response_format` rows were already covered, and
+> ChatGPT's five device-code cells landed with the interval union and the
+> re-auth/error helpers. What remains is Copilot's auth records and response
+> shape, plus the Responses `service_tier` strings. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
 > its NDJSON `OllamaDecoder`, and the legacy `CompletionModel` migrated onto it,
 > so the v0.43 stream vocabulary has every consumer it can have before Gemini's
 > generate-content wire. The wire-storage thread is otherwise

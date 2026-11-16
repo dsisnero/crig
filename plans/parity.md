@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 412 files, 0 failures and `crystal spec` 3489 examples, 0
+Expect `ameba` 412 files, 0 failures and `crystal spec` 3494 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -127,13 +127,11 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another
    provider's source (five such rows were re-pointed), and
    `spec/crig/ledger_boilerplate_spec.cr` is a **ratchet** on the deferred-test
-   boilerplate (29 → 16: Ollama's `think`-level cells were ported, and OpenAI's
-   nine document/`response_format` rows turned out to be already covered and
-   merely mis-triaged). What remains is the **ChatGPT and Copilot auth
-   records** — the one group whose cells do not exist yet, though their types are
-   ported (`src/crig/providers/{chatgpt,copilot}/oauth.cr`) — plus Copilot's
-   response-shape and error-envelope cells and the Responses `service_tier`
-   strings.
+   boilerplate (29 → 11: Ollama's `think`-level cells were ported, OpenAI's nine
+   document/`response_format` rows turned out to be already covered, and ChatGPT's
+   five device-code cells landed with the interval union and the re-auth/error
+   helpers). What remains is **Copilot's** auth records and response shape plus
+   the Responses `service_tier` strings — types ported, cells not.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement.
 
@@ -144,7 +142,7 @@ the effect-bus observation item, and Phase 13's corpus/release gate. Phase 9's
 only leftover is its docs-only provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (412 files, 3489 examples,
+make inventory` must be green at the current commit (412 files, 3494 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -167,13 +165,11 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
    `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another
    provider's source (five such rows were re-pointed), and
    `spec/crig/ledger_boilerplate_spec.cr` is a **ratchet** on the deferred-test
-   boilerplate (29 → 16: Ollama's `think`-level cells were ported, and OpenAI's
-   nine document/`response_format` rows turned out to be already covered and
-   merely mis-triaged). What remains is the **ChatGPT and Copilot auth
-   records** — the one group whose cells do not exist yet, though their types are
-   ported (`src/crig/providers/{chatgpt,copilot}/oauth.cr`) — plus Copilot's
-   response-shape and error-envelope cells and the Responses `service_tier`
-   strings.
+   boilerplate (29 → 11: Ollama's `think`-level cells were ported, OpenAI's nine
+   document/`response_format` rows turned out to be already covered, and ChatGPT's
+   five device-code cells landed with the interval union and the re-auth/error
+   helpers). What remains is **Copilot's** auth records and response shape plus
+   the Responses `service_tier` strings — types ported, cells not.
 3. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
    and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
@@ -193,13 +189,13 @@ so is Phase 12's cassette harness. What is left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 412 files, 0 failures (~10 min first compile)
-crystal spec                           # 3489 examples, 0 failures, 0 errors
+crystal spec                           # 3494 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with Ollama's think-level cells and the ledger ratchet (`make format`,
-`make lint`, `make test`): 412 linted files and 3489 passing examples, 3721
-ledger items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-boiler-cache`
+Last green with ChatGPT's device-code cells (`make format`, `make lint`,
+`make test`): 412 linted files and 3494 passing examples, 3721 ledger items. The
+gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-cgpt-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts

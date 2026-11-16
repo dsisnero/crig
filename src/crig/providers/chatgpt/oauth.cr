@@ -54,14 +54,130 @@ module Crig
         end
 
         struct DeviceCodeResponse
-          include JSON::Serializable
-
           getter device_auth_id : String
           getter user_code : String
           getter interval : Int64?
 
           def initialize(@device_auth_id : String, @user_code : String, @interval : Int64? = nil)
           end
+
+          # The endpoint states the poll interval as a number or as a string, and
+          # spells the user code `usercode` on some replies (upstream's
+          # `alias = "usercode"` and `deserialize_optional_u64`).
+          def self.new(pull : JSON::PullParser) : self
+            device_auth_id = nil.as(String?)
+            user_code = nil.as(String?)
+            interval = nil.as(Int64?)
+
+            pull.read_object do |key|
+              case key
+              when "device_auth_id"        then device_auth_id = pull.read_string
+              when "user_code", "usercode" then user_code = pull.read_string
+              when "interval"
+                case pull.kind
+                when .int?   then interval = pull.read_int
+                when .float? then interval = pull.read_float.to_i64
+                when .string?
+                  text = pull.read_string.strip
+                  interval = text.to_i64? unless text.empty?
+                else
+                  pull.skip
+                end
+              else
+                pull.skip
+              end
+            end
+
+            id = device_auth_id
+            code = user_code
+            raise JSON::ParseException.new("device code response requires device_auth_id", 0, 0) unless id
+            raise JSON::ParseException.new("device code response requires user_code", 0, 0) unless code
+
+            new(id, code, interval)
+          end
+        end
+
+        # What a failed token endpoint stated (upstream `OAuthErrorResponse`): the
+        # code and, when the endpoint gave one, a description for its caller.
+        struct OAuthErrorResponse
+          include JSON::Serializable
+
+          getter error : String?
+          @[JSON::Field(key: "error_description")]
+          getter error_description : String?
+
+          def initialize(@error : String? = nil, @error_description : String? = nil)
+          end
+        end
+
+        # Whether a failed refresh means the grant itself is dead, and the only
+        # answer is to sign in again (upstream
+        # `should_reauthenticate_after_refresh`). A gateway failure is not the
+        # grant's verdict, whatever code it carries.
+        def self.should_reauthenticate_after_refresh?(status : Int32, error_code : String?) : Bool
+          (status == 400 || status == 401) && error_code == "invalid_grant"
+        end
+
+        # A failed refresh, described the way the endpoint stated it (upstream
+        # `format_refresh_error`): the OAuth code and its description when there
+        # are any, else the body, else the status alone.
+        def self.format_refresh_error(status : Int32, oauth_error : OAuthErrorResponse?, body : String) : String
+          prefix = "ChatGPT token refresh failed: #{status_text(status)}"
+          code = oauth_error.try(&.error)
+          description = oauth_error.try(&.error_description).try(&.strip).presence
+
+          if description
+            return "#{prefix} #{code || "unknown_error"} (#{description})"
+          end
+          return "#{prefix} #{code}" if code
+          return "#{prefix} #{body}" unless body.strip.empty?
+
+          prefix
+        end
+
+        # `502 Bad Gateway`, or the bare number when this build does not name it.
+        def self.status_text(status : Int32) : String
+          HTTP::Status.new(status).description.try { |reason| "#{status} #{reason}" } || status.to_s
+        end
+
+        # The record a token response becomes (upstream `build_auth_record`): a
+        # refresh that omits the refresh token keeps the one already cached.
+        def self.build_auth_record(
+          tokens : OAuthTokenResponse,
+          previous_refresh_token : String?,
+        ) : AuthRecord
+          expires_at = extract_expiration_timestamp(tokens.access_token)
+          account_id = extract_account_id(tokens.id_token) ||
+                       extract_account_id(tokens.access_token)
+
+          AuthRecord.new(
+            access_token: tokens.access_token,
+            refresh_token: tokens.refresh_token || previous_refresh_token,
+            id_token: tokens.id_token,
+            expires_at: expires_at,
+            account_id: account_id,
+          )
+        end
+
+        # The claims an id or access token carries, when it decodes.
+        def self.token_claims(token : String?) : JSON::Any?
+          return unless token
+
+          parts = token.split('.')
+          return if parts.size < 2
+
+          JSON.parse(Base64.decode_string(parts[1]))
+        rescue JSON::ParseException
+          nil
+        end
+
+        def self.extract_expiration_timestamp(token : String?) : Int64?
+          token_claims(token).try(&.["exp"]?).try(&.as_i64?)
+        end
+
+        def self.extract_account_id(token : String?) : String?
+          auth = token_claims(token).try(&.["https://api.openai.com/auth"]?).try(&.as_h?)
+          auth.try(&.["chatgpt_account_id"]?).try(&.as_s?)
         end
 
         struct DeviceTokenResponse
@@ -115,8 +231,8 @@ module Crig
             if access_token = record.access_token
               unless token_expired?(record.expires_at)
                 account_id = record.account_id ||
-                             extract_account_id(record.id_token) ||
-                             extract_account_id_from_token(access_token)
+                             OAuth.extract_account_id(record.id_token) ||
+                             OAuth.extract_account_id(access_token)
                 return AuthContext.new(access_token, account_id)
               end
             end
@@ -241,7 +357,7 @@ module Crig
             raise AuthError.new("Token exchange failed: #{token_response.status_code} #{token_response.body}") unless token_response.success?
 
             tokens = OAuthTokenResponse.from_json(token_response.body)
-            build_auth_record(tokens, nil)
+            OAuth.build_auth_record(tokens, nil)
           end
 
           private def refresh_tokens(refresh_token : String) : AuthRecord?
@@ -259,59 +375,34 @@ module Crig
               body: form_body,
             )
 
-            return unless response.success?
+            unless response.success?
+              oauth_error = parse_oauth_error(response.body)
+              # A dead grant is the one answer that needs a new sign-in; every
+              # other failure is reported with the endpoint's own words.
+              return if OAuth.should_reauthenticate_after_refresh?(
+                          response.status_code, oauth_error.try(&.error),
+                        )
+
+              raise AuthError.new(
+                OAuth.format_refresh_error(response.status_code, oauth_error, response.body),
+              )
+            end
 
             tokens = OAuthTokenResponse.from_json(response.body)
-            build_auth_record(tokens, refresh_token)
-          rescue
-            nil
-          end
-
-          private def build_auth_record(
-            tokens : OAuthTokenResponse,
-            previous_refresh_token : String?,
-          ) : AuthRecord
-            expires_at = extract_expiration_timestamp(tokens.access_token)
-            account_id = extract_account_id(tokens.id_token) ||
-                         extract_account_id_from_token(tokens.access_token)
-
-            AuthRecord.new(
-              access_token: tokens.access_token,
-              refresh_token: tokens.refresh_token || previous_refresh_token,
-              id_token: tokens.id_token,
-              expires_at: expires_at,
-              account_id: account_id,
+            OAuth.build_auth_record(tokens, refresh_token)
+          rescue JSON::ParseException
+            raise AuthError.new(
+              OAuth.format_refresh_error(response.status_code, nil, response.body),
             )
+          rescue error : IO::Error
+            raise AuthError.new("ChatGPT token refresh failed: #{error.message}")
           end
 
-          private def extract_expiration_timestamp(token : String) : Int64?
-            parts = token.split('.')
-            return if parts.size < 2
-
-            payload = parts[1]
-            decoded = Base64.decode_string(payload)
-            claims = JSON.parse(decoded)
-            claims["exp"]?.try(&.as_i64)
-          rescue
+          # The error envelope a failed token endpoint states, when it states one.
+          private def parse_oauth_error(body : String) : OAuthErrorResponse?
+            OAuthErrorResponse.from_json(body)
+          rescue JSON::ParseException
             nil
-          end
-
-          private def extract_account_id(id_token : String?) : String?
-            return unless id_token
-            parts = id_token.split('.')
-            return if parts.size < 2
-
-            payload = parts[1]
-            decoded = Base64.decode_string(payload)
-            claims = JSON.parse(decoded)
-            auth = claims["https://api.openai.com/auth"]?.try(&.as_h?)
-            auth.try(&.["chatgpt_account_id"]?.try(&.as_s?))
-          rescue
-            nil
-          end
-
-          private def extract_account_id_from_token(token : String) : String?
-            extract_account_id(token)
           end
         end
 
