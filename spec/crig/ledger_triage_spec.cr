@@ -14,8 +14,10 @@ require "../spec_helper"
 #
 # 1,293 → 1,246 with the `WireIds` family and the four adapter-pair cells
 # (`spec/crig/providers/internal/wire_ids_spec.cr`,
-# `spec/crig/providers/adapter_pairs_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 1_246
+# `spec/crig/providers/adapter_pairs_spec.cr`), then → 1,239 with the
+# completion response's plain-value accessors
+# (`spec/crig/completion/plain_value_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 1_239
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

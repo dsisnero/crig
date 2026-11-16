@@ -565,6 +565,40 @@ module Crig
         ResponseIdentity.new(@message_id, @response_id, @provider_request_id)
       end
 
+      # The text parts of [`#choice`], concatenated in order (upstream
+      # `CompletionResponse::text`).
+      def text : String
+        @choice.compact_map { |part| part.text.try(&.text) if part.kind.text? }.join
+      end
+
+      # The reasoning text and summaries of [`#choice`], concatenated in order
+      # (upstream `CompletionResponse::reasoning`). Encrypted and redacted
+      # reasoning carries no text, so a sealed thought contributes nothing.
+      def reasoning : String
+        @choice.compact_map do |part|
+          Crig::Completion.reasoning_text(part.reasoning) if part.kind.reasoning?
+        end.join
+      end
+
+      # The tool calls in [`#choice`], in order (upstream
+      # `CompletionResponse::tool_calls`).
+      def tool_calls : Array(Crig::Completion::ToolCall)
+        @choice.compact_map { |part| part.tool_call if part.kind.tool_call? }
+      end
+
+      # The assistant turn to append to the conversation: [`#choice`] in order
+      # under the provider's message id, or nil for an empty choice — an empty
+      # choice is no turn (upstream `CompletionResponse::message`).
+      def message : Crig::Completion::Message?
+        return if @choice.empty?
+
+        Crig::Completion::Message.new(
+          Crig::Completion::Message::Role::Assistant,
+          @choice.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
+          @message_id,
+        )
+      end
+
       def metadata : ResponseMetadata
         raw = @normalized_raw || begin
           case response = @raw_response
@@ -608,6 +642,23 @@ module Crig
       else
         Set(String).new
       end
+    end
+
+    # The text and summaries of one reasoning part, concatenated in order
+    # (upstream `completion::request::reasoning_text`): encrypted and redacted
+    # reasoning carries no text. Distinct from `Reasoning#display_text`, which
+    # is the port's newline-joined display form and keeps redacted data; that
+    # one feeds telemetry, this one is what a caller's `#reasoning` reads.
+    def self.reasoning_text(reasoning : Reasoning?) : String
+      return "" unless reasoning
+
+      reasoning.content.compact_map do |content|
+        case content.kind
+        in .text?                  then content.text
+        in .summary?               then content.summary
+        in .encrypted?, .redacted? then nil
+        end
+      end.join
     end
 
     # Whether a turn delivered an answer: real text, a tool call or an image
