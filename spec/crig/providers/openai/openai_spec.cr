@@ -773,7 +773,7 @@ describe Crig::Providers::OpenAI::InputItem do
     json["summary"].as_a.size.should eq(0)
   end
 
-  it "requires tool result call ids when converting user tool results" do
+  it "answers a rig-issued tool result by the wire id rig gave it" do
     tool_result = Crig::Completion::ToolResult.new(
       "tool_result_id",
       Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
@@ -790,12 +790,16 @@ describe Crig::Providers::OpenAI::InputItem do
       ),
     )
 
-    expect_raises(Crig::EncodeError, /Tool result `call_id` is required/) do
-      Crig::Providers::OpenAI::InputItem.from_completion_message(message)
-    end
+    # Upstream `input_items` names a result by `tool_result.call.wire()`, which
+    # is the id rig issued when the provider issued none, so a replayed result
+    # pairs with its call instead of being refused.
+    json = Crig::Providers::OpenAI::InputItem.from_completion_message(message).first.to_json_value
+    json["type"].as_s.should eq("function_call_output")
+    json["call_id"].as_s.should eq(tool_result.wire_call_id)
+    json["call_id"].as_s.should eq("tool_result_id")
   end
 
-  it "requires assistant tool call call ids when converting assistant tool calls" do
+  it "replays an assistant tool call by its wire id, omitting an id the service never issued" do
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
@@ -808,8 +812,44 @@ describe Crig::Providers::OpenAI::InputItem do
       "assistant_message_id",
     )
 
-    expect_raises(Crig::EncodeError, /Assistant tool call `call_id` is required/) do
-      Crig::Providers::OpenAI::InputItem.from_completion_message(message)
+    json = Crig::Providers::OpenAI::InputItem.from_completion_message(message).first.to_json_value
+    json["type"].as_s.should eq("function_call")
+    json["call_id"].as_s.should eq("tool_1")
+    # `id` is a native `fc_…` item id and nothing else; an id minted elsewhere
+    # is rejected by the API, so the call travels paired by `call_id` alone.
+    json.as_h.has_key?("id").should be_false
+  end
+
+  it "writes a provider's fc_ item id, and omits one the service would reject" do
+    native = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::ToolCall,
+      tool_call: Crig::Completion::ToolCall.new(
+        "generated-id",
+        Crig::Completion::ToolFunction.new("my_tool", JSON.parse(%({"arg":"value"}))),
+        provider: Crig::Completion::ProviderCallId.new("call_shared", item_id: "fc_item"),
+      ),
+    )
+    foreign = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::ToolCall,
+      tool_call: Crig::Completion::ToolCall.new(
+        "generated-id",
+        Crig::Completion::ToolFunction.new("my_tool", JSON.parse(%({"arg":"value"}))),
+        provider: Crig::Completion::ProviderCallId.new("call_other", item_id: "msg_item"),
+      ),
+    )
+
+    [native, foreign].each do |part|
+      message = Crig::Completion::Message.new(
+        Crig::Completion::Message::Role::Assistant,
+        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(part),
+      )
+      json = Crig::Providers::OpenAI::InputItem.from_completion_message(message).first.to_json_value
+      case part.tool_call.not_nil!.provider.not_nil!.item_id
+      when "fc_item"
+        json["id"].as_s.should eq("fc_item")
+      else
+        json.as_h.has_key?("id").should be_false
+      end
     end
   end
 

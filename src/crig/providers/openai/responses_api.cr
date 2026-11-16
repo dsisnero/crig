@@ -3,8 +3,17 @@ module Crig
     module OpenAI
       OPENAI_RESPONSES_EXTRAS_KEY = "openai_responses"
 
-      def self.require_call_id(call_id : String?, context : String) : String
-        call_id || raise Crig::EncodeError.request("#{context} `call_id` is required for OpenAI Responses API")
+      # The identity a replayed assistant tool call sends (upstream
+      # `OutputFunctionCall`'s `call_id`/`id` pair): the provider's own call id
+      # and `fc_…` item id when it issued the call, otherwise rig's wire id and
+      # no item id. A call rig issued has no provider id to name, and the API
+      # pairs a call with its output by `call_id` alone, so replaying one must
+      # not require an identity it never had.
+      def self.function_call_identity(tool_call : Crig::Completion::ToolCall) : Tuple(String, String)
+        provider = tool_call.provider
+        call_id = provider.try(&.call_id) || tool_call.wire_call_id
+        item_id = provider.try(&.item_id) || ""
+        {call_id, item_id}
       end
 
       def self.build_json_any(& : JSON::Builder ->) : JSON::Any
@@ -1625,6 +1634,24 @@ module Crig
         def to_json_value : JSON::Any
           JSON.parse(to_json)
         end
+
+        # Write the `id` only when it is a native `fc_…` item id (upstream
+        # `skip_serializing_if = "is_not_function_call_item_id"`): the Responses
+        # API rejects a `function_call` input whose id was minted elsewhere (by
+        # rig's agent loop or another provider), so such a call travels paired
+        # with its output by `call_id` alone.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "type", @type
+            json.field "arguments" do
+              @arguments.to_json(json)
+            end
+            json.field "call_id", @call_id
+            json.field "id", @id if @id.starts_with?("fc_")
+            json.field "name", @name
+            json.field "status", @status.to_wire
+          end
+        end
       end
 
       struct ToolResult
@@ -2187,7 +2214,7 @@ module Crig
               entry = tool_result.content.first
               output = entry.text.try(&.text) || raise Crig::EncodeError.request("This API only currently supports text tool results")
               tool_result(
-                OpenAI.require_call_id(tool_result.call_id, "Tool result"),
+                tool_result.wire_call_id,
                 output,
               )
             end
@@ -2214,13 +2241,13 @@ module Crig
               items << assistant([content_type], assistant_id)
             in .tool_call?
               tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
-              call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
+              call_id, item_id = OpenAI.function_call_identity(tool_call)
               items << assistant([
                 AssistantContentType.tool_call(
                   OutputFunctionCall.new(
                     tool_call.function.arguments,
                     call_id,
-                    tool_call.id,
+                    item_id,
                     tool_call.function.name
                   )
                 ),
@@ -2435,7 +2462,7 @@ module Crig
                 pending_user_content = [] of Crig::Completion::UserContent
               end
               tool_result = content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
-              call_id = OpenAI.require_call_id(tool_result.call_id, "Tool result")
+              call_id = tool_result.wire_call_id
               blocks = tool_result.content.to_a
               if blocks.size == 1 && (single = blocks.first.text)
                 items << new(InputContent.function_call_output(ToolResult.new(call_id, output: single.text)))
@@ -2483,13 +2510,13 @@ module Crig
               end
             in .tool_call?
               tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
-              call_id = OpenAI.require_call_id(tool_call.call_id, "Assistant tool call")
+              call_id, item_id = OpenAI.function_call_identity(tool_call)
               items << new(
                 InputContent.function_call(
                   OutputFunctionCall.new(
                     tool_call.function.arguments,
                     call_id,
-                    tool_call.id,
+                    item_id,
                     tool_call.function.name
                   )
                 )

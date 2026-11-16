@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 412 files, 0 failures and `crystal spec` 3505 examples, 0
+Expect `ameba` 412 files, 0 failures and `crystal spec` 3510 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -111,17 +111,20 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    left `missing` rows and `in_progress` rows whose reasons are written down but
    whose evidence does not name a landed cell. Per the divergence bar those are
    not divergences: each row either names the landed spec cell or registers its
-   gap in a phase. Two guards now keep the ledger honest:
+   gap in a phase. Three guards now keep the ledger honest:
    `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another
-   provider's source (five such rows were re-pointed), and
+   provider's source (five such rows were re-pointed),
    `spec/crig/ledger_boilerplate_spec.cr` is a **ratchet** on the deferred-test
    boilerplate, which is now **drained to zero** (29 → 0: Ollama's `think` levels,
    OpenAI's nine document/`response_format` cells — already covered — ChatGPT's
    device-code records, Copilot's GitHub-token records, and Copilot's envelopes
-   plus the Responses `service_tier`). The cell now asserts the phrase appears in
-   no row at all, so the deferral cannot reopen. What is left is the bulk
-   re-pointing: name the landed cell on every `missing`/`in_progress` row whose
-   behavior has since landed, and register the rest in a phase.
+   plus the Responses `service_tier`), and `spec/crig/ledger_triage_spec.cr` is
+   a ratchet on the re-base's own triage markers, which stand at **1,246** rows
+   (1,293 → 1,246 with the `WireIds` family and the four adapter-pair cells, 13
+   rows). What is left is the bulk re-pointing: name the landed cell on every
+   `missing`/`in_progress` row whose behavior has since landed, and register the
+   rest in a phase — taking a family at a time, since a cluster like the
+   `WireIds`/adapter-pairs one can hide a real gap rather than a stale row.
 2. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement.
 
@@ -131,7 +134,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (412 files, 3505 examples,
+make inventory` must be green at the current commit (412 files, 3510 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -146,9 +149,9 @@ left, in the order to take it:
    re-base left `missing` rows and `in_progress` rows whose reasons are written
    down but whose evidence does not name a landed cell, and rows still carrying
    the v0.42 "will be ported in targeted test pass" boilerplate (now drained to
-   zero and held there by a ratchet). Per the divergence bar those are not
-   divergences: each row either names the landed spec cell or registers its gap
-   in a phase.
+   zero and held there by a ratchet; the re-base's own markers are held at 1,246
+   by a second one). Per the divergence bar those are not divergences: each row
+   either names the landed spec cell or registers its gap in a phase.
 2. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
    and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
@@ -161,12 +164,13 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 412 files, 0 failures (~10 min first compile)
-crystal spec                           # 3505 examples, 0 failures, 0 errors
+crystal spec                           # 3510 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the OpenAI Chat wire's stored form (`make format`, `make lint`,
-`make test`): 412 linted files and 3505 passing examples, 3721 ledger items. The
+Last green with the ledger's `WireIds`/adapter-pairs triage (`make format`,
+`make lint`, `make test`): 412 linted files and 3510 passing examples, 3721
+ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -385,9 +389,31 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | not started |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the ledger's `WireIds` and adapter-pairs triage, and the four gaps
+  it uncovered. Thirteen rows became `ported`: the `WireIds` family
+  (`providers/internal/wire_ids.rs`, already in
+  `src/crig/providers/internal/wire_ids.cr` with
+  `spec/crig/providers/internal/wire_ids_spec.cr`), and the four
+  `full_request_preserves_typed_tool_pairs_across_turns` cells, which were
+  **not** stale — porting them (upstream `wire_ids/tests.rs`'s
+  `adapter_request`/`assert_adapter_pairs` as `spec/support/adapter_pairs.cr`,
+  driven through Anthropic's Messages wire, Cohere's Chat wire, Gemini's
+  Interactions builder and OpenAI's Responses wire in
+  `spec/crig/providers/adapter_pairs_spec.cr`) fixed real divergences: a
+  replayed Responses call states the provider's `call_id`/`fc_…` item id or
+  rig's wire id instead of refusing a call with no provider identity
+  (`OpenAI.function_call_identity`, `ToolResult#wire_call_id`) and writes `id`
+  only for a native `fc_…` id; a Gemini tool result is answered by
+  `call.wire()` instead of refused; Gemini's Interactions builder splits history
+  system messages into `system_instruction` and runs `WireIds` over its turns;
+  and `Content#to_json` writes variants inline (`#[serde(tag = "type")]`)
+  instead of nesting them under a second object. A new
+  `spec/crig/ledger_triage_spec.cr` ratchets the re-base's own triage markers
+  (1,293 → 1,246). Next: the rest of the ledger's triage, a family at a time.
 
 - Phase 9 — the OpenAI Chat wire's stored form, the last piece of the
   wire-storage thread. `ChatWire` held its dialect's facts as separate fields —

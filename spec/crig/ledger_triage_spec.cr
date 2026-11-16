@@ -1,0 +1,45 @@
+require "../spec_helper"
+
+# The v0.43 re-base could match only so much: a row whose symbol was new to
+# this release, or whose key the two baselines spell ambiguously, carries a
+# marker in its note saying it still needs triage — "New in v0.43 (absent from
+# the v0.42 ledger baseline): triage against spec/crig/**" or "New key in
+# v0.43; candidates from the v0.42 ledger". Triaging a row replaces that marker
+# with evidence: the module and the landed cell that covers it, or a work item
+# in the phase that owns the gap (`plans/v43.md` Phase 13).
+#
+# The count is a **ratchet**: it can only fall, so the ledger cannot gain
+# un-triaged rows while the drain is in progress, and a row that is re-pointed
+# without losing its marker still reads as outstanding work.
+#
+# 1,293 → 1,246 with the `WireIds` family and the four adapter-pair cells
+# (`spec/crig/providers/internal/wire_ids_spec.cr`,
+# `spec/crig/providers/adapter_pairs_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 1_246
+
+private LEDGER_TRIAGE_MARKERS = [
+  "triage against spec/crig/**",
+  "New key in v0.43",
+]
+
+private def ledger_untriaged_rows : Array(Array(String))
+  path = File.join(__DIR__, "..", "..", "plans", "inventory", "rust_port_inventory.tsv")
+  File.read(path).lines.compact_map do |line|
+    next if line.starts_with?("#") || line.blank?
+    next unless LEDGER_TRIAGE_MARKERS.any? { |marker| line.includes?(marker) }
+
+    line.split('\t')
+  end
+end
+
+describe "the parity ledger's triage markers" do
+  it "only shrink, and mark rows still waiting for triage" do
+    rows = ledger_untriaged_rows
+
+    rows.size.should be <= LEDGER_UNTRIAGED_LIMIT
+    # A marker is a claim that the row has no evidence yet, so it belongs only
+    # on a `missing` row: re-pointing one without removing the marker would
+    # read as a gap that is already closed.
+    rows.map(&.[2]).uniq.should eq(["missing"])
+  end
+end

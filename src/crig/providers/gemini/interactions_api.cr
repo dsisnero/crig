@@ -784,6 +784,9 @@ module Crig
             new(Kind::FileSearchResult, file_search_result: content)
           end
 
+          # This content as one tagged object (upstream's
+          # `#[serde(tag = "type")]` on `Content`): the variant's own fields
+          # travel beside `type`, not nested under a second object.
           def to_json(json : JSON::Builder) : Nil
             json.object do
               case @kind
@@ -794,54 +797,46 @@ module Crig
                   json.field "annotations", annotations
                 end
               in .image?
-                json.field "type", "image"
-                image = @image.as(ImageContent)
-                image.to_json(json)
+                write_tagged(json, "image", @image.as(ImageContent))
               in .audio?
-                json.field "type", "audio"
-                @audio.as(AudioContent).to_json(json)
+                write_tagged(json, "audio", @audio.as(AudioContent))
               in .document?
-                json.field "type", "document"
-                @document.as(DocumentContent).to_json(json)
+                write_tagged(json, "document", @document.as(DocumentContent))
               in .video?
-                json.field "type", "video"
-                @video.as(VideoContent).to_json(json)
+                write_tagged(json, "video", @video.as(VideoContent))
               in .thought?
-                json.field "type", "thought"
-                @thought.as(ThoughtContent).to_json(json)
+                write_tagged(json, "thought", @thought.as(ThoughtContent))
               in .function_call?
-                json.field "type", "function_call"
-                @function_call.as(FunctionCallContent).to_json(json)
+                write_tagged(json, "function_call", @function_call.as(FunctionCallContent))
               in .function_result?
-                json.field "type", "function_result"
-                @function_result.as(FunctionResultContent).to_json(json)
+                write_tagged(json, "function_result", @function_result.as(FunctionResultContent))
               in .code_execution_call?
-                json.field "type", "code_execution_call"
-                @code_execution_call.as(CodeExecutionCallContent).to_json(json)
+                write_tagged(json, "code_execution_call", @code_execution_call.as(CodeExecutionCallContent))
               in .code_execution_result?
-                json.field "type", "code_execution_result"
-                @code_execution_result.as(CodeExecutionResultContent).to_json(json)
+                write_tagged(json, "code_execution_result", @code_execution_result.as(CodeExecutionResultContent))
               in .url_context_call?
-                json.field "type", "url_context_call"
-                @url_context_call.as(UrlContextCallContent).to_json(json)
+                write_tagged(json, "url_context_call", @url_context_call.as(UrlContextCallContent))
               in .url_context_result?
-                json.field "type", "url_context_result"
-                @url_context_result.as(UrlContextResultContent).to_json(json)
+                write_tagged(json, "url_context_result", @url_context_result.as(UrlContextResultContent))
               in .google_search_call?
-                json.field "type", "google_search_call"
-                @google_search_call.as(GoogleSearchCallContent).to_json(json)
+                write_tagged(json, "google_search_call", @google_search_call.as(GoogleSearchCallContent))
               in .google_search_result?
-                json.field "type", "google_search_result"
-                @google_search_result.as(GoogleSearchResultContent).to_json(json)
+                write_tagged(json, "google_search_result", @google_search_result.as(GoogleSearchResultContent))
               in .mcp_server_tool_call?
-                json.field "type", "mcp_server_tool_call"
-                @mcp_server_tool_call.as(McpServerToolCallContent).to_json(json)
+                write_tagged(json, "mcp_server_tool_call", @mcp_server_tool_call.as(McpServerToolCallContent))
               in .mcp_server_tool_result?
-                json.field "type", "mcp_server_tool_result"
-                @mcp_server_tool_result.as(McpServerToolResultContent).to_json(json)
+                write_tagged(json, "mcp_server_tool_result", @mcp_server_tool_result.as(McpServerToolResultContent))
               in .file_search_result?
-                json.field "type", "file_search_result"
-                @file_search_result.as(FileSearchResultContent).to_json(json)
+                write_tagged(json, "file_search_result", @file_search_result.as(FileSearchResultContent))
+              end
+            end
+          end
+
+          private def write_tagged(json : JSON::Builder, type : String, content : JSON::Serializable) : Nil
+            json.field "type", type
+            JSON.parse(content.to_json).as_h.each do |key, value|
+              json.field key do
+                value.to_json(json)
               end
             end
           end
@@ -882,7 +877,7 @@ module Crig
               text(TextContent.new(content.text.as(Crig::Completion::Text).text))
             in .tool_result?
               tool_result = content.tool_result.as(Crig::Completion::ToolResult)
-              call_id = tool_result.call_id || raise Crig::Completion::MessageError.new("Tool results require call_id for Gemini Interactions API")
+              call_id = tool_result.wire_call_id
               item = tool_result.content.first
               raise Crig::Completion::MessageError.new("Tool result content must be text") unless item.kind.text?
               text_value = item.text.as(Crig::Completion::Text).text
@@ -919,7 +914,7 @@ module Crig
                 FunctionCallContent.new(
                   name: tool_call.function.name,
                   arguments: tool_call.function.arguments,
-                  id: tool_call.call_id || tool_call.id,
+                  id: tool_call.wire_call_id,
                 )
               )
             in .reasoning?
@@ -1014,8 +1009,63 @@ module Crig
               contents = message.content.to_a.map { |content| Content.from_assistant_content(content.as(Crig::Completion::AssistantContent)) }
               new(Role::Model, TurnContent.contents(contents))
             in .system?
-              raise Crig::EncodeError.request("Gemini does not support System messages in chat history")
+              # A system message in the history replays as a user turn's text
+              # (upstream `Step::from_message`'s `System` arm): the Interactions
+              # route states system instructions separately, so a history
+              # message is carried where a turn's words go rather than dropped
+              # or refused.
+              contents = message.content.to_a.map { |content| Content.from_user_content(content.as(Crig::Completion::UserContent)) }
+              new(Role::User, TurnContent.contents(contents))
             end
+          end
+
+          # This turn with its tool calls and results spelled by `wire_ids`
+          # (upstream `create_request_body`'s per-message `WireIds#apply`), so
+          # a call and the result answering it state one id.
+          def with_wire_ids(position : Int32, wire_ids : Crig::Providers::Internal::WireIds) : self
+            contents = @content.contents
+            return self unless contents
+
+            slots = contents.compact_map do |content|
+              case content.kind
+              in .function_call?   then content.function_call.try(&.id)
+              in .function_result? then content.function_result.try(&.call_id)
+              in .text?, .image?, .audio?, .document?, .video?, .thought?,
+                 .code_execution_call?, .code_execution_result?, .url_context_call?,
+                 .url_context_result?, .google_search_call?, .google_search_result?,
+                 .mcp_server_tool_call?, .mcp_server_tool_result?, .file_search_result?
+                nil
+              end
+            end
+            wire_ids.apply(position, slots)
+
+            next_slot = 0
+            rewritten = contents.map do |content|
+              case content.kind
+              in .function_call?
+                call = content.function_call
+                next content unless call
+
+                id = slots[next_slot]
+                next_slot += 1
+                Content.function_call(FunctionCallContent.new(call.name, call.arguments, id))
+              in .function_result?
+                result = content.function_result
+                next content unless result
+
+                id = slots[next_slot]
+                next_slot += 1
+                Content.function_result(
+                  FunctionResultContent.new(result.name, result.is_error, result.result, id)
+                )
+              in .text?, .image?, .audio?, .document?, .video?, .thought?,
+                 .code_execution_call?, .code_execution_result?, .url_context_call?,
+                 .url_context_result?, .google_search_call?, .google_search_result?,
+                 .mcp_server_tool_call?, .mcp_server_tool_result?, .file_search_result?
+                content
+              end
+            end
+            self.class.new(@role, TurnContent.contents(rewritten))
           end
         end
 
@@ -1751,7 +1801,32 @@ module Crig
           end
           history.concat(completion_request.chat_history)
 
-          turns = history.map { |message| Turn.from_completion_message(message) }
+          # A system message is not a turn on this route (upstream
+          # `split_system_messages_from_history`): its text joins the
+          # instructions ahead of the caller's own, in order.
+          history_system = [] of String
+          chat = [] of Crig::Completion::Message
+          history.each do |message|
+            unless message.role.system?
+              chat << message
+              next
+            end
+            message.content.to_a.each do |content|
+              next unless part = content.as?(Crig::Completion::UserContent)
+
+              text = part.text
+              history_system << text.text if text
+            end
+          end
+
+          # Every call and its result carry the same wire id (upstream
+          # `WireIds`): the provider's where it issued one, a request-local
+          # alias where rig did, so a replayed transcript cannot pair a call
+          # with the wrong answer.
+          wire_ids = Crig::Providers::Internal::WireIds.new(chat)
+          turns = chat.map_with_index do |message, position|
+            Turn.from_completion_message(message).with_wire_ids(position, wire_ids)
+          end
           input = InteractionInput.turns(turns)
 
           params = completion_request.additional_params ? AdditionalParameters.from_json_value(completion_request.additional_params.as(JSON::Any)) : AdditionalParameters.new
@@ -1761,7 +1836,11 @@ module Crig
           generation_config.tool_choice = ToolChoice.from_core(completion_request.tool_choice.as(Crig::Completion::ToolChoice)) if completion_request.tool_choice
           generation_config = generation_config.empty? ? nil : generation_config
 
-          system_instruction = completion_request.preamble || params.system_instruction
+          system_instruction = if history_system.empty?
+                                 completion_request.preamble || params.system_instruction
+                               else
+                                 history_system.join("\n\n")
+                               end
           tools = [] of Tool
           completion_request.tools.each { |tool| tools << Tool.from_tool_definition(tool) }
           params.tools.try(&.each { |tool| tools << tool })

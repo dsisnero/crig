@@ -919,20 +919,26 @@ describe Crig::Providers::Gemini::Interactions do
     content.text.not_nil!.text.should eq("Hello")
   end
 
-  it "requires call_id for tool result content" do
+  it "replays a tool result with the call's wire id when the provider issued none" do
     content = Crig::Completion::UserContent.new(
       Crig::Completion::UserContent::Kind::ToolResult,
       tool_result: Crig::Completion::ToolResult.new(
-        "get_weather",
+        "tool-1",
         Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
           Crig::Completion::ToolResultContent.text("ok")
         )
       )
     )
 
-    expect_raises(Crig::Completion::MessageError, /call_id/) do
-      Crig::Providers::Gemini::Interactions::Content.from_user_content(content)
-    end
+    # Upstream `Content::try_from(UserContent::ToolResult)` names the result by
+    # `call.wire()`: the wire requires a call id, so a call rig issued is
+    # answered by the id rig gave it rather than refused.
+    converted = Crig::Providers::Gemini::Interactions::Content.from_user_content(content)
+
+    converted.kind.function_result?.should be_true
+    result = converted.function_result.not_nil!
+    result.call_id.should eq("tool-1")
+    result.result.should eq(JSON::Any.new("ok"))
   end
 
   it "maps response function calls into completion tool calls" do
