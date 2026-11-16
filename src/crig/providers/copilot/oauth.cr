@@ -1,6 +1,7 @@
 require "http/client"
 require "json"
 require "base64"
+require "digest/sha256"
 require "../../wire/secret"
 
 module Crig
@@ -80,11 +81,17 @@ module Crig
           getter token : String?
           getter expires_at : Int64?
           getter endpoints : Endpoints?
+          # The GitHub bootstrap token this key was minted from, hashed: a cached
+          # key is reused only for the token that asked for it (upstream
+          # `bootstrap_token_fingerprint`).
+          @[JSON::Field(emit_null: false)]
+          getter bootstrap_token_fingerprint : String?
 
           def initialize(
             @token : String? = nil,
             @expires_at : Int64? = nil,
             @endpoints : Endpoints? = nil,
+            @bootstrap_token_fingerprint : String? = nil,
           )
           end
 
@@ -96,6 +103,55 @@ module Crig
 
             def initialize(@api : String? = nil, @gateway : String? = nil)
             end
+          end
+
+          # The API base this record names, when it names one: GitHub assigns a
+          # per-account host, so the record carries it rather than the build.
+          def api_base : String?
+            @endpoints.try(&.api)
+          end
+
+          # The same record, bound to the bootstrap token that minted it.
+          def bind_to_bootstrap_token(bootstrap_token : String) : self
+            self.class.new(
+              @token,
+              @expires_at,
+              @endpoints,
+              OAuth.bootstrap_token_fingerprint(bootstrap_token),
+            )
+          end
+
+          # Whether the cached key is still worth sending at all: present,
+          # non-blank, and not expired.
+          def has_live_api_key? : Bool
+            token = @token
+            return false if token.nil? || token.strip.empty?
+
+            expires_at = @expires_at
+            expires_at.nil? || expires_at > Time.utc.to_unix
+          end
+
+          # Whether the record was minted from `bootstrap_token`.
+          def matches_bootstrap_token?(bootstrap_token : String) : Bool
+            @bootstrap_token_fingerprint == OAuth.bootstrap_token_fingerprint(bootstrap_token)
+          end
+
+          # Whether an explicit GitHub-token sign-in may reuse this key: it must
+          # be live *and* minted from that token.
+          def can_reuse_for_bootstrap_token?(bootstrap_token : String) : Bool
+            has_live_api_key? && matches_bootstrap_token?(bootstrap_token)
+          end
+
+          # Whether an OAuth sign-in may reuse this key. A sign-in that names no
+          # bootstrap token cannot tell keys apart, so a live key is reused; one
+          # that names a token must match it.
+          def can_reuse_for_oauth?(bootstrap_token : String?) : Bool
+            return false unless has_live_api_key?
+
+            token = bootstrap_token
+            return true unless token
+
+            matches_bootstrap_token?(token)
           end
         end
 
@@ -279,6 +335,59 @@ module Crig
 
             CopilotApiKeyResponse.from_json(api_response.body)
           end
+        end
+
+        # The fingerprint a cached API key is bound to (upstream
+        # `bootstrap_token_fingerprint`). Upstream hashes with Rust's
+        # `DefaultHasher`; the port uses a SHA-256 prefix, because the binding is
+        # local to the one cache — a key stored by either build simply fails to
+        # match the other's fingerprint and is refreshed, never mis-reused.
+        def self.bootstrap_token_fingerprint(bootstrap_token : String) : String
+          Digest::SHA256.hexdigest(bootstrap_token)[0, 16]
+        end
+
+        # The device-flow poll interval a response states, clamped to at least a
+        # second and defaulting to the build's own wait.
+        def self.normalize_poll_interval_seconds(interval : UInt64?) : UInt64
+          Math.max(interval || DEVICE_CODE_POLL_SLEEP_SECONDS, 1_u64)
+        end
+
+        # How long to wait after a poll failed: unchanged while pending, longer
+        # when GitHub asks the client to slow down, and an error for a poll that
+        # ends the flow (upstream `next_poll_interval_seconds`).
+        def self.next_poll_interval_seconds(
+          current_interval : UInt64,
+          error : String?,
+          error_description : String?,
+        ) : UInt64
+          case error
+          when "authorization_pending"
+            current_interval
+          when "slow_down"
+            current_interval &+ DEVICE_CODE_SLOW_DOWN_SECONDS
+          when "expired_token"
+            raise AuthError.new("GitHub device authorization expired before it completed")
+          when "access_denied"
+            raise AuthError.new("GitHub device authorization was denied")
+          when nil
+            raise AuthError.new("GitHub device authorization failed: unknown error")
+          else
+            raise AuthError.new(format_oauth_error("GitHub device authorization failed", error, error_description))
+          end
+        end
+
+        # `prefix: error (description)`, with the description only when the
+        # endpoint stated one.
+        def self.format_oauth_error(prefix : String, error : String, description : String?) : String
+          trimmed = description.try(&.strip).presence
+          trimmed ? "#{prefix}: #{error} (#{trimmed})" : "#{prefix}: #{error}"
+        end
+
+        # Whether a failed request may be retried once with a fresh access token:
+        # only an auth-shaped refusal says the token was stale (upstream
+        # `should_retry_with_fresh_access_token_status`).
+        def self.should_retry_with_fresh_access_token_status?(status : Int32?) : Bool
+          status == 401 || status == 403
         end
 
         class AuthError < Exception
