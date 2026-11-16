@@ -163,6 +163,13 @@ module Crig
         self.class.new(@id, @function, @call_id, @signature, additional_params, @provider)
       end
 
+      # The result that answers this call (upstream `ToolCall::result`): it
+      # answers under the call's own identity and name, so a pair can never
+      # drift apart.
+      def result(content : Array(Crig::Completion::ToolResultContent)) : Crig::Completion::ToolResult
+        Crig::Completion::ToolResult.new(@id, @function.name, content, @provider)
+      end
+
       def wire_call_id : String
         @provider.try(&.call_id) || @call_id.presence || @id
       end

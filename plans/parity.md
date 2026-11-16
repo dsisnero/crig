@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 412 files, 0 failures and `crystal spec` 3522 examples, 0
+Expect `ameba` 412 files, 0 failures and `crystal spec` 3526 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -136,7 +136,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (412 files, 3522 examples,
+make inventory` must be green at the current commit (412 files, 3526 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -166,12 +166,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 412 files, 0 failures (~10 min first compile)
-crystal spec                           # 3522 examples, 0 failures, 0 errors
+crystal spec                           # 3526 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the request builder's shadowed typed fields (`make format`,
-`make lint`, `make test`): 412 linted files and 3522 passing examples, 3721
+Last green with the message-identity family (`make format`, `make lint`,
+`make test`): 412 linted files and 3526 passing examples, 3721
 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -394,6 +394,22 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the message-identity family, and the two invariants it registered.
+  The port carried identity as ordered parts (`ToolCall#id`, an optional
+  `ProviderCallId`, `wire_call_id`) rather than upstream's tagged `CallId`, and
+  the one piece of behaviour missing from it was `ToolCall#result`: a result is
+  now built from the call it answers, copying its id, provider slots and name,
+  so the pair cannot drift. `spec/crig/completion/tool_call_identity_spec.cr`
+  (4 cells, red first) covers it with the provider-id, dual-wire, local
+  round-trip and empty-correlator cells from `message/tests.rs`. Two invariants
+  upstream states in its types are **registered in Phase 1's deferred list**
+  rather than half-ported: a tool name is never empty (only `ToolResult`
+  refuses one today, and the streamed delta's placeholder `ToolFunction.new("",
+  …)` blocks moving the rule onto `ToolFunction`), and a legacy `ToolCall`
+  carrying a bare `call_id` beside `id` still parses (the identity migration
+  onto `ProviderCallId` is unfinished). The triage ratchet moves to 1,211.
+  Next: the rest of the ledger's triage, a family at a time.
 
 - Phase 13 — the request builder's shadowed typed fields. A passthrough
   parameter that names a typed field was sent beside the typed one with no
