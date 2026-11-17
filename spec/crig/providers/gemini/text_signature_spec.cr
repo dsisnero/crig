@@ -51,6 +51,57 @@ describe "a Gemini text part's signature (v0.43)" do
     JSON.parse(content.parts.first.to_json)["thoughtSignature"].as_s.should eq("sig-text")
   end
 
+  it "round-trips a signed answer text through serde" do
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+        Crig::Completion::AssistantContent.text("signed answer", gemini_signed_text.additional_params),
+      ),
+    )
+
+    restored = Crig::Completion::Message.from_json(message.to_json)
+    text = restored.content.first.as(Crig::Completion::AssistantContent).text.not_nil!
+    GeminiTextExtras.text_thought_signature(text).should eq("sig-text")
+  end
+
+  it "reaches no other wire" do
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+        Crig::Completion::AssistantContent.text("signed answer", gemini_signed_text.additional_params),
+      ),
+    )
+    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [message])
+
+    # The signature is Gemini's: an OpenAI-shaped body states no
+    # `thoughtSignature`, because only the Gemini codecs read the extras.
+    wire = Crig::Providers::OpenAI::OpenAIConfig
+      .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "sk-test")
+      .chat("gpt-4o")
+    encoded = wire.encode(request, Crig::Wire::Mode::Unary)
+    String.new(encoded.body.bytes.not_nil!).includes?("thoughtSignature").should be_false
+  end
+
+  it "keeps a signature-only reasoning block replayable" do
+    reasoning = Crig::Completion::Reasoning.new(
+      [Crig::Completion::ReasoningContent.text("", "sig-only")],
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::Reasoning,
+          reasoning: reasoning,
+          reasoning_issuer: Crig::Completion::Issuer.new(GeminiTextExtras::ISSUER),
+        ),
+      ),
+    )
+
+    content = Crig::Providers::Gemini::Content.from_message(message)
+    content.parts.size.should eq(1)
+    JSON.parse(content.parts.first.to_json)["thoughtSignature"].as_s.should eq("sig-only")
+  end
+
   it "keeps a signed answer text when a reply folds into the conversation" do
     body = %({
       "candidates":[{"content":{"parts":[{"text":"signed answer","thoughtSignature":"sig-text"}],"role":"model"},

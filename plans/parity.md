@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 414 files, 0 failures and `crystal spec` 3554 examples, 0
+Expect `ameba` 415 files, 0 failures and `crystal spec` 3563 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -126,7 +126,9 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    1,159 (the rest of `src/completion/`) → 1,130 (the wire fold's writer
    surface) → 1,071 (the tool-context cluster) → 1,037 (Cohere) → 1,004
    (Copilot) → 959 (Anthropic) → 949 (Gemini's module and caching surfaces) →
-   928 (Gemini's cached-content surface). What is left is the bulk re-pointing: name the landed cell on every
+   928 (Gemini's cached-content surface) → 862 (Gemini's model-listing wires and
+   the rest of the family registered in Phase 9). What is left is the bulk
+   re-pointing: name the landed cell on every
    `missing`/`in_progress` row whose behavior has since landed, and register the
    rest in a phase — taking a family at a time, since a cluster like the
    `WireIds`/adapter-pairs one can hide a real gap rather than a stale row.
@@ -139,7 +141,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (414 files, 3554 examples,
+make inventory` must be green at the current commit (415 files, 3563 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -168,8 +170,8 @@ left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 414 files, 0 failures (~10 min first compile)
-crystal spec                           # 3554 examples, 0 failures, 0 errors
+ameba src spec                         # 415 files, 0 failures (~10 min first compile)
+crystal spec                           # 3563 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
@@ -397,6 +399,21 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — Gemini's model-listing wires, and the family's triage closed.
+  The listing route had no wire: `Wire::Models` (GenerateContent, credential as
+  the query's last pair) and `Wire::InteractionsModels` (the same route, the
+  credential in an `x-goog-api-key` header) now share `ModelsDecoder`, which
+  folds a page into its models — `baseModelId` or the resource name without
+  `models/`, the display fields and published limits — and drops an empty cursor
+  instead of re-sending it; both store as their configuration alone. Coverage:
+  `spec/crig/providers/gemini/wire/models_spec.cr` (6 cells, red first). The
+  completion and cached-request cells map, and the remaining 24 Gemini rows are
+  a documented gap registered in **Phase 9's deferred list**: the
+  GenerateContent, embedding and Interactions wires (the port still drives
+  completions and embeddings through the legacy client path, and Phase 8's
+  `Model::caching` waits on GenerateContent too). The triage ratchet moves to
+  862. Next: the OpenAI family.
 
 - Phase 13 — Gemini's cached-content surface, verified whole. The builder
   (`NewCachedContent`) carries upstream's `new`/`content_block`/`tools`/

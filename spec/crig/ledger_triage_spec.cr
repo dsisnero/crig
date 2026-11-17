@@ -24,8 +24,10 @@ require "../spec_helper"
 # Copilot family, → 959 with the Anthropic family, → 949 with Gemini's module and
 # caching surfaces (`spec/crig/providers/gemini/text_signature_spec.cr`), then
 # → 928 with Gemini's cached-content surface
-# (`spec/crig/providers/gemini/cached_content_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 928
+# (`spec/crig/providers/gemini/cached_content_spec.cr`), then → 862 with Gemini's
+# model-listing wires, its completion/cached-request cells, and the rest of the
+# family registered in Phase 9 (`spec/crig/providers/gemini/wire/models_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 862
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

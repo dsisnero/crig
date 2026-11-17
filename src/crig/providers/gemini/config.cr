@@ -41,6 +41,18 @@ module Crig
           self.class.new(api_key, @base_url)
         end
 
+        # The model-listing wire (upstream `GeminiConfig::models`).
+        def models : Wire::Models
+          Wire::Models.new(self)
+        end
+
+        # The Interactions family's model-listing wire (upstream
+        # `GeminiConfig::interactions_models`): the same route, the credential
+        # in an `x-goog-api-key` header.
+        def interactions_models : Wire::InteractionsModels
+          Wire::InteractionsModels.new(self)
+        end
+
         # Build a GenerateContent URI, appending the API key after any path
         # query. The credential is part of the URI, so it must not be logged.
         def uri(path : String) : String
