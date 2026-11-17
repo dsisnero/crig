@@ -1464,11 +1464,19 @@ module Crig
             message.content.map(&.to_completion_content)
           in .function_call?
             function_call = @function_call || raise Crig::ProviderError.response("Missing OpenAI output function call")
+            # Arguments are parsed at consumption time, as the stream parses
+            # them (upstream `FunctionCallArguments::parse`). A restatement
+            # whose bytes do not parse is no call: upstream closes it with
+            # `IfMalformed::Drop`, so a truncated item never becomes a tool
+            # call.
+            arguments = parsed_function_arguments(function_call.arguments)
+            return [] of Crig::Completion::AssistantContent unless arguments
+
             [Crig::Completion::AssistantContent.tool_call_with_call_id(
               function_call.id,
               function_call.call_id,
               function_call.name,
-              function_call.arguments,
+              arguments,
             )]
           in .reasoning?
             reasoning = @reasoning || raise Crig::ProviderError.response("Missing OpenAI output reasoning")
@@ -1482,6 +1490,19 @@ module Crig
           if message = @message
             message.id
           end
+        end
+
+        # A function call's arguments as the JSON the model reads, or nil when
+        # the wire bytes do not parse (upstream `FunctionCallArguments::parse`
+        # over an empty string yields `{}`).
+        private def parsed_function_arguments(arguments : JSON::Any) : JSON::Any?
+          if text = arguments.as_s?
+            Crig::JSONUtils.parse_tool_arguments(text)
+          else
+            arguments
+          end
+        rescue JSON::ParseException
+          nil
         end
       end
 
@@ -2365,6 +2386,68 @@ module Crig
 
         def self.system_message(content : String) : self
           new(InputContent.message(Message.system(content)), Role::System)
+        end
+
+        # The tool id slots this item carries: one for a function call's
+        # `call_id`, one for a function-call output's (upstream
+        # `message_with_tool_ids`'s slot walk).
+        def tool_slot_count : Int32
+          case input.kind
+          in .function_call?, .function_call_output? then 1
+          in .message?, .reasoning?, .compaction?    then 0
+          end
+        end
+
+        # This item with its `call_id` replaced by the request's planned
+        # spelling.
+        def with_call_id(id : String) : self
+          case input.kind
+          in .function_call?
+            if call = input.function_call
+              return self.class.new(
+                InputContent.function_call(
+                  OutputFunctionCall.new(call.arguments, id, call.id, call.name, call.status),
+                ),
+                @role,
+              )
+            end
+            self
+          in .function_call_output?
+            if output = input.function_call_output
+              return self.class.new(
+                InputContent.function_call_output(
+                  ToolResult.new(id, output.output, output.status, output.output_content),
+                ),
+                @role,
+              )
+            end
+            self
+          in .message?, .reasoning?, .compaction?
+            self
+          end
+        end
+
+        # Assign one source message's planned ids across the items it converted
+        # to, in source order (upstream `WireIds#apply`). Conversion may split
+        # text into several items but keeps every call and output, so the
+        # counts must agree.
+        def self.assign_wire_tool_ids(
+          items : Array(InputItem),
+          spellings : Array(String),
+          message_index : Int32,
+        ) : Nil
+          slots = items.sum(&.tool_slot_count)
+          if slots != spellings.size
+            raise Crig::Providers::Internal::WireSlotCount.new(message_index, spellings.size, slots)
+          end
+
+          offset = 0
+          items.each_with_index do |item, index|
+            next unless item.tool_slot_count == 1
+
+            items[index] = item.with_call_id(spellings[offset])
+            offset += 1
+          end
         end
 
         def self.from_completion_message(message : Crig::Completion::Message) : Array(self)

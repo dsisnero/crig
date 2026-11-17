@@ -81,36 +81,34 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 It is a drain, not a build: each `missing`/`in_progress` row either names the
 landed cell that covers it or registers its gap in the phase that owns it. Take
 one family per commit, verify every row against `src/` and `spec/` first, and
-expect **roughly one real gap per family** — the last ten slices found: the
+expect **roughly one real gap per family** — the last eleven slices found: the
 `WireIds`/adapter pairing, the completion response's accessors, the builder's
 shadowed typed fields and provider-tool ordering, `ToolCall#result`,
 `ToolDefinition`'s empty name, `ToolContext#inspect`/`#empty?`, the tool
 result's `into_result`/`with_output`, Copilot's codex routing and chat-route
-wire options, Gemini's text-signature extras, and OpenAI Chat's video parts,
-planned tool ids and structured reasoning replay.
+wire options, Gemini's text-signature extras, OpenAI Chat's video parts,
+planned tool ids and structured reasoning replay, and the Responses family's
+tool ids, reply message id and websocket close reason.
 
-**Where the ledger stands: 837 rows still carry a triage marker** (from 1,293).
+**Where the ledger stands: 785 rows still carry a triage marker** (from 1,293).
 Closed families: `src/completion/`, `src/tool/`, `src/operation/`, the Cohere,
-Copilot, Anthropic and Gemini provider families, and now **OpenAI's
-chat-completions family** (`providers/openai/completion/*`). Gemini's triage is
+Copilot, Anthropic and Gemini provider families, **OpenAI's chat-completions
+family** (`providers/openai/completion/*`) and **OpenAI's Responses family**
+(`providers/openai/responses_api/*`). Gemini's triage is
 closed with **24 rows registered** in `plans/v43.md` Phase 9 (its GenerateContent,
 embedding and Interactions wires — the port still drives completions and
 embeddings through the legacy client path).
 
 **Next session, in order:**
 
-1. **`providers/openai` (~135 rows left)** — the largest family and the least
-   verified surface in the ledger. The chat-completions slice landed (three
-   gaps closed: video parts, planned tool ids, structured reasoning replay); two
-   commits remain:
-   - `providers/openai/responses_api/*` — the DTOs, the streaming items, the
-     tool/`service_tier`/reasoning fields. Cells map to
-     `spec/crig/providers/openai/responses_*_spec.cr`; that wire's own tool-id
-     planning (upstream runs `WireIds` over its history too) is the likeliest
-     real gap there.
-   - `providers/openai/wire*` — the dialect table, quirks and the wire tests
-     (~88 rows: `wire.rs`, `wire/modality.rs`, `wire/route*.rs`,
-     `wire/dialects.rs`, `wire/dto*.rs`, `wire/chat*.rs`).
+1. **`providers/openai/wire*` (~88 rows)** — the last OpenAI family and the
+   least verified surface in the ledger: `wire.rs`, `wire/modality.rs`,
+   `wire/route*.rs`, `wire/dialects.rs`, `wire/dto*.rs` and `wire/chat*.rs`.
+   The two commits before it closed OpenAI's chat-completions and Responses
+   families (seven gaps: video parts, planned tool ids, structured reasoning
+   replay, the Responses tool ids, the reply's message id, unparseable
+   restatements, and a websocket close reason). Expect the dialect table's
+   modality/key quirks and the route table to hide the next one.
 2. **The registration passes** — the biggest ratchet movement available, and
    pure honesty work: `observe` (82), `serve` (73), `effect` (73), `client` (57),
    `error` (28), `streaming` (21), `test_utils` (28). These symbols are unported
@@ -133,11 +131,11 @@ re-open either phase's landed work.
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
 source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
 phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 837 and can only fall — lower the constant in the same commit that
+markers at 785 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (415 files, 3,576 examples,
+make inventory` must be green at the current commit (415 files, 3,595 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -170,12 +168,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 415 files, 0 failures (~10 min first compile)
-crystal spec                           # 3576 examples, 0 failures, 0 errors
+crystal spec                           # 3595 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with OpenAI's chat-completions family (this commit; `make format`,
-`make lint`, `make test`): 415 linted files and 3,576 passing examples, 3,721
+Last green with OpenAI's Responses family (this commit; `make format`,
+`make lint`, `make test`): 415 linted files and 3,595 passing examples, 3,721
 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -395,9 +393,34 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 837**, with `src/completion/`, `src/tool/`, `src/operation/`, the Cohere, Copilot, Anthropic and Gemini families and OpenAI's chat-completions slice triaged. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 785**, with `src/completion/`, `src/tool/`, `src/operation/`, the Cohere, Copilot, Anthropic and Gemini families and OpenAI's chat-completions and Responses slices triaged. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — OpenAI's Responses family, and the four gaps it hid. Most of the 52
+  rows mapped onto the existing Responses specs (phase replay and slots,
+  metadata, terminal statuses, strict tools, websockets, compaction). Four
+  behaviors were not: **request-local tool ids** were never planned on this
+  wire, so a rig-issued call went out under a random core id while the Chat wire
+  spelled `tool-<n>` — `ResponsesRequestBuilder#build` now runs `WireIds` over
+  the source history and `InputItem.assign_wire_tool_ids`/`#with_call_id` assign
+  the spelling in source order; **the reply's message id** preferred the
+  terminal body's first message item where upstream's recorded
+  `output_item.done` id outranks it, so a gateway that renamed items mid-stream
+  reported the wrong `msg_…`; **an unparseable function-call restatement became
+  a tool call** (upstream closes it with `IfMalformed::Drop`); and a
+  **websocket close frame** flattened to a fixed sentence instead of the peer's
+  own reason. The pass also made the *unary* Responses fold parse a call's
+  arguments where it had passed the wire string through — the fold-parity cell
+  caught the streamed/unary disagreement. Coverage:
+  `responses_api/streaming_classification_spec.cr` (4),
+  `responses_api/streaming_restatement_spec.cr` (11),
+  `responses_tool_ids_spec.cr` (2), a websocket close-reason cell and the
+  explicitly strict wire tool beside a caller's non-strict one. Two cells stay
+  on the wire because the legacy `ResponsesCompletionModel` fold attributes text
+  by item id rather than by output slot; that divergence is registered in Phase
+  9's deferred list with its stand-in and the specs to keep green. The triage
+  ratchet moves to 785. Next: the OpenAI `wire*` family.
 
 - Phase 13 — OpenAI's chat-completions family, and the three gaps it hid.
   Most rows mapped (the image tool-result gate, refusals, `service_tier`,

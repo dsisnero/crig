@@ -135,6 +135,36 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       tool["parameters"]["additionalProperties"].should eq(JSON::Any.new(false))
     end
 
+    # Ported from `responses_api/tests.rs`
+    # (`responses_explicit_strict_tool_stays_strict_on_a_default_wire`): a wire
+    # that names its own strict tool adds it to the caller's request rather than
+    # replacing what the caller asked for, and strictness is per tool.
+    it "keeps an explicitly strict wire tool beside the caller's non-strict one" do
+      wire = Crig::Providers::OpenAI::OpenAIConfig
+        .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "test-key")
+        .responses("gpt-4o-mini")
+        .with_tool(Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(
+          "lookup",
+          "Look something up",
+          JSON.parse(%({"type":"object","properties":{"q":{"type":"string"}}})),
+        ))
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+        .tool(Crig::Completion::ToolDefinition.new(
+          "get_weather",
+          "Get the weather",
+          Crig::Providers::OpenAI::WEATHER_TOOL_PARAMS,
+        ))
+        .build
+
+      payload = wire.responses_request(request, false).to_json_value
+      tools = payload["tools"].as_a
+
+      tools.size.should eq(2)
+      tools[0]["strict"].should eq(JSON::Any.new(false))
+      tools[1]["strict"].should eq(JSON::Any.new(true))
+      tools[1]["parameters"]["additionalProperties"].should eq(JSON::Any.new(false))
+    end
+
     it "with_strict_tools leaves hosted tools unchanged" do
       model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
         .with_strict_tools

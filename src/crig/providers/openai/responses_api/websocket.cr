@@ -265,11 +265,22 @@ module Crig
         end
 
         def initialize(@model : ResponsesCompletionModel, @socket : HTTP::WebSocket, @event_timeout : Time::Span? = nil)
-          @events = Channel(String | Symbol).new
+          @events = Channel(String | ClosedFrame).new
           @socket.on_message { |message| @events.send(message) }
-          @socket.on_close { |_code, _reason| @events.send(:closed) rescue nil }
+          @socket.on_close { |code, reason| @events.send(ClosedFrame.new(code.value, reason)) rescue nil }
           spawn { @socket.run }
         end
+
+        # The failure a close frame mid-turn states (upstream
+        # `websocket_frame_to_text`): the peer's own reason, or that it gave
+        # none.
+        def self.closed_message(reason : String?) : String
+          stated = reason.try(&.strip).presence || "without a close reason"
+          "The OpenAI websocket connection closed #{stated}"
+        end
+
+        # A close frame, with the peer's code and reason.
+        record ClosedFrame, code : Int32, reason : String
 
         def previous_response_id : String?
           @previous_response_id
@@ -376,12 +387,13 @@ module Crig
           end
         end
 
-        private def payload_to_string(payload : String | Symbol) : String
-          if payload.is_a?(String)
+        private def payload_to_string(payload : String | ClosedFrame) : String
+          case payload
+          in String
             payload
-          else
+          in ClosedFrame
             @closed = true
-            raise Crig::ProviderError.provider("The OpenAI websocket connection closed before the turn finished")
+            raise Crig::ProviderError.provider(self.class.closed_message(payload.reason))
           end
         end
 

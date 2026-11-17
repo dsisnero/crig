@@ -32,8 +32,13 @@ require "../spec_helper"
 # (`spec/crig/providers/openai/wire/chat_tool_ids_spec.cr`), the video part
 # (`spec/crig/providers/openai/chat_video_part_spec.cr`), structured reasoning
 # replay (`spec/crig/providers/openai/wire/chat_reasoning_detail_replay_spec.cr`)
-# and the mapping rows behind them.
-private LEDGER_UNTRIAGED_LIMIT = 837
+# and the mapping rows behind them, then → 785 with OpenAI's Responses family:
+# its frame classification and streamed restatements
+# (`spec/crig/providers/openai/responses_api/streaming_classification_spec.cr`,
+# `.../streaming_restatement_spec.cr`), the request's planned tool ids
+# (`spec/crig/providers/openai/responses_tool_ids_spec.cr`), the websocket close
+# reason and the wire's own strict tool.
+private LEDGER_UNTRIAGED_LIMIT = 785
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

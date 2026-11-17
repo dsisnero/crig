@@ -34,13 +34,20 @@ module Crig
             end
           end
 
+          # Every call and output of the request spells its id the wire's own
+          # way (upstream's `ResponsesRequestParams` runs `WireIds` over the
+          # history): a provider's id as it is, an id rig issued as a
+          # request-local alias that no provider id of this request uses.
+          history = [] of Crig::Completion::Message
           if documents = request.normalized_documents
-            input_items.concat(InputItem.from_completion_message(documents))
+            history << documents
           end
+          history.concat(request.chat_history.to_a)
+          tool_ids = Crig::Providers::Internal::WireIds.new(history)
 
           lifting_system_messages = true
           lifted_system_messages = false
-          request.chat_history.each do |message|
+          history.each_with_index do |message, position|
             lift_system_message = case @system_instructions_placement
                                   in .instructions?
                                     lifting_system_messages && message.role.system?
@@ -55,7 +62,9 @@ module Crig
               next
             end
             lifting_system_messages = false
-            input_items.concat(InputItem.from_completion_message(message))
+            converted = InputItem.from_completion_message(message)
+            InputItem.assign_wire_tool_ids(converted, tool_ids.spellings(position), position)
+            input_items.concat(converted)
           end
 
           if input_items.empty?

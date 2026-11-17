@@ -554,6 +554,11 @@ module Crig
           current_text_part : String? = nil
           part_of_item = {} of String => String
           snapshot_publications = [] of OutputMessage
+          # The assistant message id the reply names: the last message item an
+          # `output_item.done` stated, else the terminal body's first message
+          # item (upstream `Out::message_id` outranking `record_terminal`'s).
+          done_message_id : String? = nil
+          terminal_message_id : String? = nil
 
           # A terminal `response.completed` payload, once one arrived.
           terminal : CompletionResponsePayload? = nil
@@ -608,6 +613,7 @@ module Crig
                 response_chunk.response.output.each_with_index do |output, index|
                   message = output.message
                   next unless message
+                  terminal_message_id ||= message.id unless message.id.empty?
                   note_message_item(message, index.to_i64, message_items, message_item_phases, message_item_slots)
                   note_message_fields(message, message_item_fields)
                   # A message no delta built (a gateway that states its answer
@@ -645,15 +651,20 @@ module Crig
                 when .function_call?
                   function_call = require_function_call(item)
                   internal_call_id = tool_call_internal_ids[function_call.id]? || Random::Secure.hex(8).tap { |value| tool_call_internal_ids[function_call.id] = value }
-                  tool_calls << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).tool_call(
-                    Crig::RawStreamingToolCall.new(
-                      function_call.id,
-                      function_call.name,
-                      function_call.arguments,
-                      internal_call_id,
-                      function_call.call_id,
+                  # A restatement whose arguments do not parse is no call:
+                  # upstream closes it with `IfMalformed::Drop`, so a
+                  # truncated item never reaches the model as a tool call.
+                  if parsed = parsed_arguments(function_call.arguments)
+                    tool_calls << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).tool_call(
+                      Crig::RawStreamingToolCall.new(
+                        function_call.id,
+                        function_call.name,
+                        parsed,
+                        internal_call_id,
+                        function_call.call_id,
+                      )
                     )
-                  )
+                  end
                 when .reasoning?
                   reasoning = require_reasoning(item)
                   raw_choices.concat(reasoning_choices_from_done_item(reasoning))
@@ -668,7 +679,8 @@ module Crig
                     raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_end(part_of(part_id))
                     current_text_part = nil
                   end
-                  raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id)
+                  raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id) unless message.id.empty?
+                  done_message_id = message.id unless message.id.empty?
                 when .compaction?, .unknown?
                   # An unmodeled item (a hosted-tool result) or an opaque
                   # compaction item reaches the consumer verbatim, as the
@@ -725,7 +737,12 @@ module Crig
             end
             raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).text_end(part)
             started_parts << message.id
-            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(message.id)
+          end
+
+          # A reply whose items no `output_item.done` named still has one
+          # assistant message: the terminal body's first message item.
+          if done_message_id.nil? && (id = terminal_message_id)
+            raw_choices << Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).message_id(id)
           end
 
           # Every message item's extras land once, at the end, on the text part
@@ -756,6 +773,18 @@ module Crig
 
         private def require_function_call(item : Output) : OutputFunctionCall
           item.function_call || raise Crig::ProviderError.response("Missing OpenAI function call output")
+        end
+
+        # A restated call's arguments as the JSON the model reads, or nil when
+        # the bytes do not parse (upstream `FunctionCallArguments::parse`).
+        private def parsed_arguments(arguments : JSON::Any) : JSON::Any?
+          if text = arguments.as_s?
+            Crig::JSONUtils.parse_tool_arguments(text)
+          else
+            arguments
+          end
+        rescue JSON::ParseException
+          nil
         end
 
         private def require_reasoning(item : Output) : OutputReasoning

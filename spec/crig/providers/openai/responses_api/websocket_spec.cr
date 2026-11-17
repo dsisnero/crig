@@ -85,6 +85,20 @@ describe Crig::Providers::OpenAI do
     delta_event.not_nil!.kind.item?.should be_true
   end
 
+  # Ported from `responses_api/websocket/tests.rs`
+  # (`websocket_frame_to_text_maps_control_frames`): a close frame mid-turn is
+  # the peer's own reason, or the fact that it gave none.
+  it "names the peer's close reason, or that it gave none" do
+    session = Crig::Providers::OpenAI::ResponsesWebSocketSession
+
+    session.closed_message("server restarting")
+      .should eq("The OpenAI websocket connection closed server restarting")
+    session.closed_message(nil)
+      .should eq("The OpenAI websocket connection closed without a close reason")
+    session.closed_message("")
+      .should eq("The OpenAI websocket connection closed without a close reason")
+  end
+
   it "skips unknown websocket events" do
     Crig::Providers::OpenAI.parse_server_event(%({"type":"response.some_future_event","data":"hello"})).should be_nil
   end
