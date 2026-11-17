@@ -70,6 +70,24 @@ module Crig::Tool
       end
     end
 
+    it "is empty only when neither inbound values nor result metadata remain" do
+      context = ToolContext.new
+      context.empty?.should be_true
+
+      context.insert(1_u32)
+      context.empty?.should be_false
+      context.remove(UInt32)
+      context.empty?.should be_true
+
+      # Result metadata is part of the context too (upstream
+      # `ToolContext::is_empty` checks both maps), so a context holding only
+      # published results is not empty.
+      context.insert_result("meta")
+      context.empty?.should be_false
+      # `size` still counts inbound values only, as upstream's `len` does.
+      context.size.should eq(0)
+    end
+
     it "result metadata round trips and requires" do
       c = ToolContext.new
       c.insert_result(7_u32)

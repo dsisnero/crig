@@ -76,12 +76,17 @@ module Crig
         !!(@inbound.try(&.has_key?({{ T.name.stringify }})))
       end
 
+      # The inbound values this context holds (upstream `ToolContext::len`,
+      # which counts the inbound map only).
       def size : Int32
         @inbound.try(&.size) || 0
       end
 
+      # Whether the context holds nothing at all: no inbound values and no
+      # result metadata (upstream `ToolContext::is_empty`, which checks both).
       def empty? : Bool
-        size == 0
+        results = @result
+        size == 0 && (results.nil? || results.empty?)
       end
 
       # -- Result metadata --
