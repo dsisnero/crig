@@ -133,6 +133,7 @@ module Crig
                 gateway: provider_name,
                 upstream_reasoning_issuer: quirks.upstream_reasoning_issuer?,
                 supports_tools: quirks.supports_tools?,
+                reasoning_details: quirks.reasoning_details?,
               )
               typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
               typed = prepare(typed)

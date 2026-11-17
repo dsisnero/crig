@@ -101,17 +101,22 @@ module Crig
           @ids[{message, content}]?
         end
 
-        # Assign one converted message's id slots, in the source message's
-        # tool-content order. Conversion may split or drop text and reasoning
-        # but keeps every call and result, so the counts must agree. The slots
-        # are left unchanged when they do not.
-        def apply(message : Int32, slots : Array(String)) : Nil
+        # One message's spellings, in content order.
+        def spellings(message : Int32) : Array(String)
           planned = [] of {Int32, String}
           @ids.each do |(entry, content), id|
             planned << {content, id} if entry == message
           end
           planned.sort_by! { |(content, _)| content }
-          spellings = planned.map { |(_, id)| id }
+          planned.map { |(_, id)| id }
+        end
+
+        # Assign one converted message's id slots, in the source message's
+        # tool-content order. Conversion may split or drop text and reasoning
+        # but keeps every call and result, so the counts must agree. The slots
+        # are left unchanged when they do not.
+        def apply(message : Int32, slots : Array(String)) : Nil
+          spellings = self.spellings(message)
           if spellings.size != slots.size
             raise WireSlotCount.new(message, spellings.size, slots.size)
           end

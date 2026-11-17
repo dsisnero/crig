@@ -1,4 +1,5 @@
 require "http/client"
+require "./wire/chat/reasoning_detail"
 
 module Crig
   module Providers
@@ -350,12 +351,24 @@ module Crig
           end
         end
 
+        # A `video_url` content part: a public URL or a base64 data URI, as the
+        # OpenAI-compatible providers that carry video (OpenRouter) send it.
+        struct VideoUrl
+          include JSON::Serializable
+
+          getter url : String
+
+          def initialize(@url : String)
+          end
+        end
+
         struct UserContent
           enum Kind
             Text
             Image
             Audio
             File
+            Video
           end
 
           getter kind : Kind
@@ -363,6 +376,7 @@ module Crig
           getter image_url : ImageUrl?
           getter input_audio : InputAudio?
           getter file : FileData?
+          getter video_url : VideoUrl?
 
           def initialize(
             @kind : Kind,
@@ -370,6 +384,7 @@ module Crig
             @image_url : ImageUrl? = nil,
             @input_audio : InputAudio? = nil,
             @file : FileData? = nil,
+            @video_url : VideoUrl? = nil,
           )
           end
 
@@ -387,6 +402,10 @@ module Crig
 
           def self.file(file : FileData) : self
             new(Kind::File, file: file)
+          end
+
+          def self.video(url : String) : self
+            new(Kind::Video, video_url: VideoUrl.new(url))
           end
 
           def self.from_string(text : String) : self
@@ -418,6 +437,12 @@ module Crig
                   json.field "file" do
                     file.to_json(json)
                   end
+                in .video?
+                  video = @video_url || raise Crig::EncodeError.request("Missing OpenAI video content")
+                  json.field "type", "video_url"
+                  json.field "video_url" do
+                    video.to_json(json)
+                  end
                 end
               end
             end
@@ -425,13 +450,8 @@ module Crig
         end
 
         struct ToolResultContent
-          include JSON::Serializable
-
-          @[JSON::Field(key: "type")]
-          getter type : ToolResultContentType = ToolResultContentType::Text
-          @[JSON::Field(emit_null: false)]
+          getter type : ToolResultContentType
           getter text : String?
-          @[JSON::Field(key: "image_url", emit_null: false)]
           getter image_url : ImageUrl?
 
           def initialize(
@@ -451,6 +471,44 @@ module Crig
 
           def has_image? : Bool
             @type.image_url?
+          end
+
+          # The text of this part, or nil for a non-text part (upstream
+          # `ToolResultContent::as_text`).
+          def as_text? : String?
+            @type.text? ? @text : nil
+          end
+
+          # A part tagged by its wire spelling (upstream's `#[serde(tag = "type")]`
+          # over `text`/`image_url`), so a recorded tool result round-trips
+          # rather than only being written.
+          def self.new(pull : JSON::PullParser) : self
+            object = JSON::Any.new(pull).as_h? ||
+                     raise Crig::ProviderError.response("OpenAI tool-result content must be an object")
+            case object["type"]?.try(&.as_s?)
+            when "text"
+              from_string(object["text"]?.try(&.as_s?) || "")
+            when "image_url"
+              image = object["image_url"]? ||
+                      raise Crig::ProviderError.response("OpenAI image part is missing its image_url")
+              new(type: ToolResultContentType::ImageUrl, image_url: ImageUrl.from_json(image.to_json))
+            else
+              raise Crig::ProviderError.response(
+                "Unsupported OpenAI tool-result content type: #{object["type"]?.try(&.as_s?)}"
+              )
+            end
+          end
+
+          def to_json(json : JSON::Builder) : Nil
+            json.object do
+              json.field "type", @type.to_wire
+              if text = @text
+                json.field "text", text
+              end
+              if image = @image_url
+                json.field "image_url" { image.to_json(json) }
+              end
+            end
           end
         end
 
@@ -482,7 +540,7 @@ module Crig
           def as_text : String
             case @kind
             in .array?
-              (@array_value || [] of ToolResultContent).map { |part| part.text || "" }.join('\n')
+              (@array_value || [] of ToolResultContent).compact_map(&.as_text?).join('\n')
             in .string?
               @string_value || ""
             end
@@ -711,10 +769,10 @@ module Crig
           getter name : String?
           getter tool_calls : Array(ToolCall)
           getter reasoning_content : String?
-          # Structured reasoning details a gateway forwards from its upstream,
-          # kept raw for the wire to model. Read-only here: the replay shape
-          # this message serializes is unchanged (upstream #2538).
-          getter reasoning_details : Array(JSON::Any)
+          # Structured reasoning details a gateway forwards from its upstream
+          # (upstream `ReasoningDetails`, #2538): modeled on both sides, so a
+          # decoded turn replays with its signatures and blobs intact.
+          getter reasoning_details : Array(Wire::Chat::ReasoningDetail)
           getter tool_call_id : String?
           getter tool_result_content : ToolResultContentValue?
 
@@ -730,7 +788,7 @@ module Crig
             @reasoning_content : String? = nil,
             @tool_call_id : String? = nil,
             @tool_result_content : ToolResultContentValue? = nil,
-            @reasoning_details : Array(JSON::Any) = [] of JSON::Any,
+            @reasoning_details : Array(Wire::Chat::ReasoningDetail) = [] of Wire::Chat::ReasoningDetail,
           )
           end
 
@@ -763,12 +821,76 @@ module Crig
             new(Kind::User, user_content: content, name: name)
           end
 
-          def self.assistant(content : Array(AssistantContent), tool_calls : Array(ToolCall) = [] of ToolCall, refusal : String? = nil, audio : AudioAssistant? = nil, name : String? = nil, reasoning_content : String? = nil) : self
-            new(Kind::Assistant, assistant_content: content, tool_calls: tool_calls, refusal: refusal, audio: audio, name: name, reasoning_content: reasoning_content)
+          def self.assistant(content : Array(AssistantContent), tool_calls : Array(ToolCall) = [] of ToolCall, refusal : String? = nil, audio : AudioAssistant? = nil, name : String? = nil, reasoning_content : String? = nil, reasoning_details : Array(Wire::Chat::ReasoningDetail) = [] of Wire::Chat::ReasoningDetail) : self
+            new(
+              Kind::Assistant,
+              assistant_content: content,
+              tool_calls: tool_calls,
+              refusal: refusal,
+              audio: audio,
+              name: name,
+              reasoning_content: reasoning_content,
+              reasoning_details: reasoning_details,
+            )
           end
 
           def self.tool_result(tool_call_id : String, content : ToolResultContentValue) : self
             new(Kind::ToolResult, tool_call_id: tool_call_id, tool_result_content: content)
+          end
+
+          # The tool id slots this message carries: one per call, one per
+          # result (upstream `message_with_tool_ids`'s slot walk).
+          def tool_slot_count : Int32
+            kind.tool_result? ? 1 : @tool_calls.size
+          end
+
+          # This message with its tool ids replaced by `ids`, in source order.
+          def with_tool_ids(ids : Array(String)) : self
+            if kind.tool_result?
+              return self.class.new(
+                @kind,
+                tool_call_id: ids.first,
+                tool_result_content: @tool_result_content,
+              )
+            end
+
+            calls = @tool_calls.each_with_index.map do |call, index|
+              ToolCall.new(ids[index], call.function, call.type)
+            end.to_a
+            self.class.new(
+              @kind,
+              assistant_content: @assistant_content,
+              refusal: @refusal,
+              audio: @audio,
+              name: @name,
+              tool_calls: calls,
+              reasoning_content: @reasoning_content,
+              reasoning_details: @reasoning_details,
+            )
+          end
+
+          # Assign one source message's planned ids across the messages it
+          # converted to. Conversion may split or drop text and reasoning but
+          # keeps every call and result, so the counts must agree; a message
+          # the plan does not cover is left alone.
+          def self.assign_wire_tool_ids(
+            converted : Array(Message),
+            spellings : Array(String),
+            message_index : Int32,
+          ) : Nil
+            slots = converted.sum(&.tool_slot_count)
+            if slots != spellings.size
+              raise Crig::Providers::Internal::WireSlotCount.new(message_index, spellings.size, slots)
+            end
+
+            offset = 0
+            converted.each_with_index do |message, index|
+              size = message.tool_slot_count
+              next if size.zero?
+
+              converted[index] = message.with_tool_ids(spellings[offset, size])
+              offset += size
+            end
           end
 
           # OpenAI Chat Completions reports a structured-output refusal beside
@@ -802,7 +924,7 @@ module Crig
                 name: hash["name"]?.try(&.as_s?),
                 tool_calls: tool_calls,
                 reasoning_content: hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
-                reasoning_details: hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any,
+                reasoning_details: Wire::Chat::ReasoningDetail.details(hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any),
               )
             when "tool"
               content = parse_tool_result_content(hash["content"])
@@ -867,6 +989,31 @@ module Crig
             end
           end
 
+          # The `video_url` part a video becomes: a URL as it is, base64 bytes
+          # as a data URI in their own mime type. A source a string cannot
+          # carry is refused (upstream's `message::UserContent::Video` arm).
+          private def self.video_user_content(video : Crig::Completion::Video) : UserContent
+            data = video.data
+            case data.kind
+            in .url?
+              UserContent.video(data.string_value || raise Crig::EncodeError.request("Video has no data"))
+            in .base64?
+              media_type = video.media_type || raise Crig::EncodeError.request(
+                "Video media type required for base64 encoding")
+              bytes = data.string_value || raise Crig::EncodeError.request("Video has no data")
+              mime = Crig::Completion::MimeType.video_to_mime_type(media_type)
+              UserContent.video("data:#{mime};base64,#{bytes}")
+            in .raw?
+              raise Crig::EncodeError.request("Raw bytes not supported for video, encode as base64 first")
+            in .file_id?
+              raise Crig::EncodeError.request("File IDs are not supported for video")
+            in .string?
+              raise Crig::EncodeError.request("String source not supported for video")
+            in .unknown?
+              raise Crig::EncodeError.request("Video has no data")
+            end
+          end
+
           # The `file` part a PDF or provider file-id document becomes, or a
           # literal text part for a non-PDF document (upstream #2613).
           private def self.document_user_content(document : Crig::Completion::Document) : UserContent
@@ -899,6 +1046,7 @@ module Crig
             tool_result_array_content : Bool = false,
             supports_image_tool_results : Bool = false,
             issuers : Array(String) = [Crig::Providers::OpenAI::ISSUER],
+            reasoning_details : Bool = false,
           ) : Array(self)
             case message.role
             in .user?
@@ -976,11 +1124,12 @@ module Crig
                   content_value = if parts.any?(&.has_image?) || tool_result_array_content
                                     ToolResultContentValue.from_parts(parts)
                                   else
-                                    ToolResultContentValue.from_string(parts.map { |part| part.text || "" }.join('\n'))
+                                    ToolResultContentValue.from_string(parts.compact_map(&.as_text?).join('\n'))
                                   end
                   messages << self.tool_result(tool_result.wire_call_id, content_value)
                 in .video?
-                  raise Crig::EncodeError.request("Video is in unsupported format")
+                  video = user_content.video || raise Crig::EncodeError.request("Missing video content")
+                  pending_user_content << video_user_content(video)
                 end
               end
 
@@ -998,6 +1147,7 @@ module Crig
               text_content = [] of AssistantContent
               tool_calls = [] of ToolCall
               reasoning_parts = [] of String
+              details = [] of Wire::Chat::ReasoningDetail
 
               message.content.each do |entry|
                 next unless assistant_content = entry.as?(Crig::Completion::AssistantContent)
@@ -1019,6 +1169,18 @@ module Crig
                   next unless issuer && issuers.any? { |name| Crig::Completion::Issuer.new(name).accepts(issuer) }
 
                   reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
+                  if reasoning_details && !reasoning.content.empty?
+                    # Structured replay preserves signatures and encrypted
+                    # payloads; `index` numbers the entries across the whole
+                    # message, the way the provider numbered what it sent.
+                    id = reasoning.id.presence
+                    base = details.size
+                    reasoning.content.each_with_index do |part, offset|
+                      details << Wire::Chat::ReasoningDetail.from_content(part, id, base + offset)
+                    end
+                    next
+                  end
+
                   display_text = reasoning.display_text
                   reasoning_parts << display_text unless display_text.empty?
                 in .image?
@@ -1026,9 +1188,9 @@ module Crig
                 end
               end
 
-              return [] of self if text_content.empty? && tool_calls.empty?
+              return [] of self if text_content.empty? && tool_calls.empty? && details.empty?
               reasoning_content = reasoning_parts.empty? ? nil : reasoning_parts.join('\n')
-              [assistant(text_content, tool_calls, reasoning_content: reasoning_content)]
+              [assistant(text_content, tool_calls, reasoning_content: reasoning_content, reasoning_details: details)]
             end
           end
 
@@ -1058,6 +1220,9 @@ module Crig
                   else
                     raise Crig::ProviderError.response("OpenAI file content carries neither file_data nor file_id")
                   end
+                in .video?
+                  video = content.video_url || raise Crig::ProviderError.response("Missing OpenAI video content")
+                  Crig::Completion::UserContent.video_url(video.url)
                 end
               end
               widened_content = user_content.map { |content| content.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) }
@@ -1146,6 +1311,11 @@ module Crig
                     end
                   end
                   json.field "reasoning_content", @reasoning_content unless @reasoning_content.nil?
+                  unless @reasoning_details.empty?
+                    json.field "reasoning_details" do
+                      json.array { @reasoning_details.each(&.to_json_value.to_json(json)) }
+                    end
+                  end
                 end
               end
             in .tool_result?
@@ -1192,6 +1362,8 @@ module Crig
               UserContent.new(UserContent::Kind::Audio, input_audio: InputAudio.from_json(audio.to_json))
             when "file"
               UserContent.file(FileData.from_json(hash["file"].to_json))
+            when "video_url"
+              UserContent.video(hash["video_url"]["url"].as_s)
             else
               raise Crig::ProviderError.response("Unsupported OpenAI user content type: #{hash["type"].as_s}")
             end
@@ -1427,6 +1599,9 @@ module Crig
           getter? upstream_reasoning_issuer : Bool
           # Whether `tools`/`tool_choice` reach the provider at all.
           getter? supports_tools : Bool
+          # Whether a reasoning block replays as structured `reasoning_details`
+          # entries rather than folded display text (upstream #2538).
+          getter? reasoning_details : Bool
 
           def initialize(
             @model : String,
@@ -1439,6 +1614,7 @@ module Crig
             @gateway : String = Crig::Providers::OpenAI::ISSUER,
             @upstream_reasoning_issuer : Bool = false,
             @supports_tools : Bool = true,
+            @reasoning_details : Bool = false,
           )
           end
 
@@ -1612,13 +1788,21 @@ module Crig
               full_history << Message.system(preamble)
             end
 
-            partial_history.each do |message|
+            # Every call and result of the request spells its id the wire's own
+            # way (upstream `message_with_tool_ids`, #2617): a provider's id as
+            # it is, an id rig issued as a request-local alias no provider id of
+            # this request uses, so the same history always encodes the same.
+            tool_ids = Crig::Providers::Internal::WireIds.new(partial_history)
+
+            partial_history.each_with_index do |message, position|
               converted = Message.from_core_message(
                 message,
                 params.tool_result_array_content?,
                 params.supports_image_tool_results?,
                 issuers,
+                params.reasoning_details?,
               )
+              Message.assign_wire_tool_ids(converted, tool_ids.spellings(position), position)
               converted.each { |item| full_history << item }
             end
 
@@ -1796,16 +1980,16 @@ module Crig
             @[JSON::Field(ignore: true)]
             getter tool_calls : Array(ToolCall)
             # Structured reasoning details a gateway forwards from its
-            # upstream, kept raw for the wire to model.
+            # upstream (upstream `ReasoningDetails`).
             @[JSON::Field(ignore: true)]
-            getter reasoning_details : Array(JSON::Any)
+            getter reasoning_details : Array(Wire::Chat::ReasoningDetail)
 
             def initialize(
               @content : String? = nil,
               @refusal : String? = nil,
               @reasoning_content : String? = nil,
               @tool_calls : Array(ToolCall) = [] of ToolCall,
-              @reasoning_details : Array(JSON::Any) = [] of JSON::Any,
+              @reasoning_details : Array(Wire::Chat::ReasoningDetail) = [] of Wire::Chat::ReasoningDetail,
             )
             end
 
@@ -1827,7 +2011,7 @@ module Crig
                 hash["refusal"]?.try(&.as_s?),
                 hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
                 hash["tool_calls"]?.try(&.as_a?).try(&.map { |entry| ToolCall.from_json(entry.to_json) }) || [] of ToolCall,
-                hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any,
+                hash["reasoning_details"]?.try(&.as_a?).try { |raw| Wire::Chat::ReasoningDetail.details(raw) } || [] of Wire::Chat::ReasoningDetail,
               )
             end
           end

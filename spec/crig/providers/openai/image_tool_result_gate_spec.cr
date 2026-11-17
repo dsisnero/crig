@@ -58,4 +58,30 @@ describe "OpenAI Chat image tool-result gate (v0.43)" do
       messages.first.tool_result_content.not_nil!.to_json_value.as_s.should eq("ok")
     end
   end
+
+  it "refuses a mixed text and image result as a whole" do
+    error = expect_raises(Crig::EncodeError) do
+      build_tool_result_messages(false, [
+        Crig::Completion::ToolResultContent.text("here is the file"),
+        Crig::Completion::ToolResultContent.image_base64(
+          "iVBORw0KGgo=",
+          Crig::Completion::ImageMediaType::PNG,
+          nil,
+        ),
+      ])
+    end
+
+    error.message.to_s.should contain("does not accept an image")
+  end
+
+  it "round-trips an image part through the wire shape" do
+    message = Crig::Providers::OpenAI::Chat::Message.from_json_value(JSON.parse(
+      %({"role":"tool","tool_call_id":"c1",) +
+      %("content":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]})
+    ))
+
+    content = message.tool_result_content.not_nil!
+    content.has_image?.should be_true
+    content.to_json_value.as_a[0]["type"].as_s.should eq("image_url")
+  end
 end

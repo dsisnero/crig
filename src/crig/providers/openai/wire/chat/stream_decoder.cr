@@ -160,7 +160,7 @@ module Crig
 
               delta = choice.delta
               calls = delta.tool_calls
-              details = @quirks.reasoning_details? ? ReasoningDetail.details(delta.reasoning_details) : [] of ReasoningDetail
+              details = @quirks.reasoning_details? ? delta.reasoning_details : [] of ReasoningDetail
 
               # Replayable reasoning must precede the tool calls it
               # accompanies.
@@ -242,7 +242,7 @@ module Crig
 
               reasoning = message.reasoning_content
               reasoning = nil if reasoning.try(&.empty?)
-              details = @quirks.reasoning_details? ? ReasoningDetail.details(message.reasoning_details) : [] of ReasoningDetail
+              details = @quirks.reasoning_details? ? message.reasoning_details : [] of ReasoningDetail
               blocks = details.compact_map(&.whole_reasoning)
               # Prefer replayable structured blocks to avoid duplicating their
               # plaintext display; without them, keep plaintext and any

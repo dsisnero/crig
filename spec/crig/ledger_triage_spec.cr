@@ -26,8 +26,14 @@ require "../spec_helper"
 # → 928 with Gemini's cached-content surface
 # (`spec/crig/providers/gemini/cached_content_spec.cr`), then → 862 with Gemini's
 # model-listing wires, its completion/cached-request cells, and the rest of the
-# family registered in Phase 9 (`spec/crig/providers/gemini/wire/models_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 862
+# family registered in Phase 9 (`spec/crig/providers/gemini/wire/models_spec.cr`),
+# then → 837 with OpenAI's chat-completions family: the image tool-result gate,
+# the request's planned tool ids
+# (`spec/crig/providers/openai/wire/chat_tool_ids_spec.cr`), the video part
+# (`spec/crig/providers/openai/chat_video_part_spec.cr`), structured reasoning
+# replay (`spec/crig/providers/openai/wire/chat_reasoning_detail_replay_spec.cr`)
+# and the mapping rows behind them.
+private LEDGER_UNTRIAGED_LIMIT = 837
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

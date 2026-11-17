@@ -21,7 +21,7 @@ private def openrouter_body(encoded : Crig::Wire::Encoded) : JSON::Any
 end
 
 describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
-  it "respells hidden reasoning as reasoning" do
+  it "replays hidden reasoning as structured details, not as a reasoning string" do
     history = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.user("think first"),
@@ -39,6 +39,19 @@ describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
 
     body = openrouter_body(openrouter_wire.encode(history, Crig::Wire::Mode::Unary))
     assistant = body["messages"].as_a[1]
+    # The dialect takes structured reasoning, so the turn replays as details
+    # and neither reasoning key is written.
+    assistant["reasoning_details"].as_a.first["text"].as_s.should eq("private chain")
+    assistant.as_h.has_key?("reasoning").should be_false
+    assistant.as_h.has_key?("reasoning_content").should be_false
+  end
+
+  it "respells a reasoning_content key the shared message still carries" do
+    rewritten = Crig::Providers::OpenAI::Wire::Chat::OpenRouterBody.apply(JSON.parse(%({
+      "messages": [{"role": "assistant", "content": "visible", "reasoning_content": "private chain"}]
+    })), false)
+
+    assistant = rewritten["messages"].as_a[0]
     assistant["reasoning"].as_s.should eq("private chain")
     assistant.as_h.has_key?("reasoning_content").should be_false
   end

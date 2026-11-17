@@ -63,6 +63,19 @@ describe "OpenAI chat refusal normalization" do
     end
   end
 
+  it "joins every non-empty assistant part, refusals included" do
+    response = openai_chat_refusal_response(%({
+      "role":"assistant",
+      "content":[
+        {"type":"text","text":"first"},
+        {"type":"refusal","refusal":"second"},
+        {"type":"text","text":"third"}
+      ]
+    }))
+
+    response.text_response.should eq("first\nsecond\nthird")
+  end
+
   it "streams refusal deltas while ignoring the opening empty refusal frame" do
     server = FakeOpenAIChatServer.new do |_request|
       {

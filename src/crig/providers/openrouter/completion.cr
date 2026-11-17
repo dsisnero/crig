@@ -589,6 +589,9 @@ module Crig
             new(Kind::InputAudio, input_audio: audio)
           in .file?
             raise Crig::EncodeError.request("OpenRouter does not support OpenAI file content parts")
+          in .video?
+            video = value.video_url || raise Crig::EncodeError.request("Missing OpenAI video URL content")
+            new(Kind::VideoUrl, video_url: VideoUrlContent.new(video.url))
           end
         end
 
