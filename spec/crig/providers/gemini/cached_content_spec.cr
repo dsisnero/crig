@@ -44,6 +44,24 @@ module Crig::Providers::Gemini
       end
     end
 
+    it "accumulates content blocks in the order they were added" do
+      content = [
+        JSON.parse(%({"parts":[{"text":"first","thought":false}],"role":"user"})),
+        JSON.parse(%({"parts":[{"text":"second","thought":false}],"role":"user"})),
+        JSON.parse(%({"parts":[{"text":"third","thought":false}],"role":"user"})),
+      ]
+      body = Crig::Providers::Gemini::NewCachedContent.new("gemini-2.5-flash")
+        .content_block(content[0])
+        .content_block(content[1])
+        .content_block(content[2])
+        .to_json_value
+
+      # Each block is appended, never merged or reordered: the cache stores the
+      # conversation in the order the caller built it.
+      body["contents"].as_a.map { |block| block["parts"][0]["text"].as_s }
+        .should eq(["first", "second", "third"])
+    end
+
     it "omits unset fields from the create body" do
       body = NewCachedContent.new("gemini-2.5-flash")
         .content("corpus")

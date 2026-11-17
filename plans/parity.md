@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 414 files, 0 failures and `crystal spec` 3553 examples, 0
+Expect `ameba` 414 files, 0 failures and `crystal spec` 3554 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -125,8 +125,8 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    builder's shadowed typed fields) → 1,173 (the builder's plain-value cells) →
    1,159 (the rest of `src/completion/`) → 1,130 (the wire fold's writer
    surface) → 1,071 (the tool-context cluster) → 1,037 (Cohere) → 1,004
-   (Copilot) → 959 (Anthropic) → 949 (Gemini's module and caching surfaces).
-   What is left is the bulk re-pointing: name the landed cell on every
+   (Copilot) → 959 (Anthropic) → 949 (Gemini's module and caching surfaces) →
+   928 (Gemini's cached-content surface). What is left is the bulk re-pointing: name the landed cell on every
    `missing`/`in_progress` row whose behavior has since landed, and register the
    rest in a phase — taking a family at a time, since a cluster like the
    `WireIds`/adapter-pairs one can hide a real gap rather than a stale row.
@@ -139,7 +139,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (414 files, 3553 examples,
+make inventory` must be green at the current commit (414 files, 3554 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -169,7 +169,7 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 414 files, 0 failures (~10 min first compile)
-crystal spec                           # 3553 examples, 0 failures, 0 errors
+crystal spec                           # 3554 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
@@ -397,6 +397,18 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — Gemini's cached-content surface, verified whole. The builder
+  (`NewCachedContent`) carries upstream's `new`/`content_block`/`tools`/
+  `tool_config`/`display_name`/`expiry` with `CacheExpiry.ttl`/`expire_time` and
+  Gemini's duration encoding, the wire (`Wire::CachedContents`) the
+  create/list/get/update/delete methods and its stored form, and the listing
+  page `entries`/`next_page_token`/`resource`. The seven exhaustive-validation
+  cells map onto `cached_content_spec.cr` and the serialized-wire cell onto
+  `wire/wire_storage_spec.cr`; the one cell without a counterpart — content
+  blocks accumulating in order — is now ported. The triage ratchet moves to 928.
+  Next: Gemini's remaining rows (the Interactions DTOs and the
+  completion/embedding/model-listing cells).
 
 - Phase 13 — Gemini's module and caching surfaces, and the text-signature gap
   they hid. Most rows mapped (`GeminiConfig` and its constructors/env/base-URL,
