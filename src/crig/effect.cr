@@ -1,0 +1,41 @@
+require "./effect/handler_key"
+require "./effect/key_parts"
+
+module Crig
+  # Effect vocabulary (upstream `effect`, #2538): the keys a handler is
+  # registered under, read by their grammar. The effect bus that dispatches on
+  # them is Phase 12's, so this module holds no runtime.
+  module Effect
+    # A key for a completion handler: `model:<label>`.
+    def self.model_key(label : String) : HandlerKey
+      HandlerKey.from("model:#{label}")
+    end
+
+    # A key for a tool handler: `tool:<name>`.
+    def self.tool_key(name : String) : HandlerKey
+      HandlerKey.from("tool:#{name}")
+    end
+
+    # A key for an embedding handler: `embed:<label>`.
+    def self.embed_key(label : String) : HandlerKey
+      HandlerKey.from("embed:#{label}")
+    end
+
+    # A key for a rerank handler: `rerank:<label>`.
+    def self.rerank_key(label : String) : HandlerKey
+      HandlerKey.from("rerank:#{label}")
+    end
+
+    # A key for a labelled memory handler: `memory:<label>`. An agent's own
+    # memory is registered under the bare `memory` key.
+    def self.memory_key(label : String) : HandlerKey
+      HandlerKey.from("memory:#{label}")
+    end
+
+    # A key for a labelled retrieval handler: `retrieve:<label>`. An agent's
+    # own index is registered under the bare `retrieve` key.
+    def self.retrieve_key(label : String) : HandlerKey
+      HandlerKey.from("retrieve:#{label}")
+    end
+  end
+end

@@ -46,8 +46,11 @@ require "../spec_helper"
 # (`src/crig/providers/registry/`, `spec/crig/providers/registry_spec.cr`) and
 # its live half is registered in Phase 12, then → 587 with the error taxonomy:
 # every kind, verdict and report row names its counterpart, with two tool
-# retryability cells added (`spec/crig/tool/retryability_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 587
+# retryability cells added (`spec/crig/tool/retryability_spec.cr`), then → 514
+# with the effect key grammar (`src/crig/effect/`,
+# `spec/crig/effect/key_grammar_spec.cr`) and the effect bus registered in
+# Phase 12.
+private LEDGER_UNTRIAGED_LIMIT = 514
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
