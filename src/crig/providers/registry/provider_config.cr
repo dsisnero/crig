@@ -1,0 +1,171 @@
+require "json"
+require "./format"
+require "./provider_id"
+require "../openai/config"
+require "../anthropic/config"
+require "../gemini/config"
+
+module Crig
+  module Providers
+    module Registry
+      # A provider configuration tagged by protocol family, such as
+      # `{"openai": {…}}` (upstream `providers::registry::ProviderConfig`,
+      # #2538). Every stored field is the configuration's own, so a host may
+      # persist one and rebuild it; the credential is never written.
+      struct ProviderConfig
+        getter openai : Crig::Providers::OpenAI::OpenAIConfig?
+        getter anthropic : Crig::Providers::Anthropic::AnthropicConfig?
+        getter gemini : Crig::Providers::Gemini::GeminiConfig?
+
+        private def initialize(
+          @openai : Crig::Providers::OpenAI::OpenAIConfig? = nil,
+          @anthropic : Crig::Providers::Anthropic::AnthropicConfig? = nil,
+          @gemini : Crig::Providers::Gemini::GeminiConfig? = nil,
+        )
+        end
+
+        # An OpenAI-shaped provider, on either of its two endpoints.
+        def self.open_ai(config : Crig::Providers::OpenAI::OpenAIConfig) : self
+          new(openai: config)
+        end
+
+        # A Messages-format provider.
+        def self.anthropic(config : Crig::Providers::Anthropic::AnthropicConfig) : self
+          new(anthropic: config)
+        end
+
+        # Gemini.
+        def self.gemini(config : Crig::Providers::Gemini::GeminiConfig) : self
+          new(gemini: config)
+        end
+
+        # Build this selection's preset with `api_key`.
+        def self.for(selection : ProviderId, api_key : String | Crig::Wire::Secret) : self
+          case selection.format
+          in .open_ai?
+            open_ai(
+              Crig::Providers::OpenAI::OpenAIConfig.with_key(
+                Crig::Providers::OpenAI::Wire::Dialects.by_name(selection.vendor) ||
+                Crig::Providers::OpenAI::Wire::Dialects::OPENAI,
+                api_key,
+              )
+            )
+          in .anthropic?
+            anthropic(
+              Crig::Providers::Anthropic::AnthropicConfig.with_dialect(
+                api_key,
+                Crig::Providers::Anthropic::Wire::Dialects.by_name(selection.vendor) ||
+                Crig::Providers::Anthropic::Wire::Dialects::ANTHROPIC,
+              )
+            )
+          in .gemini?
+            gemini(Crig::Providers::Gemini::GeminiConfig.new(api_key))
+          end
+        end
+
+        # The configuration family, independently of catalog membership.
+        def format : Format
+          return Format::OpenAi if @openai
+          return Format::Anthropic if @anthropic
+
+          Format::Gemini
+        end
+
+        # The configured dialect's name, including dialects this build does not
+        # register as a preset.
+        def vendor : String
+          if provider = @openai
+            return provider.dialect.name
+          end
+          if provider = @anthropic
+            return provider.dialect.name
+          end
+
+          Crig::Providers::Gemini::PROVIDER_NAME
+        end
+
+        # The catalog selection with this dialect's name, if registered.
+        def id : ProviderId?
+          ProviderId.new(vendor, format)
+        end
+
+        # Whether the credential is empty, as it is after a serialization
+        # round-trip because a secret omits its value.
+        def unauthenticated? : Bool
+          if provider = @openai
+            return provider.api_key.empty?
+          end
+          if provider = @anthropic
+            return provider.api_key.empty?
+          end
+
+          require_gemini.api_key.empty?
+        end
+
+        # The same configuration with `api_key` as its credential: how a host
+        # rehydrates a configuration it loaded from data.
+        def with_credential(api_key : String | Crig::Wire::Secret) : self
+          if provider = @openai
+            return self.class.open_ai(provider.with_api_key(api_key))
+          end
+          if provider = @anthropic
+            return self.class.anthropic(provider.with_api_key(api_key))
+          end
+
+          self.class.gemini(require_gemini.with_api_key(api_key))
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            if provider = @openai
+              json.field "openai" { provider.to_json(json) }
+            elsif provider = @anthropic
+              json.field "anthropic" { provider.to_json(json) }
+            else
+              json.field "gemini" { require_gemini.to_json(json) }
+            end
+          end
+        end
+
+        private def require_gemini : Crig::Providers::Gemini::GeminiConfig
+          @gemini || raise "provider configuration is not gemini-shaped"
+        end
+
+        def to_json_value : JSON::Any
+          JSON.parse(to_json)
+        end
+
+        # One tagged configuration. An unknown tag and a defective payload are
+        # both refused by name, so stored data that no longer matches this
+        # build reports what was wrong.
+        def self.new(pull : JSON::PullParser) : self
+          value = JSON::Any.new(pull)
+          object = value.as_h?
+          unless object && object.size == 1
+            raise JSON::ParseException.new(
+              "a provider configuration is a single tagged object", pull.location[0], pull.location[1]
+            )
+          end
+
+          tag, payload = object.first
+          case tag
+          when "openai"
+            open_ai(Crig::Providers::OpenAI::OpenAIConfig.from_json_value(payload))
+          when "anthropic"
+            anthropic(Crig::Providers::Anthropic::AnthropicConfig.from_json_value(payload))
+          when "gemini"
+            gemini(Crig::Providers::Gemini::GeminiConfig.from_json(payload.to_json))
+          else
+            raise JSON::ParseException.new(
+              "`#{tag}` is not a protocol family (#{Format.names})", pull.location[0], pull.location[1]
+            )
+          end
+        end
+
+        def self.from_json_value(value : JSON::Any) : self
+          new(JSON::PullParser.new(value.to_json))
+        end
+      end
+    end
+  end
+end

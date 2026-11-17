@@ -1,0 +1,7 @@
+require "./registry/format"
+require "./registry/selection_error"
+require "./registry/ref_error"
+require "./registry/provider_id"
+require "./registry/provider_config"
+require "./registry/provider"
+require "./registry/provider_ref"

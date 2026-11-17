@@ -41,8 +41,11 @@ require "../spec_helper"
 # family: its configuration surface, the dialect table's regional rows, the
 # non-chat wires and the rerank shape
 # (`spec/crig/providers/openai/wire/rerank_wire_spec.cr`), with the
-# route-dispatching wire and the dialect hooks registered in Phase 9.
-private LEDGER_UNTRIAGED_LIMIT = 697
+# route-dispatching wire and the dialect hooks registered in Phase 9, then → 640
+# with the provider registry: its credential-free half landed
+# (`src/crig/providers/registry/`, `spec/crig/providers/registry_spec.cr`) and
+# its live half is registered in Phase 12.
+private LEDGER_UNTRIAGED_LIMIT = 640
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -91,22 +91,27 @@ planned tool ids and structured reasoning replay, the Responses family's tool
 ids, reply message id and websocket close reason, and the OpenAI wire family's
 rerank shape.
 
-**Where the ledger stands: 697 rows still carry a triage marker** (from 1,293).
+**Where the ledger stands: 640 rows still carry a triage marker** (from 1,293).
 Closed families: `src/completion/`, `src/tool/`, `src/operation/`, the Cohere,
 Copilot, Anthropic and Gemini provider families, and **all three OpenAI
 families** (`providers/openai/completion/*`, `.../responses_api/*` and
 `.../wire*`). The OpenAI family's triage is closed with **26 rows registered**
 in `plans/v43.md` Phase 9: the route-dispatching completion wire
-(`wire::route::OpenAiWire`) and the dialect hooks that feed it. Gemini's triage is
+(`wire::route::OpenAiWire`) and the dialect hooks that feed it. The **provider
+registry** is the first registration group that turned into a feature: its
+credential-free half landed (`src/crig/providers/registry/`), with its live half
+registered in Phase 12. Gemini's triage is
 closed with **24 rows registered** in `plans/v43.md` Phase 9 (its GenerateContent,
 embedding and Interactions wires — the port still drives completions and
 embeddings through the legacy client path).
 
 **Next session, in order:**
 
-1. **The registration passes** — the biggest ratchet movement left, and pure
-   honesty work: `observe` (~82), `serve` (~73), `effect` (~73), `client`
-   (~56), `error` (~27), `streaming` (~21), `test_utils` (~28), `wire` (~41).
+1. **The registration passes** — the biggest ratchet movement left, and mostly
+   honesty work: `effect` (~70), `serve` (~61), `observe` (~73), `wire` (~41),
+   `client` (~26), `error` (~53), `streaming` (~14), `test_utils` (~28),
+   `driver` (~29), plus `provider_response` (8) and the websocket script rows
+   (11).
    These symbols are unported by design (the effect bus, the serve layer, the
    observation sink); register each against the phase that owns it, with its
    stand-in and the specs that must stay green, exactly as the Gemini wires were
@@ -126,11 +131,11 @@ re-open either phase's landed work.
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
 source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
 phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 697 and can only fall — lower the constant in the same commit that
+markers at 640 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (415 files, 3,599 examples,
+make inventory` must be green at the current commit (423 files, 3,618 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -162,14 +167,14 @@ left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 415 files, 0 failures (~10 min first compile)
-crystal spec                           # 3599 examples, 0 failures, 0 errors
+ameba src spec                         # 423 files, 0 failures (~10 min first compile)
+crystal spec                           # 3618 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with OpenAI's `wire*` family (this commit; `make format`,
-`make lint`, `make test`): 415 linted files and 3,599 passing examples, 3,721
-ledger items. The
+Last green with the provider registry's credential-free half (this commit;
+`make format`, `make lint`, `make test`): 423 linted files and 3,618 passing
+examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -388,9 +393,32 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 697**, with `src/completion/`, `src/tool/`, `src/operation/`, the Cohere, Copilot, Anthropic and Gemini families and all three OpenAI families triaged. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 640**, with `src/completion/`, `src/tool/`, `src/operation/`, the Cohere, Copilot, Anthropic and Gemini families, all three OpenAI families and the provider registry triaged. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the provider registry, and the feature behind the registration.
+  `providers/registry.rs` (57 rows) looked like another pass of "unported by
+  design", but its credential-free half is a real host-facing catalog and was
+  buildable now, so it landed instead of being registered: `Format`,
+  `SelectionError`, `ProviderId`, `ProviderConfig`, `Provider`, `RefError` and
+  `ProviderRef` in `src/crig/providers/registry/`, over the three dialect tables
+  (`OpenAI::Wire::Dialects`, `Anthropic::Wire::Dialects`, Gemini's own name,
+  plus a new `Gemini::API_KEY_ENV`). A reference reads
+  `vendor[/format]:model`, canonicalizes a bare vendor to its qualified spelling
+  (`deepseek:chat` → `deepseek/openai:chat`), keeps the model identifier's own
+  `:` and `/`, and never carries a credential: it stores as that string when it
+  names a registered selection, or as `{config, model}` when it carries an
+  explicit configuration whose host and options must survive. Resolution refuses
+  an ambiguous bare vendor with the qualified alternatives it accepts, an
+  unknown family name, an unregistered pair, and a malformed selection, each by
+  kind. Coverage: `spec/crig/providers/registry_spec.cr` (19 cells, red first).
+  The half that cannot be built yet is the live one — turning a reference into a
+  running model needs the erased-model construct and the serve handler — so
+  `completion_model`/`completion_model_with`/`completion_handler` and the five
+  endpoint cells are registered in Phase 12's deferred list with their
+  stand-ins. The triage ratchet moves to 640. Next: the rest of the
+  registration passes.
 
 - Phase 13 — OpenAI's `wire*` family, and the route-dispatching wire it is
   missing. 61 of the 88 rows are mappings and now name their homes: the

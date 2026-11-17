@@ -23,6 +23,9 @@ module Crig
       # It is the API family, not the brand: `gcp.gemini`.
       PROVIDER_NAME = "gcp.gemini"
 
+      # The variable a Gemini configuration reads its credential from.
+      API_KEY_ENV = "GEMINI_API_KEY"
+
       # The service that issues Gemini reasoning (upstream #2580): the issuer a
       # decoded thought part is sealed to, and the only issuer a request here
       # replays. Upstream derives it from the provider name.
