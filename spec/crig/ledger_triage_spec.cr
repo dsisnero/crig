@@ -44,8 +44,10 @@ require "../spec_helper"
 # route-dispatching wire and the dialect hooks registered in Phase 9, then → 640
 # with the provider registry: its credential-free half landed
 # (`src/crig/providers/registry/`, `spec/crig/providers/registry_spec.cr`) and
-# its live half is registered in Phase 12.
-private LEDGER_UNTRIAGED_LIMIT = 640
+# its live half is registered in Phase 12, then → 587 with the error taxonomy:
+# every kind, verdict and report row names its counterpart, with two tool
+# retryability cells added (`spec/crig/tool/retryability_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 587
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
