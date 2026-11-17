@@ -51,8 +51,11 @@ require "../spec_helper"
 # `spec/crig/effect/key_grammar_spec.cr`) and the effect bus registered in
 # Phase 12, then → 438 with the serve group: the driver policy landed
 # (`spec/crig/serve/serving_policy_spec.cr`) and the erased-handler runtime is
-# registered in Phase 12.
-private LEDGER_UNTRIAGED_LIMIT = 438
+# registered in Phase 12, then → 359 with the observe group: its vocabulary
+# landed (`src/crig/observe/{stage,emitter,reason}.cr`,
+# `spec/crig/observe/vocabulary_spec.cr`), the adapter half mapped, and the
+# observation log registered in Phase 12.
+private LEDGER_UNTRIAGED_LIMIT = 359
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
