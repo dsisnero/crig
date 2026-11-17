@@ -49,8 +49,10 @@ require "../spec_helper"
 # retryability cells added (`spec/crig/tool/retryability_spec.cr`), then → 514
 # with the effect key grammar (`src/crig/effect/`,
 # `spec/crig/effect/key_grammar_spec.cr`) and the effect bus registered in
-# Phase 12.
-private LEDGER_UNTRIAGED_LIMIT = 514
+# Phase 12, then → 438 with the serve group: the driver policy landed
+# (`spec/crig/serve/serving_policy_spec.cr`) and the erased-handler runtime is
+# registered in Phase 12.
+private LEDGER_UNTRIAGED_LIMIT = 438
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

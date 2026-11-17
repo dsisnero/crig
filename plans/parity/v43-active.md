@@ -14,7 +14,7 @@
 > envelopes plus the Responses `service_tier`. The cell now asserts the phrase
 > appears in no row at all. The drain of the re-base's own markers has started
 > and is held by a second ratchet
-> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 514): the `WireIds` family and
+> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 438): the `WireIds` family and
 > the four adapter-pair cells, which turned out to be a real gap rather than
 > stale rows — porting them fixed four divergences in the Responses and Gemini
 > request paths — and the completion response's plain-value accessors
@@ -42,7 +42,9 @@
 > symbol names its counterpart, and the two tool-retryability cells are new.
 > **The effect key grammar landed** (`src/crig/effect/`: a handler key's
 > `owner/kind:label#generation` grammar and the six family constructors), with
-> the 54 bus rows registered here. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
+> the 54 bus rows registered here. **The serve driver policy landed**
+> (`src/crig/serve/serving_policy.cr`), with the 75 erased-handler rows
+> registered here too. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
 > its NDJSON `OllamaDecoder`, and the legacy `CompletionModel` migrated onto it,
 > so the v0.43 stream vocabulary has every consumer it can have before Gemini's
 > generate-content wire. The wire-storage thread is **done**: every family's
