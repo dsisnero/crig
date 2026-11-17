@@ -373,6 +373,12 @@ module Crig
           new(PartKind.text(text), thought: false)
         end
 
+        # This part with `signature` recorded on it (the signature Gemini put on
+        # an answer text, replayed from the text's own extras).
+        def with_thought_signature(signature : String?) : self
+          self.class.new(@part, thought: @thought, thought_signature: signature, additional_params: @additional_params)
+        end
+
         def self.from_user_content(content : Crig::Completion::UserContent) : self
           case content.kind
           in .text?
@@ -396,7 +402,14 @@ module Crig
         def self.from_assistant_content(content : Crig::Completion::AssistantContent) : self?
           case content.kind
           in .text?
-            text(content.text.try(&.text) || "")
+            text = content.text
+            part = text(text.try(&.text) || "")
+            # A signature Gemini put on an answer text part rides on the text
+            # (upstream `GEMINI_TEXT_EXTRAS_KEY`), so the replay states it.
+            if text && (signature = Crig::Providers::Gemini.text_thought_signature(text))
+              part = part.with_thought_signature(signature)
+            end
+            part
           in .image?
             image_part(content.image.as(Crig::Completion::Image))
           in .tool_call?
@@ -1812,7 +1825,15 @@ module Crig
                   reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Gemini::ISSUER),
                 )
               else
-                Crig::Completion::AssistantContent.text(text)
+                if signature = part.thought_signature
+                  extras = Crig::Providers::Gemini.text_signature_extras(
+                    Crig::Providers::Gemini::GEMINI_TEXT_EXTRAS_KEY,
+                    signature,
+                  )
+                  Crig::Completion::AssistantContent.text(text, extras)
+                else
+                  Crig::Completion::AssistantContent.text(text)
+                end
               end
             in .inline_data?
               inline_data = part.part.inline_data.as(Blob)

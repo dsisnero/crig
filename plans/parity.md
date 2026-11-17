@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 413 files, 0 failures and `crystal spec` 3549 examples, 0
+Expect `ameba` 414 files, 0 failures and `crystal spec` 3553 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -125,7 +125,8 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    builder's shadowed typed fields) → 1,173 (the builder's plain-value cells) →
    1,159 (the rest of `src/completion/`) → 1,130 (the wire fold's writer
    surface) → 1,071 (the tool-context cluster) → 1,037 (Cohere) → 1,004
-   (Copilot) → 959 (Anthropic). What is left is the bulk re-pointing: name the landed cell on every
+   (Copilot) → 959 (Anthropic) → 949 (Gemini's module and caching surfaces).
+   What is left is the bulk re-pointing: name the landed cell on every
    `missing`/`in_progress` row whose behavior has since landed, and register the
    rest in a phase — taking a family at a time, since a cluster like the
    `WireIds`/adapter-pairs one can hide a real gap rather than a stale row.
@@ -138,7 +139,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (413 files, 3549 examples,
+make inventory` must be green at the current commit (414 files, 3553 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -167,8 +168,8 @@ left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 413 files, 0 failures (~10 min first compile)
-crystal spec                           # 3549 examples, 0 failures, 0 errors
+ameba src spec                         # 414 files, 0 failures (~10 min first compile)
+crystal spec                           # 3553 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
@@ -396,6 +397,22 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — Gemini's module and caching surfaces, and the text-signature gap
+  they hid. Most rows mapped (`GeminiConfig` and its constructors/env/base-URL,
+  the API-key variable, `GEMINI_API_BASE_URL`, `Caching::AutoCache`), but the
+  extras constants and helpers were missing — and with them a Gemini **answer
+  text's signature was lost both ways**: a reply's `thoughtSignature` on a
+  non-thought text part was dropped when the turn folded into core content, and
+  a replayed signed text was encoded without it, which the service can reject.
+  The helpers now live in `src/crig/providers/gemini/text_signature.cr`
+  (`GEMINI_TEXT_EXTRAS_KEY`/`GEMINI_RAW_CONTENT_KEY`,
+  `text_signature_extras`, `text_thought_signature`, `text_signature_at`), the
+  fold records the signature on the text's own `gemini` extras and the encoder
+  reads it back onto the part. Coverage:
+  `spec/crig/providers/gemini/text_signature_spec.cr` (4 cells, red first). The
+  triage ratchet moves to 949. Next: the rest of the Gemini family (cached
+  content, the Interactions DTOs, and the completion/embedding cells).
 
 - Phase 13 — the Anthropic family, verified whole. Every `missing` row has a
   ported counterpart — the configuration and its env/dialect/base-URL/version/

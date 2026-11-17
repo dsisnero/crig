@@ -21,8 +21,9 @@ require "../spec_helper"
 # request builder's plain-value cells, → 1,159 with the rest of
 # `src/completion/`, → 1,130 with the wire fold's writer surface, → 1,071 with
 # the tool-context cluster, → 1,037 with the Cohere family, → 1,004 with the
-# Copilot family, then → 959 with the Anthropic family.
-private LEDGER_UNTRIAGED_LIMIT = 959
+# Copilot family, → 959 with the Anthropic family, then → 949 with Gemini's
+# module and caching surfaces (`spec/crig/providers/gemini/text_signature_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 949
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

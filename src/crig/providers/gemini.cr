@@ -1,6 +1,7 @@
 require "./gemini/config"
 require "./gemini/client"
 require "./gemini/thought_replay"
+require "./gemini/text_signature"
 require "./gemini/completion"
 require "./gemini/streaming"
 require "./gemini/embedding"
