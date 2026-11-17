@@ -395,6 +395,18 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 13 — the Cohere family, the first provider family closed. Verification
+  found no behavior gap: every `missing` row has a ported counterpart
+  (`CohereConfig`, `Chat`, `Embeddings`/`with_input_type`, `ImageEmbeddings`,
+  both decoders, the nine streaming events and six delta carriers, the
+  `FloatEmbeddings`/`ImageEmbeddingReply` replies), and every upstream cell maps
+  to a cohere cell, so the 34 rows now name their homes. `EmbedReply` stays
+  `partial` (the reply/error-envelope split is modeled inline in
+  `EmbeddingsDecoder` rather than as a typed event). With it came one
+  correction: the chat wire's spec header still claimed the wire refused
+  streamed requests and registered a divergence that `plans/v43.md` had already
+  closed. The triage ratchet moves to 1,037. Next: the Copilot family.
+
 - Phase 13 — the tool-context cluster, and the two gaps it uncovered. The
   value surface of `ToolContext` was already ported, so its 25 migrated cells
   now name `spec/crig/tool/context_spec.cr`, with the ones about a *serialized*

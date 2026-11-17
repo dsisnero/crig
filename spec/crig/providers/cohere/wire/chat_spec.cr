@@ -5,10 +5,9 @@ require "../../../../spec_helper"
 # modes, and a decoder that folds the reply into the turn. Driven from the
 # recorded bytes upstream records, with no socket.
 #
-# Divergence, registered in `plans/v43.md`: the ported wire encodes the unary
-# mode only and refuses a streamed request at encode time until
-# `ChatDecoder`'s SSE half (`providers/cohere/streaming.rs`) is ported, so no
-# request leaves that the decoder cannot fold.
+# Both modes are wired: the streamed body is the unary body plus `stream`, framed
+# as SSE, and `ChatDecoder`'s SSE half (`providers/cohere/streaming.rs`) folds
+# it, so the recorded unary and streamed shapes of one turn agree.
 private alias ChatWire = Crig::Providers::Cohere::Wire::Chat
 private alias ChatConfig = Crig::Providers::Cohere::CohereConfig
 
