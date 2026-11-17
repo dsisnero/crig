@@ -578,15 +578,6 @@ describe Crig::Providers::Copilot do
     built.base_url.should eq("https://custom.copilot.com")
   end
 
-  it "routes codex models to responses API" do
-    model = Crig::Providers::Copilot::CompletionModel.new(
-      Crig::Providers::Copilot::Client.new("test-token"),
-      Crig::Providers::Copilot::GPT_5_3_CODEX,
-    )
-    # Internal routing check: codex models use responses path
-    Crig::Providers::Copilot::CODEX_MODELS.includes?(Crig::Providers::Copilot::GPT_5_3_CODEX).should be_true
-  end
-
   it "exposes embedding models" do
     client = Crig::Providers::Copilot::Client.new("test-token")
     emb = client.embedding_model(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)

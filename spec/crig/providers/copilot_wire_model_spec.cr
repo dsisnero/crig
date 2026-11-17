@@ -235,6 +235,74 @@ describe Crig::Providers::Copilot::CompletionModel do
     server.close
   end
 
+  it "routes any codex-named model to /responses, not only the listed ones" do
+    server = LocalSpecServer.start do |context|
+      context.response.content_type = "application/json"
+      context.response.print(%({
+        "id":"resp_1","object":"response","created_at":1,"status":"completed","model":"gpt-6-codex",
+        "usage":{"input_tokens":2,"input_tokens_details":{"cached_tokens":0},
+                 "output_tokens":1,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":3},
+        "output":[{"type":"message","id":"msg_1","role":"assistant","status":"completed",
+                   "content":[{"type":"output_text","text":"codex answer"}]}],
+        "tools":[]
+      }))
+    end
+    next unless server
+
+    response = copilot_wire_client(server.base_url)
+      .completion_model("gpt-6-codex")
+      .completion(copilot_wire_prompt)
+
+    # Upstream's `routes_through_responses` asks whether the model's name
+    # contains `codex`, so a model this build has never listed still takes the
+    # Responses route.
+    server.requests.first.path.should eq("/responses")
+    response.choice.first.text.not_nil!.text.should eq("codex answer")
+    server.close
+  end
+
+  it "carries the chat route's strict-tools and array-content opt-ins" do
+    server = LocalSpecServer.start do |context|
+      context.response.content_type = "application/json"
+      context.response.print(copilot_wire_unary_body)
+    end
+    next unless server
+
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [
+        Crig::Completion::Message.user("look it up"),
+        Crig::Completion::Message.new(
+          Crig::Completion::Message::Role::Assistant,
+          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+            Crig::Completion::AssistantContent.tool_call("call_1", "alpha", JSON.parse("{}")),
+          ),
+        ),
+        Crig::Completion::Message.new(
+          Crig::Completion::Message::Role::User,
+          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
+            Crig::Completion::UserContent.tool_result("call_1", "done"),
+          ),
+        ),
+      ],
+      tools: [copilot_wire_tool],
+    )
+
+    copilot_wire_client(server.base_url)
+      .completion_model(Crig::Providers::Copilot::GPT_4O)
+      .with_strict_tools
+      .with_tool_result_array_content
+      .completion(request)
+
+    posted = JSON.parse(server.requests.first.body)
+    # Upstream's `CopilotWire` opts the chat route into both: the tool schema is
+    # sanitized for strict mode and the tool result travels as content blocks.
+    posted["tools"][0]["function"]["strict"].as_bool.should be_true
+    tool_message = posted["messages"].as_a.find { |message| message["role"].as_s == "tool" }
+    tool_message.should_not be_nil
+    tool_message.not_nil!["content"].as_a.should_not be_empty
+    server.close
+  end
+
   it "reads COPILOT_BASE_URL as an alias of GITHUB_COPILOT_API_BASE" do
     previous_primary = ENV["GITHUB_COPILOT_API_BASE"]?
     previous_alias = ENV["COPILOT_BASE_URL"]?

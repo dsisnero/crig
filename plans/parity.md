@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 413 files, 0 failures and `crystal spec` 3547 examples, 0
+Expect `ameba` 413 files, 0 failures and `crystal spec` 3548 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -136,7 +136,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (413 files, 3547 examples,
+make inventory` must be green at the current commit (413 files, 3548 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -166,7 +166,7 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 413 files, 0 failures (~10 min first compile)
-crystal spec                           # 3547 examples, 0 failures, 0 errors
+crystal spec                           # 3548 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
@@ -394,6 +394,19 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the Copilot family, and the two gaps it closed. Verification found
+  most rows to be mappings onto the port's `Client` + `CompletionModel` +
+  catalogue-wire split, but two were real. **Routing** used a fixed list of
+  codex model names where upstream asks whether the model's *name* contains
+  `codex`, so a codex model the build had never listed would have taken the Chat
+  route against the editor's Responses endpoint — `codex_model?` now states
+  upstream's rule, and the unused `CODEX_MODELS` constant (whose only test was a
+  tautology) is gone. **The chat route's wire options** (`with_strict_tools`,
+  `with_tool_result_array_content`, upstream `CopilotWire`'s opt-ins) had no way
+  in; `CompletionModel` now carries both and passes them to `ChatWire`.
+  Coverage: two new cells in `spec/crig/providers/copilot_wire_model_spec.cr`,
+  red first. The triage ratchet moves to 1,004. Next: the Anthropic family.
 
 - Phase 13 — the Cohere family, the first provider family closed. Verification
   found no behavior gap: every `missing` row has a ported counterpart

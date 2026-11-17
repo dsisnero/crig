@@ -30,8 +30,6 @@ module Crig
       TEXT_EMBEDDING_3_LARGE = "text-embedding-3-large"
       TEXT_EMBEDDING_ADA_002 = "text-embedding-ada-002"
 
-      CODEX_MODELS = [GPT_5_3_CODEX, GPT_5_1_CODEX]
-
       EDITOR_PLUGIN_VERSION = "copilot-chat/0.35.0"
       USER_AGENT            = "GitHubCopilotChat/0.35.0"
       EDITOR_VERSION        = "vscode/1.107.0"
@@ -273,8 +271,21 @@ module Crig
         getter client : Client
         getter model : String
         getter intent : Intent
+        # Whether tool schemas are sanitized for strict mode on the Chat route
+        # (upstream `CopilotWire::with_strict_tools`; the Responses route's
+        # dialect already asks for it).
+        getter? strict_tools : Bool
+        # Whether tool-result content serializes as arrays on the Chat route
+        # (upstream `CopilotWire::with_tool_result_array_content`).
+        getter? tool_result_array_content : Bool
 
-        def initialize(@client : Client, @model : String, @intent : Intent = Intent::Panel)
+        def initialize(
+          @client : Client,
+          @model : String,
+          @intent : Intent = Intent::Panel,
+          @strict_tools : Bool = false,
+          @tool_result_array_content : Bool = false,
+        )
         end
 
         def self.make(client : Client, model : String) : self
@@ -282,7 +293,7 @@ module Crig
         end
 
         def with_intent(intent : Intent) : self
-          self.class.new(@client, @model, intent)
+          self.class.new(@client, @model, intent, @strict_tools, @tool_result_array_content)
         end
 
         def with_panel_intent : self
@@ -291,6 +302,19 @@ module Crig
 
         def with_edits_intent : self
           with_intent(Intent::Edits)
+        end
+
+        # Sanitize tool schemas for strict mode on the Chat route (upstream
+        # `CopilotWire::with_strict_tools`).
+        def with_strict_tools : self
+          self.class.new(@client, @model, @intent, true, @tool_result_array_content)
+        end
+
+        # Serialize tool-result content as arrays on the Chat route (upstream
+        # `CopilotWire::with_tool_result_array_content`); the Responses route
+        # has one content encoding, so the flag does not reach it.
+        def with_tool_result_array_content : self
+          self.class.new(@client, @model, @intent, @strict_tools, true)
         end
 
         def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -323,8 +347,11 @@ module Crig
           Crig::AgentBuilder(self).new(self)
         end
 
+        # Whether this model answers on `/responses` (upstream
+        # `wire::routes_through_responses`): a codex-named model does, whether or
+        # not this build lists it.
         private def codex_model? : Bool
-          CODEX_MODELS.includes?(@model)
+          @model.downcase.includes?("codex")
         end
 
         # Copilot's Chat half drives the v0.43 wire (upstream #2538). Upstream's
@@ -383,7 +410,10 @@ module Crig
           Crig::Providers::OpenAI::Wire::Chat::ChatWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = @client.config.chat(@model).with_headers(
+          wire = @client.config.chat(@model)
+          wire = wire.with_strict_tools if @strict_tools
+          wire = wire.with_tool_result_array_content if @tool_result_array_content
+          wire = wire.with_headers(
             Copilot.default_headers(
               @client.access_token,
               Copilot.request_initiator(request),
