@@ -14,7 +14,7 @@
 > envelopes plus the Responses `service_tier`. The cell now asserts the phrase
 > appears in no row at all. The drain of the re-base's own markers has started
 > and is held by a second ratchet
-> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 1,004): the `WireIds` family and
+> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 959): the `WireIds` family and
 > the four adapter-pair cells, which turned out to be a real gap rather than
 > stale rows — porting them fixed four divergences in the Responses and Gemini
 > request paths — and the completion response's plain-value accessors

@@ -14,12 +14,15 @@ require "../spec_helper"
 #
 # 1,293 → 1,246 with the `WireIds` family and the four adapter-pair cells
 # (`spec/crig/providers/internal/wire_ids_spec.cr`,
-# `spec/crig/providers/adapter_pairs_spec.cr`), then → 1,239 with the
-# completion response's plain-value accessors
-# (`spec/crig/completion/plain_value_spec.cr`), then → 1,237 with the
-# request's shadowed typed fields
-# (`spec/crig/completion/shadowed_typed_fields_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 1_237
+# `spec/crig/providers/adapter_pairs_spec.cr`), → 1,239 with the completion
+# response's plain-value accessors (`spec/crig/completion/plain_value_spec.cr`),
+# → 1,237 with the request's shadowed typed fields
+# (`spec/crig/completion/shadowed_typed_fields_spec.cr`), → 1,173 with the
+# request builder's plain-value cells, → 1,159 with the rest of
+# `src/completion/`, → 1,130 with the wire fold's writer surface, → 1,071 with
+# the tool-context cluster, → 1,037 with the Cohere family, → 1,004 with the
+# Copilot family, then → 959 with the Anthropic family.
+private LEDGER_UNTRIAGED_LIMIT = 959
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -6,11 +6,10 @@ require "../../../../spec_helper"
 # turn. Driven from recorded bytes and no socket, as upstream's
 # `providers/anthropic/wire/tests.rs` does.
 #
-# Divergence, registered in `plans/v43.md`: the ported wire encodes the unary
-# mode only and refuses a streamed request at encode time, because the SSE half
-# of `MessagesDecoder` (upstream `providers/anthropic/streaming.rs`) is not
-# ported yet. A refused request fails before anything is sent rather than
-# leaving a stream the decoder cannot fold.
+# Both modes are wired: a streamed request asks for `stream: true` and is framed
+# as SSE, and the SSE half of `MessagesDecoder` (upstream
+# `providers/anthropic/streaming.rs`) folds it, so the recorded buffered and
+# streamed shapes of one turn agree.
 private alias MessagesWire = Crig::Providers::Anthropic::Wire::Messages
 private alias MessagesConfig = Crig::Providers::Anthropic::AnthropicConfig
 private alias MessagesDialects = Crig::Providers::Anthropic::Wire::Dialects
@@ -372,6 +371,35 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     finish.finish_reason.try(&.kind.tool_calls?).should be_true
+  end
+
+  it "mints a distinct id for each id-less tool call a stream carries" do
+    body = "event: message_start\n" +
+           %(data: {"message":{"content":[],"id":"msg_1","model":"claude-haiku-4-5","role":"assistant","stop_reason":null,"type":"message","usage":{"input_tokens":1,"output_tokens":1}},"type":"message_start"}) +
+           "\n\n" +
+           [0, 1].flat_map do |index|
+             [
+               "event: content_block_start\n",
+               %(data: {"content_block":{"id":"","input":{},"name":"add","type":"tool_use"},"index":#{index},"type":"content_block_start"}),
+               "\n\nevent: content_block_delta\n",
+               %(data: {"delta":{"partial_json":"{}","type":"input_json_delta"},"index":#{index},"type":"content_block_delta"}),
+               "\n\nevent: content_block_stop\n",
+               %(data: {"index":#{index},"type":"content_block_stop"}),
+               "\n\n",
+             ]
+           end.join +
+           "event: message_delta\n" +
+           %(data: {"delta":{"stop_reason":"tool_use","stop_sequence":null},"type":"message_delta","usage":{"output_tokens":2}}) +
+           "\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+
+    final = messages_stream(body).finish
+    calls = final.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
+
+    calls.size.should eq(2)
+    # An empty provider id is not an id: rig issues one per call, so two
+    # id-less calls never collapse onto the empty string.
+    calls.each { |call| call.provider.should be_nil }
+    calls[0].id.should_not eq(calls[1].id)
   end
 
   it "fails a stream that carries the provider's error envelope" do

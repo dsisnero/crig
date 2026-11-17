@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 413 files, 0 failures and `crystal spec` 3548 examples, 0
+Expect `ameba` 413 files, 0 failures and `crystal spec` 3549 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -119,11 +119,13 @@ effect/serve layers for its stateful handle round-trips, and Phase 8 on
    OpenAI's nine document/`response_format` cells — already covered — ChatGPT's
    device-code records, Copilot's GitHub-token records, and Copilot's envelopes
    plus the Responses `service_tier`), and `spec/crig/ledger_triage_spec.cr` is
-   a ratchet on the re-base's own triage markers, which stand at **1,239** rows
-   (1,293 → 1,246 with the `WireIds` family and the four adapter-pair cells,
-   then → 1,239 with the completion response's plain-value accessors, then
-   → 1,237 with the request builder's shadowed typed fields). What is
-   left is the bulk re-pointing: name the landed cell on every
+   a ratchet on the re-base's own triage markers, which stand at **959** rows:
+   1,293 → 1,246 (the `WireIds` family and the four adapter-pair cells) → 1,239
+   (the completion response's plain-value accessors) → 1,237 (the request
+   builder's shadowed typed fields) → 1,173 (the builder's plain-value cells) →
+   1,159 (the rest of `src/completion/`) → 1,130 (the wire fold's writer
+   surface) → 1,071 (the tool-context cluster) → 1,037 (Cohere) → 1,004
+   (Copilot) → 959 (Anthropic). What is left is the bulk re-pointing: name the landed cell on every
    `missing`/`in_progress` row whose behavior has since landed, and register the
    rest in a phase — taking a family at a time, since a cluster like the
    `WireIds`/adapter-pairs one can hide a real gap rather than a stale row.
@@ -136,7 +138,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (413 files, 3548 examples,
+make inventory` must be green at the current commit (413 files, 3549 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -166,7 +168,7 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 413 files, 0 failures (~10 min first compile)
-crystal spec                           # 3548 examples, 0 failures, 0 errors
+crystal spec                           # 3549 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
@@ -394,6 +396,20 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the Anthropic family, verified whole. Every `missing` row has a
+  ported counterpart — the configuration and its env/dialect/base-URL/version/
+  beta setters, the dialect table (`Dialect`, `Quirks`, `MaxTokens`, the
+  registry and the five gateways), `ModelsPage`, `MessagesDecoder`, and the
+  wire's caching/strict-tools opt-ins — and every upstream cell maps to an
+  Anthropic cell. One coverage gap was closed: two `tool_use` blocks with an
+  empty id in one stream must stay two calls (upstream's
+  `an_empty_tool_use_id_is_minted_not_keyed_on_the_empty_string`); the behavior
+  already held, so the cell is characterization. The same pass corrected the
+  wire spec's header, which still claimed the port refused streamed requests
+  after `plans/v43.md` had closed that divergence. The triage ratchet moves to
+  959 — its own bump was among the writes the volume's drop lost, so the chain
+  is re-stated whole. Next: the Gemini family.
 
 - Phase 13 — the Copilot family, and the two gaps it closed. Verification found
   most rows to be mappings onto the port's `Client` + `CompletionModel` +
