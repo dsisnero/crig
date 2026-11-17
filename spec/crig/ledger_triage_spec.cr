@@ -37,8 +37,12 @@ require "../spec_helper"
 # (`spec/crig/providers/openai/responses_api/streaming_classification_spec.cr`,
 # `.../streaming_restatement_spec.cr`), the request's planned tool ids
 # (`spec/crig/providers/openai/responses_tool_ids_spec.cr`), the websocket close
-# reason and the wire's own strict tool.
-private LEDGER_UNTRIAGED_LIMIT = 785
+# reason and the wire's own strict tool, then → 697 with OpenAI's `wire*`
+# family: its configuration surface, the dialect table's regional rows, the
+# non-chat wires and the rerank shape
+# (`spec/crig/providers/openai/wire/rerank_wire_spec.cr`), with the
+# route-dispatching wire and the dialect hooks registered in Phase 9.
+private LEDGER_UNTRIAGED_LIMIT = 697
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

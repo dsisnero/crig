@@ -81,42 +81,37 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 It is a drain, not a build: each `missing`/`in_progress` row either names the
 landed cell that covers it or registers its gap in the phase that owns it. Take
 one family per commit, verify every row against `src/` and `spec/` first, and
-expect **roughly one real gap per family** — the last eleven slices found: the
+expect **roughly one real gap per family** — the last twelve slices found: the
 `WireIds`/adapter pairing, the completion response's accessors, the builder's
 shadowed typed fields and provider-tool ordering, `ToolCall#result`,
 `ToolDefinition`'s empty name, `ToolContext#inspect`/`#empty?`, the tool
 result's `into_result`/`with_output`, Copilot's codex routing and chat-route
 wire options, Gemini's text-signature extras, OpenAI Chat's video parts,
-planned tool ids and structured reasoning replay, and the Responses family's
-tool ids, reply message id and websocket close reason.
+planned tool ids and structured reasoning replay, the Responses family's tool
+ids, reply message id and websocket close reason, and the OpenAI wire family's
+rerank shape.
 
-**Where the ledger stands: 785 rows still carry a triage marker** (from 1,293).
+**Where the ledger stands: 697 rows still carry a triage marker** (from 1,293).
 Closed families: `src/completion/`, `src/tool/`, `src/operation/`, the Cohere,
-Copilot, Anthropic and Gemini provider families, **OpenAI's chat-completions
-family** (`providers/openai/completion/*`) and **OpenAI's Responses family**
-(`providers/openai/responses_api/*`). Gemini's triage is
+Copilot, Anthropic and Gemini provider families, and **all three OpenAI
+families** (`providers/openai/completion/*`, `.../responses_api/*` and
+`.../wire*`). The OpenAI family's triage is closed with **26 rows registered**
+in `plans/v43.md` Phase 9: the route-dispatching completion wire
+(`wire::route::OpenAiWire`) and the dialect hooks that feed it. Gemini's triage is
 closed with **24 rows registered** in `plans/v43.md` Phase 9 (its GenerateContent,
 embedding and Interactions wires — the port still drives completions and
 embeddings through the legacy client path).
 
 **Next session, in order:**
 
-1. **`providers/openai/wire*` (~88 rows)** — the last OpenAI family and the
-   least verified surface in the ledger: `wire.rs`, `wire/modality.rs`,
-   `wire/route*.rs`, `wire/dialects.rs`, `wire/dto*.rs` and `wire/chat*.rs`.
-   The two commits before it closed OpenAI's chat-completions and Responses
-   families (seven gaps: video parts, planned tool ids, structured reasoning
-   replay, the Responses tool ids, the reply's message id, unparseable
-   restatements, and a websocket close reason). Expect the dialect table's
-   modality/key quirks and the route table to hide the next one.
-2. **The registration passes** — the biggest ratchet movement available, and
-   pure honesty work: `observe` (82), `serve` (73), `effect` (73), `client` (57),
-   `error` (28), `streaming` (21), `test_utils` (28). These symbols are unported
-   by design (the effect bus, the serve layer, the observation sink); register
-   each against the phase that owns it, with its stand-in and the specs that
-   must stay green, exactly as the Gemini wires were registered in Phase 9 and
-   the dispatch-scope surfaces in Phase 12.
-3. **The small families to finish the sweep** — `voyageai` (16), `internal`
+1. **The registration passes** — the biggest ratchet movement left, and pure
+   honesty work: `observe` (~82), `serve` (~73), `effect` (~73), `client`
+   (~56), `error` (~27), `streaming` (~21), `test_utils` (~28), `wire` (~41).
+   These symbols are unported by design (the effect bus, the serve layer, the
+   observation sink); register each against the phase that owns it, with its
+   stand-in and the specs that must stay green, exactly as the Gemini wires were
+   registered in Phase 9 and the OpenAI route wire just was.
+2. **The small families to finish the sweep** — `voyageai` (16), `internal`
    (13), `ollama` (11), `openrouter` (6), `llamacpp` (5), `mistral` (3), plus
    whatever the registrations leave behind.
 
@@ -131,11 +126,11 @@ re-open either phase's landed work.
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
 source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
 phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 785 and can only fall — lower the constant in the same commit that
+markers at 697 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (415 files, 3,595 examples,
+make inventory` must be green at the current commit (415 files, 3,599 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -168,12 +163,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 415 files, 0 failures (~10 min first compile)
-crystal spec                           # 3595 examples, 0 failures, 0 errors
+crystal spec                           # 3599 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with OpenAI's Responses family (this commit; `make format`,
-`make lint`, `make test`): 415 linted files and 3,595 passing examples, 3,721
+Last green with OpenAI's `wire*` family (this commit; `make format`,
+`make lint`, `make test`): 415 linted files and 3,599 passing examples, 3,721
 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -393,9 +388,33 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 785**, with `src/completion/`, `src/tool/`, `src/operation/`, the Cohere, Copilot, Anthropic and Gemini families and OpenAI's chat-completions and Responses slices triaged. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 697**, with `src/completion/`, `src/tool/`, `src/operation/`, the Cohere, Copilot, Anthropic and Gemini families and all three OpenAI families triaged. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — OpenAI's `wire*` family, and the route-dispatching wire it is
+  missing. 61 of the 88 rows are mappings and now name their homes: the
+  `OpenAIConfig` surface (its constructors, the env readers, every `with_*`
+  setter, the route and instruction placement), the dialect table's regional
+  rows and its `all`/`by_name` registry, the chat wire's three opt-ins and its
+  five cells, the terminal-record DTO and its usage normalization (with the
+  dialect's unreliable-reasoning quirk), the non-chat wires and the rerank
+  shape. Two cells are new: the rerank wire's Jina body and its batching ceiling
+  (`wire/rerank_wire_spec.cr`), and the Responses strict-tools default as the
+  dialect's own capability rather than the chat route's. The other 26 rows are a
+  **genuine gap, registered in Phase 9**: upstream has one wire over the
+  chat/Responses choice — `wire::route::OpenAiWire` with `OpenAiEvent`/
+  `OpenAiDecoder` — that picks its route from the configuration, the dialect's
+  `model_route` hook and the model name, and whose option setters no-op on the
+  route they do not belong to; the port returns the union
+  `ChatWire | Responses` and each wire carries its own options, so every
+  per-route behavior is reachable but no object states which options apply
+  where. The hooks (`DialectHooks`, `CompletionEnvelope`, `ModalityEnvelope`)
+  are registered with it: the port keeps Copilot's envelope in its client and
+  its route rule in `codex_model?`. Why the port cannot simply wrap: its writer
+  is typed by the event (`Wire::Out(Op, E, …)`), so a union decoder needs an
+  adapter that narrows to each sub-decoder's writer. The triage ratchet moves to
+  697. Next: the registration passes, which are the largest drain left.
 
 - Phase 13 — OpenAI's Responses family, and the four gaps it hid. Most of the 52
   rows mapped onto the existing Responses specs (phase replay and slots,

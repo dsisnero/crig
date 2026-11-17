@@ -185,3 +185,60 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
     end
   end
 end
+
+# Ported from `providers/openai/wire/route/tests.rs`
+# (`responses_strict_tools_default_is_an_independent_capability`): a dialect's
+# Responses-side strict default is its own capability — it never leaks onto the
+# chat route, and a dialect that states none stays non-strict.
+describe Crig::Providers::OpenAI::OpenAIConfig do
+  describe "the Responses strict-tools default (upstream #2477)" do
+    it "is the dialect's own, and independent of the chat route" do
+      strict_dialect = Crig::Providers::OpenAI::Wire::Dialect.new(
+        name: "strict-probe",
+        base_url: "https://strict.invalid/v1",
+        api_key_env: "STRICT_PROBE_KEY",
+        quirks: Crig::Providers::OpenAI::Wire::Quirks.new(
+          responses: Crig::Providers::OpenAI::Wire::ResponsesQuirks.new(
+            strict_tools_by_default: true,
+          ),
+        ),
+      )
+      config = Crig::Providers::OpenAI::OpenAIConfig.with_key(strict_dialect, "test")
+
+      config.responses("model").strict_tools?.should be_true
+      config.chat("model").encode(
+        Crig::Completion::Request::CompletionRequest.new(
+          chat_history: [Crig::Completion::Message.user("hi")],
+        ),
+        Crig::Wire::Mode::Unary,
+      )
+      Crig::Providers::OpenAI::OpenAIConfig.with_key(
+        Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "test"
+      ).responses("model").strict_tools?.should be_false
+    end
+
+    it "normalizes every function tool's schema when it is on" do
+      wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+        Crig::Providers::OpenAI::Wire::Dialects::COPILOT, "test"
+      ).responses("gpt-4o-mini")
+      wire.strict_tools?.should be_true
+
+      request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi")
+        .tool(Crig::Completion::ToolDefinition.new(
+          "get_weather",
+          "Get the weather",
+          Crig::Providers::OpenAI::WEATHER_TOOL_PARAMS,
+        ))
+        .build
+
+      strict = wire.responses_request(request, false).to_json_value["tools"].as_a[0]
+      strict["strict"].should eq(JSON::Any.new(true))
+      strict["parameters"]["additionalProperties"].should eq(JSON::Any.new(false))
+
+      ordinary = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+        Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "test"
+      ).responses("gpt-4o-mini").responses_request(request, false).to_json_value["tools"].as_a[0]
+      ordinary["strict"].should_not eq(JSON::Any.new(true))
+    end
+  end
+end
