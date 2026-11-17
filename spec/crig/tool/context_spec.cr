@@ -88,6 +88,21 @@ module Crig::Tool
       context.size.should eq(0)
     end
 
+    it "reports which types it holds without their values" do
+      context = ToolContext.new
+      context.insert("top-secret-host-value")
+      context.insert_result(7_u32)
+
+      # Upstream's `Debug` prints the slot keys and never the values, so a
+      # context can be logged without spilling host data (#2546's rule).
+      rendered = context.inspect
+      rendered.includes?("top-secret-host-value").should be_false
+      rendered.should contain("String")
+      rendered.should contain("UInt32")
+      rendered.should contain("inbound_types")
+      rendered.should contain("result_types")
+    end
+
     it "result metadata round trips and requires" do
       c = ToolContext.new
       c.insert_result(7_u32)

@@ -145,6 +145,20 @@ module Crig
       def clear_dispatch_result
         @result = nil
       end
+
+      # The slot types this context holds, never their values (upstream's
+      # `Debug` for `ToolContext`): a context is logged freely, so what it
+      # carries must not reach the log.
+      def inspect(io : IO) : Nil
+        io << "#<" << self.class << ":0x" << object_id.to_s(16)
+        io << " inbound_types=" << slot_types(@inbound)
+        io << " result_types=" << slot_types(@result)
+        io << ">"
+      end
+
+      private def slot_types(map : Hash(String, String)?) : String
+        map.try(&.keys.sort!.join(',')) || ""
+      end
     end
 
     # Legacy alias for backward compatibility.

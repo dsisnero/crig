@@ -14,7 +14,7 @@
 > envelopes plus the Responses `service_tier`. The cell now asserts the phrase
 > appears in no row at all. The drain of the re-base's own markers has started
 > and is held by a second ratchet
-> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 1,130): the `WireIds` family and
+> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 1,071): the `WireIds` family and
 > the four adapter-pair cells, which turned out to be a real gap rather than
 > stale rows — porting them fixed four divergences in the Responses and Gemini
 > request paths — and the completion response's plain-value accessors
@@ -24,7 +24,9 @@
 > Phase 1's deferred list), the message helpers upstream exposes beside the
 > message types, and the request builder's plain-value cells (which fixed
 > provider-tool replacement) — with `src/completion/` now fully triaged, and the
-> wire fold's writer surface mapped, which fixed `ToolContext#empty?`. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
+> wire fold's writer surface mapped, which fixed `ToolContext#empty?`, and the
+> tool-context cluster drained, which fixed `ToolContext#inspect` and the tool
+> result's `into_result`/`with_output`. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
 > its NDJSON `OllamaDecoder`, and the legacy `CompletionModel` migrated onto it,
 > so the v0.43 stream vocabulary has every consumer it can have before Gemini's
 > generate-content wire. The wire-storage thread is **done**: every family's

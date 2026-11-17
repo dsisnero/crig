@@ -137,6 +137,39 @@ module Crig::Tool
       refused.code.should eq("POLICY")
     end
 
+    it "unwraps into its output or its error" do
+      success = ToolResult.success(ToolOutput.text("done"))
+      unwrapped = success.into_result
+      unwrapped.should be_a(ToolOutput)
+      unwrapped.as(ToolOutput).as_text.should eq("done")
+
+      skipped = ToolResult.skipped("not needed")
+      skipped.into_result.should be_a(ToolOutput)
+
+      failed = ToolResult.failed(ToolExecutionError.invalid_args("bad args"))
+      failure = failed.into_result
+      failure.should be_a(ToolExecutionError)
+      failure.as(ToolExecutionError).kind.should eq(ToolErrorKind::InvalidArgs)
+
+      refused = ToolResult.failed(ToolExecutionError.refused("no"))
+      refused.refused?.should be_true
+      refused.into_result.should be_a(ToolExecutionError)
+    end
+
+    it "replaces the model-visible output without changing the error it carries" do
+      replaced = ToolResult.success(ToolOutput.text("raw")).with_output(ToolOutput.text("edited"))
+      replaced.output.as_text.should eq("edited")
+      replaced.error.should be_nil
+
+      failed = ToolResult.failed(ToolExecutionError.invalid_args("bad args"))
+      rewritten = failed.with_output(ToolOutput.text("tell the user"))
+      rewritten.output.as_text.should eq("tell the user")
+      # The failure itself survives: kind, message and disposition.
+      rewritten.error.try(&.kind).should eq(ToolErrorKind::InvalidArgs)
+      rewritten.error.try(&.message).should eq("bad args")
+      rewritten.error?.should be_true
+    end
+
     it "errors can expose structured model output" do
       output = ToolOutput.json(JSON.parse(%({"error": "invalid region", "allowed": ["us", "eu"]})))
       result = ToolResult.failed(

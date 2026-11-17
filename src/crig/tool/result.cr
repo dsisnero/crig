@@ -220,6 +220,37 @@ module Crig
         @disposition.error? && @error.try(&.kind) == kind
       end
 
+      # The model-visible output on success or skip, the failure otherwise
+      # (upstream `ToolResult::into_result`, whose `Result` is a union here).
+      def into_result : ToolOutput | ToolExecutionError
+        case @disposition
+        in ToolDisposition::Success, ToolDisposition::Skipped
+          @output
+        in ToolDisposition::Error, ToolDisposition::Refused
+          @error || ToolExecutionError.new(ToolErrorKind::Other, "tool execution failed")
+        end
+      end
+
+      # Replace the model-visible output, keeping the disposition: a failure's
+      # own words stay on the error it carries, and only what the model reads
+      # changes (upstream `ToolResult::with_output`).
+      def with_output(output : ToolOutput) : self
+        case @disposition
+        in ToolDisposition::Success
+          self.class.new(ToolDisposition::Success, output)
+        in ToolDisposition::Skipped
+          self.class.new(ToolDisposition::Skipped, output)
+        in ToolDisposition::Error
+          error = @error
+          rewritten = error.try(&.with_model_output(output))
+          self.class.new(ToolDisposition::Error, output, rewritten || error)
+        in ToolDisposition::Refused
+          error = @error
+          rewritten = error.try(&.with_model_output(output))
+          self.class.new(ToolDisposition::Refused, output, rewritten || error)
+        end
+      end
+
       def status_name : String
         case @disposition
         in ToolDisposition::Success then "success"

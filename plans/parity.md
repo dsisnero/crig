@@ -58,7 +58,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 413 files, 0 failures and `crystal spec` 3544 examples, 0
+Expect `ameba` 413 files, 0 failures and `crystal spec` 3547 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -136,7 +136,7 @@ Phase 12's packaging decisions and the effect-bus observation item, and Phase
 provider-removal ledger.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (413 files, 3544 examples,
+make inventory` must be green at the current commit (413 files, 3547 examples,
 3721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume — see
 [Environment](#environment).
 
@@ -166,12 +166,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 413 files, 0 failures (~10 min first compile)
-crystal spec                           # 3544 examples, 0 failures, 0 errors
+crystal spec                           # 3547 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the wire fold's writer surface (`make format`, `make lint`,
-`make test`): 413 linted files and 3544 passing examples, 3721
+Last green with the tool-context cluster (`make format`, `make lint`,
+`make test`): 413 linted files and 3546 passing examples, 3721
 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -394,6 +394,21 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers have begun draining behind a second one (1,293 → 1,246, starting with the `WireIds` family and the four adapter-pair cells); the upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the tool-context cluster, and the two gaps it uncovered. The
+  value surface of `ToolContext` was already ported, so its 25 migrated cells
+  now name `spec/crig/tool/context_spec.cr`, with the ones about a *serialized*
+  context marked `partial` (the port's context is not a document). Two real
+  gaps were fixed: `ToolContext#inspect` rendered every value through the
+  default form, where upstream's `Debug` prints the slot keys only — a host
+  could log host data; and `tool/result.rs`'s `into_result` and `with_output`
+  were missing, the second being how a host rewrites what the model reads while
+  keeping the failure it received. Coverage: one new cell in
+  `spec/crig/tool/context_spec.cr` and two in
+  `spec/crig/tool/result_spec.cr`, red first. The three layers the port cannot
+  express yet — dispatch scopes, the published-context handshake and tool
+  liveness (13 rows) — are registered in Phase 12's deferred list. The triage
+  ratchet moves to 1,071. Next: the provider families, starting with Cohere.
 
 - Phase 13 — the wire fold's writer surface, and the tool context's emptiness.
   `operation/completion.rs` turned out to be a mapping, not a gap: the port's
