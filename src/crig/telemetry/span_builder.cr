@@ -16,7 +16,7 @@ module Crig
       DECLARED_FIELDS = [
         GEN_AI_RESPONSE_ID,
         GEN_AI_RESPONSE_MODEL,
-        "rig.provider_request_id",
+        PROVIDER_REQUEST_ID_FIELD,
         GEN_AI_USAGE_INPUT_TOKENS,
         GEN_AI_USAGE_OUTPUT_TOKENS,
         GEN_AI_USAGE_CACHED_INPUT,
@@ -72,7 +72,11 @@ module Crig
         record(values, GEN_AI_OPERATION_NAME, @operation.as_str)
         record(values, GEN_AI_PROVIDER_NAME, @provider)
         record(values, GEN_AI_REQUEST_MODEL, @request_model)
-        if instructions = @system_instructions
+        # System instructions are a completion fact: a modality span neither
+        # declares the field nor carries it (upstream
+        # `modality_spans_ignore_system_instructions`), so a caller passing them
+        # to a modality builder changes nothing.
+        if @operation.completion? && (instructions = @system_instructions)
           record(values, GEN_AI_SYSTEM_INSTRUCTIONS, instructions)
         end
         Tracing::Span.new(metadata, values)

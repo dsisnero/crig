@@ -84,12 +84,18 @@ require "../spec_helper"
 # stored form accepted a record naming `headers` and a status no HTTP response
 # can have (upstream is `deny_unknown_fields` over an `http::StatusCode`), and
 # `with_headers(nil)` could not clear a capture, so the wire gained an explicit
-# codec and structural equality (`spec/crig/provider_response_wire_spec.cr`).
+# codec and structural equality (`spec/crig/provider_response_wire_spec.cr`),
+# then → 96 with `telemetry` and `id`: the span vocabulary mostly mapped, but a
+# modality span recorded system instructions it never declared (upstream's
+# `modality_spans_ignore_system_instructions`, which failed first), and a
+# `Driver::Model` over an embeddings wire could not back a vector store because it
+# had no `embed_text` (`spec/crig/telemetry/embedding_seam_spec.cr`). `id` mapped
+# whole.
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 113
+private LEDGER_UNTRIAGED_LIMIT = 96
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

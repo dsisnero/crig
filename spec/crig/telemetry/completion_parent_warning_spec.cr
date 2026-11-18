@@ -84,4 +84,27 @@ describe Crig::Telemetry::SpanBuilder do
 
     registry.warnings.should be_empty
   end
+
+  # upstream `modality_span_under_a_near_miss_parent_neither_warns_nor_adopts`:
+  # only a completion adopts a parent, so a modality span under an incomplete
+  # marker is fresh — and says nothing about the marker it ignored.
+  it "opens a modality span fresh under a near-miss parent, without a warning" do
+    Crig::Telemetry.reset_near_miss_warnings
+    registry = WarningRegistry.new
+
+    modality_id = nil
+    marker_id = nil
+    Tracing::Subscriber.with_default(registry) do
+      near_miss = Tracing::Span.new(
+        completion_parent_metadata(["gen_ai.operation.name"])
+      )
+      marker_id = near_miss.id
+      near_miss.in_scope do
+        modality_id = SpanBuilder.new("openai", "text-embedding-3", GenAiOperation::Embeddings).build.id
+      end
+    end
+
+    modality_id.should_not eq(marker_id)
+    registry.warnings.should be_empty
+  end
 end

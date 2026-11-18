@@ -179,6 +179,27 @@ describe Crig::Telemetry::SpanBuilder do
     span.not_nil!.disabled?.should be_false
   end
 
+  # upstream `telemetry/equivalence_tests.rs::modality_spans_ignore_system_instructions`:
+  # system instructions are a completion fact, so a modality span is identical
+  # whether or not a caller offers them.
+  it "ignores system instructions on a modality span" do
+    plain = nil
+    plain_subscriber = with_span_capture do |_capture|
+      plain = SpanBuilder.new("prov", "model", Crig::Telemetry::GenAiOperation::Rerank).build
+    end
+    with_instructions_subscriber = with_span_capture do |_capture|
+      SpanBuilder.new("prov", "model", Crig::Telemetry::GenAiOperation::Rerank)
+        .system_instructions("sys", true)
+        .build
+    end
+
+    plain.should_not be_nil
+    with_instructions = SpanCaptureSubscriber.initial_values(with_instructions_subscriber.spans.first[0])
+    plain_initial = SpanCaptureSubscriber.initial_values(plain_subscriber.spans.first[0])
+    with_instructions.should eq(plain_initial)
+    with_instructions.has_key?("gen_ai.system_instructions").should be_false
+  end
+
   it "leaves system instructions unrecorded unless they are opted in" do
     {nil => true, "system prompt" => false}.each do |instructions, enabled|
       subscriber = with_span_capture do |_capture|

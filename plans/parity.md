@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 434 files, 0 failures and `crystal spec` 3700 examples, 0
+Expect `ameba` 434 files, 0 failures and `crystal spec` 3704 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -103,7 +103,7 @@ VoyageAI family, Ollama's two missing wires plus its tool-call identity, and now
 the trace targets (`LogTarget`/`trace_json`), which the port had never ported at
 all.
 
-**Where the ledger stands: 113 rows still carry a triage marker** (from 1,293),
+**Where the ledger stands: 96 rows still carry a triage marker** (from 1,293),
 and a second bucket carries none at all: **298 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77 were
 re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
@@ -118,25 +118,26 @@ rows registered in Phase 9 and the two caching rows in Phase 8), and the
 `Opened#with_frames` added, `driver/local.rs` and `driver/dyn_model.rs` registered
 in Phase 12, and `driver/tests.rs`'s three cells), and the **`streaming` event
 vocabulary** (21 rows, all stale — one divergence found and fixed), and
-**`provider_response`** (25 rows, whose stored form gained an explicit codec).
-The last **feature** commit is `provider_response`, which carried this plan
-refresh with it, so `git log` starts there.
+**`provider_response`** (25 rows, whose stored form gained an explicit codec),
+and **`telemetry` + `id`** (17 rows, two real span gaps). The last **feature**
+commit is `telemetry` + `id`, which carried this plan refresh with it, so
+`git log` starts there.
 
 **Then, in order (244 marker rows, plus the 298 `in_progress` bucket the ratchet cannot see):**
 
 1. **The first feature of the next session: the rest of the mapping sweep.**
-   The driver group, the `streaming` event vocabulary and `provider_response` are
-   done (113 markers left); what remains is `test_utils` 26 + 2,
-   `tools/websocket_script.rs` 11, `telemetry` 9, `embeddings` 8,
-   `vector_store` 7, `operation` 10 + `operation/modality` 3 +
-   `operation/completion/tests` 3, `id.rs` 6 + `id/*` 2, `model` 2,
-   `observe/mod.rs` 3, and the small root files (`transcription.rs` 3,
+   The driver group, the `streaming` vocabulary, `provider_response`, `telemetry`
+   and `id` are done (96 markers left); what remains is `test_utils` 26 + 2,
+   `tools/websocket_script.rs` 11, `embeddings` 8, `vector_store` 7,
+   `operation` 10 + `operation/modality` 3 + `operation/completion/tests` 3,
+   `model` 2, `observe/mod.rs` 3, and the small root files (`transcription.rs` 3,
    `image_generation.rs` 2, `rerank.rs` 2, `json_utils` 3, `error/*` 2,
    `audio_generation.rs` 1). These are **marker** rows, so this is the ratchet's
    own drain; expect one real gap per group, and expect a *probe* to pay even
-   when the code has landed (two of the last three groups were stale and still
-   hid a decode divergence). `test_utils` is unported by design (the port has its
-   own support files); `telemetry` and `id` are the richest groups left.
+   when the code has landed (three of the last five groups were stale and still
+   hid a divergence). `test_utils` is unported by design (the port has its own
+   support files); `embeddings` and `vector_store` are the richest groups left,
+   and they are adjacent — a good single slice.
 2. **The `in_progress` bucket the ratchet cannot see — 298 rows.** The re-base
    demoted them when the old spec monolith was split, so none carry a triage
    marker and all of them still say *"No Crystal reference survived the re-base;
@@ -188,11 +189,11 @@ re-open either phase's landed work.
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
 source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
 phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 113 and can only fall — lower the constant in the same commit that
+markers at 96 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (434 files, 3,700 examples,
+make inventory` must be green at the current commit (434 files, 3,704 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -227,12 +228,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 434 files, 0 failures (~10 min first compile)
-crystal spec                           # 3700 examples, 0 failures, 0 errors
+crystal spec                           # 3704 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green with the Ollama family (this commit; `make format`, `make lint`,
-`make test`): 434 linted files and 3,700 passing examples, 3,721 ledger items. The
+`make test`): 434 linted files and 3,704 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -470,9 +471,28 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 244**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 298**, OpenRouter's 77 rows done. The marker ratchet is at **113**, `provider_response` being the latest drain. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 244**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 298**, OpenRouter's 77 rows done. The marker ratchet is at **96**, `telemetry` + `id` being the latest drain. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **`telemetry` and `id`** (17 rows), and two gaps the span cells
+  turned up. **A modality span recorded system instructions it never declared**:
+  `SpanBuilder#build` declared `gen_ai.system_instructions` only for a completion
+  but recorded the value whenever a caller set it, so a rerank span carried a
+  field nothing could read — upstream's `modality_spans_ignore_system_instructions`
+  now fails-first-then-passes, and the recording is completion-gated. **A
+  wire-driven embedding model could not back a vector store**: upstream's
+  `Embeddings` wire *is* an `EmbeddingModel`, so `store.index(model)` accepts it;
+  the port's `Driver::Model` had no `embed_text`, so only legacy client models
+  could be indexed. It now answers the embedding-model conveniences from the
+  operation (`embed_text`/`embed_texts`/`…_with_usage`, plus the wire's
+  `max_documents`/`ndims`), which makes the upstream cell portable:
+  `spec/crig/telemetry/embedding_seam_spec.cr` drives a direct embed and a
+  `top_n` query and finds two usage records on the same span. Also
+  `PROVIDER_REQUEST_ID_FIELD` became a constant rather than a literal, and a
+  modality span under a near-miss parent got its cell (it neither warns nor
+  adopts). `id` mapped whole. Ratchet 113 → 96. Next: `embeddings` and
+  `vector_store`, together.
 
 - Phase 13 — **`provider_response`** (25 rows), and the schema its stored form
   was missing. Every row mapped, but probing the wire found four divergences a

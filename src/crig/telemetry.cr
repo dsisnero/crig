@@ -87,9 +87,13 @@ module Crig
     GEN_AI_USAGE_CACHE_CREATION  = "gen_ai.usage.cache_creation.input_tokens"
     GEN_AI_USAGE_TOOL_USE_PROMPT = "gen_ai.usage.tool_use_prompt_tokens"
     GEN_AI_USAGE_REASONING       = "gen_ai.usage.reasoning_tokens"
-    GEN_AI_AGENT_NAME            = "gen_ai.agent.name"
-    GEN_AI_PROMPT                = "gen_ai.prompt"
-    GEN_AI_COMPLETION            = "gen_ai.completion"
+    # The transport's request id for the reply a span is about (upstream
+    # `PROVIDER_REQUEST_ID_FIELD`). It is rig's own field rather than a
+    # semantic-convention one, so it keeps the `rig.` prefix.
+    PROVIDER_REQUEST_ID_FIELD = "rig.provider_request_id"
+    GEN_AI_AGENT_NAME         = "gen_ai.agent.name"
+    GEN_AI_PROMPT             = "gen_ai.prompt"
+    GEN_AI_COMPLETION         = "gen_ai.completion"
 
     # Marker a completion-parent span must declare to be adopted by a
     # completion-span builder (upstream COMPLETION_PARENT_MARKER_FIELD).

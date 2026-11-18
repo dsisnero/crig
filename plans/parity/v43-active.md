@@ -6,13 +6,13 @@
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
 > sub-item) — **244 marker rows left** (from 1,293), draining one family per
-> commit. Two buckets feed it: the marker rows itself (**1,293 → 113**, the
-> `provider_response` wire being the latest drain), and the `in_progress` rows the re-base
+> commit. Two buckets feed it: the marker rows itself (**1,293 → 96**, the
+> `telemetry` and `id` groups being the latest drain), and the `in_progress` rows the re-base
 > demoted when the spec monolith split (**375 → 298**, with OpenRouter's 77 done
 > — every one needed its evidence back and one, the bare `ProviderPreferences`
 > object, was a real gap). The next feature is the **rest of the mapping sweep**
-> (`telemetry` or `id` first, then `embeddings`, `vector_store`, `operation`,
-> `model`, `observe` and the small root files);
+> (`embeddings` and `vector_store` together, then `operation`, `model`, `observe`
+> and the small root files);
 > `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
 > counts and the list of surfaces already registered to Phases 1, 3, 8, 9 and
 > 12.
@@ -61,7 +61,12 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **`provider_response`'s stored form is now an explicit
+> identity round trip. **The span vocabulary is triaged** (17 rows of `telemetry`
+> and `id`): a modality span no longer records system instructions it never
+> declares (upstream's `modality_spans_ignore_system_instructions`), and
+> `Driver::Model` now answers the embedding-model conveniences from its
+> operation, so a wire-driven embedding model can back a vector store
+> (`spec/crig/telemetry/embedding_seam_spec.cr`). **`provider_response`'s stored form is now an explicit
 > codec** (25 rows): upstream's wire is `deny_unknown_fields` over an
 > `http::StatusCode`, so a record naming `headers` or carrying status `99` is
 > refused, `with_headers(nil)` clears, `refusal` is a `bool`, and the type has the

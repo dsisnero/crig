@@ -140,6 +140,46 @@ module Crig
         Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name)
       end
 
+      # The embedding-model conveniences (upstream's `Embeddings` wire is an
+      # `EmbeddingModel`, so a vector store indexes a wire-driven model exactly as
+      # it indexes a client-backed one). They are the embedding operation's
+      # request and response and nothing else, so a completion model that calls
+      # one does not compile — the same way `verify` is only a verify model's.
+      def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
+        call(texts).embeddings
+      end
+
+      # One text's embedding.
+      def embed_text(text : String) : Crig::Embeddings::Embedding
+        embed_texts([text]).first? ||
+          raise Crig::Embeddings::EmbeddingError.new("there should be at least one embedding")
+      end
+
+      # The reply with the usage the provider reported (upstream's response
+      # carries it, unlike the client-backed default which reports none).
+      def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
+        call(texts)
+      end
+
+      # One text's embedding with the reported usage.
+      def embed_text_with_usage(text : String) : Crig::Embeddings::EmbeddingResponse
+        response = embed_texts_with_usage([text])
+        if response.embeddings.empty?
+          raise Crig::Embeddings::EmbeddingError.new("embedding provider returned an empty response")
+        end
+        response
+      end
+
+      # What the wire says it accepts: the widest batch and the vector width.
+      def max_documents : Int32
+        capabilities.max_documents
+      end
+
+      # The vector width the wire reports.
+      def ndims : Int32
+        capabilities.ndims
+      end
+
       # Check that the provider accepts the configured credentials (upstream
       # `Model::verify`): the verify operation's request is empty and its reply
       # is not interpreted, so the status is the answer. A 401 or 403 is the
