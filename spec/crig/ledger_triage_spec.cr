@@ -54,8 +54,10 @@ require "../spec_helper"
 # registered in Phase 12, then → 359 with the observe group: its vocabulary
 # landed (`src/crig/observe/{stage,emitter,reason}.cr`,
 # `spec/crig/observe/vocabulary_spec.cr`), the adapter half mapped, and the
-# observation log registered in Phase 12.
-private LEDGER_UNTRIAGED_LIMIT = 359
+# observation log registered in Phase 12, then → 314 with the wire group: the
+# shared wire model's data shapes and the `Secret` contract all map, and the four
+# Rust type-system devices are documented as `partial`.
+private LEDGER_UNTRIAGED_LIMIT = 314
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
