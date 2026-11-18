@@ -10,6 +10,7 @@ require "./openrouter_body"
 require "./projection"
 require "../sub_route"
 require "../../completion"
+require "../../../internal/log_target"
 require "../../../../wire/wire"
 require "../../../../wire/encoded"
 require "../../../../wire/descriptor"
@@ -140,6 +141,11 @@ module Crig
               body = typed.to_body(modern_output_cap?(typed.model))
               body = stream_body(body) if mode.streaming?
               body = finalize_body(body)
+              Crig::Providers::Internal.trace_json(
+                Crig::Providers::Internal::LogTarget::Completions,
+                "OpenAI Chat Completions request",
+                body,
+              )
 
               # Crystal's request carries the request target; the host lives
               # with the transport that opens the connection.

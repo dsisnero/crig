@@ -3,6 +3,7 @@ require "uri"
 require "./dialects"
 require "./messages_decoder"
 require "./messages_projection"
+require "../../internal/log_target"
 require "../config"
 require "../completion"
 require "../../../wire/wire"
@@ -88,6 +89,11 @@ module Crig
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
             body = body(request)
             body = stream_body(body) if mode.streaming?
+            Crig::Providers::Internal.trace_json(
+              Crig::Providers::Internal::LogTarget::Completions,
+              "Anthropic completion request",
+              body,
+            )
 
             # Crystal's request carries the request target; the host lives with
             # the transport that opens the connection.

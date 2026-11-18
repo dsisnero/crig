@@ -9,6 +9,7 @@ require "../../../completion"
 require "../config"
 require "../../ollama"
 require "./chat_decoder"
+require "../../internal/log_target"
 
 module Crig
   module Providers
@@ -60,11 +61,17 @@ module Crig
               )
             end
             http_request = @provider.request("POST", "/api/chat")
+            body = typed.to_json
+            Crig::Providers::Internal.trace_json(
+              Crig::Providers::Internal::LogTarget::Completions,
+              "Ollama completion request",
+              body,
+            )
             Crig::Wire::Encoded.new(
               http_request,
               mode.streaming? ? Crig::HttpClient::Framing::Ndjson : Crig::HttpClient::Framing::Whole,
               route: "/api/chat",
-              body: Crig::Wire::Body.new(typed.to_json.to_slice),
+              body: Crig::Wire::Body.new(body.to_slice),
             )
           end
 

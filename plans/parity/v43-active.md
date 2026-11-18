@@ -5,11 +5,13 @@
 > gotchas, gate baseline) and the plan-file index.
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
-> sub-item) — **265 marker rows left** (from 1,293), draining one family per
-> commit. The next feature is the **provider stragglers** (21 rows:
-> `openrouter`, `llamacpp`, `mistral`, `internal` and three dialect constants);
-> `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
-> counts and the list of surfaces already registered to Phases 1, 8, 9 and 12.
+> sub-item) — **244 marker rows left** (from 1,293), draining one family per
+> commit. The next feature is **OpenRouter's 38 `in_progress` rows**, whose
+> Crystal evidence the re-base dropped when the spec monolith split (they carry
+> no triage marker, so the ratchet does not see them, but the family has been
+> closed around them); `plans/parity.md`'s **Pick up here** carries the queue,
+> the per-group row counts and the list of surfaces already registered to
+> Phases 1, 8, 9 and 12.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
@@ -19,7 +21,7 @@
 > envelopes plus the Responses `service_tier`. The cell now asserts the phrase
 > appears in no row at all. The drain of the re-base's own markers has started
 > and is held by a second ratchet
-> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 265): the `WireIds` family and
+> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 244): the `WireIds` family and
 > the four adapter-pair cells, which turned out to be a real gap rather than
 > stale rows — porting them fixed four divergences in the Responses and Gemini
 > request paths — and the completion response's plain-value accessors
@@ -55,7 +57,13 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
+> identity round trip. **The provider stragglers are drained**: OpenRouter's
+> `Usage`/`PromptTokensDetails` and its four truncation/model-role cells,
+> llama.cpp's `Timings`/`CompletionResponse` and its three cells, Mistral's two
+> usage types and its truncation cell, `Thoughts.new` and the three dialect
+> constants all map — and the one gap among them was real: the port had **no
+> trace logging**, so upstream's `LogTarget`/`trace_json` landed with the six
+> wires that call it. **Ollama is complete**: `OllamaConfig`, the `Chat` wire,
 > its NDJSON `OllamaDecoder`, and the legacy `CompletionModel` migrated onto it,
 > so the v0.43 stream vocabulary has every consumer it can have before Gemini's
 > generate-content wire. The wire-storage thread is **done**: every family's

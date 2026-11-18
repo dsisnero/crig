@@ -1,5 +1,6 @@
 require "http/web_socket"
 require "uri"
+require "../../internal/log_target"
 
 module Crig
   module Providers
@@ -313,6 +314,11 @@ module Crig
               end
             end
           end
+          Crig::Providers::Internal.trace_json(
+            Crig::Providers::Internal::LogTarget::Completions,
+            "OpenAI websocket request",
+            payload,
+          )
           @socket.send(payload.to_json)
           @in_flight = true
         end

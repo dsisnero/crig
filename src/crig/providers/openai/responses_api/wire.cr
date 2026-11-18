@@ -6,6 +6,7 @@ require "./request_builder"
 require "./projection"
 require "./decoder"
 require "../wire"
+require "../../internal/log_target"
 require "../../../http_client"
 require "../../../wire/wire"
 require "../../../wire/encoded"
@@ -118,6 +119,12 @@ module Crig
           codex = contract.codex?
           streaming = mode.streaming? || codex
           typed = responses_request(request, streaming)
+          body = typed.to_json_value
+          Crig::Providers::Internal.trace_json(
+            Crig::Providers::Internal::LogTarget::Completions,
+            "Responses completion request",
+            body,
+          )
 
           http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
           http_request.headers["Content-Type"] = "application/json"
@@ -128,7 +135,7 @@ module Crig
             streaming ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
             request_id_header: request_id_header,
             route: path,
-            body: Crig::Wire::Body.new(typed.to_json_value.to_json.to_slice),
+            body: Crig::Wire::Body.new(body.to_json.to_slice),
             projection: ResponsesProjection::PROJECT,
           )
           codex ? encoded.with_relaxed_content_type : encoded

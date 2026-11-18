@@ -61,8 +61,13 @@ require "../spec_helper"
 # → 265 with the Ollama family: its embedding and model-listing wires landed and
 # its tool-call identity round trip was fixed
 # (`spec/crig/providers/ollama/wire/non_chat_wires_spec.cr`,
-# `spec/crig/providers/ollama/wire/chat_tool_identity_spec.cr`).
-private LEDGER_UNTRIAGED_LIMIT = 265
+# `spec/crig/providers/ollama/wire/chat_tool_identity_spec.cr`), then → 244 with
+# the provider stragglers: OpenRouter's, llama.cpp's and Mistral's remaining rows
+# all map, and the `internal` family's `LogTarget`/`trace_json` landed as the
+# port's trace targets (`src/crig/providers/internal/log_target.cr`,
+# `spec/crig/providers/internal/trace_json_spec.cr`) with every wire upstream
+# calls it from.
+private LEDGER_UNTRIAGED_LIMIT = 244
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

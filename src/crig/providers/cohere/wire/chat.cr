@@ -14,6 +14,7 @@ require "../../../operation/turn"
 require "../config"
 require "../completion"
 require "../streaming"
+require "../../internal/log_target"
 
 module Crig
   module Providers
@@ -57,6 +58,11 @@ module Crig
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
             body = CohereCompletionRequest.from_request(@model, request).to_json_value
             body = stream_body(body) if mode.streaming?
+            Crig::Providers::Internal.trace_json(
+              Crig::Providers::Internal::LogTarget::Completions,
+              "Cohere completion request",
+              body,
+            )
 
             target = URI.parse("#{@provider.base_url}/v2/chat").request_target
             http_request = HTTP::Request.new("POST", target)

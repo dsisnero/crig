@@ -1,5 +1,6 @@
 require "./internal/openai_chat_completions_compatible"
 require "./internal/generic_completion_model"
+require "./internal/log_target"
 require "./internal/model_listing"
 require "./internal/wire"
 require "./internal/wire_ids"
