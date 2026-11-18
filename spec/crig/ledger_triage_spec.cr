@@ -56,8 +56,9 @@ require "../spec_helper"
 # `spec/crig/observe/vocabulary_spec.cr`), the adapter half mapped, and the
 # observation log registered in Phase 12, then → 314 with the wire group: the
 # shared wire model's data shapes and the `Secret` contract all map, and the four
-# Rust type-system devices are documented as `partial`.
-private LEDGER_UNTRIAGED_LIMIT = 314
+# Rust type-system devices are documented as `partial`, then → 297 with the
+# VoyageAI family: both wires, their options and their decoders all map.
+private LEDGER_UNTRIAGED_LIMIT = 297
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
