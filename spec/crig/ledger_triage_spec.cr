@@ -66,8 +66,19 @@ require "../spec_helper"
 # all map, and the `internal` family's `LogTarget`/`trace_json` landed as the
 # port's trace targets (`src/crig/providers/internal/log_target.cr`,
 # `spec/crig/providers/internal/trace_json_spec.cr`) with every wire upstream
-# calls it from.
-private LEDGER_UNTRIAGED_LIMIT = 244
+# calls it from, then → 186 with the `src/client/*` sweep (58 rows: the env
+# reader's present-but-not-Unicode refusal with its two cells, the eight
+# `client/tests.rs` cells in `spec/crig/client/config_json_spec.cr`, and the rest
+# mapped or registered), then → 148 with the driver group (`driver.rs`'s reply
+# vocabulary and model mapped, with `Opened#with_frames` added so a wrapping
+# transport cannot drop a reply's facts; `driver/local.rs` and
+# `driver/dyn_model.rs` registered in Phase 12; the three `driver/tests.rs` cells
+# mapped to the specs that already held them).
+#
+# A correction worth keeping: the `src/client/*` commit drained 58 marker rows
+# but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
+# commit — so it was lowered here, with both drops accounted for.
+private LEDGER_UNTRIAGED_LIMIT = 148
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

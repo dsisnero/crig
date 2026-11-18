@@ -253,14 +253,7 @@ module Crig
               end
               nil
             end
-            Crig::Wire::Opened(Crig::HttpClient::WireFrame).new(
-              Observed.new(pending, rest || opened.frames.each, observer),
-              request_id: opened.request_id,
-              status: opened.status,
-              headers: opened.headers,
-              route: opened.route,
-              document: opened.document,
-            )
+            opened.with_frames(Observed.new(pending, rest || opened.frames.each, observer))
           end
 
           # Whether a conversation cache may roll: `All` replays every signature,

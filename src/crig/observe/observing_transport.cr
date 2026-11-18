@@ -57,14 +57,9 @@ module Crig
           opened = opening.open
           attempt.status = opened.status
           attempt.request_id = opened.request_id
-          Crig::Wire::Opened(Crig::HttpClient::WireFrame).new(
-            Projected.new(opened.frames, payload, attempt),
-            request_id: opened.request_id,
-            status: opened.status,
-            headers: opened.headers,
-            route: opened.route,
-            document: opened.document,
-          )
+          # The reply's frames are projected; every fact the inner transport
+          # stated rides along (`Opened#with_frames`).
+          opened.with_frames(Projected.new(opened.frames, payload, attempt))
         rescue error : Crig::ProviderError
           attempt.boundary = error.boundary
           project_failure(error, payload, attempt)

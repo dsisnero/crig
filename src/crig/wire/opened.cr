@@ -54,6 +54,27 @@ module Crig
         copy(document: document)
       end
 
+      # The same reply with its frames replaced, every fact kept: what a
+      # transport that wraps another uses to watch or rewrite a reply in flight.
+      # A fact the inner transport stated therefore cannot be lost by rebuilding
+      # the reply, which is what a hand-written constructor has to remember six
+      # times over.
+      #
+      # Upstream's `map_frames` takes the mapping closure, because a Rust stream
+      # is a boxed future; the port's frames are an `Enumerable` the caller
+      # already builds lazily (`Projected`, `Observed`), so the mapping happens
+      # at the call site and this keeps the half that matters: the facts.
+      def with_frames(frames : Enumerable(Frame)) : self
+        Opened(Frame).new(
+          frames,
+          request_id: @request_id,
+          status: @status,
+          headers: @headers,
+          route: @route,
+          document: @document,
+        )
+      end
+
       private def copy(
         frames : Enumerable(Frame) = @frames,
         request_id : String? = @request_id,
