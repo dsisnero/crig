@@ -30,16 +30,18 @@ describe Crig::Embeddings do
     it "names the media type and a URL-safe unpadded SHA-256 digest" do
       document = Crig::Embeddings.image_document(PNG_BYTES)
 
-      document.should start_with("image/png;sha256=")
-      suffix = document.split("sha256=", limit: 2)[1]
-      suffix.should_not contain("+")
-      suffix.should_not contain("/")
-      suffix.should_not contain("=")
-      suffix.size.should eq(43)
+      # The whole identifier, not just its shape: a document names the vector's
+      # input, so two implementations must agree on it byte for byte or the same
+      # image is two documents to a store. (The digest below is
+      # `Base64.urlsafe_encode64(Digest::SHA256.digest(bytes), padding: false)`
+      # computed independently of this port.)
+      document.should eq("image/png;sha256=TEtqO-ExSrhhOL70MU3eAi5gCWDYaJosj4YxgC0g2rY")
     end
 
     it "defaults unknown formats to application/octet-stream" do
-      Crig::Embeddings.image_document(UNKNOWN_BYTES).should start_with("application/octet-stream;sha256=")
+      Crig::Embeddings.image_document(UNKNOWN_BYTES).should eq(
+        "application/octet-stream;sha256=VGRTPJZHtn6zIMQMzFlZU3wJECrnU4j2p2dbQz50XJ0"
+      )
     end
   end
 end
