@@ -32,7 +32,7 @@ module Crig
           telemetry,
         ).build
         call.instrument(span)
-        Fold.new(Embedded.new(documents, call.wire.name, call.wire.capabilities), span)
+        Fold.new(Embedded.over(documents, call), span)
       end
     end
   end

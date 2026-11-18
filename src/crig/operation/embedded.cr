@@ -16,11 +16,23 @@ module Crig
 
       # The documents the request sent, and the provider and capabilities the
       # reply is checked against.
+      getter documents : Array(String)
+      getter provider : String
+      getter capabilities : Crig::Wire::Capabilities
+
       def initialize(
         @documents : Array(String),
         @provider : String,
         @capabilities : Crig::Wire::Capabilities,
       )
+      end
+
+      # A fold that will zip its vectors onto `documents`, for the call it
+      # describes (upstream `Embedded::over`): the provider and the capabilities
+      # are the wire's own, so a reply is checked against the width the endpoint
+      # published rather than one a caller restates.
+      def self.over(documents : Array(String), call : Crig::Wire::Call) : self
+        new(documents, call.wire.name, call.wire.capabilities)
       end
 
       # An embedding reply carries no events.

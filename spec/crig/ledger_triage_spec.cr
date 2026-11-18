@@ -94,12 +94,17 @@ require "../spec_helper"
 # behavioral gap** — the distance reductions, the image helpers and the in-memory
 # store already matched upstream, so the pass only strengthened the image
 # document cell to the exact cross-implementation digest (two implementations
-# that spell it differently make the same image two documents).
+# that spell it differently make the same image two documents), then → 73 with
+# `operation`: `Whole`/`Traced`/`Stamped` and the reasoning-provenance cells all
+# mapped, and the one gap was `Embedded::over` — the constructor that reads a
+# fold's provider and declared width off the call it belongs to, which both the
+# embedding and image-embedding operations had been restating inline
+# (`spec/crig/operation/embedded_over_spec.cr`, red first).
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 83
+private LEDGER_UNTRIAGED_LIMIT = 73
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
