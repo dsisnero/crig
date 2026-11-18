@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 434 files, 0 failures and `crystal spec` 3646 examples, 0
+Expect `ameba` 434 files, 0 failures and `crystal spec` 3680 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -103,35 +103,33 @@ VoyageAI family, Ollama's two missing wires plus its tool-call identity, and now
 the trace targets (`LogTarget`/`trace_json`), which the port had never ported at
 all.
 
-**Where the ledger stands: 244 rows still carry a triage marker** (from 1,293).
-Closed families: `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs`
-and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere, Copilot,
-Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral provider
-families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), and
-**all three OpenAI families** (`providers/openai/completion/*`,
-`.../responses_api/*` and `.../wire*`). The last **feature** commit is
-`port: rig's trace targets, and the provider stragglers`, which carried this
-plan refresh with it; a `docs:` commit pointing this line at it follows, so
-`git log` will show that one first.
+**Where the ledger stands: 244 rows still carry a triage marker** (from 1,293),
+and a second bucket carries none at all: **298 `in_progress` rows**, which the
+re-base demoted when the old spec monolith split (375 until OpenRouter's 77 were
+re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
+`src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
+Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
+Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
+`trace_json`), and **all three OpenAI families**
+(`providers/openai/completion/*`, `.../responses_api/*` and `.../wire*`). The last
+**feature** commit is OpenRouter's orphaned evidence, which carried this plan
+refresh with it, so `git log` starts there.
 
-**Then, in order (measured against the 244 marker rows, plus one orphan):**
+**Then, in order (244 marker rows, plus the 298 `in_progress` bucket the ratchet cannot see):**
 
-1. **The first feature of the next session: OpenRouter's `in_progress` rows
-   (38).** They carry no triage marker, so none of the counts below include
-   them — but every one still says *"ported in
-   `src/crig/providers/openrouter/completion.cr`. No Crystal reference survived
-   the re-base; re-point or record the gap."*, and the family has now been
-   closed around them. The file exists and holds the portal's preference surface
-   (`ProviderPreferences`, `ProviderSort`, `ProviderSortConfig`, `MaxPrice`,
-   `PercentileThresholds`, the enums, the builder methods), so each row is
-   either `ported` with the spec cell that covers it or a registered gap. Read
-   the family's own specs (`spec/crig/providers/openrouter/*_spec.cr`) before
-   trusting a row: the monolith split is what orphaned them.
-2. **`src/client/*` — 53 rows.** The client constructors and their cells
-   (`client/openai.rs` 8, `client/gemini.rs` 8, `client/tests.rs` 8,
-   `client/cohere.rs` 6, `client/copilot.rs` 5, and the rest one or two each).
-   Most should map onto the port's clients; the rows that build an *erased*
-   model are Phase 12's and should be registered, not ported.
+1. **The first feature of the next session: the `src/client/*` sweep — 53
+   rows.** The client constructors and their cells (`client/openai.rs` 8,
+   `client/gemini.rs` 8, `client/tests.rs` 8, `client/cohere.rs` 6,
+   `client/copilot.rs` 5, and the rest one or two each). Most should map onto the
+   port's clients; the rows that build an *erased* model are Phase 12's and
+   should be registered, not ported.
+2. **The `in_progress` bucket the ratchet cannot see — 298 rows.** The re-base
+   demoted them when the old spec monolith was split, so none carry a triage
+   marker and all of them still say *"No Crystal reference survived the re-base;
+   re-point or record the gap."* OpenRouter's 77 are done (every row needed its
+   evidence back, and exactly one — the bare preferences object — was a real
+   gap). Take them one family at a time; each note names the file the row
+   expected. `awk -F'\t' '$3 == "in_progress"'` on the ledger counts the bucket.
 3. **The mapping sweep** — `driver.rs` 18 + `driver/*` 20 + `dyn_model*` 4,
    `test_utils` 26 + 2, `streaming` 14 + the event vocabulary's 7, `telemetry`
    9, `provider_response` 15, `embeddings` 8, `vector_store` 7, the remaining
@@ -179,7 +177,7 @@ markers at 244 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (434 files, 3,646 examples,
+make inventory` must be green at the current commit (434 files, 3,680 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -214,12 +212,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 434 files, 0 failures (~10 min first compile)
-crystal spec                           # 3646 examples, 0 failures, 0 errors
+crystal spec                           # 3680 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green with the Ollama family (this commit; `make format`, `make lint`,
-`make test`): 434 linted files and 3,646 passing examples, 3,721 ledger items. The
+`make test`): 434 linted files and 3,680 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -457,9 +455,30 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 244**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 244**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 298**, OpenRouter's 77 rows done. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **OpenRouter's orphaned evidence**, and the second stored form it
+  hid. The 77 rows were all `in_progress` with the same note ("no Crystal
+  reference survived the re-base"), and the coverage they had was a single
+  lumped cell inside a 1071-line monolith — which is why one behavior had no
+  port at all: upstream's `ProviderPreferences` has **two** serializations. The
+  `Serialize` derive is the bare preferences object; `to_json()` is that object
+  under a `provider` key, the shape `additional_params` takes. The port only
+  produced the wrapped one, so `test_provider_preferences_serialization_skips_none`
+  — which reads the bare object — was unrepresented. `#to_provider_json` is the
+  bare form now and `#to_json_value` wraps it. The pass also retired the three
+  convenience methods upstream does not have (`fastest`, `lowest_latency`,
+  `zero_data_retention`); `cheapest` stays, since it is upstream's. The split:
+  `spec/crig/providers/openrouter/provider_preferences_spec.cr` (36 cells, one
+  per upstream test named after it, plus a `cheapest` cell upstream does not
+  ship), `.../completion_response_spec.cr` (the reply's 6 cells, moved verbatim)
+  and `.../message_decode_spec.cr` (an assistant reply that omits
+  `reasoning_details`). `openrouter_main_spec.cr` goes from 1071 to 701 lines.
+  The 244-row triage ratchet does not move (these rows never carried markers);
+  the repo-wide `in_progress` bucket falls 375 → 298. Next: the `src/client/*`
+  sweep.
 
 - Phase 13 — the provider stragglers, and the one gap left in them: the port had
   **no trace logging at all**. Upstream `providers/internal/mod.rs` states two

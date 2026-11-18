@@ -404,25 +404,17 @@ module Crig
           self.class.new(@order, @only, @ignore, @allow_fallbacks, @require_parameters, @data_collection, @zdr, @sort, @preferred_min_throughput, @preferred_max_latency, @max_price, values.to_a)
         end
 
-        def zero_data_retention : self
-          zdr(true)
-        end
-
-        def fastest : self
-          sort(ProviderSortStrategy::Throughput)
-        end
-
         def cheapest : self
           sort(ProviderSortStrategy::Price)
         end
 
-        def lowest_latency : self
-          sort(ProviderSortStrategy::Latency)
-        end
-
+        # The bare preferences object — upstream's `Serialize` derive, which
+        # omits every unset field. A host storing preferences writes this;
+        # `#to_json_value` is upstream's `to_json()` and wraps it under
+        # `provider` for `additional_params`.
         # ameba:disable Metrics/CyclomaticComplexity
-        def to_json_value : JSON::Any
-          provider = Crig::Providers::OpenAI.build_json_any do |json|
+        def to_provider_json : JSON::Any
+          Crig::Providers::OpenAI.build_json_any do |json|
             json.object do
               json.field "order" { json.array { @order.try(&.each { |value| json.string(value) }) } } if @order
               json.field "only" { json.array { @only.try(&.each { |value| json.string(value) }) } } if @only
@@ -452,8 +444,14 @@ module Crig
               end
             end
           end
+        end
 
-          JSON.parse(%({"provider":#{provider.to_json}}))
+        # ameba:enable Metrics/CyclomaticComplexity
+
+        # Upstream's `to_json()`: the preferences under the `provider` key that
+        # `additional_params` takes.
+        def to_json_value : JSON::Any
+          JSON.parse(%({"provider":#{to_provider_json.to_json}}))
         end
 
         def self.from_json_value(value : JSON::Any) : self

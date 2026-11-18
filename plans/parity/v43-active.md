@@ -6,12 +6,13 @@
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
 > sub-item) — **244 marker rows left** (from 1,293), draining one family per
-> commit. The next feature is **OpenRouter's 38 `in_progress` rows**, whose
-> Crystal evidence the re-base dropped when the spec monolith split (they carry
-> no triage marker, so the ratchet does not see them, but the family has been
-> closed around them); `plans/parity.md`'s **Pick up here** carries the queue,
-> the per-group row counts and the list of surfaces already registered to
-> Phases 1, 8, 9 and 12.
+> commit. Two buckets feed it: the marker rows itself, and the `in_progress`
+> rows the re-base demoted when the spec monolith split (**375 → 298**, with
+> OpenRouter's 77 done — every one needed its evidence back and one, the bare
+> `ProviderPreferences` object, was a real gap). The next feature is the
+> **`src/client/*` sweep** (53 rows); `plans/parity.md`'s **Pick up here** carries
+> the queue, the per-group row counts and the list of surfaces already
+> registered to Phases 1, 8, 9 and 12.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
@@ -57,7 +58,12 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **The provider stragglers are drained**: OpenRouter's
+> identity round trip. **OpenRouter is fully `ported`**: its 77 orphaned rows
+> were re-pointed, `#to_provider_json` landed for upstream's bare `Serialize`
+> shape (the port only had the `provider`-wrapped one), three non-upstream
+> convenience methods were retired, and the surface was split out of the monolith
+> into `provider_preferences_spec.cr` (36 cells), `completion_response_spec.cr`
+> (6) and `message_decode_spec.cr` (1). **The provider stragglers are drained**: OpenRouter's
 > `Usage`/`PromptTokensDetails` and its four truncation/model-role cells,
 > llama.cpp's `Timings`/`CompletionResponse` and its three cells, Mistral's two
 > usage types and its truncation cell, `Thoughts.new` and the three dialect
