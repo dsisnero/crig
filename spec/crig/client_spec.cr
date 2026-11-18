@@ -38,6 +38,20 @@ describe Crig::Client do
       result = Crig::Client.required_env_var("CRIG_TEST_MISSING_VAR")
       result.should be_a(Crig::Client::ProviderClientError)
     end
+
+    # upstream `client/env.rs::required`: a value that is not valid Unicode is
+    # the same error as an absent one, because sending the bytes would send a
+    # credential the provider never meant (Crystal's environment is a byte
+    # string, so an invalid byte survives the read).
+    it "returns an error when the value is not valid Unicode" do
+      ENV["CRIG_TEST_INVALID_REQUIRED"] = String.new(Bytes[0x66, 0xFF, 0x6F])
+      result = Crig::Client.required_env_var("CRIG_TEST_INVALID_REQUIRED")
+
+      result.should be_a(Crig::Client::ProviderClientError)
+      result.as(Crig::Client::ProviderClientError).var_name.should eq("CRIG_TEST_INVALID_REQUIRED")
+    ensure
+      ENV.delete("CRIG_TEST_INVALID_REQUIRED")
+    end
   end
 
   describe ".optional_env_var" do
@@ -54,6 +68,18 @@ describe Crig::Client do
       ENV.delete("CRIG_TEST_OPTIONAL_MISSING")
       result = Crig::Client.optional_env_var("CRIG_TEST_OPTIONAL_MISSING")
       result.should be_nil
+    end
+
+    # upstream `client/env.rs::optional`: absent is `None`, but present and
+    # unusable is an error rather than a silently ignored variable.
+    it "returns an error when the value is not valid Unicode" do
+      ENV["CRIG_TEST_INVALID_OPTIONAL"] = String.new(Bytes[0x66, 0xFF, 0x6F])
+      result = Crig::Client.optional_env_var("CRIG_TEST_INVALID_OPTIONAL")
+
+      result.should be_a(Crig::Client::ProviderClientError)
+      result.as(Crig::Client::ProviderClientError).var_name.should eq("CRIG_TEST_INVALID_OPTIONAL")
+    ensure
+      ENV.delete("CRIG_TEST_INVALID_OPTIONAL")
     end
   end
 end

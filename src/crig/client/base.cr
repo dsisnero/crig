@@ -106,16 +106,30 @@ module Crig
     end
 
     # Read a required environment variable for provider client construction.
+    #
+    # Upstream `client/env.rs::required`: absent and *unusable* are the same
+    # failure. Crystal's environment is a byte string, so a value that is not
+    # valid Unicode survives the read — and would reach a request header as a
+    # credential the provider never meant, which is why it is refused here
+    # rather than passed on. An empty value is accepted; callers validate it.
     def self.required_env_var(name : String) : String | ProviderClientError
-      ENV[name]? || ProviderClientError.environment_variable(name, "not set")
+      value = ENV[name]? || return ProviderClientError.environment_variable(name, "not set")
+      return value if value.valid_encoding?
+
+      ProviderClientError.environment_variable(name, "value is not valid Unicode")
     end
 
     # Read an optional environment variable for provider client construction.
-    # Returns nil when the variable is not present.
+    # Returns nil when the variable is not present; a present value that is not
+    # valid Unicode is an error, because silently ignoring it would send a
+    # request with the wrong configuration (upstream `client/env.rs::optional`).
     def self.optional_env_var(name : String) : String? | ProviderClientError
-      if ENV.has_key?(name)
-        ENV[name]
-      end
+      return unless ENV.has_key?(name)
+
+      value = ENV[name]
+      return value if value.valid_encoding?
+
+      ProviderClientError.environment_variable(name, "value is not valid Unicode")
     end
 
     struct Capable(M)

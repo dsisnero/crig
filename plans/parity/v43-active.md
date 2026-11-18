@@ -10,9 +10,11 @@
 > rows the re-base demoted when the spec monolith split (**375 → 298**, with
 > OpenRouter's 77 done — every one needed its evidence back and one, the bare
 > `ProviderPreferences` object, was a real gap). The next feature is the
-> **`src/client/*` sweep** (53 rows); `plans/parity.md`'s **Pick up here** carries
-> the queue, the per-group row counts and the list of surfaces already
-> registered to Phases 1, 8, 9 and 12.
+> **mapping sweep** (`driver.rs` and `driver/*`, `streaming`, `telemetry`,
+> `provider_response`, `embeddings`, `vector_store`, `id`, and the small root
+> files); `plans/parity.md`'s **Pick up here** carries the queue, the per-group
+> row counts and the list of surfaces already registered to Phases 1, 3, 8, 9
+> and 12.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
@@ -58,7 +60,16 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **OpenRouter is fully `ported`**: its 77 orphaned rows
+> identity round trip. **`src/client/*` is swept** (58 rows): the env reader now
+> refuses a variable that is present but not valid Unicode (upstream
+> `client/env.rs`; Crystal's environment is a byte string, so the arm is live),
+> `macros.rs`'s four rows map onto the port's wire-on-a-transport shape, and
+> `spec/crig/client/config_json_spec.cr` holds the eight upstream `tests.rs`
+> cells — six configurations whose stored JSON matches byte for byte and reads
+> back, Copilot's as a documented `partial`, and "a client keeps the
+> configuration it was built from" across a transport swap. Gemini's five client
+> capability rows are registered in Phase 9, the two caching rows in Phase 8, and
+> the env-reader adoption in Phase 3. **OpenRouter is fully `ported`**: its 77 orphaned rows
 > were re-pointed, `#to_provider_json` landed for upstream's bare `Serialize`
 > shape (the port only had the `provider`-wrapped one), three non-upstream
 > convenience methods were retired, and the surface was split out of the monolith

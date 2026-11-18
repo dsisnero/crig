@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 434 files, 0 failures and `crystal spec` 3680 examples, 0
+Expect `ameba` 434 files, 0 failures and `crystal spec` 3690 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -110,19 +110,25 @@ re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
 Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
 Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
-`trace_json`), and **all three OpenAI families**
-(`providers/openai/completion/*`, `.../responses_api/*` and `.../wire*`). The last
-**feature** commit is OpenRouter's orphaned evidence, which carried this plan
-refresh with it, so `git log` starts there.
+`trace_json`), **all three OpenAI families**
+(`providers/openai/completion/*`, `.../responses_api/*` and `.../wire*`), and now
+**`src/client/*`** (58 rows — the client layer, minus Gemini's five capability
+rows registered in Phase 9 and the two caching rows in Phase 8). The last
+**feature** commit is `src/client/*`'s sweep, which carried this plan refresh
+with it, so `git log` starts there.
 
 **Then, in order (244 marker rows, plus the 298 `in_progress` bucket the ratchet cannot see):**
 
-1. **The first feature of the next session: the `src/client/*` sweep — 53
-   rows.** The client constructors and their cells (`client/openai.rs` 8,
-   `client/gemini.rs` 8, `client/tests.rs` 8, `client/cohere.rs` 6,
-   `client/copilot.rs` 5, and the rest one or two each). Most should map onto the
-   port's clients; the rows that build an *erased* model are Phase 12's and
-   should be registered, not ported.
+1. **The first feature of the next session: the mapping sweep** — `driver.rs`
+   18 + `driver/*` 20 + `dyn_model*` 4, `test_utils` 26 + 2, `streaming` 14 +
+   the event vocabulary's 7, `telemetry` 9, `provider_response` 15,
+   `embeddings` 8, `vector_store` 7, the remaining `operation` 10, `id.rs` 6 +
+   `id/*` 2, `model` 2, `observe` 3, and the small root files
+   (`transcription.rs` 3, `image_generation.rs` 2, `rerank.rs` 2, `json_utils`
+   3, `error/*` 2, `audio_generation.rs` 1). These are **marker** rows, so this
+   is the ratchet's own drain; expect one real gap per group. `test_utils` is
+   unported by design (the port has its own support files);
+   `driver/dyn_model.rs` waits on Phase 12's erased model.
 2. **The `in_progress` bucket the ratchet cannot see — 298 rows.** The re-base
    demoted them when the old spec monolith was split, so none carry a triage
    marker and all of them still say *"No Crystal reference survived the re-base;
@@ -130,15 +136,7 @@ refresh with it, so `git log` starts there.
    evidence back, and exactly one — the bare preferences object — was a real
    gap). Take them one family at a time; each note names the file the row
    expected. `awk -F'\t' '$3 == "in_progress"'` on the ledger counts the bucket.
-3. **The mapping sweep** — `driver.rs` 18 + `driver/*` 20 + `dyn_model*` 4,
-   `test_utils` 26 + 2, `streaming` 14 + the event vocabulary's 7, `telemetry`
-   9, `provider_response` 15, `embeddings` 8, `vector_store` 7, the remaining
-   `operation` 10, `id.rs` 6 + `id/*` 2, `model` 2, `observe` 3, and the small
-   root files (`transcription.rs` 3, `image_generation.rs` 2, `rerank.rs` 2,
-   `json_utils` 3, `error/*` 2, `audio_generation.rs` 1). `test_utils` is
-   unported by design (the port has its own support files);
-   `driver/dyn_model.rs` waits on Phase 12's erased model.
-4. **The upstream test corpus (25 rows: `tests/*.rs` 14 + `tests/common` 11).**
+3. **The upstream test corpus (25 rows: `tests/*.rs` 14 + `tests/common` 11).**
    This is Phase 13's own "adopt the new upstream test corpus" item, not a
    family: `pull_protocol.rs`, `out_of_tree_decoder.rs`,
    `openai_responses_websocket.rs`, `streaming_conformance_websocket.rs`,
@@ -151,10 +149,19 @@ refresh with it, so `git log` starts there.
 **Already registered — do not re-port, and do not re-triage as `missing`:**
 
 - **Phase 9**: Gemini's GenerateContent, embedding and Interactions wires (24
-  rows); the OpenAI route-dispatching wire (`wire::route::OpenAiWire` with
+  rows) **and the five client capability rows that arrive with them**
+  (`client/gemini.rs`'s `completion`, `embedding`, `interaction`, `interactions`,
+  `interaction_resumed` — there is no wire for a config builder to build yet);
+  the OpenAI route-dispatching wire (`wire::route::OpenAiWire` with
   `OpenAiEvent`/`OpenAiDecoder`, 12 rows) and the dialect hooks
   (`DialectHooks`/`CompletionEnvelope`/`ModalityEnvelope`, 3 rows); plus the
   docs-only provider-removal ledger.
+- **Phase 3**: the env-reader adoption — every provider configuration still
+  reads `ENV` directly, so the *present-but-not-valid-Unicode* refusal the port
+  now states in `Crig::Client.required_env_var`/`optional_env_var` (upstream
+  `client/env.rs`) is only observed by the helpers' direct callers.
+- **Phase 8**: `Model::caching(&book)` — the two `gemini_caching.rs` client rows
+  name it too.
 - **Phase 12**: the effect bus (54 rows), the erased-handler runtime (75), the
   observation log (48), the provider registry's live half (8), the legacy
   `ResponsesCompletionModel` fold's slot-based attribution, and the
@@ -177,7 +184,7 @@ markers at 244 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (434 files, 3,680 examples,
+make inventory` must be green at the current commit (434 files, 3,690 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -212,12 +219,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 434 files, 0 failures (~10 min first compile)
-crystal spec                           # 3680 examples, 0 failures, 0 errors
+crystal spec                           # 3690 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green with the Ollama family (this commit; `make format`, `make lint`,
-`make test`): 434 linted files and 3,680 passing examples, 3,721 ledger items. The
+`make test`): 434 linted files and 3,690 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -458,6 +465,34 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 244**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 298**, OpenRouter's 77 rows done. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **the `src/client/*` sweep**, and the one real gap in it: the env
+  reader. Upstream's `client/env.rs` refuses a variable that is *present but not
+  valid Unicode* — "silently ignoring it would send a request with the wrong
+  configuration" — and Crystal can express that arm because its environment is a
+  byte string, so an invalid byte survives the read and would reach a request
+  header as a credential the provider never meant.
+  `Crig::Client.required_env_var`/`optional_env_var` now check
+  `valid_encoding?` and report the same `EnvironmentVariable` failure as an
+  absent variable; the two cells were red first. The rest maps or registers:
+  `macros.rs`'s four rows onto the port's wire-on-a-transport shape
+  (`Driver::Model(wire, transport)`, the wire holding the configuration —
+  Crystal needs no `http_client!` macro, and `connect`/`with_http`/`config` are
+  `Driver::Model.new(...)`, a rebuilt model around the same wire, and `#wire`);
+  the seven provider client files onto their configurations' constructors,
+  `from_env` and capability builders; `verify/tests.rs`'s two cells onto
+  `spec/crig/driver/verify_spec.cr`, which already held them. Eight new cells
+  landed as `spec/crig/client/config_json_spec.cr`: the six configurations whose
+  stored JSON matches upstream byte for byte **and reads back** (the credential
+  redaction sentinel must decode as an empty credential), Copilot's stored form
+  as a documented `partial` — upstream's `CopilotConfig` is a two-field
+  projection of the OpenAI configuration, while the port stores `OpenAIConfig`
+  on the `COPILOT` dialect, which is what lets a reloaded configuration rebuild
+  its wire — and "a client keeps the configuration it was built from" across a
+  transport swap. Registered instead: Gemini's five client capability rows
+  (Phase 9), the two caching rows (Phase 8), and the env-reader adoption
+  (Phase 3), because the configurations still read `ENV` directly. Next: the
+  mapping sweep.
 
 - Phase 13 — **OpenRouter's orphaned evidence**, and the second stored form it
   hid. The 77 rows were all `in_progress` with the same note ("no Crystal
