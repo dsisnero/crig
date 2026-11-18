@@ -251,7 +251,12 @@ module Crig
         end
 
         def self.from_core(tool_call : Crig::Completion::ToolCall) : self
-          new(Function.new(tool_call.function.name, tool_call.function.arguments))
+          # Only the daemon's own id travels; a handle rig minted does not,
+          # because the daemon correlates by `tool_name` (upstream #2538).
+          new(
+            Function.new(tool_call.function.name, tool_call.function.arguments),
+            id: tool_call.provider.try(&.call_id),
+          )
         end
       end
 
@@ -377,6 +382,9 @@ module Crig
         getter name : String?
         getter thinking : String?
         getter tool_calls : Array(ToolCall)
+        # The daemon-issued id of the call a tool result answers, when one was
+        # issued. A handle rig minted never travels (upstream #2538).
+        getter call_id : String?
 
         def initialize(
           @kind : Kind,
@@ -385,6 +393,7 @@ module Crig
           @name : String? = nil,
           @thinking : String? = nil,
           @tool_calls : Array(ToolCall) = [] of ToolCall,
+          @call_id : String? = nil,
         )
         end
 
@@ -406,8 +415,8 @@ module Crig
           new(Kind::System, content)
         end
 
-        def self.tool_result(name : String, content : String) : self
-          new(Kind::ToolResult, content, name: name)
+        def self.tool_result(name : String, content : String, call_id : String? = nil) : self
+          new(Kind::ToolResult, content, name: name, call_id: call_id)
         end
 
         def self.from_json_value(value : JSON::Any) : self
@@ -431,7 +440,11 @@ module Crig
           when "system"
             system(hash["content"].as_s)
           when "tool"
-            tool_result(hash["tool_name"].as_s, hash["content"].as_s)
+            tool_result(
+              hash["tool_name"].as_s,
+              hash["content"].as_s,
+              hash["tool_call_id"]?.try(&.as_s?),
+            )
           else
             raise Crig::ProviderError.response("Unknown Ollama role: #{role}")
           end
@@ -474,7 +487,7 @@ module Crig
             end
           end.join('\n')
 
-          Message.tool_result(tool_result.id, content_string)
+          Message.tool_result(tool_result.name, content_string, tool_result.provider.try(&.call_id))
         end
 
         private def self.build_user_message(contents : Array(Crig::Completion::UserContent)) : self
@@ -586,7 +599,7 @@ module Crig
           in .system?
             Crig::Completion::Message.user(@content)
           in .tool_result?
-            Crig::Completion::Message.tool_result(@name || "", @content)
+            Crig::Completion::Message.tool_result(@call_id || @name || "", @content)
           end
         end
 
@@ -620,6 +633,9 @@ module Crig
               json.field "role", "tool"
               json.field "tool_name", @name
               json.field "content", @content
+              if call_id = @call_id
+                json.field "tool_call_id", call_id
+              end
             end
           end
         end
@@ -987,3 +1003,5 @@ end
 
 # The wire decodes this file's response types, so it loads after them.
 require "./ollama/wire/chat"
+require "./ollama/wire/embeddings"
+require "./ollama/wire/models"

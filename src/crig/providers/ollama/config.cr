@@ -65,6 +65,19 @@ module Crig
           Wire::Chat.new(self, model)
         end
 
+        # The embedding wire for `model`, reporting `ndims` when the caller
+        # named a width, else the model's published one, else zero. The width is
+        # metadata: it is never sent to the daemon (upstream
+        # `OllamaConfig::embedding`).
+        def embedding(model : String, ndims : Int32? = nil) : Wire::Embeddings
+          Wire::Embeddings.new(self, model, ndims || Ollama.model_dimensions_from_identifier(model) || 0)
+        end
+
+        # The model-listing wire (upstream `OllamaConfig::models`).
+        def models : Wire::Models
+          Wire::Models.new(self)
+        end
+
         # One request to `path`, with the credential only when there is one.
         def request(method : String, path : String) : HTTP::Request
           request = HTTP::Request.new(method, "#{@base_url}#{path}")

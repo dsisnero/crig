@@ -57,8 +57,12 @@ require "../spec_helper"
 # observation log registered in Phase 12, then → 314 with the wire group: the
 # shared wire model's data shapes and the `Secret` contract all map, and the four
 # Rust type-system devices are documented as `partial`, then → 297 with the
-# VoyageAI family: both wires, their options and their decoders all map.
-private LEDGER_UNTRIAGED_LIMIT = 297
+# VoyageAI family: both wires, their options and their decoders all map, then
+# → 265 with the Ollama family: its embedding and model-listing wires landed and
+# its tool-call identity round trip was fixed
+# (`spec/crig/providers/ollama/wire/non_chat_wires_spec.cr`,
+# `spec/crig/providers/ollama/wire/chat_tool_identity_spec.cr`).
+private LEDGER_UNTRIAGED_LIMIT = 265
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -81,7 +81,7 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 It is a drain, not a build: each `missing`/`in_progress` row either names the
 landed cell that covers it or registers its gap in the phase that owns it. Take
 one family per commit, verify every row against `src/` and `spec/` first, and
-expect **roughly one real gap per family** — the last eighteen slices found: the
+expect **roughly one real gap per family** — the last nineteen slices found: the
 `WireIds`/adapter pairing, the completion response's accessors, the builder's
 shadowed typed fields and provider-tool ordering, `ToolCall#result`,
 `ToolDefinition`'s empty name, `ToolContext#inspect`/`#empty?`, the tool
@@ -91,9 +91,9 @@ planned tool ids and structured reasoning replay, the Responses family's tool
 ids, reply message id and websocket close reason, the OpenAI wire family's
 rerank shape, the provider registry's catalog, the effect key grammar, the
 serve driver policy, the observation vocabulary, the shared wire model and the
-VoyageAI family.
+VoyageAI and Ollama families.
 
-**Where the ledger stands: 297 rows still carry a triage marker** (from 1,293).
+**Where the ledger stands: 265 rows still carry a triage marker** (from 1,293).
 Closed families: `src/completion/`, `src/tool/`, `src/operation/`, the Cohere,
 Copilot, Anthropic and Gemini provider families, and **all three OpenAI
 families** (`providers/openai/completion/*`, `.../responses_api/*` and
@@ -111,29 +111,32 @@ registered. **`observe`** splits three ways: the adapter half maps onto the
 landed `src/crig/observe/` value model, the vocabulary landed
 (`Stage`/`Emitter`/`Reason`), and the observation log is registered. **`wire`**
 maps whole, with four documented `partial`s for Rust type-system devices, and so
-does the **VoyageAI family** (both wires, their options and their decoders). Gemini's triage is
+does the **VoyageAI family** (both wires, their options and their decoders).
+The **Ollama family** was the last to hide a real gap: its embedding and
+model-listing wires were missing, and its tool exchange named a tool result by
+its call id instead of the tool and dropped the daemon's own call id — both
+fixed. Gemini's triage is
 closed with **24 rows registered** in `plans/v43.md` Phase 9 (its GenerateContent,
 embedding and Interactions wires — the port still drives completions and
 embeddings through the legacy client path).
 
 **Next session, in order:**
 
-1. **`providers/ollama.rs` (21 rows)** — the biggest provider surface left and
-   the last one likely to hide a real gap. Then `providers/openrouter`,
-   `providers/mistral` and `providers/llamacpp` (one row each), which are
-   ambiguous-key rows that will name the cell the shared chat wire already has.
-2. **`driver` (~29), `test_utils` (~28), `client` (~26), `streaming` (~14)** —
-   the rest of the sweep, plus `provider_response` (8) and the websocket script
-   rows (11). `test_utils` is unported by design (the port has its own support
-   files); `driver`'s `dyn_model.rs` waits on the same erased-model construct
-   Phase 12 holds.
-   These symbols are unported by design (the effect bus, the serve layer, the
-   observation sink); register each against the phase that owns it, with its
-   stand-in and the specs that must stay green, exactly as the Gemini wires were
-   registered in Phase 9 and the OpenAI route wire just was.
-2. **The small families to finish the sweep** — `voyageai` (16), `internal`
-   (13), `ollama` (11), `openrouter` (6), `llamacpp` (5), `mistral` (3), plus
-   whatever the registrations leave behind.
+1. **The remaining provider stragglers** — `providers/openrouter` (6 rows),
+   `providers/llamacpp` (5), `providers/mistral` (3) and `providers/internal`
+   (4): ambiguous keys that should name the cell the shared chat wire already
+   has. Take them as one small commit.
+2. **`client` (53 rows)** — the client constructors and their cells
+   (`client/openai.rs`, `client/gemini.rs`, `client/tests.rs`, and one row each
+   for the other families). Most should map onto the port's clients; the rows
+   that build an *erased* model wait on Phase 12's construct.
+3. **The mapping sweep** — `src/*.rs` (44, the remaining root files),
+   `driver` (20 + `dyn_model` 4), `test_utils` (26 + 2), `streaming` (14 + the
+   event vocabulary's 7), `telemetry` (9), `provider_response` (8),
+   `embeddings` (6), `vector_store` (5), `operation` (6), `model` (2),
+   `observe` (3), and the test-only `tests/*.rs` (14) + `tests/common` (11)
+   websocket script. `test_utils` is unported by design (the port has its own
+   support files).
 
 **Then, in order:** Phase 8's two deferred items once Gemini's GenerateContent
 wire lands (`Model::caching(&book)` and the `CachedContentClient` retirement),
@@ -146,11 +149,11 @@ re-open either phase's landed work.
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
 source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
 phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 297 and can only fall — lower the constant in the same commit that
+markers at 265 and can only fall — lower the constant in the same commit that
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (431 files, 3,631 examples,
+make inventory` must be green at the current commit (433 files, 3,640 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -182,14 +185,13 @@ left, in the order to take it:
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 431 files, 0 failures (~10 min first compile)
-crystal spec                           # 3631 examples, 0 failures, 0 errors
+ameba src spec                         # 433 files, 0 failures (~10 min first compile)
+crystal spec                           # 3640 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the wire model's verification (this commit; `make format`,
-`make lint`, `make test`): 431 linted files and 3,631 passing examples, 3,721
-ledger items. The
+Last green with the Ollama family (this commit; `make format`, `make lint`,
+`make test`): 433 linted files and 3,640 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -408,9 +410,29 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 297**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini and VoyageAI families, all three OpenAI families and the provider registry triaged. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 265**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI and Ollama families, all three OpenAI families and the provider registry triaged. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — the Ollama family, and the last real gap the sweep found. Two of
+  the daemon's wires were missing outright and landed: `Wire::Embeddings`
+  (`POST /api/embed`, reporting the width from the caller or the model's
+  published dimensions — metadata the daemon is never sent — and decoding its
+  vectors for the fold to pair with the texts that were sent, its single counter
+  read as input) and `Wire::Models` (`GET /api/tags` as one unpaged page), with
+  `OllamaConfig#embedding` and `#models`. The pass then found a **live bug in the
+  tool exchange**: a replayed tool result travelled under the *call id* as its
+  `tool_name`, and neither a daemon-issued `tool_call_id` nor the daemon's id on
+  the assistant's tool call was carried at all. Ollama correlates a result by the
+  tool's name, and by a call id only when the daemon issued one, so the port now
+  states both: `ToolCall.from_core` keeps the provider handle, the wire `Message`
+  carries `call_id` (wire `tool_call_id`), and a handle rig minted travels as
+  neither. Coverage: `spec/crig/providers/ollama/wire/non_chat_wires_spec.cr` (7
+  cells) and `.../chat_tool_identity_spec.cr` (2 cells, the upstream
+  `daemon_issued_call_ids_replay_and_minted_handles_do_not` cell), both red
+  first. The rest of the family maps: nineteen model tags spelled as the daemon
+  publishes them, the listing reply types, the configuration's constructors and
+  stored form. The triage ratchet moves to 265. Next: the remaining stragglers.
 
 - Phase 13 — the VoyageAI family, verified whole. All 17 rows map: both wires
   (`Embeddings` with `input_type`/`truncation`/`output_dimension` — where `false`
