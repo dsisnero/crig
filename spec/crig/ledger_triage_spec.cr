@@ -99,12 +99,17 @@ require "../spec_helper"
 # mapped, and the one gap was `Embedded::over` — the constructor that reads a
 # fold's provider and declared width off the call it belongs to, which both the
 # embedding and image-embedding operations had been restating inline
-# (`spec/crig/operation/embedded_over_spec.cr`, red first).
+# (`spec/crig/operation/embedded_over_spec.cr`, red first), then → 60 with the
+# small root files: `to_canonical_string` landed (compact JSON, keys sorted at
+# every depth, so identical content encodes to identical bytes — Crystal's `Hash`
+# iterates in insertion order, and a reordered request is a prompt-cache miss and
+# an unreplayable recording), and the media response constructors, the retired
+# `Normalize*Response` traits and the encode-failure cells all mapped.
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 73
+private LEDGER_UNTRIAGED_LIMIT = 60
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

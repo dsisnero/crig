@@ -19,6 +19,31 @@ module Crig
       nil
     end
 
+    # Compact JSON with object keys in lexicographic order at every depth and
+    # array order retained (upstream `json_utils::to_canonical_string`).
+    #
+    # The property it exists to guarantee: identical content encodes to identical
+    # bytes however the objects were built. Crystal's `Hash` iterates in insertion
+    # order, so without this a request carrying the same parameters built in
+    # another order would send a different wire prefix — a permanent prompt-cache
+    # miss, and a recorded request that will not replay.
+    def self.to_canonical_string(value : JSON::Any) : String
+      canonical(value).to_json
+    end
+
+    private def self.canonical(value : JSON::Any) : JSON::Any
+      case raw = value.raw
+      when Hash
+        sorted = {} of String => JSON::Any
+        raw.keys.sort!.each { |key| sorted[key] = canonical(raw[key]) }
+        JSON::Any.new(sorted)
+      when Array
+        JSON::Any.new(raw.map { |item| canonical(item) })
+      else
+        value
+      end
+    end
+
     def self.merge(a : JSON::Any, b : JSON::Any) : JSON::Any
       left = a.as_h?
       right = b.as_h?

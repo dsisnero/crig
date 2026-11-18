@@ -35,4 +35,36 @@ describe Crig::JSONUtils do
     DummyMaybeStringifiedJSON.from_json(%({"data":{"city":"Denver"}})).data["city"].as_s.should eq("Denver")
     DummyMaybeStringifiedJSON.from_json(%({"data":""})).data.as_h.should eq({} of String => JSON::Any)
   end
+  # upstream `json_utils/tests.rs`: identical content must encode to identical
+  # bytes however the map was built. Without sorting, every request carrying such
+  # a map gets a different wire prefix — a permanent prompt-cache miss, and a
+  # recorded request that will not replay.
+  describe ".to_canonical_string" do
+    it "is independent of the order the entries were inserted in" do
+      forward = JSON.parse(%({"map":{"alpha":1,"beta":2,"gamma":3,"delta":4}}))
+      reverse = JSON.parse(%({"map":{"delta":4,"gamma":3,"beta":2,"alpha":1}}))
+
+      Crig::JSONUtils.to_canonical_string(forward).should eq(
+        Crig::JSONUtils.to_canonical_string(reverse)
+      )
+      Crig::JSONUtils.to_canonical_string(forward).should eq(
+        %({"map":{"alpha":1,"beta":2,"delta":4,"gamma":3}})
+      )
+    end
+
+    it "sorts keys at every depth and leaves array order alone" do
+      value = JSON.parse(%({"outer":{"b":[{"z":1,"a":2}],"a":{"d":1,"c":2}},"list":[3,1,2]}))
+
+      Crig::JSONUtils.to_canonical_string(value).should eq(
+        %({"list":[3,1,2],"outer":{"a":{"c":2,"d":1},"b":[{"a":2,"z":1}]}})
+      )
+    end
+
+    it "keeps scalars, nulls and compactness as they are" do
+      Crig::JSONUtils.to_canonical_string(JSON.parse(%(  { "a" : [ 1 , true , null ] }  ))).should eq(
+        %({"a":[1,true,null]})
+      )
+      Crig::JSONUtils.to_canonical_string(JSON.parse(%("text"))).should eq(%("text"))
+    end
+  end
 end
