@@ -109,8 +109,10 @@ and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere, Copilot,
 Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral provider
 families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), and
 **all three OpenAI families** (`providers/openai/completion/*`,
-`.../responses_api/*` and `.../wire*`). The last **feature** commit is the
-provider stragglers (`4f40ff5`), which carried this plan refresh with it.
+`.../responses_api/*` and `.../wire*`). The last **feature** commit is
+`port: rig's trace targets, and the provider stragglers`, which carried this
+plan refresh with it; a `docs:` commit pointing this line at it follows, so
+`git log` will show that one first.
 
 **Then, in order (measured against the 244 marker rows, plus one orphan):**
 
