@@ -19,7 +19,7 @@ module Crig::Providers::Gemini
 
           error.retryable?.should eq(expected[:retryable])
           error.kind.provider_response?.should be_true
-          (error.provider_response.try(&.refusal) == true).should eq(expected[:refusal])
+          (error.provider_response.try(&.refusal?) == true).should eq(expected[:refusal])
           error.provider_response.try(&.code).should eq(reason)
           error.message.not_nil!.should contain("Gemini blocked the prompt: block_reason=#{reason}")
         end
@@ -34,7 +34,7 @@ module Crig::Providers::Gemini
 
         error.message.not_nil!.should contain("No response candidates in response")
         error.retryable?.should be_false
-        error.provider_response.try(&.refusal).should_not be_true
+        error.provider_response.try(&.refusal?).should_not be_true
       end
 
       it "still reports a plain response error when no block is named" do

@@ -34,7 +34,7 @@ module Crig::Providers::Gemini
         error.preserved_reply?.should be_true
         reply = error.provider_response.should_not be_nil
         reply.code.should eq("SAFETY")
-        reply.refusal.should be_true
+        reply.refusal?.should be_true
         reply.status.should be_nil
         error.retryable?.should be_false
       end
@@ -49,7 +49,7 @@ module Crig::Providers::Gemini
         error.kind.provider_response?.should be_true
         reply = error.provider_response.should_not be_nil
         reply.code.should eq("OTHER")
-        reply.refusal.should_not be_true
+        reply.refusal?.should_not be_true
         error.retryable?.should be_true
       end
 

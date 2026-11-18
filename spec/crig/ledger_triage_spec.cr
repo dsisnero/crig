@@ -80,12 +80,16 @@ require "../spec_helper"
 # and its seven cells having landed earlier — but probing it against upstream's
 # serde derive found one real divergence, an item with no `value` silently
 # accepted as a null payload, which is now `Shape` (`refuses an item that carries
-# no value`).
+# no value`), then → 113 with `provider_response`: the rows all mapped, but the
+# stored form accepted a record naming `headers` and a status no HTTP response
+# can have (upstream is `deny_unknown_fields` over an `http::StatusCode`), and
+# `with_headers(nil)` could not clear a capture, so the wire gained an explicit
+# codec and structural equality (`spec/crig/provider_response_wire_spec.cr`).
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 128
+private LEDGER_UNTRIAGED_LIMIT = 113
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

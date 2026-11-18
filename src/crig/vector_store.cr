@@ -210,7 +210,7 @@ module Crig
           retryable: retryable,
           code: response.try(&.machine_code),
           http_status: response.try(&.status),
-          refusal: response.try(&.refusal) == true,
+          refusal: response.try(&.refusal?) == true,
           source_chain: Crig::ErrorReport.source_chain(@source_error),
           provider_response: response,
         )

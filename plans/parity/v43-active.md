@@ -6,13 +6,13 @@
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
 > sub-item) — **244 marker rows left** (from 1,293), draining one family per
-> commit. Two buckets feed it: the marker rows itself (**1,293 → 128**, the
-> streaming event vocabulary being the latest drain), and the `in_progress` rows the re-base
+> commit. Two buckets feed it: the marker rows itself (**1,293 → 113**, the
+> `provider_response` wire being the latest drain), and the `in_progress` rows the re-base
 > demoted when the spec monolith split (**375 → 298**, with OpenRouter's 77 done
 > — every one needed its evidence back and one, the bare `ProviderPreferences`
 > object, was a real gap). The next feature is the **rest of the mapping sweep**
-> (`provider_response` first, then `telemetry`, `embeddings`, `vector_store`,
-> `id`, `operation` and the small root files);
+> (`telemetry` or `id` first, then `embeddings`, `vector_store`, `operation`,
+> `model`, `observe` and the small root files);
 > `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
 > counts and the list of surfaces already registered to Phases 1, 3, 8, 9 and
 > 12.
@@ -61,7 +61,13 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **The `streaming` event vocabulary is triaged** (21 rows,
+> identity round trip. **`provider_response`'s stored form is now an explicit
+> codec** (25 rows): upstream's wire is `deny_unknown_fields` over an
+> `http::StatusCode`, so a record naming `headers` or carrying status `99` is
+> refused, `with_headers(nil)` clears, `refusal` is a `bool`, and the type has the
+> structural equality its round-trip cell needs
+> (`spec/crig/provider_response_wire_spec.cr`, 6 cells, red first). **The
+> `streaming` event vocabulary is triaged** (21 rows,
 > all stale): probing it against upstream's serde derive still found one
 > divergence — an `Item` with no `value` was accepted as a null payload instead
 > of `SequenceError::Shape` — and fixed it with a cell. **The driver group is

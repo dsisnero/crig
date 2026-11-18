@@ -112,6 +112,8 @@ module Crig
 
       def with_response_headers(headers : HTTP::Headers?) : self
         return self unless response = @provider_response
+        # First capture wins: the site that saw the reply is the authority.
+        return self if headers.nil? || response.headers
 
         captured = response.with_headers(headers)
         return self if captured.same?(response)

@@ -401,7 +401,7 @@ module Crig
         retryable: retryable?,
         code: response.try(&.machine_code),
         http_status: response.try(&.status),
-        refusal: response.try(&.refusal) == true,
+        refusal: response.try(&.refusal?) == true,
         source_chain: ProviderError.cause_chain(cause),
         request_id: response.try(&.provider_request_id),
         provider_response: response,

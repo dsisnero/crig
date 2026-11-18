@@ -135,7 +135,7 @@ module Crig
       copy(
         code: @code || response.machine_code,
         http_status: @http_status || response.status,
-        refusal: @refusal || response.refusal == true,
+        refusal: @refusal || response.refusal?,
         request_id: @request_id || response.provider_request_id,
         provider_response: response,
       )
