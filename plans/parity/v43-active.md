@@ -5,7 +5,12 @@
 > gotchas, gate baseline) and the plan-file index.
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
-> sub-item) — the re-base left `missing` and `in_progress` rows whose evidence
+> sub-item) — **265 marker rows left** (from 1,293), draining one family per
+> commit. The next feature is the **provider stragglers** (21 rows:
+> `openrouter`, `llamacpp`, `mistral`, `internal` and three dialect constants);
+> `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
+> counts and the list of surfaces already registered to Phases 1, 8, 9 and 12.
+> The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
 > is now **drained to zero** (29 → 0), one group at a time: Ollama's `think`

@@ -34,10 +34,15 @@ make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
 ```
 
-An `Input/output error`, a missing working directory, or a `crystal spec` that
-dies compiling its own temp binary is the **volume**, not a red test: remount
-(`diskutil mount /dev/diskN sM`, retrying; First Aid if it refuses), then re-run
-the gate. Find the device with `diskutil list | grep extreme_ssd`. Two details
+An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
+`temp/crystal-cache/…`, a `crystal spec` that errors across dozens of examples
+and then cannot read its own working directory), a missing working directory, or
+a `crystal spec` that dies compiling its own temp binary is the **volume**, not a
+red test: remount (`diskutil mount /dev/diskN sM`, retrying; First Aid if it
+refuses), then re-run the gate. A remount often needs nothing more than waiting:
+the mount table can still list the volume while every IO fails, so verify with a
+write (`echo x > /Volumes/extreme_ssd/probe && rm …`) before believing it, and
+re-run the gate serially rather than alongside another run. Find the device with `diskutil list | grep extreme_ssd`. Two details
 worth knowing: `diskutil mount` can print `Volume on diskNsM failed to mount`
 while the volume nevertheless appears — check `ls /Volumes` and write a file
 before believing it — and the tool layer cannot shell into a working directory
@@ -45,7 +50,10 @@ that does not exist, so while the volume is out the session has to move
 (`session_move`) to a path that does, remount, and move back.
 
 `make clean` clears the cache/temp artifacts an interrupted run leaves — but on
-this volume deleting a few hundred of them can itself stall, so retry it. Keep
+this volume deleting a few hundred of them can itself stall, so retry it (a
+plain `rm -rf temp/crystal-cache` can hang for minutes and time the tool call
+out; it does not need to finish before the gates run, because the gates set
+`CRYSTAL_CACHE_DIR` and never read that directory). Keep
 the Crystal cache **off** the volume too:
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-<topic>-cache make lint test`. A stale
 `temp/crystal-cache` left inside the repo (the Makefile's default when the
@@ -58,14 +66,14 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 415 files, 0 failures and `crystal spec` 3563 examples, 0
+Expect `ameba` 433 files, 0 failures and `crystal spec` 3640 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — work here next**: **Phase 8, automatic caching** — all four slices have landed (request math, the stateful `CacheBook`, the book I/O, the `Caching` transport), and so has the `cachedContents` wire the book's I/O now stands on; every checkable item in it is green — only its two deferred items remain (`Model::caching(&book)`, blocked on Gemini's generate-content wire, and the retirement of the port's own `CachedContentClient`) — so the **next feature is Phase 13's ledger triage, behind the ported wires' stored form having no open item left**. **Phases 2, 4, 6, 7, 10, 11 and 12's harness are complete** — Phase 11 closed with every media provider migrated, every media model trait retired and the media provider-response cells ported. Phase 8's open items, and each completed phase's detail, are in the checklist itself; see [Pick up here](#pick-up-here-next-session) |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — the live phase is 13** (the ledger triage; see [Pick up here](#pick-up-here-next-session)), with its 265 marker rows draining family by family. **Phases 2, 4, 6, 7, 10 and 11 are complete**, and Phase 12's cassette harness is done (its runtime layers — effect bus, serve, observation log — are registered there). **Phase 8 is done but open**: its two deferred items wait on Gemini's generate-content wire (`Model::caching(&book)` and the `CachedContentClient` retirement), and **Phase 9** holds the Gemini/route-wire registrations; do not re-open either phase's landed work. Each completed phase's detail is in the checklist itself |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -81,7 +89,7 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 It is a drain, not a build: each `missing`/`in_progress` row either names the
 landed cell that covers it or registers its gap in the phase that owns it. Take
 one family per commit, verify every row against `src/` and `spec/` first, and
-expect **roughly one real gap per family** — the last nineteen slices found: the
+expect **roughly one real gap per family** — the last twenty slices found: the
 `WireIds`/adapter pairing, the completion response's accessors, the builder's
 shadowed typed fields and provider-tool ordering, `ToolCall#result`,
 `ToolDefinition`'s empty name, `ToolContext#inspect`/`#empty?`, the tool
@@ -90,53 +98,68 @@ wire options, Gemini's text-signature extras, OpenAI Chat's video parts,
 planned tool ids and structured reasoning replay, the Responses family's tool
 ids, reply message id and websocket close reason, the OpenAI wire family's
 rerank shape, the provider registry's catalog, the effect key grammar, the
-serve driver policy, the observation vocabulary, the shared wire model and the
-VoyageAI and Ollama families.
+serve driver policy, the observation vocabulary, the shared wire model, the
+VoyageAI family, and Ollama's two missing wires plus its tool-call identity.
 
 **Where the ledger stands: 265 rows still carry a triage marker** (from 1,293).
-Closed families: `src/completion/`, `src/tool/`, `src/operation/`, the Cohere,
-Copilot, Anthropic and Gemini provider families, and **all three OpenAI
-families** (`providers/openai/completion/*`, `.../responses_api/*` and
-`.../wire*`). The OpenAI family's triage is closed with **26 rows registered**
-in `plans/v43.md` Phase 9: the route-dispatching completion wire
-(`wire::route::OpenAiWire`) and the dialect hooks that feed it. The **provider
-registry** is the first registration group that turned into a feature: its
-credential-free half landed (`src/crig/providers/registry/`), with its live half
-registered in Phase 12. The **error taxonomy** is the first family verified whole
-with no gap at all: all 53 rows map. The **effect group** is half vocabulary and
-half bus: its key grammar landed (`src/crig/effect/`), and the 54 bus rows are
-registered in Phase 12. **`serve`** is the same shape one step smaller: its
-driver policy landed (`src/crig/serve/`), and the 75 erased-handler rows are
-registered. **`observe`** splits three ways: the adapter half maps onto the
-landed `src/crig/observe/` value model, the vocabulary landed
-(`Stage`/`Emitter`/`Reason`), and the observation log is registered. **`wire`**
-maps whole, with four documented `partial`s for Rust type-system devices, and so
-does the **VoyageAI family** (both wires, their options and their decoders).
-The **Ollama family** was the last to hide a real gap: its embedding and
-model-listing wires were missing, and its tool exchange named a tool result by
-its call id instead of the tool and dropped the daemon's own call id — both
-fixed. Gemini's triage is
-closed with **24 rows registered** in `plans/v43.md` Phase 9 (its GenerateContent,
-embedding and Interactions wires — the port still drives completions and
-embeddings through the legacy client path).
+Closed families: `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs`
+and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere, Copilot,
+Anthropic, Gemini, VoyageAI and Ollama provider families, and **all three
+OpenAI families** (`providers/openai/completion/*`, `.../responses_api/*` and
+`.../wire*`). The last **feature** commit is the Ollama family (`2333c3d`); the
+commit after it is a `docs:` refresh of this plan, so `git log` will show that
+one first.
 
-**Next session, in order:**
+**The first feature of the next session: the provider stragglers (21 rows).**
+One small commit; most should map, and the only rows without an obvious
+counterpart are the two `internal` logging ones:
 
-1. **The remaining provider stragglers** — `providers/openrouter` (6 rows),
-   `providers/llamacpp` (5), `providers/mistral` (3) and `providers/internal`
-   (4): ambiguous keys that should name the cell the shared chat wire already
-   has. Take them as one small commit.
-2. **`client` (53 rows)** — the client constructors and their cells
-   (`client/openai.rs`, `client/gemini.rs`, `client/tests.rs`, and one row each
-   for the other families). Most should map onto the port's clients; the rows
-   that build an *erased* model wait on Phase 12's construct.
-3. **The mapping sweep** — `src/*.rs` (44, the remaining root files),
-   `driver` (20 + `dyn_model` 4), `test_utils` (26 + 2), `streaming` (14 + the
-   event vocabulary's 7), `telemetry` (9), `provider_response` (8),
-   `embeddings` (6), `vector_store` (5), `operation` (6), `model` (2),
-   `observe` (3), and the test-only `tests/*.rs` (14) + `tests/common` (11)
-   websocket script. `test_utils` is unported by design (the port has its own
-   support files).
+| Rows | What they are | Expect |
+| --- | --- | --- |
+| `openrouter/completion.rs` 2 + its 4 cells | `Usage`/`PromptTokensDetails` and the cells: a Gemini-shaped model role decodes, malformed tool arguments stay loud without a `length` reason, `native_length` authorizes the same tolerance, truncated arguments do not destroy the response | map onto `src/crig/providers/openrouter/completion.cr` and its specs (the truncation cells name the shared chat tolerance) |
+| `llamacpp/completion.rs` 2 + 3 cells | `CompletionResponse`/`Timings`, and the cells: timings survive deserialization, a reply without timings still decodes, the extra field round-trips | map onto `spec/crig/providers/llamacpp/completion_spec.cr` (it already has the timings cells) |
+| `mistral/completion.rs` 2 + 1 cell | `Usage`/`PromptTokensDetails` and the truncation cell | map onto `src/crig/providers/mistral/completion.cr` |
+| `internal` 4 | `LogTarget`, `trace_json`, `Thoughts`/`Thoughts.new` | `Thoughts` maps (`src/crig/providers/internal/thoughts.cr`); **`LogTarget`/`trace_json` likely do not** — a TRACE-level pretty-JSON log helper for the completions/streaming targets, where the port logs through stdlib `Log`. Port it (a small `Internal::LogTarget` + `trace_json` that logs under that target) or register it; either way the row must say which |
+| 3 dialect constants | `chatgpt/mod.rs::DIALECT`, `xai/mod.rs::DIALECT`, `moonshot.rs::CHINA_ANTHROPIC_API_BASE_URL` | map onto `Wire::Dialects` and `Anthropic::Wire::Dialects` |
+
+**Then, in order (measured against the 265 marker rows):**
+
+1. **`src/client/*` — 53 rows.** The client constructors and their cells
+   (`client/openai.rs` 8, `client/gemini.rs` 8, `client/tests.rs` 8,
+   `client/cohere.rs` 6, `client/copilot.rs` 5, and the rest one or two each).
+   Most should map onto the port's clients; the rows that build an *erased*
+   model are Phase 12's and should be registered, not ported.
+2. **The mapping sweep** — `driver.rs` 18 + `driver/*` 20 + `dyn_model*` 4,
+   `test_utils` 26 + 2, `streaming` 14 + the event vocabulary's 7, `telemetry`
+   9, `provider_response` 15, `embeddings` 8, `vector_store` 7, the remaining
+   `operation` 10, `id.rs` 6 + `id/*` 2, `model` 2, `observe` 3, and the small
+   root files (`transcription.rs` 3, `image_generation.rs` 2, `rerank.rs` 2,
+   `json_utils` 3, `error/*` 2, `audio_generation.rs` 1). `test_utils` is
+   unported by design (the port has its own support files);
+   `driver/dyn_model.rs` waits on Phase 12's erased model.
+3. **The upstream test corpus (25 rows: `tests/*.rs` 14 + `tests/common` 11).**
+   This is Phase 13's own "adopt the new upstream test corpus" item, not a
+   family: `pull_protocol.rs`, `out_of_tree_decoder.rs`,
+   `openai_responses_websocket.rs`, `streaming_conformance_websocket.rs`,
+   `websocket_handshake_rejection.rs`, `websocket_off_runtime.rs`,
+   `model_programs.rs`, `reqwest_no_ca_store.rs`,
+   `responses_observation_projection.rs`, `driver_adoption.rs` and the websocket
+   script helper. Port each as a focused Crystal spec, and either way update its
+   row.
+
+**Already registered — do not re-port, and do not re-triage as `missing`:**
+
+- **Phase 9**: Gemini's GenerateContent, embedding and Interactions wires (24
+  rows); the OpenAI route-dispatching wire (`wire::route::OpenAiWire` with
+  `OpenAiEvent`/`OpenAiDecoder`, 12 rows) and the dialect hooks
+  (`DialectHooks`/`CompletionEnvelope`/`ModalityEnvelope`, 3 rows); plus the
+  docs-only provider-removal ledger.
+- **Phase 12**: the effect bus (54 rows), the erased-handler runtime (75), the
+  observation log (48), the provider registry's live half (8), the legacy
+  `ResponsesCompletionModel` fold's slot-based attribution, and the
+  dispatch-context surfaces (13).
+- **Phase 1**: the request's preamble cells; **Phase 8**: `Model::caching(&book)`
+  and the `CachedContentClient` retirement.
 
 **Then, in order:** Phase 8's two deferred items once Gemini's GenerateContent
 wire lands (`Model::caching(&book)` and the `CachedContentClient` retirement),
@@ -171,15 +194,17 @@ so is Phase 12's cassette harness and the whole wire-storage thread. What is
 left, in the order to take it:
 
 1. **The ledger's remaining triage** (current focus:
-   [Pick up here](#pick-up-here-next-session); Phase 13's first sub-item) — see
-   that section for the family order and the guards. 862 marker rows left.
+   [Pick up here](#pick-up-here-next-session); Phase 13's first sub-item) — the
+   work queue, its measured row counts and the registered surfaces are all in
+   that section. **265 marker rows left**, down from 1,293.
 2. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
    `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
    and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
    layers for its stateful handle round-trips.
 3. **Phase 12's packaging decisions and the effect-bus observation item**, and
-   **Phase 13's corpus/release gate**.
-
+   **Phase 13's corpus/release gate**. The four gates, the ledger and the
+   ratchets are the release gate's prerequisites; the corpus adoption is item 3
+   of the triage queue above.
 
 ### Gate baseline
 
@@ -392,6 +417,25 @@ override them with `JevConfig#with_endpoint` / `#model`.
 - **ameba wants `getter?` for a `Bool` getter** (`has_more`), and flags a
   `Metrics/CyclomaticComplexity` disable unless *that* method trips it — prefer
   splitting an event dispatcher into one small handler per event over disabling.
+- **`2_u64?` is not a literal.** Writing a nilable scalar as `2_u64?` inside a
+  literal makes the parser read `?` as a ternary and fail with "unterminated
+  tuple literal" or "expecting token '->'". Write the plain literal and let the
+  declared type (`Array(Tuple(String, UInt64?))`) do the widening.
+- **`JSON::ParseException.new` takes `(message, line, column)`.** There is no
+  `(message, location)` overload; `pull.location` is a `{line, column}` tuple, so
+  pass `pull.location[0], pull.location[1]`.
+- **`x || raise E.new(a, b, c)` parses as `raise(E.new(a), b, c)`.** With a
+  three-argument exception constructor the `raise` swallows the rest of the
+  argument list and fails with "wrong number of arguments for 'raise'". Bind the
+  value to a local and compare it, then raise, or give the constructor one
+  argument in that position.
+- **An implicit-path `case` narrows an enum, not a struct that holds one.**
+  `case @provider in .registered?` fails with "undefined method" because the
+  receiver is the struct; write `case provider.kind in .registered?` and read the
+  struct's fields inside the branch.
+- **ameba wants `unknown?`, never `is_unknown?`.** `Naming/PredicateName` flags
+  an `is_`-prefixed predicate; the port's own idioms (`empty?`, `unknown?`) are
+  the versions to use even where upstream spells `is_empty`/`is_unknown`.
 
 ### Chunk status by phase (detail in [plans/v43.md](./v43.md))
 
