@@ -75,10 +75,17 @@ require "../spec_helper"
 # `driver/dyn_model.rs` registered in Phase 12; the three `driver/tests.rs` cells
 # mapped to the specs that already held them).
 #
+# → 128 with the `streaming` event vocabulary: all 21 rows were stale, the whole
+# vocabulary (`Transcript`, `Item`, `PartKind`, `SequenceError`, `StreamEvent`)
+# and its seven cells having landed earlier — but probing it against upstream's
+# serde derive found one real divergence, an item with no `value` silently
+# accepted as a null payload, which is now `Shape` (`refuses an item that carries
+# no value`).
+#
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 148
+private LEDGER_UNTRIAGED_LIMIT = 128
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

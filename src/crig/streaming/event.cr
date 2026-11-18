@@ -401,20 +401,21 @@ module Crig
       private def self.parse_item(raw : JSON::Any) : Item(StreamEvent)
         object = raw.as_h? || raise SequenceError.shape("item is not an object")
         tag = object["item"]?.try(&.as_s?) || raise SequenceError.shape("item requires an `item` tag")
-        value = object["value"]?
+        # The value is mandatory for both arms, as upstream's serde derive makes
+        # it: a stated `null` is a payload, an absent one is a malformed item.
+        value = object["value"]? || raise SequenceError.shape("item is missing its value")
         case tag
         when "event"
           Item(StreamEvent).event(parse_event(value))
         when "unknown"
-          Item(StreamEvent).unknown(UnknownPayload.new(value || JSON::Any.new(nil)))
+          Item(StreamEvent).unknown(UnknownPayload.new(value))
         else
           raise SequenceError.shape("unknown item tag: #{tag}")
         end
       end
 
-      private def self.parse_event(value : JSON::Any?) : StreamEvent
-        object = (value || raise SequenceError.shape("event item is missing its value")).as_h? ||
-                 raise SequenceError.shape("event value is not an object")
+      private def self.parse_event(value : JSON::Any) : StreamEvent
+        object = value.as_h? || raise SequenceError.shape("event value is not an object")
         event = object["event"]?.try(&.as_s?) || raise SequenceError.shape("event requires an `event` tag")
         raw_part = object["part"]?.try(&.as_i?)
         raise SequenceError.shape("event requires a part") if raw_part.nil? || raw_part < 0

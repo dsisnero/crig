@@ -87,4 +87,23 @@ describe "Streaming::Transcript (v0.43)" do
     error.kind.should eq(Crig::Streaming::SequenceError::Kind::EndedTwice)
     error.index.should eq(2)
   end
+
+  # An item is `{"item": …, "value": …}`; upstream's serde derive makes the
+  # value mandatory for both arms, so an unmodeled payload that states no value
+  # is a malformed sequence rather than a payload of nothing. A stated `null` is
+  # a value and is kept.
+  it "refuses an item that carries no value" do
+    unknown = parse_error(%([{"item":"unknown"}]))
+    unknown.kind.should eq(Crig::Streaming::SequenceError::Kind::Shape)
+
+    event = parse_error(%([{"item":"event"}]))
+    event.kind.should eq(Crig::Streaming::SequenceError::Kind::Shape)
+
+    stated_null = Crig::Streaming::Transcript.parse(JSON.parse(%([
+      {"item":"unknown","value":null},
+      {"item":"event","value":{"event":"start","part":0,"kind":"text"}},
+      #{text_end(0, "hi")}
+    ])))
+    stated_null.items.first.unknown.not_nil!.value.raw.should be_nil
+  end
 end

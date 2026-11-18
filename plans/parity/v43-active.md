@@ -6,13 +6,13 @@
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
 > sub-item) — **244 marker rows left** (from 1,293), draining one family per
-> commit. Two buckets feed it: the marker rows itself (**1,293 → 148**, the
-> driver group being the latest drain), and the `in_progress` rows the re-base
+> commit. Two buckets feed it: the marker rows itself (**1,293 → 128**, the
+> streaming event vocabulary being the latest drain), and the `in_progress` rows the re-base
 > demoted when the spec monolith split (**375 → 298**, with OpenRouter's 77 done
 > — every one needed its evidence back and one, the bare `ProviderPreferences`
 > object, was a real gap). The next feature is the **rest of the mapping sweep**
-> (`streaming`'s event vocabulary first, then `provider_response`, `telemetry`,
-> `embeddings`, `vector_store`, `id`, `operation` and the small root files);
+> (`provider_response` first, then `telemetry`, `embeddings`, `vector_store`,
+> `id`, `operation` and the small root files);
 > `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
 > counts and the list of surfaces already registered to Phases 1, 3, 8, 9 and
 > 12.
@@ -61,7 +61,11 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **The driver group is triaged** (45 rows):
+> identity round trip. **The `streaming` event vocabulary is triaged** (21 rows,
+> all stale): probing it against upstream's serde derive still found one
+> divergence — an `Item` with no `value` was accepted as a null payload instead
+> of `SequenceError::Shape` — and fixed it with a cell. **The driver group is
+> triaged** (45 rows):
 > `Opened#with_frames` landed so a wrapping transport replaces a reply's frames
 > without dropping its request id, status, headers, route or document (upstream's
 > `map_frames`, whose closure shape hangs Crystal's semantic analysis on this
