@@ -32,5 +32,20 @@ module Crig::Providers::OpenAI
       json.as_h.has_key?("encrypted_content").should be_true
       json.as_h.has_key?("status").should be_true
     end
+
+    # upstream `reasoning_done_item_without_encrypted_emits_summary_only`: a done
+    # item that carries no encrypted content at all still restates its summary,
+    # and nothing else.
+    it "emits a summary-only reasoning when the item carries no encrypted content" do
+      reasoning = OutputReasoning.from_json(
+        %({"id":"rs_2","summary":[{"type":"summary_text","text":"only summary"}]}),
+      )
+
+      value = reasoning.to_completion_content.reasoning || raise "the reply carries reasoning"
+      value.id.should eq("rs_2")
+      value.content.size.should eq(1)
+      value.content.first.kind.summary?.should be_true
+      value.content.first.summary.should eq("only summary")
+    end
   end
 end

@@ -39,14 +39,38 @@ describe Crig::Completion::DocumentSourceKind do
 end
 
 describe Crig::Completion::Reasoning do
+  # upstream `reasoning_constructors_and_accessors_work`: every constructor, with
+  # the accessors it feeds — a plain text has no signature, a redacted value has
+  # no first text, an encrypted value has no display text, and a summary has no
+  # encrypted content.
   it "tracks reasoning constructors and accessors" do
-    reasoning = Crig::Completion::Reasoning.new_with_signature("hello", "sig")
+    single = Crig::Completion::Reasoning.multi(["think"])
+    single.first_text.should eq("think")
+    single.first_signature.should be_nil
+
+    signed = Crig::Completion::Reasoning.new_with_signature("hello", "sig")
       .with_id("reason-1")
 
-    reasoning.first_text.should eq("hello")
-    reasoning.first_signature.should eq("sig")
-    reasoning.id.should eq("reason-1")
-    reasoning.display_text.should eq("hello")
+    signed.first_text.should eq("hello")
+    signed.first_signature.should eq("sig")
+    signed.id.should eq("reason-1")
+    signed.display_text.should eq("hello")
+
+    multi = Crig::Completion::Reasoning.multi(["a", "b"])
+    multi.display_text.should eq("a\nb")
+    multi.first_text.should eq("a")
+
+    redacted = Crig::Completion::Reasoning.redacted("redacted-value")
+    redacted.display_text.should eq("redacted-value")
+    redacted.first_text.should be_nil
+
+    encrypted = Crig::Completion::Reasoning.encrypted("enc")
+    encrypted.encrypted_content.should eq("enc")
+    encrypted.display_text.should eq("")
+
+    summaries = Crig::Completion::Reasoning.summaries(["s1", "s2"])
+    summaries.display_text.should eq("s1\ns2")
+    summaries.encrypted_content.should be_nil
   end
 
   it "tracks encrypted and summary content" do

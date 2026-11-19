@@ -25,6 +25,12 @@ private def huggingface_wire_body(
 end
 
 describe Crig::Providers::HuggingFace do
+  it "names the whisper transcription models" do
+    Crig::Providers::HuggingFace::WHISPER_LARGE_V3.should eq("openai/whisper-large-v3")
+    Crig::Providers::HuggingFace::WHISPER_LARGE_V3_TURBO.should eq("openai/whisper-large-v3-turbo")
+    Crig::Providers::HuggingFace::WHISPER_SMALL.should eq("openai/whisper-small")
+  end
+
   it "supports client initialization" do
     client = Crig::Providers::HuggingFace::Client.new("dummy-key")
     client_from_builder = Crig::Providers::HuggingFace::Client.builder.api_key("dummy-key").build

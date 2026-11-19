@@ -7,15 +7,13 @@
 > **Being worked on now:** the ledger's **triage drain is complete** — the
 > re-base's markers went **1,293 → 0**, one family per commit, with a hard-zero
 > ratchet holding them there. What remains on the ledger is the `in_progress`
-> bucket the ratchet could not see (**9 rows**, demoted when the spec monolith
-> split; OpenRouter's 77, Gemini's 49 + 87, Anthropic's 42, Cohere's 21,
-> model/listing's 13, VoyageAI's 11, ollama/tests's 8, deepseek's 8,
-> json_utils's 8, Cohere's embeddings's 8, Gemini's streaming tests' 6, the
-> OpenAI test groups' 10, the epub loader's 4 and the request's document cells'
-> 4 are already re-pointed) and the work items each phase holds. The next
-> feature is the file loader (2 rows); `plans/parity.md`'s **Pick up here**
-> carries the queue and the list of surfaces already registered to Phases 1, 3,
-> 8, 9 and 12.
+> bucket the ratchet could not see, which is now **empty**: the re-base demoted
+> 375 rows when the spec monolith split, and they were re-pointed one family at a
+> time to zero, with a second ratchet in `spec/crig/ledger_triage_spec.cr` holding
+> the bucket there. Every ledger row is `ported`, `missing` (registered in the
+> phase that owns the gap), `partial` or a documented `intentional_divergence`.
+> The next feature is Phase 12's effect bus, the largest registered block;
+> `plans/parity.md`'s **Pick up here** carries the queue.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is

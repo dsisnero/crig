@@ -153,3 +153,27 @@ describe "the parity ledger's triage markers" do
     rows.each { |row| row[2].should eq("missing") }
   end
 end
+
+# The re-base demoted rows to `in_progress` when the old spec monolith split:
+# each claimed a port whose cell no longer existed. They were re-pointed one
+# family at a time — 375 → 0, closing with the file loader, the two providers'
+# model constants and the two reasoning cells. The bucket is a second ratchet at
+# a hard zero: a row either names the landed cell that covers it (`ported`) or
+# the gap it stands for (`missing`, registered in the phase that owns it).
+private def ledger_in_progress_rows : Array(Array(String))
+  path = File.join(__DIR__, "..", "..", "plans", "inventory", "rust_port_inventory.tsv")
+  File.read(path).lines.compact_map do |line|
+    next if line.starts_with?("#") || line.blank?
+
+    row = line.split('\t')
+    next unless row[2]? == "in_progress"
+
+    row
+  end
+end
+
+describe "the parity ledger's in_progress bucket" do
+  it "is empty and cannot come back" do
+    ledger_in_progress_rows.should be_empty
+  end
+end

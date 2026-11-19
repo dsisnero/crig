@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 435 files, 0 failures and `crystal spec` 3754 examples, 0
+Expect `ameba` 435 files, 0 failures and `crystal spec` 3758 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -85,11 +85,16 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: the ledger's remaining triage (Phase 13's first sub-item).**
-It is a drain, not a build: each `missing`/`in_progress` row either names the
-landed cell that covers it or registers its gap in the phase that owns it. Take
-one family per commit, verify every row against `src/` and `spec/` first, and
-expect **roughly one real gap per family** — the last twenty-one slices found: the
+**Current focus: Phase 12's effect bus and erased-handler runtime** (the largest
+registered block: 54 + 75 + 48 + 8 + 13 rows, plus the legacy
+`ResponsesCompletionModel` fold's slot-based attribution). The ledger drain that
+preceded it is **finished** — Phase 13's first sub-item closed with the
+`in_progress` bucket at zero — so the work now is the deferred items each phase
+registered, in the order under **Then, in order** below.
+
+The drain itself is worth remembering as a method: one family per commit, every
+row verified against `src/` and `spec/` before it moved, and **roughly one real
+gap per family**. The last twenty-one slices found: the
 `WireIds`/adapter pairing, the completion response's accessors, the builder's
 shadowed typed fields and provider-tool ordering, `ToolCall#result`,
 `ToolDefinition`'s empty name, `ToolContext#inspect`/`#empty?`, the tool
@@ -107,16 +112,18 @@ document `data`, the `WireIds` the request never applied, and three stream-decod
 alignments), the listing preview that was not lossy, VoyageAI's usage counter
 that upstream does not have, the Ollama tool cell that asserted neither the
 tool's description nor its whole schema, DeepSeek's reply that dropped its identity
-and could not decode a cut-off turn, the `merge` helpers with no cells at all, Cohere's embedding reply that could
-not decode a reply without warnings, Gemini's usage counters that read zero
-when the metadata omitted them, the OpenAI test groups, which needed no gap at all,
-the epub loader's second-level error handling, and the request's document
-rendering, which was only checked by substring.
+and could not decode a cut-off turn, the `merge` helpers with no cells at all,
+Cohere's embedding reply that could not decode a reply without warnings, Gemini's
+usage counters that read zero when the metadata omitted them, the OpenAI test
+groups, which needed no gap at all, the epub loader's second-level error
+handling, and the request's document rendering, which was only checked by
+substring.
 
-**Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **9 `in_progress` rows**, which the
-re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
-Gemini's 49 + 87, Anthropic's 42 and Cohere's 21 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
+**Where the ledger stands: every row is triaged — no marker, and no `in_progress`
+row either** (1,293 markers and 375 demoted rows, both at 0). What is left in the
+ledger is the work other phases own: 300 `missing` rows registered in Phases 1,
+3, 8, 9 and 12, 84 `partial` rows and 165 documented `intentional_divergence`
+rows. Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
 Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
 Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
@@ -151,26 +158,23 @@ missing) and the **request's document cells** (4 rows, one strengthening). The
 last **commit** is that request slice, which carried this plan refresh with it,
 so `git log` starts there.
 
-**Then, in order (no marker rows left, plus the 9 `in_progress` bucket):**
+**Then, in order (the ledger is triaged; what is left is the registered work):**
 
-1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**9 rows**, the re-base's demotions from the spec-monolith split: none
-   carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **the file loader (2 rows)** — then the Hugging Face, Perplexity
-   and transcript cells (3 + 2 + 2), which are the last of the bucket. `awk -F'\t' '$3 ==
-   "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
-   per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
-   hid two, Anthropic's 42 hid four, Cohere's 21 hid five).
-2. **Then the phases whose deferred items are waiting**: Phase 12's effect bus and
-   erased-handler runtime (which also carries the observation log, the pull
-   protocol and the corpus cells that need it), Phase 9's Gemini wires (which
-   Phase 8's `Model::caching` waits on), and Phase 3's client collapse (which
-   carries the env-reader adoption).
-3. **The upstream test corpus's remaining files** are recorded in Phase 13's
-   adoption item (`pull_protocol`'s seven with the effect bus, `driver_adoption`'s
-   three as upstream-only static checks, `out_of_tree_decoder` as a Rust-only
-   bound, and two of `websocket_off_runtime` ported as the scripted-session
-   cells).
+1. **Phase 12's effect bus and erased-handler runtime**, which also carry the
+   observation log, the pull protocol and the corpus cells that need them — the
+   largest registered block (54 + 75 + 48 + 8 + 13 rows, plus the legacy
+   `ResponsesCompletionModel` fold's slot-based attribution).
+2. **Phase 9's Gemini wires** (GenerateContent, embedding and Interactions, 24
+   rows, plus the five client capability rows), which Phase 8's `Model::caching`
+   and the `CachedContentClient` retirement wait on; then **Phase 8's two
+   deferred items**.
+3. **Phase 3's client collapse**, which carries the env-reader adoption, and
+   **Phase 1**'s remaining data-shape items.
+4. **The upstream test corpus's remaining files** and **Phase 13's release
+   gate** (`pull_protocol`'s seven with the effect bus, `driver_adoption`'s three
+   as upstream-only static checks, `out_of_tree_decoder` as a Rust-only bound, and
+   two of `websocket_off_runtime` ported as the scripted-session cells).
+5. **The docs-only provider-removal ledger** (Phase 9's last leftover).
 
 **Already registered — do not re-port, and do not re-triage as `missing`:**
 
@@ -210,7 +214,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (435 files, 3,754 examples,
+make inventory` must be green at the current commit (435 files, 3,758 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -245,12 +249,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3754 examples, 0 failures, 0 errors
+crystal spec                           # 3758 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the epub loader (this commit; `make format`, `make lint`, `make
-test`): 435 linted files and 3,754 passing examples, 3,721 ledger items. The
+Last green with the last ledger rows (this commit; `make format`, `make lint`,
+`make test`): 435 linted files and 3,758 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -504,6 +508,24 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **the last nine ledger rows, and the `in_progress` bucket reaches
+  zero** (375 → 0 across the phase). The tail: the file loader's two cells
+  (glob-read and in-memory bytes, already covered), the Hugging Face whisper and
+  Perplexity sonar identifiers (which had no cell pinning their strings, so three
+  and two respectively were added), `reasoning_constructors_and_accessors_work`
+  (the port's cell covered three of upstream's six constructors; it now drives
+  all six — plain text without a signature, `multi`, `redacted` with no first
+  text, `encrypted` with no display text, and summaries with no encrypted
+  content), and `reasoning_done_item_without_encrypted_emits_summary_only` (the
+  port only tested an *empty* encrypted field; the new cell covers an item with
+  **no** `encrypted_content` key at all and pins the one summary part under the
+  item's id). The bucket now has its own guard: `spec/crig/ledger_triage_spec.cr`
+  holds it at a hard zero beside the marker ratchet, so a row either names the
+  cell that covers it or the gap it stands for. The ledger reads: 3,172
+  `ported`, 300 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 84
+  `partial` and 165 `intentional_divergence`. Next: Phase 12's effect bus, the
+  largest registered block.
 
 - Phase 13 — **the request's document cells** (4 rows), and **one cell was only
   a substring check**. The two `Display` cells already pinned the whole

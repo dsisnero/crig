@@ -1,4 +1,12 @@
 require "../../spec_helper"
+
+describe "Perplexity's model identifiers" do
+  it "names the sonar models" do
+    Crig::Providers::Perplexity::SONAR.should eq("sonar")
+    Crig::Providers::Perplexity::SONAR_PRO.should eq("sonar_pro")
+  end
+end
+
 describe Crig::Providers::Perplexity::Message do
   it "deserializes and serializes typed perplexity messages" do
     message = Crig::Providers::Perplexity::Message.from_json_value(JSON.parse(%({
