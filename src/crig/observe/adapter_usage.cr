@@ -28,6 +28,32 @@ module Crig
       )
       end
 
+      # The snapshot's wire form (upstream's derived serde): every counter is
+      # written, null where the provider sent none, so a later snapshot
+      # replaces the earlier one field for field.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "input_tokens", @input_tokens
+          json.field "output_tokens", @output_tokens
+          json.field "total_tokens", @total_tokens
+          json.field "cached_input_tokens", @cached_input_tokens
+          json.field "reasoning_tokens", @reasoning_tokens
+          json.field "tool_input_tokens", @tool_input_tokens
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull).as_h
+        new(
+          input_tokens: value["input_tokens"]?.try(&.as_i64?),
+          output_tokens: value["output_tokens"]?.try(&.as_i64?),
+          total_tokens: value["total_tokens"]?.try(&.as_i64?),
+          cached_input_tokens: value["cached_input_tokens"]?.try(&.as_i64?),
+          reasoning_tokens: value["reasoning_tokens"]?.try(&.as_i64?),
+          tool_input_tokens: value["tool_input_tokens"]?.try(&.as_i64?),
+        )
+      end
+
       # The same snapshot for a rig usage value, keeping absent counters
       # absent.
       def self.from(usage : Crig::Completion::Usage) : self

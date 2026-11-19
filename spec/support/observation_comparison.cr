@@ -48,9 +48,9 @@ module Crig
     # are ignored. An incomplete trace (dropped facts) is incomparable, never
     # equal: a missing fact is not evidence of agreement.
     #
-    # Upstream also strips a provider-boundary observation's analysis before
-    # comparing; the port defers that variant (see `Action`), so there is
-    # nothing to strip yet.
+    # A provider-boundary fact's `analysis` is volatile diagnostics rather than
+    # semantics, so it is stripped before comparing; the correlation (operation,
+    # attempt, host attempt) and the event stay.
     def self.compare(expected : ObservationTrace, actual : ObservationTrace) : TraceComparison
       unless expected.complete?
         return Comparison::Incomparable.new(
@@ -77,8 +77,22 @@ module Crig
 
     private def self.semantic(observation : Observation?) : Observation?
       observation.try do |found|
-        Observation.new(found.subject, found.stage, found.emitter, found.action, seq: found.seq)
+        Observation.new(found.subject, found.stage, found.emitter, without_analysis(found.action), seq: found.seq)
       end
+    end
+
+    private def self.without_analysis(action : Action) : Action
+      adapter = action.adapter
+      return action unless adapter
+
+      Action.adapter(
+        AdapterObservation.new(
+          adapter.operation,
+          adapter.event,
+          attempt: adapter.attempt,
+          host_attempt: adapter.host_attempt,
+        ),
+      )
     end
   end
 end

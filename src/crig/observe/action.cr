@@ -1,18 +1,18 @@
 require "json"
 require "./reason"
 require "./outcome_summary"
+require "./adapter_observation"
 
 module Crig
   module Observe
     # The fact (upstream `observe::Action`, #2502). Every variant carries its own
     # before/after data or reason; a host adds its own through `Action.host`.
     #
-    # The port defers upstream's `Adapter` variant: the adapter attempt is a
-    # value a projector reads (`Observe::AttemptObservation`), not a bus event,
-    # so `{"action":"adapter"}` is refused on read-back rather than read as
-    # something it is not. Registered in `plans/v43.md` Phase 12's deferred list.
+    # `Adapter` carries the provider-boundary fact (`AdapterObservation`), which
+    # a projector emits beside the attempt value it also keeps.
     struct Action
       enum Kind
+        Adapter
         Held
         Released
         Denied
@@ -44,6 +44,8 @@ module Crig
       # `Host`: the host action's declared kind and its payload.
       getter host_kind : String?
       getter payload : JSON::Any?
+      # `Adapter`: the provider-boundary fact.
+      getter adapter : AdapterObservation?
 
       def initialize(
         @kind : Kind,
@@ -57,7 +59,13 @@ module Crig
         @errors : Array(Reason)? = nil,
         @host_kind : String? = nil,
         @payload : JSON::Any? = nil,
+        @adapter : AdapterObservation? = nil,
       )
+      end
+
+      # A provider-boundary fact.
+      def self.adapter(observation : AdapterObservation) : self
+        new(Kind::Adapter, adapter: observation)
       end
 
       # A pending intent was held before dispatch.
@@ -130,6 +138,7 @@ module Crig
 
       def to_wire : String
         case @kind
+        in .adapter?          then "adapter"
         in .held?             then "held"
         in .released?         then "released"
         in .denied?           then "denied"
@@ -147,6 +156,9 @@ module Crig
       def to_json(json : JSON::Builder) : Nil
         json.object do
           json.field "action", to_wire
+          if adapter = @adapter
+            json.field "observation" { adapter.to_json(json) }
+          end
           if reason = @reason
             json.field "reason" { reason.to_json(json) }
           end
@@ -193,6 +205,11 @@ module Crig
         end
 
         case tag
+        when "adapter"
+          observation = value["observation"]?
+          raise Crig::ProviderError.response("An adapter action requires its observation") if observation.nil?
+
+          adapter(AdapterObservation.from_json(observation.to_json))
         when "released"         then released
         when "issued"           then issued
         when "ended"            then ended(required_reason(value, "ending"))
