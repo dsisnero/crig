@@ -6,13 +6,12 @@
 >
 > **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
 > sub-item) — **244 marker rows left** (from 1,293), draining one family per
-> commit. Two buckets feed it: the marker rows itself (**1,293 → 60**, the
-> small root files being the latest drain), and the `in_progress` rows the re-base
+> commit. Two buckets feed it: the marker rows itself (**1,293 → 49**, the
+> websocket script being the latest drain), and the `in_progress` rows the re-base
 > demoted when the spec monolith split (**375 → 298**, with OpenRouter's 77 done
 > — every one needed its evidence back and one, the bare `ProviderPreferences`
-> object, was a real gap). The next feature is the **rest of the mapping sweep**
-> (the websocket script helper first, then `observe` and `model`; `test_utils` is
-> unported by design);
+> object, was a real gap). The next feature is the **last four groups**
+> (`observe`, `model`, then `test_utils`, which is unported by design);
 > `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
 > counts and the list of surfaces already registered to Phases 1, 3, 8, 9 and
 > 12.
@@ -61,7 +60,13 @@
 > gap; four documented `partial`s for Rust type-system devices). **The VoyageAI
 > family is verified whole** (17 rows, both wires). **The Ollama family landed
 > its two missing wires** (embeddings and model listing) and fixed its tool-call
-> identity round trip. **The small root files are triaged** (13 rows):
+> identity round trip. **The websocket script landed** (11 rows): a
+> `WebSocketConnection` seam plus a scripted peer let a real session be driven
+> without a socket — and compiling that path for the first time exposed four bugs
+> in it (a `from_json` round trip on a type with no stored-form constructor, two
+> module functions called as methods, a payload read off the wrong type with no
+> terminal check, and a zero-capacity channel that deadlocked a synchronous peer).
+> **The small root files are triaged** (13 rows):
 > `to_canonical_string` landed — compact JSON with keys sorted at every depth, so
 > identical content encodes to identical bytes and a reordered request is neither
 > a prompt-cache miss nor an unreplayable recording — and the media response

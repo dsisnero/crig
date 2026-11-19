@@ -538,6 +538,28 @@ module Crig
           )
         end
 
+        # The parameters a websocket turn carries: no background job (a socket
+        # turn is in flight by definition), and the session's previous response
+        # id unless the caller already named one.
+        def for_websocket_turn(previous_response_id : String?) : self
+          self.class.new(
+            background: nil,
+            text: @text,
+            include: @include,
+            top_p: @top_p,
+            truncation: @truncation,
+            user: @user,
+            prompt_cache_key: @prompt_cache_key,
+            prompt_cache_retention: @prompt_cache_retention,
+            metadata: @metadata,
+            parallel_tool_calls: @parallel_tool_calls,
+            previous_response_id: @previous_response_id || previous_response_id,
+            reasoning: @reasoning,
+            service_tier: @service_tier,
+            store: @store,
+          )
+        end
+
         def with_reasoning(reasoning : Reasoning) : self
           self.class.new(
             background: @background,
@@ -2829,6 +2851,23 @@ module Crig
             tool_choice: @tool_choice,
             tools: @tools,
             additional_parameters: @additional_parameters.with_text(TextConfig.structured_output(schema_name, schema)),
+          )
+        end
+
+        # The request a websocket turn writes (upstream's session rebuilds it from
+        # its stored form): the socket is the stream, so `stream` is unstated, and
+        # the parameters carry no background job. Everything else is kept.
+        def for_websocket_turn(previous_response_id : String?) : self
+          self.class.new(
+            input: @input,
+            model: @model,
+            instructions: @instructions,
+            max_output_tokens: @max_output_tokens,
+            stream: nil,
+            temperature: @temperature,
+            tool_choice: @tool_choice,
+            tools: @tools,
+            additional_parameters: @additional_parameters.for_websocket_turn(previous_response_id),
           )
         end
 

@@ -104,12 +104,18 @@ require "../spec_helper"
 # every depth, so identical content encodes to identical bytes — Crystal's `Hash`
 # iterates in insertion order, and a reordered request is a prompt-cache miss and
 # an unreplayable recording), and the media response constructors, the retired
-# `Normalize*Response` traits and the encode-failure cells all mapped.
+# `Normalize*Response` traits and the encode-failure cells all mapped, then → 49
+# with the websocket script: the `WebSocketConnection` seam let a scripted peer
+# drive a real session, and compiling that path for the first time exposed four
+# bugs in it (a `from_json` round trip on a type with no stored-form constructor,
+# two module functions called as methods, a payload read off the wrong type with
+# no terminal check, and a zero-capacity channel that deadlocked a synchronous
+# peer).
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 60
+private LEDGER_UNTRIAGED_LIMIT = 49
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

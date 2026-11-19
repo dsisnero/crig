@@ -1,6 +1,7 @@
 require "http/web_socket"
 require "uri"
 require "../../internal/log_target"
+require "./websocket_connection"
 
 module Crig
   module Providers
@@ -178,6 +179,10 @@ module Crig
       end
 
       class ResponsesWebSocketSession
+        # How many peer messages buffer between reads (a turn's frames and the
+        # events that follow it).
+        PEER_BUFFER = 1_024
+
         @previous_response_id : String?
         @pending_done_response_id : String?
         @in_flight = false
@@ -265,11 +270,41 @@ module Crig
           headers["x-request-id"]? || headers["request-id"]?
         end
 
-        def initialize(@model : ResponsesCompletionModel, @socket : HTTP::WebSocket, @event_timeout : Time::Span? = nil)
-          @events = Channel(String | ClosedFrame).new
-          @socket.on_message { |message| @events.send(message) }
-          @socket.on_close { |code, reason| @events.send(ClosedFrame.new(code.value, reason)) rescue nil }
-          spawn { @socket.run }
+        # A session whose peer is `connection` — a scripted one in a test, a live
+        # `HTTP::WebSocket` in production (`from_connection` is upstream's
+        # `from_connection`; this is the seam that makes a turn testable without a
+        # socket).
+        def self.from_connection(
+          model : ResponsesCompletionModel,
+          connection : WebSocketConnection,
+          event_timeout : Time::Span? = nil,
+        ) : self
+          new(model, connection, event_timeout)
+        end
+
+        def initialize(@model : ResponsesCompletionModel, socket : HTTP::WebSocket, @event_timeout : Time::Span? = nil)
+          # The peer's messages buffer between reads, as a socket's receive
+          # buffer does. A rendezvous channel (capacity 0) only works when the
+          # writer runs in another fiber — a live socket's does, a scripted peer's
+          # does not, and the session would deadlock inside its own `send`.
+          @events = Channel(String | ClosedFrame).new(PEER_BUFFER)
+          @connection = HttpWebSocketConnection.new(socket)
+          wire_connection
+        end
+
+        def initialize(@model : ResponsesCompletionModel, @connection : WebSocketConnection, @event_timeout : Time::Span? = nil)
+          # The peer's messages buffer between reads, as a socket's receive
+          # buffer does. A rendezvous channel (capacity 0) only works when the
+          # writer runs in another fiber — a live socket's does, a scripted peer's
+          # does not, and the session would deadlock inside its own `send`.
+          @events = Channel(String | ClosedFrame).new(PEER_BUFFER)
+          wire_connection
+        end
+
+        private def wire_connection : Nil
+          @connection.on_message { |message| @events.send(message) }
+          @connection.on_close { |code, reason| @events.send(ClosedFrame.new(code, reason)) rescue nil }
+          spawn { @connection.run }
         end
 
         # The failure a close frame mid-turn states (upstream
@@ -299,10 +334,7 @@ module Crig
           ensure_open
           raise Crig::ProviderError.provider("An OpenAI websocket response is already in flight on this session") if @in_flight
           request = @model.build_request(completion_request)
-          request = CompletionRequest.from_json(request.to_json_value.to_json)
-          request.additional_parameters.previous_response_id ||= @previous_response_id
-          request.stream = nil
-          request.additional_parameters.background = nil
+            .for_websocket_turn(@previous_response_id)
           payload = Crig::Providers::OpenAI.build_json_any do |json|
             json.object do
               json.field "type", "response.create"
@@ -319,7 +351,7 @@ module Crig
             "OpenAI websocket request",
             payload,
           )
-          @socket.send(payload.to_json)
+          @connection.send(payload.to_json)
           @in_flight = true
         end
 
@@ -328,7 +360,7 @@ module Crig
           raise Crig::ProviderError.provider("No OpenAI websocket response is currently in flight on this session") unless @in_flight
           loop do
             payload = receive_payload
-            event = parse_server_event(payload)
+            event = Crig::Providers::OpenAI.parse_server_event(payload)
             next unless event
             if event.kind.done?
               done = event.done
@@ -357,8 +389,14 @@ module Crig
             event = next_event
             case event.kind
             when .response?
-              response = event.response
-              return terminal_response_result(response) if response
+              chunk = event.response
+              next unless chunk
+              # Only a terminal chunk answers the turn; a created or in-progress
+              # one is the turn starting.
+              next unless chunk.kind.response_completed? || chunk.kind.response_failed? ||
+                          chunk.kind.response_incomplete?
+
+              return Crig::Providers::OpenAI.terminal_response_result(chunk.response)
             when .done?
               done = event.done
               response = done.try(&.as_completion_response)
@@ -376,7 +414,7 @@ module Crig
         def close : Nil
           return if @closed
           @closed = true
-          @socket.close
+          @connection.close
         end
 
         private def receive_payload : String
