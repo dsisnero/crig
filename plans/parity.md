@@ -104,10 +104,9 @@ the trace targets (`LogTarget`/`trace_json`), which the port had never ported at
 all.
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **152 `in_progress` rows**, which the
+and a second bucket carries none at all: **110 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
-Gemini's legacy completion surface's 49 and its Interactions family's 87 were
-re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
+Gemini's 49 + 87 and Anthropic's 42 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
 Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
 Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
@@ -135,14 +134,14 @@ which carried this plan refresh with it, so `git log` starts there.
 **Then, in order (no marker rows left, plus the 239 `in_progress` bucket):**
 
 1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**152 rows**, the re-base's demotions from the spec-monolith split: none
+   (**110 rows**, the re-base's demotions from the spec-monolith split: none
    carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **`anthropic/completion` (28 rows + its 11 streaming cells)** — the
-   largest family left — then `cohere/completion` 21, `model/listing/tests` 13,
-   `voyageai` 11, `ollama/tests` 8, `deepseek` 8, `json_utils/tests` 8 and a
-   scattering of others. `awk -F'\t' '$3 == "in_progress"'` on the ledger counts
-   the bucket; expect roughly one real gap per family (OpenRouter's 77 hid one,
-   Gemini's legacy 49 hid none, its Interactions 87 hid two).
+   slice is **`cohere/completion` (21 rows)** — the largest family left — then
+   `model/listing/tests` 13, `voyageai` 11, `ollama/tests` 8, `deepseek` 8,
+   `json_utils/tests` 8 and a scattering of others. `awk -F'\t' '$3 ==
+   "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
+   per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
+   hid two, Anthropic's 42 hid four).
 2. **Then the phases whose deferred items are waiting**: Phase 12's effect bus and
    erased-handler runtime (which also carries the observation log, the pull
    protocol and the corpus cells that need it), Phase 9's Gemini wires (which
@@ -473,6 +472,24 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **Anthropic's completion family** (42 rows), where the **document
+  conversion was wrong in four places**. Upstream's rule: a file id is a `file`
+  source; otherwise the media type decides — a **PDF may be sent inline *or by
+  URL*** (the URL source is PDF-specific and carries no media-type field, so a
+  url-backed document with no media type *is* a PDF), a plain-text document may
+  only be inline string or base64 data, and a document with **neither** a media
+  type nor a URL fails for want of one. The port refused every url-backed document
+  ("Only base64 encoded data is supported for PDF documents"), so a **url-backed
+  PDF — a capability upstream has — could not be sent at all**; it read a
+  url-backed document with no media type as that same failure rather than as a
+  PDF; it silently fell back to base64-PDF for a non-URL document with no media
+  type instead of upstream's `Document media type is required`; and a plain-text
+  URL named the PDF message. The branch mirrors upstream now, with
+  `spec/crig/providers/anthropic/document_conversion_spec.cr` (7 cells, four red
+  first). The rest maps: the version constants, the six enums, the four request
+  types, the three streaming types and the thinking/redacted-thinking cells. The
+  bucket falls 152 → 110. Next: `cohere/completion` (21 rows).
 
 - Phase 13 — **Gemini's Interactions family** (87 rows), and **two live gaps** in
   the status vocabulary. The legacy request builder is whole — 65 source rows

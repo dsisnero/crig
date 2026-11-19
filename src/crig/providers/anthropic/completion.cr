@@ -906,19 +906,36 @@ module Crig
             citations_enabled = document.additional_params.try(&.[]?("citations")).try(&.as_h?).try(&.[]?("enabled")).try(&.as_bool?)
             source = if document.data.kind.file_id?
                        DocumentSource.file(document.data.string_value || "")
-                     elsif document.data.kind.base64? || document.data.kind.string?
+                     else
+                       # A url-backed document carries no media-type field and the
+                       # URL source is defined for PDFs, so the source alone is a
+                       # PDF; without either, the document states no type at all.
                        media_type = document.media_type
-                       if media_type.try(&.pdf?)
-                         DocumentSource.base64(document.data.string_value || "", DocumentFormat::PDF)
-                       elsif media_type.try(&.txt?)
-                         DocumentSource.text(document.data.string_value || "")
-                       elsif media_type.nil?
-                         DocumentSource.base64(document.data.string_value || "", DocumentFormat::PDF)
+                       if media_type.nil?
+                         if document.data.kind.url?
+                           media_type = Crig::Completion::DocumentMediaType::PDF
+                         else
+                           raise Crig::Completion::MessageError.new("Document media type is required")
+                         end
+                       end
+
+                       if media_type.pdf?
+                         if document.data.kind.url?
+                           DocumentSource.url(document.data.string_value || "")
+                         elsif document.data.kind.base64? || document.data.kind.string?
+                           DocumentSource.base64(document.data.string_value || "", DocumentFormat::PDF)
+                         else
+                           raise Crig::Completion::MessageError.new("Only base64 encoded data or URLs are supported for PDF documents")
+                         end
+                       elsif media_type.txt?
+                         if document.data.kind.base64? || document.data.kind.string?
+                           DocumentSource.text(document.data.string_value || "")
+                         else
+                           raise Crig::Completion::MessageError.new("Only string or base64 data is supported for plain text documents")
+                         end
                        else
                          raise Crig::Completion::MessageError.new("Anthropic only supports PDF and plain text documents, got: #{Crig::Completion::MimeType.document_to_mime_type(media_type)}")
                        end
-                     else
-                       raise Crig::Completion::MessageError.new("Only base64 encoded data is supported for PDF documents")
                      end
             Content.new(
               Content::Kind::Document,
