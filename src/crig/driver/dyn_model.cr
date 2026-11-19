@@ -1,0 +1,49 @@
+require "./erased_model"
+
+module Crig
+  module Driver
+    # A model of one operation with its wire and transport erased (upstream
+    # `driver::DynModel`, #2538). Every wire of one operation erases to the same
+    # type, so a consumer can hold models of different providers in one
+    # collection; every call runs the driver the concrete model runs.
+    #
+    # Build one with `Model#erase`.
+    class DynModel(Request, Response, Stream)
+      @inner : ErasedModel(Request, Response, Stream)
+
+      def initialize(@inner : ErasedModel(Request, Response, Stream))
+      end
+
+      # The wire's provider descriptor name (`"anthropic"`).
+      def name : String
+        @inner.describe.name
+      end
+
+      # The model id the wire addresses, when the operation addresses one.
+      def id : String?
+        @inner.describe.model
+      end
+
+      # What a runtime accounts for about this model.
+      def capabilities : Crig::Wire::Capabilities
+        @inner.describe.capabilities
+      end
+
+      # Send `request` and fold the whole reply into the operation's answer.
+      def call(request : Request) : Response
+        @inner.call(request)
+      end
+
+      # Open a streamed reply.
+      def stream(request : Request) : Stream
+        @inner.stream(request)
+      end
+
+      # `name` and `id` only: an erased model never logs the wire or transport it
+      # hides.
+      def inspect(io : IO) : Nil
+        io << "DynModel(name: " << name << ", id: " << id.inspect << ')'
+      end
+    end
+  end
+end

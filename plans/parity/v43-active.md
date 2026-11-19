@@ -24,11 +24,12 @@
 > **the observation log** (43 rows: the sink, the trace, the facts, the traits and
 > the trace comparison), **the provider-boundary fact** (which closed `Action`'s
 > last variant) and **`AdapterContext`** with its five cells — the observation
-> vocabulary is complete. **Next slice: `DynModel`** (14 rows, design-first — its
-> four cells need a mock model `spec/support` lacks), with the local wire (7
-> rows) staying registered because it is design-blocked: `alias Op = <type
-> parameter>` is a compile error, so one generic `Local(Op)` cannot serve several
-> operations. The whole
+> vocabulary is complete, and so is **`DynModel`** (the erased model). **Next
+> slice: the driver's observation seam**, which carries `DynModel`'s two observed
+> calls, then the provider registry's live half. The local wire (7 rows) stays
+> registered because it is design-blocked: `alias Op = <type parameter>` is a
+> compile error, so one generic `Local(Op)` cannot serve several operations. The
+> whole
 > ledger is triaged: markers 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries

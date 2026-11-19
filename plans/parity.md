@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 471 files, 0 failures and `crystal spec` 3879 examples, 0
+Expect `ameba` 473 files, 0 failures and `crystal spec` 3883 examples, 0
 failures at this commit.
 
 Two artifacts of a past outage are expected and are **not** problems: a
@@ -101,57 +101,37 @@ the live context that numbers sends). What is left of Phase 12: the erased
 model/local wire, the provider registry's live half, the dispatch-context
 surfaces and everything that dispatches.
 
-**The next slice: `DynModel`, the erased model** (14 of the item's 21 rows). The
-item's other half, `Local`, stays registered and is **design-blocked** — see
-below; a session that starts the whole 21-row item will stall on it, so take
-`DynModel` first.
+**The next slice: `DynModel`'s observation pair, then the provider registry's
+live half.** `DynModel` landed (see **Last landed**); what is left of
+`driver/dyn_model.rs` is its two observed calls:
 
-- upstream reference: `driver/dyn_model.rs` — `DynModel<Op>` holds an
-  `Arc<dyn ErasedModel<Op>>`, a private object-safe mirror of the two calls a
-  `Model` answers (`describe` and `open(request, mode, observation)`), so every
-  call runs the same driver the concrete model runs: the same spans, the same
-  request ids, the same fold, the same error enrichment. `Model#erase` builds
-  one, `From<Model<W, T>>` for it, and the handle is `Clone` (clones share the
-  model). The four cells are `an_erased_model_names_its_wire`,
-  `an_erased_unary_call_matches_the_direct_call_and_its_span`,
-  `an_erased_stream_yields_the_direct_stream_item_for_item` and
-  `an_erased_call_on_a_borrowed_prompt_outlives_the_prompt`.
-- **the design it needs**, because Crystal has no traits and no existential
-  types, and the agent's "runtime-erased `ModelHandle`" is only a comment (the
-  agent is generic over `M`, so there is no idiom to copy): state one
-  `abstract class ErasedModel(Op, Request, Response, Stream)` whose two methods
-  are `describe` and `open(request, mode, observation)` returning the erased
-  stream handle, then a `Model(W, T)` subclass adapter that forwards to the
-  driver, and a `DynModel(Op, Request, Response, Stream)` that holds it. The
-  stream handle is the part to design first: `Streaming::WireStreamed` threads
-  `Op`/`Event`/`End`/`Fold` explicitly, so the erased stream must box those
-  behind its own abstract class (the same move, one level down).
-- **the scaffolding the cells need**: a mock completion model (upstream's
-  `test_utils::MockCompletionModel`/`MockStreamEvent`/`MockTurn`) and the span
-  assertions that ride it. Check `spec/support` for what already exists before
-  writing more: a scripted transport does, a mock *model* probably does not.
-- files: `src/crig/driver/dyn_model.cr`, one `Model#erase` method.
-- spec: `spec/crig/driver/dyn_model_spec.cr`.
-- keep green: `spec/crig/driver/model_spec.cr` and the corpus cells that ride
-  `Driver::Model`.
-
-**`Local` is design-blocked and stays registered** (`driver/local.rs`, 7 rows):
-the driver reaches a wire's parts through constant lookups (`W::Op`,
-`W::Op::Event`, `W::Op::End`, `W::Op::Fold`), and `alias Op = <type parameter>`
-is a compile error — checked by probe: `Local(OpA)::Op` does not even parse — so
-one generic `Local(Op)` class cannot serve several operations. It needs either
-the wire stated (or generated) per operation, or a driver variant that takes the
-operation explicitly. Upstream also bounds it `Op: Operation<Emit = Free>`, which
-is why a completion has no local wire. Its three cells and what they demand are
-in `plans/v43.md`'s Phase 12 deferred list; do not start it without deciding the
-per-operation question first.
+- upstream reference: `driver/dyn_model.rs`'s `call_observed`/`stream_observed`,
+  which take an `AdapterContext` and hand it to `open(request, mode,
+  observation)`. They are the erased model's half of the boundary story whose
+  vocabulary now exists (`Observe::AdapterContext`, `Action::Adapter`,
+  `AdapterAttempt`).
+- **the blocker to name**: the port's `Driver::Model` has no observation seam at
+  all — `call` and `stream` take no context, and observation happens in the
+  legacy clients' observing transport and the `Encoded` projectors (Phase 6), not
+  in the driver. So this is not two methods: it is the driver's observation seam,
+  which is the same seam the dispatch-context surfaces item needs. Take it as one
+  piece, in the driver, with `DynModel#call_observed`/`#stream_observed` falling
+  out of it.
+- files: `src/crig/driver/model.cr` (the seam), then
+  `src/crig/driver/erased_model.cr`/`dyn_model.cr` (the two erased calls).
+- spec: extend `spec/crig/driver/dyn_model_spec.cr` with an observed call that
+  records a `started`/`response`/`finished` sequence into an `ObservationLog`.
+- keep green: `spec/crig/driver/dyn_model_spec.cr`,
+  `spec/crig/observe/adapter_context_spec.cr`.
 
 **Then:** the provider registry's live half (8) and the dispatch-context
-surfaces (13), then Phase 13's corpus/release gate.
+surfaces (13), then Phase 13's corpus/release gate. **The local wire (7 rows)
+stays design-blocked** — `alias Op = <type parameter>` does not compile, so one
+generic `Local(Op)` cannot serve several operations; see `plans/v43.md`.
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,257 / 216 / 83 / 165, with no marker
+`intentional_divergence`; the counts are 3,270 / 203 / 83 / 165, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -196,7 +176,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (471 files, 3,879 examples,
+make inventory` must be green at the current commit (473 files, 3,883 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -236,13 +216,13 @@ round-trips.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 471 files, 0 failures (~10 min first compile)
-crystal spec                           # 3879 examples, 0 failures, 0 errors
+ameba src spec                         # 473 files, 0 failures (~10 min first compile)
+crystal spec                           # 3883 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with `AdapterContext` (this commit; `make format`, `make
-lint`, `make test`): 471 linted files and 3,879 passing examples, 3,721 ledger
+Last green with `DynModel` (this commit; `make format`, `make
+lint`, `make test`): 473 linted files and 3,883 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -493,9 +473,31 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — and **the observation log** (the sink, the trace, the facts and their comparison) — all red first. Next: the adapter half, which unblocks `Action`'s deferred `Adapter` variant. Still pending: the erased-handler runtime, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,257), `missing` (216, registered in Phases 1, 3, 8, 9 and 12), `partial` (83) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,270), `missing` (203, registered in Phases 1, 3, 8, 9 and 12), `partial` (83) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **`DynModel`, the erased model** (13 ledger rows): a handle over one
+  operation whose wire and transport are gone, so a consumer can hold models of
+  different providers in one collection and drive them through one type —
+  `name`, `id`, `capabilities`, `call`, `stream`, built by `Model#erase`. The
+  design was smaller than the plan's earlier note implied, and worth writing
+  down because the next erasure copies it: an **`ErasedModel(Request, Response,
+  Stream)`** abstract class holds the two calls, a **`ModelErased(W, T, …)`**
+  adapter forwards to `Driver::Model` so erasure changes nothing the caller
+  reads, and a second box — **`ErasedStream(E, Response)`** with `next_item` and
+  `finish` — erases the reply's `Op`/`Event`/`End`/`Fold` parts, which upstream
+  gets for free from `Streamed<Op>`. Two port-specific notes: the driver's
+  **synchronous fold** means the erased interface states `call` and `stream`
+  separately rather than one `open(mode)` (upstream returns a `Streamed` it
+  finishes immediately for the unary case), and `erase` must be written in a
+  method body because `W::Op::Request` resolves nowhere else — binding a type to
+  a local and using it as a generic argument does not parse. Its three callable
+  cells are ported; the fourth (a call outliving a borrowed prompt) is a
+  borrow-checker fact Crystal states as value semantics, and the cell says so.
+  Coverage: `spec/crig/driver/dyn_model_spec.cr` (4 cells), red first.
+  **Still missing from the item**: `call_observed`/`stream_observed`, which wait
+  on a driver observation seam that does not exist yet (registered above).
 
 - Phase 12 — **`AdapterContext`** (10 ledger rows), the live half of the
   provider-boundary story and the last piece of the observation vocabulary: the
@@ -805,8 +807,8 @@ override them with `JevConfig#with_endpoint` / `#model`.
   **no** `encrypted_content` key at all and pins the one summary part under the
   item's id). The bucket now has its own guard: `spec/crig/ledger_triage_spec.cr`
   holds it at a hard zero beside the marker ratchet, so a row either names the
-  cell that covers it or the gap it stands for. The ledger reads: 3,257
-  `ported`, 216 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 83
+  cell that covers it or the gap it stands for. The ledger reads: 3,270
+  `ported`, 203 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 83
   `partial` and 165 `intentional_divergence`. Next: Phase 12's effect bus, the
   largest registered block.
 
@@ -2688,7 +2690,7 @@ way and update the index in the same commit.
   second opinion: when they disagree, the curated row and its `crystal_refs`
   win.
 - Every ledger row is triaged (no marker, no `in_progress`). The **registered
-  gaps** are the 216 `missing` rows (Phases 1, 3, 8, 9 and 12), the 84 `partial`
+  gaps** are the 203 `missing` rows (Phases 1, 3, 8, 9 and 12), the 84 `partial`
   rows and the 165 documented `intentional_divergence` rows.
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` (the adversarial harness exists:

@@ -24,6 +24,24 @@ module Crig
       def initialize(@wire : W, @transport : T)
       end
 
+      # Erase this model to its operation (upstream `Model::erase`): the handle
+      # names the wire and runs this same driver, but no longer names the wire's
+      # or the transport's type — so models of different wires share one.
+      def erase
+        DynModel(
+          W::Op::Request,
+          W::Op::Response,
+          ErasedStream(W::Op::Event, W::Op::Response),
+        ).new(
+          ModelErased(
+            W, T,
+            W::Op::Request,
+            W::Op::Response,
+            ErasedStream(W::Op::Event, W::Op::Response),
+          ).new(self),
+        )
+      end
+
       # The wire's provider descriptor name (`"anthropic"`).
       def name : String
         @wire.describe.name

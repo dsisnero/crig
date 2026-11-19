@@ -108,4 +108,6 @@ module Crig
 end
 
 require "./driver/model"
+require "./driver/erased_model"
+require "./driver/dyn_model"
 require "./driver/http_transport"
