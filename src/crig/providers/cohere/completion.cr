@@ -92,7 +92,6 @@ module Crig
 
       struct Usage
         include JSON::Serializable
-        include Crig::Completion::GetTokenUsage
 
         @[JSON::Field(key: "billed_units")]
         getter billed_units : BilledUnits?
@@ -103,31 +102,29 @@ module Crig
         def initialize(@billed_units : BilledUnits? = nil, @tokens : Tokens? = nil, @cached_tokens : Float64? = nil)
         end
 
-        def token_usage : Crig::Completion::Usage?
-          usage = Crig::Completion::Usage.new
-          if billed_units = @billed_units
-            usage = Crig::Completion::Usage.new(
-              input_tokens: billed_units.input_tokens.try(&.to_i64) || 0_i64,
-              output_tokens: billed_units.output_tokens.try(&.to_i64) || 0_i64,
-              total_tokens: (billed_units.input_tokens.try(&.to_i64) || 0_i64) + (billed_units.output_tokens.try(&.to_i64) || 0_i64),
-            )
-          end
-          usage
-        end
-
+        # Upstream `From<&Usage> for completion::Usage`: the counts come from
+        # `tokens`, not `billed_units`, which exclude cached input and system
+        # overhead. A counter Cohere omits stays unknown rather than becoming
+        # zero, a total needs both halves, and `cached_tokens` is a subset of
+        # `tokens.input_tokens`, so it is only reported beside a `tokens` block.
         def completion_usage : Crig::Completion::Usage
-          if tokens = @tokens
-            input_tokens = tokens.input_tokens.try(&.to_i64) || 0_i64
-            output_tokens = tokens.output_tokens.try(&.to_i64) || 0_i64
-            Crig::Completion::Usage.new(
-              input_tokens: input_tokens,
-              output_tokens: output_tokens,
-              total_tokens: input_tokens + output_tokens,
-              cached_input_tokens: @cached_tokens.try(&.to_i64),
-            )
-          else
-            Crig::Completion::Usage.new
+          tokens = @tokens
+          return Crig::Completion::Usage.new unless tokens
+
+          input_tokens = tokens.input_tokens.try(&.to_i64)
+          output_tokens = tokens.output_tokens.try(&.to_i64)
+          total_tokens = nil.as(Int64?)
+          if input = input_tokens
+            if output = output_tokens
+              total_tokens = input + output
+            end
           end
+          Crig::Completion::Usage.new(
+            input_tokens: input_tokens,
+            output_tokens: output_tokens,
+            total_tokens: total_tokens,
+            cached_input_tokens: @cached_tokens.try(&.to_i64),
+          )
         end
       end
 
@@ -147,6 +144,20 @@ module Crig
           end
           data["text"] = JSON::Any.new(document.text)
           new(document.id, data)
+        end
+
+        # Upstream `Document.data`'s `serialize_map_sorted`: the keys are written
+        # in lexicographic order, so the same document built in another order
+        # encodes to the same bytes and its prompt-cache prefix stays stable.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "id", @id
+            json.field "data" do
+              json.object do
+                @data.keys.sort!.each { |key| json.field key, @data[key] }
+              end
+            end
+          end
         end
       end
 
@@ -600,7 +611,7 @@ module Crig
         def self.from_core_message(message : Crig::Completion::Message) : Array(self)
           case message.role
           in .system?
-            [] of self
+            [Message.system(message.rag_text || "")]
           in .user?
             message.content.to_a.map { |entry| from_core_user_or_tool_content(entry) }
           in .assistant?
@@ -617,7 +628,74 @@ module Crig
           in .tool?
             to_core_tool_message
           in .system?
-            Crig::Completion::Message.user(@system_content || "")
+            Crig::Completion::Message.system(@system_content || "")
+          end
+        end
+
+        # The id slots this message carries, in content order: its tool calls'
+        # ids, or its tool result's (upstream's converted `slots`).
+        def tool_slot_count : Int32
+          case @kind
+          in .assistant?
+            @tool_calls.count { |call| !call.id.nil? }
+          in .tool?
+            @tool_call_id.nil? ? 0 : 1
+          in .user?, .system?
+            0
+          end
+        end
+
+        # This message with its id slots, in order, replaced by `ids`.
+        def with_tool_ids(ids : Array(String)) : self
+          case @kind
+          in .assistant?
+            cursor = 0
+            calls = @tool_calls.map do |call|
+              next call if call.id.nil?
+
+              id = ids[cursor]
+              cursor += 1
+              ToolCall.new(id, call.type, call.function)
+            end
+            self.class.new(
+              Kind::Assistant,
+              assistant_content: @assistant_content,
+              citations: @citations,
+              tool_calls: calls,
+              tool_plan: @tool_plan,
+            )
+          in .tool?
+            self.class.new(
+              Kind::Tool,
+              tool_result_content: @tool_result_content,
+              tool_call_id: @tool_call_id.nil? ? nil : ids.first,
+            )
+          in .user?, .system?
+            self
+          end
+        end
+
+        # Assign one source message's planned ids across the messages it
+        # converted to (upstream `WireIds#apply`, #2613): conversion may split or
+        # drop text and reasoning but keeps every call and result, so the counts
+        # must agree.
+        def self.assign_wire_tool_ids(
+          converted : Array(Message),
+          spellings : Array(String),
+          message_index : Int32,
+        ) : Nil
+          slots = converted.sum(&.tool_slot_count)
+          if slots != spellings.size
+            raise Crig::Providers::Internal::WireSlotCount.new(message_index, spellings.size, slots)
+          end
+
+          offset = 0
+          converted.each_with_index do |message, index|
+            size = message.tool_slot_count
+            next if size.zero?
+
+            converted[index] = message.with_tool_ids(spellings[offset, size])
+            offset += size
           end
         end
 
@@ -896,8 +974,15 @@ module Crig
             full_history << Message.system(preamble)
           end
 
-          partial_history.each do |message|
-            full_history.concat(Message.from_core_message(message))
+          # Every call and result of the request spells its id the wire's way
+          # (upstream `WireIds::new` + `apply`, #2613): a provider's id as it is,
+          # an id rig issued as a request-local alias `tool-<n>`, so the same
+          # history always encodes the same bytes.
+          tool_ids = Crig::Providers::Internal::WireIds.new(partial_history)
+          partial_history.each_with_index do |message, position|
+            converted = Message.from_core_message(message)
+            Message.assign_wire_tool_ids(converted, tool_ids.spellings(position), position)
+            full_history.concat(converted)
           end
 
           if tool_choice = req.tool_choice

@@ -219,6 +219,88 @@ describe Crig::Providers::Cohere::Wire::Chat do
     finish.finish_reason.try(&.kind.tool_calls?).should be_true
   end
 
+  # upstream `tool-call-end` closes with `IfMalformed::Drop`: this endpoint
+  # drops a call whose assembled arguments never parse and finishes the reply
+  # anyway, so a cut-off call cannot fail the turn around it.
+  it "drops a streamed call whose assembled arguments never parse" do
+    body = <<-SSE
+    event: message-start
+    data: {"delta":{"message":{"content":[]}},"id":"reply-broken-call","type":"message-start"}
+
+    event: content-start
+    data: {"delta":{"message":{"content":{"text":""}}},"index":0,"type":"content-start"}
+
+    event: content-delta
+    data: {"delta":{"message":{"content":{"text":"calling"}}},"index":0,"type":"content-delta"}
+
+    event: tool-call-start
+    data: {"delta":{"message":{"tool_calls":{"id":"call_broken","type":"function","function":{"name":"add","arguments":""}}}},"index":0,"type":"tool-call-start"}
+
+    event: tool-call-delta
+    data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"{\\"a\\":"}}}},"index":0,"type":"tool-call-delta"}
+
+    event: tool-call-end
+    data: {"index":0,"type":"tool-call-end"}
+
+    event: message-end
+    data: {"delta":{"finish_reason":"TOOL_CALL","usage":{"tokens":{"input_tokens":2,"output_tokens":1}}},"type":"message-end"}
+
+    data: [DONE]
+
+    SSE
+
+    stream = cohere_stream(body)
+    while stream.next_item
+    end
+    finish = stream.finish
+
+    finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }.should be_empty
+    finish.message_id.should eq("reply-broken-call")
+  end
+
+  # upstream: a `tool-call-start` missing its id, its function, the function's
+  # name, or its arguments opens no call at all, and the fragments after it have
+  # nothing to extend.
+  it "opens no call for a tool-call-start that does not state one" do
+    body = <<-SSE
+    event: message-start
+    data: {"delta":{"message":{"content":[]}},"id":"reply-nameless","type":"message-start"}
+
+    event: tool-call-start
+    data: {"delta":{"message":{"tool_calls":{"function":{"name":"add","arguments":""}}}},"index":0,"type":"tool-call-start"}
+
+    event: tool-call-delta
+    data: {"delta":{"message":{"tool_calls":{"function":{"arguments":"{\\"a\\":1}"}}}},"index":0,"type":"tool-call-delta"}
+
+    event: tool-call-end
+    data: {"index":0,"type":"tool-call-end"}
+
+    event: message-end
+    data: {"delta":{"finish_reason":"TOOL_CALL","usage":{"tokens":{"input_tokens":2,"output_tokens":1}}},"type":"message-end"}
+
+    data: [DONE]
+
+    SSE
+
+    stream = cohere_stream(body)
+    while stream.next_item
+    end
+    finish = stream.finish
+
+    finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }.should be_empty
+    finish.message_id.should eq("reply-nameless")
+  end
+
+  # upstream `interpret_reply` filters an empty reply id, so the normalized turn
+  # reports no id rather than an empty one.
+  it "leaves the reply id unset when the provider sent an empty one" do
+    response = cohere_fold(
+      %({"finish_reason":"COMPLETE","id":"","message":{"content":[{"text":"hi","type":"text"}],"role":"assistant"}})
+    )
+
+    response.response_id.should be_nil
+  end
+
   it "fails a stream that stops without the provider's end" do
     body = <<-SSE
     event: message-start

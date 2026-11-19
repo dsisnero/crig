@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 435 files, 0 failures and `crystal spec` 3713 examples, 0
+Expect `ameba` 435 files, 0 failures and `crystal spec` 3735 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -99,14 +99,17 @@ planned tool ids and structured reasoning replay, the Responses family's tool
 ids, reply message id and websocket close reason, the OpenAI wire family's
 rerank shape, the provider registry's catalog, the effect key grammar, the
 serve driver policy, the observation vocabulary, the shared wire model, the
-VoyageAI family, Ollama's two missing wires plus its tool-call identity, and now
-the trace targets (`LogTarget`/`trace_json`), which the port had never ported at
-all.
+VoyageAI family, Ollama's two missing wires plus its tool-call identity, the trace
+targets (`LogTarget`/`trace_json`), which the port had never ported at all,
+Gemini's interaction-status vocabulary, Anthropic's document conversion, and
+Cohere's five (usage that invented counts, a dropped system message, unsorted
+document `data`, the `WireIds` the request never applied, and three stream-decoder
+alignments).
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **110 `in_progress` rows**, which the
+and a second bucket carries none at all: **89 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
-Gemini's 49 + 87 and Anthropic's 42 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
+Gemini's 49 + 87, Anthropic's 42 and Cohere's 21 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
 Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
 Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
@@ -127,21 +130,23 @@ cell is now pinned to the exact bytes), **`operation`** (10 rows, where
 compiled the session's turn path for the first time and found four bugs), and the
 **last four groups** (49 rows — `observe`/`model` mapped or registered,
 `test_utils` recorded against the port's own support files, and the upstream test
-corpus recorded in its adoption item), and **Gemini's legacy completion surface**
-(49 `in_progress` rows, verified whole). The last **commit** is that verification,
-which carried this plan refresh with it, so `git log` starts there.
+corpus recorded in its adoption item), **Gemini's legacy completion surface**
+(49 `in_progress` rows, verified whole), its **Interactions family** (87 rows,
+two gaps), **Anthropic's completion family** (42 rows, four gaps) and
+**Cohere's completion family** (21 rows, five gaps). The last **commit** is that
+Cohere slice, which carried this plan refresh with it, so `git log` starts there.
 
-**Then, in order (no marker rows left, plus the 239 `in_progress` bucket):**
+**Then, in order (no marker rows left, plus the 89 `in_progress` bucket):**
 
 1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**110 rows**, the re-base's demotions from the spec-monolith split: none
+   (**89 rows**, the re-base's demotions from the spec-monolith split: none
    carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **`cohere/completion` (21 rows)** — the largest family left — then
-   `model/listing/tests` 13, `voyageai` 11, `ollama/tests` 8, `deepseek` 8,
-   `json_utils/tests` 8 and a scattering of others. `awk -F'\t' '$3 ==
+   slice is **`model/listing/tests` (13 rows)** — then `voyageai` 11,
+   `ollama/tests` 8, `deepseek` 8, `json_utils/tests` 8, Cohere's remaining
+   `embeddings`/`mod.rs` 8 and a scattering of others. `awk -F'\t' '$3 ==
    "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
    per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
-   hid two, Anthropic's 42 hid four).
+   hid two, Anthropic's 42 hid four, Cohere's 21 hid five).
 2. **Then the phases whose deferred items are waiting**: Phase 12's effect bus and
    erased-handler runtime (which also carries the observation log, the pull
    protocol and the corpus cells that need it), Phase 9's Gemini wires (which
@@ -191,7 +196,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (435 files, 3,713 examples,
+make inventory` must be green at the current commit (435 files, 3,735 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -226,13 +231,13 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3713 examples, 0 failures, 0 errors
+crystal spec                           # 3735 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the Ollama family (this commit; `make format`, `make lint`,
-`make test`): 435 linted files and 3,713 passing examples, 3,721 ledger items. The
-gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`
+Last green with the Cohere family (this commit; `make format`, `make lint`,
+`make test`): 435 linted files and 3,735 passing examples, 3,721 ledger items. The
+gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-cohere-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -472,6 +477,34 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **Cohere's completion family** (21 rows), where the pass found
+  **five** gaps, four of them visible to a caller. **The usage mapping invented
+  counts**: a reply reporting only `output_tokens` was normalized to
+  `input_tokens: 0` plus a total, where upstream leaves an omitted counter
+  unknown and needs both halves for a total — and the billed-units `token_usage`
+  the port carried (which reports exactly the numbers upstream does not) is
+  retired. **A `system` message in the chat history was dropped**:
+  `from_core_message` returned an empty list for it and the request only
+  re-inserted the legacy `preamble` field, so a system message a caller put in its
+  own history never reached Cohere; its decode direction rebuilt it as a *user*
+  message. **A document's `data` was not key-sorted**, so the same document built
+  in another order encoded to different bytes and moved the prompt-cache prefix.
+  **`WireIds` was never applied**: a rig-issued tool id went out verbatim — a
+  fresh random id per build — where upstream spells it a request-local alias
+  `tool-<n>` shared by the call and its result, so one conversation encoded to a
+  different body every time; a provider-issued call could also lose its provider
+  id. In the stream decoder, **three narrower ones**: a call whose assembled
+  arguments never parse failed the whole reply where upstream drops it
+  (`IfMalformed::Drop`) and finishes; a `tool-call-start` that did not state its
+  id, function, name and arguments opened a call upstream ignores; and an empty
+  unary reply id became `""` where upstream filters it out. Coverage:
+  `spec/crig/providers/cohere/usage_mapping_spec.cr` (6 cells),
+  `.../request_conversion_spec.cr` (5) and three cells in `.../wire/chat_spec.cr`,
+  12 red first. The six `streaming/tests.rs` rows were already covered by
+  `main_spec.cr`'s `StreamingEvent` cells; they pointed at a `spec/crig_spec.cr`
+  the monolith split removed. The bucket falls 110 → 89. Next:
+  `model/listing/tests` (13 rows).
 
 - Phase 13 — **Anthropic's completion family** (42 rows), where the **document
   conversion was wrong in four places**. Upstream's rule: a file id is a `file`

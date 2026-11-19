@@ -50,20 +50,11 @@ module Crig
           def initialize(@usage : Usage? = nil)
           end
 
+          # The terminal record's usage, mapped the way the unary reply's is
+          # (upstream `streaming.rs` maps it with the same `From<&Usage>`), so a
+          # streamed turn and a buffered one report the same counts.
           def token_usage : Crig::Completion::Usage?
-            usage = @usage
-            return unless usage
-
-            tokens = usage.tokens
-            input_tokens = tokens.try(&.input_tokens)
-            output_tokens = tokens.try(&.output_tokens)
-            return unless input_tokens && output_tokens
-
-            Crig::Completion::Usage.new(
-              input_tokens: input_tokens.to_i64,
-              output_tokens: output_tokens.to_i64,
-              total_tokens: input_tokens.to_i64 + output_tokens.to_i64,
-            )
+            @usage.try(&.completion_usage)
           end
         end
 

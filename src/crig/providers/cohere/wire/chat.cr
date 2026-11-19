@@ -283,9 +283,11 @@ module Crig
           end
 
           private def on_tool_call_end(writer : Writer) : Crig::Wire::Flow
+            # This endpoint drops a call whose assembled arguments never parse
+            # (upstream `close_pending(index, IfMalformed::Drop)`).
             if index = @open_call
               @open_call = nil
-              writer.close_pending(index)
+              writer.close_pending(index, Crig::Operation::IfMalformed::Drop)
             end
             Crig::Wire::Flow::More
           end
@@ -313,10 +315,17 @@ module Crig
           # A tool call opening: its id and name arrive with the first fragment,
           # its arguments stream under it (upstream `tool-call-start`).
           private def start_call(document : JSON::Any, writer : Writer) : Nil
+            # A start frame that does not state the call's id, its function, the
+            # function's name, and its arguments opens no call, and the
+            # fragments after it have nothing to extend (upstream's four `let
+            # Some(...) else` guards).
+            tool_call = document.dig?("delta", "message", "tool_calls") || return
+            id = tool_call["id"]?.try(&.as_s?) || return
+            function = tool_call["function"]? || return
+            name = function["name"]?.try(&.as_s?) || return
+            arguments = function["arguments"]?.try(&.as_s?) || return
+
             close_text(writer)
-            id = document.dig?("delta", "message", "tool_calls", "id").try(&.as_s?)
-            name = document.dig?("delta", "message", "tool_calls", "function", "name").try(&.as_s?)
-            arguments = document.dig?("delta", "message", "tool_calls", "function", "arguments").try(&.as_s?)
             index = @next_call
             @next_call += 1
             @open_call = index
@@ -324,7 +333,7 @@ module Crig
               index,
               Crig::Operation::CallFragment.new(id: id, name: name),
             )
-            if arguments && !arguments.empty?
+            unless arguments.empty?
               writer.call_fragment(
                 index,
                 Crig::Operation::CallFragment.new(arguments: arguments),
@@ -350,10 +359,14 @@ module Crig
           # The reply body: its parts, then the end.
           private def interpret_reply(document : JSON::Any, writer : Writer) : Nil
             response = CompletionResponse.from_json_value(document)
-            id = response.id
+            # Upstream filters an empty reply id (`Some(reply.id).filter(|id|
+            # !id.is_empty())`): the turn reports no id rather than an empty one.
+            id = response.id.presence
             usage = response.usage.try(&.completion_usage) || Crig::Completion::Usage.new
 
-            writer.message_id(id)
+            if recorded = id
+              writer.message_id(recorded)
+            end
             writer.issued_by(Crig::Completion::Issuer.new(Cohere::ISSUER))
 
             content, citations, tool_calls = response.message
