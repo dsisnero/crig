@@ -24,9 +24,11 @@
 > **the observation log** (43 rows: the sink, the trace, the facts, the traits and
 > the trace comparison), **the provider-boundary fact** (which closed `Action`'s
 > last variant) and **`AdapterContext`** with its five cells — the observation
-> vocabulary is complete, and so is **`DynModel`** (the erased model). **Next
-> slice: the driver's observation seam**, which carries `DynModel`'s two observed
-> calls, then the provider registry's live half. The local wire (7 rows) stays
+> vocabulary is complete, so is **`DynModel`** (the erased model), and so is
+> **the driver's observation seam** (an observed call names its context per call,
+> the exchange carries it, the driver closes the attempt). **Next slice: closing a
+> streamed attempt**, then the provider registry's live half. The local wire (7
+> rows) stays
 > registered because it is design-blocked: `alias Op = <type parameter>` is a
 > compile error, so one generic `Local(Op)` cannot serve several operations. The
 > whole

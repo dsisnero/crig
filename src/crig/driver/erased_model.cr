@@ -40,7 +40,9 @@ module Crig
     abstract class ErasedModel(Request, Response, Stream)
       abstract def describe : Crig::Wire::Descriptor
       abstract def call(request : Request) : Response
+      abstract def call_observed(request : Request, observation : Crig::Observe::AdapterContext) : Response
       abstract def stream(request : Request) : Stream
+      abstract def stream_observed(request : Request, observation : Crig::Observe::AdapterContext) : Stream
     end
 
     # One concrete model behind the erased interface: every call runs the same
@@ -58,8 +60,19 @@ module Crig
         @model.call(request)
       end
 
+      def call_observed(request : Request, observation : Crig::Observe::AdapterContext) : Response
+        @model.call_observed(request, observation)
+      end
+
       def stream(request : Request) : Stream
-        streamed = @model.stream(request)
+        erased(@model.stream(request))
+      end
+
+      def stream_observed(request : Request, observation : Crig::Observe::AdapterContext) : Stream
+        erased(@model.stream_observed(request, observation))
+      end
+
+      private def erased(streamed) : Stream
         StreamedAdapter(W::Op, W::Op::Event, W::Op::End, W::Op::Fold, W::Op::Response).new(streamed).as(Stream)
       end
     end

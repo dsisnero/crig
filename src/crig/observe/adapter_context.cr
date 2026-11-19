@@ -44,6 +44,10 @@ module Crig
       getter operation : String
       # The counter this operation's contexts share.
       getter ordinals : AdapterOrdinals
+      # How many attempts this context has begun, and the last ordinal it handed
+      # out. A close with no attempt is silent, as upstream's empty slot is.
+      property begun : Int32 = 0
+      property last_ordinal : UInt64? = nil
       @witness : Witness
       @subject : Subject
       @host_attempt : UInt64?
@@ -79,10 +83,22 @@ module Crig
         number = @ordinals.take
         return unless number
 
+        @begun += 1
+        @last_ordinal = number
         emit(number, AdapterEvent.started(method, route))
         # The ordinal just taken was the last one this context can assign.
         emit(nil, AdapterEvent.identity_exhausted) if @ordinals.next.nil?
         AdapterAttempt.new(self, number)
+      end
+
+      # Close the attempt this call began, if any: a context whose transport did
+      # not observe the send stays silent, as upstream's uninstalled slot does.
+      # The driver owns the reply's lifecycle here, so it closes what the
+      # transport opened (upstream shares one slot between the two).
+      def finish(ending : AdapterEnding) : Nil
+        return if @begun.zero?
+
+        emit(@last_ordinal, AdapterEvent.finished(ending))
       end
 
       # One fact of an attempt, or a fact that names no ordinal (identity

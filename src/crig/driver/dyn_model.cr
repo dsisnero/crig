@@ -34,9 +34,21 @@ module Crig
         @inner.call(request)
       end
 
+      # `call`, with the attempt observed under `observation` (upstream
+      # `DynModel::call_observed`): the same exchange slot the concrete model
+      # uses, so the facts land in the observation log either way.
+      def call_observed(request : Request, observation : Crig::Observe::AdapterContext) : Response
+        @inner.call_observed(request, observation)
+      end
+
       # Open a streamed reply.
       def stream(request : Request) : Stream
         @inner.stream(request)
+      end
+
+      # `stream`, with the attempt observed under `observation`.
+      def stream_observed(request : Request, observation : Crig::Observe::AdapterContext) : Stream
+        @inner.stream_observed(request, observation)
       end
 
       # `name` and `id` only: an erased model never logs the wire or transport it

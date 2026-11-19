@@ -65,6 +65,22 @@ module Crig
         perform(request, routed: false)
       end
 
+      # `call`, with the attempt observed under `observation` (upstream
+      # `Model::call_observed`). The context rides the exchange, so an
+      # `Observe::ObservingTransport` records the send; the driver closes the
+      # attempt with how the call ended.
+      def call_observed(request, observation : Crig::Observe::AdapterContext)
+        perform(request, routed: false, observation: observation)
+      end
+
+      # `stream`, with the attempt observed under `observation` (upstream
+      # `Model::stream_observed`). The send is recorded when the reply is first
+      # read; the attempt is not closed here, because a streamed reply ends
+      # after the driver has returned it.
+      def stream_observed(request, observation : Crig::Observe::AdapterContext)
+        open_stream(request, observation: observation)
+      end
+
       # `call`, with a failure naming the provider and the request path it was
       # read from (upstream `Model::call_routed`, which listing uses). The path
       # is the reply's own when it opened, else the concrete path the request
@@ -73,7 +89,17 @@ module Crig
         perform(request, routed: true)
       end
 
-      private def perform(request, routed : Bool)
+      # The ending a failure states, in the observation vocabulary.
+      def self.ending_for(error : Crig::ProviderError) : Crig::Observe::AdapterEnding
+        Crig::Observe::AdapterEnding.error(
+          boundary: error.boundary,
+          kind: error.kind.code,
+          status: error.provider_response_status,
+          retryable: error.retryable?,
+        )
+      end
+
+      private def perform(request, routed : Bool, observation : Crig::Observe::AdapterContext? = nil)
         # Assigned before the reply opens so the failure below can name it.
         path = ""
         call : Wire::Call? = nil
@@ -86,7 +112,7 @@ module Crig
           payload = @wire.encode(request, Wire::Mode::Unary)
           path = request_path(payload.request)
           shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
-          opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary)).open
+          opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary, observation)).open
           record_request_id(call, opened.request_id)
           shared.request_id = opened.request_id
           shared.document = opened.document
@@ -118,12 +144,17 @@ module Crig
             raw: raw,
             provider_request_id: shared.request_id,
           )
-          Driver.settle(shared, reply)
+          answer = Driver.settle(shared, reply)
+          observation.try(&.finish(Crig::Observe::AdapterEnding.decoded))
+          answer
         rescue error : Crig::EncodeError
           # A wire that cannot build the request fails it as a request failure;
           # no reply was read, so there is no path to name.
-          raise error.into_provider_error
+          failure = error.into_provider_error
+          observation.try(&.finish(Model.ending_for(failure)))
+          raise failure
         rescue error : Crig::ProviderError
+          observation.try(&.finish(Model.ending_for(error)))
           record_request_id(call, error.provider_request_id)
           raise routed ? Crig::Model.with_route(error, name, path) : error
         end
@@ -147,6 +178,10 @@ module Crig
       # every later failure arrives in-band, as the stream's last item.
       # Nothing is sent until the stream is first read.
       def stream(request)
+        open_stream(request)
+      end
+
+      private def open_stream(request, observation : Crig::Observe::AdapterContext? = nil)
         descriptor = @wire.describe
         op = W::Op.new
         op.validate(request)
@@ -154,7 +189,7 @@ module Crig
         fold = op.fold(request, call)
         payload = @wire.encode(request, Wire::Mode::Streaming)
         shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
-        opening = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Streaming))
+        opening = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Streaming, observation))
         Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name)
       end
 

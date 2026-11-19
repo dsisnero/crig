@@ -39,9 +39,10 @@ module Crig
       ) : Crig::Wire::Opening(Crig::HttpClient::WireFrame)
         method = payload.request.method
         route = payload.route || concrete_route(payload.request)
+        observation = exchange.observation
         opening = @inner.send(payload, exchange)
         Crig::Wire::Opening(Crig::HttpClient::WireFrame).new(
-          -> { open(opening, payload, method, route) }
+          -> { open(opening, payload, method, route, observation) }
         )
       end
 
@@ -50,12 +51,20 @@ module Crig
         payload : Crig::Wire::Encoded,
         method : String,
         route : String,
+        observation : Crig::Observe::AdapterContext? = nil,
       ) : Crig::Wire::Opened(Crig::HttpClient::WireFrame)
         attempt = AttemptObservation.new(method, route, @secrets)
         @attempts << attempt
         begin
+          # The exchange's context is how an observed call is recorded: the
+          # transport opens the attempt, the driver closes it.
+          adapter = observation.try(&.begin(method, route))
+          attempt.adapter = adapter
           opened = opening.open
           attempt.status = opened.status
+          if (status = opened.status) && (adapter = attempt.adapter)
+            adapter.response(status)
+          end
           attempt.request_id = opened.request_id
           # The reply's frames are projected; every fact the inner transport
           # stated rides along (`Opened#with_frames`).

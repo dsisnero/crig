@@ -1,5 +1,6 @@
 require "../provider_error"
 require "./adapter_error_boundary"
+require "./adapter_context"
 require "./adapter_event"
 
 module Crig
@@ -62,9 +63,16 @@ module Crig
         @events << event
       end
 
-      # The sink a projector writes through for this attempt.
+      # The attempt fact this send also reports through, when the call was
+      # observed under an `AdapterContext` (upstream's slot). Nil when the send
+      # is only kept as a value.
+      property adapter : AdapterAttempt? = nil
+
+      # The sink a projector writes through for this attempt. A fact goes to the
+      # value record always, and to the observation log as well when this send is
+      # observed.
       def sink : ObservationSink
-        ObservationSink.new(self)
+        ObservationSink.new(self, @adapter)
       end
 
       # Bound and redact diagnostic text from a payload (upstream
