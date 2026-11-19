@@ -27,8 +27,10 @@
 > vocabulary is complete, so is **`DynModel`** (the erased model), and so is
 > **the driver's observation seam** (an observed call names its context per call,
 > the exchange carries it, the driver closes the attempt) and **the reply-side
-> closing** for a streamed attempt. **Next slice: the provider registry's live
-> half**. The local wire (7 rows) stays
+> closing** for a streamed attempt, and **the registry's model door** (a
+> configuration or reference becomes a running model). **Next slice:
+> `ErasedHandler`**, which the registry's handler door needs. The local wire (7
+> rows) stays
 > registered because it is design-blocked: `alias Op = <type parameter>` is a
 > compile error, so one generic `Local(Op)` cannot serve several operations. The
 > whole

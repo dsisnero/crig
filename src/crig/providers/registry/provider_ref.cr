@@ -84,6 +84,39 @@ module Crig
           end
         end
 
+        # The completion model this reference addresses, credentialed from the
+        # environment (upstream `ProviderRef::completion_model`), erased so the
+        # caller names only the operation.
+        def completion_model(http)
+          config(credential_from_env).completion_model(@model, http)
+        end
+
+        # The completion model this reference addresses, credentialed with
+        # `api_key` (upstream `ProviderRef::completion_model_with`).
+        def completion_model_with(api_key : String | Crig::Wire::Secret, http)
+          config(api_key).completion_model(@model, http)
+        end
+
+        # The credential this reference's vendor reads from the environment. A
+        # vendor whose credential is optional reads an unset variable as none.
+        private def credential_from_env : String
+          selection = @provider.id_value
+          if selection.nil?
+            # A configured reference names its own vendor, which may be one this
+            # build does not register as a preset.
+            if configuration = @provider.config_value
+              name = configuration.api_key_env
+              return ENV[name]? || ""
+            end
+            return ""
+          end
+
+          value = Crig::Client.required_env_var(selection.api_key_env)
+          return value if value.is_a?(String)
+
+          raise Crig::ProviderError.request(value.message || "missing credential for #{selection}")
+        end
+
         # `vendor/format:model` for registered and configured references. This
         # label omits hosts and options; use serialization to preserve them.
         def to_s(io : IO) : Nil

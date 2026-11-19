@@ -84,6 +84,55 @@ module Crig
           Crig::Providers::Gemini::PROVIDER_NAME
         end
 
+        # The completion model this configuration addresses, erased (upstream
+        # `ProviderConfig::completion_model`): each format builds its own wire
+        # over `http`, and erasure hides which one it was.
+        #
+        # Gemini's generate-content wire is Phase 9's deferred work, so that
+        # branch states the gap instead of returning a model that cannot send.
+        def completion_model(model : String, http)
+          transport = Crig::Driver::HttpTransport.new(http)
+          if provider = @openai
+            return erased_completion(provider.completion(model), transport)
+          end
+          if provider = @anthropic
+            return erased_completion(provider.completion(model), transport)
+          end
+
+          raise Crig::ProviderError.request(
+            "Gemini's completion wire is not ported yet (plans/v43.md Phase 9); " \
+            "the registry can build OpenAI- and Anthropic-shaped models",
+          )
+        end
+
+        # One erased completion model per wire: a union of wires resolves no
+        # `Op`, so each is stated.
+        private def erased_completion(wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire, transport)
+          Crig::Driver::Model.new(wire, transport).erase
+        end
+
+        private def erased_completion(wire : Crig::Providers::OpenAI::Responses, transport)
+          Crig::Driver::Model.new(wire, transport).erase
+        end
+
+        private def erased_completion(wire : Crig::Providers::Anthropic::Wire::Messages, transport)
+          Crig::Driver::Model.new(wire, transport).erase
+        end
+
+        # The environment variable this configuration's credential is read from
+        # (upstream `ProviderConfig::api_key_env`). A vendor whose credential is
+        # optional reads an unset variable as no credential.
+        def api_key_env : String
+          if provider = @openai
+            return provider.dialect.api_key_env
+          end
+          if provider = @anthropic
+            return provider.dialect.api_key_env
+          end
+
+          Crig::Providers::Gemini::API_KEY_ENV
+        end
+
         # The catalog selection with this dialect's name, if registered.
         def id : ProviderId?
           ProviderId.new(vendor, format)
