@@ -109,6 +109,26 @@ describe Crig::Loaders::Epub::EpubFileLoader(Crig::Loaders::Epub::PathResult, Cr
     chapters.all? { |chapter| chapter.is_a?(String) }.should be_true
   end
 
+  # upstream `test_epub_loader_with_ignoring_errors`: errors are ignored at both
+  # the file level and the chapter level, so the one file still yields its three
+  # chapters and nothing raises.
+  it "ignores errors at both the file and chapter levels" do
+    loader = Crig::Loaders::Epub::EpubFileLoader(Crig::Loaders::Epub::PathResult, Crig::Loaders::Epub::RawTextProcessor)
+      .with_glob("vendor/rig/tests/data/*.epub")
+    actual = loader
+      .load_with_path
+      .ignore_errors
+      .by_chapter
+      .ignore_errors
+      .to_a
+      .map(&.as(Tuple(String, Array(String | Crig::Loaders::Epub::EpubLoaderError))))
+
+    actual.size.should eq(1)
+    path, chapters = actual.first
+    path.should eq("vendor/rig/tests/data/dummy.epub")
+    chapters.size.should eq(3)
+  end
+
   it "reads a single epub file into concatenated content" do
     loader = Crig::Loaders::Epub::EpubFileLoader(Crig::Loaders::Epub::PathResult, Crig::Loaders::Epub::RawTextProcessor)
       .with_glob("vendor/rig/tests/data/*.epub")
