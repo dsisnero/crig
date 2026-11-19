@@ -74,10 +74,9 @@ module Crig
           else                pull.skip
           end
         end
-        new(
-          name || raise JSON::ParseException.new("an emitter needs a name", pull.location[0], pull.location[1]),
-            version,
-        )
+        raise JSON::ParseException.new("an emitter needs a name", pull.location[0], pull.location[1]) if name.nil?
+
+        new(name, version)
       end
     end
   end

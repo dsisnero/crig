@@ -72,10 +72,9 @@ module Crig
           else               pull.skip
           end
         end
-        new(
-          code || raise JSON::ParseException.new("a reason needs a code", pull.location[0], pull.location[1]),
-            detail,
-        )
+        raise JSON::ParseException.new("a reason needs a code", pull.location[0], pull.location[1]) if code.nil?
+
+        new(code, detail)
       end
     end
   end

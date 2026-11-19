@@ -20,8 +20,10 @@
 > type's own `ToolChoice` spelling it needed, **`EffectKind`** — both halves of
 > the vocabulary, so a dispatch can state a request and name its answer — and
 > **`EffectRecord`**, the record that pairs them (with `ToolResultContext`), and
-> **the two descriptors' tagged serde** — the bus's DTOs are complete. **Next
-> slice: the observation log** (48 rows), the first runtime piece. The whole
+> **the two descriptors' tagged serde** — the bus's DTOs are complete — and
+> **the observation log** (43 rows: the sink, the trace, the facts, the traits and
+> the trace comparison). **Next slice: the adapter half** of the observation
+> vocabulary, which unblocks `Action`'s deferred `Adapter` variant. The whole
 > ledger is triaged: markers 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
