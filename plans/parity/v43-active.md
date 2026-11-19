@@ -22,9 +22,10 @@
 > **`EffectRecord`**, the record that pairs them (with `ToolResultContext`), and
 > **the two descriptors' tagged serde** — the bus's DTOs are complete — and
 > **the observation log** (43 rows: the sink, the trace, the facts, the traits and
-> the trace comparison) and **the provider-boundary fact** (which closed
-> `Action`'s last variant). **Next slice: `AdapterContext`** and the five
-> `observe/adapter/tests.rs` cells. The whole
+> the trace comparison), **the provider-boundary fact** (which closed `Action`'s
+> last variant) and **`AdapterContext`** with its five cells — the observation
+> vocabulary is complete. **Next slice: the erased model and the local wire**
+> (21 rows). The whole
 > ledger is triaged: markers 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
