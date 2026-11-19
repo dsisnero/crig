@@ -104,11 +104,12 @@ targets (`LogTarget`/`trace_json`), which the port had never ported at all,
 Gemini's interaction-status vocabulary, Anthropic's document conversion, and
 Cohere's five (usage that invented counts, a dropped system message, unsorted
 document `data`, the `WireIds` the request never applied, and three stream-decoder
-alignments), the listing preview that was not lossy, and VoyageAI's usage
-counter that upstream does not have.
+alignments), the listing preview that was not lossy, VoyageAI's usage counter
+that upstream does not have, and the Ollama tool cell that asserted neither the
+tool's description nor its whole schema.
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **65 `in_progress` rows**, which the
+and a second bucket carries none at all: **57 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
 Gemini's 49 + 87, Anthropic's 42 and Cohere's 21 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
@@ -135,18 +136,18 @@ corpus recorded in its adoption item), **Gemini's legacy completion surface**
 (49 `in_progress` rows, verified whole), its **Interactions family** (87 rows,
 two gaps), **Anthropic's completion family** (42 rows, four gaps),
 **Cohere's completion family** (21 rows, five gaps), **`model/listing`**
-(13 rows, one gap) and the **VoyageAI family** (11 rows, one gap). The last
-**commit** is that VoyageAI slice, which carried this plan refresh with it, so
-`git log` starts there.
+(13 rows, one gap), the **VoyageAI family** (11 rows, one gap) and
+**`ollama/tests`** (8 rows, whose one issue was a cell weaker than upstream's).
+The last **commit** is that Ollama slice, which carried this plan refresh with
+it, so `git log` starts there.
 
-**Then, in order (no marker rows left, plus the 65 `in_progress` bucket):**
+**Then, in order (no marker rows left, plus the 57 `in_progress` bucket):**
 
 1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**65 rows**, the re-base's demotions from the spec-monolith split: none
+   (**57 rows**, the re-base's demotions from the spec-monolith split: none
    carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **`ollama/tests` (8 rows)** — then `deepseek` 8,
-   `json_utils/tests` 8, Cohere's remaining `embeddings`/`mod.rs` 8 and a
-   scattering of others. `awk -F'\t' '$3 ==
+   slice is **`deepseek` (8 rows)** — then `json_utils/tests` 8, Cohere's
+   remaining `embeddings`/`mod.rs` 8 and a scattering of others. `awk -F'\t' '$3 ==
    "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
    per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
    hid two, Anthropic's 42 hid four, Cohere's 21 hid five).
@@ -238,9 +239,9 @@ crystal spec                           # 3740 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the VoyageAI family (this commit; `make format`, `make lint`,
-`make test`): 435 linted files and 3,740 passing examples, 3,721 ledger items. The
-gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+Last green with the `ollama/tests` group (this commit; `make format`, `make
+lint`, `make test`): 435 linted files and 3,740 passing examples, 3,721 ledger
+items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -480,6 +481,19 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **`ollama/tests`** (8 rows), and **one cell was weaker than
+  upstream's**. The group is otherwise wholly covered — the thinking cells
+  (present, empty, streamed, beside tool calls), the message conversion, the
+  `think`/`keep_alive` split and the `format` schema cells all existed and match
+  upstream's bodies — but `test_tool_definition_conversion`'s port cell asserted
+  only the `type` field, the name and one parameter's type, where upstream also
+  pins the **description** and the whole parameter schema (a two-property object
+  with an enum and both required keys). The source preserves all of it, so a
+  conversion that dropped the description or narrowed the schema would have
+  passed: the cell now asserts the description, the `format` property's enum and
+  the required list, as upstream does. No new cells, so the suite stays at 3,740
+  examples. The bucket falls 65 → 57. Next: `deepseek` (8 rows).
 
 - Phase 13 — **the VoyageAI family** (11 rows), and one gap in it:
   **`Usage` required a counter Voyage does not send**. Upstream's

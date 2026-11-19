@@ -25,14 +25,19 @@ describe Crig::Providers::Ollama do
     from_builder.base_url.should eq(Crig::Providers::Ollama::OLLAMA_API_BASE_URL)
   end
 
+  # upstream `test_tool_definition_conversion`: the conversion keeps the name,
+  # the description and the whole parameter schema.
   it "converts tool definitions to ollama format" do
     internal_tool = Crig::Completion::ToolDefinition.new(
       "get_current_weather",
       "Get the current weather for a location",
       JSON.parse(%({
         "type":"object",
-        "properties":{"location":{"type":"string"}},
-        "required":["location"]
+        "properties":{
+          "location":{"type":"string","description":"The location to get the weather for, e.g. San Francisco, CA"},
+          "format":{"type":"string","description":"The format to return the weather in, e.g. 'celsius' or 'fahrenheit'","enum":["celsius","fahrenheit"]}
+        },
+        "required":["location","format"]
       }))
     )
 
@@ -40,7 +45,11 @@ describe Crig::Providers::Ollama do
 
     ollama_tool.type_field.should eq("function")
     ollama_tool.function.name.should eq("get_current_weather")
-    ollama_tool.function.parameters["properties"]["location"]["type"].as_s.should eq("string")
+    ollama_tool.function.description.should eq("Get the current weather for a location")
+    parameters = ollama_tool.function.parameters
+    parameters["properties"]["location"]["type"].as_s.should eq("string")
+    parameters["properties"]["format"]["enum"].as_a.map(&.as_s).should eq(["celsius", "fahrenheit"])
+    parameters["required"].as_a.map(&.as_s).should eq(["location", "format"])
   end
 
   it "converts provider messages back into core messages" do
