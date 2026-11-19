@@ -17,8 +17,10 @@
 > last with the vector-search wire, whose `Filter` document form was the port's
 > own invention and is retired in favour of upstream's tuple-tagged serde), plus
 > **`CompletionRequest`'s wire form** with the flattened `Document` and the
-> type's own `ToolChoice` spelling it needed. **Next slice: `EffectKind`**, then
-> `EffectRecord`. The whole ledger is triaged: markers 1,293 → 0 and the
+> type's own `ToolChoice` spelling it needed, and **`EffectKind`** — both halves
+> of the vocabulary, so a dispatch can state a request and name its answer.
+> **Next slice: `EffectRecord`**, then the descriptors' tagged serde. The whole
+> ledger is triaged: markers 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
 > the slice detail and the queue.
