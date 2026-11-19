@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 435 files, 0 failures and `crystal spec` 3758 examples, 0
+Expect `ameba` 435 files, 0 failures and `crystal spec` 3762 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -85,12 +85,16 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 12's effect bus and erased-handler runtime** (the largest
-registered block: 54 + 75 + 48 + 8 + 13 rows, plus the legacy
-`ResponsesCompletionModel` fold's slot-based attribution). The ledger drain that
-preceded it is **finished** — Phase 13's first sub-item closed with the
-`in_progress` bucket at zero — so the work now is the deferred items each phase
-registered, in the order under **Then, in order** below.
+**Current focus: Phase 12's effect bus** (the largest registered block: 54 + 75
++ 48 + 8 + 13 rows, plus the legacy `ResponsesCompletionModel` fold's
+slot-based attribution). Its **row algebra has landed** — `EffectRow`,
+`RowGap`, `RowDiff`, `EffectFamily` with its label beside its wire spelling,
+`HandlerDescriptor`, `FamilyDescriptor` and the two small descriptors — written
+red first (`spec/crig/effect/row_spec.cr`, upstream's two cells plus the row's
+serialization and one-entry rule). What that item still holds is the bus's
+tagged wire form for the two descriptors and everything that dispatches. The
+ledger drain that preceded this phase is **finished** — Phase 13's first
+sub-item closed with the `in_progress` bucket at zero.
 
 The drain itself is worth remembering as a method: one family per commit, every
 row verified against `src/` and `spec/` before it moved, and **roughly one real
@@ -214,7 +218,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (435 files, 3,758 examples,
+make inventory` must be green at the current commit (435 files, 3,762 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -249,12 +253,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3758 examples, 0 failures, 0 errors
+crystal spec                           # 3762 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the last ledger rows (this commit; `make format`, `make lint`,
-`make test`): 435 linted files and 3,758 passing examples, 3,721 ledger items. The
+Last green with the effect row algebra (this commit; `make format`, `make lint`,
+`make test`): 435 linted files and 3,762 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -504,10 +508,34 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard). The **effect row algebra has landed** (9 rows: `EffectFamily` with its label beside its wire spelling, `EmbedModality`, `FamilyDescriptor`, `HandlerDescriptor`, `ToolEmbeddingDescriptor`, `EffectRow`, `RowGap`, `RowDiff` and `EffectRow.new`), red first; the bus's DTO serde and everything that dispatches, the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **the effect row algebra**, the bus item's first buildable piece
+  (9 ledger rows: `EffectFamily`, `EmbedModality`, `FamilyDescriptor`,
+  `HandlerDescriptor`, `ToolEmbeddingDescriptor`, `EffectRow`, `RowGap`,
+  `RowDiff` and `EffectRow.new`). `EffectRow` is the requirement a dispatch
+  states — keys to the family each must be served as — with `insert`/
+  `insert_if_absent`/`remove`/`get`/`contains_key?`/`keys`/`iter`/`len`/`empty?`,
+  `subset_of?` (the first gap in key order, as a value) and `diff` (this row's
+  entries first, then the other's extras, both in key order). Two details are
+  load-bearing: **a family's label is not its wire spelling** — a tool reads
+  `tool_call` in a message and `tool` in JSON, and the row's transparent
+  serialization, the gap and the diff messages all read one or the other — and
+  **the row is ordered**: Crystal's `Hash` iterates in insertion order where
+  upstream's `BTreeMap` does not, so the sorted view is what `keys`, `iter`,
+  serialization and diff order all read. `FamilyDescriptor` carries all seven
+  variants' metadata and `#family` reads the kind back; its serde (and
+  `HandlerDescriptor`'s) stays with the bus protocol, and both rows are `partial`
+  for it. Coverage: `spec/crig/effect/row_spec.cr` — upstream's
+  `a_row_is_checked_against_a_handler_table_and_names_its_first_gap` and
+  `a_row_diff_names_every_difference`, plus the row's serialization and its
+  one-entry-per-key rule, red first. Two named divergences: `subset_of?` for
+  ameba's `Naming/PredicateName`, and the gap returned as a value rather than a
+  `Result`. Next buildable piece: the delivery/outcome vocabulary (`Served`,
+  `Delivery`/`DeliveryKind`, `Outcome`, `EffectId`/`EffectRecord`).
 
 - Phase 13 — **the last nine ledger rows, and the `in_progress` bucket reaches
   zero** (375 → 0 across the phase). The tail: the file loader's two cells

@@ -1,10 +1,19 @@
 require "./effect/handler_key"
 require "./effect/key_parts"
+require "./effect/effect_family"
+require "./effect/embed_modality"
+require "./effect/tool_embedding_descriptor"
+require "./effect/family_descriptor"
+require "./effect/handler_descriptor"
+require "./effect/row_gap"
+require "./effect/row_diff"
+require "./effect/effect_row"
 
 module Crig
   # Effect vocabulary (upstream `effect`, #2538): the keys a handler is
-  # registered under, read by their grammar. The effect bus that dispatches on
-  # them is Phase 12's, so this module holds no runtime.
+  # registered under, the family each serves, and the row a dispatch requires.
+  # The effect bus that dispatches on them is Phase 12's, so this module holds no
+  # runtime.
   module Effect
     # A key for a completion handler: `model:<label>`.
     def self.model_key(label : String) : HandlerKey

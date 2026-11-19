@@ -12,7 +12,9 @@
 > time to zero, with a second ratchet in `spec/crig/ledger_triage_spec.cr` holding
 > the bucket there. Every ledger row is `ported`, `missing` (registered in the
 > phase that owns the gap), `partial` or a documented `intentional_divergence`.
-> The next feature is Phase 12's effect bus, the largest registered block;
+> The next feature is Phase 12's effect bus, the largest registered block, whose
+> **row algebra has landed** (`EffectRow`/`RowGap`/`RowDiff` with `EffectFamily`,
+> the two descriptors and the row's ordered serialization, red first);
 > `plans/parity.md`'s **Pick up here** carries the queue.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
