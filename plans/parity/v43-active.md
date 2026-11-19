@@ -4,18 +4,20 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** the ledger's **triage drain is complete** — the
-> re-base's markers went **1,293 → 0**, one family per commit, with a hard-zero
-> ratchet holding them there. What remains on the ledger is the `in_progress`
-> bucket the ratchet could not see, which is now **empty**: the re-base demoted
-> 375 rows when the spec monolith split, and they were re-pointed one family at a
-> time to zero, with a second ratchet in `spec/crig/ledger_triage_spec.cr` holding
-> the bucket there. Every ledger row is `ported`, `missing` (registered in the
-> phase that owns the gap), `partial` or a documented `intentional_divergence`.
-> The next feature is Phase 12's effect bus, the largest registered block, whose
-> **row algebra has landed** (`EffectRow`/`RowGap`/`RowDiff` with `EffectFamily`,
-> the two descriptors and the row's ordered serialization, red first);
-> `plans/parity.md`'s **Pick up here** carries the queue.
+> **Being worked on now:** **Phase 12's effect bus**, whose vocabulary is landing
+> piece by piece, red first and one piece per commit: the key grammar, the row
+> algebra (`EffectRow`/`RowGap`/`RowDiff` with `EffectFamily` and the two
+> descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`),
+> two answer payloads (`RetrievedDocuments`, `MemoryOutcome`), the embedding
+> answer (`EmbedOutputs`, which brought the two embedding reply types' wire
+> forms), and the rerank and tool-output wire forms. **Next slice:
+> `ToolResult`'s wire form** (`{status, value}` over the `ToolOutput` shape that
+> has landed), then `Outcome` — which carries one recorded decision on how a
+> normalized `CompletionResponse(T)` crosses the bus — then `EffectRecord` with
+> `EffectKind`. The whole ledger is triaged: markers 1,293 → 0 and the
+> `in_progress` bucket 375 → 0, both held by ratchets in
+> `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
+> the slice detail and the queue.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is

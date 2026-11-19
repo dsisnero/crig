@@ -69,11 +69,18 @@ a run is hung, and let it run — killing it wastes the whole compile.
 Expect `ameba` 449 files, 0 failures and `crystal spec` 3785 examples, 0
 failures at this commit.
 
+Two artifacts of a past outage are expected and are **not** problems: a
+`temp.broken/` directory at the checkout root (a filesystem-damaged
+`temp/crystal-cache`, renamed and excluded through `.git/info/exclude` until a
+`diskutil repairVolume` can clear it) and, on the volume, whatever
+`git status --short` reports for `.env.enc.json` and `shard.lock` — never stage
+either.
+
 ### Plan files (status, and what is being worked on)
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — the live phase is 13** (the ledger triage; see [Pick up here](#pick-up-here-next-session)), with its 244 marker rows draining family by family. **Phases 2, 4, 6, 7, 10 and 11 are complete**, and Phase 12's cassette harness is done (its runtime layers — effect bus, serve, observation log — are registered there). **Phase 8 is done but open**: its two deferred items wait on Gemini's generate-content wire (`Model::caching(&book)` and the `CachedContentClient` retirement), and **Phase 9** holds the Gemini/route-wire registrations; do not re-open either phase's landed work. Each completed phase's detail is in the checklist itself |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — the live phase is 12** (the effect bus; see [Pick up here](#pick-up-here-next-session)). Phase 13's ledger drain is **finished** (markers 1,293 → 0 and the `in_progress` bucket 375 → 0, both held by ratchets). **Phases 2, 4, 6, 7, 10 and 11 are complete**, and Phase 12's cassette harness is done. **Phase 8 is done but open**: its two deferred items wait on Gemini's generate-content wire (`Model::caching(&book)` and the `CachedContentClient` retirement), and **Phase 9** holds the Gemini/route-wire registrations; do not re-open either phase's landed work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -85,107 +92,43 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 12's effect bus** (the largest registered block: 54 + 75
-+ 48 + 8 + 13 rows, plus the legacy `ResponsesCompletionModel` fold's
-slot-based attribution). Its **row algebra has landed** — `EffectRow`,
-`RowGap`, `RowDiff`, `EffectFamily` with its label beside its wire spelling,
-`HandlerDescriptor`, `FamilyDescriptor` and the two small descriptors — written
-red first (`spec/crig/effect/row_spec.cr`, upstream's two cells plus the row's
-serialization and one-entry rule) — and so has the **delivery vocabulary**
-(`EffectId`, `Delivery`, `DeliveryKind`; `spec/crig/effect/delivery_spec.cr`).
-Three answer payloads have landed beside it — `RetrievedDocuments`,
-`MemoryOutcome` and `EmbedOutputs` (which brought the two embedding reply types'
-wire forms with it) — plus the rerank reply's wire form (`RerankResponse`, the
-`Outcome::Reranked` payload) and `ToolOutput`'s, leaving the bus's tagged wire
-form for the two descriptors, `Outcome` (which needs `CompletionResponse`'s and
-`ToolResult`'s wire forms plus the erased-response decision) and everything that
-dispatches. The
-ledger drain that preceded this phase is **finished** — Phase 13's first
-sub-item closed with the `in_progress` bucket at zero.
+**Current focus: Phase 12's effect bus.** The bus's vocabulary is landing
+piece by piece, each piece red-first and each committed alone; what has landed is
+listed under **Last landed** below and itemized in `plans/v43.md`'s effect-bus
+bullet. What is left of it: the two
+descriptors' tagged serde, `Outcome`, `EffectRecord` (and `EffectKind`, the
+request half), the observation log, the erased model/local wire, the provider
+registry's live half and the dispatch-context surfaces.
 
-The drain itself is worth remembering as a method: one family per commit, every
-row verified against `src/` and `spec/` before it moved, and **roughly one real
-gap per family**. The last twenty-one slices found: the
-`WireIds`/adapter pairing, the completion response's accessors, the builder's
-shadowed typed fields and provider-tool ordering, `ToolCall#result`,
-`ToolDefinition`'s empty name, `ToolContext#inspect`/`#empty?`, the tool
-result's `into_result`/`with_output`, Copilot's codex routing and chat-route
-wire options, Gemini's text-signature extras, OpenAI Chat's video parts,
-planned tool ids and structured reasoning replay, the Responses family's tool
-ids, reply message id and websocket close reason, the OpenAI wire family's
-rerank shape, the provider registry's catalog, the effect key grammar, the
-serve driver policy, the observation vocabulary, the shared wire model, the
-VoyageAI family, Ollama's two missing wires plus its tool-call identity, the trace
-targets (`LogTarget`/`trace_json`), which the port had never ported at all,
-Gemini's interaction-status vocabulary, Anthropic's document conversion, and
-Cohere's five (usage that invented counts, a dropped system message, unsorted
-document `data`, the `WireIds` the request never applied, and three stream-decoder
-alignments), the listing preview that was not lossy, VoyageAI's usage counter
-that upstream does not have, the Ollama tool cell that asserted neither the
-tool's description nor its whole schema, DeepSeek's reply that dropped its identity
-and could not decode a cut-off turn, the `merge` helpers with no cells at all,
-Cohere's embedding reply that could not decode a reply without warnings, Gemini's
-usage counters that read zero when the metadata omitted them, the OpenAI test
-groups, which needed no gap at all, the epub loader's second-level error
-handling, and the request's document rendering, which was only checked by
-substring.
+**The next slice: `ToolResult`'s wire form.** It is the last prerequisite of the
+bus's `Outcome::ToolResult`, and `ToolOutput`'s half has already landed:
 
-**Where the ledger stands: every row is triaged — no marker, and no `in_progress`
-row either** (1,293 markers and 375 demoted rows, both at 0). What is left in the
-ledger is the work other phases own: 300 `missing` rows registered in Phases 1,
-3, 8, 9 and 12, 84 `partial` rows and 165 documented `intentional_divergence`
-rows. Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
-`src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
-Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
-Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
-`trace_json`), **all three OpenAI families**
-(`providers/openai/completion/*`, `.../responses_api/*` and `.../wire*`),
-**`src/client/*`** (58 rows — the client layer, minus Gemini's five capability
-rows registered in Phase 9 and the two caching rows in Phase 8), and the
-**driver group** (45 rows: `driver.rs`'s reply vocabulary and model mapped with
-`Opened#with_frames` added, `driver/local.rs` and `driver/dyn_model.rs` registered
-in Phase 12, and `driver/tests.rs`'s three cells), and the **`streaming` event
-vocabulary** (21 rows, all stale — one divergence found and fixed), and
-**`provider_response`** (25 rows, whose stored form gained an explicit codec),
-**`telemetry` + `id`** (17 rows, two real span gaps), and **`embeddings` +
-`vector_store`** (22 rows, the first group with no gap — but its image document
-cell is now pinned to the exact bytes), **`operation`** (10 rows, where
-`Embedded::over` landed), **the small root files** (13 rows, where
-`to_canonical_string` landed), **the websocket script** (11 rows, which
-compiled the session's turn path for the first time and found four bugs), and the
-**last four groups** (49 rows — `observe`/`model` mapped or registered,
-`test_utils` recorded against the port's own support files, and the upstream test
-corpus recorded in its adoption item), **Gemini's legacy completion surface**
-(49 `in_progress` rows, verified whole), its **Interactions family** (87 rows,
-two gaps), **Anthropic's completion family** (42 rows, four gaps),
-**Cohere's completion family** (21 rows, five gaps), **`model/listing`**
-(13 rows, one gap), the **VoyageAI family** (11 rows, one gap),
-**`ollama/tests`** (8 rows, whose one issue was a cell weaker than upstream's),
-the **DeepSeek family** (8 rows, two gaps), **`json_utils/tests`** (8 rows,
-two helpers with no cells), **Cohere's `embeddings`** (8 rows, two gaps) and
-**Gemini's `streaming/tests`** (6 rows, one gap) and the **two OpenAI `tests`
-groups** (10 rows, verified whole) and the **epub loader** (4 rows, one cell
-missing) and the **request's document cells** (4 rows, one strengthening). The
-last **commit** is that request slice, which carried this plan refresh with it,
-so `git log` starts there.
+- upstream reference: `tool/result.rs` — `ToolResult` is `#[serde(transparent)]`
+  over a private `ToolDisposition` that is `#[serde(tag = "status", content =
+  "value", rename_all = "snake_case")]` with `Success(ToolOutput)`,
+  `Error(ToolExecutionError)`, `Refused(ToolExecutionError)`, `Skipped(ToolOutput)`.
+- files: `src/crig/tool/result.cr` (the `ToolResult` wire form), plus whatever
+  `ToolExecutionError`'s own shape needs (`src/crig/tool/result.cr` holds it).
+- spec: `spec/crig/tool/result_wire_spec.cr` — one cell per disposition, the
+  `{status, value}` envelope for each, a read-back that restores the disposition,
+  and the error arm carrying its own kind/retryable/code/status fields.
+- keep green: `spec/crig/tool/result_spec.cr` and the tool-execution cells.
 
-**Then, in order (the ledger is triaged; what is left is the registered work):**
+**Then, in order, inside the bus:** `Outcome` — which needs one decision that is
+already on record (upstream's `Outcome::Completion(CompletionResponse)` is not
+generic; the port's `CompletionResponse(T)` holds its raw reply, so decide how a
+normalized response crosses the bus) and `CompletionResponse`'s wire form —
+then `EffectRecord` with `EffectKind`, then the descriptors' tagged serde, then
+the observation log (48 rows), the erased model/local wire (21), the provider
+registry's live half (8) and the dispatch-context surfaces (13).
 
-1. **Phase 12's effect bus and erased-handler runtime**, which also carry the
-   observation log, the pull protocol and the corpus cells that need them — the
-   largest registered block (54 + 75 + 48 + 8 + 13 rows, plus the legacy
-   `ResponsesCompletionModel` fold's slot-based attribution).
-2. **Phase 9's Gemini wires** (GenerateContent, embedding and Interactions, 24
-   rows, plus the five client capability rows), which Phase 8's `Model::caching`
-   and the `CachedContentClient` retirement wait on; then **Phase 8's two
-   deferred items**.
-3. **Phase 3's client collapse**, which carries the env-reader adoption, and
-   **Phase 1**'s remaining data-shape items.
-4. **The upstream test corpus's remaining files** and **Phase 13's release
-   gate** (`pull_protocol`'s seven with the effect bus, `driver_adoption`'s three
-   as upstream-only static checks, `out_of_tree_decoder` as a Rust-only bound, and
-   two of `websocket_off_runtime` ported as the scripted-session cells).
-5. **The docs-only provider-removal ledger** (Phase 9's last leftover).
+**Do not restart the ledger drain — it is finished.** Every row is `ported`,
+`missing` (registered in the phase that owns the gap), `partial` or a documented
+`intentional_divergence`; the counts are 3,172 / 300 / 84 / 165, with no marker
+and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
+there (see the guards below). The per-family record of the drain is under **Last
+landed** and in the commits that carried it; the ledger itself is a current-state
+artifact, so read it rather than the history when a row's status matters.
 
 **Already registered — do not re-port, and do not re-triage as `missing`:**
 
@@ -217,17 +160,18 @@ Phase 13's corpus/release gate. Phase 9's only other leftover is its docs-only
 provider-removal ledger. **Phases 5 and 8 are done but not closed** — do not
 re-open either phase's landed work.
 
-**The three ledger guards** (all green, all ratchets):
+**The four ledger guards** (all green, all ratchets):
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
 source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
 phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 0 — the drain is complete, and a marker cannot come back — lower the constant in the same commit that
-drains rows.
+markers at 0 (lower the constant in the same commit that drains rows) and, in its
+second cell, the `in_progress` bucket at a hard zero — so a row either names the
+cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
 make inventory` must be green at the current commit (449 files, 3,785 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
-(`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
+(`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
 in the sessions that closed the Anthropic and Gemini slices, and the recovery is
 move the session to `/private/tmp`, `diskutil mount disk4s1`, move back, then
@@ -238,28 +182,34 @@ before trusting them.
 
 ### Next up (ordered candidates)
 
-Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, and
-so is Phase 12's cassette harness and the whole wire-storage thread. What is
-left, in the order to take it:
+Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
+are Phase 12's cassette harness and the whole wire-storage thread, and Phase 13's
+ledger drain is finished. What is left, in the order to take it:
 
-1. **The ledger's remaining triage** (current focus:
-   [Pick up here](#pick-up-here-next-session); Phase 13's first sub-item) — the
-   work queue, its measured row counts and the registered surfaces are all in
-   that section. **244 marker rows left**, down from 1,293.
-2. **Phase 8's two deferred items** when Gemini's generate-content wire lands:
-   `Model::caching(&book)` and the `CachedContentClient` retirement. **Phases 5
-   and 8 are done but not closed** — Phase 5 waits on Phase 12's effect/serve
-   layers for its stateful handle round-trips.
-3. **Phase 12's packaging decisions and the effect-bus observation item**, and
-   **Phase 13's corpus/release gate**. The four gates, the ledger and the
-   ratchets are the release gate's prerequisites; the corpus adoption is item 3
-   of the triage queue above.
+1. **Phase 12's effect bus** (current focus; the next slice and the remainder of
+   the vocabulary are named under [Pick up here](#pick-up-here-next-session)),
+   then the **erased-handler runtime**, which also carries the observation log,
+   the pull protocol and the corpus cells that need it, then the provider
+   registry's live half (8 rows) and the dispatch-context surfaces (13).
+2. **Phase 9's Gemini wires** (GenerateContent, embedding and Interactions, 24
+   rows, plus the five client capability rows), which Phase 8's `Model::caching`
+   and the `CachedContentClient` retirement wait on; then **Phase 8's two deferred
+   items**.
+3. **Phase 3's client collapse**, which carries the env-reader adoption, and
+   **Phase 1**'s remaining data-shape items.
+4. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
+   the ratchets are its prerequisites; the corpus is its remaining item.
+5. **The docs-only provider-removal ledger** (Phase 9's last leftover).
+
+**Phases 5 and 8 are done but not closed** — do not re-open either phase's landed
+work. Phase 5 waits on Phase 12's effect/serve layers for its stateful handle
+round-trips.
 
 ### Gate baseline
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 435 files, 0 failures (~10 min first compile)
+ameba src spec                         # 449 files, 0 failures (~10 min first compile)
 crystal spec                           # 3785 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
@@ -515,8 +465,8 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard). The **effect row algebra has landed** (9 rows: `EffectFamily` with its label beside its wire spelling, `EmbedModality`, `FamilyDescriptor`, `HandlerDescriptor`, `ToolEmbeddingDescriptor`, `EffectRow`, `RowGap`, `RowDiff` and `EffectRow.new`), red first; the bus's DTO serde and everything that dispatches, the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer and the rerank and tool-output wire forms — all red first. Next: `ToolResult`'s wire form, then `Outcome` and `EffectRecord`/`EffectKind`. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,172), `missing` (300, registered in Phases 1, 3, 8, 9 and 12), `partial` (84) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
@@ -2495,8 +2445,20 @@ way and update the index in the same commit.
 
 ## Remaining Gaps
 
-- `rust_source_parity.tsv` (2089 items) and `rust_test_parity.tsv` (1226 items) are regenerated against the v0.42.0 layout; the curated `rust_port_inventory.tsv` reconciles all 3,315 upstream items with explicit implementation or divergence evidence.
-- Upstream `rig-core` test parity not yet re-verified via `cargo test` side-by-side (adversarial harness available)
+- The curated ledger — `plans/inventory/rust_port_inventory.tsv`, 3,721 rows
+  against the pinned v0.43.0 tree — is the source of truth for each symbol's
+  state. The two generated manifests beside it (`rust_source_parity.tsv`,
+  2,467 items; `rust_test_parity.tsv`, 1,254) are inputs it reconciles, not a
+  second opinion: when they disagree, the curated row and its `crystal_refs`
+  win.
+- Every ledger row is triaged (no marker, no `in_progress`). The **registered
+  gaps** are the 300 `missing` rows (Phases 1, 3, 8, 9 and 12), the 84 `partial`
+  rows and the 165 documented `intentional_divergence` rows.
+- Upstream `rig-core`'s test suite has not been re-run side by side with
+  `crystal spec` (the adversarial harness exists:
+  `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'`).
+- Phase 13's corpus adoption and the release gate are the phase's own remaining
+  items.
 
 ## Companion Crates Ported
 
