@@ -8,6 +8,9 @@ require "./effect/handler_descriptor"
 require "./effect/row_gap"
 require "./effect/row_diff"
 require "./effect/effect_row"
+require "./effect/effect_id"
+require "./effect/delivery_kind"
+require "./effect/delivery"
 
 module Crig
   # Effect vocabulary (upstream `effect`, #2538): the keys a handler is

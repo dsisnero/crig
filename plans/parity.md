@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 435 files, 0 failures and `crystal spec` 3762 examples, 0
+Expect `ameba` 446 files, 0 failures and `crystal spec` 3766 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -91,8 +91,10 @@ slot-based attribution). Its **row algebra has landed** — `EffectRow`,
 `RowGap`, `RowDiff`, `EffectFamily` with its label beside its wire spelling,
 `HandlerDescriptor`, `FamilyDescriptor` and the two small descriptors — written
 red first (`spec/crig/effect/row_spec.cr`, upstream's two cells plus the row's
-serialization and one-entry rule). What that item still holds is the bus's
-tagged wire form for the two descriptors and everything that dispatches. The
+serialization and one-entry rule) — and so has the **delivery vocabulary**
+(`EffectId`, `Delivery`, `DeliveryKind`; `spec/crig/effect/delivery_spec.cr`).
+What that item still holds is the bus's tagged wire form for the two
+descriptors, the outcome payloads and everything that dispatches. The
 ledger drain that preceded this phase is **finished** — Phase 13's first
 sub-item closed with the `in_progress` bucket at zero.
 
@@ -218,7 +220,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (435 files, 3,762 examples,
+make inventory` must be green at the current commit (446 files, 3,766 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -253,13 +255,13 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3762 examples, 0 failures, 0 errors
+crystal spec                           # 3766 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the effect row algebra (this commit; `make format`, `make lint`,
-`make test`): 435 linted files and 3,762 passing examples, 3,721 ledger items. The
-gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+Last green with the effect delivery vocabulary (this commit; `make format`, `make
+lint`, `make test`): 446 linted files and 3,766 passing examples, 3,721 ledger
+items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -513,6 +515,21 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 12 — **the delivery vocabulary** (3 more bus rows): `EffectId` — the
+  identity of one dispatch, transparent on the wire as the bare number, ordered so
+  a replayer can order a restored log again, and rendered `effect:<n>` in a
+  message — plus `Delivery` and `DeliveryKind`, the `delivery`-tagged
+  outcome/cancelled/stream transitions a scheduled consumer observes, with the
+  item count only the stream variant carries (a stream delivery without its count
+  is refused rather than defaulted). Coverage: `spec/crig/effect/delivery_spec.cr`
+  — upstream's `effect_id_is_transparent_and_ordered` and both wire directions,
+  red first. **The outcome payloads did not come with it**: `EmbedOutputs` needs
+  `Embeddings::EmbeddingResponse`'s wire form (the port's carries a `raw` and a
+  stamp but no serialization), and `Outcome` needs a decision on how a normalized
+  `CompletionResponse(T)` — generic here, holding its raw reply — crosses a bus
+  whose upstream form is not generic. Both are recorded in `plans/v43.md`'s
+  effect-bus item with their next steps.
+
 - Phase 12 — **the effect row algebra**, the bus item's first buildable piece
   (9 ledger rows: `EffectFamily`, `EmbedModality`, `FamilyDescriptor`,
   `HandlerDescriptor`, `ToolEmbeddingDescriptor`, `EffectRow`, `RowGap`,
@@ -534,8 +551,10 @@ override them with `JevConfig#with_endpoint` / `#model`.
   `a_row_diff_names_every_difference`, plus the row's serialization and its
   one-entry-per-key rule, red first. Two named divergences: `subset_of?` for
   ameba's `Naming/PredicateName`, and the gap returned as a value rather than a
-  `Result`. Next buildable piece: the delivery/outcome vocabulary (`Served`,
-  `Delivery`/`DeliveryKind`, `Outcome`, `EffectId`/`EffectRecord`).
+  `Result`. Next buildable piece: `RetrievedDocuments` and `MemoryOutcome` (pure
+  payloads), then `EmbedOutputs` (which needs `Embeddings::EmbeddingResponse`'s
+  wire form) and `Outcome` (which needs a decision on how a normalized
+  `CompletionResponse(T)` crosses the bus).
 
 - Phase 13 — **the last nine ledger rows, and the `in_progress` bucket reaches
   zero** (375 → 0 across the phase). The tail: the file loader's two cells
