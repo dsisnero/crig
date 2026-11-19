@@ -79,6 +79,34 @@ describe "the effect row's algebra" do
   # upstream serializes a row transparently: a map from key to the family's
   # serde label, which is not the display label (`tool` on the wire, `tool_call`
   # in a message).
+  it "answers the table's own questions: insert, replace, remove and read" do
+    row = Crig::Effect::EffectRow.new
+    row.empty?.should be_true
+    row.len.should eq(0)
+
+    key = Crig::Effect::HandlerKey.from("tool:add")
+    # The first insert displaces nothing; a second re-names the key and reports
+    # what it replaced.
+    row.insert(key, Crig::Effect::EffectFamily::Tool).should be_nil
+    row.insert(key, Crig::Effect::EffectFamily::Custom).should eq(Crig::Effect::EffectFamily::Tool)
+    row.len.should eq(1)
+    row.get(key).should eq(Crig::Effect::EffectFamily::Custom)
+    row.contains_key?(key).should be_true
+
+    other = Crig::Effect::HandlerKey.from("model:m")
+    row.insert_if_absent(other, Crig::Effect::EffectFamily::Completion)
+    # An insert-if-absent never re-names a key it finds.
+    row.insert_if_absent(other, Crig::Effect::EffectFamily::Custom)
+    row.get(other).should eq(Crig::Effect::EffectFamily::Completion)
+
+    row.keys.map(&.to_s).should eq(["model:m", "tool:add"])
+    row.iter.size.should eq(2)
+
+    row.remove(key).should eq(Crig::Effect::EffectFamily::Custom)
+    row.contains_key?(key).should be_false
+    row.empty?.should be_false
+  end
+
   it "writes itself as a map of keys to family labels, in key order" do
     row = effect_row([
       {"b", EffectFamily::Tool},
