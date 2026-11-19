@@ -73,6 +73,21 @@ module Crig
       def ==(other : self) : Bool
         @content.to_a == other.content.to_a
       end
+
+      # The output's wire form (upstream's custom `Serialize`): the content list
+      # itself, with no wrapper.
+      def to_json(json : JSON::Builder) : Nil
+        json.array { @content.each(&.to_json(json)) }
+      end
+
+      # A read-back goes through `content`, so an empty list is refused at the
+      # boundary exactly as at construction (upstream's custom `Deserialize`).
+      def self.new(pull : JSON::PullParser) : self
+        content = Array(Crig::Completion::ToolResultContent).new(pull)
+        raise Crig::ToolServerError.new("A tool output needs at least one content item") if content.empty?
+
+        content(Crig::OneOrMany(Crig::Completion::ToolResultContent).many(content))
+      end
     end
 
     module IntoToolOutput(T)

@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 449 files, 0 failures and `crystal spec` 3781 examples, 0
+Expect `ameba` 449 files, 0 failures and `crystal spec` 3785 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -96,9 +96,10 @@ serialization and one-entry rule) — and so has the **delivery vocabulary**
 Three answer payloads have landed beside it — `RetrievedDocuments`,
 `MemoryOutcome` and `EmbedOutputs` (which brought the two embedding reply types'
 wire forms with it) — plus the rerank reply's wire form (`RerankResponse`, the
-`Outcome::Reranked` payload), leaving the bus's tagged wire form for the two
-descriptors, `Outcome` (which needs `CompletionResponse`'s and `ToolResult`'s
-wire forms plus the erased-response decision) and everything that dispatches. The
+`Outcome::Reranked` payload) and `ToolOutput`'s, leaving the bus's tagged wire
+form for the two descriptors, `Outcome` (which needs `CompletionResponse`'s and
+`ToolResult`'s wire forms plus the erased-response decision) and everything that
+dispatches. The
 ledger drain that preceded this phase is **finished** — Phase 13's first
 sub-item closed with the `in_progress` bucket at zero.
 
@@ -224,7 +225,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (449 files, 3,781 examples,
+make inventory` must be green at the current commit (449 files, 3,785 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -259,12 +260,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3781 examples, 0 failures, 0 errors
+crystal spec                           # 3785 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the rerank reply's wire form (this commit; `make format`, `make
-lint`, `make test`): 449 linted files and 3,781 passing examples, 3,721 ledger
+Last green with the tool output's wire form (this commit; `make format`, `make
+lint`, `make test`): 449 linted files and 3,785 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -519,6 +520,16 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 12 — **the tool output's wire form** (`ToolOutput`, which the bus's
+  `Outcome::ToolResult` sits on). Upstream's serde is custom in both directions:
+  the output *is* its content list with no wrapper, and a read-back goes through
+  the constructor, so an empty list is refused at the boundary exactly as at
+  construction. The port had no `to_json` at all. Coverage:
+  `spec/crig/tool/output_wire_spec.cr` (4 cells — one item, every item in order,
+  the read-back, and the empty-list refusal), red first. Next: `ToolResult`'s own
+  shape (`{status, value}` over this), then `Outcome`, which still needs the
+  erased-response decision and `CompletionResponse`'s wire form.
+
 - Phase 12 — **the rerank reply's wire form** (`RerankResponse`, the bus's
   `Outcome::Reranked` payload). Like the embedding replies, the port's type
   carried a `raw` and a stamp but no serialization, so the shape landed with
@@ -591,9 +602,9 @@ override them with `JevConfig#with_endpoint` / `#model`.
   `a_row_diff_names_every_difference`, plus the row's serialization and its
   one-entry-per-key rule, red first. Two named divergences: `subset_of?` for
   ameba's `Naming/PredicateName`, and the gap returned as a value rather than a
-  `Result`. Next buildable piece: `Outcome`, which needs one decision (how a
-  normalized `CompletionResponse(T)` crosses the bus) and two payload wire forms
-  (`ToolResult`, `CompletionResponse`).
+  `Result`. Next buildable piece: `ToolResult`'s wire form (its `ToolOutput` half has
+  landed), then `Outcome`, which needs one decision (how a normalized
+  `CompletionResponse(T)` crosses the bus) and `CompletionResponse`'s wire form.
 
 - Phase 13 — **the last nine ledger rows, and the `in_progress` bucket reaches
   zero** (375 → 0 across the phase). The tail: the file loader's two cells
