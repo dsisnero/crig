@@ -33,31 +33,36 @@ module Crig
         end
       end
 
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "retrieved", to_wire
-          json.field "results" do
-            json.array do
-              case @kind
-              in .scored?
-                (@scored || [] of Tuple(Float64, String, JSON::Any)).each do |(score, id, document)|
-                  json.array do
-                    json.number(score)
-                    json.string(id)
-                    document.to_json(json)
-                  end
+      # The fields this answer contributes to `Outcome`'s envelope: the
+      # `retrieved` tag and the pairs under `results` (upstream's serde is
+      # flattened there, so the two writers agree).
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "retrieved", to_wire
+        json.field "results" do
+          json.array do
+            case @kind
+            in .scored?
+              (@scored || [] of Tuple(Float64, String, JSON::Any)).each do |(score, id, document)|
+                json.array do
+                  json.number(score)
+                  json.string(id)
+                  document.to_json(json)
                 end
-              in .ids?
-                (@ids || [] of Tuple(Float64, String)).each do |(score, id)|
-                  json.array do
-                    json.number(score)
-                    json.string(id)
-                  end
+              end
+            in .ids?
+              (@ids || [] of Tuple(Float64, String)).each do |(score, id)|
+                json.array do
+                  json.number(score)
+                  json.string(id)
                 end
               end
             end
           end
         end
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object { write_fields(json) }
       end
 
       def self.new(pull : JSON::PullParser) : self

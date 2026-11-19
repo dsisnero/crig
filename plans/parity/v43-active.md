@@ -10,10 +10,11 @@
 > descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`),
 > two answer payloads (`RetrievedDocuments`, `MemoryOutcome`), the embedding
 > answer (`EmbedOutputs`, which brought the two embedding reply types' wire
-> forms), and the rerank, tool-output and **tool-result** wire forms. **Next
-> slice: `Outcome`** — which carries one recorded decision on how a normalized
-> `CompletionResponse(T)` crosses the bus — then `EffectRecord` with
-> `EffectKind`. The whole ledger is triaged: markers 1,293 → 0 and the
+> forms), the rerank, tool-output and tool-result wire forms, and **`Outcome`
+> itself — the answer half is complete**, with its decision on record: the bus
+> carries the erased `CompletionResponse(JSON::Any)`. **Next slice: `EffectKind`**
+> with the family request payloads, then `EffectRecord` — the request half. The
+> whole ledger is triaged: markers 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
 > the slice detail and the queue.

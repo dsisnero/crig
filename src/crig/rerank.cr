@@ -43,27 +43,30 @@ module Crig
     )
     end
 
-    # The reply's wire form (upstream's `Serialize`): `model` is written even
-    # when absent, the two request ids and a null `raw` are omitted, and the
-    # usage reports only the counters the provider sent.
-    def to_json(json : JSON::Builder) : Nil
-      json.object do
-        json.field "results" do
-          json.array { @results.each(&.to_json(json)) }
-        end
-        json.field "model", @model
-        json.field "usage" { @usage.to_json(json) }
-        json.field "provider", @provider
-        if response_id = @response_id
-          json.field "response_id", response_id
-        end
-        if provider_request_id = @provider_request_id
-          json.field "provider_request_id", provider_request_id
-        end
-        unless @raw.raw.nil?
-          json.field "raw" { @raw.to_json(json) }
-        end
+    # The fields this reply contributes to `Outcome`'s envelope (upstream's
+    # serde is flattened there, so the two writers agree): `model` is written
+    # even when absent, the two request ids and a null `raw` are omitted, and
+    # the usage reports only the counters the provider sent.
+    def write_fields(json : JSON::Builder) : Nil
+      json.field "results" do
+        json.array { @results.each(&.to_json(json)) }
       end
+      json.field "model", @model
+      json.field "usage" { @usage.to_json(json) }
+      json.field "provider", @provider
+      if response_id = @response_id
+        json.field "response_id", response_id
+      end
+      if provider_request_id = @provider_request_id
+        json.field "provider_request_id", provider_request_id
+      end
+      unless @raw.raw.nil?
+        json.field "raw" { @raw.to_json(json) }
+      end
+    end
+
+    def to_json(json : JSON::Builder) : Nil
+      json.object { write_fields(json) }
     end
 
     def self.new(pull : JSON::PullParser) : self

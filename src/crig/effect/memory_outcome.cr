@@ -42,15 +42,20 @@ module Crig
         end
       end
 
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "memory", to_wire
-          if messages = @messages
-            json.field "messages" do
-              json.array { messages.each(&.to_json(json)) }
-            end
+      # The fields this answer contributes to `Outcome`'s envelope: the
+      # `memory` tag and, for a load, its history (upstream's serde is flattened
+      # there, so the two writers agree).
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "memory", to_wire
+        if messages = @messages
+          json.field "messages" do
+            json.array { messages.each(&.to_json(json)) }
           end
         end
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object { write_fields(json) }
       end
 
       def self.new(pull : JSON::PullParser) : self

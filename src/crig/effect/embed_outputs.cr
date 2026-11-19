@@ -40,20 +40,25 @@ module Crig
         end
       end
 
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "modality", to_wire
-          case @kind
-          in .texts?
-            if texts = @texts
-              json.field "response" { texts.to_json(json) }
-            end
-          in .images?
-            if images = @images
-              json.field "response" { images.to_json(json) }
-            end
+      # The fields this answer contributes to `Outcome`'s envelope: the
+      # `modality` tag beside its reply (upstream's serde is flattened there, so
+      # the two writers agree).
+      def write_fields(json : JSON::Builder) : Nil
+        json.field "modality", to_wire
+        case @kind
+        in .texts?
+          if texts = @texts
+            json.field "response" { texts.to_json(json) }
+          end
+        in .images?
+          if images = @images
+            json.field "response" { images.to_json(json) }
           end
         end
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object { write_fields(json) }
       end
 
       def self.new(pull : JSON::PullParser) : self

@@ -474,163 +474,38 @@ module Crig
       end
 
       def to_json(json : JSON::Builder) : Nil
-        json.string(to_wire)
-      end
-
-      def self.new(pull : JSON::PullParser) : self
-        from_wire(pull.read_string)
-      end
-    end
-
-    struct ResponseIdentity
-      getter message_id : String?
-      getter response_id : String?
-      getter provider_request_id : String?
-
-      def initialize(@message_id : String? = nil, @response_id : String? = nil, @provider_request_id : String? = nil)
-      end
-    end
-
-    # Provider-neutral metadata retained when an agent erases a concrete model.
-    struct ResponseMetadata
-      getter provider : String
-      getter raw : JSON::Any
-      getter identity : ResponseIdentity
-      getter usage : Usage
-      getter model : String?
-      getter finish_reason : FinishReason?
-      getter headers : HTTP::Headers?
-      getter raw_body : String?
-
-      def initialize(
-        @provider : String,
-        @raw : JSON::Any,
-        @identity : ResponseIdentity = ResponseIdentity.new,
-        @usage : Usage = Usage.new,
-        @model : String? = nil,
-        @finish_reason : FinishReason? = nil,
-        @headers : HTTP::Headers? = nil,
-        @raw_body : String? = nil,
-      )
-      end
-    end
-
-    struct CompletionResponse(T)
-      getter choice : Array(AssistantContent)
-      getter usage : Usage
-      getter raw_response : T
-      getter message_id : String?
-      getter response_id : String?
-      getter provider_request_id : String?
-      getter provider : String
-      getter model : String?
-      getter finish_reason : FinishReason?
-      getter response_headers : HTTP::Headers?
-      getter raw_body : String?
-      getter normalized_raw : JSON::Any?
-
-      def initialize(
-        @choice : Array(AssistantContent),
-        @usage : Usage,
-        @raw_response : T,
-        @message_id : String? = nil,
-        @response_id : String? = nil,
-        @model : String? = nil,
-        @finish_reason : FinishReason? = nil,
-        @provider_request_id : String? = nil,
-        @provider : String = "unknown",
-        @response_headers : HTTP::Headers? = nil,
-        @raw_body : String? = nil,
-        @normalized_raw : JSON::Any? = nil,
-      )
-        if @finish_reason.try(&.kind.stop?) && @choice.any?(&.kind.tool_call?)
-          @finish_reason = FinishReason.new(FinishReason::Kind::ToolCalls)
+        case @kind
+        in .other?
+          # A provider spelling outside the normalized vocabulary is carried
+          # verbatim, nested under `other` (upstream's `Other(String)` variant).
+          json.object { json.field "other", @other || "other" }
+        in .stop?           then json.string("stop")
+        in .length?         then json.string("length")
+        in .tool_calls?     then json.string("tool_calls")
+        in .content_filter? then json.string("content_filter")
         end
       end
 
-      # Compatibility constructor for provider adapters that have not yet
-      # migrated from the old non-empty wrapper.
-      def initialize(
-        choice : Crig::OneOrMany(AssistantContent),
-        usage : Usage,
-        raw_response : T,
-        message_id : String? = nil,
-        response_id : String? = nil,
-        model : String? = nil,
-        finish_reason : FinishReason? = nil,
-        provider_request_id : String? = nil,
-        provider : String = "unknown",
-        response_headers : HTTP::Headers? = nil,
-        raw_body : String? = nil,
-        normalized_raw : JSON::Any? = nil,
-      )
-        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw)
-      end
+      # The wire spelling, strictly: a normalized name or `{"other": ...}`. A
+      # provider's own spelling (`end_turn`, `max_tokens`, …) is what `from_wire`
+      # maps, not what a response carries.
+      def self.new(pull : JSON::PullParser) : self
+        if pull.kind.begin_object?
+          value = JSON::Any.new(pull).as_h
+          other = value["other"]?.try(&.as_s?)
+          raise "A finish reason object carries its `other` label" if other.nil?
 
-      def identity : ResponseIdentity
-        ResponseIdentity.new(@message_id, @response_id, @provider_request_id)
-      end
-
-      # The text parts of [`#choice`], concatenated in order (upstream
-      # `CompletionResponse::text`).
-      def text : String
-        @choice.compact_map { |part| part.text.try(&.text) if part.kind.text? }.join
-      end
-
-      # The reasoning text and summaries of [`#choice`], concatenated in order
-      # (upstream `CompletionResponse::reasoning`). Encrypted and redacted
-      # reasoning carries no text, so a sealed thought contributes nothing.
-      def reasoning : String
-        @choice.compact_map do |part|
-          Crig::Completion.reasoning_text(part.reasoning) if part.kind.reasoning?
-        end.join
-      end
-
-      # The tool calls in [`#choice`], in order (upstream
-      # `CompletionResponse::tool_calls`).
-      def tool_calls : Array(Crig::Completion::ToolCall)
-        @choice.compact_map { |part| part.tool_call if part.kind.tool_call? }
-      end
-
-      # The assistant turn to append to the conversation: [`#choice`] in order
-      # under the provider's message id, or nil for an empty choice — an empty
-      # choice is no turn (upstream `CompletionResponse::message`).
-      def message : Crig::Completion::Message?
-        return if @choice.empty?
-
-        Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          @choice.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
-          @message_id,
-        )
-      end
-
-      def metadata : ResponseMetadata
-        raw = @normalized_raw || begin
-          case response = @raw_response
-          when JSON::Any then response
-          else                JSON::Any.new(response.to_s)
+          new(Kind::Other, other)
+        else
+          case spelling = pull.read_string
+          when "stop"           then new(Kind::Stop)
+          when "length"         then new(Kind::Length)
+          when "tool_calls"     then new(Kind::ToolCalls)
+          when "content_filter" then new(Kind::ContentFilter)
+          else
+            raise JSON::ParseException.new("Unknown finish reason: #{spelling.inspect}", 0, 0)
           end
         end
-        ResponseMetadata.new(@provider, raw, identity, @usage, @model, @finish_reason, @response_headers, @raw_body)
-      end
-
-      def with_transport_metadata(headers : HTTP::Headers, raw_body : String, normalized_raw : JSON::Any? = nil) : self
-        request_id = headers["x-request-id"]? || headers["request-id"]? || @provider_request_id
-        self.class.new(
-          @choice,
-          @usage,
-          @raw_response,
-          @message_id,
-          @response_id,
-          @model,
-          @finish_reason,
-          request_id,
-          @provider,
-          headers,
-          raw_body,
-          normalized_raw || @normalized_raw,
-        )
       end
     end
 
@@ -703,6 +578,7 @@ module Crig
 end
 
 require "./completion/model_ref"
+require "./completion/completion_response"
 require "./completion/wire_response_metadata"
 require "./completion/provider_capabilities"
 require "./completion/message"
