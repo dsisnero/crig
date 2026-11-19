@@ -1355,14 +1355,21 @@ module Crig
           enum Kind
             InProgress
             RequiresAction
+            Incomplete
+            BudgetExceeded
             Completed
             Failed
             Cancelled
+            Unknown
           end
 
           getter kind : Kind
+          # The provider's own spelling when the status is one this build does not
+          # name (upstream's `Unknown(String)`), else nil. A reply that reports a
+          # status ahead of this port still reads, and still says what it said.
+          getter raw : String?
 
-          def initialize(@kind : Kind)
+          def initialize(@kind : Kind, @raw : String? = nil)
           end
 
           def self.completed : self
@@ -1373,27 +1380,42 @@ module Crig
             new(Kind::InProgress)
           end
 
+          def self.from_wire(value : String) : self
+            kind = case value
+                   when "in_progress"     then Kind::InProgress
+                   when "requires_action" then Kind::RequiresAction
+                   when "incomplete"      then Kind::Incomplete
+                   when "budget_exceeded" then Kind::BudgetExceeded
+                   when "completed"       then Kind::Completed
+                   when "failed"          then Kind::Failed
+                   when "cancelled"       then Kind::Cancelled
+                   else                        Kind::Unknown
+                   end
+            new(kind, kind.unknown? ? value : nil)
+          end
+
+          # False only for `in_progress` (upstream `!matches!(self, InProgress)`):
+          # `requires_action` needs caller-supplied tool results rather than more
+          # polling, and an unrecognized status should stop a poll loop and be
+          # handled explicitly rather than spin on it.
           # ameba:disable Naming/PredicateName
           def is_terminal : Bool
-            @kind.completed? || @kind.failed? || @kind.cancelled?
+            !@kind.in_progress?
           end
 
           # ameba:enable Naming/PredicateName
 
+          # The spelling the provider uses on the wire.
+          def to_wire : String
+            @raw || @kind.to_s.underscore
+          end
+
           def to_json(json : JSON::Builder) : Nil
-            json.string(@kind.to_s.underscore)
+            json.string(to_wire)
           end
 
           def self.new(pull : JSON::PullParser)
-            case pull.read_string
-            when "in_progress"     then in_progress
-            when "requires_action" then new(Kind::RequiresAction)
-            when "completed"       then completed
-            when "failed"          then new(Kind::Failed)
-            when "cancelled"       then new(Kind::Cancelled)
-            else
-              raise Crig::ProviderError.response("Unknown Gemini interactions status")
-            end
+            from_wire(pull.read_string)
           end
         end
 
@@ -1952,7 +1974,7 @@ module Crig
           end
 
           def interaction_to_completion_response(interaction : Interaction) : Crig::Completion::CompletionResponse(Interaction)
-            raise Crig::ProviderError.response(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).kind})" : "Interaction contained no outputs") if interaction.outputs.empty?
+            raise Crig::ProviderError.response(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).to_wire})" : "Interaction contained no outputs") if interaction.outputs.empty?
             choices = interaction.outputs.compact_map { |output| assistant_content_from_output(output) }
             choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(choices)
             Crig::Completion::CompletionResponse(Interaction).new(

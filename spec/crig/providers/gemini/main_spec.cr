@@ -1024,6 +1024,30 @@ describe Crig::Providers::Gemini::Interactions do
     failed.is_completed.should be_false
   end
 
+  # upstream `InteractionStatus`: every status the provider can report is read
+  # (an unrecognized one verbatim, without rejecting the response), and only
+  # `in_progress` is non-terminal — `requires_action` needs caller-supplied tool
+  # results rather than more polling, so it stops a poll loop.
+  it "reads every interaction status and stops polling on all but in-progress" do
+    statuses = Crig::Providers::Gemini::Interactions::InteractionStatus
+
+    {
+      "in_progress"        => false,
+      "requires_action"    => true,
+      "incomplete"         => true,
+      "budget_exceeded"    => true,
+      "completed"          => true,
+      "failed"             => true,
+      "cancelled"          => true,
+      "some_future_status" => true,
+    }.each do |wire, terminal|
+      statuses.from_json(wire.to_json).is_terminal.should eq(terminal)
+    end
+
+    # An unrecognized status keeps its own spelling on the way out.
+    statuses.from_json(%("some_future_status")).to_json.should eq(%("some_future_status"))
+  end
+
   it "builds the interaction stream path" do
     Crig::Providers::Gemini::Interactions.build_interaction_stream_path("interaction-123").should eq(
       "/v1beta/interactions/interaction-123?stream=true"
