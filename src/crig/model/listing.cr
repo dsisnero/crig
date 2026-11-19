@@ -175,7 +175,10 @@ module Crig
 
       def self.format_response_body_preview(body : Bytes) : String
         preview_len = {body.size, RESPONSE_BODY_PREVIEW_LIMIT}.min
-        preview = String.new(body[0, preview_len])
+        # Upstream previews through `String::from_utf8_lossy`: a body that is not
+        # valid UTF-8 keeps its length but every bad sequence becomes U+FFFD, so
+        # the error's own message stays a valid string.
+        preview = String.new(body[0, preview_len]).scrub
 
         if body.size > RESPONSE_BODY_PREVIEW_LIMIT
           preview += "\n...<truncated #{body.size - RESPONSE_BODY_PREVIEW_LIMIT} bytes>"

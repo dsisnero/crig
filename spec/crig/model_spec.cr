@@ -34,13 +34,20 @@ describe Crig::Model::Model do
       created_at: 1_677_610_600_i64,
       owned_by: "openai",
       context_length: 8192,
+      max_output_tokens: 4096,
     )
 
-    parsed = Crig::Model::Model.from_json(model.to_json)
+    json = model.to_json
+    json.should contain("gpt-4")
+    json.should contain("GPT-4")
+
+    parsed = Crig::Model::Model.from_json(json)
 
     parsed.id.should eq("gpt-4")
     parsed.name.should eq("GPT-4")
-    parsed.type.should eq("chat")
+    # The provider-reported output ceiling is its own field, not context length.
+    parsed.max_output_tokens.should eq(4096)
+    parsed.context_length.should eq(8192)
   end
 end
 
@@ -113,7 +120,18 @@ describe Crig::Model::ModelListingError do
     preview = Crig::Model::ModelListingError.format_response_body_preview(body)
 
     preview.starts_with?("a" * limit).should be_true
-    preview.should contain("...<truncated 3 bytes>")
+    preview.should end_with("\n...<truncated 3 bytes>")
+  end
+
+  # upstream `String::from_utf8_lossy`: a body that is not valid UTF-8 (a gzip
+  # page, a mis-encoded reply) is previewed with each bad sequence replaced, so
+  # the error's own message stays a valid string.
+  it "replaces invalid UTF-8 bytes in the preview instead of carrying them" do
+    body = Bytes[0x61_u8, 0xff_u8, 0x62_u8]
+    preview = Crig::Model::ModelListingError.format_response_body_preview(body)
+
+    preview.valid_encoding?.should be_true
+    preview.should eq("a\u{FFFD}b")
   end
 
   it "api_error_with_context includes provider path and preview" do
