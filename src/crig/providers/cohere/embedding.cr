@@ -28,7 +28,11 @@ module Crig
         getter api_version : ApiVersion
         @[JSON::Field(key: "billed_units")]
         getter billed_units : BilledUnits
-        getter warnings : Array(String)
+        # Upstream's `#[serde(default)]`: a reply that omits `warnings` is a
+        # normal reply, not a decode failure. The default has to sit on the
+        # declaration — an `initialize` parameter default does not make a JSON
+        # key optional.
+        getter warnings : Array(String) = [] of String
 
         def initialize(@api_version : ApiVersion, @billed_units : BilledUnits, @warnings : Array(String) = [] of String)
         end
@@ -47,23 +51,57 @@ module Crig
         end
       end
 
+      # Cohere's `meta.billed_units` (upstream
+      # `providers/cohere/embeddings.rs::BilledUnits`). The token counters are
+      # absent when the request was not billed in tokens — an image embed bills
+      # `images` — so they stay optional; the non-token counters default to zero.
       struct BilledUnits
         include JSON::Serializable
 
-        @[JSON::Field(key: "input_tokens")]
-        getter input_tokens : Int32 = 0
-        @[JSON::Field(key: "output_tokens")]
-        getter output_tokens : Int32 = 0
+        @[JSON::Field(key: "input_tokens", emit_null: false)]
+        getter input_tokens : Int32?
+        @[JSON::Field(key: "output_tokens", emit_null: false)]
+        getter output_tokens : Int32?
         @[JSON::Field(key: "search_units")]
         getter search_units : Int32 = 0
         getter classifications : Int32 = 0
+        getter images : Int32 = 0
 
         def initialize(
-          @input_tokens : Int32 = 0,
-          @output_tokens : Int32 = 0,
+          @input_tokens : Int32? = nil,
+          @output_tokens : Int32? = nil,
           @search_units : Int32 = 0,
           @classifications : Int32 = 0,
+          @images : Int32 = 0,
         )
+        end
+
+        # The token counters straight through; `total_tokens` is the sum of
+        # whichever counters Cohere sent (an embed bills input only, so it
+        # reports `input_tokens` and a total, no `output_tokens`).
+        def to_usage : Crig::Completion::Usage
+          input = @input_tokens.try(&.to_i64)
+          output = @output_tokens.try(&.to_i64)
+          total = if input.nil? && output.nil?
+                    nil
+                  else
+                    (input || 0_i64) + (output || 0_i64)
+                  end
+          Crig::Completion::Usage.new(
+            input_tokens: input,
+            output_tokens: output,
+            total_tokens: total,
+          )
+        end
+
+        # What a caller logs (upstream's `Display` for the units): an absent
+        # token counter prints zero, and images are named only when billed.
+        def to_s(io : IO) : Nil
+          io << "Input tokens: " << (@input_tokens || 0)
+          io << "\nOutput tokens: " << (@output_tokens || 0)
+          io << "\nSearch units: " << @search_units
+          io << "\nClassifications: " << @classifications
+          io << "\nImages: " << @images if @images > 0
         end
       end
 

@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 435 files, 0 failures and `crystal spec` 3746 examples, 0
+Expect `ameba` 435 files, 0 failures and `crystal spec` 3752 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -107,11 +107,11 @@ document `data`, the `WireIds` the request never applied, and three stream-decod
 alignments), the listing preview that was not lossy, VoyageAI's usage counter
 that upstream does not have, the Ollama tool cell that asserted neither the
 tool's description nor its whole schema, DeepSeek's reply that dropped its identity
-and could not decode a cut-off turn, and the `merge` helpers with no cells at
-all.
+and could not decode a cut-off turn, the `merge` helpers with no cells at all, and Cohere's embedding reply,
+which could not decode a reply without warnings.
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **41 `in_progress` rows**, which the
+and a second bucket carries none at all: **33 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
 Gemini's 49 + 87, Anthropic's 42 and Cohere's 21 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
@@ -140,17 +140,18 @@ two gaps), **Anthropic's completion family** (42 rows, four gaps),
 **Cohere's completion family** (21 rows, five gaps), **`model/listing`**
 (13 rows, one gap), the **VoyageAI family** (11 rows, one gap),
 **`ollama/tests`** (8 rows, whose one issue was a cell weaker than upstream's),
-the **DeepSeek family** (8 rows, two gaps) and **`json_utils/tests`** (8 rows,
-two helpers with no cells). The last **commit** is that json_utils slice, which
-carried this plan refresh with it, so `git log` starts there.
+the **DeepSeek family** (8 rows, two gaps), **`json_utils/tests`** (8 rows,
+two helpers with no cells) and **Cohere's `embeddings`** (8 rows, two gaps). The
+last **commit** is that Cohere slice, which carried this plan refresh with it, so
+`git log` starts there.
 
-**Then, in order (no marker rows left, plus the 41 `in_progress` bucket):**
+**Then, in order (no marker rows left, plus the 33 `in_progress` bucket):**
 
 1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**41 rows**, the re-base's demotions from the spec-monolith split: none
+   (**33 rows**, the re-base's demotions from the spec-monolith split: none
    carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **Cohere's `embeddings`/`mod.rs` (8 rows)** — then Gemini's
-   `streaming/tests` 6, the two OpenAI `tests` groups 10 and a scattering of
+   slice is **Gemini's `streaming/tests` (6 rows)** — then the two OpenAI
+   `tests` groups (10), the epub loader's 4, the request's 4 and a scattering of
    others. `awk -F'\t' '$3 ==
    "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
    per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
@@ -204,7 +205,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (435 files, 3,746 examples,
+make inventory` must be green at the current commit (435 files, 3,752 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -239,12 +240,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3746 examples, 0 failures, 0 errors
+crystal spec                           # 3752 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the `json_utils` group (this commit; `make format`, `make lint`,
-`make test`): 435 linted files and 3,746 passing examples, 3,721 ledger items. The
+Last green with Cohere's embeddings (this commit; `make format`, `make lint`,
+`make test`): 435 linted files and 3,752 passing examples, 3,721 ledger items. The
 gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -498,6 +499,26 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **Cohere's `/v1/embed` reply** (8 rows), and **two gaps**. **A reply
+  that did not carry `warnings` could not be decoded**: upstream's
+  `Meta#warnings` is `#[serde(default)]`, but the port's field had only an
+  `initialize` parameter default, and Crystal's `JSON::Serializable` reads a
+  field's default off the *declaration* — so the default never applied and a
+  documented reply (`meta` with `api_version` and `billed_units` alone) raised
+  `Missing JSON attribute: warnings`. It is declared with the default now.
+  **`BilledUnits` could not describe an image embed**: upstream keeps the token
+  counters optional (an image embed bills `images`, never tokens), defaults
+  `search_units`/`classifications`/`images`, maps a usage whose total is the sum
+  of whichever counters were billed, and renders a `Display` naming images only
+  when billed. The port had non-optional counters that read `0` when absent,
+  no `images` at all, and neither helper — so an image embed's billing was
+  dropped and an unbilled counter was reported as zero. All four landed, with
+  the text and image embedding wires now sharing that one type (the wire's
+  private `EmbeddingBilledUnits` duplicate is retired), which is how upstream
+  spells it. Coverage: `spec/crig/providers/cohere/embedding_reply_spec.cr`
+  (6 cells; the units and the warnings cells red first). The bucket falls
+  41 → 33. Next: Gemini's `streaming/tests` (6 rows).
 
 - Phase 13 — **`json_utils/tests`** (8 rows), and **the only gap was evidence**:
   `merge` and `merge_inplace` had no cells at all, so nothing pinned the rule
