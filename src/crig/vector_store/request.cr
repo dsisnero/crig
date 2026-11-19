@@ -112,23 +112,89 @@ module Crig
         from_json_value(JSON.parse(payload))
       end
 
+      # The type's wire form (upstream's derived serde): **externally tagged with
+      # tuple variants**, so a leaf is `{"eq": ["key", value"]}` and a
+      # composition `{"and": [lhs, rhs]}`.
       def self.from_json_value(value : JSON::Any) : self
-        hash = value.as_h
-        kind = Kind.parse(hash["kind"].as_s)
-        key = hash["key"]?.try(&.as_s?)
-        parsed_value = hash["value"]?.try do |entry|
-          {% if V == JSON::Any %}
-            entry
-          {% elsif V == Nil %}
-            nil
-          {% else %}
-            V.from_json(entry.to_json)
-          {% end %}
-        end
-        lhs = hash["lhs"]?.try { |entry| from_json_value(entry) }
-        rhs = hash["rhs"]?.try { |entry| from_json_value(entry) }
+        pair = tag_pair(value)
+        case name = pair[0]
+        when "eq", "gt", "lt"
+          arguments = pair[1].as_a?
+          raise FilterError.type_error("A leaf filter needs its key and value") if arguments.nil? || arguments.size != 2
 
-        new(kind, key: key, value: parsed_value, lhs: lhs, rhs: rhs)
+          key = arguments[0].as_s? || raise FilterError.type_error("A filter key must be a string")
+          leaf = leaf_value_from(arguments[1])
+          case name
+          when "eq" then eq(key, leaf)
+          when "gt" then gt(key, leaf)
+          else           lt(key, leaf)
+          end
+        when "and", "or"
+          arguments = pair[1].as_a?
+          raise FilterError.type_error("A composed filter needs both sides") if arguments.nil? || arguments.size != 2
+
+          lhs = from_json_value(arguments[0])
+          rhs = from_json_value(arguments[1])
+          name == "and" ? lhs.and_(rhs) : lhs.or_(rhs)
+        else
+          raise FilterError.type_error("Unknown filter kind: #{name.inspect}")
+        end
+      end
+
+      private def self.leaf_value_from(value : JSON::Any) : V
+        {% if V == JSON::Any %}
+          value
+        {% elsif V == Nil %}
+          nil
+        {% else %}
+          V.from_json(value.to_json)
+        {% end %}
+      end
+
+      # The tag and its tuple from an externally tagged filter document: exactly
+      # one key, whose value is the two-element tuple every variant spells.
+      private def self.tag_pair(value : JSON::Any) : Tuple(String, JSON::Any)
+        hash = value.as_h? || raise FilterError.type_error("A filter must be a JSON object")
+        raise FilterError.type_error("A filter needs exactly one tag") unless hash.size == 1
+
+        name, tuple = hash.first
+        {name, tuple}
+      end
+
+      # The wire form (upstream's derived serde): the tag over the tuple, with a
+      # leaf writing its key and value and a composition its two sides.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          case @kind
+          in .eq?
+            json.field "eq" { write_leaf(json, scalar_key, leaf_value) }
+          in .gt?
+            json.field "gt" { write_leaf(json, scalar_key, leaf_value) }
+          in .lt?
+            json.field "lt" { write_leaf(json, scalar_key, leaf_value) }
+          in .and?
+            json.field "and" do
+              json.array do
+                left_filter.to_json(json)
+                right_filter.to_json(json)
+              end
+            end
+          in .or?
+            json.field "or" do
+              json.array do
+                left_filter.to_json(json)
+                right_filter.to_json(json)
+              end
+            end
+          end
+        end
+      end
+
+      private def write_leaf(json : JSON::Builder, key : String, value : V) : Nil
+        json.array do
+          json.string(key)
+          value.to_json(json)
+        end
       end
 
       def satisfies(value : JSON::Any) : Bool
@@ -267,13 +333,46 @@ module Crig
         from_json_value(JSON.parse(payload))
       end
 
+      # The request's wire form (upstream's derived serde): every field, null
+      # where absent, with the filter in its own tagged shape.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "query", @query
+          json.field "samples", @samples
+          json.field "threshold", @threshold
+          json.field "additional_params" do
+            if params = @additional_params
+              params.to_json(json)
+            else
+              json.null
+            end
+          end
+          json.field "filter" do
+            if filter = @filter
+              filter.to_json(json)
+            else
+              json.null
+            end
+          end
+        end
+      end
+
       def self.from_json_value(value : JSON::Any) : self
         hash = value.as_h
         query = hash["query"].as_s
         samples = hash["samples"].as_i64.to_u64
-        threshold = hash["threshold"]?.try { |entry| entry.raw.as(Float64 | Int64).to_f64 }
-        additional_params = hash["additional_params"]?
-        filter = hash["filter"]?.try do |entry|
+        # A field the document carries as `null` is absent, as an `Option` reads
+        # it: the request writes every field, so a read-back sees all of them.
+        threshold = present(hash["threshold"]?).try do |entry|
+          case raw = entry.raw
+          when Nil     then raise FilterError.type_error("A threshold must be a number")
+          when Float64 then raw
+          when Int64   then raw.to_f64
+          else              raise FilterError.type_error("A threshold must be a number")
+          end
+        end
+        additional_params = present(hash["additional_params"]?)
+        filter = present(hash["filter"]?).try do |entry|
           {% if F == JSON::Any %}
             entry
           {% elsif F == Nil %}
@@ -290,6 +389,12 @@ module Crig
           additional_params: additional_params,
           filter: filter,
         )
+      end
+
+      private def self.present(value : JSON::Any?) : JSON::Any?
+        return if value.nil? || value.raw.nil?
+
+        value
       end
 
       def map_filter(& : F -> T) : VectorSearchRequest(T) forall T

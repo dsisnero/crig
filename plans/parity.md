@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 454 files, 0 failures and `crystal spec` 3811 examples, 0
+Expect `ameba` 455 files, 0 failures and `crystal spec` 3821 examples, 0
 failures at this commit.
 
 Two artifacts of a past outage are expected and are **not** problems: a
@@ -96,49 +96,49 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 piece by piece, each piece red-first and each committed alone; what has landed is
 listed under **Last landed** below and itemized in `plans/v43.md`'s effect-bus
 bullet. **The answer half is complete** (`Outcome` and every payload it
-carries), and the request payloads have started (`EmbedInputs`, `RerankRequest`,
-`MemoryOp`). What is left of it: `RetrieveQuery`, `CompletionRequest`'s wire,
-`EffectKind` and `EffectRecord`, the two descriptors' tagged serde, the
-observation log, the erased model/local wire, the provider registry's live half
-and the dispatch-context surfaces.
+carries), and **the request payloads are complete** (`EmbedInputs`,
+`RerankRequest`, `MemoryOp`, `RetrieveQuery`). What is left of it:
+`CompletionRequest`'s wire, `EffectKind` and `EffectRecord`, the two
+descriptors' tagged serde, the observation log, the erased model/local wire, the
+provider registry's live half and the dispatch-context surfaces.
 
-**The next slice: `RetrieveQuery`, and the vector-search wire it needs.** It is
-the last request payload with no prerequisite of its own, and it drags one
-decision:
+**The next slice: `CompletionRequest`'s wire form** — the last prerequisite of
+`EffectKind`. It has two pieces:
 
-- upstream reference: `effect/mod.rs` — `RetrieveQuery`, tagged `query`, with
-  `TopN { req }` and `TopNIds { req }`, where `req` is
-  `VectorSearchRequest<Filter<serde_json::Value>>`. That request's serde is
-  derived (`query`/`samples`/`threshold`/`additional_params`/`filter`, the last
-  four null when absent) and **`Filter`'s is externally tagged with tuple
-  variants**: `{"eq": ["key", value]}`, `{"and": [lhs, rhs]}`, lowercase.
-- **the decision**: the port's `Crig::VectorStore::Filter` reads a *different*
-  document shape — `{"kind":"eq","key":…,"value":…}` — because its
-  `from_json_value` is the **in-memory store's caller-facing argument format**
-  (`VectorSearchRequest.from_json(args)` in `in_memory_store.cr`), not upstream's
-  serde. Decide whether the type grows upstream's serde beside that store format
-  (documented as two contracts: the type's wire and the store's args) or whether
-  the store format is retired; write the answer here and in `plans/v43.md`.
-  Either way `VectorSearchRequest` needs its writer, and `Filter` needs
-  upstream's tuple-tagged one for the bus.
-- files: `src/crig/effect/retrieve_query.cr`, plus
-  `src/crig/vector_store/request.cr` for the wire form.
-- spec: `spec/crig/effect/retrieve_query_spec.cr` — both variants, the tag, and
-  a round trip through the request and its filter.
-- keep green: `spec/crig/vector_store/**` (the store's argument format),
-  `spec/crig/effect/request_payloads_spec.cr`.
+- upstream reference: `completion/request.rs` — `CompletionRequest`'s serde is
+  derived, so every field is written and null where absent: `model`,
+  `chat_history`, `documents`, `tools`, `temperature`, `max_tokens`,
+  `tool_choice`, `additional_params`, `output_schema`. `record_telemetry_content`
+  is `#[serde(skip)]`.
+- **the decision**: the port's `CompletionRequest` carries two fields upstream
+  has no wire for — `preamble` and `provider_tools` (Phase 1's deferred
+  preamble item and the port's provider-tool storage). They stay **off** the
+  wire: upstream's field set is the contract, so a read-back starts without them
+  and the cell should say so rather than pretend a round trip restores them.
+- **the second decision**: `ToolChoice#to_json` is today the *provider* encoding
+  (`{"type":"auto"}`, `{"type":"specific","function_names":[…]}`) and three
+  provider wires call it; upstream's normalized serde is externally tagged
+  (bare `"auto"`/`"none"`/`"required"`, `{"specific":{"function_names":[…]}}`).
+  Rename the provider encoder (`to_provider_json` and its three call sites) so
+  `to_json` can be the type's serde, rather than teaching the request writer a
+  third spelling.
+- files: `src/crig/completion/request.cr` (the wire form), `message.cr`
+  (`ToolChoice`) and the three provider call sites.
+- spec: `spec/crig/completion/completion_request_wire_spec.cr` — the field set
+  with every null written, a populated request, both directions, the
+  off-the-wire port fields, and `ToolChoice`'s two spellings.
+- keep green: the provider request-body cells (they pin the provider encoding),
+  `spec/crig/completion/**`.
 
-**Then, in order, inside the bus:** `CompletionRequest`'s wire form (which
-`EffectKind::Completion` carries, and which needs upstream's `ToolChoice`
-spelling — bare `"auto"`/`"none"`/`"required"`, `{"specific": …}` — beside the
-provider encoding `to_json` is today), then `EffectKind` with `#family`/`#name`/
-`#streams`, then `EffectRecord`, then the descriptors' tagged serde, the
-observation log (48 rows), the erased model/local wire (21), the provider
-registry's live half (8) and the dispatch-context surfaces (13).
+**Then, in order, inside the bus:** `EffectKind` with `#family`/`#name`/
+`#streams` (upstream's `Custom` label is a plain string on the wire), then
+`EffectRecord`, then the descriptors' tagged serde, the observation log (48
+rows), the erased model/local wire (21), the provider registry's live half (8)
+and the dispatch-context surfaces (13).
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,192 / 278 / 86 / 165, with no marker
+`intentional_divergence`; the counts are 3,193 / 277 / 86 / 165, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -183,7 +183,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (454 files, 3,811 examples,
+make inventory` must be green at the current commit (455 files, 3,821 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -223,13 +223,13 @@ round-trips.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 454 files, 0 failures (~10 min first compile)
-crystal spec                           # 3811 examples, 0 failures, 0 errors
+ameba src spec                         # 455 files, 0 failures (~10 min first compile)
+crystal spec                           # 3821 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the three request payloads (this commit; `make format`, `make
-lint`, `make test`): 454 linted files and 3,811 passing examples, 3,721 ledger
+Last green with `RetrieveQuery` (this commit; `make format`, `make
+lint`, `make test`): 455 linted files and 3,821 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -479,10 +479,28 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), and **three of the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`) — all red first. Next: `RetrieveQuery` and the `Filter` wire decision, then `CompletionRequest`'s wire, then `EffectKind` and `EffectRecord`. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,192), `missing` (278, registered in Phases 1, 3, 8, 9 and 12), `partial` (86) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) — all red first. Next: `CompletionRequest`'s wire, then `EffectKind` and `EffectRecord`. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,193), `missing` (277, registered in Phases 1, 3, 8, 9 and 12), `partial` (86) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **`RetrieveQuery`, and the vector-search wire it needed** (3 ledger
+  rows): the retrieval request (`query`-tagged `top_n`/`top_n_ids` with the search
+  under `req`) plus the two wire forms it sits on — `VectorSearchRequest` (every
+  field written, null where absent, a field the document carries as `null` read
+  back as absent, which is an `Option`'s reading) and **`Filter`, whose document
+  shape was the port's own invention**. Upstream's filter serde is externally
+  tagged with tuple variants (`{"eq": ["key", value]}`, `{"and": [lhs, rhs]}`);
+  the port read `{"kind":"eq", …}` — a shape no cell pinned and no caller beyond
+  the in-memory store's argument document, so it is **retired rather than kept
+  beside a second contract**: upstream's shape is now the type's one wire form,
+  in both directions, and the store's argument document follows it. Coverage:
+  `spec/crig/effect/retrieve_query_spec.cr` (3 cells) and
+  `spec/crig/vector_store/request_wire_spec.cr` (7 cells), red first. Next:
+  `CompletionRequest`'s wire form — with its two recorded decisions (the port's
+  `preamble`/`provider_tools` stay off the wire, and `ToolChoice` needs its
+  provider encoding renamed before `to_json` can be the type's serde) — then
+  `EffectKind` and `EffectRecord`.
 
 - Phase 12 — **three of the bus's request payloads** (3 ledger rows):
   `EmbedInputs` (`modality`-tagged with the inputs under `inputs` — texts or
@@ -645,8 +663,8 @@ override them with `JevConfig#with_endpoint` / `#model`.
   **no** `encrypted_content` key at all and pins the one summary part under the
   item's id). The bucket now has its own guard: `spec/crig/ledger_triage_spec.cr`
   holds it at a hard zero beside the marker ratchet, so a row either names the
-  cell that covers it or the gap it stands for. The ledger reads: 3,192
-  `ported`, 278 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 86
+  cell that covers it or the gap it stands for. The ledger reads: 3,193
+  `ported`, 277 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 86
   `partial` and 165 `intentional_divergence`. Next: Phase 12's effect bus, the
   largest registered block.
 
@@ -2528,7 +2546,7 @@ way and update the index in the same commit.
   second opinion: when they disagree, the curated row and its `crystal_refs`
   win.
 - Every ledger row is triaged (no marker, no `in_progress`). The **registered
-  gaps** are the 278 `missing` rows (Phases 1, 3, 8, 9 and 12), the 86 `partial`
+  gaps** are the 277 `missing` rows (Phases 1, 3, 8, 9 and 12), the 86 `partial`
   rows and the 165 documented `intentional_divergence` rows.
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` (the adversarial harness exists:

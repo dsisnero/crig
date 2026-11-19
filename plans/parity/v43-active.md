@@ -12,12 +12,13 @@
 > answer (`EmbedOutputs`, which brought the two embedding reply types' wire
 > forms), the rerank, tool-output and tool-result wire forms, **`Outcome`
 > itself — the answer half is complete** (with its decision on record: the bus
-> carries the erased `CompletionResponse(JSON::Any)`), and three of the request
-> payloads (`EmbedInputs`, `RerankRequest`, `MemoryOp`). **Next slice:
-> `RetrieveQuery`**, with the decision its `Filter` needs (upstream's serde is
-> tuple-tagged; the port's reader is the in-memory store's argument format), then
-> `CompletionRequest`'s wire, then `EffectKind` and `EffectRecord`. The whole
-> ledger is triaged: markers 1,293 → 0 and the
+> carries the erased `CompletionResponse(JSON::Any)`), and **the request
+> payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery` — the
+> last with the vector-search wire, whose `Filter` document form was the port's
+> own invention and is retired in favour of upstream's tuple-tagged serde).
+> **Next slice: `CompletionRequest`'s wire**, with its two recorded decisions,
+> then `EffectKind` and `EffectRecord`. The whole ledger is triaged: markers
+> 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
 > the slice detail and the queue.
