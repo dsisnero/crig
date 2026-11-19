@@ -101,22 +101,50 @@ the live context that numbers sends). What is left of Phase 12: the erased
 model/local wire, the provider registry's live half, the dispatch-context
 surfaces and everything that dispatches.
 
-**The next slice: the erased model and the local wire** (`driver/dyn_model.rs`
-and `driver/local.rs`, 21 ledger rows):
+**The next slice: `DynModel`, the erased model** (14 of the item's 21 rows). The
+item's other half, `Local`, stays registered and is **design-blocked** — see
+below; a session that starts the whole 21-row item will stall on it, so take
+`DynModel` first.
 
-- upstream reference: `driver/dyn_model.rs` — `DynModel` (a type-erased `Model`:
-  a boxed wire and a boxed stream of frames, so a host can hold models of
-  different wires in one collection) and `DynHttpClient`; `driver/local.rs` —
-  `Local<Op>`, the wire whose transport *is* the runtime. Both are what the
-  provider registry's live half and the serve handler wait on, so they are the
-  next thing that unblocks anything.
-- files: `src/crig/driver/dyn_model.cr` and `src/crig/driver/local.cr` (the
-  driver's fixed-wire half lives in `src/crig/driver/` today).
-- spec: `spec/crig/driver/dyn_model_spec.cr` — a collection of differently wired
-  models driven through one handle, the stream path as well as the unary one,
-  and the port's `Driver::Model` behaviour preserved through the erasure.
-- keep green: `spec/crig/driver/**`, and the corpus cells that ride
+- upstream reference: `driver/dyn_model.rs` — `DynModel<Op>` holds an
+  `Arc<dyn ErasedModel<Op>>`, a private object-safe mirror of the two calls a
+  `Model` answers (`describe` and `open(request, mode, observation)`), so every
+  call runs the same driver the concrete model runs: the same spans, the same
+  request ids, the same fold, the same error enrichment. `Model#erase` builds
+  one, `From<Model<W, T>>` for it, and the handle is `Clone` (clones share the
+  model). The four cells are `an_erased_model_names_its_wire`,
+  `an_erased_unary_call_matches_the_direct_call_and_its_span`,
+  `an_erased_stream_yields_the_direct_stream_item_for_item` and
+  `an_erased_call_on_a_borrowed_prompt_outlives_the_prompt`.
+- **the design it needs**, because Crystal has no traits and no existential
+  types, and the agent's "runtime-erased `ModelHandle`" is only a comment (the
+  agent is generic over `M`, so there is no idiom to copy): state one
+  `abstract class ErasedModel(Op, Request, Response, Stream)` whose two methods
+  are `describe` and `open(request, mode, observation)` returning the erased
+  stream handle, then a `Model(W, T)` subclass adapter that forwards to the
+  driver, and a `DynModel(Op, Request, Response, Stream)` that holds it. The
+  stream handle is the part to design first: `Streaming::WireStreamed` threads
+  `Op`/`Event`/`End`/`Fold` explicitly, so the erased stream must box those
+  behind its own abstract class (the same move, one level down).
+- **the scaffolding the cells need**: a mock completion model (upstream's
+  `test_utils::MockCompletionModel`/`MockStreamEvent`/`MockTurn`) and the span
+  assertions that ride it. Check `spec/support` for what already exists before
+  writing more: a scripted transport does, a mock *model* probably does not.
+- files: `src/crig/driver/dyn_model.cr`, one `Model#erase` method.
+- spec: `spec/crig/driver/dyn_model_spec.cr`.
+- keep green: `spec/crig/driver/model_spec.cr` and the corpus cells that ride
   `Driver::Model`.
+
+**`Local` is design-blocked and stays registered** (`driver/local.rs`, 7 rows):
+the driver reaches a wire's parts through constant lookups (`W::Op`,
+`W::Op::Event`, `W::Op::End`, `W::Op::Fold`), and `alias Op = <type parameter>`
+is a compile error — checked by probe: `Local(OpA)::Op` does not even parse — so
+one generic `Local(Op)` class cannot serve several operations. It needs either
+the wire stated (or generated) per operation, or a driver variant that takes the
+operation explicitly. Upstream also bounds it `Op: Operation<Emit = Free>`, which
+is why a completion has no local wire. Its three cells and what they demand are
+in `plans/v43.md`'s Phase 12 deferred list; do not start it without deciding the
+per-operation question first.
 
 **Then:** the provider registry's live half (8) and the dispatch-context
 surfaces (13), then Phase 13's corpus/release gate.
