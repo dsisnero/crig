@@ -1,4 +1,5 @@
 require "./serve/serving_policy"
+require "./serve/dispatch"
 
 module Crig
   # Handler serving (upstream `serve`, #2538): the driver's queue and ordering

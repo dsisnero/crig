@@ -29,8 +29,8 @@
 > the exchange carries it, the driver closes the attempt) and **the reply-side
 > closing** for a streamed attempt, and **the registry's model door** (a
 > configuration or reference becomes a running model). **Next slice:
-> `Dispatch`/`Reply`**, the serve layer's two values — `ErasedHandler` and the
-> registry's handler door sit on top of them. The local wire (7 rows) stays
+> `Reply`** — `Dispatch` landed, and `Serve`/`ErasedHandler` sit on top of the
+> two together. The local wire (7 rows) stays
 > registered because it is design-blocked: `alias Op = <type parameter>` is a
 > compile error, so one generic `Local(Op)` cannot serve several operations. The
 > whole
