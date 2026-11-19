@@ -7,11 +7,13 @@
 > **Being worked on now:** the ledger's **triage drain is complete** — the
 > re-base's markers went **1,293 → 0**, one family per commit, with a hard-zero
 > ratchet holding them there. What remains on the ledger is the `in_progress`
-> bucket the ratchet could not see (**288 rows**, demoted when the spec monolith
-> split; OpenRouter's 77 are already re-pointed) and the work items each phase
-> holds. The next feature is a family from that bucket; `plans/parity.md`'s
-> **Pick up here** carries the queue and the list of surfaces already registered
-> to Phases 1, 3, 8, 9 and 12.
+> bucket the ratchet could not see (**239 rows**, demoted when the spec monolith
+> split; OpenRouter's 77 and Gemini's legacy completion surface's 49 are already
+> re-pointed) and the work items each phase holds. The next feature is Gemini's
+> `interactions_api/` rows (87 — the legacy request builder the port has, plus the
+> Interactions wire Phase 9 owns); `plans/parity.md`'s **Pick up here** carries the
+> queue and the list of surfaces already registered to Phases 1, 3, 8, 9 and
+> 12.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is

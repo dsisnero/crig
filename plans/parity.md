@@ -104,9 +104,9 @@ the trace targets (`LogTarget`/`trace_json`), which the port had never ported at
 all.
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **298 `in_progress` rows**, which the
-re-base demoted when the old spec monolith split (375 until OpenRouter's 77 were
-re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
+and a second bucket carries none at all: **239 `in_progress` rows**, which the
+re-base demoted when the old spec monolith split (375 until OpenRouter's 77 and
+Gemini's legacy completion surface's 49 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
 Copilot, Anthropic, Gemini, VoyageAI, Ollama, **OpenRouter**, llama.cpp and
 Mistral provider families, the `internal` family (`Thoughts`, `LogTarget`,
@@ -127,38 +127,34 @@ cell is now pinned to the exact bytes), **`operation`** (10 rows, where
 compiled the session's turn path for the first time and found four bugs), and the
 **last four groups** (49 rows — `observe`/`model` mapped or registered,
 `test_utils` recorded against the port's own support files, and the upstream test
-corpus recorded in its adoption item). The last **feature** commit is that final
-slice, which carried this plan refresh with it, so `git log` starts there.
+corpus recorded in its adoption item), and **Gemini's legacy completion surface**
+(49 `in_progress` rows, verified whole). The last **commit** is that verification,
+which carried this plan refresh with it, so `git log` starts there.
 
-**Then, in order (244 marker rows, plus the 298 `in_progress` bucket the ratchet cannot see):**
+**Then, in order (no marker rows left, plus the 239 `in_progress` bucket):**
 
-1. **The ledger triage is drained.** What is left in Phase 13 is **not** row
-   triage: the `in_progress` bucket the ratchet could not see (**288 rows**, the
-   re-base's demotions from the spec-monolith split) and the registered work
-   items each phase holds. The next slice is a family from that bucket — the
-   notes name the file each row expected, and OpenRouter's 77 showed the pattern:
-   re-point the evidence, and expect roughly one real gap per family.
+1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
+   (**239 rows**, the re-base's demotions from the spec-monolith split: none
+   carry a marker, and each note says "re-point or record the gap"). The next
+   slice is **Gemini's `interactions_api/`** (87 rows — the legacy request builder
+   the port has in `src/crig/providers/gemini/interactions_api.cr`, plus the
+   Interactions *wire* Phase 9 owns; sorting the two apart is the work, and the
+   wire half is already registered there). After that the families are small:
+   `anthropic/completion` 28 + its streaming cells 11, `cohere/completion` 21,
+   `model/listing/tests` 13, `voyageai` 11, `ollama/tests` 8, `deepseek` 8,
+   `json_utils/tests` 8 and a scattering of others. `awk -F'\t' '$3 ==
+   "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
+   per family (OpenRouter's 77 hid one, Gemini's legacy 49 hid none).
 2. **Then the phases whose deferred items are waiting**: Phase 12's effect bus and
    erased-handler runtime (which also carries the observation log, the pull
    protocol and the corpus cells that need it), Phase 9's Gemini wires (which
    Phase 8's `Model::caching` waits on), and Phase 3's client collapse (which
    carries the env-reader adoption).
-2. **The `in_progress` bucket the ratchet cannot see — 298 rows.** The re-base
-   demoted them when the old spec monolith was split, so none carry a triage
-   marker and all of them still say *"No Crystal reference survived the re-base;
-   re-point or record the gap."* OpenRouter's 77 are done (every row needed its
-   evidence back, and exactly one — the bare preferences object — was a real
-   gap). Take them one family at a time; each note names the file the row
-   expected. `awk -F'\t' '$3 == "in_progress"'` on the ledger counts the bucket.
-3. **The upstream test corpus (25 rows: `tests/*.rs` 14 + `tests/common` 11).**
-   This is Phase 13's own "adopt the new upstream test corpus" item, not a
-   family: `pull_protocol.rs`, `out_of_tree_decoder.rs`,
-   `openai_responses_websocket.rs`, `streaming_conformance_websocket.rs`,
-   `websocket_handshake_rejection.rs`, `websocket_off_runtime.rs`,
-   `model_programs.rs`, `reqwest_no_ca_store.rs`,
-   `responses_observation_projection.rs`, `driver_adoption.rs` and the websocket
-   script helper. Port each as a focused Crystal spec, and either way update its
-   row.
+3. **The upstream test corpus's remaining files** are recorded in Phase 13's
+   adoption item (`pull_protocol`'s seven with the effect bus, `driver_adoption`'s
+   three as upstream-only static checks, `out_of_tree_decoder` as a Rust-only
+   bound, and two of `websocket_off_runtime` ported as the scripted-session
+   cells).
 
 **Already registered — do not re-port, and do not re-triage as `missing`:**
 
@@ -476,9 +472,23 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (slices A–C: the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix` with `Cassette.matrix` selection, multi-document reads and the partial-read verify; read from the pinned corpora, no shard); the effect-log/ECS/bedrock halves and the remaining packaging decisions are pending |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are draining behind a second one: **1,293 → 244**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 298**, OpenRouter's 77 rows done. The marker ratchet is at **0** — **the triage drain is complete** — and the `in_progress` bucket (288 rows) is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **Gemini's legacy completion surface, verified whole** (49 rows from
+  the `in_progress` bucket). The 27 symbols of `providers/gemini/completion.rs`
+  (the eight preview model ids, `Role`, `FinishReason`, `flatten_schema`,
+  `AdditionalParameters` with its helpers, and the request/reply types), the 4 of
+  `embedding.rs` and the 18 upstream completion cells all map onto
+  `src/crig/providers/gemini/completion.cr`, `embedding.cr` and
+  `spec/crig/providers/gemini/main_spec.cr`. The schema machinery matches upstream
+  exactly: `flatten_schema` resolves a `$ref` by replacing the object (siblings
+  dropped, as upstream drops them), accepts only `#/$defs/…` and
+  `#/definitions/…`, and makes a non-object `$defs`, an unsupported form and a
+  missing reference request failures. The bucket falls 288 → 239. Next: the
+  family's `interactions_api/` rows (87 — the legacy request builder the port
+  has, plus the wire Phase 9 owns).
 
 - Phase 13 — **the last four groups, and the triage drain closes at 0.**
   `observe`'s three rows and the observation comparison are registered in Phase 12
