@@ -59,6 +59,12 @@ describe Crig::Completion::Request::CompletionRequest do
 
     documents_message = request.messages_for_telemetry.first
     documents_message.content.to_a.size.should eq(2)
+    # upstream `test_normalize_documents_with_documents`: each document goes to
+    # the provider as the text `Display` renders, wrapper and newlines included.
+    telemetry_document_texts(documents_message).should eq([
+      "<file id: doc-1>\nfirst\n</file>\n",
+      "<file id: doc-2>\nsecond\n</file>\n",
+    ])
     request.normalized_documents.should_not be_nil
   end
 

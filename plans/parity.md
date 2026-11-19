@@ -110,10 +110,11 @@ tool's description nor its whole schema, DeepSeek's reply that dropped its ident
 and could not decode a cut-off turn, the `merge` helpers with no cells at all, Cohere's embedding reply that could
 not decode a reply without warnings, Gemini's usage counters that read zero
 when the metadata omitted them, the OpenAI test groups, which needed no gap at all,
-and the epub loader's second-level error handling, which had no cell.
+the epub loader's second-level error handling, and the request's document
+rendering, which was only checked by substring.
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **13 `in_progress` rows**, which the
+and a second bucket carries none at all: **9 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
 Gemini's 49 + 87, Anthropic's 42 and Cohere's 21 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
@@ -146,17 +147,17 @@ the **DeepSeek family** (8 rows, two gaps), **`json_utils/tests`** (8 rows,
 two helpers with no cells), **Cohere's `embeddings`** (8 rows, two gaps) and
 **Gemini's `streaming/tests`** (6 rows, one gap) and the **two OpenAI `tests`
 groups** (10 rows, verified whole) and the **epub loader** (4 rows, one cell
-missing). The last **commit** is that epub slice, which carried this plan
-refresh with it, so `git log` starts there.
+missing) and the **request's document cells** (4 rows, one strengthening). The
+last **commit** is that request slice, which carried this plan refresh with it,
+so `git log` starts there.
 
-**Then, in order (no marker rows left, plus the 13 `in_progress` bucket):**
+**Then, in order (no marker rows left, plus the 9 `in_progress` bucket):**
 
 1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**13 rows**, the re-base's demotions from the spec-monolith split: none
+   (**9 rows**, the re-base's demotions from the spec-monolith split: none
    carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **the request's document cells (4 rows)** — then the file loader's
-   2, three transcript/stream cells and the Hugging Face and Perplexity constants
-   (5). `awk -F'\t' '$3 ==
+   slice is **the file loader (2 rows)** — then the Hugging Face, Perplexity
+   and transcript cells (3 + 2 + 2), which are the last of the bucket. `awk -F'\t' '$3 ==
    "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
    per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
    hid two, Anthropic's 42 hid four, Cohere's 21 hid five).
@@ -503,6 +504,18 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **the request's document cells** (4 rows), and **one cell was only
+  a substring check**. The two `Display` cells already pinned the whole
+  rendering (id wrapper, sorted metadata line, trailing newline), and the
+  "no documents" cell was there; but `test_normalize_documents_with_documents`
+  was covered by a cell that asserted only the *count* of document parts and
+  that one of them contained the text. Upstream pins the exact provider string —
+  `<file id: doc-1>\nfirst\n</file>\n` — because that is what a provider receives,
+  wrapper and newlines included, so a missing wrapper or a stray newline would
+  change every request carrying a document and pass the port's cell. It asserts
+  both documents' whole strings now. The bucket falls 13 → 9. Next: the file
+  loader (2 rows).
 
 - Phase 13 — **the epub loader** (4 rows), and **one cell was missing**. Three of
   upstream's cells were already covered (by-chapter with errors preserved, a
