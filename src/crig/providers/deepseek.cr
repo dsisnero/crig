@@ -227,14 +227,37 @@ module Crig
         def initialize(@id : String, @function : Function, @index : Int32 = 0, @type : ToolType = ToolType::Function)
         end
 
-        def self.from_json_value(value : JSON::Any) : self
+        def self.from_json_value(value : JSON::Any, truncated : Bool = false) : self?
           hash = value.as_h
+          raw = hash["function"]?.try { |function| function["arguments"]?.try(&.as_s?) }
+          # A call whose arguments never closed was cut off by the output budget
+          # when the choice says so, and is dropped; otherwise a broken reply
+          # stays loud (upstream
+          # `deserialize_choices_dropping_incomplete_tool_calls`).
+          if raw.nil? || raw.strip.empty? || !arguments_parse?(raw)
+            return if truncated
+
+            raise Crig::ProviderError.response("DeepSeek tool call arguments are not valid JSON")
+          end
+          function = hash["function"]?
+          raise Crig::ProviderError.response("DeepSeek tool call carried no function") unless function
+
           new(
             hash["id"].as_s,
-            Function.from_json_value(hash["function"]),
+            Function.from_json_value(function),
             hash["index"]?.try(&.as_i) || 0,
             ToolType.from_wire(hash["type"]?.try(&.as_s?)),
           )
+        end
+
+        # Whether an argument string is one whole JSON value (upstream
+        # `json_utils::parse_tool_arguments`): a call cut off by the budget
+        # leaves a fragment that does not parse.
+        private def self.arguments_parse?(raw : String) : Bool
+          JSON.parse(raw)
+          true
+        rescue JSON::ParseException
+          false
         end
 
         def self.from_core(tool_call : Crig::Completion::ToolCall) : self
@@ -311,7 +334,7 @@ module Crig
           new(Kind::ToolResult, content, tool_call_id: tool_call_id)
         end
 
-        def self.from_json_value(value : JSON::Any) : self
+        def self.from_json_value(value : JSON::Any, truncated : Bool = false) : self
           hash = value.as_h
           role = hash["role"].as_s
           case role
@@ -320,10 +343,15 @@ module Crig
           when "user"
             user(hash["content"].as_s, hash["name"]?.try(&.as_s?))
           when "assistant"
+            tool_calls = [] of ToolCall
+            hash["tool_calls"]?.try(&.as_a?).try &.each do |entry|
+              call = ToolCall.from_json_value(entry, truncated)
+              tool_calls << call if call
+            end
             assistant(
               hash["content"]?.try(&.as_s?) || "",
               hash["name"]?.try(&.as_s?),
-              hash["tool_calls"]?.try(&.as_a.map { |entry| ToolCall.from_json_value(entry) }) || [] of ToolCall,
+              tool_calls,
               hash["reasoning_content"]?.try(&.as_s?),
             )
           when "tool"
@@ -491,20 +519,35 @@ module Crig
 
         def self.from_json_value(value : JSON::Any) : self
           hash = value.as_h
+          finish_reason = hash["finish_reason"].as_s
           new(
             hash["index"].as_i,
-            Message.from_json_value(hash["message"]),
-            hash["finish_reason"].as_s,
+            # An output-length finish means a call whose arguments never closed
+            # was cut off by the budget (upstream
+            # `deserialize_choices_dropping_incomplete_tool_calls`).
+            Message.from_json_value(hash["message"], truncated: finish_reason == "length"),
+            finish_reason,
             hash["logprobs"]?,
           )
         end
       end
 
       struct CompletionResponse
+        getter id : String?
+        getter model : String?
+        getter object : String?
+        getter system_fingerprint : String?
         getter choices : Array(Choice)
         getter usage : Usage
 
-        def initialize(@choices : Array(Choice), @usage : Usage)
+        def initialize(
+          @choices : Array(Choice),
+          @usage : Usage,
+          @id : String? = nil,
+          @model : String? = nil,
+          @object : String? = nil,
+          @system_fingerprint : String? = nil,
+        )
         end
 
         def self.from_json_value(value : JSON::Any) : self
@@ -512,6 +555,10 @@ module Crig
           new(
             hash["choices"].as_a.map { |entry| Choice.from_json_value(entry) },
             Usage.from_json(hash["usage"].to_json),
+            hash["id"]?.try(&.as_s?),
+            hash["model"]?.try(&.as_s?),
+            hash["object"]?.try(&.as_s?),
+            hash["system_fingerprint"]?.try(&.as_s?),
           )
         end
 
@@ -536,6 +583,8 @@ module Crig
             @usage.token_usage || Crig::Completion::Usage.new,
             self,
             provider: "deepseek",
+            response_id: @id,
+            model: @model,
           )
         end
       end

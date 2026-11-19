@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 435 files, 0 failures and `crystal spec` 3740 examples, 0
+Expect `ameba` 435 files, 0 failures and `crystal spec` 3744 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -105,11 +105,12 @@ Gemini's interaction-status vocabulary, Anthropic's document conversion, and
 Cohere's five (usage that invented counts, a dropped system message, unsorted
 document `data`, the `WireIds` the request never applied, and three stream-decoder
 alignments), the listing preview that was not lossy, VoyageAI's usage counter
-that upstream does not have, and the Ollama tool cell that asserted neither the
-tool's description nor its whole schema.
+that upstream does not have, the Ollama tool cell that asserted neither the
+tool's description nor its whole schema, and DeepSeek's reply that dropped its
+identity and could not decode a cut-off turn.
 
 **Where the ledger stands: the triage drain is complete — no row carries a marker** (from 1,293),
-and a second bucket carries none at all: **57 `in_progress` rows**, which the
+and a second bucket carries none at all: **49 `in_progress` rows**, which the
 re-base demoted when the old spec monolith split (375 until OpenRouter's 77,
 Gemini's 49 + 87, Anthropic's 42 and Cohere's 21 were re-pointed). Closed families: `src/completion/`, `src/tool/`, `src/operation/`,
 `src/error.rs` and its tests, `src/wire.rs` and `src/wire/secret.rs`, the Cohere,
@@ -136,18 +137,20 @@ corpus recorded in its adoption item), **Gemini's legacy completion surface**
 (49 `in_progress` rows, verified whole), its **Interactions family** (87 rows,
 two gaps), **Anthropic's completion family** (42 rows, four gaps),
 **Cohere's completion family** (21 rows, five gaps), **`model/listing`**
-(13 rows, one gap), the **VoyageAI family** (11 rows, one gap) and
-**`ollama/tests`** (8 rows, whose one issue was a cell weaker than upstream's).
-The last **commit** is that Ollama slice, which carried this plan refresh with
-it, so `git log` starts there.
+(13 rows, one gap), the **VoyageAI family** (11 rows, one gap),
+**`ollama/tests`** (8 rows, whose one issue was a cell weaker than upstream's)
+and the **DeepSeek family** (8 rows, two gaps). The last **commit** is that
+DeepSeek slice, which carried this plan refresh with it, so `git log` starts
+there.
 
-**Then, in order (no marker rows left, plus the 57 `in_progress` bucket):**
+**Then, in order (no marker rows left, plus the 49 `in_progress` bucket):**
 
 1. **The ledger triage is drained; the `in_progress` bucket is the thread left**
-   (**57 rows**, the re-base's demotions from the spec-monolith split: none
+   (**49 rows**, the re-base's demotions from the spec-monolith split: none
    carry a marker, and each note says "re-point or record the gap"). The next
-   slice is **`deepseek` (8 rows)** — then `json_utils/tests` 8, Cohere's
-   remaining `embeddings`/`mod.rs` 8 and a scattering of others. `awk -F'\t' '$3 ==
+   slice is **`json_utils/tests` (8 rows)** — then Cohere's remaining
+   `embeddings`/`mod.rs` 8, Gemini's `streaming/tests` 6 and a scattering of
+   others. `awk -F'\t' '$3 ==
    "in_progress"'` on the ledger counts the bucket; expect roughly one real gap
    per family (OpenRouter's 77 hid one, Gemini's 49 hid none, its Interactions 87
    hid two, Anthropic's 42 hid four, Cohere's 21 hid five).
@@ -200,7 +203,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (435 files, 3,740 examples,
+make inventory` must be green at the current commit (435 files, 3,744 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -235,13 +238,13 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3740 examples, 0 failures, 0 errors
+crystal spec                           # 3744 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the `ollama/tests` group (this commit; `make format`, `make
-lint`, `make test`): 435 linted files and 3,740 passing examples, 3,721 ledger
-items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+Last green with the DeepSeek family (this commit; `make format`, `make lint`,
+`make test`): 435 linted files and 3,744 passing examples, 3,721 ledger items. The
+gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -481,6 +484,28 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, and the re-base's own triage markers are **drained behind a second ratchet: 1,293 → 0**, with `src/completion/`, `src/tool/`, `src/operation/`, `src/error.rs` and its tests, `src/wire.rs`, the effect key grammar, the serve driver policy, the observation vocabulary and adapter half, the Cohere, Copilot, Anthropic, Gemini, VoyageAI, Ollama, OpenRouter, llama.cpp and Mistral families, the `internal` family (`Thoughts`, `LogTarget`, `trace_json`), all three OpenAI families and the provider registry triaged. The `in_progress` bucket the ratchet cannot see (the re-base demoted those rows when the spec monolith split) is draining separately: **375 → 239**, OpenRouter's 77 rows and Gemini's legacy completion surface's 49 re-pointed. **The triage drain is complete** (markers at 0, held by a hard-zero ratchet), and that bucket is the remaining ledger thread. The upstream test corpus's adoption and the release gate itself are pending |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 13 — **the DeepSeek family** (8 rows), and **two gaps**. **The reply's
+  identity was dropped**: upstream's `providers/deepseek.rs::CompletionResponse`
+  keeps `id`, `model`, `object` and `system_fingerprint` beside its choices and
+  usage, and its own doc says decoding retains "the remaining content and
+  metadata"; the port's type had only `choices` and `usage`, so the legacy
+  normalized reply reported neither a `response_id` nor a model. **A cut-off turn
+  could not be decoded at all**: upstream deserializes `choices` through
+  `deserialize_choices_dropping_incomplete_tool_calls`, which — under an
+  output-length finish — drops a tool call whose arguments never closed, because
+  the budget cut it off, rather than failing the whole reply. The port parsed
+  every call's arguments eagerly, so a truncated DeepSeek turn raised a JSON
+  parse error and its content and usage were lost. Both are fixed: the metadata
+  is read and reported, and `Choice` passes the truncated terminal down so the
+  call is dropped (a *finished* reply with unparseable arguments still fails, as
+  upstream's `Length`-only rule states). The rule matches what the port already
+  applies inline for OpenAI Chat and OpenRouter. The rest maps: `Usage` with its
+  five counters and two detail blocks (all defaulted), `Choice`, `Function`'s
+  stringified arguments and `ToolType`. Coverage:
+  `spec/crig/providers/deepseek/completion_response_spec.cr` (4 cells; the
+  metadata cell and the truncation cell red first). The bucket falls 57 → 49.
+  Next: `json_utils/tests` (8 rows).
 
 - Phase 13 — **`ollama/tests`** (8 rows), and **one cell was weaker than
   upstream's**. The group is otherwise wholly covered — the thinking cells
