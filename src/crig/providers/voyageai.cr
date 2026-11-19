@@ -30,12 +30,6 @@ module Crig
       RERANK_1        = "rerank-1"
       RERANK_LITE_1   = "rerank-lite-1"
 
-      struct VoyageExt
-      end
-
-      struct VoyageBuilder
-      end
-
       def self.model_dimensions_from_identifier(model_identifier : String) : Int32?
         case model_identifier
         when VOYAGE_CODE_2
@@ -66,13 +60,15 @@ module Crig
         end
       end
 
+      # An embedding reply's usage (upstream `providers/voyageai.rs::Usage`):
+      # Voyage reports one counter, and every token of an embedding is input, so
+      # there is no separate prompt/output split to decode.
       struct Usage
         include JSON::Serializable
 
-        getter prompt_tokens : Int32
         getter total_tokens : Int32
 
-        def initialize(@prompt_tokens : Int32, @total_tokens : Int32)
+        def initialize(@total_tokens : Int32)
         end
       end
 
