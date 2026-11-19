@@ -110,12 +110,19 @@ require "../spec_helper"
 # bugs in it (a `from_json` round trip on a type with no stored-form constructor,
 # two module functions called as methods, a payload read off the wrong type with
 # no terminal check, and a zero-capacity channel that deadlocked a synchronous
-# peer).
+# peer), and → **0** with the last four groups: `observe`'s three rows and the
+# observation comparison are registered in Phase 12 with the observation log,
+# `test_utils`'s 28 are recorded against the port's own support files (unported by
+# design), and the upstream test corpus's 14 are recorded in Phase 13's adoption
+# item — two of them (`websocket_off_runtime`) are the scripted-session cells.
+#
+# **The drain is complete: no row carries a triage marker.** The ceiling is 0 and
+# the cell below still refuses a marker, so one cannot come back.
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 49
+private LEDGER_UNTRIAGED_LIMIT = 0
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
@@ -133,13 +140,16 @@ private def ledger_untriaged_rows : Array(Array(String))
 end
 
 describe "the parity ledger's triage markers" do
-  it "only shrink, and mark rows still waiting for triage" do
+  it "does not come back, and marks only rows still waiting for triage" do
     rows = ledger_untriaged_rows
 
-    rows.size.should be <= LEDGER_UNTRIAGED_LIMIT
-    # A marker is a claim that the row has no evidence yet, so it belongs only
-    # on a `missing` row: re-pointing one without removing the marker would
-    # read as a gap that is already closed.
-    rows.map(&.[2]).uniq.should eq(["missing"])
+    # The drain is complete, so the ceiling is 0: a marker may not return. It can
+    # only fall, so a re-base that surfaces new untriaged symbols has to say so
+    # here in the same commit.
+    rows.size.should eq(LEDGER_UNTRIAGED_LIMIT)
+    # A marker is a claim that the row has no evidence yet, so it belongs only on
+    # a `missing` row: re-pointing one without removing the marker would read as a
+    # gap that is already closed.
+    rows.each { |row| row[2].should eq("missing") }
   end
 end

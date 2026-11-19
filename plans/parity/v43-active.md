@@ -4,17 +4,14 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **the ledger's remaining triage** (Phase 13's first
-> sub-item) — **244 marker rows left** (from 1,293), draining one family per
-> commit. Two buckets feed it: the marker rows itself (**1,293 → 49**, the
-> websocket script being the latest drain), and the `in_progress` rows the re-base
-> demoted when the spec monolith split (**375 → 298**, with OpenRouter's 77 done
-> — every one needed its evidence back and one, the bare `ProviderPreferences`
-> object, was a real gap). The next feature is the **last four groups**
-> (`observe`, `model`, then `test_utils`, which is unported by design);
-> `plans/parity.md`'s **Pick up here** carries the queue, the per-group row
-> counts and the list of surfaces already registered to Phases 1, 3, 8, 9 and
-> 12.
+> **Being worked on now:** the ledger's **triage drain is complete** — the
+> re-base's markers went **1,293 → 0**, one family per commit, with a hard-zero
+> ratchet holding them there. What remains on the ledger is the `in_progress`
+> bucket the ratchet could not see (**288 rows**, demoted when the spec monolith
+> split; OpenRouter's 77 are already re-pointed) and the work items each phase
+> holds. The next feature is a family from that bucket; `plans/parity.md`'s
+> **Pick up here** carries the queue and the list of surfaces already registered
+> to Phases 1, 3, 8, 9 and 12.
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
