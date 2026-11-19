@@ -40,6 +40,46 @@ module Crig
         @raw : JSON::Any = JSON::Any.new(nil),
       )
       end
+
+      # The reply's wire form (upstream's `Serialize`): `model` is written even
+      # when absent, the two request ids and a null `raw` are omitted, and the
+      # usage reports only the counters the provider sent.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "embeddings" do
+            json.array { @embeddings.each(&.to_json(json)) }
+          end
+          json.field "usage" { @usage.to_json(json) }
+          json.field "provider", @provider
+          json.field "model", @model
+          if response_id = @response_id
+            json.field "response_id", response_id
+          end
+          if provider_request_id = @provider_request_id
+            json.field "provider_request_id", provider_request_id
+          end
+          unless @raw.raw.nil?
+            json.field "raw" { @raw.to_json(json) }
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull).as_h
+        embeddings = (value["embeddings"]?.try(&.as_a?) || [] of JSON::Any).map do |entry|
+          Embedding.from_json(entry.to_json)
+        end
+        usage = value["usage"]?.try { |raw| Crig::Completion::Usage.from_json(raw.to_json) } || Crig::Completion::Usage.new
+        new(
+          embeddings,
+          usage: usage,
+          provider: value["provider"]?.try(&.as_s?) || "",
+          model: value["model"]?.try(&.as_s?),
+          response_id: value["response_id"]?.try(&.as_s?),
+          provider_request_id: value["provider_request_id"]?.try(&.as_s?),
+          raw: value["raw"]? || JSON::Any.new(nil),
+        )
+      end
     end
   end
 end

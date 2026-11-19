@@ -13,6 +13,7 @@ require "./effect/delivery_kind"
 require "./effect/delivery"
 require "./effect/retrieved_documents"
 require "./effect/memory_outcome"
+require "./effect/embed_outputs"
 
 module Crig
   # Effect vocabulary (upstream `effect`, #2538): the keys a handler is
