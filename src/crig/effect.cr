@@ -20,6 +20,7 @@ require "./effect/rerank_request"
 require "./effect/memory_op"
 require "./effect/retrieve_query"
 require "./effect/effect_kind"
+require "./effect/effect_record"
 
 module Crig
   # Effect vocabulary (upstream `effect`, #2538): the keys a handler is

@@ -146,6 +146,16 @@ module Crig
         @result = nil
       end
 
+      # The snapshot an effect log records (upstream `ToolContext::result_context`):
+      # the published result metadata and nothing else — never the inbound values,
+      # which are the caller's and may carry credentials.
+      def result_context : ToolResultContext
+        map = @result
+        return ToolResultContext.new unless map
+
+        ToolResultContext.new(map.transform_values { |value| JSON.parse(value) })
+      end
+
       # The slot types this context holds, never their values (upstream's
       # `Debug` for `ToolContext`): a context is logged freely, so what it
       # carries must not reach the log.
