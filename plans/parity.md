@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 455 files, 0 failures and `crystal spec` 3821 examples, 0
+Expect `ameba` 455 files, 0 failures and `crystal spec` 3831 examples, 0
 failures at this commit.
 
 Two artifacts of a past outage are expected and are **not** problems: a
@@ -96,45 +96,37 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 piece by piece, each piece red-first and each committed alone; what has landed is
 listed under **Last landed** below and itemized in `plans/v43.md`'s effect-bus
 bullet. **The answer half is complete** (`Outcome` and every payload it
-carries), and **the request payloads are complete** (`EmbedInputs`,
-`RerankRequest`, `MemoryOp`, `RetrieveQuery`). What is left of it:
-`CompletionRequest`'s wire, `EffectKind` and `EffectRecord`, the two
-descriptors' tagged serde, the observation log, the erased model/local wire, the
-provider registry's live half and the dispatch-context surfaces.
+carries), **the request payloads are complete** (`EmbedInputs`,
+`RerankRequest`, `MemoryOp`, `RetrieveQuery`), and **`CompletionRequest` now has
+its wire form** — the last prerequisite of `EffectKind`. What is left of it:
+`EffectKind` and `EffectRecord`, the two descriptors' tagged serde, the
+observation log, the erased model/local wire, the provider registry's live half
+and the dispatch-context surfaces.
 
-**The next slice: `CompletionRequest`'s wire form** — the last prerequisite of
-`EffectKind`. It has two pieces:
+**The next slice: `EffectKind`.** Everything it carries now has a wire form:
 
-- upstream reference: `completion/request.rs` — `CompletionRequest`'s serde is
-  derived, so every field is written and null where absent: `model`,
-  `chat_history`, `documents`, `tools`, `temperature`, `max_tokens`,
-  `tool_choice`, `additional_params`, `output_schema`. `record_telemetry_content`
-  is `#[serde(skip)]`.
-- **the decision**: the port's `CompletionRequest` carries two fields upstream
-  has no wire for — `preamble` and `provider_tools` (Phase 1's deferred
-  preamble item and the port's provider-tool storage). They stay **off** the
-  wire: upstream's field set is the contract, so a read-back starts without them
-  and the cell should say so rather than pretend a round trip restores them.
-- **the second decision**: `ToolChoice#to_json` is today the *provider* encoding
-  (`{"type":"auto"}`, `{"type":"specific","function_names":[…]}`) and three
-  provider wires call it; upstream's normalized serde is externally tagged
-  (bare `"auto"`/`"none"`/`"required"`, `{"specific":{"function_names":[…]}}`).
-  Rename the provider encoder (`to_provider_json` and its three call sites) so
-  `to_json` can be the type's serde, rather than teaching the request writer a
-  third spelling.
-- files: `src/crig/completion/request.cr` (the wire form), `message.cr`
-  (`ToolChoice`) and the three provider call sites.
-- spec: `spec/crig/completion/completion_request_wire_spec.cr` — the field set
-  with every null written, a populated request, both directions, the
-  off-the-wire port fields, and `ToolChoice`'s two spellings.
-- keep green: the provider request-body cells (they pin the provider encoding),
-  `spec/crig/completion/**`.
+- upstream reference: `effect/mod.rs` — tagged `effect`, snake_case, with
+  `Completion { request: CompletionRequest, stream: bool }`,
+  `ToolCall { name, args }` (the tool's context is *not* on the wire),
+  `Embed { inputs: EmbedInputs }`, `Rerank { request: RerankRequest }`,
+  `Memory { op: MemoryOp }`, `Retrieve { query: RetrieveQuery }`,
+  `Custom { kind: Arc<str>, payload: Value }`.
+- the three accessors: `#family` (one per variant, `Tool` for `ToolCall`),
+  `#name` (a custom effect's own label, else the family's) and `#streams` (true
+  only for a streaming completion).
+- spec: `spec/crig/effect/effect_kind_spec.cr` — port upstream's
+  `custom_kind_label_is_a_plain_string_on_the_wire` (`{"effect":"custom",
+  "kind":"host:tick","payload":1}`), the round trip for every variant, the three
+  accessors, and an unknown tag refusing.
+- files: `src/crig/effect/effect_kind.cr`.
+- keep green: every `spec/crig/effect/*` file and
+  `spec/crig/completion/completion_request_wire_spec.cr`.
 
-**Then, in order, inside the bus:** `EffectKind` with `#family`/`#name`/
-`#streams` (upstream's `Custom` label is a plain string on the wire), then
-`EffectRecord`, then the descriptors' tagged serde, the observation log (48
-rows), the erased model/local wire (21), the provider registry's live half (8)
-and the dispatch-context surfaces (13).
+**Then:** `EffectRecord` (which pairs an `EffectKind` with an `Outcome` under one
+`EffectId`, a `HandlerKey`, an optional `ToolResultContext`, `Transcript`
+events, a parent id and a scope), then the descriptors' tagged serde, the
+observation log (48 rows), the erased model/local wire (21), the provider
+registry's live half (8) and the dispatch-context surfaces (13).
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
@@ -183,7 +175,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (455 files, 3,821 examples,
+make inventory` must be green at the current commit (455 files, 3,831 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -224,12 +216,12 @@ round-trips.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 455 files, 0 failures (~10 min first compile)
-crystal spec                           # 3821 examples, 0 failures, 0 errors
+crystal spec                           # 3831 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with `RetrieveQuery` (this commit; `make format`, `make
-lint`, `make test`): 455 linted files and 3,821 passing examples, 3,721 ledger
+Last green with `CompletionRequest`'s wire form (this commit; `make format`, `make
+lint`, `make test`): 455 linted files and 3,831 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -479,10 +471,30 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) — all red first. Next: `CompletionRequest`'s wire, then `EffectKind` and `EffectRecord`. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed — all red first. Next: `EffectKind` (the three accessors and the plain-string `Custom` label), then `EffectRecord`. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,193), `missing` (277, registered in Phases 1, 3, 8, 9 and 12), `partial` (86) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **`CompletionRequest`'s wire form**, the last prerequisite of
+  `EffectKind`, and **two shapes it sits on**. The request is upstream's derived
+  field set (`model`, `chat_history`, `documents`, `tools`, `temperature`,
+  `max_tokens`, `tool_choice`, `additional_params`, `output_schema`), every field
+  written and null where absent, with a read-back that requires every field as
+  upstream's serde does. Two shape decisions were resolved rather than
+  transcribed: the port's `preamble` and `provider_tools` are **not upstream
+  fields** (a provider-hosted tool travels inside `additional_params.tools`), so
+  they stay off the wire and a read-back starts without them; and `ToolChoice`'s
+  `{"type":…}` shape — which the port wrote as `to_json` and which is a
+  *provider* encoding, not the type's serde — is renamed `to_provider_json`, so
+  `to_json` can be upstream's externally tagged spelling (`"auto"`,
+  `{"specific":{"function_names":[…]}}`, with an unknown bare name refused). A
+  third divergence fell out of the first: `Document`'s metadata was nested under
+  an `additional_props` key where upstream **flattens** it into the document; no
+  cell pinned the nested shape, so it now flattens. Coverage:
+  `spec/crig/completion/completion_request_wire_spec.cr` (10 cells), red first.
+  Next: `EffectKind` — the three accessors and the plain-string `Custom` label —
+  then `EffectRecord`.
 
 - Phase 12 — **`RetrieveQuery`, and the vector-search wire it needed** (3 ledger
   rows): the retrieval request (`query`-tagged `top_n`/`top_n_ids` with the search

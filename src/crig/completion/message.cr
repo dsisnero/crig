@@ -1848,7 +1848,11 @@ module Crig
         new(Kind::Specific, function_names)
       end
 
-      def to_json(json : JSON::Builder) : Nil
+      # The encoding three provider wires send (`providers/openai/responses_api`,
+      # `providers/xai`, `providers/openrouter`), which is a *provider's* shape
+      # and not this type's: `{"type":"specific","function_names":[…]}`. The
+      # type's own wire form is `#to_json`.
+      def to_provider_json(json : JSON::Builder) : Nil
         json.object do
           case @kind
           in .auto?
@@ -1864,35 +1868,43 @@ module Crig
         end
       end
 
-      def self.new(pull : JSON::PullParser)
-        type = nil
-        function_names = [] of String
-
-        pull.read_begin_object
-        until pull.kind.end_object?
-          key = pull.read_object_key
-          case key
-          when "type"
-            type = pull.read_string
-          when "function_names"
-            pull.read_begin_array
-            until pull.kind.end_array?
-              function_names << pull.read_string
+      # The type's wire form (upstream's derived serde): externally tagged, so a
+      # unit variant is its bare name and `Specific` nests its names under its
+      # tag.
+      def to_json(json : JSON::Builder) : Nil
+        case @kind
+        in .auto?     then json.string("auto")
+        in .none?     then json.string("none")
+        in .required? then json.string("required")
+        in .specific?
+          json.object do
+            json.field "specific" do
+              json.object { json.field "function_names", @function_names }
             end
-            pull.read_end_array
-          else
-            pull.skip
           end
         end
-        pull.read_end_object
+      end
 
-        case type
-        when "auto"     then auto
-        when "none"     then none
-        when "required" then required
-        when "specific" then specific(function_names)
+      # A bare name outside the vocabulary is a parse failure, as serde's would
+      # be, rather than a silent `Auto`.
+      def self.new(pull : JSON::PullParser) : self
+        if pull.kind.string?
+          case name = pull.read_string
+          when "auto"     then auto
+          when "none"     then none
+          when "required" then required
+          else
+            raise MessageError.new("Unknown tool choice: #{name}")
+          end
         else
-          raise MessageError.new("Unknown tool choice type: #{type}")
+          value = JSON::Any.new(pull).as_h
+          specific = value["specific"]? || raise MessageError.new("A specific tool choice carries its names")
+          names = specific["function_names"]?.try(&.as_a?)
+          raise MessageError.new("A specific tool choice carries its function names") if names.nil?
+
+          specific(names.map do |name|
+            name.as_s? || raise MessageError.new("A tool choice's function name must be a string")
+          end)
         end
       end
     end

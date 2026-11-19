@@ -53,11 +53,8 @@ module Crig
       end
 
       struct Document
-        include JSON::Serializable
-
         getter id : String
         getter text : String
-        @[JSON::Field(key: "additional_props")]
         getter additional_props : Hash(String, String)
 
         def initialize(@id : String, @text : String, @additional_props : Hash(String, String) = {} of String => String)
@@ -73,6 +70,42 @@ module Crig
             io << @text
           end
           io << "\n</file>\n"
+        end
+
+        # The document's wire form (upstream's derived serde): the id and the
+        # text, with the metadata **flattened** into the document rather than
+        # nested under a key. The map is written in key order, because Crystal's
+        # `Hash` is insertion-ordered where the upstream map's iteration order is
+        # arbitrary — a reader cannot tell the difference, and a writer should
+        # not make one.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "id", @id
+            json.field "text", @text
+            @additional_props.keys.sort!.each do |key|
+              json.field key, @additional_props[key]
+            end
+          end
+        end
+
+        # A read-back keeps every field it does not model out of the metadata:
+        # `id` and `text` are the document's own, everything else is metadata.
+        def self.new(pull : JSON::PullParser) : self
+          value = JSON::Any.new(pull).as_h
+          id = value["id"]?.try(&.as_s?)
+          raise Crig::Completion::MessageError.new("A document requires its id") if id.nil?
+
+          text = value["text"]?.try(&.as_s?)
+          raise Crig::Completion::MessageError.new("A document requires its text") if text.nil?
+
+          props = {} of String => String
+          value.each do |key, entry|
+            next if key == "id" || key == "text"
+
+            props[key] = entry.as_s? || raise Crig::Completion::MessageError.new("A document's metadata must be strings")
+          end
+
+          new(id, text, props)
         end
       end
 
@@ -128,6 +161,109 @@ module Crig
           record_telemetry_content : Bool = false,
         )
           initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content)
+        end
+
+        # The request's wire form (upstream's derived serde): every field, null
+        # where absent, with documents flattened and the tool choice in the
+        # type's own spelling. The port's `preamble` and `provider_tools` are not
+        # upstream fields — a provider-hosted tool travels inside
+        # `additional_params.tools` — so they stay off the wire, and a read-back
+        # starts without them.
+        def to_json(json : JSON::Builder) : Nil
+          json.object do
+            json.field "model", @model
+            json.field "chat_history" do
+              json.array { @chat_history.each(&.to_json(json)) }
+            end
+            json.field "documents" do
+              json.array { @documents.each(&.to_json(json)) }
+            end
+            json.field "tools" do
+              json.array { @tools.each(&.to_json(json)) }
+            end
+            json.field "temperature", @temperature
+            json.field "max_tokens", @max_tokens
+            json.field "tool_choice" do
+              if choice = @tool_choice
+                choice.to_json(json)
+              else
+                json.null
+              end
+            end
+            json.field "additional_params" do
+              if params = @additional_params
+                params.to_json(json)
+              else
+                json.null
+              end
+            end
+            json.field "output_schema" do
+              if schema = @output_schema
+                schema.to_json(json)
+              else
+                json.null
+              end
+            end
+          end
+        end
+
+        # A read-back requires every wire field, as upstream's derived serde
+        # does: the writer always writes them, so a document missing one is not a
+        # request this build wrote.
+        def self.new(pull : JSON::PullParser) : self
+          value = JSON::Any.new(pull).as_h
+
+          new(
+            required(value, "chat_history").as_a.map do |message|
+              Crig::Completion::Message.from_json(message.to_json)
+            end,
+            model: optional_string(value, "model"),
+            documents: required(value, "documents").as_a.map do |document|
+              Document.from_json(document.to_json)
+            end,
+            tools: required(value, "tools").as_a.map do |tool|
+              Crig::Completion::ToolDefinition.from_json(tool.to_json)
+            end,
+            temperature: optional_number(value, "temperature"),
+            max_tokens: required(value, "max_tokens").as_i64?,
+            tool_choice: optional_field(value, "tool_choice").try do |choice|
+              Crig::Completion::ToolChoice.from_json(choice.to_json)
+            end,
+            additional_params: optional_field(value, "additional_params"),
+            output_schema: optional_field(value, "output_schema"),
+          )
+        end
+
+        private def self.required(value : Hash(String, JSON::Any), key : String) : JSON::Any
+          required = value[key]?
+          raise Crig::Completion::MessageError.new("A completion request requires #{key}") if required.nil?
+
+          required
+        end
+
+        # A field the document carries as `null` is absent, as an `Option` reads
+        # it.
+        private def self.optional_field(value : Hash(String, JSON::Any), key : String) : JSON::Any?
+          raw = required(value, key)
+          return if raw.raw.nil?
+
+          raw
+        end
+
+        private def self.optional_string(value : Hash(String, JSON::Any), key : String) : String?
+          optional_field(value, key).try(&.as_s?)
+        end
+
+        private def self.optional_number(value : Hash(String, JSON::Any), key : String) : Float64?
+          field = optional_field(value, key)
+          return unless field
+
+          case raw = field.raw
+          when Float64 then raw
+          when Int64   then raw.to_f64
+          else
+            raise Crig::Completion::MessageError.new("A completion request's #{key} must be a number")
+          end
         end
 
         def output_schema_name : String?
