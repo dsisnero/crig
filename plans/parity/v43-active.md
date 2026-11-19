@@ -4,50 +4,40 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **Phase 12's effect bus**, whose vocabulary is landing
-> piece by piece, red first and one piece per commit: the key grammar, the row
-> algebra (`EffectRow`/`RowGap`/`RowDiff` with `EffectFamily` and the two
-> descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`),
-> two answer payloads (`RetrievedDocuments`, `MemoryOutcome`), the embedding
-> answer (`EmbedOutputs`, which brought the two embedding reply types' wire
-> forms), the rerank, tool-output and tool-result wire forms, **`Outcome`
-> itself — the answer half is complete** (with its decision on record: the bus
-> carries the erased `CompletionResponse(JSON::Any)`), and **the request
-> payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery` — the
-> last with the vector-search wire, whose `Filter` document form was the port's
-> own invention and is retired in favour of upstream's tuple-tagged serde), plus
-> **`CompletionRequest`'s wire form** with the flattened `Document` and the
-> type's own `ToolChoice` spelling it needed, **`EffectKind`** — both halves of
-> the vocabulary, so a dispatch can state a request and name its answer — and
-> **`EffectRecord`**, the record that pairs them (with `ToolResultContext`), and
-> **the two descriptors' tagged serde** — the bus's DTOs are complete — and
-> **the observation log** (43 rows: the sink, the trace, the facts, the traits and
-> the trace comparison), **the provider-boundary fact** (which closed `Action`'s
-> last variant) and **`AdapterContext`** with its five cells — the observation
-> vocabulary is complete, so is **`DynModel`** (the erased model), and so is
-> **the driver's observation seam** (an observed call names its context per call,
-> the exchange carries it, the driver closes the attempt) and **the reply-side
-> closing** for a streamed attempt, and **the registry's model door** (a
-> configuration or reference becomes a running model). **Next slice:
-> `Reply`** — `Dispatch` landed, and `Serve`/`ErasedHandler` sit on top of the
-> two together. The local wire (7 rows) stays
-> registered because it is design-blocked: `alias Op = <type parameter>` is a
-> compile error, so one generic `Local(Op)` cannot serve several operations. The
-> whole
-> ledger is triaged: markers 1,293 → 0 and the
-> `in_progress` bucket 375 → 0, both held by ratchets in
-> `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
-> the slice detail and the queue.
+> **Being worked on now:** **Phase 12**, whose DTOs and runtime are mostly in.
+> Landed: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`,
+> `EffectFamily`, the two descriptors and their tagged serde), the delivery
+> vocabulary, the answer payloads, the embedding answer, the rerank/tool-output/
+> tool-result wire forms, `Outcome`, `EffectKind`, `EffectRecord` with
+> `ToolResultContext`, the whole **observation vocabulary** (the log, its
+> comparison, the provider-boundary fact and the live context), **`Driver::DynModel`**
+> with the driver's observation seam, the **registry's model door**, and
+> **`Serve::Dispatch`**.
+>
+> **Next slice: `Serve::Reply`**, then `Serve`/`ErasedHandler` (which carry the
+> reply observer and the folded tap `Dispatch` still lacks), `ModelAdapter`, the
+> registry's handler door with its five cells, `serve/adapters.rs` and
+> `serve/layer.rs`, then the dispatch-context surfaces. Full detail is in
+> `plans/parity.md`'s **Pick up here**.
+>
+> **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
+> an ivar or an array with `Object`, so a scope needs a typed slot), the **local
+> wire** (`alias Op = <type parameter>` does not compile), the observation log's
+> **bus publication**, and Gemini's completion wire (Phase 9).
+>
+> The whole ledger is triaged: markers 1,293 → 0 and the `in_progress` bucket
+> 375 → 0, both held by ratchets in `spec/crig/ledger_triage_spec.cr`.
+>
 > The re-base left `missing` and `in_progress` rows whose evidence
 > does not name a landed cell. Its **mis-pointed** rows are caught and fixed
 > (five named another provider's source), and its deferred-test boilerplate is
-> is now **drained to zero** (29 → 0), one group at a time: Ollama's `think`
+> now **drained to zero** (29 → 0), one group at a time: Ollama's `think`
 > levels, OpenAI's nine document/`response_format` cells (already covered),
 > ChatGPT's device-code records, Copilot's GitHub-token records, and Copilot's
 > envelopes plus the Responses `service_tier`. The cell now asserts the phrase
-> appears in no row at all. The drain of the re-base's own markers has started
-> and is held by a second ratchet
-> (`spec/crig/ledger_triage_spec.cr`, 1,293 → 244): the `WireIds` family and
+> appears in no row at all. The re-base's own markers are **drained to zero**
+> (1,293 → 0) and held by a second ratchet (`spec/crig/ledger_triage_spec.cr`):
+> they included the `WireIds` family and
 > the four adapter-pair cells, which turned out to be a real gap rather than
 > stale rows — porting them fixed four divergences in the Responses and Gemini
 > request paths — and the completion response's plain-value accessors
