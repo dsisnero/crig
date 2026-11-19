@@ -2,7 +2,11 @@ def run_crig_probe(source : String) : JSON::Any
   probe_id = "#{Process.pid}_#{Time.utc.to_unix_ms}_#{Random.rand(1_000_000)}"
   source_path = nil.as(String?)
   binary_path = nil.as(String?)
-  cache_dir = "#{Dir.current}/temp/crystal-cache"
+  # Keep the probe's build cache off the checkout: this checkout lives on an
+  # external `exFAT` volume that has damaged a repo-local cache directory
+  # outright (an unreadable, unremovable `temp/crystal-cache`), which then fails
+  # every probe that touches it. `CRIG_PROBE_CACHE_DIR` overrides the location.
+  cache_dir = ENV["CRIG_PROBE_CACHE_DIR"]? || File.join(Dir.tempdir, "crig-probes")
   Dir.mkdir_p(cache_dir)
   env = {"CRYSTAL_CACHE_DIR" => cache_dir}
 
@@ -42,10 +46,16 @@ def run_crig_probe(source : String) : JSON::Any
   stdout = run_output.to_s
   raise "crig probe failed: #{stderr.empty? ? stdout : stderr}"
 ensure
-  if path = source_path
-    File.delete(path) if File.exists?(path)
-  end
-  if path = binary_path
-    File.delete(path) if File.exists?(path)
-  end
+  delete_probe_file(source_path)
+  delete_probe_file(binary_path)
+end
+
+# A damaged volume fails these deletes; a leftover probe is harmless, a raise
+# here would mask the example's real outcome.
+private def delete_probe_file(path : String?) : Nil
+  return unless path
+
+  File.delete(path) if File.exists?(path)
+rescue
+  # The probe's own result is what the example asserts.
 end
