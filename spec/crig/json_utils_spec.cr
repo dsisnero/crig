@@ -35,6 +35,28 @@ describe Crig::JSONUtils do
     DummyMaybeStringifiedJSON.from_json(%({"data":{"city":"Denver"}})).data["city"].as_s.should eq("Denver")
     DummyMaybeStringifiedJSON.from_json(%({"data":""})).data.as_h.should eq({} of String => JSON::Any)
   end
+  # upstream `test_merge` / `test_merge_inplace`: merging combines two JSON
+  # objects key by key, the second winning where both name a key, and the
+  # in-place form leaves the receiver holding the union.
+  describe ".merge and .merge_inplace" do
+    it "merges two objects into one, the second winning a shared key" do
+      left = JSON.parse(%({"key1":"value1","shared":"old"}))
+      right = JSON.parse(%({"key2":"value2","shared":"new"}))
+
+      Crig::JSONUtils.merge(left, right).should eq(
+        JSON.parse(%({"key1":"value1","key2":"value2","shared":"new"})),
+      )
+      # The receiver is untouched: `merge` returns a new value.
+      left.should eq(JSON.parse(%({"key1":"value1","shared":"old"})))
+    end
+
+    it "merges in place, leaving the receiver holding both keys" do
+      left = JSON.parse(%({"key1":"value1"}))
+      Crig::JSONUtils.merge_inplace(left, JSON.parse(%({"key2":"value2"})))
+
+      left.should eq(JSON.parse(%({"key1":"value1","key2":"value2"})))
+    end
+  end
   # upstream `json_utils/tests.rs`: identical content must encode to identical
   # bytes however the map was built. Without sorting, every request carrying such
   # a map gets a different wire prefix — a permanent prompt-cache miss, and a
