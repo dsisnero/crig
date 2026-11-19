@@ -146,10 +146,11 @@ describe "Gemini caching and usage on recorded documents" do
     usage.input_tokens.should eq(1_087)
     usage.output_tokens.should eq(2)
     usage.total_tokens.should eq(1_089)
-    # The cache served the whole prompt prefix, and a thinking-free reply
-    # reports no reasoning.
+    # The cache served the whole prompt prefix, and the chunk reports no
+    # thoughts token count, so reasoning stays unknown rather than reading
+    # zero (upstream reports `Option` counters).
     usage.cached_input_tokens.should eq(1_081)
-    usage.reasoning_tokens.should eq(0)
+    usage.reasoning_tokens.should be_nil
     usage.total_tokens.should eq(recorded["totalTokenCount"].as_i64)
   end
 

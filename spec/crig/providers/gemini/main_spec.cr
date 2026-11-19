@@ -544,12 +544,13 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
     response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"parts":[{"text":"Hello, world!"}],"role":"model"},
-        "finishReason":"Stop"
+        "finishReason":"STOP"
       }],
       "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"totalTokenCount":15}
     }))
 
     response.candidates.size.should eq(1)
+    response.candidates.first.finish_reason.not_nil!.stop?.should be_true
     response.candidates.first.content.not_nil!.parts.size.should eq(1)
     response.candidates.first.content.not_nil!.parts.first.part.text.should eq("Hello, world!")
   end
@@ -558,7 +559,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
     response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"parts":[{"text":"Hello, "},{"text":"world!"},{"text":" How are you?"}],"role":"model"},
-        "finishReason":"Stop"
+        "finishReason":"STOP"
       }],
       "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":8,"totalTokenCount":18}
     }))
@@ -577,7 +578,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
           ],
           "role":"model"
         },
-        "finishReason":"Stop"
+        "finishReason":"STOP"
       }],
       "usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":20,"totalTokenCount":70}
     }))
@@ -599,7 +600,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
           ],
           "role":"model"
         },
-        "finishReason":"Stop"
+        "finishReason":"STOP"
       }],
       "usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":50,"thoughtsTokenCount":15,"totalTokenCount":165}
     }))
@@ -617,7 +618,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
     response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"parts":[],"role":"model"},
-        "finishReason":"Stop"
+        "finishReason":"STOP"
       }],
       "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":0,"totalTokenCount":10}
     }))

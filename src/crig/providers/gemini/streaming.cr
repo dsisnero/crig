@@ -29,21 +29,17 @@ module Crig
 
         # The same one-meaning mapping as the unary reply: input is the prompt
         # plus the hosted-tool prompt, output the candidates plus the thoughts,
-        # total their sum, and cached/reasoning reported beside them
-        # (upstream #2631).
+        # total their sum, and the counters Gemini did not send stay unknown
+        # (upstream #2631). Delegated so both shapes state one rule.
         def token_usage : Crig::Completion::Usage
-          tool_use = (@tool_use_prompt_token_count || 0).to_i64
-          thoughts = (@thoughts_token_count || 0).to_i64
-          input_tokens = @prompt_token_count.to_i64 + tool_use
-          output_tokens = (@candidates_token_count || 0).to_i64 + thoughts
-          Crig::Completion::Usage.new(
-            input_tokens: input_tokens,
-            output_tokens: output_tokens,
-            total_tokens: input_tokens + output_tokens,
-            cached_input_tokens: (@cached_content_token_count || 0).to_i64,
-            reasoning_tokens: thoughts,
-            tool_use_prompt_tokens: tool_use,
-          )
+          UsageMetadata.new(
+            prompt_token_count: @prompt_token_count,
+            cached_content_token_count: @cached_content_token_count,
+            candidates_token_count: @candidates_token_count,
+            total_token_count: @total_token_count,
+            thoughts_token_count: @thoughts_token_count,
+            tool_use_prompt_token_count: @tool_use_prompt_token_count,
+          ).token_usage
         end
       end
 

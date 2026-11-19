@@ -51,10 +51,27 @@ describe Crig::Providers::Gemini::PartialUsage do
     })).token_usage
 
     usage.input_tokens.should eq(20)
-    usage.cached_input_tokens.should eq(0)
+    # A counter Gemini did not send is unknown, not zero (`Option` upstream).
+    usage.cached_input_tokens.should be_nil
     usage.output_tokens.should eq(30)
-    usage.reasoning_tokens.should eq(0)
+    usage.reasoning_tokens.should be_nil
+    usage.tool_use_prompt_tokens.should be_nil
     usage.total_tokens.should eq(50)
+  end
+
+  # upstream `test_streaming_completion_response_token_usage`: the counters the
+  # metadata carried are reported, and the total is input plus output — the
+  # wire's own `totalTokenCount` is not trusted.
+  it "reports only the counters the metadata carried" do
+    usage = Crig::Providers::Gemini::PartialUsage.from_json(%({
+      "promptTokenCount":75,"candidatesTokenCount":75,"totalTokenCount":150
+    })).token_usage
+
+    usage.input_tokens.should eq(75)
+    usage.output_tokens.should eq(75)
+    usage.reasoning_tokens.should be_nil
+    usage.cached_input_tokens.should be_nil
+    usage.total_tokens.should eq(150)
   end
 end
 

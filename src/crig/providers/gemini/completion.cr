@@ -1597,17 +1597,18 @@ module Crig
 
         # One meaning for every provider: input is the prompt plus the
         # hosted-tool prompt, output is the candidates plus the thoughts, and
-        # the total is their sum (upstream #2631).
+        # the total is their sum (upstream #2631). A counter the metadata did
+        # not carry stays unknown: only the counts Gemini sent are reported.
         def token_usage : Crig::Completion::Usage
-          tool_use = (@tool_use_prompt_token_count || 0).to_i64
-          thoughts = (@thoughts_token_count || 0).to_i64
-          input_tokens = @prompt_token_count.to_i64 + tool_use
-          output_tokens = (@candidates_token_count || 0).to_i64 + thoughts
+          tool_use = @tool_use_prompt_token_count.try(&.to_i64)
+          thoughts = @thoughts_token_count.try(&.to_i64)
+          input_tokens = @prompt_token_count.to_i64 + (tool_use || 0_i64)
+          output_tokens = (@candidates_token_count.try(&.to_i64) || 0_i64) + (thoughts || 0_i64)
           Crig::Completion::Usage.new(
             input_tokens: input_tokens,
             output_tokens: output_tokens,
             total_tokens: input_tokens + output_tokens,
-            cached_input_tokens: (@cached_content_token_count || 0).to_i64,
+            cached_input_tokens: @cached_content_token_count.try(&.to_i64),
             reasoning_tokens: thoughts,
             tool_use_prompt_tokens: tool_use,
           )
