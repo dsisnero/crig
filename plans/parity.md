@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 446 files, 0 failures and `crystal spec` 3766 examples, 0
+Expect `ameba` 448 files, 0 failures and `crystal spec` 3771 examples, 0
 failures at this commit.
 
 ### Plan files (status, and what is being worked on)
@@ -93,8 +93,9 @@ slot-based attribution). Its **row algebra has landed** — `EffectRow`,
 red first (`spec/crig/effect/row_spec.cr`, upstream's two cells plus the row's
 serialization and one-entry rule) — and so has the **delivery vocabulary**
 (`EffectId`, `Delivery`, `DeliveryKind`; `spec/crig/effect/delivery_spec.cr`).
-What that item still holds is the bus's tagged wire form for the two
-descriptors, the outcome payloads and everything that dispatches. The
+Two answer payloads have landed beside it — `RetrievedDocuments` and
+`MemoryOutcome` — leaving the bus's tagged wire form for the two descriptors,
+`EmbedOutputs`/`Outcome` and everything that dispatches. The
 ledger drain that preceded this phase is **finished** — Phase 13's first
 sub-item closed with the `in_progress` bucket at zero.
 
@@ -220,7 +221,7 @@ markers at 0 — the drain is complete, and a marker cannot come back — lower 
 drains rows.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (446 files, 3,766 examples,
+make inventory` must be green at the current commit (448 files, 3,771 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-chat-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -255,12 +256,12 @@ left, in the order to take it:
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 435 files, 0 failures (~10 min first compile)
-crystal spec                           # 3766 examples, 0 failures, 0 errors
+crystal spec                           # 3771 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the effect delivery vocabulary (this commit; `make format`, `make
-lint`, `make test`): 446 linted files and 3,766 passing examples, 3,721 ledger
+Last green with the effect answer payloads (this commit; `make format`, `make
+lint`, `make test`): 448 linted files and 3,771 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -515,6 +516,16 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 12 — **two answer payloads** (2 more bus rows): `RetrievedDocuments`
+  (`retrieved`-tagged, a scored answer carrying `(score, id, document)` triples
+  and an id answer `(score, id)` pairs — the tuple is what the wire spells, so
+  the port keeps it) and `MemoryOutcome` (`memory`-tagged
+  loaded/appended/cleared, where only a load carries a payload and a load
+  without its messages is refused rather than read as an empty history). Both
+  read their own wire shapes back. Coverage:
+  `spec/crig/effect/outcome_payloads_spec.cr` (5 cells), red first. Next:
+  `EmbedOutputs`, which needs `Embeddings::EmbeddingResponse`'s wire form first.
+
 - Phase 12 — **the delivery vocabulary** (3 more bus rows): `EffectId` — the
   identity of one dispatch, transparent on the wire as the bare number, ordered so
   a replayer can order a restored log again, and rendered `effect:<n>` in a
@@ -551,10 +562,9 @@ override them with `JevConfig#with_endpoint` / `#model`.
   `a_row_diff_names_every_difference`, plus the row's serialization and its
   one-entry-per-key rule, red first. Two named divergences: `subset_of?` for
   ameba's `Naming/PredicateName`, and the gap returned as a value rather than a
-  `Result`. Next buildable piece: `RetrievedDocuments` and `MemoryOutcome` (pure
-  payloads), then `EmbedOutputs` (which needs `Embeddings::EmbeddingResponse`'s
-  wire form) and `Outcome` (which needs a decision on how a normalized
-  `CompletionResponse(T)` crosses the bus).
+  `Result`. Next buildable piece: `EmbedOutputs` (which needs
+  `Embeddings::EmbeddingResponse`'s wire form) and `Outcome` (which needs a
+  decision on how a normalized `CompletionResponse(T)` crosses the bus).
 
 - Phase 13 — **the last nine ledger rows, and the `in_progress` bucket reaches
   zero** (375 → 0 across the phase). The tail: the file loader's two cells
