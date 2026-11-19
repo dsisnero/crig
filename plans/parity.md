@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 473 files, 0 failures and `crystal spec` 3887 examples, 0
+Expect `ameba` 473 files, 0 failures and `crystal spec` 3891 examples, 0
 failures at this commit.
 
 Two artifacts of a past outage are expected and are **not** problems: a
@@ -101,34 +101,39 @@ the live context that numbers sends). What is left of Phase 12: the erased
 model/local wire, the provider registry's live half, the dispatch-context
 surfaces and everything that dispatches.
 
-**The next slice: closing a streamed attempt, then the provider registry's live
-half.** The driver's observation seam landed (see **Last landed**): a call's
-context rides `Wire::Exchange`, the observing transport opens the attempt, and
-the driver closes it. What is left is the streamed half:
+**The next slice: the provider registry's live half** (8 ledger rows), the last
+run of Phase 12 that unblocks a consumer.
 
-- upstream reference: `driver.rs`'s `read`/`Streamed::finish`, which close the
-  attempt when the stream ends — `termined`/`decoded` for a reply that reached
-  its terminal record, `eof { after }` for one whose transport ended without it,
-  and the failure's own ending otherwise. The port opens and records the attempt
-  (`stream_observed`) but never closes it.
-- files: `src/crig/driver/model.cr` and `src/crig/streaming/wire_streamed.cr` (the
-  stream must know which context opened it, and close on `finish`, on EOF and on
-  an in-band error).
-- spec: extend `spec/crig/driver/observed_call_spec.cr` — a streamed observed call
-  records `started`, `response`, the projector's facts and exactly one `finished`
-  (decoded/terminal), and a truncated stream records `eof { after }`.
-- keep green: `spec/crig/driver/observed_call_spec.cr`,
-  `spec/crig/streaming/relayed_spec.cr`.
+- upstream reference: `providers/registry.rs` — `ProviderConfig#completion_model`
+  and `#completion_handler`, `ProviderRef#completion_model` and
+  `#completion_model_with`, and the five cells that drive them
+  (`both_doors_of_a_dual_format_vendor_reach_their_own_endpoint`,
+  `the_configured_instruction_placement_reaches_the_request_body`,
+  `the_configured_version_and_betas_reach_the_request_headers`,
+  `configured_copilot_hosts_stay_explicit_when_credentials_change`,
+  `a_gateway_absent_from_the_old_vocabulary_is_materializable`).
+- why it can land now: the credential-free half is in
+  `src/crig/providers/registry/` (dialect tables, parse/canonical spelling, the
+  string-or-object serialization), and the two things it was waiting for are in
+  place — `Driver::DynModel` (to turn a reference into a running model) and the
+  observation seam (`call_observed`, for the handler side).
+- files: `src/crig/providers/registry/` (`ProviderConfig`/`ProviderRef` gain the
+  two doors), plus whatever the handler adapter needs from `src/crig/serve/` —
+  check whether `ErasedHandler`/`ModelAdapter` must come first, and if so say so
+  in the plan and take that piece before this one.
+- spec: `spec/crig/providers/registry/live_half_spec.cr` — one cell per door, per
+  dialect table, and for the absent-vocabulary gateway.
+- keep green: `spec/crig/providers/registry/**`,
+  `spec/crig/driver/dyn_model_spec.cr`.
 
-**Then:** the provider registry's live half (8) and the dispatch-context
-surfaces (13), then Phase 13's corpus/release gate. **The local wire (7 rows)
-stays design-blocked** — `alias Op = <type parameter>` does not compile — and the
-observation log's **bus publication** (`ObservingTransport` still keeps attempts
-as values) is registered in `plans/v43.md`.
+**Then:** the dispatch-context surfaces (13), then Phase 13's corpus/release
+gate. **The local wire (7 rows) stays design-blocked** (`alias Op = <type
+parameter>` does not compile) and the observation log's **bus publication** is
+registered in `plans/v43.md`.
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,273 / 201 / 82 / 165, with no marker
+`intentional_divergence`; the counts are 3,275 / 201 / 80 / 165, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -173,7 +178,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (473 files, 3,887 examples,
+make inventory` must be green at the current commit (473 files, 3,891 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -214,12 +219,12 @@ round-trips.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 473 files, 0 failures (~10 min first compile)
-crystal spec                           # 3887 examples, 0 failures, 0 errors
+crystal spec                           # 3891 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the driver's observation seam (this commit; `make format`, `make
-lint`, `make test`): 473 linted files and 3,887 passing examples, 3,721 ledger
+Last green with the streamed attempt's closing (this commit; `make format`, `make
+lint`, `make test`): 473 linted files and 3,891 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -470,9 +475,23 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — and **the observation log** (the sink, the trace, the facts and their comparison) — all red first. Next: the adapter half, which unblocks `Action`'s deferred `Adapter` variant. Still pending: the erased-handler runtime, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,273), `missing` (201, registered in Phases 1, 3, 8, 9 and 12), `partial` (82) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,275), `missing` (201, registered in Phases 1, 3, 8, 9 and 12), `partial` (80) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **closing a streamed attempt** (2 ledger rows), which finishes the
+  observation seam: the driver hands the reply its `AdapterContext`, and
+  `Streaming::Streamed` closes the attempt with how the reply actually ended —
+  `terminal` when the provider's terminal record arrived, `eof { after }` when the
+  transport ran out first, and the failure's own ending for an in-band error. Two
+  details are load-bearing: **a truncated reply is an EOF, not a failure** (the
+  send completed; the provider just never ended its reply), and the EOF's count is
+  the frames the reply really read, never a guess. `AdapterContext#finish` is
+  idempotent, so the first path to the end closes the attempt and a second
+  `finish` is the same closed reply. `AdapterEnding.for(error)` states the
+  failure mapping once, for a provider error and for anything else. Coverage:
+  `spec/crig/driver/observed_stream_spec.cr` (4 cells), red first; both
+  `stream_observed` rows are `ported` now.
 
 - Phase 12 — **the driver's observation seam** (5 ledger rows): an observed call
   now names an `AdapterContext` **per call** instead of per transport. The context
@@ -821,7 +840,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
   **no** `encrypted_content` key at all and pins the one summary part under the
   item's id). The bucket now has its own guard: `spec/crig/ledger_triage_spec.cr`
   holds it at a hard zero beside the marker ratchet, so a row either names the
-  cell that covers it or the gap it stands for. The ledger reads: 3,273
+  cell that covers it or the gap it stands for. The ledger reads: 3,275
   `ported`, 201 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 83
   `partial` and 165 `intentional_divergence`. Next: Phase 12's effect bus, the
   largest registered block.

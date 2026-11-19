@@ -1,4 +1,6 @@
 require "json"
+require "../error_kind"
+require "../provider_error"
 require "./adapter_error_boundary"
 
 module Crig
@@ -62,6 +64,28 @@ module Crig
       # A provider terminal record was decoded from the stream.
       def self.terminal : self
         new(Kind::Terminal)
+      end
+
+      # The ending a failure states, in this vocabulary: the boundary it was
+      # known at before conversion, the classification's stable code, the status
+      # it arrived under, and whether the policy says a retry may succeed. A
+      # failure that is not a provider error states the port's `internal` code.
+      def self.for(error : Exception) : self
+        case error
+        when Crig::ProviderError
+          error(
+            boundary: error.boundary,
+            kind: error.kind.code,
+            status: error.provider_response_status,
+            retryable: error.retryable?,
+          )
+        else
+          error(
+            boundary: AdapterErrorBoundary::Unknown,
+            kind: Crig::ErrorKind::Internal.code,
+            retryable: false,
+          )
+        end
       end
 
       # Transport EOF after `frames` complete frames.

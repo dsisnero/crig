@@ -19,8 +19,9 @@ module Crig
         shared : Crig::Wire::Shared(Op, E, EndT, F),
         @decoder : Crig::Wire::Decoder(Op, DE, Frame, OutT),
         provider : String,
+        observation : Crig::Observe::AdapterContext? = nil,
       )
-        super(shared, provider)
+        super(shared, provider, observation)
         @frames = nil
       end
 
@@ -31,6 +32,7 @@ module Crig
         if frames = @frames
           frame = frames.next
           unless frame.is_a?(Iterator::Stop)
+            self.frames_pulled = frames_pulled + 1
             step(frame)
             return @shared.end_value.nil?
           end

@@ -190,7 +190,7 @@ module Crig
         payload = @wire.encode(request, Wire::Mode::Streaming)
         shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
         opening = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Streaming, observation))
-        Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name)
+        Streaming::WireStreamed.new(opening, shared, @wire.decoder, descriptor.name, observation)
       end
 
       # The embedding-model conveniences (upstream's `Embeddings` wire is an

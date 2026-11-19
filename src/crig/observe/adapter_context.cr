@@ -48,6 +48,9 @@ module Crig
       # out. A close with no attempt is silent, as upstream's empty slot is.
       property begun : Int32 = 0
       property last_ordinal : UInt64? = nil
+      # Whether the attempt has already been closed: a reply is closed once,
+      # whichever path reaches its end.
+      property? closed : Bool
       @witness : Witness
       @subject : Subject
       @host_attempt : UInt64?
@@ -59,6 +62,7 @@ module Crig
         @ordinals : AdapterOrdinals = AdapterOrdinals.new,
         @host_attempt : UInt64? = nil,
       )
+        @closed = false
       end
 
       # Bind this context to a host dispatch attempt: the witness, the operation
@@ -96,8 +100,9 @@ module Crig
       # The driver owns the reply's lifecycle here, so it closes what the
       # transport opened (upstream shares one slot between the two).
       def finish(ending : AdapterEnding) : Nil
-        return if @begun.zero?
+        return if @begun.zero? || closed?
 
+        @closed = true
         emit(@last_ordinal, AdapterEvent.finished(ending))
       end
 

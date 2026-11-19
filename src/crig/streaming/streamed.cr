@@ -2,6 +2,8 @@ require "json"
 require "./event"
 require "./relayed"
 require "./relay_iterator"
+require "../observe/adapter_context"
+require "../observe/adapter_ending"
 require "../wire/reply"
 require "../wire/shared"
 
@@ -24,11 +26,19 @@ module Crig
       @source_ended : Bool
       @failed : Exception?
 
-      def initialize(@shared : Crig::Wire::Shared(Op, E, EndT, F), @provider : String)
+      def initialize(
+        @shared : Crig::Wire::Shared(Op, E, EndT, F),
+        @provider : String,
+        @observation : Crig::Observe::AdapterContext? = nil,
+      )
         @done = false
         @source_ended = false
         @failed = nil
+        @frames_pulled = 0
       end
+
+      # How many frames this reply read: the EOF ending's count, never a guess.
+      property frames_pulled : Int32
 
       # The provider the reply is from, or the label a relay was given.
       getter provider : String
@@ -51,11 +61,40 @@ module Crig
           @source_ended = true unless pull
         end
         @done = true
+        close_attempt(end_ending)
         nil
       rescue error : Exception
         @failed = error
         @done = true
+        close_attempt(error_ending(error))
         raise error
+      end
+
+      # The ending a failure states. A reply whose transport ran out before the
+      # provider's terminal record is the EOF ending, not a failure of the
+      # attempt: the send itself completed.
+      private def error_ending(error : Exception) : Crig::Observe::AdapterEnding
+        if error.is_a?(Crig::ProviderError) && error.truncated?
+          return Crig::Observe::AdapterEnding.eof(frames_pulled)
+        end
+
+        Crig::Observe::AdapterEnding.for(error)
+      end
+
+      # How this reply ended when its source ran out: the provider's terminal
+      # record if it arrived, otherwise the transport's end.
+      private def end_ending : Crig::Observe::AdapterEnding
+        if @shared.end_value
+          Crig::Observe::AdapterEnding.terminal
+        else
+          Crig::Observe::AdapterEnding.eof(frames_pulled)
+        end
+      end
+
+      # Close the attempt that opened this reply, if the call was observed. The
+      # first path to the end closes it; a later read is the same closed reply.
+      private def close_attempt(ending : Crig::Observe::AdapterEnding) : Nil
+        @observation.try(&.finish(ending))
       end
 
       # Read the rest of the reply, then fold it with the provider's end into
