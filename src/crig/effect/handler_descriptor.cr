@@ -18,6 +18,36 @@ module Crig
 
       def initialize(@key : HandlerKey, @family : FamilyDescriptor, @layers : Array(String) = [] of String)
       end
+
+      # The descriptor's wire form: the key, the family with its metadata, and
+      # the layer stack — written only when the handler has layers, as upstream's
+      # `skip_serializing_if = "Vec::is_empty"` does.
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "key", @key
+          json.field "family" { @family.to_json(json) }
+          unless @layers.empty?
+            json.field "layers" do
+              json.array { @layers.each { |layer| json.string(layer) } }
+            end
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull).as_h
+        key = value["key"]?
+        raise Crig::ProviderError.response("A handler descriptor requires its key") if key.nil?
+
+        family = value["family"]?
+        raise Crig::ProviderError.response("A handler descriptor requires its family") if family.nil?
+
+        new(
+          HandlerKey.from(key.as_s),
+          FamilyDescriptor.from_json(family.to_json),
+          (value["layers"]?.try(&.as_a?) || [] of JSON::Any).map(&.as_s),
+        )
+      end
     end
   end
 end

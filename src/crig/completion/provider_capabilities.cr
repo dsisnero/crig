@@ -27,6 +27,27 @@ module Crig
       def with_forced_tool_choice_rejected(rejected : Bool) : self
         self.class.new(@composes_native_output_with_tools, rejected)
       end
+
+      # The capability set's wire form (upstream's derived serde):
+      # `composes_native_output_with_tools` is always written — a `false` is a
+      # stated default, not an absence — while `rejects_forced_tool_choice` is
+      # omitted when false (`skip_serializing_if = "is_false"`).
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "composes_native_output_with_tools", @composes_native_output_with_tools
+          if @rejects_forced_tool_choice
+            json.field "rejects_forced_tool_choice", true
+          end
+        end
+      end
+
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull).as_h
+        composed = value["composes_native_output_with_tools"]?.try(&.as_bool?)
+        raise Crig::ProviderError.response("Capabilities require composes_native_output_with_tools") if composed.nil?
+
+        new(composed.as(Bool), value["rejects_forced_tool_choice"]?.try(&.as_bool?) || false)
+      end
     end
   end
 end

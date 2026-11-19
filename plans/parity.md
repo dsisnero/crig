@@ -66,7 +66,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 458 files, 0 failures and `crystal spec` 3845 examples, 0
+Expect `ameba` 458 files, 0 failures and `crystal spec` 3854 examples, 0
 failures at this commit.
 
 Two artifacts of a past outage are expected and are **not** problems: a
@@ -95,40 +95,35 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 **Current focus: Phase 12's effect bus.** The bus's vocabulary is landing
 piece by piece, each piece red-first and each committed alone; what has landed is
 listed under **Last landed** below and itemized in `plans/v43.md`'s effect-bus
-bullet. **Both halves are complete** — `Outcome` with every payload it carries,
-and `EffectKind` with every request payload — and so is **`EffectRecord`**, the
-record that pairs them under one dispatch. What is left: the two descriptors'
-tagged serde, the observation log, the erased model/local wire, the provider
-registry's live half and the dispatch-context surfaces.
+bullet. **The whole vocabulary is now ported** — `Outcome` and `EffectKind` with
+every payload, `EffectRecord`, and the two descriptors' tagged serde — so the
+bus's DTOs are complete. What is left of Phase 12: the observation log, the
+erased model/local wire, the provider registry's live half, the dispatch-context
+surfaces and everything that actually dispatches.
 
-**The next slice: the descriptors' tagged serde.** `FamilyDescriptor` and
-`HandlerDescriptor` are the last vocabulary pieces before the bus dispatches, and
-both are `partial` in the ledger for exactly this:
+**The next slice: the observation log (48 rows).** It is the largest remaining
+block and the first one that is runtime rather than vocabulary:
 
-- upstream reference: `effect/mod.rs` — `FamilyDescriptor` is tagged `family`
-  (snake_case) with a named field per variant: `Completion { model }`,
-  `Tool { name, description, parameters, embedding? }`, `Embed { model, dims?,
-  max_documents, modality }`, `Rerank { model, max_documents }`, `Memory {}`,
-  `Retrieve {}`, `Custom { kind }`. `HandlerDescriptor` reads the same way; read
-  both files rather than this summary.
-- the shapes to note: `embedding` and `dims` are omitted when absent while the
-  others are written; `Memory {}` and `Retrieve {}` carry no field at all; and
-  `ToolEmbeddingDescriptor` (`context`, `embedding_docs`) is already ported.
-- files: `src/crig/effect/family_descriptor.cr` and
-  `src/crig/effect/handler_descriptor.cr` (both hold the metadata today and
-  neither has a wire form).
-- spec: extend `spec/crig/effect/row_spec.cr` or add
-  `spec/crig/effect/descriptor_wire_spec.cr` — one cell per variant, the omitted
-  optional fields, and a round trip through the record's own table.
-- keep green: `spec/crig/effect/row_spec.cr` (the family metadata it drives).
+- upstream reference: `effect/mod.rs`'s `EffectLog` and the recorder/sink pair
+  (`EffectLogRecorder`, `keeping_stream_events`, `PublishedContext::publish`),
+  plus their tests in `effect/tests.rs`. Read the files rather than this summary
+  — the block is 48 rows and the plan's per-item detail belongs in the ledger,
+  not here.
+- the shapes already in place: `EffectRecord` (what the log stores),
+  `Delivery`/`DeliveryKind` (what a scheduled consumer observes),
+  `ToolResultContext` (what a tool publishes) and `EffectId` (the ordering key).
+  What the log adds is append/observe state and the cancellation markers.
+- files: `src/crig/effect/effect_log.cr` (and a recorder beside it).
+- spec: `spec/crig/effect/effect_log_spec.cr` — append and replay in order,
+  observation boundaries, a cancelled dispatch, and a kept transcript's events.
+- keep green: every `spec/crig/effect/*` file.
 
-**Then:** the observation log (48 rows), the erased model/local wire (21), the
-provider registry's live half (8) and the dispatch-context surfaces (13), then
-Phase 13's corpus/release gate.
+**Then:** the erased model/local wire (21), the provider registry's live half
+(8) and the dispatch-context surfaces (13), then Phase 13's corpus/release gate.
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,201 / 269 / 86 / 165, with no marker
+`intentional_divergence`; the counts are 3,203 / 269 / 84 / 165, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -173,7 +168,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (458 files, 3,845 examples,
+make inventory` must be green at the current commit (458 files, 3,854 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -214,12 +209,12 @@ round-trips.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 458 files, 0 failures (~10 min first compile)
-crystal spec                           # 3845 examples, 0 failures, 0 errors
+crystal spec                           # 3854 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with `EffectRecord` (this commit; `make format`, `make
-lint`, `make test`): 458 linted files and 3,845 passing examples, 3,721 ledger
+Last green with the descriptors' wire form (this commit; `make format`, `make
+lint`, `make test`): 458 linted files and 3,854 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -469,10 +464,26 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary) and **`EffectRecord`**, with `ToolResultContext` and the `result_context` producer it needed — all red first. Next: the descriptors' tagged serde. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,201), `missing` (269, registered in Phases 1, 3, 8, 9 and 12), `partial` (86) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — all red first. Next: the observation log. Still pending: the erased-handler runtime, the observation log, the provider registry's live half, the dispatch-context surfaces, the effect-log/ECS/bedrock halves and the packaging decisions |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,203), `missing` (269, registered in Phases 1, 3, 8, 9 and 12), `partial` (84) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **the two descriptors' tagged serde** (3 ledger rows), which
+  completes the bus's DTOs: `FamilyDescriptor` (tagged `family`, a named field
+  per variant) and `HandlerDescriptor` (key, family, and a layer stack omitted
+  when empty). Two shape rules do the work: a tool's `embedding` and an embedding
+  model's `dims` are the fields **omitted when absent** — a family that declares
+  no dimension says nothing rather than `null` — while every other field is
+  written; and `Memory`/`Retrieve` carry **no field at all**, so their whole
+  descriptor is the tag. `ProviderCapabilities` landed with them as the
+  completion variant's second field, and its serde states the same distinction
+  once more: `composes_native_output_with_tools` is always written (a stated
+  default, not an absence) while `rejects_forced_tool_choice` is omitted when
+  false. The `to_json` tripped ameba's complexity ceiling at 15/12 and was split
+  into one writer per family rather than disabled. Coverage:
+  `spec/crig/effect/descriptor_wire_spec.cr` (9 cells), red first. Next: the
+  observation log (48 rows).
 
 - Phase 12 — **`EffectRecord`** (3 ledger rows), the first piece that is *about*
   a dispatch rather than a value: the request paired with its answer under one
@@ -705,8 +716,8 @@ override them with `JevConfig#with_endpoint` / `#model`.
   **no** `encrypted_content` key at all and pins the one summary part under the
   item's id). The bucket now has its own guard: `spec/crig/ledger_triage_spec.cr`
   holds it at a hard zero beside the marker ratchet, so a row either names the
-  cell that covers it or the gap it stands for. The ledger reads: 3,201
-  `ported`, 269 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 86
+  cell that covers it or the gap it stands for. The ledger reads: 3,203
+  `ported`, 269 `missing` (all registered in Phases 1, 3, 8, 9 and 12), 84
   `partial` and 165 `intentional_divergence`. Next: Phase 12's effect bus, the
   largest registered block.
 
@@ -2588,7 +2599,7 @@ way and update the index in the same commit.
   second opinion: when they disagree, the curated row and its `crystal_refs`
   win.
 - Every ledger row is triaged (no marker, no `in_progress`). The **registered
-  gaps** are the 269 `missing` rows (Phases 1, 3, 8, 9 and 12), the 86 `partial`
+  gaps** are the 269 `missing` rows (Phases 1, 3, 8, 9 and 12), the 84 `partial`
   rows and the 165 documented `intentional_divergence` rows.
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` (the adversarial harness exists:

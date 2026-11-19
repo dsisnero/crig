@@ -19,9 +19,10 @@
 > **`CompletionRequest`'s wire form** with the flattened `Document` and the
 > type's own `ToolChoice` spelling it needed, **`EffectKind`** — both halves of
 > the vocabulary, so a dispatch can state a request and name its answer — and
-> **`EffectRecord`**, the record that pairs them (with `ToolResultContext`).
-> **Next slice: the descriptors' tagged serde**, then the observation log. The
-> whole ledger is triaged: markers 1,293 → 0 and the
+> **`EffectRecord`**, the record that pairs them (with `ToolResultContext`), and
+> **the two descriptors' tagged serde** — the bus's DTOs are complete. **Next
+> slice: the observation log** (48 rows), the first runtime piece. The whole
+> ledger is triaged: markers 1,293 → 0 and the
 > `in_progress` bucket 375 → 0, both held by ratchets in
 > `spec/crig/ledger_triage_spec.cr`. `plans/parity.md`'s **Pick up here** carries
 > the slice detail and the queue.
