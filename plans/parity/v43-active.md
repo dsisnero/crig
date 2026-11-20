@@ -12,13 +12,13 @@
 > `ToolResultContext`, the whole **observation vocabulary** (the log, its
 > comparison, the provider-boundary fact and the live context), **`Driver::DynModel`**
 > with the driver's observation seam, the **registry's model door**, and the serve
-> layer's **two values**: `Serve::Dispatch` and `Serve::Reply` (with `StreamTap`
-> and the `Folded` slot a layer's tap writes).
+> layer's runtime: `Serve::Dispatch`, `Serve::Reply` (with `StreamTap`, `Folded`,
+> `into_stream` and `observed`), the observer (`Observe`/`Observed`/
+> `ObservedStream`), and `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`.
 >
-> **Next slice: `Serve`/`ErasedHandler`** (a handler's interface and its erasure,
-> which is also where the reply observer runs), then `ModelAdapter`, the
-> registry's handler door with its five cells, `serve/adapters.rs` and
-> `serve/layer.rs`, then the dispatch-context surfaces. Full detail is in
+> **Next slice: `ModelAdapter`** (a model as a handler, the first real `Serve`),
+> then the registry's handler door with its five cells, the layer vocabulary
+> (`serve/layer.rs`), then the dispatch-context surfaces. Full detail is in
 > `plans/parity.md`'s **Pick up here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type

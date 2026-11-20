@@ -34,6 +34,21 @@ module Crig
         Fold.new(call.wire.name, span)
       end
 
+      # A completion re-emitted as the events a stream would have carried
+      # (upstream's crate-private `operation::completion::events_of`, #2538): one
+      # writer pass over the reply's parts, in the order they were assembled, so
+      # a recorded response can be replayed as the stream it came from.
+      #
+      # A whole part closes as it is written, so nothing is left open here. The
+      # one way upstream's `events_of` can fail — tool-call arguments that do not
+      # parse — is unreachable in the port, whose `ToolCall` holds parsed JSON.
+      def self.events_of(response : Crig::Completion::CompletionResponse(JSON::Any)) : Turn::Items
+        items = Turn::Items.new
+        turn = Turn.new(response.provider)
+        response.choice.each { |content| turn.write_content(items, content) }
+        items
+      end
+
       # A completion in each mode: `chat` for a unary reply, `chat_streaming`
       # for a streamed one.
       private def default_telemetry(mode : Crig::Wire::Mode) : Crig::Telemetry::GenAiOperation

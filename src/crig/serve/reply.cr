@@ -4,6 +4,8 @@ require "../error_report"
 require "../provider_error"
 require "../streaming/relayed"
 require "./folded"
+require "./observed"
+require "./observed_stream"
 require "./stream_tap"
 
 module Crig
@@ -14,6 +16,17 @@ module Crig
     # subsequent attempt succeeds.
     def self.stream_truncated : Crig::ErrorReport
       Crig::ProviderError.truncated.report
+    end
+
+    # The report of a failure that carries none — a decode stand-in, say. Upstream
+    # cannot meet one (its stream items are reports already); the classification
+    # is the `internal` one an adapter ending states for an unknown failure.
+    def self.internal_report(error : Exception) : Crig::ErrorReport
+      Crig::ErrorReport.new(
+        Crig::ErrorKind::Internal,
+        error.message || error.class.name,
+        source_chain: Crig::ErrorReport.source_chain(error.cause),
+      )
     end
 
     # An answer, or an owned stream whose execution belongs to the driver
@@ -82,11 +95,51 @@ module Crig
       def into_outcome(folded : Folded? = nil) : Crig::Effect::Outcome | Crig::ErrorReport
         if events = @events
           fold_stream(events, folded)
-        elsif answer = @answer
-          answer
         else
-          raise ArgumentError.new("a reply is an answer or a stream")
+          unary_answer
         end
+      end
+
+      # This reply as the events a streaming consumer reads (upstream
+      # `Reply::into_stream`). A stream arm is handed on unchanged — no wrapper
+      # between a handler's stream and its consumer — a completion is re-emitted
+      # as its events and ends with the response, and anything else (another
+      # family's answer, or a failure) is a stream that answers by failing:
+      # upstream yields one `Err` item where the port's relays raise.
+      def into_stream : Iterator(Crig::Streaming::Relayed)
+        if events = @events
+          return events
+        end
+
+        answer = unary_answer
+        if response = completion_of(answer)
+          return reemitted(response)
+        end
+
+        RefusedStream.new(Crig::ProviderError.relayed(wrong_stream_answer(answer)))
+      end
+
+      # The step a handler's answer runs through before the driver sees it
+      # (upstream's private `observed`).
+      #
+      # A unary answer is told to the observer once and returned unchanged. A
+      # streaming dispatch becomes a stream, with or without an observer. A reply
+      # with a tap to feed or a fold to write is wrapped, so every item the
+      # consumer pulls is the item observed — and the fold a layer reads is
+      # written as the answer arrives.
+      def observed(streaming : Bool, seen : Observed?, folded : Folded? = nil) : self
+        unless streaming
+          if answer = @answer
+            seen.try(&.outcome(answer))
+            return self
+          end
+        end
+
+        if seen.nil? && folded.nil?
+          return streaming ? Reply.stream(into_stream) : self
+        end
+
+        Reply.stream(ObservedStream.new(into_stream, seen, folded, streaming, original_completion))
       end
 
       # The fold: pull the stream's relays until one answers, and hand back that
@@ -116,17 +169,61 @@ module Crig
         internal_report(error)
       end
 
-      # A stream that raised something which is not a provider failure: the port
-      # raises a relayed failure as its report, so this is a failure no report
-      # covers. Upstream cannot reach it (its items are reports already); the
-      # classification is the same `internal` an adapter ending states for an
-      # unknown failure.
-      private def internal_report(error : Exception) : Crig::ErrorReport
+      # The unary arm's answer, which `into_outcome` and `into_stream` both start
+      # from.
+      private def unary_answer : Crig::Effect::Outcome | Crig::ErrorReport
+        @answer || raise ArgumentError.new("a reply is an answer or a stream")
+      end
+
+      # The completion an answer carries, when it carries one: only a completion
+      # has events to replay.
+      private def completion_of(answer : Crig::Effect::Outcome | Crig::ErrorReport) : Crig::Completion::CompletionResponse(JSON::Any)?
+        return unless answer.is_a?(Crig::Effect::Outcome)
+
+        answer.completion
+      end
+
+      # A completion replayed as the stream it came from: its events, then the
+      # response the consumer folds.
+      private def reemitted(response : Crig::Completion::CompletionResponse(JSON::Any)) : Iterator(Crig::Streaming::Relayed)
+        items = [] of Crig::Streaming::Relayed
+        Crig::Operation::Completion.events_of(response).each do |item|
+          items << Crig::Streaming::Relayed.item(item)
+        end
+        items << Crig::Streaming::Relayed.done(response)
+        items.each
+      end
+
+      # The failure a reply that cannot be replayed as events answers with
+      # (upstream `wrong_stream_answer`); a reply that already failed keeps its
+      # own report.
+      private def wrong_stream_answer(answer : Crig::Effect::Outcome | Crig::ErrorReport) : Crig::ErrorReport
+        return answer if answer.is_a?(Crig::ErrorReport)
+
         Crig::ErrorReport.new(
           Crig::ErrorKind::Internal,
-          error.message || error.class.name,
-          source_chain: Crig::ErrorReport.source_chain(error.cause),
+          "a streaming dispatch was answered with a #{answer.family.name} outcome",
         )
+      end
+
+      # The completion this reply answers with unchanged, when it is a completed
+      # completion: what an outcome-only replay records in place of the response
+      # its events fold into.
+      private def original_completion : Crig::Effect::Outcome?
+        answer = @answer
+        return unless answer.is_a?(Crig::Effect::Outcome)
+
+        response = answer.completion
+        return unless response
+
+        Crig::Effect::Outcome.completion(response)
+      end
+
+      # A stream that raised something which is not a provider failure: the port
+      # raises a relayed failure as its report, so this is a failure no report
+      # covers. Upstream cannot reach it (its items are reports already).
+      private def internal_report(error : Exception) : Crig::ErrorReport
+        Crig::Serve.internal_report(error)
       end
     end
   end

@@ -1,5 +1,9 @@
+require "../effect/effect_kind"
 require "../effect/effect_id"
 require "../observe/adapter_context"
+require "./folded"
+require "./observe"
+require "./observed"
 
 module Crig
   module Serve
@@ -15,7 +19,8 @@ module Crig
     # It carries what a handler needs about the exchange rather than the payload:
     # the effect's id, whether the consumer asked for a stream, the provider
     # observation context this invocation runs under, the scopes a runtime
-    # attached, and the slot a layer's replacement verdict is named in.
+    # attached, the observer that records what served it, the fold a layer's tap
+    # reads, and the slot a layer's replacement verdict is named in.
     #
     # The provider context is *explicit* when a caller supplied it, and an
     # explicit one outranks one a run installed, whatever the order.
@@ -31,11 +36,15 @@ module Crig
       @adapter_context : Crig::Observe::AdapterContext?
       @adapter_context_explicit : Bool
       @replacement : Replacement
+      @observed : Observed?
+      @folded : Folded?
 
       def initialize(@id : Crig::Effect::EffectId, @streaming : Bool)
         @adapter_context = nil
         @adapter_context_explicit = false
         @replacement = Replacement.new
+        @observed = nil
+        @folded = nil
       end
 
       # Whether the consumer requested streaming delivery.
@@ -62,6 +71,46 @@ module Crig
         self
       end
 
+      # Observe the original handler answer independently of layer verdicts. An
+      # observer's own provider context is used unless a caller supplied one, and
+      # replacing the observer replaces only what the observer derived.
+      def with_observer(observer : Observe) : self
+        @adapter_context = observer.adapter_context unless @adapter_context_explicit
+        @observed = Observed.new(observer)
+        self
+      end
+
+      # The observer, taken out of this dispatch: a driver reads it after serving,
+      # and a layer's inner dispatch owns it while that layer runs, so one
+      # dispatch answers one observer.
+      def taken_observed : Observed?
+        observed = @observed
+        @observed = nil
+        observed
+      end
+
+      # The fold a layer's tap reads, when the layer chain attached one.
+      def folded : Folded?
+        @folded
+      end
+
+      # The dispatch was decided before any handler served it, by the layer
+      # named: the record it opened is forgotten. The observer is told the
+      # verdict, so an unanswered observer is not reported as a cancellation.
+      def discard(layer : String) : Nil
+        observed = taken_observed
+        return unless observed
+
+        observed.told!
+        observed.observer.discard(layer)
+      end
+
+      # The layer named serves `kind` in place of the effect that began (same
+      # family): the record's request is what the innermost handler served.
+      def patched(kind : Crig::Effect::EffectKind) : Nil
+        @observed.try(&.observer.patch(kind))
+      end
+
       # The name of the layer whose answer the consumer receives, once one
       # replaced the handler's. Nil until then.
       def replaced_by : String?
@@ -75,16 +124,19 @@ module Crig
       end
 
       # The dispatch a handler's inner call runs under: the same effect, context
-      # and scopes, and the *same* replacement slot, so a verdict taken inside
-      # the layers is visible to the driver that built this one.
-      def for_inner(*, with_context : Bool = true) : self
+      # and scopes, the *same* replacement slot, and the observer moved inward —
+      # so a verdict taken inside the layers is visible to the driver that built
+      # this one, and one answer is told once.
+      def for_inner(*, with_context : Bool = true, folded : Folded? = nil) : self
         inner = Dispatch.new(@id, @streaming)
-        inner.share_from(self, with_context: with_context)
+        inner.share_from(self, with_context: with_context, folded: folded)
         inner
       end
 
-      protected def share_from(outer : Dispatch, *, with_context : Bool) : Nil
+      protected def share_from(outer : Dispatch, *, with_context : Bool, folded : Folded?) : Nil
         @replacement = outer.@replacement
+        @observed = outer.taken_observed
+        @folded = folded
         if with_context && (context = outer.@adapter_context)
           with_adapter_context(context)
         end

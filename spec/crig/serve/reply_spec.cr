@@ -52,6 +52,19 @@ private def serve_reply_origin(*frames : String)
   )
 end
 
+# A stream the spec can recognize by its type, so a reply that hands it on can be
+# told from one that re-wrapped it.
+private class ServeReplyMarkerStream
+  include Iterator(ServeRelayed)
+
+  def initialize
+  end
+
+  def next : ServeRelayed | Iterator::Stop
+    Iterator::Stop::INSTANCE
+  end
+end
+
 describe Crig::Serve::Reply do
   it "answers a unary consumer with the outcome it was given" do
     reply = ServeReply.outcome(EffectOutcome.completion(serve_reply_response("done")))
@@ -128,6 +141,98 @@ describe Crig::Serve::Reply do
     report.kind.should eq(Crig::ErrorKind::Response)
     report.retryable?.should be_true
     report.message.should eq("ResponseError: the reply ended before the provider ended it")
+  end
+
+  describe "converting a reply into a stream" do
+    it "hands a stream arm on unchanged" do
+      reply = ServeReply.stream(ServeReplyMarkerStream.new)
+
+      # No wrapper is added between a handler's stream and its consumer.
+      reply.into_stream.class.should eq(ServeReplyMarkerStream)
+      reply.into_stream.next.should be_a(Iterator::Stop)
+    end
+
+    it "re-emits an answer as its events and ends with the response" do
+      response = serve_reply_response("hi")
+      items = ServeReply.outcome(EffectOutcome.completion(response)).into_stream.to_a
+
+      # The three events a text part publishes, then the response the origin
+      # folded — the reply a unary consumer got, replayed as the stream it came
+      # from.
+      items.size.should eq(4)
+      items[0...3].each { |item| item.kind.item?.should be_true }
+      items.last.kind.done?.should be_true
+      # The response the consumer folds is the reply the unary consumer got.
+      items.last.response.try(&.to_json).should eq(response.to_json)
+    end
+
+    # A failure is one item, and the port's relays raise it: a consumer reading
+    # the reply's stream sees the report it was answered with.
+    it "answers a setup failure with one failing item" do
+      report = Crig::ErrorReport.new(Crig::ErrorKind::Provider, "refused")
+      stream = ServeReply.failure(report).into_stream
+
+      error = expect_raises(Crig::ProviderError) { stream.next }
+      error.report.message.should eq("refused")
+      # The failure is the whole stream: nothing follows it.
+      stream.next.should be_a(Iterator::Stop)
+    end
+
+    # An answer that is not a completion has no events to replay, so it is a
+    # streaming dispatch answered wrongly — upstream's `wrong_stream_answer`.
+    it "answers another family's outcome with the wrong-stream-answer failure" do
+      stream = ServeReply.outcome(EffectOutcome.custom(JSON.parse(%({"ok":true})))).into_stream
+
+      report = expect_raises(Crig::ProviderError) { stream.next }.report
+      report.kind.should eq(Crig::ErrorKind::Internal)
+      report.message.should eq("a streaming dispatch was answered with a custom outcome")
+    end
+
+    # A completed reply's events carry the tool calls the response holds, local
+    # ids included: a local call has no provider provenance, and re-emission must
+    # not invent one (upstream
+    # `response_reemission_preserves_local_tool_ids_without_provider_provenance`).
+    it "keeps local tool call ids through re-emission" do
+      local = (0..2).map do |index|
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::ToolCall,
+          tool_call: Crig::Completion::ToolCall.new(
+            "",
+            Crig::Completion::ToolFunction.new("local", JSON.parse(%({"id":#{index}}))),
+          ),
+        )
+      end
+      provider_call = Crig::Completion::ToolCall.new(
+        "wire-item",
+        Crig::Completion::ToolFunction.new("provider", JSON.parse(%({"x":1}))),
+        "wire-call",
+        "signature",
+        JSON.parse(%({"metadata":true})),
+      )
+      calls = local + [
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::ToolCall,
+          tool_call: provider_call,
+        ),
+      ]
+      response = Crig::Completion::CompletionResponse(JSON::Any).new(
+        calls,
+        Crig::Completion::Usage.new,
+        JSON.parse(%({})),
+        provider: "mock",
+      )
+
+      items = ServeReply.outcome(EffectOutcome.completion(response)).into_stream.to_a
+      published = items.compact_map do |item|
+        content = item.item.try(&.event).try(&.content)
+        content if content.try(&.kind.tool_call?)
+      end
+
+      # Every call is published with the identity it was built with...
+      published.map(&.to_json).should eq(calls.map(&.to_json))
+      # ...and the response that ends the stream keeps the same choice.
+      items.last.response.try(&.choice.map(&.to_json)).should eq(calls.map(&.to_json))
+    end
   end
 
   describe Crig::Serve::StreamTap do

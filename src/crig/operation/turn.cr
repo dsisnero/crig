@@ -67,6 +67,9 @@ module Crig
         property additional_params : JSON::Any?
         # The output-item id a dual-identifier wire issues beside the call id.
         property item_id : String?
+        # The dual identifier's call half, which a whole call the provider sent
+        # carries and a re-emission must keep.
+        property call_id : String?
         # Whether the provider issued the call's id, so replay may echo it.
         getter? provider_issued : Bool
 
@@ -79,6 +82,7 @@ module Crig
           @arguments = Arguments.new
           @signature = nil
           @additional_params = nil
+          @call_id = nil
         end
       end
 
@@ -304,6 +308,7 @@ module Crig
         call = Crig::Completion::ToolCall.new(
           draft.id,
           Crig::Completion::ToolFunction.new(draft.name, parsed),
+          draft.call_id,
           signature: draft.signature,
           additional_params: draft.additional_params,
           provider: draft.provider_issued? ? Crig::Completion::ProviderCallId.new(draft.id, draft.item_id) : nil,
@@ -338,6 +343,7 @@ module Crig
           draft.arguments.announced = call.function.arguments
           draft.signature = call.signature
           draft.additional_params = call.additional_params
+          draft.call_id = call.call_id
         end
         close_call(items, slot)
       end
