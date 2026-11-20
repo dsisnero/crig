@@ -95,6 +95,23 @@ module Crig
         @seen.try(&.outcome(report))
         @folded.try(&.write(report))
       end
+
+      # The consumer stopped pulling before an answer arrived: upstream's `Drop`
+      # reports the cancellation, and the inner stream is told too so a writer
+      # blocked on its next item ends. Crystal's GC finalizer is the best-effort
+      # equivalent, so this is the explicit path a driver and a spec take.
+      def close : Nil
+        return if @finished
+
+        @finished = true
+        @seen.try(&.abandon)
+        events = @events
+        events.close if events.responds_to?(:close)
+      end
+
+      def finalize
+        close
+      end
     end
   end
 end

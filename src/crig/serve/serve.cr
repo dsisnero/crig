@@ -36,5 +36,31 @@ module Crig
       # execution continues as its consumer pulls it.
       abstract def serve(kind : Crig::Effect::EffectKind, dispatch : Dispatch) : Reply
     end
+
+    # Serve one effect with no driver at all (upstream `serve::serve_inline`): the
+    # caller asks the erased handler directly and folds the reply to its answer.
+    #
+    # This is this port's dispatch model stated as a helper — a dispatch is a
+    # direct call, so an inline one builds its own context (`EffectId` zero, no
+    # streaming verdict) and attaches nothing.
+    def self.serve_inline(
+      handler : ErasedHandler,
+      kind : Crig::Effect::EffectKind,
+    ) : Crig::Effect::Outcome | Crig::ErrorReport
+      serve_inline_with(handler, kind, [] of Crig::Tool::ScopeBox)
+    end
+
+    # Serve one effect inline with the runtime handles the call runs under
+    # (upstream `serve::serve_inline_with`): what a tool call is lent for its
+    # length, so a nested call reads them back by type.
+    def self.serve_inline_with(
+      handler : ErasedHandler,
+      kind : Crig::Effect::EffectKind,
+      scopes : Array(Crig::Tool::ScopeBox),
+    ) : Crig::Effect::Outcome | Crig::ErrorReport
+      dispatch = Dispatch.new(Crig::Effect::EffectId.new(0), false)
+      dispatch = dispatch.with_scopes(Crig::Tool::Scopes.new(scopes))
+      handler.handle(kind, dispatch).into_outcome
+    end
   end
 end

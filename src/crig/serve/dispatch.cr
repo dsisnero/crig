@@ -26,10 +26,10 @@ module Crig
     # The provider context is *explicit* when a caller supplied it, and an
     # explicit one outranks one a run installed, whatever the order.
     #
-    # A runtime's **scopes** are not here yet: they need a typed slot (upstream
-    # holds `Arc<dyn Any>` and downcasts; Crystal can type neither an ivar nor an
-    # array with `Object`). Registered in `plans/v43.md` Phase 12 with the port's
-    # `ToolContext` typed map as the shape to copy.
+    # A runtime's **scopes** ride here too: upstream holds `Arc<dyn Any>` values
+    # and downcasts them, while Crystal cannot type an ivar or an array with
+    # `Object`, so each handle travels in a `Tool::ScopeBox` and a reader narrows
+    # it by type (`#with_scope`/`#scope`/`#scopes`).
     class Dispatch
       getter id : Crig::Effect::EffectId
 
@@ -95,6 +95,14 @@ module Crig
       # (upstream `Dispatch::scopes`): what a tool call is lent for its length.
       def scopes : Crig::Tool::Scopes
         @scopes
+      end
+
+      # Attach a whole set of handles, after the ones already here (upstream
+      # pushes each `Arc<dyn Any>` onto the dispatch's own vector): what an inline
+      # dispatch does with the scopes its caller named.
+      def with_scopes(scopes : Crig::Tool::Scopes) : self
+        @scopes.merge(scopes)
+        self
       end
 
       # The first handle of type `T`, or nil when none was attached (upstream

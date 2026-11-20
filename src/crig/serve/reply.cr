@@ -92,6 +92,17 @@ module Crig
         !@events.nil?
       end
 
+      # The consumer stopped pulling (upstream's `Drop` on the stream value): end
+      # the reply's stream where it can be ended, so a written reply's writing
+      # fiber stops and an observed stream reports the cancellation. A stream the
+      # port cannot end is left alone, which is what dropping it would do anyway.
+      def close : Nil
+        events = @events
+        return unless events
+
+        events.close if events.responds_to?(:close)
+      end
+
       # Fold a stream to its first outcome, or return the unary answer.
       #
       # `folded` is a layer's tap, when a layer already watches this stream: its

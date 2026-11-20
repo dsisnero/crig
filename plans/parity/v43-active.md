@@ -23,8 +23,11 @@
 > contract, and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose
 > awaiting half is the `HandlerFuture` divergence).
 >
-> **Next slice: the completion writer**, then the recorder, then the effect family
-> behavior — the last code Phase 12 owns. **The packaging decisions are recorded
+> **Next slice: the two cells a pending drop states without futures**, then the
+> recorder, then the effect family behavior — the last code Phase 12 owns. **The
+> completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and
+> an unbuffered channel, `Reply#close` for a consumer that stops pulling, and
+> `serve_inline`/`serve_inline_with`). **The packaging decisions are recorded
 > (2026-11-20)**: the dated section in [`plans/v43.md`](../v43.md) Phase 12 states
 > what this port ships (the cassette replay harness, the writer, the recorder
 > interface, the family behavior) and what is out of scope (the effect log's
@@ -36,8 +39,8 @@
 > `alias Op = <type parameter>` does not compile, so one generic `Local(Op)` cannot
 > serve several operations; its producers are runtimes this port does not have),
 > the effect-log/ECS/bedrock halves (out of scope by the packaging decision), and
-> Gemini's completion wire (Phase 9). `serve_inline`/`serve_inline_with` need **no**
-> bus and ride with the writer.
+> Gemini's completion wire (Phase 9). `serve_inline`/`serve_inline_with` landed
+> with the writer (they needed **no** bus).
 >
 > The whole ledger is triaged: markers 1,293 → 0 and the `in_progress` bucket
 > 375 → 0, both held by ratchets in `spec/crig/ledger_triage_spec.cr`.
@@ -519,8 +522,10 @@
 
 ### Phase 12 — Non-core crate splits and ECS scope (in progress)
 
-**Next here: the completion writer**, then the recorder, then the effect family
-behavior — the last code this phase owns. **The packaging decisions landed
+**Next here: the two cells a pending drop states without futures**, then the
+recorder, then the effect family behavior — the last code this phase owns. **The
+completion writer landed** (`serve/writer.rs` -> `src/crig/serve/{writer,writer_stream}.cr`,
+with `serve_inline`/`serve_inline_with` and 11 cells). **The packaging decisions landed
 (2026-11-20)**: the dated section in [`plans/v43.md`](../v43.md) Phase 12 decides
 each remaining item once (no newer crate becomes a shard; the writer and the
 recorder interface ship; the effect log's production half, `rig-ecs`/bedrock and
