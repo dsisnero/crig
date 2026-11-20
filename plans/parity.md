@@ -92,43 +92,47 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 12's serve layer.** A bus can now serve every family it
-wraps: the bus's DTOs, the erased model, the driver's observation seam, both
-registry doors, `Dispatch`/`Reply`/`Observe`/`Serve`/`Handler`/`ErasedHandler`,
-the layer vocabulary, the dispatch scopes, and the five adapters
-(`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`,
-`ToolAdapter`/`ToolFn`, `MemoryAdapter`, `RetrieveAdapter`).
+**Current focus: Phase 12's serve layer.** A bus can serve every family it wraps,
+from model to tool, memory and retrieval, with layers and runtime handles; the
+liveness probe and the managed-registry contract are in too. What the phase still
+owes is the bus's own publication path and its packaging decisions.
 
-**The next slice: the liveness and managed-tool pair** (`tool/contextual.rs`'s
-`LivenessFn`/`is_live` and `tool/managed.rs`'s `ManagedToolToken`/
-`ManagedToolSink` — 5 rows), the last of the dispatch-context surfaces.
+**The next slice: the observation log's bus publication.** An observed attempt is
+still a *value* the port's `Observe::ObservingTransport` keeps; upstream publishes
+each attempt on a bus so a recorder can subscribe instead of the transport holding
+it.
 
-- upstream reference: `tool/contextual.rs` — a model-listed tool may answer that it
-  is no longer live (`DynamicTool`'s `is_live`), so a listing can drop it without
-  the tool failing a call; `tool/managed.rs` — a tool holds a `ManagedToolToken`
-  that retires it from the sink when it drops, and `ManagedToolSink` is what a
-  runtime registers tools with (`ManagedToolSink::new`, the token's `new`, and the
-  drop rule). The upstream cell to port is
-  `contextual/tests.rs::cancelling_inline_execution_preserves_the_callers_context`.
-- what exists to build on: `Crig::DynamicTool` (`src/crig/tool.cr`), the tool
-  server dispatch (`src/crig/tool/server.cr`), and `Serve.wrong_family`'s family
-  vocabulary. Crystal's `finalize` is the best-effort hook for the token's drop, as
-  `Observe::AdapterContext#abandon` and `Observed#abandon` already are — state that
-  in the cell if you take it.
-- files: `src/crig/tool/liveness.cr` (the callback and `DynamicTool#is_live`),
-  `src/crig/tool/managed.cr` (token and sink); spec
-  `spec/crig/tool/liveness_and_managed_spec.cr` — a tool that is no longer live is
-  skipped by a listing rather than failing a call, and a dropped token retires its
-  tool from the sink.
-- keep green: `spec/crig/tool/dynamic_tool_spec.cr`, `spec/crig/tool/server_execute_spec.cr`.
+- upstream reference: `observe/adapter.rs`'s `AdapterContext`/`AdapterSlot`/
+  `AdapterAttempt` and `driver::HttpTransport`'s publication: the transport opens
+  an attempt from the exchange's context, writes each fact as it happens
+  (`started`, `response`, the projector's facts, `finished`/`dropped`), and the
+  bus carries them; `Action::Adapter` is the row a trace holds. The port's
+  `AdapterObservation` already has the wire form and `Action::Adapter` was
+  deferred for exactly this reason (`{"action":"adapter"}` is refused on read-back
+  today).
+- what exists to build on: `Crig::Observe::{ObservationLog, AdapterContext,
+  AdapterObservation, AdapterEnding, AdapterEvent}`, the
+  `ObservationSink` seam the projectors already write through, and
+  `Observe::ObservingTransport`. The decision to make first: whether the port
+  publishes through the *sink* it already has (a `Subject`-keyed append, which is
+  what `ObservationLog#observe` does) or through a new bus handle — and whether
+  `Action::Adapter` can then be accepted on read-back, closing that registered
+  refusal.
+- files: `src/crig/observe/observing_transport.cr`, plus `src/crig/observe/action.cr`
+  if the adapter variant lands; spec `spec/crig/observe/adapter_publication_spec.cr`
+  — an attempt's five facts arrive in order through the log, a dropped attempt is
+  recorded once, and the trace round-trips through the wire with the adapter action.
+- keep green: `spec/crig/observe/observing_transport_spec.cr`,
+  `spec/crig/observe/adapter_observation_spec.cr`,
+  `spec/crig/observe/observation_log_spec.cr`, `spec/crig/driver/observed_call_spec.cr`.
 
-**Then, in order:** the observation log's bus publication, the deferred-answer
-machinery (`deferred`/`Resolver`/`SinkClosed`, which needs a decision), then
+**Then, in order:** the deferred-answer machinery (`deferred`/`Resolver`/
+`SinkClosed`, which needs a decision), Phase 12's packaging decisions, then
 Phase 13's corpus and release gate.
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,359 / 115 / 81 / 166, with no marker
+`intentional_divergence`; the counts are 3,365 / 109 / 81 / 166, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -174,7 +178,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (499 files, 3,990 examples,
+make inventory` must be green at the current commit (501 files, 3,997 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -191,8 +195,9 @@ Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread, and Phase 13's
 ledger drain is finished. What is left, in the order to take it:
 
-1. **Phase 12's serve layer** (current focus): the liveness/managed-tool pair,
-   then the bus publication — the detail and the order are under
+1. **Phase 12's serve layer** (current focus): the observation log's bus
+   publication, then the deferred-answer machinery and the packaging decisions —
+   the detail and the order are under
    [Pick up here](#pick-up-here-next-session). Its runtime (`Dispatch`, `Reply`,
    `Observe`, `Serve`/`Handler`/`ErasedHandler`, the layer vocabulary, the
    dispatch scopes), both registry doors, the three model adapters and
@@ -215,13 +220,14 @@ round-trips.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 499 files, 0 failures (~10 min first compile)
-crystal spec                           # 3990 examples, 0 failures, 0 errors
+ameba src spec                         # 501 files, 0 failures (~10 min first compile)
+crystal spec                           # 3997 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the memory and retrieve adapters (this commit; `make format`,
-`make lint`, `make test`): 499 linted files and 3,990 passing examples, 3,721 ledger
+Last green with liveness and the managed-tool contract (this commit;
+`make format`, `make lint`, `make test`): 501 linted files and 3,997 passing
+examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -301,6 +307,13 @@ for every shell). The Jev endpoint and model are configuration, not env —
 override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Crystal porting gotchas (learned the hard way; do not rediscover)
+
+- **An instance variable's type is resolved before a later file's alias.** Writing
+  `@liveness : LivenessFn?` in `src/crig/tool.cr` fails with "inferred to be Nil,
+  but Nil alone provides no information" when `LivenessFn` is declared in a file
+  that must load *after* it (every file opening the generic `Crig::Tool` namespace
+  does). Spell the alias' expansion out in the ivar and name the alias in the doc
+  comment. Method signatures are fine — only ivars are resolved eagerly.
 
 - **An instance variable cannot be typed `Object` or `Reference`** (`can't use
   Object as the type of instance variable`), even though a local
@@ -498,10 +511,29 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search), all red first. Next: the liveness/managed-tool pair, then the bus publication. Still pending: the deferred-answer machinery (`deferred`/`Resolver`/`SinkClosed`), the observation log's bus publication, the local wire (design-blocked), the effect-log/ECS/bedrock halves and the packaging decisions |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) and **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`), all red first. Next: the observation log's bus publication, then the deferred-answer machinery. Still pending: the deferred-answer machinery (`deferred`/`Resolver`/`SinkClosed`), the observation log's bus publication, the local wire (design-blocked), the effect-log/ECS/bedrock halves and the packaging decisions |
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,296), `missing` (179, registered in Phases 1, 3, 8, 9 and 12), `partial` (81) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **liveness and the managed-tool contract** (6 ledger rows): a tool
+  from a refreshable source can say whether its owner still serves it, and a sink
+  installs such tools under generation tokens. `Tool::LivenessFn` is `Proc(Bool)`
+  and `DynamicTool#is_live` asks it every time (true without a probe), so a tool
+  can disappear between listings without a call failing — inline execution never
+  consults it. `ManagedToolToken` is opaque identity equal only to itself, and
+  copying it names the same generation (`#dup`/`#clone` return the token).
+  **The plan's note that dropping a token retires the tool was wrong** and is
+  retired: the token carries no drop rule, the *sink* compares generations, and
+  `ManagedToolSink` states its three rules as the contract it is — atomic
+  last-registration-wins installs, a dead tool skipped rather than installed, and a
+  refresh that changes only the names whose expected generation is still current
+  and removes names the source no longer offers. The spec implements one sink to
+  pin all three. Two Crystal details are on record: an instance variable cannot
+  name the alias (it is resolved before the alias' file loads, so the proc type is
+  spelled out), and a spec helper taking a probe takes it as an argument, not a
+  block. Coverage: `spec/crig/tool/liveness_and_managed_spec.cr` (7 cells), red
+  first.
 
 - Phase 12 — **the memory and retrieve adapters** (7 ledger rows): the last two
   backend families a bus wraps. `MemoryAdapter` serves `load`/`append`/`clear` as

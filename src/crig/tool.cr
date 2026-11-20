@@ -341,11 +341,29 @@ module Crig
     getter parameters : JSON::Any
     getter callback : Proc(String, Tool::ToolContext, Tool::ToolResult)
 
-    def initialize(@name : String, @description : String, @parameters : JSON::Any, &@callback : String, Tool::ToolContext -> Tool::ToolResult)
+    def initialize(
+      @name : String,
+      @description : String,
+      @parameters : JSON::Any,
+      # `Tool::LivenessFn`, spelled out: an instance-variable type is resolved
+      # when this file is analysed, and the alias lives in a file that must load
+      # after this module's declaration (see the porting notes).
+      @liveness : (Proc(Bool))? = nil,
+      &@callback : String, Tool::ToolContext -> Tool::ToolResult
+    )
     end
 
     def execute(args : String, context : Tool::ToolContext) : Tool::ToolResult
       @callback.call(args, context)
+    end
+
+    # Whether the tool's owner still serves it (upstream `DynamicTool::is_live`):
+    # true when no probe was given. A registry consults it so a listing can drop a
+    # tool that has gone away; inline execution never does.
+    # ameba:disable Naming/PredicateName
+    def is_live : Bool
+      probe = @liveness
+      probe.nil? ? true : probe.call
     end
 
     def call(args : String) : String
