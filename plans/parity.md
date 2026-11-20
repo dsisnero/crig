@@ -92,45 +92,42 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Current focus: Phase 12's serve layer.** Phase 12's runtime is complete: a bus
-can serve every family it wraps, with layers, runtime handles, liveness and the
-managed-registry contract — and an observed send now *publishes* its facts to the
-observation log as they happen (upstream's bus publication), keeping a value record
-only for a send nobody observes. What remains in the phase is one decision and the
-packaging.
+**Current focus: Phase 12's serve layer.** Its runtime is complete and its
+registered blockers are closed: a bus serves every family it wraps, with layers,
+runtime handles, liveness, the managed-registry contract, the observation
+publication, and the deferred-answer rendezvous. What is left in the phase is the
+**packaging decision** — what a release ships of the effect log, the ECS half and
+the bus itself — and then Phase 13's corpus and release gate.
 
-**The next slice: the deferred-answer machinery** (`deferred`, `Resolver`,
-`SinkClosed` — 4 rows), the last registered blocker, and a *decision* rather than a
-transcription: upstream answers a handler from outside its call through a
-`futures::oneshot` channel (`deferred()` returns a `Resolver` and the answer future;
-dropping the resolver answers with the established "dropped its outcome sink"
-failure), and Crystal has no oneshot.
+**The next slice: Phase 12's packaging decisions.** This is a *writing* slice: the
+plan has to say, in one place, what this port deliberately does not ship and why,
+so the next release gate can state it and the ledger can stop carrying rows that
+describe someone else's runtime.
 
-- the options to weigh, and to record in the cell: a `Channel(Nil)`-handbrake fiber
-  (needs a scheduler to hand the answer over — wrong for a synchronous `serve`);
-  a shared slot the handler polls (`Answer` with `resolve`/`take`, the shape
-  `Observed`/`Folded` already use, where "dropping the resolver" becomes an explicit
-  `abandon` and "the handler stopped waiting" becomes a `closed?` flag); or leaving
-  it unported with the reason. Prefer the slot if a handler can be *handed* an
-  answer later without blocking the driver, and state what "dropping" means in a
-  language with no `Drop`.
-- upstream reference: `serve/handler.rs` — `deferred`, `Resolver::resolve`,
-  `Resolver::is_closed`, `SinkClosed`, and the cell
-  `dropping_a_pending_deferred_handler_records_cancellation_and_closes_the_resolver`.
-- files: `src/crig/serve/deferred.cr` (`Resolver`, `Answer`, `SinkClosed`); spec
-  `spec/crig/serve/deferred_spec.cr` — an answer handed over later reaches the
-  handler, a second resolve reports the sink closed, and a dropped handler is
-  recorded as cancelled.
-- keep green: `spec/crig/serve/erased_handler_spec.cr`,
-  `spec/crig/serve/observe_spec.cr`, `spec/crig/serve/layer_spec.cr`.
+- the pieces to decide, each with what exists today: the **effect log** (the
+  recording half — `Crig::Cassette` in `spec/support/` is the replay engine the
+  port has, and `EffectRecord` is the wire form; what a shipped recorder would add is
+  the bus that produces records), the **ECS/bedrock halves** (upstream's `rig-ecs`
+  and its AWS integration — no port of either), the **local wire** (7 rows,
+  design-blocked: `alias Op = <type parameter>` does not compile, so one generic
+  `Local(Op)` cannot serve several operations), and `serve/mod.rs`'s
+  `serve_inline`/`serve_inline_with` (which need a bus to dispatch on).
+- what "done" looks like: a short, dated **Packaging** section in this file (or in
+  `plans/v43.md`) saying what ships, what is a documented divergence, and what is
+  simply out of scope with the reason; every remaining `missing` row under
+  `src/serve/`, `src/effect/` and the ECS/bedrock families either re-pointed at a
+  landed cell or explained by that section; and `plans/parity.md`'s **Next up**
+  rewritten to Phase 13.
+- keep green: everything — this slice changes no code, so `make format`, `make
+  lint`, `make test` and `make inventory` must be green before and after, and the
+  ledger ratchets must not move.
 
-**Then, in order:** Phase 12's packaging decisions (the effect-log/ECS halves and
-what a release ships), then Phase 13's corpus adoption and release gate, then
-Phase 9's Gemini wires (which Phase 8's two items wait on).
+**Then, in order:** Phase 13's corpus adoption and release gate, then Phase 9's
+Gemini wires (which Phase 8's two items wait on), then Phase 3's client collapse.
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,365 / 109 / 81 / 166, with no marker
+`intentional_divergence`; the counts are 3,371 / 103 / 81 / 166, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -176,7 +173,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (501 files, 4,001 examples,
+make inventory` must be green at the current commit (503 files, 4,006 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -193,9 +190,10 @@ Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread, and Phase 13's
 ledger drain is finished. What is left, in the order to take it:
 
-1. **Phase 12's serve layer** (current focus): the deferred-answer machinery (a
-   decision, not a transcription), then the packaging decisions — the detail and
-   the order are under [Pick up here](#pick-up-here-next-session). Its runtime (`Dispatch`, `Reply`,
+1. **Phase 12's serve layer** (current focus): the packaging decisions — a
+   writing slice that says what this port ships, what diverges and what is out of
+   scope, so the ledger stops carrying rows that describe someone else's runtime.
+   The detail is under [Pick up here](#pick-up-here-next-session). Its runtime (`Dispatch`, `Reply`,
    `Observe`, `Serve`/`Handler`/`ErasedHandler`, the layer vocabulary, the
    dispatch scopes), both registry doors, the three model adapters and
    `Driver::DynModel` are already in.
@@ -217,13 +215,13 @@ round-trips.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 501 files, 0 failures (~10 min first compile)
-crystal spec                           # 4001 examples, 0 failures, 0 errors
+ameba src spec                         # 503 files, 0 failures (~10 min first compile)
+crystal spec                           # 4006 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the observation publication (this commit; `make format`,
-`make lint`, `make test`): 501 linted files and 4,001 passing examples, 3,721
+Last green with the deferred answer (this commit; `make format`,
+`make lint`, `make test`): 503 linted files and 4,006 passing examples, 3,721
 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -508,10 +506,26 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`) and **the observation publication** (an observed send publishes its facts to the log as they happen; only an unobserved send is kept as a value), all red first. Next: the deferred-answer machinery (a decision), then the packaging decisions. Still pending: `deferred`/`Resolver`/`SinkClosed`, the local wire (design-blocked), the effect-log/ECS/bedrock halves and the packaging decisions |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`) **the observation publication** (an observed send publishes its facts to the log as they happen; only an unobserved send is kept as a value) and **the deferred answer** (`Answer`/`Resolver`/`SinkClosed`, the rendezvous whose awaiting half is the `HandlerFuture` divergence), all red first. Next: the packaging decisions, then Phase 13's corpus and release gate. Still pending: the local wire (design-blocked), the effect-log/ECS/bedrock halves and the packaging decisions themselves |
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,296), `missing` (179, registered in Phases 1, 3, 8, 9 and 12), `partial` (81) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **the deferred answer** (6 ledger rows), the phase's last registered
+  blocker and the one it called a decision: upstream hands an answer to a pending
+  handler through a `oneshot` channel, and Crystal has none. What landed is the
+  half that is real — `Serve.deferred` answers a `{Resolver, Answer}` pair, the
+  responder writes once and the holder reads once, `Resolver#resolve` consumes the
+  responder so a second answer raises `SinkClosed`, `closed?` reads whether the
+  receiving side gave up, and a responder that vanishes (`abandon`, with the GC
+  finalizer as the best-effort `Drop`) leaves the reader the established "dropped
+  its outcome sink without answering" failure rather than an empty answer. **The
+  awaiting half is not a gap but the divergence already on record**: `HandlerFuture`
+  is a boxed future and a synchronous `serve` has nothing to suspend, so a handler
+  that cannot answer within its call is driven by its host instead. Coverage:
+  `spec/crig/serve/deferred_spec.cr` (5 cells), red first — the first one caught
+  that a Crystal resolver has to enforce "consumed" itself, because a Rust
+  `resolve(self)` moves the sender and a Crystal object outlives its call.
 
 - Phase 12 — **the observation publication** (no ledger row moved; a behavior
   tightened and two stale notes retired): an *observed* send now publishes instead

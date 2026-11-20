@@ -30,9 +30,12 @@
 > observed send publishes its facts as they happen; only an unobserved one is kept
 > as a value).
 >
-> **Next slice: the deferred-answer machinery** (a decision: Crystal has no
-> oneshot), then the packaging decisions. Full detail is in `plans/parity.md`'s
-> **Pick up here**.
+> and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose awaiting half is
+> the `HandlerFuture` divergence).
+>
+> **Next slice: the packaging decisions** — a writing slice that states what this
+> port ships, what diverges and what is out of scope — then Phase 13's corpus and
+> release gate. Full detail is in `plans/parity.md`'s **Pick up here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
 > an ivar or an array with `Object`, so a scope needs a typed slot), the **local
