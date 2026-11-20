@@ -17,6 +17,8 @@ require "./serve/layer_stream"
 require "./serve/layer"
 require "./serve/tool_adapter"
 require "./serve/tool_fn"
+require "./serve/memory_adapter"
+require "./serve/retrieve_adapter"
 require "./serve/adapters"
 
 module Crig

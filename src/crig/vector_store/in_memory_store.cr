@@ -24,6 +24,11 @@ module Crig
 
       # Returns the top N most similar documents as (score, id, JSON::Any) tuples
       abstract def top_n_results(request : Crig::VectorSearchRequest) : TopNResults
+
+      # Returns the top N most similar ids as (score, id) pairs, without their
+      # documents: a store's id-only search need not read them (upstream
+      # `VectorStoreIndex::top_n_ids`, which the retrieval effect serves too).
+      abstract def top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
     end
 
     struct InMemoryVectorIndex(M, D)

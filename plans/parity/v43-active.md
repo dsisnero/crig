@@ -23,12 +23,12 @@
 > and **the dispatch scopes** (`Tool::Scopes`, `Dispatch#with_scope`,
 > `ToolContext`'s scope half, `PublishedContext`).
 >
-> and **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with
-> `ToolCallback`, and the `dispatch_context`/`publish` helpers).
+> the tool adapters (`ToolAdapter` with `retrievable`, `ToolFn` with
+> `ToolCallback`, and the `dispatch_context`/`publish` helpers) and
+> `MemoryAdapter`/`RetrieveAdapter` — every family a bus wraps.
 >
-> **Next slice: `MemoryAdapter`/`RetrieveAdapter`**, then the liveness/managed-tool
-> pair and the bus publication. Full detail is in `plans/parity.md`'s **Pick up
-> here**.
+> **Next slice: the liveness/managed-tool pair**, then the bus publication. Full
+> detail is in `plans/parity.md`'s **Pick up here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
 > an ivar or an array with `Object`, so a scope needs a typed slot), the **local
