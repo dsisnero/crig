@@ -100,7 +100,7 @@ deferred dispatch, *write* a streamed reply and record a dispatch through the
 `Recorder` interface — all landed, each slice red-first with the whole suite green
 at every commit — and the dated **Packaging decisions** section in `plans/v43.md`
 says what this port ships from upstream's non-core surface and what it
-deliberately does not. **3,407 of 3,721 ledger rows are `ported`; 64 are
+deliberately does not. **3,408 of 3,721 ledger rows are `ported`; 63 are
 `missing` (each registered in the phase that owns it), 83 are `partial` and 167
 are documented divergences.**
 
@@ -182,8 +182,8 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 behavior one.
 
 **Confirm the baseline first**: the last commit is the completion writer
-(`port: Gemini's embedding wire`), and the gates must report **513 linted
-files, 0 failures**, **4,049 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+(`port: Gemini's embedding door, after review`), and the gates must report
+**513 linted files, 0 failures**, **4,049 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -191,7 +191,7 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger (64 `missing` rows; 83 `partial`
+The whole remaining gap, measured on the ledger (63 `missing` rows; 83 `partial`
 rows are a separate, smaller thread — mostly a Rust type-system device spelled a
 Crystal way, each with its reason in the row's note).
 
@@ -282,12 +282,13 @@ complete** (packaging decided, runtime and writer and recorder and family
 behavior landed);
 Phase 13's ledger drain is finished.
 
-1. **Phase 9's wires** — **Gemini's embedding wire landed** (7 rows:
-   `Wire::Embeddings` + `Wire::EmbeddingsDecoder` + `GeminiConfig#embedding`, with
-   8 cells). What is left: the OpenAI route-dispatching wire (22 rows), Gemini's
-   GenerateContent and Interactions wires (~17 rows), its five client capability
-   rows, and the legacy `Gemini::EmbeddingModel`/`CachedContentClient`
-   retirements. **Gemini's generate-content wire unblocks Phase 8's two deferred
+1. **Phase 9's wires** — **Gemini's embedding wire landed** (8 rows:
+   `Wire::Embeddings` + `Wire::EmbeddingsDecoder` + `GeminiConfig#embedding` +
+   `Client#embedding`, with 8 cells). What is left: the OpenAI route-dispatching
+   wire (22 rows), Gemini's GenerateContent and Interactions wires (~17 rows), its
+   four remaining client capability rows (`completion`, `interaction`,
+   `interactions`, `interaction_resumed`), and the legacy
+   `Gemini::EmbeddingModel`/`CachedContentClient` retirements. **Gemini's generate-content wire unblocks Phase 8's two deferred
    items** (`Model::caching(&book)` and the `CachedContentClient` retirement).
 2. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
    the ratchets are its prerequisites; the corpus is its remaining item. This is
@@ -310,10 +311,10 @@ crystal spec                           # 4049 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green at the Gemini-embedding commit (this diff; `make format`, `make lint`,
-`make test`, `make inventory`): 513 linted files, 4,049 passing examples, 3,721
-ledger items (3,407 `ported`, 64 `missing`, 83 `partial`, 167 documented
-divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+Last green at the Gemini-embedding review commit (this diff; `make format`,
+`make lint`, `make test`, `make inventory`): 513 linted files, 4,049 passing
+examples, 3,721 ledger items (3,408 `ported`, 63 `missing`, 83 `partial`, 167
+documented divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -597,9 +598,37 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`) **the observation publication** (an observed send publishes its facts to the log as they happen; only an unobserved send is kept as a value) and **the deferred answer** (`Answer`/`Resolver`/`SinkClosed`, the rendezvous whose awaiting half is the `HandlerFuture` divergence), all red first. The serve runtime is complete, **the packaging decisions are recorded (2026-11-20)**: the dated section in `plans/v43.md` says what ships (the `rig-cassette` replay harness, the completion writer, the recorder as an interface, the effect family behavior) and what does not (the effect log's production half, `rig-ecs`/bedrock, the local wire — 6 rows, plus `observe::trace` and the three family markers, all now `intentional_divergence`). **The completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and an unbuffered channel, `Reply#close` for a consumer that stops pulling, `serve_inline`/`serve_inline_with`, and six cells in `spec/crig/serve/writer_spec.cr` plus five in `spec/crig/serve/serve_inline_spec.cr`). Next: the two cells a pending drop states without futures, then the recorder, then the effect family behavior — the last code this phase owns |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,407), `missing` (64, registered in Phases 3, 8 and 9), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,408), `missing` (63, registered in Phases 3, 8 and 9), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 9 — **the review of the Gemini embedding slice, and its fixes** (1 ledger
+  row: `client/gemini.rs::func::embedding`). A `chiasmus` review
+  (`chiasmus_review` → `chiasmus_graph` → `chiasmus_search` →
+  `chiasmus_formalize`/`chiasmus_verify`) found three things, two of them real:
+
+  1. **HIGH — dead code / duplicate implementation.** `chiasmus_graph`'s
+     `dead-code` pass listed `describe`/`encode`/`decoder`/`classify`/`decode`
+     from the new wire: nothing in production built it, because the legacy
+     `Gemini::EmbeddingModel` still hand-rolled the same `batchEmbedContents`
+     body (and `chiasmus_search` ranked the two implementations side by side).
+     **Fixed** by landing the upstream door the wire was missing —
+     `Client#embedding(model, ndims)`, returning
+     `Driver::Model(Wire::Embeddings, HttpTransport(Native))` — which also closes
+     a `missing` client row. The legacy model's *retirement* stays registered:
+     it still serves `embedding_model`, and the two error surfaces differ
+     (`EmbeddingError` vs the wire's truncated reply), so it is its own slice.
+  2. **MEDIUM — duplicate coverage.** The upstream cell
+     `test_embedding_values_deserializes_without_empty_values_field` was already
+     ported on 2026-09-30 (`88a35a1`,
+     `spec/crig/providers/gemini/embedding_values_spec.cr`, row `ported`), and the
+     new spec repeated it. **Fixed** by deleting the repeat and pointing the new
+     spec's header at the existing one.
+  3. **INFO — boundary, parity.** `chiasmus_verify` (Z3, `boundary-condition`)
+     returned `sat` with `caller = 0`: a caller-named width of `0` reaches the
+     provider as `output_dimensionality: 0`. Upstream's `ndims.or_else(…)` keeps
+     `Some(0)` too, so this is parity rather than a port bug; nothing changed, and
+     a caller is expected to pass a positive width.
 
 - Phase 9 — **Gemini's embedding wire** (7 ledger rows), the first Phase 9 slice,
   red first. `Crig::Providers::Gemini::Wire::Embeddings` is

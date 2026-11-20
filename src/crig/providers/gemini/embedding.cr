@@ -218,6 +218,18 @@ module Crig
       struct Client
         include Crig::EmbeddingsClient(Crig::Providers::Gemini::EmbeddingModel)
 
+        # The batch embedding model on Gemini's own wire (upstream
+        # `client/gemini.rs`'s `embedding`): `embed_texts` folds the reply's
+        # vectors onto the documents that were sent, and the width is the
+        # caller's, else the model's published one, else `768`.
+        #
+        # The client-backed `EmbeddingModel` below predates the wire and still
+        # serves `embedding_model`; retiring it in favour of this door is
+        # registered in `plans/v43.md` Phase 9.
+        def embedding(model : String, ndims : Int32? = nil)
+          media_model(Wire::Embeddings.new(config, model, ndims))
+        end
+
         def embedding_model(model : String) : Crig::Providers::Gemini::EmbeddingModel
           Crig::Providers::Gemini::EmbeddingModel.make(self, model, nil)
         end

@@ -8,6 +8,10 @@ require "../../../../spec_helper"
 # The wire resolves `output_dimensionality` itself — the model's published width
 # when the caller named none, `768` for a model this build has never heard of —
 # because every document in the batch carries it unconditionally.
+#
+# A `values`-less vector (`test_embedding_values_deserializes_without_empty_values_field`)
+# is already ported on its own: `spec/crig/providers/gemini/embedding_values_spec.cr`
+# (commit 88a35a1), so it is not repeated here.
 private alias GeminiEmbeddingWire = Crig::Providers::Gemini::Wire::Embeddings
 
 private def gemini_config : Crig::Providers::Gemini::GeminiConfig
@@ -54,15 +58,6 @@ private def gemini_documents : Array(String)
 end
 
 describe GeminiEmbeddingWire do
-  it "reads an embedding with no values as an empty vector" do
-    # Upstream `EmbeddingValues`' `#[serde(default)] values`: a reply that omits
-    # the key is an empty vector, not a decode failure.
-    values = Crig::Providers::Gemini::EmbeddingValues.from_json("{}")
-
-    values.values.should be_empty
-    Crig::Providers::Gemini::EmbeddingValues.from_json(%({"values":[1,2]})).values.should eq([1.0, 2.0])
-  end
-
   it "names the published widths of the embedding models it knows" do
     Crig::Providers::Gemini::EMBEDDING_001.should eq("gemini-embedding-001")
     Crig::Providers::Gemini::EMBEDDING_004.should eq("text-embedding-004")
@@ -143,5 +138,41 @@ describe GeminiEmbeddingWire do
     error = expect_raises(Crig::ProviderError) { model.call(gemini_documents) }
     error.truncated?.should be_true
     error.report.message.should contain("the reply ended before the provider ended it")
+  end
+
+  it "drives the wire from the client's embedding door" do
+    reply = gemini_embedding_reply(gemini_vectors)
+    requests = [] of HTTP::Request
+    bodies = [] of String
+    server = HTTP::Server.new do |context|
+      requests << context.request
+      bodies << (context.request.body.try(&.gets_to_end) || "")
+      context.response.content_type = "application/json"
+      context.response.print(reply)
+    end
+    address = server.bind_tcp("127.0.0.1", 0)
+    spawn { server.listen }
+    Fiber.yield
+    client = Crig::Providers::Gemini::Client.new("gemini-key", "http://127.0.0.1:#{address.port}")
+    begin
+      model = client.embedding(Crig::Providers::Gemini::EMBEDDING_001, 8)
+      model.name.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
+      model.id.should eq(Crig::Providers::Gemini::EMBEDDING_001)
+      vectors = model.embed_texts(gemini_documents)
+
+      vectors.map(&.document).should eq(gemini_documents)
+      vectors.map(&.vec.size).should eq([4, 4, 4])
+
+      # The wire's own route, credential and body — not the legacy client's.
+      request = requests.first
+      request.resource.should contain(":batchEmbedContents")
+      request.resource.should contain("key=gemini-key")
+      request.headers["Content-Type"].should eq("application/json")
+      JSON.parse(bodies.first).as_h["requests"].as_a.each do |batch|
+        batch.as_h["output_dimensionality"].as_i.should eq(8)
+      end
+    ensure
+      server.close
+    end
   end
 end
