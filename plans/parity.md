@@ -100,7 +100,7 @@ deferred dispatch, *write* a streamed reply and record a dispatch through the
 `Recorder` interface — all landed, each slice red-first with the whole suite green
 at every commit — and the dated **Packaging decisions** section in `plans/v43.md`
 says what this port ships from upstream's non-core surface and what it
-deliberately does not. **3,394 of 3,721 ledger rows are `ported`; 71 are
+deliberately does not. **3,400 of 3,721 ledger rows are `ported`; 71 are
 `missing` (each registered in the phase that owns it), 83 are `partial` and 167
 are documented divergences.**
 
@@ -141,14 +141,14 @@ else in the phase is landed.
 a journal under `spec/support/journal_recorder.cr` that proves it writes
 `EffectRecord`s. Coverage: `spec/crig/serve/recorder_spec.cr` (6 cells).
 
-**Phase 12 has one registered item left, the local wire** (6 rows: one `Local<Op>`
-class per free-emit operation plus a transport that is the runtime). Everything
-else landed — the effect family behavior last: the seven
+**Phase 12 is complete** — the local wire landed last: `Crig::Driver::Local(Operation)`
+with `Step`/`Steps` and one four-line subclass per free-emit operation (the macro
+writes them), its `Guarded` cell now running over the real wire. Before it, the
+effect family behavior: the seven
 families as modules over the wire values (`wrap`/`unwrap`/`mismatch_report`),
 `CustomEffect`, `Custom`, `Dynamic` and `ToolCallRequest` in
 `src/crig/effect/{family,custom_effect,tool_call_request}.cr`, with six cells in
-`spec/crig/effect/family_spec.cr`. The phase's only open item is the local wire,
-and the next code after it is Phase 9's wires.
+`spec/crig/effect/family_spec.cr`. The next code is Phase 9's wires.
 
 **Both cells that were portable landed**:
 `spec/crig/serve/dropped_serving_spec.cr` states what a serving dropped before it
@@ -182,8 +182,8 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 behavior one.
 
 **Confirm the baseline first**: the last commit is the completion writer
-(`port: ensure as the port's Drop`), and the gates must report **509 linted
-files, 0 failures**, **4,035 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+(`port: the local wire`), and the gates must report **512 linted files, 0
+failures**, **4,041 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -199,7 +199,6 @@ Crystal way, each with its reason in the row's note).
 | --- | --- | --- | --- |
 | `src/providers/**` | 49 | OpenAI's route-dispatching wire (22) and Gemini's GenerateContent / embedding / Interactions wires (~22), plus 3 `openai/wire.rs` | Phase 9 — **Gemini's wire unblocks Phase 8's two items** |
 | `src/client/**` | 7 | Gemini's five capability rows and its two caching rows | Phase 9 / Phase 8 |
-| `src/driver/local.rs` | 6 | the local wire, one class per free-emit operation plus a runtime transport | **registered work** (per-operation statement; the generic alias is not expressible) |
 | `src/effect/tests.rs` etc. | 5 | upstream cells whose types are in the `effect` group above | follow slice 3 |
 | `src/tool/**` cells | 2 | `the_scope_is_not_data` (the scopes landed; the cell is a one-liner) and `cancelling_inline_execution_preserves_the_callers_context` (cancellation has no Crystal counterpart — state the divergence) | **portable today** |
 | `src/pull_protocol.rs`, `driver_adoption.rs`, `wire.rs`, `observe` | 10 | assorted provider-side rows | Phase 9's neighbours |
@@ -275,7 +274,7 @@ before trusting them.
 **Phase 13 is the phase that closes this port**, so it is the destination this
 queue serves: its corpus adoption and release gate are the last thing that runs,
 and nothing else is left once they pass. What stands between the tree and it is
-Phase 12's local wire (registered work), then Phase 9's wires, in this order.
+Phase 9's wires, in this order.
 
 Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread; **Phase 12 is
@@ -283,19 +282,16 @@ complete** (packaging decided, runtime and writer and recorder and family
 behavior landed);
 Phase 13's ledger drain is finished.
 
-1. **The local wire** (6 rows, registered work): one `Local<Op>` per free-emit
-   operation with its `Step`/`Steps` frames and a transport that is the runtime.
-   The generic alias is the only inexpressible part; the repetition is the work.
-2. **Phase 9's wires**: the OpenAI route-dispatching wire (22 rows) and Gemini's
+1. **Phase 9's wires**: the OpenAI route-dispatching wire (22 rows) and Gemini's
    GenerateContent / embedding / Interactions wires (~22 rows) plus its five
    capability rows. **Gemini's generate-content wire unblocks Phase 8's two
    deferred items** (`Model::caching(&book)` and the `CachedContentClient`
    retirement).
-3. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
+2. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
    the ratchets are its prerequisites; the corpus is its remaining item. This is
    where the packaging decision pays: the ledger no longer carries the rows that
    describe a runtime this port does not have.
-4. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
+3. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
    and **Phase 1**'s data-shape items; then the docs-only provider-removal ledger
    (Phase 9's last leftover).
 
@@ -307,15 +303,15 @@ round-trips, which are now in.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 509 files, 0 failures (~10 min first compile)
-crystal spec                           # 4035 examples, 0 failures, 0 errors
+ameba src spec                         # 512 files, 0 failures (~10 min first compile)
+crystal spec                           # 4041 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green at the `ensure`-as-`Drop` commit (this diff; `make format`,
-`make lint`, `make test`, `make inventory`): 509 linted files, 4,035 passing
-examples, 3,721 ledger items (3,394 `ported`, 77 `missing`, 83 `partial`, 167
-documented divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+Last green at the local-wire commit (this diff; `make format`, `make lint`,
+`make test`, `make inventory`): 512 linted files, 4,041 passing examples, 3,721
+ledger items (3,400 `ported`, 71 `missing`, 83 `partial`, 167 documented
+divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -599,9 +595,29 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`) **the observation publication** (an observed send publishes its facts to the log as they happen; only an unobserved send is kept as a value) and **the deferred answer** (`Answer`/`Resolver`/`SinkClosed`, the rendezvous whose awaiting half is the `HandlerFuture` divergence), all red first. The serve runtime is complete, **the packaging decisions are recorded (2026-11-20)**: the dated section in `plans/v43.md` says what ships (the `rig-cassette` replay harness, the completion writer, the recorder as an interface, the effect family behavior) and what does not (the effect log's production half, `rig-ecs`/bedrock, the local wire — 6 rows, plus `observe::trace` and the three family markers, all now `intentional_divergence`). **The completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and an unbuffered channel, `Reply#close` for a consumer that stops pulling, `serve_inline`/`serve_inline_with`, and six cells in `spec/crig/serve/writer_spec.cr` plus five in `spec/crig/serve/serve_inline_spec.cr`). Next: the two cells a pending drop states without futures, then the recorder, then the effect family behavior — the last code this phase owns |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,394), `missing` (71, registered in Phases 3, 8, 9 and 12), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,400), `missing` (71, registered in Phases 3, 8 and 9), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **the local wire** (6 ledger rows), the phase's last item, red first.
+  `Crig::Driver::Local(Operation)` is the pass-through wire: the payload is the
+  request, each frame is one `Step` (an event the runtime built, an unmodeled
+  payload, or its end), and the transport is the runtime — so a host can serve an
+  in-process model without HTTP. `with_capabilities`/`with_id` copy through `dup`
+  so a subclass keeps the operation it names, and `describe`/`encode`/`decoder`
+  are stated once. **One class per operation**: Crystal resolves an operation's
+  parts through a type parameter, so the class is generic, but a wire is reached
+  through `W::Op` and a generic cannot alias its own parameter, so each operation
+  states a four-line subclass — and the `local_wire` macro writes the in-tree
+  free-emit ones (Embedding, Rerank, Transcription, ImageGeneration,
+  ImageEmbedding, AudioGeneration, ModelListing, Verify, ContextCache). A
+  completion is absent, as upstream refuses it at the type level. Two things the
+  port had to state: `Step`'s `Event`/`End` are type parameters (a method
+  signature resolves `Operation::Event`, an instance variable's type does not), and
+  the driver computes a request path only for an `Encoded` payload. The upstream
+  `Guarded` cell now runs over the real wire (and covers the erased handle), which
+  retired the hand-written stand-in. Coverage: `spec/crig/driver/local_wire_spec.cr`
+  (6 cells) and `spec/crig/driver/validation_spec.cr`.
 
 - Phase 12 — **the effect family behavior** (9 ledger rows), the last code this
   phase owned. `src/crig/effect/family.cr` names the seven families as modules

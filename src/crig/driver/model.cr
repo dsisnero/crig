@@ -124,7 +124,9 @@ module Crig
           call = Wire::Call.new(descriptor, Wire::Mode::Unary)
           fold = op.fold(request, call)
           payload = @wire.encode(request, Wire::Mode::Unary)
-          path = request_path(payload.request)
+          # Only an HTTP payload addresses a path; a local wire's payload *is* the
+          # operation's request, and its transport is the runtime.
+          path = payload.is_a?(Wire::Encoded) ? request_path(payload.request) : ""
           shared = Wire::Shared(W::Op, W::Op::Event, W::Op::End, W::Op::Fold).new(fold)
           opened = @transport.send(payload, Wire::Exchange.new(Wire::Mode::Unary, observation)).open
           record_request_id(call, opened.request_id)

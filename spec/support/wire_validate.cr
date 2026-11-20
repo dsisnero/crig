@@ -2,7 +2,8 @@ require "../spec_helper"
 require "./wire_transport"
 
 # An operation that rejects an empty request before it is encoded, mirroring
-# the upstream driver test's `Guarded` operation.
+# the upstream driver test's `Guarded` operation. The wire it is served over is
+# the real local wire (`Crig::Driver::Local`), as upstream's cell builds it.
 class WireSpecGuardedOp < Crig::Wire::Operation
   alias Request = String
   alias Event = Crig::Wire::Infallible
@@ -16,30 +17,6 @@ class WireSpecGuardedOp < Crig::Wire::Operation
 
   def validate(request : Request) : Nil
     raise Crig::ProviderError.request("the request is empty") if request.empty?
-  end
-end
-
-# The wire that addresses `WireSpecGuardedOp` over a whole-document reply.
-class WireSpecGuardedWire
-  include Crig::Wire::Wire
-
-  alias Op = WireSpecGuardedOp
-  alias Frame = Crig::HttpClient::WireFrame
-  alias Payload = Crig::Wire::Encoded
-
-  def describe : Crig::Wire::Descriptor
-    Crig::Wire::Descriptor.new("guarded")
-  end
-
-  def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-    Crig::Wire::Encoded.new(
-      HTTP::Request.new("POST", "https://guarded.invalid/v1/messages"),
-      Crig::HttpClient::Framing::Whole,
-    )
-  end
-
-  def decoder : Crig::Wire::Decoder(Op, Tuple(Op::End, JSON::Any), Frame, Crig::Wire::Out(Op, Op::Event, Op::End, Op::Fold))
-    Crig::Wire::Json(Op, Op::End, Crig::Wire::Out(Op, Op::Event, Op::End, Op::Fold)).new
   end
 end
 
