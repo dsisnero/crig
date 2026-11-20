@@ -23,17 +23,21 @@
 > contract, and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose
 > awaiting half is the `HandlerFuture` divergence).
 >
-> **Next slice: the packaging decisions** — a writing slice stating what this port
-> ships, what diverges and what is out of scope — then the completion writer, the
-> recorder and the effect trait layer (the last code Phase 12 owns). Full detail,
-> with the remaining gap by area, is in `plans/parity.md`'s **Pick up here** and
+> **Next slice: the completion writer**, then the recorder, then the effect family
+> behavior — the last code Phase 12 owns. **The packaging decisions are recorded
+> (2026-11-20)**: the dated section in [`plans/v43.md`](../v43.md) Phase 12 states
+> what this port ships (the cassette replay harness, the writer, the recorder
+> interface, the family behavior) and what is out of scope (the effect log's
+> production half, `rig-ecs`/bedrock, the local wire). Full detail, with the
+> remaining gap by area, is in `plans/parity.md`'s **Pick up here** and
 > **What is left**.
 >
-> **Registered, do not start blind**: the **local wire** (`alias Op = <type
-> parameter>` does not compile, so one generic `Local(Op)` cannot serve several
-> operations), `serve_inline` (needs a bus to dispatch on), the effect-log/ECS/
-> bedrock halves (the packaging decision covers them), and Gemini's completion wire
-> (Phase 9).
+> **Registered, do not start blind**: the **local wire** (recorded as a divergence:
+> `alias Op = <type parameter>` does not compile, so one generic `Local(Op)` cannot
+> serve several operations; its producers are runtimes this port does not have),
+> the effect-log/ECS/bedrock halves (out of scope by the packaging decision), and
+> Gemini's completion wire (Phase 9). `serve_inline`/`serve_inline_with` need **no**
+> bus and ride with the writer.
 >
 > The whole ledger is triaged: markers 1,293 → 0 and the `in_progress` bucket
 > 375 → 0, both held by ratchets in `spec/crig/ledger_triage_spec.cr`.
@@ -515,13 +519,17 @@
 
 ### Phase 12 — Non-core crate splits and ECS scope (in progress)
 
-**Next here: the remaining packaging decisions** — the replay harness is
-complete (slices A–C), so what is left of this phase is stating which upstream
-crates stay unported and why.
+**Next here: the completion writer**, then the recorder, then the effect family
+behavior — the last code this phase owns. **The packaging decisions landed
+(2026-11-20)**: the dated section in [`plans/v43.md`](../v43.md) Phase 12 decides
+each remaining item once (no newer crate becomes a shard; the writer and the
+recorder interface ship; the effect log's production half, `rig-ecs`/bedrock and
+the local wire are out of scope with their reasons), and 10 ledger rows moved from
+`missing` to `intentional_divergence` behind it.
 
 - [x] The `rig-cassette` decision, revised now that the v0.43 wire layer exists: it is test-only record/replay + `httpmock`/`tokio`, never a runtime dependency and never a separate shard while only this repository's specs consume it — it implements `crig`'s own `Wire::Transport`/`HttpClientExt` seams. Its provider cassettes are pure HTTP recordings, so the replay half is portable; the effect-log goldens, agent/ECS world replay, `bedrock` event-stream feature and record mode stay unported (Rust runtimes and an AWS SDK). Corpora are read from the pinned `vendor/rig` in place (1.0 GB, 3,012 cassettes), never copied in or shipped.
 - [x] A. The replay engine: `Crig::Cassette` under `spec/support/cassette/` (stdlib `YAML`), reading cassettes in place from the pinned `vendor/rig` (`CASSETTES_DIR` is the default; `cassettes_dir=`/`reset_cassettes_dir` move the corpus and `CRIG_CASSETTE_ROOT` overrides it for CI, so a copy under `spec/cassettes` needs no code change); requests match on method/path/query-multiset/recorded-header-subset/body (parsed JSON, key order free, else byte-exact), replies replay through an `HttpClientExt` decorator so `Driver::HttpTransport` keeps production framing, each interaction is consumed once (tracked by position — an `Interaction` is a value), and an unmatched request or an unread interaction raises with the cassette and the contradiction (upstream answers 404 and records a miss; documented divergence). Multipart replay and the recorded `accept: */*` are the two gaps noted. Coverage: `spec/crig/cassette/replay_spec.cr` (unary and SSE cells through `Driver::Model`, plus the three failures).
 - [x] B. The first ported cells: the recorded unary/stream `fold_both` pairs, the streamed terminal-record cells and the request-encoding cell of `providers/openai/wire/chat/tests.rs`, replaying `raw_capture_matrix`/`raw_stream_capture_matrix`. The text turn's choice, usage, finish reason and model agree across both shapes; the tool-call turn agrees on the function, signature, provider item id and metadata with each call id checked against its own recording (the stream sends the call in two fragments). Each mode's encoded body equals the recorded `when:` body. The terminal record reads back out of `raw` with `service_tier`, `system_fingerprint`, `object`, the recorded response id and usage. Coverage: `spec/crig/cassette/recorded_chat_turns_spec.cr`.
 - [x] C. Corpus-scale corroboration: `Cassette.matrix` (per-spec corpus selection), multi-document cassette reads (a call recorded twice replays in order), `Recording#verify!` as the partial-read check, and the whole `truncated_turn_matrix` (16 recorded cells) as the pattern for the rest — including the agent-level cell, which landed `Completion.turn_delivered_no_answer`, `FinishReason#no_answer_message`, the run's `truncating_finish_reason` and an empty-turn-safe run. Coverage: `spec/crig/cassette/truncated_turn_matrix_spec.cr` and `spec/crig/completion/turn_answer_spec.cr`.
-- [ ] The remaining packaging decisions (`rig-ecs`, `rig-http`, `rig-reqwest`, `rig-rmcp`, `rig-tungstenite`, `rig-typesafeai`) are still pending.
+- [x] The remaining packaging decisions (`rig-ecs`, `rig-http`, `rig-reqwest`, `rig-rmcp`, `rig-tungstenite`, `rig-typesafeai`) — **recorded** in the dated *Packaging decisions* section of `plans/v43.md` Phase 12: no crate becomes a shard (the internal namespaces have landed and the reachable contract of each is ported), `rig-ecs` and the bedrock half stay unported with the reason (Bevy / the AWS SDK, with the observable contract ported instead), and the same section decides the writer, the recorder, the effect log's production half, the local wire, `serve_inline` and the effect family behavior.
 

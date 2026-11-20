@@ -44,9 +44,12 @@ module Crig
     # stream raised into the report a caller reads, so both arms answer one
     # vocabulary, and a caller never has to tell an error item from an event.
     #
-    # Upstream's `into_stream` — an answer re-emitted as its events — needs the
-    # bus's completion writer (`operation::completion::events_of`), which lands
-    # with the writer slice; registered in `plans/v43.md` Phase 12.
+    # Upstream's `into_stream` — an answer re-emitted as its events — is
+    # `Operation::Completion.events_of`, so a handler may answer a streaming
+    # dispatch with a completed response. What this file still lacks is the
+    # *writing* direction: `Reply.written`'s `StreamWriter` (a generator fiber
+    # over an unbuffered channel) is Phase 12's next slice, per the dated
+    # *Packaging decisions* in `plans/v43.md`.
     struct Reply
       # The unary arm: a completed answer, or the report of a setup failure. Nil
       # on the stream arm.

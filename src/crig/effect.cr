@@ -24,9 +24,16 @@ require "./effect/effect_record"
 
 module Crig
   # Effect vocabulary (upstream `effect`, #2538): the keys a handler is
-  # registered under, the family each serves, and the row a dispatch requires.
-  # The effect bus that dispatches on them is Phase 12's, so this module holds no
-  # runtime.
+  # registered under, the family each serves, the row a dispatch requires, and
+  # the request/answer wire forms a dispatch carries.
+  #
+  # **No scheduler ships** (`plans/v43.md`, Phase 12's dated *Packaging
+  # decisions*). Upstream's dispatch half lives in `rig-agent`'s bus and
+  # `rig-ecs`, neither of which is the parity target, so what this module holds
+  # is vocabulary plus wire forms. The family *behavior* (`wrap`/`unwrap`/
+  # `mismatch`, `CustomEffect`) arrives with `src/crig/effect/family.cr`; the
+  # Rust family markers are Rust type-system devices and are recorded as
+  # divergences rather than transcribed.
   module Effect
     # A key for a completion handler: `model:<label>`.
     def self.model_key(label : String) : HandlerKey
