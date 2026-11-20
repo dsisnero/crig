@@ -7,6 +7,21 @@ module Crig
     module Copilot
       GITHUB_COPILOT_API_BASE_URL = "https://api.githubcopilot.com"
 
+      # The endpoint a Copilot session token names (upstream
+      # `providers::copilot::base_url_from_token`): its `proxy-ep=` segment, and
+      # only a GitHub Copilot service host over HTTPS. A token that names none
+      # leaves the caller's base URL in place.
+      def self.base_url_from_token(token : String) : String?
+        proxy_endpoint = token.split(';').find(&.starts_with?("proxy-ep=")).try(&.lchop("proxy-ep="))
+        return unless proxy_endpoint
+
+        host = proxy_endpoint.lchop("https://")
+        valid_proxy_host = host.starts_with?("proxy.") && host.ends_with?(".githubcopilot.com") && !host.includes?('/')
+        return unless valid_proxy_host
+
+        "https://api.#{host.lchop("proxy.")}"
+      end
+
       GPT_4                  = "gpt-4"
       GPT_4O                 = "gpt-4o"
       GPT_4O_MINI            = "gpt-4o-mini"
@@ -173,14 +188,7 @@ module Crig
         end
 
         def self.base_url_from_token(token : String) : String?
-          proxy_endpoint = token.split(';').find(&.starts_with?("proxy-ep=")).try(&.lchop("proxy-ep="))
-          return unless proxy_endpoint
-
-          host = proxy_endpoint.lchop("https://")
-          valid_proxy_host = host.starts_with?("proxy.") && host.ends_with?(".githubcopilot.com") && !host.includes?('/')
-          return unless valid_proxy_host
-
-          "https://api.#{host.lchop("proxy.")}"
+          Crig::Providers::Copilot.base_url_from_token(token)
         end
 
         def self.builder : CopilotBuilder

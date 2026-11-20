@@ -414,15 +414,17 @@ module Crig
           )
 
           # GitHub Copilot's OpenAI-compatible routes. The editor-identity
-          # envelope, the token-derived endpoint and the per-model route
-          # choice are the provider's own: the port keeps them in the client
-          # rather than in dialect hooks.
+          # envelope and the per-model route choice belong to its client; the
+          # token-derived endpoint is the dialect's own (upstream
+          # `Dialect::default_endpoint`), so the registry's preset reaches the
+          # account's host without a client.
           COPILOT = Dialect.new(
             name: "copilot",
             base_url: Crig::Providers::Copilot::GITHUB_COPILOT_API_BASE_URL,
             api_key_env: "GITHUB_COPILOT_API_KEY",
             base_url_env: "GITHUB_COPILOT_API_BASE",
             request_id_header: "x-request-id",
+            default_endpoint: ->(token : String) { Crig::Providers::Copilot.base_url_from_token(token) },
             quirks: Quirks.new(
               chat: Chat::Quirks.compatible,
               # Verification uses token exchange rather than a dedicated

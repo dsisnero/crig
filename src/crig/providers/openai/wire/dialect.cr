@@ -148,6 +148,10 @@ module Crig
           # A second credential this dialect accepts, with its own variable
           # and header. Nil for every dialect but Azure.
           getter alternate_auth : AuthAlternative?
+          # The endpoint a credential selects, when the vendor's host follows its
+          # token (upstream `Dialect::default_endpoint`): Copilot's session token
+          # names the account's own host. A caller's own base URL still wins.
+          getter default_endpoint : Proc(String, String?)?
           # Everything that is not identity.
           getter quirks : Quirks
 
@@ -159,6 +163,7 @@ module Crig
             @request_id_header : String? = nil,
             @alternate_auth : AuthAlternative? = nil,
             @quirks : Quirks = Quirks.openai,
+            @default_endpoint : Proc(String, String?)? = nil,
           )
           end
 
@@ -177,6 +182,7 @@ module Crig
               @request_id_header,
               @alternate_auth,
               quirks,
+              @default_endpoint,
             )
           end
 
@@ -191,6 +197,7 @@ module Crig
               @request_id_header,
               @alternate_auth,
               @quirks,
+              @default_endpoint,
             )
           end
 

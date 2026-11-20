@@ -95,9 +95,14 @@ module Crig
         # the instructions and caller identity its gateway expects, if any.
         def self.with_key(dialect : Wire::Dialect, api_key : String | Crig::Wire::Secret) : self
           quirks = dialect.quirks
+          secret = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
+          # A vendor whose host follows its token (Copilot) chooses the endpoint
+          # here; a caller's own base URL is what `with_base_url` states, and it
+          # wins over this.
+          endpoint = dialect.default_endpoint.try(&.call(secret.expose))
           new(
-            api_key: api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key),
-            base_url: dialect.base_url,
+            api_key: secret,
+            base_url: endpoint || dialect.base_url,
             dialect: dialect,
             # Azure deployment URLs require an explicit API version.
             api_version: quirks.routing.azure_deployment? ? Wire::Dialects::AZURE_DEFAULT_API_VERSION : nil,

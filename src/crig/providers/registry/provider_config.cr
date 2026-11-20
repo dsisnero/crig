@@ -4,6 +4,8 @@ require "./provider_id"
 require "../openai/config"
 require "../anthropic/config"
 require "../gemini/config"
+require "../../serve/erased_handler"
+require "../../serve/completion_model_adapter"
 
 module Crig
   module Providers
@@ -82,6 +84,20 @@ module Crig
           end
 
           Crig::Providers::Gemini::PROVIDER_NAME
+        end
+
+        # The completion handler this configuration addresses (upstream
+        # `ProviderConfig::completion_handler`): the model under `label`, erased,
+        # so a host registers it on the bus instead of holding a model.
+        #
+        # Everything a handler needs is already here — the wire knows its own
+        # cost, contract, route and envelope — so this is the model door plus the
+        # adapter, and it fails exactly where the model door does (Gemini's
+        # generate-content wire is Phase 9's).
+        def completion_handler(label : String, model : String, http) : Crig::Serve::ErasedHandler
+          Crig::Serve::ErasedHandler.new(
+            Crig::Serve::CompletionModelAdapter.new(label, completion_model(model, http)),
+          )
         end
 
         # The completion model this configuration addresses, erased (upstream
