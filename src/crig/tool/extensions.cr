@@ -1,3 +1,5 @@
+require "./scopes"
+
 module Crig
   module Tool
     # A required typed value was missing from a ToolContext.
@@ -23,6 +25,10 @@ module Crig
     class ToolContext
       @inbound : Hash(String, String)?
       @result : Hash(String, String)?
+      # The driver's runtime handles for this call (upstream `scopes`): never
+      # serialized, never part of the published result, and dropped when the call
+      # is over.
+      @scopes : Scopes?
 
       def initialize
       end
@@ -114,12 +120,46 @@ module Crig
         val || raise MissingToolContext.new({{ T.name.stringify }})
       end
 
+      # -- Runtime scopes --
+
+      # Attach one of the driver's handles for this call
+      # (upstream `ToolContext::with_scope`).
+      def with_scope(handle : V) : self forall V
+        scopes = @scopes ||= Scopes.empty
+        scopes.with(handle)
+        self
+      end
+
+      # Attach the driver's handles for this call, as the dispatch carries them
+      # (upstream `ToolContext::with_scopes`).
+      def with_scopes(scopes : Scopes) : self
+        attached = @scopes ||= Scopes.empty
+        attached.merge(scopes)
+        self
+      end
+
+      # The first attached handle of type `T`, or nil when the driver attached
+      # none (upstream `ToolContext::scope`).
+      def scope(type : T.class) : T? forall T
+        @scopes.try(&.scope(T))
+      end
+
+      # Drop the handles: the call is over and the context is data again
+      # (upstream `ToolContext::clear_scope`).
+      def clear_scope : Nil
+        @scopes = nil
+      end
+
       # -- Dispatch semantics --
 
-      # Build a fresh execution context with the same inbound values and no
-      # result metadata.
+      # Build a fresh execution context with the same inbound values and the same
+      # runtime handles, and no result metadata.
       def for_dispatch : ToolContext
-        inbound_only
+        cloned = inbound_only
+        if scopes = @scopes
+          cloned.with_scopes(scopes)
+        end
+        cloned
       end
 
       # A context carrying only the inbound values, with no result metadata.
@@ -144,6 +184,13 @@ module Crig
       # Clear metadata from the previous dispatch before starting another one.
       def clear_dispatch_result
         @result = nil
+      end
+
+      # Restore durable output while keeping this dispatch's inbound values
+      # (upstream `ToolContext::with_result_context`).
+      def with_result_context(context : ToolResultContext) : self
+        @result = context.slots.transform_values(&.to_json)
+        self
       end
 
       # The snapshot an effect log records (upstream `ToolContext::result_context`):

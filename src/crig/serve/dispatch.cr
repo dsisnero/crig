@@ -2,6 +2,7 @@ require "../effect/effect_kind"
 require "../effect/effect_id"
 require "../observe/adapter_context"
 require "./folded"
+require "../tool/scopes"
 require "./observe"
 require "./observed"
 
@@ -38,6 +39,7 @@ module Crig
       @replacement : Replacement
       @observed : Observed?
       @folded : Folded?
+      @scopes : Crig::Tool::Scopes
 
       def initialize(@id : Crig::Effect::EffectId, @streaming : Bool)
         @adapter_context = nil
@@ -45,6 +47,7 @@ module Crig
         @replacement = Replacement.new
         @observed = nil
         @folded = nil
+        @scopes = Crig::Tool::Scopes.empty
       end
 
       # Whether the consumer requested streaming delivery.
@@ -78,6 +81,26 @@ module Crig
         @adapter_context = observer.adapter_context unless @adapter_context_explicit
         @observed = Observed.new(observer)
         self
+      end
+
+      # Attach one of a driver's runtime handles for this dispatch (upstream
+      # `Dispatch::with_scope`): a nested call reads it back by type, and it lasts
+      # no longer than the call it was attached for.
+      def with_scope(handle : V) : self forall V
+        @scopes.with(handle)
+        self
+      end
+
+      # The handles this dispatch carries, in the order they were attached
+      # (upstream `Dispatch::scopes`): what a tool call is lent for its length.
+      def scopes : Crig::Tool::Scopes
+        @scopes
+      end
+
+      # The first handle of type `T`, or nil when none was attached (upstream
+      # `Dispatch::scope`).
+      def scope(type : T.class) : T? forall T
+        @scopes.scope(T)
       end
 
       # The observer, taken out of this dispatch: a driver reads it after serving,
@@ -137,6 +160,7 @@ module Crig
         @replacement = outer.@replacement
         @observed = outer.taken_observed
         @folded = folded
+        @scopes = outer.@scopes
         if with_context && (context = outer.@adapter_context)
           with_adapter_context(context)
         end

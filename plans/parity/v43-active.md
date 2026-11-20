@@ -20,10 +20,12 @@
 > `completion_handler`), and the layer vocabulary (`Decision`, `Verdict`,
 > `Intercept`, `Layer`, `ErasedHandler#layered`).
 >
-> **Next slice: the dispatch scopes as a typed slot** (upstream `Arc<dyn Any>`
-> downcasting, which Crystal must spell another way), then the tool/memory/retrieve
-> adapters and the dispatch-context surfaces. Full detail is in
-> `plans/parity.md`'s **Pick up here**.
+> and **the dispatch scopes** (`Tool::Scopes`, `Dispatch#with_scope`,
+> `ToolContext`'s scope half, `PublishedContext`).
+>
+> **Next slice: `ToolAdapter`/`ToolFn`** with the `dispatch_context`/`publish`
+> helpers, then `MemoryAdapter`/`RetrieveAdapter` and the dispatch-context surface
+> remainder. Full detail is in `plans/parity.md`'s **Pick up here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
 > an ivar or an array with `Object`, so a scope needs a typed slot), the **local
