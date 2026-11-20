@@ -26,10 +26,12 @@
 > the tool adapters (`ToolAdapter` with `retrievable`, `ToolFn` with
 > `ToolCallback`, and the `dispatch_context`/`publish` helpers) and
 > `MemoryAdapter`/`RetrieveAdapter` — every family a bus wraps — and the liveness
-> probe with the managed-registry contract.
+> probe with the managed-registry contract, and the observation publication (an
+> observed send publishes its facts as they happen; only an unobserved one is kept
+> as a value).
 >
-> **Next slice: the observation log's bus publication**, then the deferred-answer
-> machinery and the packaging decisions. Full detail is in `plans/parity.md`'s
+> **Next slice: the deferred-answer machinery** (a decision: Crystal has no
+> oneshot), then the packaging decisions. Full detail is in `plans/parity.md`'s
 > **Pick up here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type

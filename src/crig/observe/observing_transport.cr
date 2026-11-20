@@ -14,16 +14,18 @@ module Crig
     # its wire's projector reads off every framed payload, and where a failure
     # was read. The inner transport's reply is handed on unchanged.
     #
-    # Upstream publishes each fact through the effect bus as it happens. The
-    # port has no bus, so each attempt is kept as a value in `attempts` — the
-    # consumer reads them after the call instead of subscribing to events.
-    # The fix is registered in `plans/v43.md` Phase 12 ("Publish observation
-    # attempts on an effect bus instead of returning them from the transport"),
-    # which also owns attempt endings.
+    # A send the exchange names an `AdapterContext` for *publishes*: the transport
+    # opens the attempt from that context and every fact — the reply's status, the
+    # projector's facts, the ending the driver closes it with — reaches the
+    # observation log as it happens, which is upstream's bus publication. A send
+    # nobody observes has no log to write into, so it is kept as a value in
+    # `attempts` instead; one send is never both.
     class ObservingTransport(T)
       include Crig::Wire::Transport
 
-      # Every attempt this transport sent, in order.
+      # Every attempt this transport sent *without* a provider context, in order:
+      # a send the exchange names a context for is published to the observation log
+      # instead, so one send is never described twice.
       getter attempts : Array(AttemptObservation)
 
       def initialize(@inner : T, @secrets : Array(String) = [] of String)
@@ -54,7 +56,9 @@ module Crig
         observation : Crig::Observe::AdapterContext? = nil,
       ) : Crig::Wire::Opened(Crig::HttpClient::WireFrame)
         attempt = AttemptObservation.new(method, route, @secrets)
-        @attempts << attempt
+        # An observed send publishes as it happens; only a send nobody observes is
+        # kept as a value here.
+        @attempts << attempt unless observation
         begin
           # The exchange's context is how an observed call is recorded: the
           # transport opens the attempt, the driver closes it.
