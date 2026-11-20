@@ -23,9 +23,11 @@
 > contract, and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose
 > awaiting half is the `HandlerFuture` divergence).
 >
-> **Next slice: the effect family behavior** — the last code Phase 12 owns. **The
-> recorder landed** (the interface and `Origin`, with a spec-side journal proving
-> it writes `EffectRecord`s, and no implementation, per the packaging decision). **The two dropped-serving cells landed** too (a serving dropped
+> **Phase 12 is code-complete.** The last slice, the **effect family behavior**,
+> landed (`src/crig/effect/family.cr` with `custom_effect.cr` and
+> `tool_call_request.cr`), and so did the recorder (interface and `Origin`, no
+> implementation) and the writer. What is left of the release is Phase 9's wires,
+> then Phase 13's corpus and release gate. **The two dropped-serving cells landed** too (a serving dropped
 > before it answers, and a layered record's single resolution). **The
 > completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and
 > an unbuffered channel, `Reply#close` for a consumer that stops pulling, and
@@ -524,10 +526,12 @@
 
 ### Phase 12 — Non-core crate splits and ECS scope (in progress)
 
-**Next here: the effect family behavior** — the last code this phase owns. **The
-recorder landed** (`Recorder` + `Origin`, no implementation;
-`spec/support/journal_recorder.cr` proves it) and **the two dropped-serving cells
-landed** (`dropped_serving_spec.cr`). **The
+**Code-complete**: the **effect family behavior** landed last (`src/crig/effect/family.cr`
+— seven families as modules over the wire values, `CustomEffect`, `Custom`,
+`ToolCallRequest`, `Dynamic`, six cells), and before it the **recorder**
+(`Recorder` + `Origin`, no implementation, `spec/support/journal_recorder.cr`), the
+**writer** (`StreamWriter` + `Reply.written` + `serve_inline`) and **the two
+dropped-serving cells**. Nothing in this phase is left to write. **The
 completion writer landed** (`serve/writer.rs` -> `src/crig/serve/{writer,writer_stream}.cr`,
 with `serve_inline`/`serve_inline_with` and 11 cells). **The packaging decisions landed
 (2026-11-20)**: the dated section in [`plans/v43.md`](../v43.md) Phase 12 decides

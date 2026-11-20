@@ -21,6 +21,9 @@ require "./effect/memory_op"
 require "./effect/retrieve_query"
 require "./effect/effect_kind"
 require "./effect/effect_record"
+require "./effect/tool_call_request"
+require "./effect/custom_effect"
+require "./effect/family"
 
 module Crig
   # Effect vocabulary (upstream `effect`, #2538): the keys a handler is
