@@ -141,7 +141,9 @@ else in the phase is landed.
 a journal under `spec/support/journal_recorder.cr` that proves it writes
 `EffectRecord`s. Coverage: `spec/crig/serve/recorder_spec.cr` (6 cells).
 
-**Phase 12 is code-complete**: the effect family behavior landed — the seven
+**Phase 12 has one registered item left, the local wire** (6 rows: one `Local<Op>`
+class per free-emit operation plus a transport that is the runtime). Everything
+else landed — the effect family behavior last: the seven
 families as modules over the wire values (`wrap`/`unwrap`/`mismatch_report`),
 `CustomEffect`, `Custom`, `Dynamic` and `ToolCallRequest` in
 `src/crig/effect/{family,custom_effect,tool_call_request}.cr`, with six cells in

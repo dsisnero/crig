@@ -23,7 +23,9 @@
 > contract, and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose
 > awaiting half is the `HandlerFuture` divergence).
 >
-> **Phase 12 is code-complete.** The last slice, the **effect family behavior**,
+> **Phase 12 has one registered item left: the local wire** (6 rows, one
+> `Local<Op>` class per free-emit operation plus a runtime transport). The last
+> landed slice, the **effect family behavior**,
 > landed (`src/crig/effect/family.cr` with `custom_effect.cr` and
 > `tool_call_request.cr`), and so did the recorder (interface and `Origin`, no
 > implementation) and the writer. What is left of the release is Phase 9's wires,
