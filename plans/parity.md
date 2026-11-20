@@ -92,45 +92,28 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Where we are, in one sentence.** Phase 12's serve layer is *runtime-complete and
-packaging-decided*: a host can build a model, tool, memory or retrieval handler
-from a stored configuration or reference, register it in its own dispatcher,
-wrap it in layers that decide and replace, lend it runtime handles, observe the
-attempt into the observation log, and answer a deferred dispatch — all landed,
-each slice red-first with the whole suite green at every commit — and the dated
-**Packaging decisions** section in `plans/v43.md` now says what this port ships
-from upstream's non-core surface and what it deliberately does not. **3,394 of
-3,721 ledger rows are `ported`; 71 are `missing` (each registered in the phase or
-slice that owns it), 80 are `partial` and 176 are documented divergences.**
+**Where we are, in one sentence.** **Phase 12 is complete**: a host can build a
+model, tool, memory or retrieval handler from a stored configuration or reference,
+register it in its own dispatcher, wrap it in layers that decide and replace, lend
+it runtime handles, observe the attempt into the observation log, answer a
+deferred dispatch, *write* a streamed reply and record a dispatch through the
+`Recorder` interface — all landed, each slice red-first with the whole suite green
+at every commit — and the dated **Packaging decisions** section in `plans/v43.md`
+says what this port ships from upstream's non-core surface and what it
+deliberately does not. **3,394 of 3,721 ledger rows are `ported`; 71 are
+`missing` (each registered in the phase that owns it), 80 are `partial` and 176
+are documented divergences.**
 
 **The packaging decisions landed** (2026-11-20, `plans/v43.md` Phase 12's dated
 section). They are the authority — read them before arguing an item's scope:
 no upstream crate becomes a shard; the **completion writer** and the **recorder**
-ship (slices 1 and 2 below) while the **effect log's production half**, **ECS**,
+shipped (both landed) while the **effect log's production half**, **ECS**,
 **bedrock** and the **local wire** do not; `serve_inline`/`serve_inline_with`
-need **no** bus and ship with the writer (the earlier note that they did was
-wrong); and the Rust family markers (`Family`/`Sealed`/`Served`) ship as
+needed **no** bus and rode with the writer (the earlier note that they did was
+wrong); and the Rust family markers (`Family`/`Sealed`/`Served`) shipped as
 *behavior* in `src/crig/effect/family.cr`, not as types. Ten ledger rows moved
 from `missing` to `intentional_divergence` with that decision (the 6 local-wire
 rows, `observe/mod.rs::func::trace` and the three family markers).
-
-**Both cells that were portable landed**: `spec/crig/serve/dropped_serving_spec.cr`
-states what a serving dropped before it answers leaves behind (the resolver
-closed, one cancellation, no second resolution) and that a layered record resolves
-exactly once; each cell names the divergence, since a port without futures states
-the drop explicitly.
-
-**Phase 12 is code-complete**: the effect family behavior landed — the seven
-families as modules over the wire values (`wrap`/`unwrap`/`mismatch_report`),
-`CustomEffect`, `Custom`, `Dynamic` and `ToolCallRequest` in
-`src/crig/effect/{family,custom_effect,tool_call_request}.cr`, with six cells in
-`spec/crig/effect/family_spec.cr`. What is left of the phase is nothing: the next
-code is Phase 9's wires.
-
-**The recorder landed** — the interface and `Origin`, with no implementation
-(upstream's two live in the `rig-agent` bus and the `rig-cassette` effect log), and
-a journal under `spec/support/journal_recorder.cr` that proves it writes
-`EffectRecord`s. Coverage: `spec/crig/serve/recorder_spec.cr` (6 cells).
 
 **The completion writer landed**: `serve/writer.rs`'s
 `StreamWriter` with `Reply.written`, its four `serve/handler/tests.rs` cells, and
@@ -142,6 +125,24 @@ not when its final item is delivered, and a consumer that stops pulling closes t
 channel through `Reply#close` — upstream's dropped receiver. Two divergences are
 on record: the drop is explicit (there is no `Drop`), and `is_closed` is
 `closed?` because ameba's predicate rule refuses the `is_` prefix.
+
+**The recorder landed** — the interface and `Origin`, with no implementation
+(upstream's two live in the `rig-agent` bus and the `rig-cassette` effect log), and
+a journal under `spec/support/journal_recorder.cr` that proves it writes
+`EffectRecord`s. Coverage: `spec/crig/serve/recorder_spec.cr` (6 cells).
+
+**Phase 12 is code-complete**: the effect family behavior landed — the seven
+families as modules over the wire values (`wrap`/`unwrap`/`mismatch_report`),
+`CustomEffect`, `Custom`, `Dynamic` and `ToolCallRequest` in
+`src/crig/effect/{family,custom_effect,tool_call_request}.cr`, with six cells in
+`spec/crig/effect/family_spec.cr`. What is left of the phase is nothing: the next
+code is Phase 9's wires.
+
+**Both cells that were portable landed**: `spec/crig/serve/dropped_serving_spec.cr`
+states what a serving dropped before it answers leaves behind (the resolver
+closed, one cancellation, no second resolution) and that a layered record resolves
+exactly once; each cell names the divergence, since a port without futures states
+the drop explicitly.
 
 **Then the code slices, in this order** (sizes are ledger rows):
 
