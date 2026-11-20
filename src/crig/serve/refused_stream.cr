@@ -10,7 +10,7 @@ module Crig
     # Upstream's consumer reads that item as an `Err`; the port's relays raise a
     # failure when the item is pulled, so this stream raises instead and a second
     # read is the end. The failure is a `ProviderError` carrying the report, which
-    # is how a report crosses a stream here (`Streaming::RelayIterator`).
+    # is how a report crosses a stream here (`Streaming::RelayedIterator`).
     class RefusedStream
       include Iterator(Crig::Streaming::Relayed)
 

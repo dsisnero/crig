@@ -1,3 +1,4 @@
+require "../streaming/relayed"
 require "../streaming/streamed"
 require "./model"
 
@@ -7,73 +8,63 @@ module Crig
     # resolves `Op::Event`/`Op::End`/`Op::Fold` for free): only the item type and
     # the operation's answer survive, because those are all a consumer of an
     # erased model sees.
-    abstract class ErasedStream(E, Response)
+    class ErasedStream(E, Response)
+      def initialize(
+        @puller : Proc(Crig::Streaming::Item(E)?),
+        @folder : Proc(Response),
+      )
+      end
+
       # The next item of the reply, or nil once it ended.
-      abstract def next_item : Crig::Streaming::Item(E)?
+      def next_item : Crig::Streaming::Item(E)?
+        @puller.call
+      end
 
       # Read the rest and fold it into the operation's answer.
-      abstract def finish : Response
-    end
-
-    # The erased handle over one concrete reply.
-    class StreamedAdapter(Op, E, EndT, F, Response) < ErasedStream(E, Response)
-      def initialize(@streamed : Crig::Streaming::Streamed(Op, E, EndT, F))
-      end
-
-      def next_item : Crig::Streaming::Item(E)?
-        @streamed.next_item
-      end
-
       def finish : Response
-        @streamed.finish.as(Response)
-      end
-
-      # The reply this handle wraps, for a spec that needs to look closer.
-      def streamed : Crig::Streaming::Streamed(Op, E, EndT, F)
-        @streamed
+        @folder.call
       end
     end
 
-    # The calls an erased model answers (upstream's `ErasedModel`, which is
-    # object-safe so `DynModel` can hold one). The parts are threaded
-    # explicitly: Crystal resolves no associated types in a signature.
-    abstract class ErasedModel(Request, Response, Stream)
-      abstract def describe : Crig::Wire::Descriptor
-      abstract def call(request : Request) : Response
-      abstract def call_observed(request : Request, observation : Crig::Observe::AdapterContext) : Response
-      abstract def stream(request : Request) : Stream
-      abstract def stream_observed(request : Request, observation : Crig::Observe::AdapterContext) : Stream
-    end
-
-    # One concrete model behind the erased interface: every call runs the same
-    # driver the model runs, so spans, request ids, the fold and error
-    # enrichment are unchanged.
-    class ModelErased(W, T, Request, Response, Stream) < ErasedModel(Request, Response, Stream)
-      def initialize(@model : Model(W, T))
+    # The calls an erased model answers (upstream's object-safe `ErasedModel`),
+    # as one box of procs: the wire's descriptor, the four calls, and the reply
+    # as a bus carries it.
+    #
+    # A box of calls rather than an abstract class with one subclass per wire,
+    # because **virtual dispatch over this compiler's generic stream and model
+    # types crashes its codegen** (`BUG: ... has no type`) depending on which
+    # instantiations a program happens to contain — including the erased model's
+    # own unary call. A box has no dispatch to get wrong, and it is what a bus
+    # holds anyway; nothing a consumer reads changes.
+    class ErasedModel(Request, Response, Stream)
+      def initialize(
+        @descriptor : Crig::Wire::Descriptor,
+        @caller : Proc(Request, Response),
+        @caller_observed : Proc(Request, Crig::Observe::AdapterContext, Response),
+        @streamer : Proc(Request, Stream),
+        @streamer_observed : Proc(Request, Crig::Observe::AdapterContext, Stream),
+      )
       end
 
+      # What the wire advertises: name, model, capabilities.
       def describe : Crig::Wire::Descriptor
-        @model.wire.describe
+        @descriptor
       end
 
       def call(request : Request) : Response
-        @model.call(request)
+        @caller.call(request)
       end
 
       def call_observed(request : Request, observation : Crig::Observe::AdapterContext) : Response
-        @model.call_observed(request, observation)
+        @caller_observed.call(request, observation)
       end
 
       def stream(request : Request) : Stream
-        erased(@model.stream(request))
+        @streamer.call(request)
       end
 
       def stream_observed(request : Request, observation : Crig::Observe::AdapterContext) : Stream
-        erased(@model.stream_observed(request, observation))
-      end
-
-      private def erased(streamed) : Stream
-        StreamedAdapter(W::Op, W::Op::Event, W::Op::End, W::Op::Fold, W::Op::Response).new(streamed).as(Stream)
+        @streamer_observed.call(request, observation)
       end
     end
   end

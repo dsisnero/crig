@@ -1,4 +1,5 @@
 require "./erased_model"
+require "../streaming/relayed_iterator"
 
 module Crig
   module Driver
@@ -49,6 +50,31 @@ module Crig
       # `stream`, with the attempt observed under `observation`.
       def stream_observed(request : Request, observation : Crig::Observe::AdapterContext) : Stream
         @inner.stream_observed(request, observation)
+      end
+
+      # The reply as a bus carries it (upstream `Streamed::into_relay`): its
+      # items, then the response it folds into.
+      #
+      # Relaying is a completion's — the bus carries completion events and a
+      # completion response — so this is only ever used on a completion handle,
+      # where the erased reply's parts are those of a completion.
+      def relay(request : Request) : Iterator(Crig::Streaming::Relayed)
+        relaying(@inner.stream(request))
+      end
+
+      # `relay`, with the attempt observed under `observation`.
+      def relay_observed(
+        request : Request,
+        observation : Crig::Observe::AdapterContext,
+      ) : Iterator(Crig::Streaming::Relayed)
+        relaying(@inner.stream_observed(request, observation))
+      end
+
+      private def relaying(stream : Stream) : Iterator(Crig::Streaming::Relayed)
+        Crig::Streaming::RelayedIterator.new(
+          -> { stream.next_item },
+          -> { stream.finish.as(Crig::Completion::CompletionResponse(JSON::Any)) },
+        )
       end
 
       # `name` and `id` only: an erased model never logs the wire or transport it

@@ -1,7 +1,7 @@
 require "json"
 require "./event"
 require "./relayed"
-require "./relay_iterator"
+require "./relayed_iterator"
 require "../observe/adapter_context"
 require "../observe/adapter_ending"
 require "../wire/reply"
@@ -145,7 +145,10 @@ module Crig
       # errors as items; Crystal reads through a shared stream and raises
       # (documented divergence).
       def into_relay : Iterator(Relayed)
-        RelayIterator.new(self)
+        RelayedIterator.new(
+          -> { next_item },
+          -> { finish.as(Crig::Completion::CompletionResponse(JSON::Any)) },
+        )
       end
 
       # Pull one unit from the reply's source into the shared state. Returns

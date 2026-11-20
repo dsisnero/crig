@@ -14,12 +14,15 @@
 > with the driver's observation seam, the **registry's model door**, and the serve
 > layer's runtime: `Serve::Dispatch`, `Serve::Reply` (with `StreamTap`, `Folded`,
 > `into_stream` and `observed`), the observer (`Observe`/`Observed`/
-> `ObservedStream`), and `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`.
+> `ObservedStream`), `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, and the
+> three model adapters (`CompletionModelAdapter`, `EmbeddingModelAdapter`,
+> `RerankModelAdapter`).
 >
-> **Next slice: `ModelAdapter`** (a model as a handler, the first real `Serve`),
-> then the registry's handler door with its five cells, the layer vocabulary
-> (`serve/layer.rs`), then the dispatch-context surfaces. Full detail is in
-> `plans/parity.md`'s **Pick up here**.
+> **Next slice: the registry's handler door** (`ProviderConfig#completion_handler`
+> and the five `registry/tests.rs` cells), then the layer vocabulary
+> (`serve/layer.rs`), the tool/memory/retrieve adapters, then the
+> dispatch-context surfaces. Full detail is in `plans/parity.md`'s **Pick up
+> here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
 > an ivar or an array with `Object`, so a scope needs a typed slot), the **local

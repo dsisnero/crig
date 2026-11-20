@@ -94,42 +94,35 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 **Current focus: Phase 12's serve layer.** The effect bus's **DTOs are complete**
 (`Outcome`, `EffectKind`, `EffectRecord`, both descriptors, the whole observation
-vocabulary), the **erased model** (`Driver::DynModel`) and the **driver's
-observation seam** are in, the registry can build a **model** from a stored
-configuration or reference, and the serve layer's runtime is in: `Dispatch`,
-`Reply` (with `StreamTap`, `Folded`, `into_stream`, `observed`), the observer
-(`Observe`/`Observed`/`ObservedStream`), and `Serve`/`Handler`/`ErasedHandler`.
-What is left of the phase is what wraps something in a handler, and the layers.
+vocabulary), the **erased model** (`Driver::DynModel`, now a box of calls) and the
+**driver's observation seam** are in, the registry can build a **model** from a
+stored configuration or reference, the serve layer's runtime is in (`Dispatch`,
+`Reply`, the `Observe`/`Observed`/`ObservedStream` observer, `Serve`/`Handler`/
+`ErasedHandler`), and a model is now a handler (`CompletionModelAdapter`,
+`EmbeddingModelAdapter`, `RerankModelAdapter`). What is left of the phase is the
+registry's handler door, the layers, and the tool/memory/retrieve adapters.
 
-**The next slice: `ModelAdapter`** (`serve/adapters.rs`'s first, 17 rows in that
-file). A model becomes a handler — the first real `Serve`, and the one the
-registry's handler door and every bus test ride.
+**The next slice: the registry's handler door.** `ProviderConfig#completion_handler`
+— a stored configuration or reference becoming a *handler* rather than a model, so
+a host can register it on the bus. It is thin now that everything it needs exists.
 
-- upstream reference: `serve/adapters.rs` — `ModelAdapter::new(key, model)`,
-  `descriptor()` (a completion family descriptor off the model's name/id), and
-  `serve(kind, dispatch, mode)` mapping the effect's `EffectKind::Completion` to
-  the model's `call`/`stream` by the dispatch's delivery mode, erasing the typed
-  answer into `Outcome::Completion` and relaying the stream through
-  `Streamed#into_relay`. Check what the port's `Driver::Model` and
-  `Driver::DynModel` already expose: `DynModel` is already an erased
-  call/stream handle, so the adapter may be thin over it — decide and state it in
-  the cell.
-- what it needs: `Dispatch`'s provider context handed to the driver
-  (`call_observed`/`stream_observed` already take an `AdapterContext`), so a
-  dispatch's context reaches the observation seam instead of being dropped; the
-  handler's answer erased to `Effect::Outcome`.
-- file: `src/crig/serve/model_adapter.cr`; spec
-  `spec/crig/serve/model_adapter_spec.cr` — a unary dispatch answered as an
-  erased completion, a streaming dispatch relayed, the descriptor's key/family,
-  and a dispatch's provider context reaching the driver's observation.
-- keep green: `spec/crig/serve/reply_spec.cr`,
-  `spec/crig/serve/observe_spec.cr`, `spec/crig/serve/erased_handler_spec.cr`,
-  `spec/crig/serve/dispatch_spec.cr`.
+- upstream reference: `providers/registry.rs`'s `completion_handler`, which wraps
+  `completion_model` in `ModelAdapter::new(label, model)`; the port's version
+  reads `ProviderConfig#completion_model(model, http)` and wraps it in
+  `Serve::CompletionModelAdapter`.
+- the label is the model name the caller asked for (upstream passes the same
+  `&str` to both), so the handler's key is `model:<model>`.
+- spec: `spec/crig/providers/registry/live_half_spec.cr` — the five
+  `registry/tests.rs` cells named in `plans/v43.md` (a handler's key, its family
+  descriptor, serving a unary dispatch end to end through a recording client, and
+  the two error paths), red first.
+- keep green: `spec/crig/serve/completion_model_adapter_spec.cr`,
+  `spec/crig/providers/registry/live_half_spec.cr`.
 
-**Then, in order:** the registry's handler door with its five cells, the layer
-vocabulary (`serve/layer.rs`, 6 rows: `Intercept`/`Layer`/`Decision`/`Verdict`
-and `ErasedHandler#layered`), then the dispatch-context surfaces.
-
+**Then, in order:** the layer vocabulary (`serve/layer.rs`, 6 rows: `Intercept`,
+`Layer`, `Decision`, `Verdict`, and with them `ErasedHandler#layered`), the
+tool/memory/retrieve adapters (`serve/adapters.rs`'s other 13 rows, which need the
+dispatch scopes a tool call runs with), then the dispatch-context surfaces.
 
 **Still registered, do not start without reading the note:** the dispatch
 **scopes** (`Dispatch` cannot hold `Arc<dyn Any>`: Crystal types neither an ivar
@@ -141,7 +134,7 @@ and Gemini's completion wire (Phase 9).
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase that owns the gap), `partial` or a documented
-`intentional_divergence`; the counts are 3,319 / 155 / 81 / 166, with no marker
+`intentional_divergence`; the counts are 3,321 / 153 / 81 / 166, with no marker
 and no `in_progress` row (1,293 and 375, both at 0) and two ratchets holding them
 there (see the guards below). The per-family record of the drain is under **Last
 landed** and in the commits that carried it; the ledger itself is a current-state
@@ -187,7 +180,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (484 files, 3,935 examples,
+make inventory` must be green at the current commit (488 files, 3,948 examples,
 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -204,13 +197,13 @@ Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread, and Phase 13's
 ledger drain is finished. What is left, in the order to take it:
 
-1. **Phase 12's serve layer** (current focus): `ModelAdapter`, then the
-   registry's handler door, then the layer vocabulary and the dispatch-context
-   surfaces — the detail and the order are under
+1. **Phase 12's serve layer** (current focus): the registry's handler door, then
+   the layer vocabulary, the tool/memory/retrieve adapters and the
+   dispatch-context surfaces — the detail and the order are under
    [Pick up here](#pick-up-here-next-session). Its runtime (`Dispatch`, `Reply`,
    `Observe`, `Serve`/`Handler`/`ErasedHandler`), its model door
-   (`ProviderConfig#completion_model`, `ProviderRef#completion_model[_with]`) and
-   `Driver::DynModel` are already in.
+   (`ProviderConfig#completion_model`, `ProviderRef#completion_model[_with]`), the
+   three model adapters and `Driver::DynModel` are already in.
 2. **Phase 9's Gemini wires** (GenerateContent, embedding and Interactions, 24
    rows, plus the five client capability rows), which Phase 8's `Model::caching`
    and the `CachedContentClient` retirement wait on; then **Phase 8's two deferred
@@ -229,13 +222,13 @@ round-trips.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 484 files, 0 failures (~10 min first compile)
-crystal spec                           # 3935 examples, 0 failures, 0 errors
+ameba src spec                         # 488 files, 0 failures (~10 min first compile)
+crystal spec                           # 3948 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the handler runtime (this commit; `make format`,
-`make lint`, `make test`): 484 linted files and 3,935 passing examples, 3,721 ledger
+Last green with the model adapters (this commit; `make format`,
+`make lint`, `make test`): 488 linted files and 3,948 passing examples, 3,721 ledger
 items. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
@@ -315,6 +308,25 @@ for every shell). The Jev endpoint and model are configuration, not env —
 override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Crystal porting gotchas (learned the hard way; do not rediscover)
+
+- **A single-file `crystal spec <file>` can crash the compiler, and that is not
+  your change.** Crystal 1.22.3 hits `BUG: ... has no type` in codegen for some
+  programs that the whole suite compiles, so `crystal spec spec/.../x_spec.cr`
+  may abort while `make test` is green. Three shapes were caught doing it:
+  virtual dispatch over an erased box (`ErasedModel`/`ErasedStream`, which is why
+  both are proc boxes now — a box has no dispatch), a generic iterator
+  instantiated per stream (`RelayIterator` became the concrete
+  `RelayedIterator`), and a condition that tests a nilable struct directly
+  (`x || raise`, `raise ... unless x`, `break if x.is_a?(Stop)` inside a
+  `loop`). Diagnose a red spec by running the suite, and if a *new* instantiation
+  is what crashes it, prefer a proc box or a named `.nil?` test over a `loop`
+  that pulls a virtual iterator.
+- **The erased layer is a box of calls, not a class hierarchy.** `ErasedModel`
+  and `ErasedStream` hold procs (see above). Relaying is a *completion's*: the
+  bus carries completion events and a completion response, so `DynModel#relay`
+  is only ever typed for a completion handle, and `Streamed#into_relay` casts
+  its fold for the same reason.
+
 
 - **A divergence must be earned; a blocker is a plan item.** Diverging is only
   allowed when Crystal cannot express the behavior or does it better without
@@ -485,10 +497,34 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. **Gemini's GenerateContent, embedding and Interactions wires (24 ledger rows) are registered here as the phase's deferred work** (the port still drives completions and embeddings through the legacy client path; `Model::caching` waits on GenerateContent). Also pending: the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
-| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), and **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — all red first. Next: `ModelAdapter`, then the registry's handler door with its five cells, the layer vocabulary (`serve/layer.rs`, 6 rows), then the dispatch-context surfaces. Still pending: the dispatch scopes (a typed slot, not `Any` downcasting), `ErasedHandler#layered`, the deferred-answer machinery (`deferred`/`Resolver`/`SinkClosed`), the observation log's bus publication, the local wire (design-blocked), the effect-log/ECS/bedrock halves and the packaging decisions |
+| 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — and **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`), all red first. Next: the registry's handler door with its five cells, the layer vocabulary (`serve/layer.rs`, 6 rows), the tool/memory/retrieve adapters, then the dispatch-context surfaces. Still pending: the dispatch scopes (a typed slot, not `Any` downcasting), `ErasedHandler#layered`, the deferred-answer machinery (`deferred`/`Resolver`/`SinkClosed`), the observation log's bus publication, the local wire (design-blocked), the effect-log/ECS/bedrock halves and the packaging decisions |
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,296), `missing` (179, registered in Phases 1, 3, 8, 9 and 12), `partial` (81) or a documented `intentional_divergence` (165). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 12 — **the model adapters** (2 ledger rows, plus the erased model's row
+  rewritten): a model is a handler. Upstream has one generic
+  `ModelAdapter<Op>` with an impl per operation; Crystal states the three as
+  `CompletionModelAdapter`, `EmbeddingModelAdapter` and `RerankModelAdapter`,
+  because a generic type resolves no `Op::Response` in a signature. Each wraps an
+  erased `Driver::DynModel` under a label, advertises the family descriptor with
+  the capability snapshot the model reports (`model:`/`embed:`/`rerank:<label>`),
+  answers its own family, and refuses another with `Serve.wrong_family` (a
+  `handler_unavailable` report naming both). The completion adapter hands the
+  dispatch's provider context to `call_observed`/`stream_observed` — the cell
+  drives a real attempt and reads the facts off the observation log, so a
+  dispatch's context reaches the driver instead of being dropped — and answers a
+  streaming dispatch with the model's relay; the embedding adapter refuses images
+  (a wire embeds one modality); the rerank adapter maps the bus's request onto the
+  operation's. **The slice turned up a compiler bug worth more than the feature**:
+  Crystal 1.22.3's codegen aborts (`BUG: ... has no type`) on virtual dispatch
+  over the erased boxes and on some generic-iterator and nilable-struct-condition
+  shapes, so `ErasedModel` and `ErasedStream` became boxes of proc calls (no
+  dispatch to get wrong), `RelayIterator` became the concrete `RelayedIterator`,
+  and the porting notes now say to diagnose a red spec with the whole suite, never
+  a single file. Coverage: `spec/crig/serve/completion_model_adapter_spec.cr` (6
+  cells), `spec/crig/serve/embedding_model_adapter_spec.cr` (4),
+  `spec/crig/serve/rerank_model_adapter_spec.cr` (3), red first.
 
 - Phase 12 — **the handler runtime with the reply observer** (17 ledger rows: 16
   `ported`, and `HandlerFuture` now a documented `intentional_divergence`): a

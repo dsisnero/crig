@@ -28,7 +28,9 @@ module Crig
           nil
         in .done?
           response = item.response
-          raise Crig::ProviderError.response("a relayed terminal carries its response") unless response
+          if response.nil?
+            raise Crig::ProviderError.response("a relayed terminal carries its response")
+          end
 
           @finished = true
           Crig::Effect::Outcome.completion(response)

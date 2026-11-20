@@ -33,12 +33,26 @@ module Crig
           W::Op::Response,
           ErasedStream(W::Op::Event, W::Op::Response),
         ).new(
-          ModelErased(
-            W, T,
+          ErasedModel(
             W::Op::Request,
             W::Op::Response,
             ErasedStream(W::Op::Event, W::Op::Response),
-          ).new(self),
+          ).new(
+            @wire.describe,
+            ->(request : W::Op::Request) { call(request) },
+            ->(request : W::Op::Request, observation : Crig::Observe::AdapterContext) { call_observed(request, observation) },
+            ->(request : W::Op::Request) { erase_stream(stream(request)) },
+            ->(request : W::Op::Request, observation : Crig::Observe::AdapterContext) { erase_stream(stream_observed(request, observation)) },
+          ),
+        )
+      end
+
+      # One streamed reply behind the erased handle: its items and its fold,
+      # without the wire's parts.
+      private def erase_stream(streamed)
+        ErasedStream(W::Op::Event, W::Op::Response).new(
+          -> { streamed.next_item },
+          -> { streamed.finish },
         )
       end
 

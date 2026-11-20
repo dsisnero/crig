@@ -38,7 +38,7 @@ module Crig
     #
     # **How a failure sits beside a stream.** A stream's in-band failure is not a
     # stored value in the port. The relays raise a failure when the item is
-    # pulled (see `Streaming::RelayIterator`), so the stream arm carries only
+    # pulled (see `Streaming::RelayedIterator`), so the stream arm carries only
     # `Relayed` items — the events, then the response its origin folded — and the
     # only stored failure is the unary arm's report. Folding turns whatever a
     # stream raised into the report a caller reads, so both arms answer one
@@ -172,7 +172,10 @@ module Crig
       # The unary arm's answer, which `into_outcome` and `into_stream` both start
       # from.
       private def unary_answer : Crig::Effect::Outcome | Crig::ErrorReport
-        @answer || raise ArgumentError.new("a reply is an answer or a stream")
+        answer = @answer
+        raise ArgumentError.new("a reply is an answer or a stream") if answer.nil?
+
+        answer
       end
 
       # The completion an answer carries, when it carries one: only a completion
@@ -214,9 +217,7 @@ module Crig
         return unless answer.is_a?(Crig::Effect::Outcome)
 
         response = answer.completion
-        return unless response
-
-        Crig::Effect::Outcome.completion(response)
+        Crig::Effect::Outcome.completion(response) if response
       end
 
       # A stream that raised something which is not a provider failure: the port
