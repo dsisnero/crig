@@ -15,6 +15,8 @@ require "./serve/verdict"
 require "./serve/intercept"
 require "./serve/layer_stream"
 require "./serve/layer"
+require "./serve/tool_adapter"
+require "./serve/tool_fn"
 require "./serve/adapters"
 
 module Crig
