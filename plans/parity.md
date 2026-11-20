@@ -284,12 +284,28 @@ Phase 13's ledger drain is finished.
 
 1. **Phase 9's wires** — **Gemini's embedding wire landed** (8 rows:
    `Wire::Embeddings` + `Wire::EmbeddingsDecoder` + `GeminiConfig#embedding` +
-   `Client#embedding`, with 8 cells). What is left: the OpenAI route-dispatching
-   wire (22 rows), Gemini's GenerateContent and Interactions wires (~17 rows), its
-   four remaining client capability rows (`completion`, `interaction`,
-   `interactions`, `interaction_resumed`), and the legacy
-   `Gemini::EmbeddingModel`/`CachedContentClient` retirements. **Gemini's generate-content wire unblocks Phase 8's two deferred
-   items** (`Model::caching(&book)` and the `CachedContentClient` retirement).
+   `Client#embedding`, with 8 cells), and its legacy client model was retired into
+   it. **What is left, sharpened by the 2026-11-20 sweep** (ledger rows + the
+   fixture routes + `chiasmus_search`):
+   - **OpenAI's route-dispatching wire** (22 rows): `wire::route::OpenAiWire` with
+     `OpenAiEvent`/`OpenAiDecoder`, plus the `DialectHooks`/`CompletionEnvelope`/
+     `ModalityEnvelope` hooks (3 rows). The largest single slice.
+   - **Gemini's generate-content wire** — the ledger says the *behavior* is
+     `ported` (the legacy client builds the request in
+     `completion.cr#create_request_body` and parses the stream inline in
+     `streaming.cr#parse_streaming_choices`), and only
+     `streaming.rs::struct::GenerateContentDecoder` is `missing`. So this is a
+     **replace, not an add** (the sweep rule): state `Wire::GenerateContent` +
+     `GenerateContentDecoder` over the port's wire machinery, drive the completion
+     model through `Driver::Model`, and delete the inline body builder and stream
+     parser in the same slice. **It unblocks Phase 8's two deferred items**:
+     `Model::caching(&book)` needs `Model<GenerateContent, T>` to exist before
+     `Caching<T>` can wrap it, and the `CachedContentClient` retirement follows.
+   - **Gemini's Interactions wire** (~7 rows): `Interactions`,
+     `InteractionResume`, `InteractionsDecoder`, `after_event` — again beside a
+     hand-rolled builder (`interactions_api.cr`), so the same replace-and-retire
+     shape, then the four client doors (`interaction`, `interactions`,
+     `interaction_resumed`, and `completion`'s wire branch).
 2. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
    the ratchets are its prerequisites; the corpus is its remaining item. This is
    where the packaging decision pays: the ledger no longer carries the rows that
