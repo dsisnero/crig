@@ -11,11 +11,12 @@
 > tool-result wire forms, `Outcome`, `EffectKind`, `EffectRecord` with
 > `ToolResultContext`, the whole **observation vocabulary** (the log, its
 > comparison, the provider-boundary fact and the live context), **`Driver::DynModel`**
-> with the driver's observation seam, the **registry's model door**, and
-> **`Serve::Dispatch`**.
+> with the driver's observation seam, the **registry's model door**, and the serve
+> layer's **two values**: `Serve::Dispatch` and `Serve::Reply` (with `StreamTap`
+> and the `Folded` slot a layer's tap writes).
 >
-> **Next slice: `Serve::Reply`**, then `Serve`/`ErasedHandler` (which carry the
-> reply observer and the folded tap `Dispatch` still lacks), `ModelAdapter`, the
+> **Next slice: `Serve`/`ErasedHandler`** (a handler's interface and its erasure,
+> which is also where the reply observer runs), then `ModelAdapter`, the
 > registry's handler door with its five cells, `serve/adapters.rs` and
 > `serve/layer.rs`, then the dispatch-context surfaces. Full detail is in
 > `plans/parity.md`'s **Pick up here**.
