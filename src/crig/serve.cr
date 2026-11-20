@@ -10,6 +10,11 @@ require "./serve/observed_stream"
 require "./serve/serve"
 require "./serve/handler"
 require "./serve/erased_handler"
+require "./serve/decision"
+require "./serve/verdict"
+require "./serve/intercept"
+require "./serve/layer_stream"
+require "./serve/layer"
 require "./serve/adapters"
 
 module Crig

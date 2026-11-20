@@ -71,6 +71,12 @@ module Crig
         new(answer: report)
       end
 
+      # An answer as the unary arm holds it, outcome or failure (upstream's
+      # `Reply::Outcome(Result)`), which is what a layer re-answers with.
+      def self.answered(answer : Crig::Effect::Outcome | Crig::ErrorReport) : self
+        new(answer: answer)
+      end
+
       # Events, including any frames after the first terminal record (upstream
       # `Reply::Stream`). A relay-shaped stream is handed on unchanged; a typed
       # driver stream reaches this arm through `Streaming::Streamed#into_relay`.

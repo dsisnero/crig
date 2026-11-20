@@ -16,13 +16,14 @@
 > `into_stream` and `observed`), the observer (`Observe`/`Observed`/
 > `ObservedStream`), `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, and the
 > three model adapters (`CompletionModelAdapter`, `EmbeddingModelAdapter`,
-> `RerankModelAdapter`), and both registry doors (`completion_model` and
-> `completion_handler`).
+> `RerankModelAdapter`), both registry doors (`completion_model` and
+> `completion_handler`), and the layer vocabulary (`Decision`, `Verdict`,
+> `Intercept`, `Layer`, `ErasedHandler#layered`).
 >
-> **Next slice: the layer vocabulary** (`serve/layer.rs`: `Intercept`, `Decision`,
-> `Verdict`, `Layer`, and with them `ErasedHandler#layered`), then the
-> tool/memory/retrieve adapters, then the dispatch-context surfaces. Full detail
-> is in `plans/parity.md`'s **Pick up here**.
+> **Next slice: the dispatch scopes as a typed slot** (upstream `Arc<dyn Any>`
+> downcasting, which Crystal must spell another way), then the tool/memory/retrieve
+> adapters and the dispatch-context surfaces. Full detail is in
+> `plans/parity.md`'s **Pick up here**.
 >
 > **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
 > an ivar or an array with `Object`, so a scope needs a typed slot), the **local

@@ -1,4 +1,6 @@
 require "./handler"
+require "./intercept"
+require "./layer"
 require "./serve"
 
 module Crig
@@ -32,6 +34,16 @@ module Crig
       # Whether two erased handlers are the same allocation.
       def ptr_eq(other : self) : Bool
         @handler.same?(other.handler)
+      end
+
+      # This handler wrapped in `intercept` (upstream `ErasedHandler::layered`):
+      # the layer sees every dispatch before this handler does and every answer
+      # after. `handler.layered(a).layered(b)` runs `b.before` first and `a.after`
+      # first.
+      def layered(intercept : Intercept) : self
+        self.class.new(
+          Crig::Serve::Layer.new(self, intercept).as(Crig::Serve::Serve),
+        )
       end
     end
   end
