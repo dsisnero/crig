@@ -170,11 +170,13 @@ module Crig
     # delivered, so a writer that keeps working after `finish` keeps the reply
     # open.
     #
-    # **Divergence, on record**: upstream co-polls the writing future with the
-    # consumer's receiver and spawns nothing; Crystal's nearest equivalent is a
-    # fiber over an unbuffered `Channel`. A consumer that stops pulling closes the
-    # channel (`WriterStream#close`), which raises `SinkClosed` in the writer — the
-    # same ending upstream's dropped receiver gives it.
+    # **No task is spawned upstream** (it co-polls the writing future with the
+    # receiver); Crystal's equivalent is a fiber over an unbuffered `Channel`, which
+    # keeps the same rendezvous and the same end. A consumer that stops pulling
+    # closes the channel (`WriterStream#close`), which raises `SinkClosed` in the
+    # writer — the ending upstream's dropped receiver gives it. `Reply#consume`
+    # states that scope: its `ensure` closes the reply on return, break or raise,
+    # which is how a port without destructors gives `Drop` deterministically.
     struct Reply
       def self.written(&block : StreamWriter -> Nil) : self
         events = WriterStream::Events.new

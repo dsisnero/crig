@@ -8,8 +8,9 @@ require "../../spec_helper"
 #
 # Upstream co-polls a future beside a zero-capacity channel. Crystal has no such
 # poll, so the writing side is a fiber over an unbuffered `Channel` — the same
-# rendezvous — and "the consumer went away" is stated explicitly (`#close`) with
-# the GC finalizer as the best-effort equivalent of upstream's `Drop`.
+# rendezvous — and "the consumer went away" is stated by a scope: `Reply#consume`
+# closes the reply from `ensure`, so return, break and raise all end the writer the
+# way upstream's `Drop` does. The GC finalizer is only the last resort.
 private alias WriterReply = Crig::Serve::Reply
 private alias WriterKind = Crig::Effect::EffectKind
 private alias WriterDispatch = Crig::Serve::Dispatch
@@ -101,20 +102,63 @@ describe "a written reply" do
       seen,
     )
 
-    stream = reply.into_stream
-    first = stream.next
-    first.is_a?(Iterator::Stop).should be_false
-    finished.should be_false
-    seen.outcomes.should be_empty
-
-    # The consumer stopped pulling: upstream drops the receiver, which ends the
-    # writing future. Crystal states it explicitly.
-    reply.close
+    # The consumer stops pulling early and its scope ends: upstream drops the
+    # receiver, which ends the writing future. `ensure` is what makes that
+    # deterministic in Crystal.
+    reply.consume do |stream|
+      first = stream.next
+      first.is_a?(Iterator::Stop).should be_false
+      finished.should be_false
+      seen.outcomes.should be_empty
+    end
 
     seen.events.should eq(1) # only the pulled prefix was observed
     seen.outcomes.size.should eq(1)
     seen.outcomes.first.as(Crig::ErrorReport).kind.should eq(Crig::ErrorKind::Cancelled)
     finished.should be_false
+  end
+
+  it "closes the reply when the consuming scope raises" do
+    seen = WriterSeen.new
+    finished = false
+    reply = writer_observed(
+      WriterReply.written do |writer|
+        writer.text("prefix")
+        writer.finish("test", Crig::Operation::Finish.new)
+        finished = true
+      end,
+      seen,
+    )
+
+    expect_raises(Exception, "the consumer gave up") do
+      reply.consume do |stream|
+        stream.next.is_a?(Iterator::Stop).should be_false
+        raise Exception.new("the consumer gave up")
+      end
+    end
+
+    # The raise left the scope, so `ensure` closed it: one cancellation, and the
+    # writer never reached its final.
+    seen.outcomes.size.should eq(1)
+    seen.outcomes.first.as(Crig::ErrorReport).kind.should eq(Crig::ErrorKind::Cancelled)
+    finished.should be_false
+  end
+
+  it "leaves an answered reply alone when its scope ends" do
+    seen = WriterSeen.new
+    reply = writer_observed(
+      WriterReply.written do |writer|
+        writer.text("done")
+        writer.finish("test", Crig::Operation::Finish.new)
+      end,
+      seen,
+    )
+
+    reply.consume { |stream| stream.each { |_item| } }
+
+    # The fold already resolved the record: closing it adds no cancellation.
+    seen.outcomes.size.should eq(1)
+    seen.outcomes.first.should be_a(Crig::Effect::Outcome)
   end
 
   it "keeps the writing side alive after its final until it finishes" do

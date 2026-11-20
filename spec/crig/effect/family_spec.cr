@@ -6,21 +6,33 @@ require "../../spec_helper"
 #
 # **How the port states it.** Upstream seals a `Family` trait whose associated
 # `Request`/`Answer` types move between a typed value and the wire, and names the
-# seven in-tree families as zero-sized markers. Crystal has no type sealing, no
-# associated types and no zero-sized marker carried in a type parameter, so the
-# markers are **modules that name a family and answer its `wrap`/`unwrap`** over
-# the `EffectKind`/`Outcome`/`EffectFamily` values that already landed, and a
-# host's own effect is a class that includes `CustomEffect` and states its label,
-# its answer decode and its wire form (see that module's doc). The three traits are
-# recorded as divergences in `plans/v43.md`'s **Packaging decisions**.
+# seven in-tree families as zero-sized markers. Crystal has no associated types and
+# no zero-sized type parameter to carry a marker, so each family is a **module**
+# holding the trait's pieces where they are checkable: `family` is the value the
+# marker's `FAMILY` const names, and `wrap`/`unwrap` are typed per family, so the
+# `Request`/`Answer` pairing is a compile error to break. A host's effect includes
+# `CustomEffect(Answer)`, which extends it with a typed `decode_answer`. The rows
+# for the three Rust traits are `partial`: the device is spelled a Crystal way, and
+# `plans/v43.md`'s **Packaging decisions** says so.
 private alias FamilyKind = Crig::Effect::EffectKind
 private alias FamilyOutcome = Crig::Effect::Outcome
 private alias FamilyValue = Crig::Effect::EffectFamily
 private alias FamilyToolResult = Crig::Tool::ToolResult
 
+# The answer a custom effect declares: any `JSON::Serializable` type decodes by
+# default through `CustomEffect(Answer)`.
+private struct FamilyAnswer
+  include JSON::Serializable
+
+  getter text : String
+
+  def initialize(@text : String)
+  end
+end
+
 # A host's own effect: a declared kind label, a declared answer, and a wire form.
 private class FamilyAskUser
-  include Crig::Effect::CustomEffect
+  include Crig::Effect::CustomEffect(FamilyAnswer)
 
   getter prompt : String
 
@@ -31,10 +43,6 @@ private class FamilyAskUser
     "test:ask_user"
   end
 
-  def self.decode_answer(payload : JSON::Any) : Object
-    payload["text"].as_s
-  end
-
   def to_json(json : JSON::Builder) : Nil
     json.object { json.field "prompt", @prompt }
   end
@@ -42,18 +50,23 @@ end
 
 # A custom effect whose wire form cannot be written.
 private class FamilyUnwritable
-  include Crig::Effect::CustomEffect
+  include Crig::Effect::CustomEffect(FamilyAnswer)
 
   def self.kind : String
     "test:unwritable"
   end
 
-  def self.decode_answer(payload : JSON::Any) : Object
-    payload
-  end
-
   def to_json(json : JSON::Builder) : Nil
     raise JSON::Error.new("no wire form")
+  end
+end
+
+# A custom effect that never stated its label: the default reports it.
+private class FamilyUnlabelled
+  include Crig::Effect::CustomEffect(FamilyAnswer)
+
+  def to_json(json : JSON::Builder) : Nil
+    json.object { }
   end
 end
 
@@ -126,11 +139,13 @@ describe "a family marker" do
     kind.custom_kind.should eq(FamilyAskUser.kind)
     kind.payload.should eq(JSON.parse(%({"prompt":"name?"})))
 
+    # The answer's type is the host's declared one, not an object a caller casts.
     answer = Crig::Effect::Family::Custom.unwrap(
       FamilyAskUser,
       FamilyOutcome.custom(JSON.parse(%({"text":"Ada"}))),
     )
-    answer.should eq("Ada")
+    answer.should be_a(FamilyAnswer)
+    answer.text.should eq("Ada")
 
     # A payload that is not the declared answer is the label's own failure.
     error = expect_raises(Crig::ProviderError) do
@@ -158,6 +173,16 @@ describe "a family marker" do
     report.kind.should eq(Crig::ErrorKind::Request)
     report.message.should contain(FamilyUnwritable.kind)
     report.retryable?.should be_false
+  end
+
+  it "reports a custom effect that never stated its label" do
+    # The label is read before the wire form: a host defect surfaces as itself
+    # rather than as a serialization failure.
+    error = expect_raises(NotImplementedError) do
+      Crig::Effect::Family::Custom.wrap(FamilyUnlabelled.new)
+    end
+    error.message.not_nil!.should contain("FamilyUnlabelled")
+    error.message.not_nil!.should contain("self.kind")
   end
 
   it "carries a tool call request as its name and raw arguments" do

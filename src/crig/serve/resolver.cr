@@ -36,8 +36,9 @@ module Crig
       end
 
       # The responder is gone without answering: the reader gets the established
-      # failure instead of an empty answer. Crystal's GC finalizer is the
-      # best-effort equivalent of upstream's `Drop`, so this is the explicit path.
+      # failure instead of an empty answer. `Serve.answer` is the scoped form — its
+      # `ensure` calls this when the block ends unanswered — and the GC finalizer is
+      # the last resort for a value abandoned outside any scope.
       def abandon : Nil
         @answer.abandon unless @done
       end

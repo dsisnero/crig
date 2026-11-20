@@ -40,8 +40,9 @@ module Crig
       end
 
       # The consumer is gone before an answer arrived: upstream's `Drop` reports
-      # the cancellation. Crystal's GC finalizer is the best-effort equivalent,
-      # so `#abandon` is the explicit path a driver and a spec take.
+      # the cancellation. `Reply#consume` is the scoped form (its `ensure` closes
+      # the stream, which abandons this), `#abandon` the direct path, and the GC
+      # finalizer the last resort for a value dropped outside any scope.
       def abandon : Nil
         outcome(Crig::Serve.cancelled)
       end

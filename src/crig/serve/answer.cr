@@ -14,8 +14,9 @@ module Crig
     #
     # One answer, taken once. The receiving side may give up (`close`), which tells
     # the responder; the responding side may vanish without answering
-    # (`Resolver#abandon`), which leaves the established failure for the reader
-    # rather than an empty answer.
+    # (`Resolver#abandon`, or the `ensure` in `Serve.answer` when its block ends
+    # unanswered), which leaves the established failure for the reader rather than
+    # an empty answer.
     class Answer
       @value : (Crig::Effect::Outcome | Crig::ErrorReport)?
       @taken : Bool

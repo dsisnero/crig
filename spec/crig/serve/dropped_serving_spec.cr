@@ -5,15 +5,16 @@ require "../../spec_helper"
 # `dropping_a_pending_deferred_handler_records_cancellation_and_closes_the_resolver`
 # and `serve/layer/tests.rs`'s `a_dropped_layer_resolves_its_record_exactly_once`).
 #
-# **The divergence these cells state.** Upstream polls a serving future, watches it
-# stay pending, drops it, and reads what the drop left behind. This port has no
-# futures — `Serve#serve` answers a `Reply` directly — so there is no pending
-# serving to drop, and the drop is stated explicitly (`Observed#abandon` for the
-# record, `Answer#close` for a deferred answer's receiving side; the GC finalizers
-# are the best-effort equivalent). What the cells pin is the rule behind the drop,
-# composed here in one place: the responder learns nobody waits, the record holds
-# one cancellation and no second resolution, and an answered record is never
-# turned back into a cancellation by a later drop.
+# **How the drop is stated.** Upstream polls a serving future, watches it stay
+# pending, drops it, and reads what the drop left behind. This port has no futures
+# — `Serve#serve` answers a `Reply` directly — so there is nothing to poll; the
+# drop is a scope, and `ensure` is where Crystal can guarantee it:
+# `Serve.answer` abandons a responder whose block ends without answering, and
+# `Reply#consume` closes a reply whose consuming scope ends (return, break or
+# raise). What the cells pin is the rule behind the drop, composed here in one
+# place: the responder learns nobody waits, the record holds one cancellation and
+# no second resolution, and an answered record is never turned back into a
+# cancellation by a later drop.
 private alias DroppedAnswer = Crig::Serve::Answer
 private alias DroppedResolver = Crig::Serve::Resolver
 private alias DroppedObserved = Crig::Serve::Observed
@@ -122,8 +123,8 @@ describe "a serving dropped before it answers" do
     seen = DroppedSeen.new
     observed = DroppedObserved.new(DroppedObserver.new(seen))
 
-    # The consumer walked away from the pending serving, and the handler gave up
-    # waiting on the same answer.
+    # The consumer walked away from the pending serving: upstream drops the serving
+    # future, which closes the receiving side the responder writes into.
     observed.abandon
     answer.close
 
@@ -135,6 +136,24 @@ describe "a serving dropped before it answers" do
     # A second drop is not a second resolution.
     observed.abandon
     seen.outcomes.size.should eq(1)
+  end
+
+  it "answers inside its scope, and abandons only when the scope ends unanswered" do
+    resolver, answer = Crig::Serve.deferred
+    Crig::Serve.answer(resolver) { |responder| responder.resolve(dropped_outcome("inside")) }
+
+    taken = answer.take
+    raise "expected an answer" unless taken
+
+    taken.as(Crig::Effect::Outcome).completion.should_not be_nil
+
+    # A scope that raises leaves the failure, not an unanswered dispatch.
+    other, other_answer = Crig::Serve.deferred
+    expect_raises(Exception, "the responder gave up") do
+      Crig::Serve.answer(other) { |_responder| raise Exception.new("the responder gave up") }
+    end
+    failure = other_answer.take.not_nil!
+    failure.as(Crig::ErrorReport).message.should contain("dropped its outcome sink")
   end
 
   # Upstream: a layer whose future is dropped resolves its record exactly once, and
@@ -152,7 +171,7 @@ describe "a serving dropped before it answers" do
     response.provider.should eq("mock")
     seen.outcomes.size.should eq(1)
 
-    # The consumer stops pulling after the answer: the record already resolved, so
+    # The consumer's scope ends after the answer: the record already resolved, so
     # the drop adds nothing.
     reply.close
     seen.outcomes.size.should eq(1)

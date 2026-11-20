@@ -62,5 +62,19 @@ module Crig
       dispatch = dispatch.with_scopes(Crig::Tool::Scopes.new(scopes))
       handler.handle(kind, dispatch).into_outcome
     end
+
+    # Answer a deferred dispatch inside a scope (upstream's `Drop` on a
+    # `Resolver`, stated with `ensure`): the responder is abandoned when the block
+    # leaves without answering, so a responder that raises or returns early leaves
+    # the reader the established failure instead of an unanswered dispatch. Crystal
+    # has no destructors, so this is where the drop is deterministic; `#abandon`
+    # stays the direct path and the GC finalizer the last resort.
+    def self.answer(resolver : Resolver, & : Resolver ->) : Nil
+      begin
+        yield resolver
+      ensure
+        resolver.abandon unless resolver.closed?
+      end
+    end
   end
 end

@@ -101,7 +101,7 @@ deferred dispatch, *write* a streamed reply and record a dispatch through the
 at every commit — and the dated **Packaging decisions** section in `plans/v43.md`
 says what this port ships from upstream's non-core surface and what it
 deliberately does not. **3,394 of 3,721 ledger rows are `ported`; 71 are
-`missing` (each registered in the phase that owns it), 80 are `partial` and 176
+`missing` (each registered in the phase that owns it), 83 are `partial` and 167
 are documented divergences.**
 
 **The packaging decisions landed** (2026-11-20, `plans/v43.md` Phase 12's dated
@@ -111,9 +111,13 @@ shipped (both landed) while the **effect log's production half**, **ECS**,
 **bedrock** and the **local wire** do not; `serve_inline`/`serve_inline_with`
 needed **no** bus and rode with the writer (the earlier note that they did was
 wrong); and the Rust family markers (`Family`/`Sealed`/`Served`) shipped as
-*behavior* in `src/crig/effect/family.cr`, not as types. Ten ledger rows moved
-from `missing` to `intentional_divergence` with that decision (the 6 local-wire
-rows, `observe/mod.rs::func::trace` and the three family markers).
+*behavior* in `src/crig/effect/family.cr`, not as types. One ledger row moved
+from `missing` to `intentional_divergence` with that decision
+(`observe/mod.rs::func::trace`, the world-replay trace), the three family markers
+(`Family`/`Sealed`/`Served`) are `partial` — every behavior they declare is
+expressible, so they are the device spelled a Crystal way — and the **6
+local-wire rows went back to `missing` as registered work**: the per-operation
+wire is statable, only the generic alias is not.
 
 **The completion writer landed**: `serve/writer.rs`'s
 `StreamWriter` with `Reply.written`, its four `serve/handler/tests.rs` cells, and
@@ -121,10 +125,16 @@ rows, `observe/mod.rs::func::trace` and the three family markers).
 `spec/crig/serve/writer_spec.cr` and `spec/crig/serve/serve_inline_spec.cr`. The
 writing block runs on a fiber over an unbuffered `Channel` (upstream's co-polled
 future beside a zero-capacity channel), so the reply ends when the block returns,
-not when its final item is delivered, and a consumer that stops pulling closes the
-channel through `Reply#close` — upstream's dropped receiver. Two divergences are
-on record: the drop is explicit (there is no `Drop`), and `is_closed` is
-`closed?` because ameba's predicate rule refuses the `is_` prefix.
+not when its final item is delivered. **The dropped receiver is a scope**:
+`Reply#consume` closes the reply from `ensure`, so return, break and raise all end
+the writer the way upstream's `Drop` does (the GC finalizer is only the last
+resort, and `#close` the direct path). The one naming difference is `is_closed` →
+`closed?`, because ameba's predicate rule refuses the `is_` prefix.
+
+**What is left of Phase 12 is the local wire** (6 ledger rows, registered work):
+one `Local<Op>` class per free-emit operation (`Step`/`Steps` beside it) and a
+transport that is the runtime — expressible, mechanical, unwritten. Everything
+else in the phase is landed.
 
 **The recorder landed** — the interface and `Origin`, with no implementation
 (upstream's two live in the `rig-agent` bus and the `rig-cassette` effect log), and
@@ -161,14 +171,16 @@ a class hierarchy), the driver's observation seam, both registry doors, the serv
 values and interface (`Dispatch`, `Reply`, `Observe`, `Serve`/`Handler`/
 `ErasedHandler`), the layer vocabulary, the dispatch scopes, all five adapters,
 liveness and the managed contract, the observation publication, the deferred
-answer, and the completion writer. Three divergences are on record and correct:
-`Serve#serve` answers a `Reply` directly (no futures), relaying is a completion's
-(`DynModel#relay`), and the writer's consumer-gone is `Reply#close` rather than a
-dropped stream value.
+answer, and the completion writer. Two divergences are on record and correct:
+`Serve#serve` answers a `Reply` directly (no futures, so `HandlerFuture` is a
+detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
+*drops* a value, the port states a scope whose `ensure` runs the same close
+(`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
+behavior one.
 
 **Confirm the baseline first**: the last commit is the completion writer
-(`port: the effect family behavior`), and the gates must report **509 linted
-files, 0 failures**, **4,031 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+(`port: ensure as the port's Drop`), and the gates must report **509 linted
+files, 0 failures**, **4,035 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -176,7 +188,7 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger (71 `missing` rows; 80 `partial`
+The whole remaining gap, measured on the ledger (77 `missing` rows; 83 `partial`
 rows are a separate, smaller thread — mostly a Rust type-system device spelled a
 Crystal way, each with its reason in the row's note).
 
@@ -184,14 +196,14 @@ Crystal way, each with its reason in the row's note).
 | --- | --- | --- | --- |
 | `src/providers/**` | 49 | OpenAI's route-dispatching wire (22) and Gemini's GenerateContent / embedding / Interactions wires (~22), plus 3 `openai/wire.rs` | Phase 9 — **Gemini's wire unblocks Phase 8's two items** |
 | `src/client/**` | 7 | Gemini's five capability rows and its two caching rows | Phase 9 / Phase 8 |
-| `src/driver/local.rs` | 6 | the local wire | **recorded divergence** (packaging decision) |
+| `src/driver/local.rs` | 6 | the local wire, one class per free-emit operation plus a runtime transport | **registered work** (per-operation statement; the generic alias is not expressible) |
 | `src/effect/tests.rs` etc. | 5 | upstream cells whose types are in the `effect` group above | follow slice 3 |
 | `src/tool/**` cells | 2 | `the_scope_is_not_data` (the scopes landed; the cell is a one-liner) and `cancelling_inline_execution_preserves_the_callers_context` (cancellation has no Crystal counterpart — state the divergence) | **portable today** |
 | `src/pull_protocol.rs`, `driver_adoption.rs`, `wire.rs`, `observe` | 10 | assorted provider-side rows | Phase 9's neighbours |
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase or slice that owns the gap), `partial` or a
-documented `intentional_divergence`; the counts are **3,394 / 71 / 80 / 176**, with
+documented `intentional_divergence`; the counts are **3,394 / 77 / 83 / 167**, with
 no marker and no `in_progress` row (1,293 and 375, both at 0) and two ratchets
 holding them there. Ten of those divergences were `missing` rows until the
 packaging decision (2026-11-20): the 6 local-wire rows,
@@ -260,7 +272,7 @@ before trusting them.
 **Phase 13 is the phase that closes this port**, so it is the destination this
 queue serves: its corpus adoption and release gate are the last thing that runs,
 and nothing else is left once they pass. What stands between the tree and it is
-Phase 9's wires (Phase 12 is code-complete), in this order.
+Phase 12's local wire (registered work), then Phase 9's wires, in this order.
 
 Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread; **Phase 12 is
@@ -268,16 +280,19 @@ complete** (packaging decided, runtime and writer and recorder and family
 behavior landed);
 Phase 13's ledger drain is finished.
 
-1. **Phase 9's wires**: the OpenAI route-dispatching wire (22 rows) and Gemini's
+1. **The local wire** (6 rows, registered work): one `Local<Op>` per free-emit
+   operation with its `Step`/`Steps` frames and a transport that is the runtime.
+   The generic alias is the only inexpressible part; the repetition is the work.
+2. **Phase 9's wires**: the OpenAI route-dispatching wire (22 rows) and Gemini's
    GenerateContent / embedding / Interactions wires (~22 rows) plus its five
    capability rows. **Gemini's generate-content wire unblocks Phase 8's two
    deferred items** (`Model::caching(&book)` and the `CachedContentClient`
    retirement).
-2. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
+3. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
    the ratchets are its prerequisites; the corpus is its remaining item. This is
    where the packaging decision pays: the ledger no longer carries the rows that
    describe a runtime this port does not have.
-3. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
+4. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
    and **Phase 1**'s data-shape items; then the docs-only provider-removal ledger
    (Phase 9's last leftover).
 
@@ -290,14 +305,14 @@ round-trips, which are now in.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 509 files, 0 failures (~10 min first compile)
-crystal spec                           # 4031 examples, 0 failures, 0 errors
+crystal spec                           # 4035 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green at the effect-family commit (this diff; `make format`, `make lint`,
-`make test`, `make inventory`): 509 linted files, 4,031 passing examples, 3,721
-ledger items (3,394 `ported`, 71 `missing`, 80 `partial`, 176 documented
-divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+Last green at the `ensure`-as-`Drop` commit (this diff; `make format`,
+`make lint`, `make test`, `make inventory`): 509 linted files, 4,035 passing
+examples, 3,721 ledger items (3,394 `ported`, 77 `missing`, 83 `partial`, 167
+documented divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
@@ -612,6 +627,19 @@ override them with `JevConfig#with_endpoint` / `#model`.
   scope, published tool output), with `spec/crig/serve/recorder_spec.cr`'s 6 cells
   covering begin→resolve, a kept stream, a patch and a discard, origin/tool output,
   `Origin.default` equality, and the defaulted optional half.
+
+- Phase 12 — **`ensure` as the port's `Drop`** (no ledger row for the mechanism;
+  three rows reclassified). `Reply#consume` runs a consuming block and
+  closes the reply from `ensure`, so a consumer that returns early, breaks or
+  raises ends the writer and records exactly one cancellation — proven by cells
+  that raise inside the scope; `Serve.answer(resolver)` abandons a responder whose
+  block ends without answering, leaving the reader the established failure. The
+  family rows were re-read the same way: `CustomEffect` is now a **generic module**
+  (`include CustomEffect(Answer)` extends the class with a typed `decode_answer`,
+  and an unstated `self.kind` raises `NotImplementedError` naming the class), and
+  `Family`/`Sealed`/`Served` moved from `intentional_divergence` to **`partial`**
+  — every behavior they declare is expressible, so they are a device spelled a
+  Crystal way, not a gap.
 
 - Phase 12 — **the two dropped-serving cells** (2 ledger rows, characterization):
   `spec/crig/serve/dropped_serving_spec.cr` states what a serving dropped before it

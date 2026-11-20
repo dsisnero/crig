@@ -98,8 +98,9 @@ module Crig
 
       # The consumer stopped pulling before an answer arrived: upstream's `Drop`
       # reports the cancellation, and the inner stream is told too so a writer
-      # blocked on its next item ends. Crystal's GC finalizer is the best-effort
-      # equivalent, so this is the explicit path a driver and a spec take.
+      # blocked on its next item ends. `Reply#consume`'s `ensure` is the
+      # deterministic path here (Crystal has no destructors); the GC finalizer is
+      # the last resort, and `Reply#close` the direct one.
       def close : Nil
         return if @finished
 

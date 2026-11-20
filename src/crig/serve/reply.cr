@@ -103,6 +103,21 @@ module Crig
         events.close if events.responds_to?(:close)
       end
 
+      # Consume this reply's stream inside a scope: the reply is closed when the
+      # block leaves — by `return`, by `break`, or by a raise — which is upstream's
+      # `Drop` stated where Crystal can guarantee it. Crystal has no destructors, so
+      # `ensure` is the deterministic mechanism: a caller that uses this never has to
+      # remember `#close`, and the GC finalizer stays the last-resort fallback for a
+      # value abandoned without one.
+      def consume(& : Iterator(Crig::Streaming::Relayed) ->) : Nil
+        stream = into_stream
+        begin
+          yield stream
+        ensure
+          close
+        end
+      end
+
       # Fold a stream to its first outcome, or return the unary answer.
       #
       # `folded` is a layer's tap, when a layer already watches this stream: its

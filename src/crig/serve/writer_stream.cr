@@ -14,8 +14,8 @@ module Crig
     # `ProviderError::Relayed` at the position it was sent.
     #
     # The writing side is a fiber, so "the consumer went away" needs stating:
-    # `#close` is upstream's dropped receiver, and the channel's own close is what
-    # ends a writer blocked on a send.
+    # `Reply#consume`'s `ensure` (or `#close` directly) is upstream's dropped
+    # receiver, and the channel's close is what ends a writer blocked on a send.
     class WriterStream
       include Iterator(Crig::Streaming::Relayed)
 
@@ -47,7 +47,8 @@ module Crig
 
       # The consumer stopped pulling: close the writing side, so a writer blocked
       # on its next item raises `SinkClosed` and ends (upstream drops the receiver
-      # and the writing future together). Idempotent.
+      # and the writing future together). Idempotent, and what `Reply#consume`
+      # runs from `ensure`, so a scope that raises still ends the writer.
       def close : Nil
         @done = true
         @events.close unless @events.closed?

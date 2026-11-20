@@ -18,20 +18,27 @@ module Crig
     # The seven family markers and the typed bridge between a request/answer pair
     # and the wire (upstream `effect::family`, #2538).
     #
-    # **The divergence, on record** (`plans/v43.md`, **Packaging decisions**).
-    # Upstream seals a `Family` trait with associated `Request`/`Answer` types and
-    # names each family as a zero-sized marker struct; `Served` is a marker trait
-    # carrying `SERVED: Option<EffectFamily>`, and `Sealed` keeps hosts from adding
-    # families. Crystal has no trait sealing, no associated types and no marker
-    # carried in a type parameter, so:
+    # **How the trait is spelled here** (upstream `Family`, plus `Served` and
+    # `Sealed`). Upstream names a family as a zero-sized marker struct implementing a
+    # sealed trait whose associated `Request`/`Answer` types move values to and from
+    # the wire. Crystal has no zero-sized type parameter to carry a marker and no
+    # associated types, so each family is a **module** that keeps the trait's three
+    # pieces where they are checkable:
     #
-    # - each family is a **module** that names its `EffectFamily` (`family`) and
-    #   answers the pair upstream's trait declares — `wrap` moves a typed request
-    #   onto the wire, `unwrap` reads a typed answer back out of it;
+    # - `family` is the `EffectFamily` value the marker's `FAMILY` const names;
+    # - `wrap` and `unwrap` are *typed per family* — the `Request`/`Answer`
+    #   association lives in their signatures, so wrapping a tool request as a
+    #   completion is a compile error rather than a runtime check (a single
+    #   `wrap(request : EffectKind | ToolCallRequest | …)` would accept it);
     # - a family mismatch is upstream's report, `expected a <family> outcome, the
-    #   handler answered <family>`, as an internal failure;
-    # - a host extends the protocol through `CustomEffect` and `Family::Custom`,
-    #   exactly as upstream says, never with a new family.
+    #   handler answered <family>`, as an internal failure.
+    #
+    # `Served`'s `SERVED: Option<EffectFamily>` is the descriptor's family here (the
+    # divergence already on record) and "no one family" is `Dynamic.family` →
+    # `nil`, an `EffectFamily?` union. `Sealed`'s job — hosts cannot add a family —
+    # holds because `EffectFamily` is a closed enum and no API registers one: a host
+    # extends the protocol through `CustomEffect` and `Family::Custom`, exactly as
+    # upstream says.
     module Family
       # The completion request a typed dispatch takes.
       alias CompletionRequest = Crig::Completion::Request::CompletionRequest
@@ -176,24 +183,17 @@ module Crig
         end
 
         # Reject an unencodable request before dispatch, so no handler and no log
-        # receives an effect without a wire representation.
+        # receives an effect without a wire representation. The label is read first:
+        # a host that never stated one is a defect to surface, not a bad request.
         def self.wrap(effect : E) : EffectKind forall E
-          payload = JSON.parse(effect.to_json)
-          EffectKind.custom(E.kind, payload)
-        rescue error : Exception
-          raise Crig::ProviderError.relayed(
-            Crig::ErrorReport.new(
-              Crig::ErrorKind::Request,
-              "the `#{E.kind}` effect did not serialize: #{error.message}",
-              retryable: false,
-            ),
-          )
+          label = E.kind
+          EffectKind.custom(label, serialized(effect, label))
         end
 
         # The declared answer, or the report for a payload that is not one. The
-        # answer's own type is the host's (`E.decode_answer`), so a caller narrows
-        # what it gets back — upstream binds it as `E::Answer`.
-        def self.unwrap(type : E.class, outcome : Outcome) : Object forall E
+        # returns type is the host's declared answer — `E.decode_answer` is typed by
+        # `CustomEffect(Answer)` — so this is upstream's `E::Answer` without a cast.
+        def self.unwrap(type : E.class, outcome : Outcome) forall E
           payload = outcome.custom
           unless payload
             raise Crig::ProviderError.relayed(Family.mismatch_report(family, outcome))
@@ -211,11 +211,25 @@ module Crig
             ),
           )
         end
+
+        # The request document, or the request-kind report a writer refuses at wrap.
+        private def self.serialized(effect : E, label : String) : JSON::Any forall E
+          JSON.parse(effect.to_json)
+        rescue error : Exception
+          raise Crig::ProviderError.relayed(
+            Crig::ErrorReport.new(
+              Crig::ErrorKind::Request,
+              "the `#{label}` effect did not serialize: #{error.message}",
+              retryable: false,
+            ),
+          )
+        end
       end
 
-      # A handler with no one family (upstream `family::Dynamic`): a replayer
-      # answering whatever its log holds, or an erased handler forwarding to
-      # whatever it wraps. The port states "no family" as `nil`, not as a marker.
+      # A handler with no one family (upstream `family::Dynamic`, whose `SERVED` is
+      # `None`): a replayer answering whatever its log holds, or an erased handler
+      # forwarding to whatever it wraps. "No family" is the `EffectFamily?` union's
+      # `nil`, which is what `Served::SERVED`'s `Option` states.
       module Dynamic
         def self.family : EffectFamily?
           nil
