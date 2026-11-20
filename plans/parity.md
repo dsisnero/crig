@@ -630,6 +630,18 @@ override them with `JevConfig#with_endpoint` / `#model`.
      `Some(0)` too, so this is parity rather than a port bug; nothing changed, and
      a caller is expected to pass a positive width.
 
+  The same review, re-run through the **chiasmus MCP tool** over the whole
+  session's source diff (24 files, 218 functions, 529 call edges), reports:
+  **no call cycles**, **no layer violations**, no surprising edges beyond
+  `Driver::Model#perform`'s expected fan-in (it is the second hub at degree 36,
+  with `embed_texts` — the legacy duplicate — third at 31), and two **UNSAT**
+  formal checks: `Reply#consume`'s scope always ends closed (return, raise or
+  break), and no step after a local wire's `End` is ever decoded. The one thing
+  that fan-in demands is evidence for the `perform` edit (`payload` path computed
+  only for `Wire::Encoded`): the path is read only by `call_routed` (listing),
+  which is always an HTTP wire, and the full suite — every provider wire plus the
+  cassette replay cells — was green with it.
+
 - Phase 9 — **Gemini's embedding wire** (7 ledger rows), the first Phase 9 slice,
   red first. `Crig::Providers::Gemini::Wire::Embeddings` is
   `POST /v1beta/models/{model}:batchEmbedContents?key=…`: every document carries
