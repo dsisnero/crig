@@ -4,43 +4,36 @@
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **Phase 12**, whose DTOs and runtime are mostly in.
-> Landed: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`,
-> `EffectFamily`, the two descriptors and their tagged serde), the delivery
-> vocabulary, the answer payloads, the embedding answer, the rerank/tool-output/
-> tool-result wire forms, `Outcome`, `EffectKind`, `EffectRecord` with
-> `ToolResultContext`, the whole **observation vocabulary** (the log, its
-> comparison, the provider-boundary fact and the live context), **`Driver::DynModel`**
-> with the driver's observation seam, the **registry's model door**, and the serve
-> layer's runtime: `Serve::Dispatch`, `Serve::Reply` (with `StreamTap`, `Folded`,
-> `into_stream` and `observed`), the observer (`Observe`/`Observed`/
-> `ObservedStream`), `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, and the
-> three model adapters (`CompletionModelAdapter`, `EmbeddingModelAdapter`,
-> `RerankModelAdapter`), both registry doors (`completion_model` and
-> `completion_handler`), and the layer vocabulary (`Decision`, `Verdict`,
-> `Intercept`, `Layer`, `ErasedHandler#layered`).
+> **Being worked on now:** **Phase 12**, whose runtime is **complete**. Landed,
+> each slice red-first with the whole suite green at its commit: the bus's DTOs
+> (the key grammar, the row algebra, the delivery vocabulary, the answer and
+> request payloads, `Outcome`, `EffectKind`, `EffectRecord`, both descriptors), the
+> whole **observation vocabulary** (the log, its comparison, the provider-boundary
+> fact, the live context, and the **publication** path), **`Driver::DynModel`**
+> with the driver's observation seam, both **registry doors**
+> (`completion_model` and `completion_handler`), the serve layer's values and
+> interface (`Dispatch`, `Reply` with `StreamTap`/`Folded`/`into_stream`/`observed`,
+> `Observe`/`Observed`/`ObservedStream`, `Serve`/`Handler`/`HandlerErased`/
+> `ErasedHandler`), the layer vocabulary (`Decision`, `Verdict`, `Intercept`,
+> `Layer`, `ErasedHandler#layered`), the dispatch scopes (`Tool::Scopes`,
+> `Dispatch#with_scope`, `ToolContext`'s scope half, `PublishedContext`), all five
+> adapters (`CompletionModelAdapter`, `EmbeddingModelAdapter`,
+> `RerankModelAdapter`, `ToolAdapter`/`ToolFn`, `MemoryAdapter`,
+> `RetrieveAdapter` — every family a bus wraps), liveness with the managed-registry
+> contract, and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose
+> awaiting half is the `HandlerFuture` divergence).
 >
-> and **the dispatch scopes** (`Tool::Scopes`, `Dispatch#with_scope`,
-> `ToolContext`'s scope half, `PublishedContext`).
+> **Next slice: the packaging decisions** — a writing slice stating what this port
+> ships, what diverges and what is out of scope — then the completion writer, the
+> recorder and the effect trait layer (the last code Phase 12 owns). Full detail,
+> with the remaining gap by area, is in `plans/parity.md`'s **Pick up here** and
+> **What is left**.
 >
-> the tool adapters (`ToolAdapter` with `retrievable`, `ToolFn` with
-> `ToolCallback`, and the `dispatch_context`/`publish` helpers) and
-> `MemoryAdapter`/`RetrieveAdapter` — every family a bus wraps — and the liveness
-> probe with the managed-registry contract, and the observation publication (an
-> observed send publishes its facts as they happen; only an unobserved one is kept
-> as a value).
->
-> and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose awaiting half is
-> the `HandlerFuture` divergence).
->
-> **Next slice: the packaging decisions** — a writing slice that states what this
-> port ships, what diverges and what is out of scope — then Phase 13's corpus and
-> release gate. Full detail is in `plans/parity.md`'s **Pick up here**.
->
-> **Registered, do not start blind**: the dispatch **scopes** (Crystal cannot type
-> an ivar or an array with `Object`, so a scope needs a typed slot), the **local
-> wire** (`alias Op = <type parameter>` does not compile), the observation log's
-> **bus publication**, and Gemini's completion wire (Phase 9).
+> **Registered, do not start blind**: the **local wire** (`alias Op = <type
+> parameter>` does not compile, so one generic `Local(Op)` cannot serve several
+> operations), `serve_inline` (needs a bus to dispatch on), the effect-log/ECS/
+> bedrock halves (the packaging decision covers them), and Gemini's completion wire
+> (Phase 9).
 >
 > The whole ledger is triaged: markers 1,293 → 0 and the `in_progress` bucket
 > 375 → 0, both held by ratchets in `spec/crig/ledger_triage_spec.cr`.
