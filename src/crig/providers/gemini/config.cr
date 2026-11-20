@@ -41,6 +41,12 @@ module Crig
           self.class.new(api_key, @base_url)
         end
 
+        # The batch embedding wire (upstream `GeminiConfig::embedding`): the
+        # caller's width, else the model's published one, else `768`.
+        def embedding(model : String, ndims : Int32? = nil) : Wire::Embeddings
+          Wire::Embeddings.new(self, model, ndims)
+        end
+
         # The model-listing wire (upstream `GeminiConfig::models`).
         def models : Wire::Models
           Wire::Models.new(self)

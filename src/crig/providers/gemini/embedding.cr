@@ -152,13 +152,10 @@ module Crig
         def initialize(@client : Client, @model : String, @ndims : Int32)
         end
 
+        # The width `model` publishes, from the wire's one table (upstream's
+        # `model_default_ndims`).
         def self.model_default_ndims(model : String) : Int32?
-          case model
-          when EMBEDDING_001
-            3072
-          when EMBEDDING_004
-            768
-          end
+          Crig::Providers::Gemini::Wire::Embeddings.default_ndims(model)
         end
 
         def self.make(client : Client, model : String, dims : Int32?) : self
