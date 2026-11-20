@@ -147,14 +147,15 @@ else landed — the effect family behavior last: the seven
 families as modules over the wire values (`wrap`/`unwrap`/`mismatch_report`),
 `CustomEffect`, `Custom`, `Dynamic` and `ToolCallRequest` in
 `src/crig/effect/{family,custom_effect,tool_call_request}.cr`, with six cells in
-`spec/crig/effect/family_spec.cr`. What is left of the phase is nothing: the next
-code is Phase 9's wires.
+`spec/crig/effect/family_spec.cr`. The phase's only open item is the local wire,
+and the next code after it is Phase 9's wires.
 
-**Both cells that were portable landed**: `spec/crig/serve/dropped_serving_spec.cr`
-states what a serving dropped before it answers leaves behind (the resolver
-closed, one cancellation, no second resolution) and that a layered record resolves
-exactly once; each cell names the divergence, since a port without futures states
-the drop explicitly.
+**Both cells that were portable landed**:
+`spec/crig/serve/dropped_serving_spec.cr` states what a serving dropped before it
+answers leaves behind (the resolver closed, one cancellation, no second
+resolution) and that a layered record resolves exactly once. The drop is a scope:
+`Serve.answer` abandons a responder whose block ends unanswered, and
+`Reply#consume` closes a reply whose consuming scope ends.
 
 **Then the code slices, in this order** (sizes are ledger rows):
 
@@ -615,7 +616,8 @@ override them with `JevConfig#with_endpoint` / `#model`.
   naming the label, before any handler or log sees it. `ToolCallRequest` carries
   the name and raw arguments with upstream's two-field wire form, and `Dynamic`
   states "no one family" as `nil`. The three Rust traits (`Family`, `Sealed`,
-  `Served`) stay recorded divergences whose behavior now lives here. Coverage:
+  `Served`) are `partial` — the device spelled a Crystal way — with their
+  behavior here. Coverage:
   `spec/crig/effect/family_spec.cr` (6 cells).
 
 - Phase 12 — **the recorder** (2 ledger rows): `Crig::Serve::Recorder` with

@@ -23,28 +23,22 @@
 > contract, and the deferred answer (`Answer`/`Resolver`/`SinkClosed`, whose
 > awaiting half is the `HandlerFuture` divergence).
 >
-> **Phase 12 has one registered item left: the local wire** (6 rows, one
-> `Local<Op>` class per free-emit operation plus a runtime transport). The last
-> landed slice, the **effect family behavior**,
-> landed (`src/crig/effect/family.cr` with `custom_effect.cr` and
-> `tool_call_request.cr`), and so did the recorder (interface and `Origin`, no
-> implementation) and the writer. What is left of the release is Phase 9's wires,
-> then Phase 13's corpus and release gate. **The two dropped-serving cells landed** too (a serving dropped
-> before it answers, and a layered record's single resolution). **The
-> completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and
-> an unbuffered channel, `Reply#close` for a consumer that stops pulling, and
-> `serve_inline`/`serve_inline_with`). **The packaging decisions are recorded
-> (2026-11-20)**: the dated section in [`plans/v43.md`](../v43.md) Phase 12 states
-> what this port ships (the cassette replay harness, the writer, the recorder
-> interface, the family behavior) and what is out of scope (the effect log's
-> production half, `rig-ecs`/bedrock, the local wire). Full detail, with the
-> remaining gap by area, is in `plans/parity.md`'s **Pick up here** and
-> **What is left**.
->
-> **Registered, do not start blind**: the **local wire** (recorded as a divergence:
-> `alias Op = <type parameter>` does not compile, so one generic `Local(Op)` cannot
-> serve several operations; its producers are runtimes this port does not have),
-> the effect-log/ECS/bedrock halves (out of scope by the packaging decision), and
+> **Phase 12 has one registered item left: the local wire** (6 rows — one
+> `Local<Op>` class per free-emit operation plus a runtime transport; the generic
+> alias is the only inexpressible part). Everything else landed: the **effect
+> family behavior** (`src/crig/effect/family.cr` with `custom_effect.cr` and
+> `tool_call_request.cr`), the **recorder** (interface and `Origin`, no
+> implementation, a spec-side journal that writes `EffectRecord`s), the
+> **completion writer** (`StreamWriter` + `Reply.written` over a fiber and an
+> unbuffered channel, `Reply#consume` for the consumer's drop,
+> `serve_inline`/`serve_inline_with`) and the **two dropped-serving cells**. What
+> follows the local wire in the release is Phase 9's wires, then Phase 13's corpus
+> and release gate.
+
+> **Registered, do not start blind**: the **local wire** (registered work, not a
+> divergence: `alias Op = <type parameter>` is not a Crystal form, so the wire is
+> stated per free-emit operation — the repetition is the work), the
+> effect-log/ECS/bedrock halves (out of scope by the packaging decision), and
 > Gemini's completion wire (Phase 9). `serve_inline`/`serve_inline_with` landed
 > with the writer (they needed **no** bus).
 >
