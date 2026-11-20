@@ -183,7 +183,7 @@ behavior one.
 
 **Confirm the baseline first**: the last commit is the completion writer
 (`port: Gemini's embedding door, after review`), and the gates must report
-**513 linted files, 0 failures**, **4,049 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+**513 linted files, 0 failures**, **4,053 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -307,12 +307,12 @@ round-trips, which are now in.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 513 files, 0 failures (~10 min first compile)
-crystal spec                           # 4049 examples, 0 failures, 0 errors
+crystal spec                           # 4053 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green at the Gemini-embedding review commit (this diff; `make format`,
-`make lint`, `make test`, `make inventory`): 513 linted files, 4,049 passing
+`make lint`, `make test`, `make inventory`): 513 linted files, 4,053 passing
 examples, 3,721 ledger items (3,408 `ported`, 63 `missing`, 83 `partial`, 167
 documented divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
@@ -601,6 +601,23 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,408), `missing` (63, registered in Phases 3, 8 and 9), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- The port — **the duplicate sweep** (no ledger row; process plus one ratchet
+  spec). The Gemini embedding slice landed a second implementation beside a
+  legacy client doing the same call, so the guard is now three-part:
+  `spec/crig/duplicate_sweep_spec.cr` ratchets the two shapes that can be seen
+  mechanically — **a provider wire nothing builds** (a wire landed with no door)
+  and **one RPC action served twice by one provider** (`gemini:batchEmbedContents`
+  is the one open entry, naming its retirement; `gemini:generateContent` is
+  allowlisted as shared, being three different operations over one endpoint) —
+  and `docs/resuming.md` gained **step 0: sweep before you write** (read every
+  `crystal_refs` file, grep the endpoint action and type name, `chiasmus_search`
+  before naming something new, `chiasmus_graph` dead-code after landing, and the
+  rule that a second path is never left behind). `AGENTS.md`'s definition of done
+  and the `porting-to-crystal` skill carry the same rule, so a session that does
+  not read the plan still meets it. The sweeps cannot see a wire that is *built*
+  but reachable only from specs — that is what the chiasmus dead-code pass is for,
+  and the sweep spec says so.
 
 - Phase 9 — **the review of the Gemini embedding slice, and its fixes** (1 ledger
   row: `client/gemini.rs::func::embedding`). A `chiasmus` review

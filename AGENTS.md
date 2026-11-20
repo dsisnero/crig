@@ -108,7 +108,13 @@ See [docs/resuming.md](docs/resuming.md) for the full resume checklist.
 A feature is complete only when all of the following are true, and all of it is
 committed as **one** atomic commit before starting the next feature:
 
-1. the API surface is implemented;
+1. the API surface is implemented, and **it is not a second implementation of
+   behavior the port already has**: before writing a type for an upstream symbol,
+   sweep `src/` for the endpoint action and the type name and read every
+   `crystal_refs` file the ledger rows name (see step 0 of
+   [docs/resuming.md](docs/resuming.md)). If the behavior exists, replace it in
+   the same slice or register its retirement with its upstream reference, its
+   stand-in file and the specs that must stay green;
 2. upstream tests (or equivalent characterization specs) were written first and
    pass, with no weakened assertions;
 3. gates pass: `make format`, `make lint`, `make test`, `make inventory`;

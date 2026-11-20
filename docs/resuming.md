@@ -83,6 +83,31 @@ ordered queue beyond that. Do **not** start from the first `[ ]` leaf in
 items land, so the plan's ordering, not the checkbox order, is the queue.
 For each feature:
 
+0. **Sweep before you write** — the port already has more than the ledger says.
+   Two of its implementations have landed twice (a Gemini embedding wire beside
+   a legacy client doing the same call, and a test cell already ported a month
+   earlier), so run this before the first edit:
+   - **The ledger's `crystal_refs`, read not just counted.** Open every file and
+     spec the rows you are about to touch name. A row that is `ported` may
+     already cover the cell you are about to write.
+   - **One grep for the endpoint and the type name**, over `src/`:
+     `rg -n ':[a-z][A-Za-z0-9]*|<UpstreamType>' src/crig/providers/<p>/`
+     A route action another file already names is either the same behavior (port
+     it, do not add a second path) or a different operation over one RPC (say so
+     in the sweep spec's allowlist).
+   - **Semantic search when the name is not obvious.** With the `chiasmus` MCP
+     server running (`tools.chiasmus`), ask what already implements the behavior:
+     `chiasmus_search(query: "build a <provider> <endpoint> request body",
+     files: [...that provider's files...])`. Ranked hits from two files are the
+     duplicate shape. `chiasmus_graph(analysis: "dead-code")` after landing shows
+     whether the new type is reachable from anything but specs — the pass that
+     caught the Gemini wire.
+   - **Never land a second implementation.** If the behavior exists, either
+     replace it in the same slice or register its retirement with the upstream
+     reference, the stand-in file and the specs that must stay green. The
+     `spec/crig/duplicate_sweep_spec.cr` ratchets hold the mechanical half (a wire
+     no file builds; one RPC served twice by one provider) and its allowlists name
+     the work that empties them.
 1. Read the upstream source under `vendor/rig/crates/rig-core` and the nearest
    upstream tests.
 2. Port the tests first (red → green); never weaken assertions.
