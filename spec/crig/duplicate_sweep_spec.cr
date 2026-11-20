@@ -31,9 +31,10 @@ private SHARED_RPC_ALLOWLIST = {
 
 # RPC actions that one provider serves twice today, with the work that removes the
 # older implementation.
-private DUPLICATE_RPC_ALLOWLIST = {
-  "gemini:batchEmbedContents" => "Phase 9: retire the legacy Gemini::EmbeddingModel (its hand-rolled body)",
-} of String => String
+# Empty: the one entry this ratchet ever held (`gemini:batchEmbedContents`, the
+# legacy `Gemini::EmbeddingModel`'s hand-rolled body beside the wire) went away
+# when that model became a thin wrapper over the wire (2026-11-20).
+private DUPLICATE_RPC_ALLOWLIST = {} of String => String
 
 private record ProviderWire, name : String, provider : String, file : String
 

@@ -602,6 +602,21 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 9 — **the legacy Gemini embedding model retired** (the duplicate the
+  review named, so the port has one implementation of `batchEmbedContents`
+  again). `Gemini::EmbeddingModel` is now a thin wrapper over
+  `Wire::Embeddings`: `embed_texts` drives the wire's model, the width table and
+  the `768` fallback live in one place, and the hand-rolled request body, its
+  `EmbedContentRequest`/`EmbeddingContent`/`EmbeddingContentPart` types and the
+  unused `TaskType` are gone. Two behavior changes, both *toward* upstream: the
+  batch asks for `output_dimensionality` (upstream's recorded spelling, not the
+  legacy camelCase) and sends no `taskType`; failures now surface as the unified
+  `ProviderError` the wire raises rather than `Embeddings::EmbeddingError`. The
+  client's own doors (`embedding_model`, `embedding_model_with_ndims`, required by
+  `Crig::EmbeddingsClient`) stay and return the thin model, so
+  `EmbeddingsBuilder`/vector stores are unaffected. The duplicate-sweep ratchet's
+  `gemini:batchEmbedContents` entry is gone with it — the allowlist is now empty.
+
 - The port — **the duplicate sweep** (no ledger row; process plus one ratchet
   spec). The Gemini embedding slice landed a second implementation beside a
   legacy client doing the same call, so the guard is now three-part:

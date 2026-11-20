@@ -694,7 +694,7 @@ describe Crig::Providers::Together::Client do
 end
 
 describe Crig::Providers::Gemini::EmbeddingModel do
-  it "posts batch embed requests and returns embeddings" do
+  it "posts the wire's batch embed request and returns embeddings" do
     requests = [] of JSON::Any
     http_server = HTTP::Server.new do |context|
       requests << JSON.parse(context.request.body.not_nil!.gets_to_end)
@@ -722,7 +722,9 @@ describe Crig::Providers::Gemini::EmbeddingModel do
     payload["requests"].as_a.size.should eq(2)
     payload["requests"].as_a.first["model"].as_s.should eq("models/#{Crig::Providers::Gemini::EMBEDDING_004}")
     payload["requests"].as_a.first["content"]["parts"].as_a.first["text"].as_s.should eq("hello")
-    payload["requests"].as_a.first["outputDimensionality"].as_i.should eq(2)
+    # Upstream's recorded batch: the snake_case field, and no `taskType`.
+    payload["requests"].as_a.first["output_dimensionality"].as_i.should eq(2)
+    payload["requests"].as_a.first.as_h.has_key?("taskType").should be_false
 
     http_server.close
   end
