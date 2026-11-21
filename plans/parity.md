@@ -101,7 +101,7 @@ deferred dispatch, *write* a streamed reply and record a dispatch through the
 at every commit — and the dated **Packaging decisions** section in `plans/v43.md`
 says what this port ships from upstream's non-core surface and what it
 deliberately does not. **3,411 of 3,721 ledger rows are `ported`; 56 are
-`missing` (each registered in the phase that owns it), 83 are `partial` and 167
+`missing` (each registered in the phase that owns it), 84 are `partial` and 170
 are documented divergences.**
 
 **The packaging decisions landed** (2026-11-20, `plans/v43.md` Phase 12's dated
