@@ -188,10 +188,6 @@ module Crig
           HTTP::Client.exec("DELETE", build_uri(path))
         end
 
-        def interactions_api : InteractionsClient
-          InteractionsClient.new(@ext.secret, @base_url)
-        end
-
         def completion_model(model : String) : Crig::Providers::Gemini::CompletionModel
           Crig::Providers::Gemini::CompletionModel.new(self, model)
         end
@@ -209,95 +205,40 @@ module Crig
             ),
           )
         end
-      end
 
-      struct InteractionsClient
-        getter ext : GeminiInteractionsExt
-        getter base_url : String
-
-        def initialize(api_key : String | Crig::Wire::Secret, @base_url : String = GEMINI_API_BASE_URL)
-          @ext = GeminiInteractionsExt.new(api_key)
+        # The Interactions API model for `model` (upstream
+        # `Client::interactions`): the `POST /v1beta/interactions` wire on this
+        # client's transport.
+        def interactions(model : String) : Crig::Driver::Model(Interactions::Wire::Interactions, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            config.interactions(model),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
 
-        def self.from_env : self
-          api_key = ENV["GEMINI_API_KEY"]? || raise "GEMINI_API_KEY not set"
-          new(api_key)
+        # The model that retrieves the interaction `interaction_id`, or resumes
+        # its stream (upstream `Client::interaction`). A unary call fetches the
+        # current resource; the caller controls repeated polling.
+        def interaction(interaction_id : String) : Crig::Driver::Model(Interactions::Wire::InteractionResume, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            config.interaction(interaction_id),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
 
-        def self.from_val(input : GeminiApiKey) : self
-          new(input.secret)
-        end
-
-        def build_uri(path : String, sse : Bool = false) : String
-          trimmed = path.lstrip('/')
-          if sse
-            separator = trimmed.includes?('?') ? "&" : "?"
-            "#{@base_url.rstrip('/')}/#{trimmed}#{separator}alt=sse"
-          else
-            "#{@base_url.rstrip('/')}/#{trimmed}"
-          end
-        end
-
-        def post_json(path : String, body : String, sse : Bool = false) : HTTP::Client::Response
-          headers = HTTP::Headers{
-            "x-goog-api-key" => @ext.api_key,
-            "Content-Type"   => "application/json",
-            "Accept"         => sse ? "text/event-stream" : "application/json",
-          }
-          HTTP::Client.exec("POST", build_uri(path, sse), headers: headers, body: body)
-        end
-
-        def get(path : String, sse : Bool = false) : HTTP::Client::Response
-          headers = HTTP::Headers{
-            "x-goog-api-key" => @ext.api_key,
-            "Accept"         => sse ? "text/event-stream" : "application/json",
-          }
-          HTTP::Client.get(build_uri(path, sse), headers: headers)
-        end
-
-        def generate_content_api : Client
-          Client.new(@ext.secret, @base_url)
-        end
-
-        def completion_model(model : String) : Crig::Providers::Gemini::Interactions::InteractionsCompletionModel
-          Crig::Providers::Gemini::Interactions::InteractionsCompletionModel.new(self, model)
-        end
-
-        def create_interaction(request : Crig::Providers::Gemini::Interactions::CreateInteractionRequest) : Crig::Providers::Gemini::Interactions::Interaction
-          raise Crig::ProviderError.request("stream=true requires stream_interaction_events") if request.stream == true
-          response = post_json("/v1beta/interactions", request.to_json)
-          if response.status_code >= 400
-            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
-              .with_response_headers(response.headers)
-          end
-          Crig::Providers::Gemini::Interactions::Interaction.from_json(response.body)
-        end
-
-        def get_interaction(interaction_id : String) : Crig::Providers::Gemini::Interactions::Interaction
-          response = get("/v1beta/interactions/#{interaction_id}")
-          if response.status_code >= 400
-            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
-              .with_response_headers(response.headers)
-          end
-          Crig::Providers::Gemini::Interactions::Interaction.from_json(response.body)
-        end
-
-        def stream_interaction_events(request : Crig::Providers::Gemini::Interactions::CreateInteractionRequest) : Crig::Providers::Gemini::Interactions::Streaming::InteractionEventStream
-          response = post_json("/v1beta/interactions", request.to_json, sse: true)
-          if response.status_code >= 400
-            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
-              .with_response_headers(response.headers)
-          end
-          Crig::Providers::Gemini::Interactions::Streaming.parse_event_stream(response.body)
-        end
-
-        def stream_interaction_events_by_id(interaction_id : String, last_event_id : String? = nil) : Crig::Providers::Gemini::Interactions::Streaming::InteractionEventStream
-          response = get(Crig::Providers::Gemini::Interactions.build_interaction_stream_path(interaction_id, last_event_id), sse: true)
-          if response.status_code >= 400
-            raise Crig::ProviderError.from_http_response(response.status_code, response.body)
-              .with_response_headers(response.headers)
-          end
-          Crig::Providers::Gemini::Interactions::Streaming.parse_event_stream(response.body)
+        # [`#interaction`], resuming a streamed read after the last event the
+        # consumer saw (upstream `Client::interaction_resumed`).
+        def interaction_resumed(interaction_id : String, last_event_id : String? = nil) : Crig::Driver::Model(Interactions::Wire::InteractionResume, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            config.interaction_resumed(interaction_id, last_event_id),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
       end
     end

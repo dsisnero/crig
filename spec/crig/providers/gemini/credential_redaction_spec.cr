@@ -45,19 +45,24 @@ describe "Gemini's credential never renders (upstream #2546)" do
     client.build_uri("/v1beta/models").should contain("key=#{key}")
   end
 
-  it "keeps the interactions client's key out of every rendering, and still sends it" do
+  it "keeps the interactions wire's key out of every rendering, and still sends it" do
     key = "synthetic-gemini-interactions-key"
-    client = Crig::Providers::Gemini::InteractionsClient.new(key)
+    config = Crig::Providers::Gemini::GeminiConfig.new(key)
+    wire = config.interactions("gemini-2.5-flash")
 
-    client.ext.api_key.should eq(key)
-    client.inspect.should_not contain(key)
-    client.to_s.should_not contain(key)
-    client.ext.inspect.should_not contain(key)
-
-    # The interactions client hands its credential on without rendering it.
-    generate = client.generate_content_api
-    generate.ext.api_key.should eq(key)
-    generate.inspect.should_not contain(key)
+    wire.inspect.should_not contain(key)
+    wire.to_s.should_not contain(key)
+    wire.provider.inspect.should_not contain(key)
+    # It is sent in the header, and only there.
+    encoded = wire.encode(
+      Crig::Completion::Request::CompletionRequest.new(
+        chat_history: [Crig::Completion::Message.user("probe")],
+      ),
+      Crig::Wire::Mode::Unary,
+    )
+    encoded.request.headers["x-goog-api-key"].should eq(key)
+    encoded.request.query.should be_nil
+    encoded.inspect.should_not contain(key)
   end
 
   it "takes an already-redacted secret everywhere" do
@@ -65,7 +70,7 @@ describe "Gemini's credential never renders (upstream #2546)" do
     secret = Crig::Wire::Secret.from(key)
 
     Crig::Providers::Gemini::Client.new(secret).ext.api_key.should eq(key)
-    Crig::Providers::Gemini::InteractionsClient.new(secret).ext.api_key.should eq(key)
+    Crig::Providers::Gemini::GeminiConfig.new(secret).interactions("gemini-2.5-flash").provider.api_key.expose.should eq(key)
     Crig::Providers::Gemini::Client.builder
       .api_key(Crig::Providers::Gemini::GeminiApiKey.new(secret))
       .build.ext.api_key.should eq(key)

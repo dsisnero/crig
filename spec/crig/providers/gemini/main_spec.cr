@@ -10,15 +10,15 @@ describe Crig::Providers::Gemini::Client do
     client.build_uri("/v1beta/models", sse: true).should eq("https://generativelanguage.googleapis.com/v1beta/models?key=dummy-key&alt=sse")
   end
 
-  it "converts between generate-content and interactions clients" do
+  it "builds both families' URIs from one client's credential and root" do
     client = Crig::Providers::Gemini::Client.new("dummy-key")
-    interactions = client.interactions_api
-    round_trip = interactions.generate_content_api
+    config = client.config
 
-    interactions.ext.api_key.should eq("dummy-key")
-    interactions.build_uri("/v1beta/interactions").should eq("https://generativelanguage.googleapis.com/v1beta/interactions")
-    interactions.build_uri("/v1beta/interactions?foo=bar", sse: true).should eq("https://generativelanguage.googleapis.com/v1beta/interactions?foo=bar&alt=sse")
-    round_trip.ext.api_key.should eq("dummy-key")
+    # The Interactions family authenticates by header, so its URI carries no
+    # credential; GenerateContent's carries the query.
+    config.interactions_uri("/v1beta/interactions").should eq("https://generativelanguage.googleapis.com/v1beta/interactions")
+    config.interactions_uri("/v1beta/interactions?foo=bar").should eq("https://generativelanguage.googleapis.com/v1beta/interactions?foo=bar")
+    config.uri("/v1beta/models").should contain("key=dummy-key")
   end
 end
 
@@ -927,22 +927,22 @@ describe Crig::Providers::Gemini::Interactions do
   end
 
   it "maps response function calls into completion tool calls" do
-    interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({
-      "id":"interaction-1",
-      "steps":[{"type":"function_call","name":"get_weather","arguments":{"location":"Paris"},"id":"call-123"}],
-      "usage":{"total_input_tokens":5,"total_output_tokens":7,"total_tokens":12}
-    }))
-
-    model = Crig::Providers::Gemini::Interactions::InteractionsCompletionModel.new(
-      Crig::Providers::Gemini::InteractionsClient.new("dummy-key"),
-      "gemini-2.5-flash"
+    # A whole interaction resource, folded through the wire the way the unary
+    # reply folds (upstream `test_response_function_call_mapping`).
+    response = gemini_interactions_unary(
+      %({"id":"interaction-1","steps":[{"type":"function_call","name":"get_weather","arguments":{"location":"Paris"},"id":"call-123"}],"usage":{"total_input_tokens":5,"total_output_tokens":7,"total_tokens":12}}),
+      "gemini-2.5-flash",
     )
-    response = model.interaction_to_completion_response(interaction)
 
     choice = response.choice.first
     choice.kind.tool_call?.should be_true
-    choice.tool_call.not_nil!.function.name.should eq("get_weather")
-    choice.tool_call.not_nil!.call_id.should eq("call-123")
+    call = choice.tool_call.not_nil!
+    call.function.name.should eq("get_weather")
+    # The wire's id is the call's own and its provider identity: the port no
+    # longer fabricates a second, rig-issued id beside it.
+    call.id.should eq("call-123")
+    call.provider.not_nil!.call_id.should eq("call-123")
+    call.provider.not_nil!.item_id.should be_nil
     response.usage.input_tokens.should eq(5)
     response.usage.output_tokens.should eq(7)
     response.usage.total_tokens.should eq(12)
@@ -1165,171 +1165,5 @@ describe Crig::Providers::Gemini::Interactions do
     thought_summary.kind.image?.should be_true
     thought_summary.image.not_nil!.mime_type.should eq("image/png")
     thought_summary.image.not_nil!.resolution.should eq(Crig::Providers::Gemini::Interactions::MediaResolution::High)
-  end
-end
-
-describe Crig::Providers::Gemini::Interactions::Streaming do
-  it "maps text content delta events" do
-    event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"content.delta",
-      "index":0,
-      "delta":{"type":"text","text":"Hello"}
-    }))
-
-    event.kind.content_delta?.should be_true
-    choice = Crig::Providers::Gemini::Interactions::Streaming.content_delta_to_choice(event.delta.not_nil!)
-    choice.not_nil!.kind.message?.should be_true
-    choice.not_nil!.message.should eq("Hello")
-  end
-
-  it "maps function call content delta events" do
-    event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"content.delta",
-      "index":0,
-      "delta":{"type":"function_call","name":"get_weather","arguments":{"location":"Paris"},"id":"call-1"}
-    }))
-
-    choice = Crig::Providers::Gemini::Interactions::Streaming.content_delta_to_choice(event.delta.not_nil!)
-    choice.not_nil!.kind.tool_call?.should be_true
-    choice.not_nil!.tool_call.not_nil!.name.should eq("get_weather")
-    choice.not_nil!.tool_call.not_nil!.call_id.should eq("call-1")
-  end
-
-  it "parses raw interaction event streams" do
-    events = Crig::Providers::Gemini::Interactions::Streaming.parse_event_stream(<<-SSE)
-data: {"event_type":"content.start","index":0,"content":{"type":"text","text":"Hello"}}
-
-data: {"event_type":"content.delta","index":0,"delta":{"type":"text","text":" world"}}
-
-data: {"event_type":"interaction.complete","interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello world"}]}],"usage":{"total_input_tokens":1,"total_output_tokens":2,"total_tokens":3}}}
-
-data: [DONE]
-SSE
-
-    events.size.should eq(3)
-    events[0].kind.content_start?.should be_true
-    events[1].kind.content_delta?.should be_true
-    events[2].kind.interaction_complete?.should be_true
-    events[2].interaction.not_nil!.id.should eq("interaction-1")
-  end
-
-  it "parses broader interaction event and delta variants" do
-    status_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"interaction.status_update",
-      "interaction_id":"interaction-1",
-      "status":"requires_action",
-      "event_id":"event-1"
-    }))
-    stop_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"content.stop",
-      "index":2,
-      "event_id":"event-2"
-    }))
-    error_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"error",
-      "error":{"code":"bad_request","message":"boom"},
-      "event_id":"event-3"
-    }))
-    mcp_delta = Crig::Providers::Gemini::Interactions::Streaming::ContentDelta.from_json(%({
-      "type":"mcp_server_tool_call",
-      "name":"issues.list",
-      "server_name":"github",
-      "arguments":{"repo":"crig"},
-      "id":"call-7"
-    }))
-    file_search_delta = Crig::Providers::Gemini::Interactions::Streaming::ContentDelta.from_json(%({
-      "type":"file_search_result",
-      "result":[{"title":"Policy","text":"Always test.","file_search_store":"kb"}]
-    }))
-    thought_summary_delta = Crig::Providers::Gemini::Interactions::Streaming::ContentDelta.from_json(%({
-      "type":"thought_summary",
-      "content":{"type":"image","data":"SGVsbG8=","mime_type":"image/png"}
-    }))
-
-    status_event.kind.interaction_status_update?.should be_true
-    status_event.interaction_id.should eq("interaction-1")
-    status_event.status.not_nil!.kind.requires_action?.should be_true
-    status_event.event_id.should eq("event-1")
-    stop_event.kind.content_stop?.should be_true
-    stop_event.index.should eq(2)
-    error_event.kind.error?.should be_true
-    error_event.error.not_nil!.message.should eq("boom")
-    mcp_delta.kind.mcp_server_tool_call?.should be_true
-    mcp_delta.mcp_server_tool_call.not_nil!.server_name.should eq("github")
-    file_search_delta.kind.file_search_result?.should be_true
-    file_search_delta.file_search_result.not_nil!.result.not_nil!.first.title.should eq("Policy")
-    thought_summary_delta.kind.thought_summary?.should be_true
-    Crig::Providers::Gemini::Interactions::Streaming.content_delta_to_choice(thought_summary_delta).should be_nil
-  end
-end
-
-describe Crig::Providers::Gemini::Interactions::InteractionsCompletionModel do
-  it "creates and fetches interactions through the client" do
-    requests = [] of {String, String}
-    http_server = HTTP::Server.new do |context|
-      body = context.request.body.try(&.gets_to_end) || ""
-      requests << {context.request.path, body}
-      context.response.status_code = 200
-      context.response.content_type = "application/json"
-
-      case context.request.path
-      when "/v1beta/interactions"
-        context.response.print(%({"id":"interaction-create","steps":[{"type":"model_output","content":[{"type":"text","text":"created"}]}]}))
-      when "/v1beta/interactions/interaction-create"
-        context.response.print(%({"id":"interaction-create","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"fetched"}]}]}))
-      else
-        context.response.status_code = 404
-        context.response.print(%({"message":"not found"}))
-      end
-    end
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::Gemini::InteractionsClient.new("test-key", "http://127.0.0.1:#{address.port}")
-    model = client.completion_model("gemini-2.5-flash")
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello").build
-
-    created = model.create_interaction(request)
-    fetched = model.get_interaction("interaction-create")
-
-    created.id.should eq("interaction-create")
-    fetched.is_completed.should be_true
-    requests[0][0].should eq("/v1beta/interactions")
-    requests[1][0].should eq("/v1beta/interactions/interaction-create")
-
-    http_server.close
-  end
-
-  it "streams interaction events from request and by id" do
-    seen_paths = [] of String
-    http_server = HTTP::Server.new do |context|
-      seen_paths << context.request.resource
-      context.response.status_code = 200
-      context.response.content_type = "text/event-stream"
-      context.response.print <<-SSE
-data: {"event_type":"content.start","index":0,"content":{"type":"text","text":"Hello"}}
-
-data: {"event_type":"content.delta","index":0,"delta":{"type":"function_call","name":"search","arguments":{"q":"rust"},"id":"call-1"}}
-
-data: {"event_type":"interaction.complete","interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"done"}]}],"usage":{"total_input_tokens":1,"total_output_tokens":2,"total_tokens":3}}}
-SSE
-    end
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::Gemini::InteractionsClient.new("test-key", "http://127.0.0.1:#{address.port}")
-    model = client.completion_model("gemini-2.5-flash")
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello").build
-
-    request_events = model.stream_interaction_events(request)
-    id_events = model.stream_interaction_events_by_id("interaction-1", "event-9")
-
-    request_events.size.should eq(3)
-    request_events[1].delta.not_nil!.kind.function_call?.should be_true
-    id_events.last.interaction.not_nil!.id.should eq("interaction-1")
-    seen_paths[0].should eq("/v1beta/interactions?alt=sse")
-    seen_paths[1].should eq("/v1beta/interactions/interaction-1?stream=true&last_event_id=event-9&alt=sse")
-
-    http_server.close
   end
 end

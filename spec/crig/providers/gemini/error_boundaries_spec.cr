@@ -89,18 +89,17 @@ module Crig::Providers::Gemini
         error.kind.response?.should be_true
       end
 
-      it "reports an interaction with no outputs as a response failure" do
-        interaction = Interactions::Interaction.from_json(%({"id":"i-1","steps":[]}))
-        model = Interactions::InteractionsCompletionModel.new(
-          Gemini::InteractionsClient.new("dummy-key"),
-          "gemini-2.5-flash",
-        )
+      it "folds an interaction with no content to an empty reply, not an invented error" do
+        # Upstream's Interactions decoder invents no empty-reply failure: a
+        # resource whose steps state no content ends the reply with the finish
+        # reason its status gives and an empty choice. (The port's retired
+        # `InteractionsCompletionModel` used to raise here; nothing upstream
+        # does.)
+        response = gemini_interactions_unary(%({"id":"i-1","status":"completed","steps":[]}))
 
-        error = expect_raises(Crig::ProviderError, /Interaction contained no outputs/) do
-          model.interaction_to_completion_response(interaction)
-        end
-
-        error.kind.response?.should be_true
+        response.choice.should be_empty
+        response.response_id.should eq("i-1")
+        response.finish_reason.not_nil!.kind.stop?.should be_true
       end
     end
 

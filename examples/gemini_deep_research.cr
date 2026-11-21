@@ -43,59 +43,52 @@ module Crig::Examples::GeminiDeepResearch
     StreamState.new(state.interaction_id, event_id, state.is_complete, state.saw_text)
   end
 
+  # One streamed interaction event folds into the polling state: the created
+  # event names the interaction, a text step delta proves the answer started
+  # streaming, and the completed event ends the turn.
   def self.handle_stream_event(
     state : StreamState,
-    event : Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent,
+    event : Crig::Providers::Gemini::Interactions::InteractionSseEvent,
   ) : StreamState
     case event.kind
-    when .interaction_start?
-      interaction = event.interaction.not_nil!
-      StreamState.new(interaction.id, event.event_id || state.last_event_id, state.is_complete, state.saw_text)
-    when .content_start?
-      if content = event.content
-        if content.kind.text?
-          return StreamState.new(state.interaction_id, event.event_id || state.last_event_id, state.is_complete, true)
-        end
-      end
-      track_event_id(state, event.event_id)
-    when .content_delta?
-      if delta = event.delta
-        if delta.kind.text?
-          return StreamState.new(state.interaction_id, event.event_id || state.last_event_id, state.is_complete, true)
-        end
-      end
-      track_event_id(state, event.event_id)
-    when .interaction_complete?
+    in .interaction_created?
       interaction = event.interaction
       StreamState.new(
         interaction.try(&.id) || state.interaction_id,
         event.event_id || state.last_event_id,
-        true,
-        state.saw_text || !extract_text(interaction.try(&.output_contents) || [] of Crig::Providers::Gemini::Interactions::Content).empty?
+        state.is_complete,
+        state.saw_text,
       )
-    when .error?
-      StreamState.new(state.interaction_id, event.event_id || state.last_event_id, true, state.saw_text)
-    else
+    in .step_delta?
+      saw_text = state.saw_text || (event.delta.try(&.kind.text?) || false)
+      StreamState.new(state.interaction_id, event.event_id || state.last_event_id, state.is_complete, saw_text)
+    in .interaction_completed?
+      interaction = event.interaction
+      outputs = interaction.try(&.output_contents) || [] of Crig::Providers::Gemini::Interactions::Content
+      StreamState.new(
+        interaction.try(&.id) || state.interaction_id,
+        event.event_id || state.last_event_id,
+        true,
+        state.saw_text || !extract_text(outputs).empty?,
+      )
+    in .interaction_status_update?, .step_start?, .step_stop?, .error?
       track_event_id(state, event.event_id)
     end
   end
 
-  def self.build_client(api_key : String, base_url : String = Crig::Providers::Gemini::GEMINI_API_BASE_URL) : Crig::Providers::Gemini::InteractionsClient
-    Crig::Providers::Gemini::InteractionsClient.new(api_key, base_url)
+  def self.build_client(api_key : String, base_url : String = Crig::Providers::Gemini::GEMINI_API_BASE_URL) : Crig::Providers::Gemini::Client
+    Crig::Providers::Gemini::Client.new(api_key, base_url)
   end
 
   def self.build_model(
-    client : Crig::Providers::Gemini::InteractionsClient,
+    client : Crig::Providers::Gemini::Client,
     model : String = MODEL,
-  ) : Crig::Providers::Gemini::Interactions::InteractionsCompletionModel
-    client.completion_model(model)
+  ) : Crig::Driver::Model(Crig::Providers::Gemini::Interactions::Wire::Interactions, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+    client.interactions(model)
   end
 
-  def self.build_request(
-    model : Crig::Providers::Gemini::Interactions::InteractionsCompletionModel,
-    prompt : String = PROMPT,
-  ) : Crig::Completion::Request::CompletionRequest
-    model.completion_request(prompt)
+  def self.build_request(prompt : String = PROMPT) : Crig::Completion::Request::CompletionRequest
+    Crig::Completion::Request::CompletionRequestBuilder.new(prompt)
       .additional_params(JSON.parse(deep_research_params.to_json))
       .build
   end

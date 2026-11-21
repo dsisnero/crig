@@ -11,6 +11,11 @@ module Crig
       struct GeminiConfig
         include JSON::Serializable
 
+        # The header that authenticates an Interactions-family request (upstream
+        # `GeminiConfig::INTERACTIONS_KEY_HEADER`): that family sends its
+        # credential here rather than in the `?key=` query.
+        INTERACTIONS_KEY_HEADER = "x-goog-api-key"
+
         # The credential, sent as the `?key=` query (or `x-goog-api-key` on the
         # interactions family).
         getter api_key : Crig::Wire::Secret
@@ -45,6 +50,25 @@ module Crig
         # (upstream `GeminiConfig::completion`).
         def completion(model : String) : Wire::GenerateContent
           Wire::GenerateContent.new(self, model)
+        end
+
+        # The Interactions API completion wire (upstream
+        # `GeminiConfig::interactions`).
+        def interactions(model : String) : Interactions::Wire::Interactions
+          Interactions::Wire::Interactions.new(self, model)
+        end
+
+        # A wire reading an existing interaction, or resuming its stream
+        # (upstream `GeminiConfig::interaction`).
+        def interaction(interaction_id : String) : Interactions::Wire::InteractionResume
+          Interactions::Wire::InteractionResume.new(self, interaction_id)
+        end
+
+        # [`#interaction`], resuming a streamed read after the last event the
+        # consumer saw (upstream `GeminiConfig::interaction_resumed`).
+        def interaction_resumed(interaction_id : String, last_event_id : String? = nil) : Interactions::Wire::InteractionResume
+          wire = interaction(interaction_id)
+          last_event_id ? wire.after_event(last_event_id) : wire
         end
 
         # The batch embedding wire (upstream `GeminiConfig::embedding`): the

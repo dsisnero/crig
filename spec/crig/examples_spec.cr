@@ -1991,20 +1991,18 @@ describe Crig::Examples::GeminiInteractionsAPI, tags: %w[examples gemini_interac
     model = Crig::Examples::GeminiInteractionsAPI.build_model(client)
 
     client.base_url.should eq(Crig::Providers::Gemini::GEMINI_API_BASE_URL)
-    model.model.should eq(Crig::Examples::GeminiInteractionsAPI::BASIC_MODEL)
+    client.config.interactions(Crig::Examples::GeminiInteractionsAPI::BASIC_MODEL)
+      .describe.model.should eq(Crig::Examples::GeminiInteractionsAPI::BASIC_MODEL)
+    model.should_not be_nil
   end
 
   it "builds basic, follow-up, search, url, code, and tool requests" do
-    model = Crig::Examples::GeminiInteractionsAPI.build_model(
-      Crig::Providers::Gemini::InteractionsClient.new("test-key")
-    )
-
-    basic = Crig::Examples::GeminiInteractionsAPI.basic_request(model)
-    follow = Crig::Examples::GeminiInteractionsAPI.follow_request(model, "interaction-123")
-    search = Crig::Examples::GeminiInteractionsAPI.search_request(model)
-    url = Crig::Examples::GeminiInteractionsAPI.url_request(model)
-    code = Crig::Examples::GeminiInteractionsAPI.code_request(model)
-    tool = Crig::Examples::GeminiInteractionsAPI.tool_request(model)
+    basic = Crig::Examples::GeminiInteractionsAPI.basic_request
+    follow = Crig::Examples::GeminiInteractionsAPI.follow_request("interaction-123")
+    search = Crig::Examples::GeminiInteractionsAPI.search_request
+    url = Crig::Examples::GeminiInteractionsAPI.url_request
+    code = Crig::Examples::GeminiInteractionsAPI.code_request
+    tool = Crig::Examples::GeminiInteractionsAPI.tool_request
 
     basic.additional_params.not_nil!["store"].as_bool.should be_true
     follow.additional_params.not_nil!["previous_interaction_id"].as_s.should eq("interaction-123")
@@ -2031,13 +2029,14 @@ describe Crig::Examples::GeminiDeepResearch, tags: %w[examples gemini_deep_resea
     client = Crig::Examples::GeminiDeepResearch.build_client("test-key")
     model = Crig::Examples::GeminiDeepResearch.build_model(client)
     params = Crig::Examples::GeminiDeepResearch.deep_research_params
-    request = Crig::Examples::GeminiDeepResearch.build_request(model)
+    request = Crig::Examples::GeminiDeepResearch.build_request
 
     params.agent.should eq(Crig::Examples::GeminiDeepResearch::DEEP_RESEARCH_AGENT)
     params.background.should be_true
     params.store.should be_true
     params.agent_config.not_nil!.kind.deep_research?.should be_true
     request.additional_params.not_nil!["agent"].as_s.should eq(Crig::Examples::GeminiDeepResearch::DEEP_RESEARCH_AGENT)
+    model.should_not be_nil
   end
 
   it "extracts text and tracks stream state across interaction events" do
@@ -2047,19 +2046,19 @@ describe Crig::Examples::GeminiDeepResearch, tags: %w[examples gemini_deep_resea
       ),
     ]
     state = Crig::Examples::GeminiDeepResearch::StreamState.new
-    start_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"interaction.start",
+    start_event = Crig::Providers::Gemini::Interactions::InteractionSseEvent.from_json(%({
+      "event_type":"interaction.created",
       "interaction":{"id":"interaction-1","steps":[]},
       "event_id":"event-1"
     }))
-    delta_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"content.delta",
+    delta_event = Crig::Providers::Gemini::Interactions::InteractionSseEvent.from_json(%({
+      "event_type":"step.delta",
       "index":0,
       "delta":{"type":"text","text":"Hello"},
       "event_id":"event-2"
     }))
-    complete_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
-      "event_type":"interaction.complete",
+    complete_event = Crig::Providers::Gemini::Interactions::InteractionSseEvent.from_json(%({
+      "event_type":"interaction.completed",
       "interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello"}]}]},
       "event_id":"event-3"
     }))

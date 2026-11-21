@@ -1363,6 +1363,24 @@ module Crig
           end
         end
 
+        # The lifecycle status as the completion finish reason (upstream
+        # `interactions_api_types::map_interaction_status`): completed answers
+        # with content, requires-action wants tool results, budget-exceeded ran
+        # out of room, and everything else — `incomplete` and the failed
+        # statuses included — keeps the provider's own spelling as `Other`.
+        def self.map_interaction_status(status : InteractionStatus) : Crig::Completion::FinishReason
+          case status.kind
+          in .completed?
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
+          in .requires_action?
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls)
+          in .budget_exceeded?
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
+          in .in_progress?, .incomplete?, .failed?, .cancelled?, .unknown?
+            Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Other, status.to_wire)
+          end
+        end
+
         struct InteractionUsage
           include JSON::Serializable
           @[JSON::Field(key: "total_input_tokens")]
@@ -1855,147 +1873,6 @@ module Crig
           path
         end
 
-        class InteractionsCompletionModel
-          include Crig::Completion::CompletionModel
-
-          getter client : Crig::Providers::Gemini::InteractionsClient
-          getter model : String
-
-          def initialize(@client : Crig::Providers::Gemini::InteractionsClient, @model : String)
-          end
-
-          def self.with_model(client : Crig::Providers::Gemini::InteractionsClient, model : String) : self
-            new(client, model)
-          end
-
-          def generate_content_api : Crig::Providers::Gemini::CompletionModel
-            @client.generate_content_api.completion_model(@model)
-          end
-
-          def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
-            Crig::Completion::Request::CompletionRequestBuilder.new(prompt)
-          end
-
-          def create_completion_request(request : Crig::Completion::Request::CompletionRequest, stream_override : Bool? = nil) : CreateInteractionRequest
-            Interactions.create_request_body(@model, request, stream_override)
-          end
-
-          # A request the model cannot build is reported as the request failure
-          # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
-          def build_request(request : Crig::Completion::Request::CompletionRequest, stream_override : Bool? = nil) : CreateInteractionRequest
-            create_completion_request(request, stream_override)
-          rescue error : Crig::EncodeError
-            raise error.into_provider_error
-          end
-
-          def create_interaction(request : Crig::Completion::Request::CompletionRequest) : Interaction
-            @client.create_interaction(build_request(request, false))
-          end
-
-          def get_interaction(interaction_id : String) : Interaction
-            @client.get_interaction(interaction_id)
-          end
-
-          def stream_interaction_events(request : Crig::Completion::Request::CompletionRequest) : Streaming::InteractionEventStream
-            @client.stream_interaction_events(create_completion_request(request, true))
-          end
-
-          def stream_interaction_events_by_id(interaction_id : String, last_event_id : String? = nil) : Streaming::InteractionEventStream
-            @client.stream_interaction_events_by_id(interaction_id, last_event_id)
-          end
-
-          def completion(request : Crig::Completion::Request::CompletionRequest)
-            span = Crig::Span.chat_span(Crig::Providers::Gemini::PROVIDER_NAME, @model, request.preamble, nil)
-
-            payload = build_request(request, false)
-            response = @client.post_json("/v1beta/interactions", payload.to_json)
-            if response.status_code >= 400
-              raise Crig::ProviderError.from_http_response(response.status_code, response.body)
-                .with_response_headers(response.headers)
-            end
-            interaction = Interaction.from_json(response.body)
-            result = interaction_to_completion_response(interaction)
-            if response = result.raw_response
-              span.record_response_metadata(response) if response.responds_to?(:get_response_id)
-              span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
-            end
-            span.end_span
-            result
-          end
-
-          def stream(request : Crig::Completion::Request::CompletionRequest)
-            Streaming.stream(self, request)
-          end
-
-          def interaction_to_completion_response(interaction : Interaction) : Crig::Completion::CompletionResponse(Interaction)
-            raise Crig::ProviderError.response(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).to_wire})" : "Interaction contained no outputs") if interaction.output_contents.empty?
-            choices = interaction.output_contents.compact_map { |output| assistant_content_from_output(output) }
-            choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(choices)
-            Crig::Completion::CompletionResponse(Interaction).new(
-              choice: choice,
-              usage: interaction.token_usage || Crig::Completion::Usage.new,
-              raw_response: interaction,
-              response_id: interaction.id,
-              provider: Crig::Providers::Gemini::PROVIDER_NAME,
-            )
-          end
-
-          # ameba:disable Metrics/CyclomaticComplexity
-          private def assistant_content_from_output(output : Content) : Crig::Completion::AssistantContent?
-            case output.kind
-            in .text?
-              Crig::Completion::AssistantContent.text(output.text.as(TextContent).text)
-            in .function_call?
-              function_call = output.function_call.as(FunctionCallContent)
-              name = function_call.name
-              return if name.nil?
-              call_id = function_call.id || name
-              Crig::Completion::AssistantContent.tool_call_with_call_id(
-                name,
-                call_id,
-                name,
-                function_call.arguments || JSON.parse("{}")
-              )
-            in .thought?
-              thought = output.thought.as(ThoughtContent)
-              summary = thought.summary || [] of ThoughtSummaryContent
-              reasoning_content = summary.compact_map do |item|
-                next unless item.kind.text?
-                Crig::Completion::ReasoningContent.text(item.text.as(TextContent).text)
-              end
-              return if reasoning_content.empty?
-              if signature = thought.signature
-                first = reasoning_content.first?
-                if first && first.kind.text?
-                  reasoning_content[0] = Crig::Completion::ReasoningContent.text(first.text || "", signature)
-                end
-              end
-              Crig::Completion::AssistantContent.new(
-                Crig::Completion::AssistantContent::Kind::Reasoning,
-                reasoning: Crig::Completion::Reasoning.new(reasoning_content),
-              )
-            in .image?
-              image = output.image.as(ImageContent)
-              mime_type = image.mime_type || raise Crig::ProviderError.response("Image output missing mime_type")
-              media_type = Crig::Completion::MimeType.image_from_mime_type(mime_type) || raise Crig::ProviderError.response("Unsupported image output mime type #{mime_type}")
-              if data = image.data
-                Crig::Completion::AssistantContent.image_base64(data, media_type, Crig::Completion::ImageDetail::Auto)
-              elsif uri = image.uri
-                Crig::Completion::AssistantContent.new(
-                  Crig::Completion::AssistantContent::Kind::Image,
-                  image: Crig::Completion::Image.new(Crig::Completion::DocumentSourceKind.url(uri), media_type, Crig::Completion::ImageDetail::Auto),
-                )
-              else
-                raise Crig::ProviderError.response("Image output missing data or uri")
-              end
-            in .audio?, .document?, .video?, .function_result?, .code_execution_call?, .code_execution_result?, .url_context_call?, .url_context_result?,
-               .google_search_call?, .google_search_result?, .mcp_server_tool_call?, .mcp_server_tool_result?, .file_search_result?
-              nil
-            end
-          end
-          # ameba:enable Metrics/CyclomaticComplexity
-        end
-
         module Streaming
         end
       end
@@ -2005,3 +1882,10 @@ end
 
 require "./interactions_api/step"
 require "./interactions_api/streaming"
+require "./interactions_api/frame_fields"
+require "./interactions_api/content_delta"
+require "./interactions_api/interaction_sse_event"
+require "./interactions_api/interactions_event"
+require "./interactions_api/interactions_frame"
+require "./interactions_api/interactions_decoder"
+require "./interactions_api/interactions_wire"
