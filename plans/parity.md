@@ -302,7 +302,27 @@ Phase 13's ledger drain is finished.
      `OpenAiEvent`/`OpenAiDecoder` variants are **not** in the wiki — read
      `vendor/rig/crates/rig-core/src/providers/openai/wire/route.rs` for those
      exact shapes.
-   - **Gemini's generate-content wire** — **logic, from deepwiki**
+   - **Gemini's generate-content wire** — **the mechanical recipe for the next
+     session** (the three pure rules already landed in
+     `src/crig/providers/gemini/wire/generate_content_frame.cr`, each with a cell:
+     classification, the held finish reason, the part merge). What is left is one
+     unit of work, and it is a *move*: (1) write the cells upstream's
+     `streaming/tests.rs` and `completion/tests.rs` name that are not yet covered
+     for the streamed path, red first; (2) implement `GenerateContentDecoder#decode`
+     by applying `GenerateContentFrame.merge` to the completion `Out`
+     (`open_text`/`write_text`/`text_params`, `open_reasoning`/`write_reasoning`,
+     `write_call`, `writer.end`), moving `with_thought_signature` /
+     `missing_thought_signature?` / `normalize_finish_reason` /
+     `finish_reason_unspecified?` out of `completion.cr`; (3) implement `#eof`
+     (no reason ever seen → `ProviderError.truncated`, else close open blocks and
+     emit the finish with reason, usage, response id and model version); (4) state
+     `Wire::GenerateContent` (`describe` → provider/model/capabilities, `encode`
+     → the existing body builder's JSON to `POST
+     /v1beta/models/{model}:generateContent[?alt=sse]`); (5) drive the completion
+     model through `Driver::Model` and **delete** `parse_streaming_choices` and the
+     client's own request posting. Then Phase 8's `Model::caching(&book)` (it wraps
+     `Model<GenerateContent, T>`) and the `CachedContentClient` retirement follow.
+     **Logic, from deepwiki**
      (`ask_wiki_question`, 2026-11-20, and it is precise enough to implement
      from): a frame is a chunk when it carries `candidates`, `usageMetadata`,
      `promptFeedback` or `error` (a `responseId`-only frame is metadata; other
