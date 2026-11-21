@@ -1,33 +1,23 @@
 require "../../../spec_helper"
 
-# Phase 4 — Gemini's boundaries speak the unified error (`plans/v43.md`,
-# "Retiring `CompletionError`", slice 3).
-#
-# Each cell pins the classification upstream gives the same failure:
-# `providers/gemini/cached_content/tests.rs` and
-# `cached_content/exhaustive_validation_tests.rs` (a cache handle or an empty
-# cache is a request failure), `cached_content/status_triage_tests.rs` (403/404
-# on an existing handle is `CacheExpired`), `providers/gemini/completion.rs`
-# (a blocked prompt is the provider's response, a tool-protocol finish reason
-# is a response failure) and `model_listing/tests.rs` (an entry without a
-# usable id is a response failure naming why).
 module Crig::Providers::Gemini
   describe "Gemini error boundaries (slice 3 of the unified error)" do
     describe "reply reading" do
-      it "reports a reply with no candidates as a response failure" do
-        error = expect_raises(Crig::ProviderError, /No response candidates/) do
-          GenerateContentResponse.from_json(%({})).to_completion_response
+      it "reports a reply with no candidates as a truncation" do
+        # Upstream's v0.43 decoder names the missing end, not a missing
+        # candidate: a whole reply that never stated a finish reason did not
+        # end.
+        error = expect_raises(Crig::ProviderError) do
+          gemini_unary(%({}))
         end
 
-        error.kind.response?.should be_true
-        error.retryable?.should be_false
+        error.truncated?.should be_true
+        error.retryable?.should be_true
       end
 
       it "keeps a blocked prompt as the provider's own response" do
-        response = GenerateContentResponse.from_json(%({"promptFeedback":{"blockReason":"SAFETY"}}))
-
         error = expect_raises(Crig::ProviderError) do
-          response.to_completion_response
+          gemini_unary(%({"promptFeedback":{"blockReason":"SAFETY"}}))
         end
 
         error.kind.provider_response?.should be_true
@@ -40,10 +30,8 @@ module Crig::Providers::Gemini
       end
 
       it "keeps an unknown block reason retryable and not a refusal" do
-        response = GenerateContentResponse.from_json(%({"promptFeedback":{"blockReason":"OTHER"}}))
-
         error = expect_raises(Crig::ProviderError) do
-          response.to_completion_response
+          gemini_unary(%({"promptFeedback":{"blockReason":"OTHER"}}))
         end
 
         error.kind.provider_response?.should be_true
@@ -54,26 +42,19 @@ module Crig::Providers::Gemini
       end
 
       it "reports a tool-protocol finish reason as a response failure" do
-        response = GenerateContentResponse.from_json(%({
-          "candidates":[{"finishReason":"MALFORMED_FUNCTION_CALL","finishMessage":"bad call"}]
-        }))
-
         error = expect_raises(Crig::ProviderError, /Gemini stopped with finish_reason=/) do
-          response.to_completion_response
+          gemini_unary(%({"candidates":[{"finishReason":"MALFORMED_FUNCTION_CALL","finishMessage":"bad call"}]}))
         end
 
         error.kind.response?.should be_true
       end
 
-      it "reports a candidate without content as a response failure" do
-        response = GenerateContentResponse.from_json(%({
-          "candidates":[{"finishReason":"STOP"}]
-        }))
-
-        error = expect_raises(Crig::ProviderError, /candidate missing content/) do
-          response.to_completion_response
+      it "reports a candidate without content as an empty reply" do
+        error = expect_raises(Crig::ProviderError) do
+          gemini_unary(%({"candidates":[{"finishReason":"STOP"}]}))
         end
 
+        error.message.not_nil!.should contain(Crig::Completion::EMPTY_RESPONSE_ERROR)
         error.kind.response?.should be_true
       end
 

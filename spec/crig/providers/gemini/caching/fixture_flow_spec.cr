@@ -139,7 +139,7 @@ describe "Gemini caching and usage on recorded documents" do
     events = gemini_fixture_sse_events(flow["read"]["reply"].as_s)
 
     events.size.should eq(1)
-    chunk = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(events.first)
+    chunk = Crig::Providers::Gemini::GenerateContentResponse.from_json(events.first)
     usage = chunk.usage_metadata.not_nil!.token_usage
     recorded = JSON.parse(events.first)["usageMetadata"]
 

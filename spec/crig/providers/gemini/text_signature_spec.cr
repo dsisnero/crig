@@ -109,8 +109,7 @@ describe "a Gemini text part's signature (v0.43)" do
       "usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":2,"totalTokenCount":5}
     })
 
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(body)
-    content = response.to_completion_response.choice.first
+    content = gemini_unary(body).choice.first
     content.kind.text?.should be_true
 
     # The signature survives on the text, not on the part's own field alone, so

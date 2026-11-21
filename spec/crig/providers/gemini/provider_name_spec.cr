@@ -13,11 +13,11 @@ describe "Gemini's provider name (upstream PROVIDER_NAME)" do
   end
 
   it "labels a completion response with it" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
+    response = gemini_unary(%({
       "candidates":[{"content":{"parts":[{"text":"hi"}],"role":"model"},"finishReason":"STOP"}]
     }))
 
-    response.to_completion_response.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
+    response.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
   end
 
   it "labels the credential check's descriptor with it" do

@@ -19,7 +19,7 @@ describe "Gemini tool protocol terminals" do
   }.each do |reason, message|
     it "surfaces #{reason} as a response error" do
       error = expect_raises(Crig::ProviderError) do
-        gemini_tool_protocol_response(reason, message).to_completion_response
+        gemini_unary(gemini_tool_protocol_response(reason, message).to_json)
       end
 
       error.kind.response?.should be_true

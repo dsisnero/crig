@@ -195,6 +195,20 @@ module Crig
         def completion_model(model : String) : Crig::Providers::Gemini::CompletionModel
           Crig::Providers::Gemini::CompletionModel.new(self, model)
         end
+
+        # The `generateContent` completion wire for `model`, bound to a
+        # transport rooted at this client's API root (upstream
+        # `Client::completion`): the v0.43 door, through which a caller drives
+        # the wire directly. `completion_model` stays the completion-client
+        # door the port's trait-based surface uses.
+        def completion(model : String) : Crig::Driver::Model(Wire::GenerateContent, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            config.completion(model),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
+        end
       end
 
       struct InteractionsClient

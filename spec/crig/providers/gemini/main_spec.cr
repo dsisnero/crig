@@ -393,7 +393,7 @@ describe Crig::Providers::Gemini::GenerateContentResponse do
       ],
     )
 
-    converted = response.to_completion_response
+    converted = gemini_unary(response.to_json)
     reasoning = converted.choice.first.reasoning.not_nil!
     reasoning.first_text.should eq("thinking text")
     reasoning.first_signature.should eq("thought_sig_123")
@@ -539,9 +539,9 @@ describe "Crig::Providers::Gemini transcription" do
   end
 end
 
-describe Crig::Providers::Gemini::StreamGenerateContentResponse do
+describe Crig::Providers::Gemini::GenerateContentResponse do
   it "deserializes a stream response with single text part" do
-    response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
+    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"parts":[{"text":"Hello, world!"}],"role":"model"},
         "finishReason":"STOP"
@@ -556,7 +556,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
   end
 
   it "deserializes a stream response with multiple text parts" do
-    response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
+    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"parts":[{"text":"Hello, "},{"text":"world!"},{"text":" How are you?"}],"role":"model"},
         "finishReason":"STOP"
@@ -569,7 +569,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
   end
 
   it "deserializes a stream response with multiple tool calls" do
-    response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
+    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{
           "parts":[
@@ -589,7 +589,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
   end
 
   it "deserializes a stream response with mixed parts" do
-    response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
+    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{
           "parts":[
@@ -615,7 +615,7 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
   end
 
   it "deserializes a stream response with empty parts" do
-    response = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
+    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"parts":[],"role":"model"},
         "finishReason":"STOP"
@@ -627,44 +627,13 @@ describe Crig::Providers::Gemini::StreamGenerateContentResponse do
   end
 end
 
-describe Crig::Providers::Gemini::PartialUsage do
-  it "calculates token usage" do
-    usage = Crig::Providers::Gemini::PartialUsage.new(
-      total_token_count: 100,
-      cached_content_token_count: 20,
-      candidates_token_count: 30,
-      thoughts_token_count: 10,
-      prompt_token_count: 40,
-    )
-
-    token_usage = usage.token_usage
-    token_usage.input_tokens.should eq(40)
-    # Output is the candidates plus the thoughts; cached input is reported
-    # beside input, not added to output (upstream #2631).
-    token_usage.output_tokens.should eq(40)
-    token_usage.total_tokens.should eq(80)
-  end
-
-  it "calculates token usage with missing counts" do
-    usage = Crig::Providers::Gemini::PartialUsage.new(
-      total_token_count: 40,
-      prompt_token_count: 40,
-    )
-
-    token_usage = usage.token_usage
-    token_usage.input_tokens.should eq(40)
-    token_usage.output_tokens.should eq(0)
-    token_usage.total_tokens.should eq(40)
-  end
-end
-
 describe Crig::Providers::Gemini::StreamingCompletionResponse do
-  it "converts partial usage into token usage" do
+  it "converts the usage record into token usage" do
     response = Crig::Providers::Gemini::StreamingCompletionResponse.new(
-      Crig::Providers::Gemini::PartialUsage.new(
-        total_token_count: 15,
+      Crig::Providers::Gemini::UsageMetadata.new(
+        10,
         candidates_token_count: 5,
-        prompt_token_count: 10,
+        total_token_count: 15,
       )
     )
 
@@ -672,6 +641,22 @@ describe Crig::Providers::Gemini::StreamingCompletionResponse do
     token_usage.input_tokens.should eq(10)
     token_usage.output_tokens.should eq(5)
     token_usage.total_tokens.should eq(15)
+  end
+
+  it "writes the record with the fields the provider stated" do
+    record = Crig::Providers::Gemini::StreamingCompletionResponse.new(
+      Crig::Providers::Gemini::UsageMetadata.new(10, candidates_token_count: 5, total_token_count: 15),
+      finish_reason: Crig::Providers::Gemini::FinishReason::Stop,
+      model_version: "gemini-2.5-pro-preview-05-06",
+      response_id: "resp-1",
+    )
+    document = record.to_json_any
+
+    document["finishReason"].as_s.should eq("STOP")
+    document["modelVersion"].as_s.should eq("gemini-2.5-pro-preview-05-06")
+    document["responseId"].as_s.should eq("resp-1")
+    # An unstated field is omitted, never written as null.
+    document["finishMessage"]?.should be_nil
   end
 end
 
@@ -821,7 +806,6 @@ data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"search","args
 
 data: {"candidates":[{"content":{"parts":[{"text":"done"}],"role":"model"},"finishReason":"Stop"}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":2,"thoughtsTokenCount":1,"totalTokenCount":6}}
 
-data: [DONE]
 
 SSE
     end
@@ -833,14 +817,13 @@ SSE
       Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Search").build
     )
 
-    items = [] of Crig::StreamedAssistantContent(Crig::Providers::Gemini::StreamingCompletionResponse)
+    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
     response.each_item { |item| items << item }
 
     items.any? { |item| item.kind.reasoning_delta? && item.reasoning_delta == "thinking" }.should be_true
     items.any? { |item| item.kind.text? && item.text.not_nil!.text == "done" }.should be_true
     items.any? { |item| item.kind.tool_call? && item.tool_call.not_nil!.function.name == "search" }.should be_true
-    items.last.kind.final?.should be_true
-    response.response.not_nil!.usage_metadata.total_token_count.should eq(6)
+    response.response.not_nil!.usage.not_nil!.total_tokens.should eq(6)
     requests.first["contents"].as_a.first["parts"].as_a.first["text"].as_s.should eq("Search")
 
     http_server.close

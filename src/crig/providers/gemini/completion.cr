@@ -1353,12 +1353,30 @@ module Crig
         Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Other, reason.to_wire)
       end
 
-      enum HarmProbability
-        HarmProbabilityUnspecified
-        Negligible
-        Low
-        Medium
-        High
+      # A rated harm probability. A value this build does not know is carried
+      # verbatim rather than rejecting the rating — and with it the reply — that
+      # states it (upstream `HarmProbability::Unknown`).
+      struct HarmProbability
+        enum Kind
+          HarmProbabilityUnspecified
+          Negligible
+          Low
+          Medium
+          High
+          Unknown
+        end
+
+        getter kind : Kind
+        getter raw : String?
+
+        HarmProbabilityUnspecified = new(Kind::HarmProbabilityUnspecified)
+        Negligible                 = new(Kind::Negligible)
+        Low                        = new(Kind::Low)
+        Medium                     = new(Kind::Medium)
+        High                       = new(Kind::High)
+
+        def initialize(@kind : Kind, @raw : String? = nil)
+        end
 
         def self.parse(value : String) : self
           case value
@@ -1367,57 +1385,131 @@ module Crig
           when "LOW"                          then Low
           when "MEDIUM"                       then Medium
           when "HIGH"                         then High
-          else
-            raise Crig::ProviderError.response("Unknown Gemini harm probability: #{value}")
+          else                                     new(Kind::Unknown, value)
           end
         end
 
-        def self.new(pull : JSON::PullParser)
+        def self.new(pull : JSON::PullParser) : self
           parse(pull.read_string)
+        end
+
+        def unknown? : Bool
+          @kind.unknown?
+        end
+
+        def to_wire : String
+          case @kind
+          in .harm_probability_unspecified? then "HARM_PROBABILITY_UNSPECIFIED"
+          in .negligible?                   then "NEGLIGIBLE"
+          in .low?                          then "LOW"
+          in .medium?                       then "MEDIUM"
+          in .high?                         then "HIGH"
+          in .unknown?                      then @raw || "UNKNOWN"
+          end
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.string(to_wire)
+        end
+
+        def to_s(io : IO) : Nil
+          io << to_wire
         end
       end
 
-      enum HarmCategory
-        HarmCategoryUnspecified
-        HarmCategoryDerogatory
-        HarmCategoryToxicity
-        HarmCategoryViolence
-        HarmCategorySexually
-        HarmCategoryMedical
-        HarmCategoryDangerous
-        HarmCategoryHarassment
-        HarmCategoryHateSpeech
-        HarmCategorySexuallyExplicit
-        HarmCategoryDangerousContent
-        HarmCategoryCivicIntegrity
+      # A rated harm category, with the same verbatim carry of a value this
+      # build does not know (upstream `HarmCategory::Unknown`): Google adds
+      # categories without notice, and the block chunk that names one still has
+      # to describe the block.
+      struct HarmCategory
+        enum Kind
+          HarmCategoryUnspecified
+          HarmCategoryDerogatory
+          HarmCategoryToxicity
+          HarmCategoryViolence
+          HarmCategorySexually
+          HarmCategoryMedical
+          HarmCategoryDangerous
+          HarmCategoryHarassment
+          HarmCategoryHateSpeech
+          HarmCategorySexuallyExplicit
+          HarmCategoryDangerousContent
+          HarmCategoryCivicIntegrity
+          Unknown
+        end
+
+        getter kind : Kind
+        getter raw : String?
+
+        HarmCategoryUnspecified      = new(Kind::HarmCategoryUnspecified)
+        HarmCategoryDerogatory       = new(Kind::HarmCategoryDerogatory)
+        HarmCategoryToxicity         = new(Kind::HarmCategoryToxicity)
+        HarmCategoryViolence         = new(Kind::HarmCategoryViolence)
+        HarmCategorySexually         = new(Kind::HarmCategorySexually)
+        HarmCategoryMedical          = new(Kind::HarmCategoryMedical)
+        HarmCategoryDangerous        = new(Kind::HarmCategoryDangerous)
+        HarmCategoryHarassment       = new(Kind::HarmCategoryHarassment)
+        HarmCategoryHateSpeech       = new(Kind::HarmCategoryHateSpeech)
+        HarmCategorySexuallyExplicit = new(Kind::HarmCategorySexuallyExplicit)
+        HarmCategoryDangerousContent = new(Kind::HarmCategoryDangerousContent)
+        HarmCategoryCivicIntegrity   = new(Kind::HarmCategoryCivicIntegrity)
+
+        def initialize(@kind : Kind, @raw : String? = nil)
+        end
 
         # ameba:disable Metrics/CyclomaticComplexity
         def self.parse(value : String) : self
           case value
-          when "HARM_CATEGORY_UNSPECIFIED" then HarmCategoryUnspecified
-          when "HARM_CATEGORY_DEROGATORY"  then HarmCategoryDerogatory
-          when "HARM_CATEGORY_TOXICITY"    then HarmCategoryToxicity
-          when "HARM_CATEGORY_VIOLENCE"    then HarmCategoryViolence
-          when "HARM_CATEGORY_SEXUALLY"    then HarmCategorySexually
-          when "HARM_CATEGORY_MEDICAL"     then HarmCategoryMedical
-          when "HARM_CATEGORY_DANGEROUS"   then HarmCategoryDangerous
-          when "HARM_CATEGORY_HARASSMENT"  then HarmCategoryHarassment
-          when "HARM_CATEGORY_HATE_SPEECH" then HarmCategoryHateSpeech
-          when "HARM_CATEGORY_SEXUALLY_EXPLICIT"
-            HarmCategorySexuallyExplicit
-          when "HARM_CATEGORY_DANGEROUS_CONTENT"
-            HarmCategoryDangerousContent
-          when "HARM_CATEGORY_CIVIC_INTEGRITY"
-            HarmCategoryCivicIntegrity
-          else
-            raise Crig::ProviderError.response("Unknown Gemini harm category: #{value}")
+          when "HARM_CATEGORY_UNSPECIFIED"       then HarmCategoryUnspecified
+          when "HARM_CATEGORY_DEROGATORY"        then HarmCategoryDerogatory
+          when "HARM_CATEGORY_TOXICITY"          then HarmCategoryToxicity
+          when "HARM_CATEGORY_VIOLENCE"          then HarmCategoryViolence
+          when "HARM_CATEGORY_SEXUALLY"          then HarmCategorySexually
+          when "HARM_CATEGORY_MEDICAL"           then HarmCategoryMedical
+          when "HARM_CATEGORY_DANGEROUS"         then HarmCategoryDangerous
+          when "HARM_CATEGORY_HARASSMENT"        then HarmCategoryHarassment
+          when "HARM_CATEGORY_HATE_SPEECH"       then HarmCategoryHateSpeech
+          when "HARM_CATEGORY_SEXUALLY_EXPLICIT" then HarmCategorySexuallyExplicit
+          when "HARM_CATEGORY_DANGEROUS_CONTENT" then HarmCategoryDangerousContent
+          when "HARM_CATEGORY_CIVIC_INTEGRITY"   then HarmCategoryCivicIntegrity
+          else                                        new(Kind::Unknown, value)
           end
         end
 
         # ameba:enable Metrics/CyclomaticComplexity
 
-        def self.new(pull : JSON::PullParser)
+        def self.new(pull : JSON::PullParser) : self
           parse(pull.read_string)
+        end
+
+        def unknown? : Bool
+          @kind.unknown?
+        end
+
+        def to_wire : String
+          case @kind
+          in .harm_category_unspecified?       then "HARM_CATEGORY_UNSPECIFIED"
+          in .harm_category_derogatory?        then "HARM_CATEGORY_DEROGATORY"
+          in .harm_category_toxicity?          then "HARM_CATEGORY_TOXICITY"
+          in .harm_category_violence?          then "HARM_CATEGORY_VIOLENCE"
+          in .harm_category_sexually?          then "HARM_CATEGORY_SEXUALLY"
+          in .harm_category_medical?           then "HARM_CATEGORY_MEDICAL"
+          in .harm_category_dangerous?         then "HARM_CATEGORY_DANGEROUS"
+          in .harm_category_harassment?        then "HARM_CATEGORY_HARASSMENT"
+          in .harm_category_hate_speech?       then "HARM_CATEGORY_HATE_SPEECH"
+          in .harm_category_sexually_explicit? then "HARM_CATEGORY_SEXUALLY_EXPLICIT"
+          in .harm_category_dangerous_content? then "HARM_CATEGORY_DANGEROUS_CONTENT"
+          in .harm_category_civic_integrity?   then "HARM_CATEGORY_CIVIC_INTEGRITY"
+          in .unknown?                         then @raw || "UNKNOWN"
+          end
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.string(to_wire)
+        end
+
+        def to_s(io : IO) : Nil
+          io << to_wire
         end
       end
 
@@ -1566,6 +1658,17 @@ module Crig
         getter safety_ratings : Array(SafetyRating)?
 
         def initialize(@block_reason : BlockReason? = nil, @safety_ratings : Array(SafetyRating)? = nil)
+        end
+
+        # The ratings a block is explained by, formatted for the refusal's
+        # message (upstream's `, safety_ratings=[CATEGORY=PROBABILITY, …]`), or
+        # nothing when the feedback carries none.
+        def ratings_summary : String
+          ratings = @safety_ratings
+          return "" if ratings.nil? || ratings.empty?
+
+          entries = ratings.map { |rating| "#{rating.category.to_wire}=#{rating.probability.to_wire}" }
+          ", safety_ratings=[#{entries.join(", ")}]"
         end
       end
 
@@ -1752,6 +1855,8 @@ module Crig
         getter usage_metadata : UsageMetadata?
         @[JSON::Field(key: "modelVersion")]
         getter model_version : String?
+        # The service's in-band abort, when it sent one instead of a reply.
+        getter error : JSON::Any?
 
         def initialize(
           @response_id : String = "",
@@ -1759,6 +1864,7 @@ module Crig
           @prompt_feedback : PromptFeedback? = nil,
           @usage_metadata : UsageMetadata? = nil,
           @model_version : String? = nil,
+          @error : JSON::Any? = nil,
         )
         end
 
@@ -1777,13 +1883,15 @@ module Crig
         # a reason this version does not know is by definition unknown too, so
         # both travel as a retryable provider response carrying the reason as
         # the code. `BLOCK_REASON_UNSPECIFIED` names no block (upstream #2500).
+        # The safety ratings travel in the message, so the refusal says which
+        # rating decided it.
         def self.blocked_prompt_error(feedback : PromptFeedback) : Crig::ProviderError?
           block_reason = feedback.block_reason
           return unless block_reason
           return if block_reason.kind.block_reason_unspecified?
 
           reason = block_reason.to_wire
-          message = "Gemini blocked the prompt: block_reason=#{reason}"
+          message = "Gemini blocked the prompt: block_reason=#{reason}#{feedback.ratings_summary}"
           response = case block_reason.kind
                      in .safety?, .blocklist?, .prohibited_content?
                        Crig::ProviderResponseError.without_status(message).with_code(reason).with_refusal(true)
@@ -1793,88 +1901,6 @@ module Crig
                        return
                      end
           Crig::ProviderError.preserved(response)
-        end
-
-        private def no_candidate_error : NoReturn
-          if feedback = @prompt_feedback
-            if error = GenerateContentResponse.blocked_prompt_error(feedback)
-              raise error
-            end
-          end
-          raise Crig::ProviderError.response("No response candidates in response")
-        end
-
-        def to_completion_response : Crig::Completion::CompletionResponse(self) # ameba:disable Metrics/CyclomaticComplexity
-          candidate = @candidates.first? || no_candidate_error
-
-          if error = GenerateContentResponse.tool_protocol_error?(candidate.finish_reason, candidate.finish_message)
-            raise error
-          end
-
-          content = candidate.content || raise Crig::ProviderError.response(
-            "Gemini candidate missing content (finish_reason=#{candidate.finish_reason || "unknown"}, finish_message=#{candidate.finish_message || "no finish message provided"})"
-          )
-
-          choice = content.parts.map do |part|
-            case part.part.kind
-            in .text?
-              text = part.part.text || ""
-              if part.thought
-                Crig::Completion::AssistantContent.new(
-                  Crig::Completion::AssistantContent::Kind::Reasoning,
-                  reasoning: Crig::Completion::Reasoning.new_with_signature(text, part.thought_signature),
-                  reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Gemini::ISSUER),
-                )
-              else
-                if signature = part.thought_signature
-                  extras = Crig::Providers::Gemini.text_signature_extras(
-                    Crig::Providers::Gemini::GEMINI_TEXT_EXTRAS_KEY,
-                    signature,
-                  )
-                  Crig::Completion::AssistantContent.text(text, extras)
-                else
-                  Crig::Completion::AssistantContent.text(text)
-                end
-              end
-            in .inline_data?
-              inline_data = part.part.inline_data.as(Blob)
-              media_type = Crig::Completion::MimeType.from_mime_type(inline_data.mime_type)
-              if media_type && media_type.kind.image?
-                Crig::Completion::AssistantContent.image_base64(
-                  inline_data.data,
-                  media_type.image,
-                  Crig::Completion::ImageDetail::Auto,
-                )
-              else
-                raise Crig::ProviderError.response("Unsupported media type #{inline_data.mime_type}")
-              end
-            in .function_call?
-              function_call = part.part.function_call.as(FunctionCall)
-              Crig::Completion::AssistantContent.new(
-                Crig::Completion::AssistantContent::Kind::ToolCall,
-                tool_call: Crig::Completion::ToolCall.new(
-                  function_call.id || function_call.name,
-                  Crig::Completion::ToolFunction.new(function_call.name, function_call.args),
-                  function_call.id,
-                  part.thought_signature,
-                  provider: function_call.id.try { |id| Crig::Completion::ProviderCallId.new(id) },
-                ),
-              )
-            in .function_response?, .file_data?, .executable_code?, .code_execution_result?
-              raise Crig::ProviderError.response("Response did not contain a message or tool call")
-            end
-          end
-
-          usage = @usage_metadata ? @usage_metadata.try(&.token_usage) : Crig::Completion::Usage.new
-
-          Crig::Completion::CompletionResponse(self).new(
-            Crig::OneOrMany(Crig::Completion::AssistantContent).many(choice),
-            usage || Crig::Completion::Usage.new,
-            self,
-            response_id: @response_id,
-            provider: Crig::Providers::Gemini::PROVIDER_NAME,
-            finish_reason: Gemini.normalize_finish_reason(candidate.finish_reason),
-          )
         end
       end
 
@@ -1911,21 +1937,29 @@ module Crig
           raise error.into_provider_error
         end
 
+        # One unary reply, through the GenerateContent wire (upstream
+        # `Model<GenerateContent, T>`): the wire builds the body, addresses the
+        # endpoint and decodes the reply, and the driver folds it.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          request_model = Gemini.resolve_request_model(@model, request)
-          payload = build_request(request)
-          path = Gemini.completion_endpoint(request_model)
+          wire_model.call(request)
+        end
 
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            path,
-            payload.to_json,
-            Crig::Providers::Gemini::PROVIDER_NAME,
-            @model,
-            request.preamble,
-          ) do |parsed|
-            GenerateContentResponse.from_json(parsed.to_json).to_completion_response
-          end
+        # One streamed reply, through the same wire and the same decoder, so a
+        # turn's unary and streamed shapes normalize identically.
+        def stream(request : Crig::Completion::Request::CompletionRequest)
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
+        end
+
+        # The wire bound to a transport rooted at this client's API root.
+        private def wire_model
+          Crig::Driver::Model.new(
+            Wire::GenerateContent.new(@client.config, @model),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
       end
 
@@ -1974,6 +2008,53 @@ module Crig
 
       def self.resolve_request_model(default_model : String, completion_request : Crig::Completion::Request::CompletionRequest) : String
         completion_request.model || default_model
+      end
+
+      # Remove thought signatures from every part before the newest user text
+      # content (upstream `drop_finished_signatures`): the turns the model has
+      # finished re-send none of them, which keeps Gemini 3 from re-expanding
+      # (and re-billing) reasoning it already produced. Only the signature keys
+      # go; every other field is unchanged.
+      def self.drop_finished_signatures(contents : Array(Content)) : Nil
+        current = contents.rindex do |content|
+          content.role.try(&.user?) == true &&
+            content.parts.any?(&.part.kind.text?) &&
+            !content.parts.any?(&.part.kind.function_response?)
+        end
+        return unless current
+
+        current.times do |content_index|
+          content = contents[content_index]
+          content.parts.each_with_index do |part, index|
+            next if part.thought_signature.nil? && part.additional_params.nil?
+
+            params = part.additional_params
+            if object = params.try(&.as_h?)
+              object.delete("thoughtSignature")
+              object.delete("thought_signature")
+            end
+            content.parts[index] = Part.new(
+              part.part,
+              thought: part.thought,
+              thought_signature: nil,
+              additional_params: params,
+            )
+          end
+        end
+      end
+
+      # The wire name of a part kind, for error and warning messages (upstream
+      # `part_kind_name`).
+      def self.part_kind_name(part : PartKind) : String
+        case part.kind
+        in .text?                  then "text"
+        in .inline_data?           then "inlineData"
+        in .function_call?         then "functionCall"
+        in .function_response?     then "functionResponse"
+        in .file_data?             then "fileData"
+        in .executable_code?       then "executableCode"
+        in .code_execution_result? then "codeExecutionResult"
+        end
       end
 
       def self.completion_endpoint(model : String) : String

@@ -10,9 +10,9 @@ end
 
 describe "Gemini unary finish reasons" do
   it "normalizes documented stop, length, and filter terminals" do
-    gemini_response_with_finish_reason("STOP").to_completion_response.finish_reason.not_nil!.kind.stop?.should be_true
-    gemini_response_with_finish_reason("MAX_TOKENS").to_completion_response.finish_reason.not_nil!.kind.length?.should be_true
-    gemini_response_with_finish_reason("SAFETY").to_completion_response.finish_reason.not_nil!.kind.content_filter?.should be_true
+    gemini_unary(gemini_response_with_finish_reason("STOP").to_json).finish_reason.not_nil!.kind.stop?.should be_true
+    gemini_unary(gemini_response_with_finish_reason("MAX_TOKENS").to_json).finish_reason.not_nil!.kind.length?.should be_true
+    gemini_unary(gemini_response_with_finish_reason("SAFETY").to_json).finish_reason.not_nil!.kind.content_filter?.should be_true
   end
 
   it "maps each remaining documented non-error terminal to its vendor spelling" do
@@ -45,11 +45,15 @@ describe "Gemini unary finish reasons" do
     reason.kind.unknown?.should be_true
     reason.to_wire.should eq("FINISH_REASON_FUTURE")
     reason.to_json.should eq(%("FINISH_REASON_FUTURE"))
-    response.to_completion_response.finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
+    # The same reason through the wire: content and usage stay intact, and the
+    # terminal maps to `Other` verbatim.
+    folded = gemini_unary(response.to_json)
+    folded.choice.size.should eq(1)
+    folded.finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
   end
 
   it "keeps streaming candidates with unknown terminals parseable" do
-    stream = Crig::Providers::Gemini::StreamGenerateContentResponse.from_json(%({
+    stream = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
       "candidates":[{
         "content":{"role":"model","parts":[{"text":"done"}]},"finishReason":"FINISH_REASON_FUTURE"
       }]

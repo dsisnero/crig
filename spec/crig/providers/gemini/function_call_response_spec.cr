@@ -12,13 +12,13 @@ end
 
 describe "Gemini function-call responses" do
   it "preserves the provider correlation ID on normalized tool calls" do
-    tool_call = gemini_function_call_response("call-123").to_completion_response.choice.first.tool_call.not_nil!
+    tool_call = gemini_unary(gemini_function_call_response("call-123").to_json).choice.first.tool_call.not_nil!
 
     tool_call.id.should eq("call-123")
     tool_call.provider.not_nil!.call_id.should eq("call-123")
   end
 
   it "upgrades a STOP terminal with function calls to tool_calls" do
-    gemini_function_call_response.to_completion_response.finish_reason.not_nil!.kind.tool_calls?.should be_true
+    gemini_unary(gemini_function_call_response.to_json).finish_reason.not_nil!.kind.tool_calls?.should be_true
   end
 end

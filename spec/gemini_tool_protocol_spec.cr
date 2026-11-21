@@ -13,7 +13,7 @@ describe "Gemini Tool Protocol Finish Reason Errors" do
     })
 
     expect_raises(Crig::ProviderError, /Gemini stopped/) do
-      Crig::Providers::Gemini::GenerateContentResponse.from_json(json).to_completion_response
+      gemini_unary(json)
     end
   end
 
@@ -28,8 +28,9 @@ describe "Gemini Tool Protocol Finish Reason Errors" do
       "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 5, "totalTokenCount": 15}
     })
 
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(json).to_completion_response
+    response = gemini_unary(json)
     response.raw_response.should_not be_nil
+    response.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
   end
 end
 

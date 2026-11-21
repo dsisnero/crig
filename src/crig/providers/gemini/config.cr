@@ -41,6 +41,12 @@ module Crig
           self.class.new(api_key, @base_url)
         end
 
+        # The `generateContent` / `streamGenerateContent` completion wire
+        # (upstream `GeminiConfig::completion`).
+        def completion(model : String) : Wire::GenerateContent
+          Wire::GenerateContent.new(self, model)
+        end
+
         # The batch embedding wire (upstream `GeminiConfig::embedding`): the
         # caller's width, else the model's published one, else `768`.
         def embedding(model : String, ndims : Int32? = nil) : Wire::Embeddings

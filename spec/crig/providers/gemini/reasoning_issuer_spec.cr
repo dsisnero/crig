@@ -21,11 +21,9 @@ end
 
 describe "Gemini reasoning issuer (v0.43)" do
   it "attributes a decoded thought part to Gemini" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(
+    completion = gemini_unary(
       %({"candidates":[{"content":{"role":"model","parts":[{"text":"thought","thought":true}]},"finishReason":"STOP"}]})
     )
-
-    completion = response.to_completion_response
     completion.choice.first.reasoning_issuer.not_nil!.name.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
   end
 

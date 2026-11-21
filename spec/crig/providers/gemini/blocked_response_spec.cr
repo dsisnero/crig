@@ -9,7 +9,7 @@ describe Crig::Providers::Gemini::GenerateContentResponse do
     response.response_id.should be_empty
     response.candidates.should be_empty
     expect_raises(Crig::ProviderError, /Gemini blocked the prompt: block_reason=SAFETY/) do
-      response.to_completion_response
+      gemini_unary(%({"promptFeedback":{"blockReason":"SAFETY"}}))
     end
   end
 end
