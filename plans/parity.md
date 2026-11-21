@@ -289,8 +289,41 @@ Phase 13's ledger drain is finished.
    fixture routes + `chiasmus_search`):
    - **OpenAI's route-dispatching wire** (22 rows): `wire::route::OpenAiWire` with
      `OpenAiEvent`/`OpenAiDecoder`, plus the `DialectHooks`/`CompletionEnvelope`/
-     `ModalityEnvelope` hooks (3 rows). The largest single slice.
-   - **Gemini's generate-content wire** — the ledger says the *behavior* is
+     `ModalityEnvelope` hooks (3 rows). The largest single slice. **Logic, from
+     deepwiki** (`ask_wiki_question`, 2026-11-20): the route is the config's
+     `route` override, else the dialect's `completion_route`, and a dialect's
+     `model_route` hook may refine it while constructing the completion wire
+     (OpenAI defaults to `Responses`, Groq to `Chat`, `with_route` picks the
+     other); `CompletionEnvelope` is a callback over (config, request,
+     authenticated builder) applied by *either* completion encoder after the
+     shared auth/identity step, while `ModalityEnvelope` is a callback over
+     (config, finished request) that stamps **modality** requests only
+     (Copilot sets both). The adapter's own dispatch order and
+     `OpenAiEvent`/`OpenAiDecoder` variants are **not** in the wiki — read
+     `vendor/rig/crates/rig-core/src/providers/openai/wire/route.rs` for those
+     exact shapes.
+   - **Gemini's generate-content wire** — **logic, from deepwiki**
+     (`ask_wiki_question`, 2026-11-20, and it is precise enough to implement
+     from): a frame is a chunk when it carries `candidates`, `usageMetadata`,
+     `promptFeedback` or `error` (a `responseId`-only frame is metadata; other
+     JSON is `Unknown`); parts are read from `candidates[0]`, a changed non-empty
+     `responseId`/`modelVersion` is tracked, and each `usageMetadata` is reported
+     while the latest is kept for the finish; in-band `error` and blocked
+     `promptFeedback` are failures. Text → a text block; `thought: true` →
+     reasoning (unredacted); consecutive same-kind parts append into the open
+     block, a signed part starts a new block when the open run is already signed,
+     and empty text without a signature is ignored; a lone `thoughtSignature`
+     attaches to the current block (or is held for the next); a function call is
+     one whole call block (`{}` when args are omitted, an invalid name is warned
+     and skipped); non-thought `inlineData` with an image MIME type is an image
+     block; unmodeled parts are opaque, replayable when they carry data beyond
+     metadata. Grounding metadata is recalculated per chunk, citations accumulate
+     and are emitted at the end. The latest `finishReason` wins (`STOP`/`LENGTH`
+     and non-failure reasons are *held*, because a hosted-tool round can send an
+     intermediate finish; other mapped failures end immediately), and `eof()`
+     ends: no finish reason at all → `ProviderError::Truncated`, else close open
+     blocks and emit the finish with reason, usage, response id and model version.
+     The ledger says the *behavior* is
      `ported` (the legacy client builds the request in
      `completion.cr#create_request_body` and parses the stream inline in
      `streaming.cr#parse_streaming_choices`), and only
@@ -330,7 +363,9 @@ make inventory                         # 3721 items tracked, 0 stale, 0 missing
 Last green at the isolation commit (this diff; `make format`, `make lint`,
 `make test`, `make inventory`): 513 linted files, 4,058 passing examples, 3,721
 ledger items (3,411 `ported`, 60 `missing`, 83 `partial`, 167 documented
-divergences). The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
+divergences). The two remaining Phase 9 slices now carry the deepwiki-distilled
+logic in **Next up**, so the next session starts from it and reads `vendor/` only
+for the exact shapes. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
 to keep build artifacts on the internal volume; the full suite ran with
 loopback HTTP access for the provider integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
