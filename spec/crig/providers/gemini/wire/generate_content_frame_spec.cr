@@ -34,6 +34,18 @@ describe Frame do
     Frame.classify("not json").should eq(Frame::Kind::Corrupt)
   end
 
+  it "merges a part into the open block, or starts one" do
+    # Consecutive text (or thought) parts append; a signature on the open run
+    # ends it; empty unsigned text says nothing; another kind starts a block.
+    Frame.merge(:text, false, :text, false, false).should eq(Frame::Merge::Append)
+    Frame.merge(:reasoning, false, :reasoning, false, false).should eq(Frame::Merge::Append)
+    Frame.merge(:text, true, :text, false, true).should eq(Frame::Merge::New)
+    Frame.merge(nil, false, :text, false, false).should eq(Frame::Merge::New)
+    Frame.merge(:text, false, :reasoning, false, false).should eq(Frame::Merge::New)
+    Frame.merge(:text, false, :text, true, false).should eq(Frame::Merge::Ignore)
+    Frame.merge(:text, false, :text, true, true).should eq(Frame::Merge::Append)
+  end
+
   it "holds a finish reason a later chunk may supersede" do
     # Upstream's decoder does not end on STOP or a token ceiling: a hosted-tool
     # round can send an intermediate finish first (deepwiki, 2026-11-20).

@@ -183,7 +183,7 @@ behavior one.
 
 **Confirm the baseline first**: the last commit is the completion writer
 (`port: the generate-content frame classification`), and the gates must report
-**513 linted files, 0 failures**, **4,063 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+**513 linted files, 0 failures**, **4,064 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -364,12 +364,12 @@ round-trips, which are now in.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 513 files, 0 failures (~10 min first compile)
-crystal spec                           # 4063 examples, 0 failures, 0 errors
+crystal spec                           # 4064 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green at the isolation commit (this diff; `make format`, `make lint`,
-`make test`, `make inventory`): 513 linted files, 4,063 passing examples, 3,721
+`make test`, `make inventory`): 513 linted files, 4,064 passing examples, 3,721
 ledger items (3,411 `ported`, 56 `missing`, 84 `partial`, 170 documented
 divergences). The two remaining Phase 9 slices now carry the deepwiki-distilled
 logic in **Next up**, so the next session starts from it and reads `vendor/` only
@@ -670,7 +670,9 @@ override them with `JevConfig#with_endpoint` / `#model`.
   and the SSE stream share. Cells:
   `spec/crig/providers/gemini/wire/generate_content_frame_spec.cr` (4). The row
   stays `missing` with the remaining halves named in its note: the part merging
-  (text/thought/signature/function call/inline image/opaque) and `eof()` — all
+  (the merge rule, `GenerateContentFrame.merge`, now landed: consecutive same-kind
+  parts append, a signed open run ends, empty unsigned text says nothing) and
+  `eof()` — all
   from existing helpers, so still a move, not new logic. **The held finish reason
   landed with it**: `GenerateContentFrame.held?` says STOP, a token ceiling and
   "no reason yet" are held (a hosted-tool round can send an intermediate finish)
