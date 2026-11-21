@@ -163,7 +163,8 @@ describe "Gemini cached-content model verbs" do
 
     model.wire.page_size.should eq(25)
     model.name.should eq("gcp.gemini")
-    # The legacy client surface is still reachable under its own name.
-    client.cached_content_client(page_size: 25).page_size.should eq(25)
+    # The legacy `cachedContents` client is retired: the wire model's verbs are
+    # the only cache surface, as upstream's are.
+    client.responds_to?(:cached_content_client).should be_false
   end
 end

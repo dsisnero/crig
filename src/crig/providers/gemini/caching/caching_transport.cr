@@ -46,23 +46,16 @@ module Crig
         # failure a request it cannot build or read raises is the wrapped
         # transport's own `ProviderError`.
         #
-        # Upstream wraps a `Model<GenerateContent, T>` through
-        # `Model::caching(&book)`. The port has no Gemini generate-content wire
-        # yet (the provider's completion surface is still a legacy client), so
-        # there is no such model to wrap; take the transport directly and build
-        # the model it should serve:
+        # Callers reach this through `Model#caching(&book)`, as upstream wraps a
+        # `Model<GenerateContent, T>` (see `model_caching.cr`):
         #
         # ```
         # book = Crig::Providers::Gemini::Caching::CacheBook.new
-        # transport = Crig::Providers::Gemini::Caching::Transport.new(
-        #   Crig::Driver::HttpTransport.new(client),
-        #   client.config,
-        #   book,
-        # )
+        # model = client.completion("gemini-2.5-flash").caching(book)
         # ```
         #
-        # `Model::caching(&book)` lands with that wire; it is registered in
-        # `plans/v43.md` Phase 8.
+        # Building it directly is what a caller does when it holds the wire and
+        # the transport apart, and what this transport's own cells do.
         class Transport(T)
           include Crig::Wire::Transport
 

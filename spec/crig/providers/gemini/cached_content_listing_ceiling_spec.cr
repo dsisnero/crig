@@ -15,8 +15,8 @@ module Crig::Providers::Gemini
         )
       end
 
-      with_cached_contents_client(responses.to_a) do |caches, server|
-        listed = caches.list
+      with_cached_contents_model(responses.to_a) do |caches, server|
+        listed = caches.list_cached_contents
 
         listed.size.should eq(ceiling)
         server.requests.size.should eq(ceiling)
@@ -24,11 +24,11 @@ module Crig::Providers::Gemini
     end
 
     it "stops on a repeated cursor rather than re-sending it" do
-      with_cached_contents_client([
+      with_cached_contents_model([
         ScriptedCacheResponse.new(200, %({"cachedContents":[{"name":"cachedContents/a"}],"nextPageToken":"same"})),
         ScriptedCacheResponse.new(200, %({"cachedContents":[{"name":"cachedContents/b"}],"nextPageToken":"same"})),
       ]) do |caches, server|
-        caches.list.map(&.name).should eq(["cachedContents/a", "cachedContents/b"])
+        caches.list_cached_contents.map(&.name).should eq(["cachedContents/a", "cachedContents/b"])
         server.requests.size.should eq(2)
       end
     end

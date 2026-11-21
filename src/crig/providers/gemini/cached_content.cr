@@ -343,118 +343,6 @@ module Crig
         false
       end
 
-      # The `cachedContents` resource client: the create/get/list/update/delete
-      # lifecycle over a Gemini client (upstream #2375).
-      class CachedContentClient
-        getter client : Client
-        getter page_size : Int32
-
-        def initialize(@client : Client, @page_size : Int32 = MAX_CACHE_PAGE_SIZE)
-        end
-
-        def with_page_size(page_size : Int32) : self
-          self.class.new(@client, page_size)
-        end
-
-        def create(new : NewCachedContent) : CachedContent
-          validate_cache(new)
-          response = @client.post_json(CACHED_CONTENTS_PATH, new.to_json_value.to_json)
-          decode(response).resource
-        end
-
-        def get(name : String) : CachedContent
-          path = resource_path(name)
-          decode(@client.get(path), name).resource
-        end
-
-        # List every cached content, following the pages until the cursor is
-        # absent or empty, a repeated cursor would re-send the same request, or
-        # the page ceiling is reached. Each guard other than normal exhaustion
-        # warns, since the caller only sees the pages fetched so far
-        # (upstream #2379).
-        def list : Array(CachedContent)
-          entries = [] of CachedContent
-          token : String? = nil
-          pages = 0
-          hit_ceiling = false
-          loop do
-            reply = decode(@client.get(list_path(token)))
-            entries.concat(reply.entries)
-            pages += 1
-            next_token = reply.next_page_token
-            break if next_token.nil?
-            if next_token == token
-              Log.warn { "cached content listing repeated its pagination cursor; returning the pages fetched so far" }
-              break
-            end
-            if pages >= MAX_LISTING_PAGES
-              hit_ceiling = true
-              break
-            end
-            token = next_token
-          end
-          if hit_ceiling
-            Log.warn { "cached content listing hit its #{MAX_LISTING_PAGES}-page ceiling with a cursor still advancing; returning the pages fetched so far" }
-          end
-          entries
-        end
-
-        def update_expiry(name : String, expiry : CacheExpiry) : CachedContent
-          path = resource_path(name)
-          field, value = expiry_field_and_value(expiry)
-          body = {field => value}.to_json
-          decode(@client.patch_json("#{path}?updateMask=#{field}", body), name).resource
-        end
-
-        def delete(name : String) : Nil
-          path = resource_path(name)
-          decode(@client.delete(path), name).entries
-          nil
-        end
-
-        # A request the client cannot build is reported as the request failure
-        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
-        private def resource_path(name : String) : String
-          Gemini.cached_content_resource_path(name)
-        rescue error : Crig::EncodeError
-          raise error.into_provider_error
-        end
-
-        private def validate_cache(new : NewCachedContent) : Nil
-          new.validate
-        rescue error : Crig::EncodeError
-          raise error.into_provider_error
-        end
-
-        private def list_path(token : String?) : String
-          params = URI::Params.new
-          params["pageSize"] = @page_size.to_s
-          params["pageToken"] = token if token
-          "#{CACHED_CONTENTS_PATH}?#{params}"
-        end
-
-        private def expiry_field_and_value(expiry : CacheExpiry) : Tuple(String, String)
-          if expiry.kind.ttl?
-            {"ttl", expiry.value}
-          else
-            {"expireTime", expiry.value}
-          end
-        end
-
-        # A non-2xx reply is triaged by status, never deserialized. When
-        # `name` is present its 403/404 becomes a `CacheExpired` failure;
-        # every other status keeps its provider response (upstream #2379).
-        private def decode(response : HTTP::Client::Response, name : String? = nil) : CachedContentReply
-          if response.status_code >= 400
-            error = Crig::ProviderError.from_http_response(response.status_code, response.body)
-              .with_response_headers(response.headers)
-            error = Gemini.on_handle(error, name) if name
-            raise error
-          end
-          Gemini.classify_cached_content_reply(response.body)
-        end
-      end
-
       struct Client
         # Gemini's explicit context cache on its own wire (upstream
         # `client/gemini.rs`'s `cached_contents`): create, read, list, update the
@@ -468,13 +356,6 @@ module Crig
               Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url)),
             ),
           )
-        end
-
-        # The port's own `cachedContents` client, which predates the wire: it
-        # owns its transport instead of driving one. Retiring it in favour of
-        # the model's verbs is registered in `plans/v43.md` Phase 8.
-        def cached_content_client(page_size : Int32 = MAX_CACHE_PAGE_SIZE) : CachedContentClient
-          CachedContentClient.new(self, page_size)
         end
       end
     end
