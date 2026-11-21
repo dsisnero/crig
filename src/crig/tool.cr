@@ -323,9 +323,26 @@ module Crig
     abstract def parameters : JSON::Any
     abstract def call(args : String) : String
 
-    # Context-aware execution. Defaults to `call`, discarding the context;
-    # tools that observe or publish ToolContext metadata override this.
+    # Context-aware execution (upstream `Tool::execute`): the caller's context is
+    # **not** what a tool writes into. The tool runs against its own dispatch
+    # context (`ToolContext#for_dispatch`), and only a finished execution's result
+    # is accepted by the caller's context (`accept_dispatch_result`). That seam is
+    # what makes a tool which gives up mid-call leave the caller's inbound values,
+    # its prior result and its scope untouched
+    # (`tool/contextual/tests.rs::cancelling_inline_execution_preserves_the_callers_context`).
+    #
+    # A tool overrides `execute_in_context`, never this.
     def execute(args : String, context : Tool::ToolContext) : Tool::ToolResult
+      dispatch = context.for_dispatch
+      result = execute_in_context(args, dispatch)
+      context.accept_dispatch_result(dispatch)
+      result
+    end
+
+    # One execution against the dispatch context it was given. Defaults to `call`,
+    # discarding the context; tools that observe or publish ToolContext metadata
+    # override this.
+    def execute_in_context(args : String, context : Tool::ToolContext) : Tool::ToolResult
       Tool::ToolResult.success(Tool::ToolOutput.text(call(args)))
     end
   end
@@ -353,7 +370,7 @@ module Crig
     )
     end
 
-    def execute(args : String, context : Tool::ToolContext) : Tool::ToolResult
+    def execute_in_context(args : String, context : Tool::ToolContext) : Tool::ToolResult
       @callback.call(args, context)
     end
 
