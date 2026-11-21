@@ -283,13 +283,111 @@ Phase 13's ledger drain is finished.
 
 2. **Phase 9's remaining wires** (32 ledger rows), sharpened by the 2026-11-20
    sweep (ledger rows + the fixture routes + `chiasmus_search`):
-   - **Gemini's Interactions wire** (~7 rows): `Interactions`,
-     `InteractionResume`, `InteractionsEvent`/`InteractionsDecoder`, `after_event`
-     — again beside a hand-rolled builder (`interactions_api.cr`), so the same
-     replace-and-retire shape GenerateContent just took, then the three client
-     doors (`interaction`, `interactions`, `interaction_resumed`). Read
-     `vendor/rig/crates/rig-core/src/providers/gemini/interactions_api/` for the
-     exact shapes; the streaming decoder's cells are in its `streaming/tests.rs`.
+   - **Gemini's Interactions wire** (19 rows, not the 7 it was registered with):
+     the step protocol first, then `Interactions`/`InteractionResume`,
+     `InteractionsEvent`/`InteractionsDecoder`, `after_event`, and the three
+     client doors — again beside the hand-rolled builder
+     (`interactions_api.cr`), so the same replace-and-retire shape
+     GenerateContent just took. **The logic below is verified against
+     `vendor/rig/crates/rig-core/src/providers/gemini/` (source), not the wiki,
+     which was wrong on five points — they are called out so a later session does
+     not re-derive them:**
+     - **Wires** (`interactions_api/mod.rs`): both are `Op = Completion`, both
+       use `InteractionsDecoder`. `Interactions::describe` sets the *model* and
+       per-mode telemetry — **Unary → `GenAiOperation::Interactions`, Streaming
+       → `InteractionsStreaming`** (the wiki said `Chat` for both; the port's
+       `GenAiOperation` already has both). `InteractionResume::describe` sets **no
+       model** (the resource supplies it), same telemetry.
+     - **`Interactions::encode`**: `replayable_to(&[ISSUER])`, then
+       `create_request_body(model, request, Some(streaming))` — note the mode is
+       **in the body** (`stream: true`) as well as the path; unary is
+       `POST /v1beta/interactions` framed `Whole`, streaming is the same path
+       with `?alt=sse` framed `Sse`; headers `Content-Type: application/json`
+       plus `x-goog-api-key` (`GeminiConfig::INTERACTIONS_KEY_HEADER`), and the
+       URI is `interactions_uri` (no `?key=`). `trace_json` targets Completions
+       or Streaming by mode.
+     - **`InteractionResume::encode`**: unary `GET /v1beta/interactions/{id}`
+       framed `Whole`; streaming
+       `build_interaction_stream_path(id, last_event_id) + "&alt=sse"` framed
+       `Sse`, where the path is `?stream=true[&last_event_id=…]` (the port already
+       has `build_interaction_stream_path`). **The whole request is ignored
+       (`_request`)**: the wiki's claim that a resumed read "rejects options,
+       provider options, `additional_params` and additional tools" is not in the
+       source. `after_event(id)` just sets `last_event_id`, and
+       `GeminiConfig#interaction_resumed(id, last_event_id)` is
+       `interaction(id)` plus `after_event` when an id is given.
+     - **Frames** (`streaming.rs`): `KNOWN_EVENT_TYPES` is exactly
+       `interaction.created`, `interaction.completed`,
+       `interaction.status_update`, `step.start`, `step.delta`, `step.stop`,
+       `error`. `classify` is `classify_or_untagged("event_type", …)`: an
+       untagged frame falls back to `classify_marker_keyed_frame` with markers
+       `["steps", "status", "usage", "object", "id"]` for a whole `Interaction`,
+       while a **tagged** frame that fails its decode stays corrupt (it must not
+       pass as a whole interaction). `InteractionsEvent` is `Sse(InteractionSseEvent)`
+       | `Whole(Interaction)`.
+     - **`InteractionSseEvent`**: `interaction.created`/`completed` carry
+       `interaction` + optional `event_id`; `status_update` carries
+       `interaction_id` (serde `default`: absent when the interaction is not
+       stored) + `status`; `step.start` carries `index: u32` + `step`;
+       `step.delta` carries `index` + `delta`; `step.stop` carries `index`;
+       `error` carries `{code, message}`.
+     - **`Step`** (13 variants): `UserInput { content }` and
+       `ModelOutput { content }` (both `#[serde(default)]`, because a streaming
+       announcement may omit content), then `Thought`, `FunctionCall`,
+       `FunctionResult`, `CodeExecutionCall/Result`, `UrlContextCall/Result`,
+       `GoogleSearchCall/Result`, `McpServerToolCall/Result`,
+       `FileSearchResult`. `Interaction#output_contents` is
+       `steps.iter().flat_map(Step::output_contents)`, so a **whole resource
+       decodes by walking its steps' contents** (the wiki's "starts and stops
+       each listed step" is not what the code does).
+     - **`decode`**: `step.start` — a `FunctionCall` step opens a *pending* call
+       (`call_fragment(index, id, name)`) and never closes it (arguments may
+       arrive later), announcing its arguments only when they are a non-empty
+       object (an announcement is a fallback, never concatenated with later
+       deltas); any other step writes `step_start_chunks` (a `ModelOutput`'s
+       content items, or a single call). `step.delta` — `arguments` append only
+       while `pending_name(index)` is non-empty (else drop + warn);
+       `thought_summary` of kind text writes thought text; `thought_signature`
+       calls `thoughts.signature` (a signature must survive with no text);
+       everything else maps through `delta_content` → `content_chunk`.
+       `step.stop` — `close_pending(index, IfMalformed::Fail)` and nothing else
+       (**no** provider item is assigned; the wiki said one is).
+       `interaction.completed` — closes every still-pending call with `Fail`,
+       closes the text part and the thoughts, writes the native record
+       (`{usage, interaction, model_version}`, `model_version` from
+       `interaction.model`) as `raw`, and ends with the finish reason from the
+       status, `response_id = interaction.id`, `model = model_version`.
+       `interaction.created` and `status_update` change nothing in the fold;
+       `error` is `ProviderError::from_provider_body(json!(event))` — no HTTP
+       status is invented.
+     - **Finish reasons** (`map_interaction_status`): `Completed → Stop`,
+       `RequiresAction → ToolCalls`, `BudgetExceeded → Length`, and
+       **everything else — `Incomplete` and the failed statuses included — is
+       `Other(<SCREAMING_SNAKE wire name>)`**. The wiki's
+       "incomplete/budget_exceeded → length, failed → …" is wrong.
+     - **Content mapping**: `content_chunk` writes non-empty `Text` as text,
+       `FunctionCall` as a call (a nameless call is skipped), `Thought` as
+       thought text + signature (skipped when both are empty), and `Image` as
+       raw metadata under `GEMINI_RAW_CONTENT_KEY`; every other content is
+       skipped. Empty text is skipped; a text chunk starts a block only after
+       `thoughts.boundary`.
+     - Cells to port: `streaming/tests.rs`
+       (`an_untagged_interaction_resource_decodes_whole`,
+       `a_status_update_without_an_interaction_id_is_a_status_update`,
+       `a_tagged_frame_that_fails_its_decode_is_corrupt_not_a_whole_interaction`,
+       plus the two `test_content_delta_*` cells that must be re-pointed at the
+       step vocabulary), and `tests.rs`
+       (`the_mode_chooses_the_query_and_the_framing_and_the_key_is_a_header`,
+       `the_interactions_wire_keeps_its_span_names`,
+       `one_interaction_is_polled_unary_and_resumed_streamed`,
+       `a_thought_summary_round_trips_with_its_type`,
+       `a_signature_only_thought_round_trips_without_a_summary`,
+       `a_tool_round_trip_is_top_level_steps`).
+     Note the port's current `InteractionSseEvent` speaks the older
+     `content.*` / `interaction.start|complete` vocabulary and must be replaced,
+     together with `parse_event_stream`, `parse_streaming_choices` and
+     `InteractionEventStream` in `interactions_api/streaming.cr` — that is why
+     this is 19 rows and not 7.
    - **OpenAI's route-dispatching wire** (22 rows): `wire::route::OpenAiWire` with
      `OpenAiEvent`/`OpenAiDecoder`, plus the `DialectHooks`/`CompletionEnvelope`/
      `ModalityEnvelope` hooks (3 rows). The largest single slice. **Logic, from
