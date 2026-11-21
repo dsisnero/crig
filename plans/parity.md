@@ -182,8 +182,8 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 behavior one.
 
 **Confirm the baseline first**: the last commit is the completion writer
-(`port: the wire redaction cell`), and the gates must report **513 linted
-files, 0 failures**, **4,058 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+(`port: the generate-content frame classification`), and the gates must report
+**513 linted files, 0 failures**, **4,062 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -364,13 +364,13 @@ round-trips, which are now in.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 513 files, 0 failures (~10 min first compile)
-crystal spec                           # 4058 examples, 0 failures, 0 errors
+crystal spec                           # 4062 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
 Last green at the isolation commit (this diff; `make format`, `make lint`,
-`make test`, `make inventory`): 513 linted files, 4,058 passing examples, 3,721
-ledger items (3,411 `ported`, 60 `missing`, 83 `partial`, 167 documented
+`make test`, `make inventory`): 513 linted files, 4,062 passing examples, 3,721
+ledger items (3,411 `ported`, 56 `missing`, 84 `partial`, 170 documented
 divergences). The two remaining Phase 9 slices now carry the deepwiki-distilled
 logic in **Next up**, so the next session starts from it and reads `vendor/` only
 for the exact shapes. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
@@ -660,6 +660,18 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,411), `missing` (60, registered in Phases 3, 8 and 9), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- Phase 9 — **the generate-content decoder's classification** (half of the one
+  `missing` Gemini row). `Crig::Providers::Gemini::Wire::GenerateContentFrame`
+  answers what a frame is — a **chunk** on any of `candidates`/`usageMetadata`/
+  `promptFeedback`/`error`, **metadata** when only `responseId` is present,
+  **unmodeled** for other valid JSON, **corrupt** for broken JSON — which is what
+  upstream's `GenerateContentDecoder::classify` opens with and what the unary reply
+  and the SSE stream share. Cells:
+  `spec/crig/providers/gemini/wire/generate_content_frame_spec.cr` (4). The row
+  stays `missing` with the remaining halves named in its note: the part merging
+  (text/thought/signature/function call/inline image/opaque), the held finish
+  reason, and `eof()` — all from existing helpers, so still a move, not new logic.
 
 - The ledger — **four rows classified, no behavior written** (the honest disposition
   for upstream's own test infrastructure). `driver_adoption.rs`'s three cells test

@@ -1,0 +1,59 @@
+require "json"
+
+module Crig
+  module Providers
+    module Gemini
+      module Wire
+        # What one `generateContent` frame is (upstream
+        # `providers/gemini/streaming.rs::GenerateContentDecoder::classify`,
+        # #2538): the first reusable half of that decoder.
+        #
+        # A frame is a **chunk** when it carries any of the four markers upstream
+        # names — `candidates`, `usageMetadata`, `promptFeedback`, `error`; a frame
+        # that carries only `responseId` is **metadata** about the reply (a stream
+        # can restate it alone); any other valid JSON is **unmodeled**, which the
+        # consumer sees as an opaque item rather than a decode failure. Broken JSON
+        # is **corrupt** — a known-shaped frame that cannot be read must not pass as
+        # an unknown one.
+        #
+        # The decoder class (`GenerateContentDecoder`, still owed) is this plus the
+        # part merging and the held finish reason; keeping the classification here
+        # means the unary reply and the stream share it.
+        module GenerateContentFrame
+          enum Kind
+            # A chunk of the reply.
+            Chunk
+            # Metadata about the reply, on its own.
+            Metadata
+            # Valid JSON this family does not model.
+            Unknown
+            # Invalid JSON.
+            Corrupt
+          end
+
+          # The four markers that make a frame a chunk (upstream's list, in its
+          # order).
+          CHUNK_MARKERS = %w[candidates usageMetadata promptFeedback error]
+
+          # What `body` is.
+          def self.classify(body : String) : Kind
+            value =
+              begin
+                JSON.parse(body)
+              rescue JSON::ParseException
+                return Kind::Corrupt
+              end
+
+            object = value.as_h?
+            return Kind::Unknown unless object
+
+            return Kind::Chunk if CHUNK_MARKERS.any? { |marker| object.has_key?(marker) }
+            return Kind::Metadata if object.has_key?("responseId")
+
+            Kind::Unknown
+          end
+        end
+      end
+    end
+  end
+end
