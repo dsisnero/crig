@@ -203,6 +203,18 @@ module Crig
         ToolResultContext.new(map.transform_values { |value| JSON.parse(value) })
       end
 
+      # Two contexts are equal when their *data* is (upstream's derived
+      # `PartialEq`): the inbound values and the result metadata. The runtime
+      # handles are not data — a scope never makes two contexts differ.
+      def ==(other : self) : Bool
+        @inbound == other.@inbound && @result == other.@result
+      end
+
+      def hash(hasher)
+        @inbound.hash(hasher)
+        @result.hash(hasher)
+      end
+
       # The slot types this context holds, never their values (upstream's
       # `Debug` for `ToolContext`): a context is logged freely, so what it
       # carries must not reach the log.
