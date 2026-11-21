@@ -100,7 +100,7 @@ deferred dispatch, *write* a streamed reply and record a dispatch through the
 `Recorder` interface — all landed, each slice red-first with the whole suite green
 at every commit — and the dated **Packaging decisions** section in `plans/v43.md`
 says what this port ships from upstream's non-core surface and what it
-deliberately does not. **3,411 of 3,721 ledger rows are `ported`; 60 are
+deliberately does not. **3,411 of 3,721 ledger rows are `ported`; 56 are
 `missing` (each registered in the phase that owns it), 83 are `partial` and 167
 are documented divergences.**
 
@@ -191,7 +191,7 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger (60 `missing` rows; 83 `partial`
+The whole remaining gap, measured on the ledger (56 `missing` rows; 84 `partial`
 rows are a separate, smaller thread — mostly a Rust type-system device spelled a
 Crystal way, each with its reason in the row's note).
 
@@ -660,6 +660,19 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,411), `missing` (60, registered in Phases 3, 8 and 9), `partial` (80) or a documented `intentional_divergence` (176). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- The ledger — **four rows classified, no behavior written** (the honest disposition
+  for upstream's own test infrastructure). `driver_adoption.rs`'s three cells test
+  the **workspace's source-scanning guards** (`declares_module`,
+  `is_test_only_module`, and the relation between `is_policy_home` and
+  `is_serde_wall_target`): they police the Rust tree's module layout and its
+  raw-parse allowlist, neither of which Crystal has, so they are recorded as
+  divergences with that reason rather than ported or left `missing`.
+  `out_of_tree_decoder.rs`'s `the_stream_of_an_out_of_tree_wire_is_send_and_static`
+  is `partial`: a `Send + 'static` bound is a Rust type-system device; the port's
+  decoder contract is structural and its fibers/iterators are not moved between
+  threads, so an out-of-tree decoder composes as upstream's does with no bound to
+  port.
 
 - The wire layer — **the redaction cell** (1 ledger row):
   `wire/secret/tests.rs::gemini_encoded_debug_redacts_query_without_removing_authentication`
