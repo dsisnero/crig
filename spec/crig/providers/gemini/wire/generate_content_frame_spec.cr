@@ -34,6 +34,22 @@ describe Frame do
     Frame.classify("not json").should eq(Frame::Kind::Corrupt)
   end
 
+  it "holds a finish reason a later chunk may supersede" do
+    # Upstream's decoder does not end on STOP or a token ceiling: a hosted-tool
+    # round can send an intermediate finish first (deepwiki, 2026-11-20).
+    [Crig::Providers::Gemini::FinishReason::Stop,
+     Crig::Providers::Gemini::FinishReason::MaxTokens,
+     Crig::Providers::Gemini::FinishReason::FinishReasonUnspecified].each do |reason|
+      Frame.held?(reason).should be_true
+    end
+
+    [Crig::Providers::Gemini::FinishReason::Safety,
+     Crig::Providers::Gemini::FinishReason::MalformedFunctionCall,
+     Crig::Providers::Gemini::FinishReason::Recitation].each do |reason|
+      Frame.held?(reason).should be_false
+    end
+  end
+
   it "reads an empty object as unmodeled, never a chunk" do
     Frame.classify("{}").should eq(Frame::Kind::Unknown)
   end

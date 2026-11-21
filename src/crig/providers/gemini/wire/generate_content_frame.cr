@@ -1,4 +1,5 @@
 require "json"
+require "../completion"
 
 module Crig
   module Providers
@@ -34,6 +35,15 @@ module Crig
           # The four markers that make a frame a chunk (upstream's list, in its
           # order).
           CHUNK_MARKERS = %w[candidates usageMetadata promptFeedback error]
+
+          # Whether a finish reason **ends** the reply now or is *held*, because a
+          # hosted-tool round can send an intermediate finish that a later chunk
+          # supersedes (upstream's streaming decoder waits for EOF after a reason).
+          # STOP and a token ceiling are held, as is "no reason stated yet";
+          # every other reason is a mapped ending and ends the reply at once.
+          def self.held?(reason : FinishReason) : Bool
+            reason.finish_reason_unspecified? || reason.stop? || reason.max_tokens?
+          end
 
           # What `body` is.
           def self.classify(body : String) : Kind
