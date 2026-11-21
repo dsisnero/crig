@@ -323,7 +323,15 @@ Phase 13's ledger drain is finished.
      intermediate finish; other mapped failures end immediately), and `eof()`
      ends: no finish reason at all → `ProviderError::Truncated`, else close open
      blocks and emit the finish with reason, usage, response id and model version.
-     The ledger says the *behavior* is
+     **The sweep says it is a re-arrangement, not new logic** (`chiasmus_search`,
+     2026-11-20, over `streaming.cr`/`completion.cr`/`wire/decoder.cr`): the pieces
+     the decoder needs already exist — `normalize_finish_reason`
+     (`completion.cr:1343`), `finish_reason_unspecified?` (`:1249`),
+     `with_thought_signature` (`:378`) and `missing_thought_signature?` (`:1297`)
+     for the part merge, `streaming_endpoint`/`completion_endpoint` (`:1983`/`:1979`)
+     for the route, plus `parse_streaming_choices` and `stream` in `streaming.cr`.
+     So porting `GenerateContentDecoder` means **moving those into the decoder
+     shape and deleting the inline parser**, never writing a second parser.      The ledger says the *behavior* is
      `ported` (the legacy client builds the request in
      `completion.cr#create_request_body` and parses the stream inline in
      `streaming.cr#parse_streaming_choices`), and only
