@@ -32,6 +32,7 @@ module WebSocketScript
       @sent = [] of String
       @closed = false
       @drained = WhenDrained::EndStream
+      @holds_turns = false
     end
 
     # A single-turn script.
@@ -43,6 +44,18 @@ module WebSocketScript
     def stalling : self
       @drained = WhenDrained::Stall
       self
+    end
+
+    # A script whose next turn's frames are held until the spec releases them
+    # (upstream `serve_one_turn_after`'s release gate), so a frame can be
+    # provably non-existent, or not-yet-read, when the spec asserts.
+    def holding : self
+      @holds_turns = true
+      self
+    end
+
+    def holds_turns? : Bool
+      @holds_turns
     end
 
     # The connection handle to hand to a session.
@@ -60,9 +73,13 @@ module WebSocketScript
     @messages : Proc(String, Nil)?
     @closes : Proc(Int32, String, Nil)?
 
+    @held : Array(String)?
+
     def initialize(@script : Script)
       @messages = nil
       @closes = nil
+      @held = nil
+      @released = false
     end
 
     def on_message(&block : String ->) : Nil
@@ -78,12 +95,34 @@ module WebSocketScript
     def run : Nil
     end
 
+    # The frames the peer holds for the spec to release.
+    getter? released : Bool
+
     def send(message : String) : Nil
       @script.sent << message
       if turn = @script.turns.shift?
-        turn.each { |frame| @messages.try &.call(frame) }
-        drain if @script.turns.empty? && @script.drained.end_stream?
+        if @script.holds_turns?
+          @held = turn
+          return
+        end
+        deliver(turn)
       end
+    end
+
+    # Release the frames the peer held: they arrive with no read pending, as a
+    # frame that the caller's abandoned read did not take off the socket.
+    def release : Nil
+      turn = @held
+      return unless turn
+
+      @held = nil
+      @released = true
+      deliver(turn)
+    end
+
+    private def deliver(turn : Array(String)) : Nil
+      turn.each { |frame| @messages.try &.call(frame) }
+      drain if @script.turns.empty? && @script.drained.end_stream?
     end
 
     def close : Nil

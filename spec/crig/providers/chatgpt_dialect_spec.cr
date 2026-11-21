@@ -47,8 +47,7 @@ private def chatgpt_recorded(messages : Array(Crig::Completion::Message)) : JSON
     context.response.content_type = "text/event-stream"
     context.response.print(chatgpt_reply)
   end
-  pending "the sandbox forbids binding a loopback socket" unless server
-  server = server.as(LocalSpecServer)
+  server = server || raise "the loopback server could not bind"
   begin
     chatgpt_model(server.base_url).completion(chatgpt_history(messages))
     chatgpt_sent_body(server)
@@ -73,8 +72,7 @@ private def chatgpt_replayed(
     context.response.content_type = "text/event-stream"
     context.response.print(chatgpt_reply)
   end
-  pending "the sandbox forbids binding a loopback socket" unless server
-  server = server.as(LocalSpecServer)
+  server = server || raise "the loopback server could not bind"
   begin
     yield chatgpt_model(server.base_url), chatgpt_history(messages)
   ensure
@@ -95,8 +93,7 @@ private def chatgpt_recorded_headers(
     context.response.content_type = "text/event-stream"
     context.response.print(chatgpt_reply)
   end
-  pending "the sandbox forbids binding a loopback socket" unless server
-  server = server.as(LocalSpecServer)
+  server = server || raise "the loopback server could not bind"
   begin
     client = Crig::Providers::ChatGPT::Client.new("test-token", account_id, server.base_url)
     calls.times do

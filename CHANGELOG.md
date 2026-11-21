@@ -1,3 +1,58 @@
+## v0.43.0 (2026-11-21)
+
+### Added
+- **`Wire` model** — one typed decoder and one fold per endpoint, with the
+  transport separated from decoding: `Crig::Wire::{Wire, Decoder, Out, Fold,
+  Encoded, Body, Descriptor, Capabilities, Flow, Reply, Secret}`, the frame
+  classifier, `Driver::Model` (`call`/`stream`), `Driver::HttpTransport`, and
+  the bundled `HttpClient::Native`.
+- **Route-dispatching OpenAI completion wire** — `Wire::OpenAiWire` over the
+  Chat Completions / Responses choice, `Wire::OpenAiEvent`/`OpenAiDecoder`, and
+  the dialect hooks (`DialectHooks`, `CompletionEnvelope`, `ModalityEnvelope`)
+  in `Quirks#hooks`. `OpenAIConfig#completion` selects the route from the
+  configuration, the dialect's `model_route` hook and the model; per-route
+  options are reachable through the one wire.
+- **Gemini wire family** — `GenerateContent` (unary and stream), embeddings,
+  the `cachedContents` cache surface with the wrapping `Caching` transport and
+  `Model#caching(&book)`, and the Interactions wire (step protocol, decoder,
+  resume).
+- **Effect bus and serve layer** — the key grammar and row algebra, delivery
+  vocabulary, `Outcome`, `EffectKind`, `EffectRecord`, the descriptor serde, the
+  observation log and adapter, `Driver::DynModel`/`ErasedModel`, `Serve`/
+  `Handler`/`ErasedHandler`, layers and scopes, the model/tool/memory/retrieve
+  adapters, and the completion writer (`serve_inline`, `Reply.written`).
+- **Provider wire coverage** — OpenAI-compatible family (Chat and Responses,
+  dialects as data, Copilot's hooks), Anthropic Messages, Cohere, Gemini,
+  VoyageAI reranking, Ollama, and the media wires (transcription, images,
+  speech) with their stamped responses and spans.
+- **Parity gate** — a curated ledger over the pinned tree
+  (`plans/inventory/rust_port_inventory.tsv`), regenerated source and test
+  manifests, ledger guards (evidence refs, boilerplate, triage markers), the
+  upstream test corpus adopted as focused specs, and
+  `scripts/ensure_parity_plan.sh` / `scripts/verify_parity_adversarial.sh`
+  green against `rig-core` v0.43.0.
+
+### Changed
+- **Provider clients** build their requests from storable configurations and
+  wires rather than inline request code; credentials are held as
+  `Wire::Secret` and never rendered or serialized.
+- **Errors** are the unified `ProviderError`/`ErrorKind`/`ErrorReport`, with
+  `EncodeError` on every encode path and redaction on every surface that has a
+  wire.
+- **Streaming** is a typed event sequence folded into the writer, with
+  reasoning provenance, pending tool-call assembly, and relayed completion
+  streams.
+
+### Fixed
+- **Layer stream truncation** — a streamed reply that ends without a terminal
+  record reports `stream_truncated()` once and then ends (upstream's `.fuse()`),
+  instead of ending silently and re-deciding on a later read.
+- **OpenAI Responses replay** — preserves mixed input order, assistant
+  identities, document file IDs and base64-PDF filenames.
+- **Websocket sessions** — a peer's frame is buffered when it arrives with no
+  read pending, so a scripted or slow peer cannot lose it to a rendezvous
+  channel.
+
 ## v0.42.0 (2026-10-02)
 
 ### Added

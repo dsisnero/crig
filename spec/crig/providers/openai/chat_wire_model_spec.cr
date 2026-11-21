@@ -72,8 +72,7 @@ describe Crig::Providers::OpenAI::CompletionModel do
       context.response.headers["retry-after"] = "7"
       context.response.print(%({"error":{"message":"rate limited"}}))
     end
-    pending "the sandbox forbids binding a loopback socket" unless server
-    server = server.not_nil!
+    server = server || raise "the loopback server could not bind"
 
     client = Crig::Providers::OpenAI::CompletionsClient.new("test-key", "#{server.base_url}/v1")
     error = expect_raises(Crig::ProviderError) do

@@ -78,6 +78,33 @@ describe WebSocketScript::Script do
     error.message.to_s.should contain("closed without a close reason")
   end
 
+  # Upstream's `a_cancelled_read_does_not_lose_the_frame_off_runtime` guards a
+  # read that is abandoned before its frame exists. Crystal has no future to drop,
+  # so the port states the property at the boundary it does have: the peer channel
+  # buffers a frame that arrives with no read pending, and the next read gets it
+  # (a rendezvous channel would deadlock the peer inside `send`; an actor that
+  # consumed the frame for an abandoned command would lose it).
+  it "keeps a frame the peer sent while no read was pending" do
+    delta = %({"type":"response.output_text.delta","content_index":0,"delta":"kept",) +
+            %("item_id":"msg_1","logprobs":[],"output_index":0,"sequence_number":1})
+    script = WebSocketScript::Script.turn([delta]).holding
+    connection = script.connection
+    session = Session.from_connection(scripted_model, connection)
+
+    session.send(scripted_request)
+    # The peer holds the turn, so the frame provably does not exist yet.
+    connection.released?.should be_false
+    connection.release
+    connection.released?.should be_true
+
+    # The frame arrived with no read pending; it is still there to be read.
+    event = session.next_event
+    event.kind.item?.should be_true
+    chunk = event.item.not_nil!.data
+    chunk.is_a?(Crig::Providers::OpenAI::OutputTextDelta).should be_true
+    chunk.as(Crig::Providers::OpenAI::OutputTextDelta).chunk.delta.should eq("kept")
+  end
+
   it "stalls instead of ending, so only the event timeout gets out" do
     # A server that accepted the turn and went quiet: the write succeeds and
     # nothing ever comes back.

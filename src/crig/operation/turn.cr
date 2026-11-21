@@ -742,12 +742,12 @@ module Crig
       # draft or the state still waiting for its id. `overwrite` keeps the
       # incoming values; otherwise what the call already has wins.
       private def decorate_pending_entry(
-        pending : Pending,
+        entry : Pending,
         signature : String?,
         additional_params : JSON::Any?,
         overwrite : Bool,
       ) : Nil
-        if slot = pending.open
+        if slot = entry.open
           draft = @drafts[slot]?.as?(CallDraft)
           return unless draft
 
@@ -758,10 +758,10 @@ module Crig
           draft.additional_params = next_params
         else
           next_signature, next_params = decoration(
-            pending.signature, pending.additional_params, signature, additional_params, overwrite
+            entry.signature, entry.additional_params, signature, additional_params, overwrite
           )
-          pending.signature = next_signature
-          pending.additional_params = next_params
+          entry.signature = next_signature
+          entry.additional_params = next_params
         end
       end
 

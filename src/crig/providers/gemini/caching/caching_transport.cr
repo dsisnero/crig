@@ -231,13 +231,13 @@ module Crig
 
           # The reply, recording each frame's final usage on the book as the
           # decoder reads it. Frames already read off `opened` ride as
-          # `pending`/`rest`, so the first one is not lost.
+          # `held`/`rest`, so the first one is not lost.
           private def observed(
             opened : Crig::Wire::Opened(Crig::HttpClient::WireFrame),
             line : String,
             read_name : String?,
             coverable : UInt64,
-            pending : Array(Crig::HttpClient::WireFrame) = [] of Crig::HttpClient::WireFrame,
+            held : Array(Crig::HttpClient::WireFrame) = [] of Crig::HttpClient::WireFrame,
             rest : Iterator(Crig::HttpClient::WireFrame)? = nil,
           ) : Crig::Wire::Opened(Crig::HttpClient::WireFrame)
             observer = ->(frame : Crig::HttpClient::WireFrame) do
@@ -246,7 +246,7 @@ module Crig
               end
               nil
             end
-            opened.with_frames(Observed.new(pending, rest || opened.frames.each, observer))
+            opened.with_frames(Observed.new(held, rest || opened.frames.each, observer))
           end
 
           # Whether a conversation cache may roll: `All` replays every signature,

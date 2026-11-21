@@ -17,6 +17,11 @@ module Crig
     # failure, which the consumer reads after the events. A replacement *answer* is
     # an `internal` failure naming the layer, which is upstream's rule stated where
     # the port's streams raise.
+    #
+    # A stream that ends without a terminal record is **truncated**: the verdict
+    # runs on the truncation the observer folded, and the consumer reads it once.
+    # The exhausted stream is never polled again (upstream's `.fuse()`), so a
+    # second read ends the reply instead of manufacturing another failure.
     class LayerStream
       include Iterator(Crig::Streaming::Relayed)
 
@@ -29,24 +34,54 @@ module Crig
         @dispatch : Dispatch,
       )
         @decided = false
+        @ended = false
       end
 
       def next : Crig::Streaming::Relayed | Iterator::Stop
-        event = @events.next
-        return event if event.is_a?(Iterator::Stop)
+        return Iterator::Stop::INSTANCE if @ended
 
-        decide
+        event =
+          begin
+            @events.next
+          rescue error : Crig::ProviderError
+            # A streamed failure is the fold's answer, so the verdict runs on it
+            # before the consumer sees it; keeping it re-raises it unchanged.
+            @ended = true
+            decide(error.report)
+            raise error
+          end
+
+        if event.is_a?(Iterator::Stop)
+          @ended = true
+          # The inner stream ran out. If no answer was folded it ended without a
+          # terminal record: the observer folded the truncation, the verdict runs
+          # on it, and the consumer reads it once.
+          if answer = folded_answer
+            # A verdict that replaces the answer raises its failure here; one
+            # that keeps it leaves the truncation the consumer reads.
+            decide(answer)
+            raise Crig::ProviderError.relayed(Crig::Serve.stream_truncated)
+          end
+          return event
+        end
+
+        if answer = folded_answer
+          decide(answer)
+        end
         event
       end
 
-      # Run the layer's verdict once, when the answer it decides on has arrived.
-      # A verdict that replaces the answer ends the stream with that failure.
-      private def decide : Nil
+      # Take the answer the fold wrote, once, unless a verdict was already taken.
+      private def folded_answer : (Crig::Effect::Outcome | Crig::ErrorReport)?
         return if @decided
 
-        answer = @folded.take
-        return if answer.nil?
+        @folded.take
+      end
 
+      # Run the layer's verdict once on `answer`. A verdict that replaces the
+      # answer ends the stream with that failure; keeping it leaves the events as
+      # the handler published them.
+      private def decide(answer : Crig::Effect::Outcome | Crig::ErrorReport) : Nil
         @decided = true
         verdict = @intercept.after(@id, @kind, answer)
         case verdict.kind

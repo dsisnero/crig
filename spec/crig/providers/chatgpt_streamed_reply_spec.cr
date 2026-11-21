@@ -30,8 +30,7 @@ private def chatgpt_folded(body : String) : Crig::Completion::CompletionResponse
     context.response.content_type = "text/event-stream"
     context.response.print(body)
   end
-  pending "the sandbox forbids binding a loopback socket" unless server
-  server = server.as(LocalSpecServer)
+  server = server || raise "the loopback server could not bind"
   begin
     client = Crig::Providers::ChatGPT::Client.new("test-token", nil, server.base_url)
     client.completion_model(Crig::Providers::ChatGPT::GPT_5_4).completion(

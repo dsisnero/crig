@@ -1,10 +1,16 @@
-# v0.43.0 Parity Plan — phase status roll-up (ACTIVE)
+# v0.43.0 Parity Plan — phase status roll-up (COMPLETE)
 
-> **Status: in progress.** Split out of [`plans/parity.md`](../parity.md), which
+> **Status: complete (2026-11-21).** Split out of [`plans/parity.md`](../parity.md), which
 > keeps the **Where we are** block (last landed, current focus, next up, porting
 > gotchas, gate baseline) and the plan-file index.
 >
-> **Being worked on now:** **Phase 12**, whose runtime is **complete**. Landed,
+> **Closed with Phase 13.** The last phase, **13**, adopted the remaining upstream
+> test corpus and ran the release gate (no `missing` ledger row; the four gates and
+> `scripts/verify_parity_adversarial.sh` green; `0.43.0` tagged and changelogged).
+> The record of what it closed lives in [`plans/parity.md`](../parity.md)'s Last
+> landed, and Phase 13's row below states the exit conditions it met.
+>
+> **Phase 12** (landed earlier), whose runtime is **complete**. Landed,
 > each slice red-first with the whole suite green at its commit: the bus's DTOs
 > (the key grammar, the row algebra, the delivery vocabulary, the answer and
 > request payloads, `Outcome`, `EffectKind`, `EffectRecord`, both descriptors), the
@@ -229,7 +235,7 @@
 | 10 | M | Vector stores, embeddings, loaders | Store/request/LSH diffs and embedding/loader changes are ported with order-sensitive specs. |
 | 11 | M | Media modalities | Audio/image/transcription builders and provider-response normalization are ported. |
 | 12 | S | Non-core crate splits and ECS scope | Packaging decisions for `rig-cassette`/`rig-ecs`/`rig-http`/`rig-reqwest`/`rig-rmcp`/`rig-tungstenite`/`rig-typesafeai` are recorded; reachable behavior stays internal to `crig`. `rig-cassette` is revised to port its replay half as `Crig::Cassette` under `spec/support/` (slices A–C, in progress) |
-| 13 | M | Regression corpus, inventory, release gate | Inventory is reconciled, the new upstream test corpus is adopted, and local plus adversarial parity gates pass. |
+| 13 | M | Regression corpus, inventory, release gate | **Complete 2026-11-21.** Inventory is reconciled (3,721 rows, none `missing`), the new upstream test corpus is adopted (`pull_protocol`'s seven cells plus the recorded `websocket_off_runtime` divergence), and the local plus adversarial parity gates pass (`crystal spec` 4,165 examples against `cargo test -p rig-core`). |
 
 ### Phase 0 — Delta triage and regression corpus (complete)
 
