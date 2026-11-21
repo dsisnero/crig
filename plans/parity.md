@@ -97,8 +97,8 @@ build, register, layer, serve and record an effect (Phase 12), and Gemini's
 completion and cache surfaces are wire-driven — `Model#caching(&book)` wraps a
 `Model<GenerateContent, T>`'s transport in the `Caching` one, and the port-only
 `CachedContentClient` is retired in favour of the `cachedContents` wire model
-(Phase 8, both landed 2026-11-20). **3,413 of 3,721 ledger rows are `ported`;
-54 are `missing` (each registered in the phase that owns it), 84 are `partial`
+(Phase 8, both landed 2026-11-20). **3,417 of 3,721 ledger rows are `ported`;
+50 are `missing` (each registered in the phase that owns it), 84 are `partial`
 and 170 are documented divergences.**
 
 **The Gemini ledger's unsupported evidence is corrected** (2026-11-20, docs):
@@ -143,19 +143,33 @@ synthetic `Kind`/`merge`/`held?` shrank to the two facts upstream states, and a
 `responseId` plus other fields frame is `Unknown` (`ResponseIdOnly` denies
 unknown fields).
 
-**Start with** Gemini's Interactions step protocol: a `Step` type
-(`src/crig/providers/gemini/interactions_api/step.cr`, the 13 variants with
-`UserInput`/`ModelOutput` content defaulted) and its `output_contents`, red first
-from `interactions_api/tests.rs`'s round-trip cells, then the decoder, the two
-wires, the doors, and the retirement of the `content.*` path. Everything the
-implementation needs is in [Next up](#next-up-ordered-candidates)'s
-Interactions bullet, verified against `vendor/`.
+**Start with** Gemini's Interactions stream vocabulary: `ArgumentsDelta` and the
+`ContentDelta`/`InteractionSseEvent` variants with `step.start|delta|stop`
+(`src/crig/providers/gemini/interactions_api/streaming.cr`), red first from
+`interactions_api/streaming/tests.rs`'s three frame cells and the two
+`test_content_delta_*` cells, then the `InteractionsDecoder` fold, the two wires
+(`Interactions`, `InteractionResume` + `after_event`), the client doors, and the
+retirement of the `content.*` path. Everything the implementation needs is in
+[Next up](#next-up-ordered-candidates)'s Interactions bullet, verified against
+`vendor/`.
+
+**The step protocol's request half landed** (2026-11-21):
+`src/crig/providers/gemini/interactions_api/step.cr` is `Step` (the 13 variants,
+`output_contents`, `from_message`/`split`), `create_request_body` sends `input`
+as `steps` where it used to send `{role, content}` turns (`Turn`, `TurnContent`
+and `Role` are deleted, `Interaction#outputs` became `steps` +
+`output_contents`), `ThoughtSummaryContent` is tagged, and the tool-result
+conversion was corrected (executed tool name, scalar wrapping, tagged rich
+content). Coverage: `spec/crig/providers/gemini/interactions_api/step_spec.cr`
+and `content_conversion_spec.cr`.
 
 **Then the code slices, in this order** (sizes are ledger rows):
 
 1. **Phase 9's remaining wires** (46 ledger rows, in this order):
-   **Gemini's Interactions wire first** (21 rows — the step protocol, the two
-   wires, the decoder and the three client doors; the verified logic is below),
+   **Gemini's Interactions stream vocabulary first** (17 rows left of the 21
+   registered: the step delta/event types, the two wires, the decoder and the
+   three client doors; the request half — `Step`, `output_contents`, the
+   request body — landed 2026-11-21; the verified logic is below),
    then the OpenAI route-dispatching wire (`providers/openai/wire/route.rs` + its
    10 cells, 22 rows) with the dialect hooks (3 rows).
 2. **Phase 13's corpus adoption and release gate**, then Phase 3's client collapse
@@ -177,12 +191,9 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 (`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
 behavior one.
 
-**Confirm the baseline first**: the last commit is
-`53b09db docs: the Interactions wire's logic, verified against vendor/` (the last
-*source* commit is `175ee85 port: Gemini Model#caching and the
-CachedContentClient retirement`; everything since is ledger and plan edits), and
-the gates must report
-**518 linted files, 0 failures**, **4,111 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+**Confirm the baseline first**: the last commit is this one — `port: the Gemini
+Interactions step protocol` — and the gates must report
+**519 linted files, 0 failures**, **4,121 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -190,14 +201,14 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger (55 `missing` rows; 84 `partial`
+The whole remaining gap, measured on the ledger (50 `missing` rows; 84 `partial`
 rows are a separate, smaller thread — mostly a Rust type-system device spelled a
 Crystal way, each with its reason in the row's note).
 
 | Where | Rows | What it is | Standing |
 | --- | --- | --- | --- |
 | `src/providers/openai/**` | 25 | The route-dispatching wire (22) and the three dialect hooks | Phase 9 |
-| `src/providers/gemini/**` + `src/client/gemini.rs` | 21 | Gemini's Interactions wire: the step protocol (`Step`, `ArgumentsDelta`), the two wires, `InteractionsEvent`/`InteractionsDecoder`, and the three client doors | **Phase 9 — the next slice** |
+| `src/providers/gemini/**` + `src/client/gemini.rs` | 17 | Gemini's Interactions stream: `ArgumentsDelta`/`ContentDelta`, `InteractionsEvent`/`InteractionsDecoder`, the two wires and the three client doors (`Step` and the request body landed 2026-11-21) | **Phase 9 — the next slice** |
 | `tests/pull_protocol.rs`, `tests/websocket_off_runtime.rs` | 8 | The effect bus's pull-protocol cells (a suspended answer across layers) and one off-runtime read; corpus rows | Phase 13's corpus item, with the bus registered in Phase 12 |
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
@@ -214,9 +225,10 @@ artifact, so read it rather than the history when a row's status matters.
 
 **Already registered — do not re-port, and do not re-triage as `missing`:**
 
-- **Phase 9**: Gemini's Interactions wire — **21 rows, not the seven it was
-  first registered with**, because the port still speaks the older `content.*`
-  event vocabulary and the step protocol has to land first (the verified logic is
+- **Phase 9**: Gemini's Interactions wire — **17 of the 21 rows it was measured
+  at are left**, because the port still speaks the older `content.*` event
+  vocabulary; the step protocol's request half (`Step`, `output_contents`, the
+  request body) landed 2026-11-21, leaving the stream half (the verified logic is
   in [Next up](#next-up-ordered-candidates)); the OpenAI route-dispatching wire
   (`wire::route::OpenAiWire` with `OpenAiEvent`/`OpenAiDecoder`, 12 rows) and the
   dialect hooks (`DialectHooks`/`CompletionEnvelope`/`ModalityEnvelope`, 3 rows);
@@ -250,7 +262,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (518 linted files, the
+make inventory` must be green at the current commit (519 linted files, the
 example count in [Gate baseline](#gate-baseline), 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -265,8 +277,9 @@ before trusting them.
 
 **Phase 13 is the phase that closes this port**, so it is the destination this
 queue serves: its corpus adoption and release gate are the last thing that runs,
-and nothing else is left once they pass. What stands between the tree and it is Phase 9's two
-remaining wires, in this order.
+and nothing else is left once they pass. What stands between the tree and it is
+Phase 9's two remaining wires, in this order (Phase 8's `Model#caching` and
+`CachedContentClient` retirement landed 2026-11-20 and are no longer queued).
 
 Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread; **Phase 12 is
@@ -274,29 +287,15 @@ complete** (packaging decided, runtime and writer and recorder and family
 behavior landed);
 Phase 13's ledger drain is finished.
 
-1. **Phase 8's `Model::caching(&book)` and the `CachedContentClient`
-   retirement** — the two items the GenerateContent wire unblocked. `Caching<T>`
-   wraps the model's transport, and `Model::caching(&book)` is the per-model
-   entry point that builds one; upstream defines it on
-   `Model<GenerateContent, T>`, which the port now has (`Driver::Model` over
-   `Wire::GenerateContent`, reached by `Client#completion`). Read
-   `vendor/rig/crates/rig-core/src/client/gemini_caching.rs` for its exact
-   signature and the `T::BookIo` bound it needs, and
-   `src/crig/providers/gemini/caching/caching_transport.cr` for the transport it
-   wraps. The `CachedContentClient` retirement is the same story from the other
-   side: the wire's `with_cached_content` plus the caching transport replace the
-   port's own client, so retire it rather than keeping two cache surfaces.
-   Specs that must stay green:
-   `spec/crig/providers/gemini/caching/caching_transport_spec.cr`,
-   `spec/crig/providers/gemini/cached_content_client_spec.cr` and
-   `spec/crig/providers/gemini/caching/`.
-
-2. **Phase 9's remaining wires** (32 ledger rows), sharpened by the 2026-11-20
+1. **Phase 9's remaining wires** (32 ledger rows), sharpened by the 2026-11-20
    sweep (ledger rows + the fixture routes + `chiasmus_search`):
-   - **Gemini's Interactions wire** (21 ledger rows, not the 7 it was registered
-     with: 15 in `providers/gemini/interactions_api/`, 3 client doors, 3
-     streaming cells — measured with `awk -F'\t' '$3=="missing"'`):
-     the step protocol first, then `Interactions`/`InteractionResume`,
+   - **Gemini's Interactions stream** (17 ledger rows left of the 21 it was
+     measured at: 15 in `providers/gemini/interactions_api/`, 3 client doors, 3
+     streaming cells — measured with `awk -F'\t' '$3=="missing"'`). **The step
+     protocol's request half landed 2026-11-21** (`Step` + `output_contents` +
+     the step request body), so what is left is the stream vocabulary:
+     `ArgumentsDelta`/`ContentDelta` and `InteractionSseEvent`'s
+     `step.start|delta|stop`, then `Interactions`/`InteractionResume`,
      `InteractionsEvent`/`InteractionsDecoder`, `after_event`, and the three
      client doors — again beside the hand-rolled builder
      (`interactions_api.cr`), so the same replace-and-retire shape
@@ -417,11 +416,11 @@ Phase 13's ledger drain is finished.
      exact shapes. The port's writer is typed by the event, so a decoder over a
      union event needs an adapter that narrows to each sub-decoder's writer: that
      structural change is the slice.
-3. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
+2. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
    the ratchets are its prerequisites; the corpus is its remaining item. This is
    where the packaging decision pays: the ledger no longer carries the rows that
    describe a runtime this port does not have.
-4. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
+3. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
    and **Phase 1**'s data-shape items; then the docs-only provider-removal ledger
    (Phase 9's last leftover).
 
@@ -433,21 +432,20 @@ in.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 518 files, 0 failures (~10 min first compile)
-crystal spec                           # 4107 examples, 0 failures, 0 errors
+ameba src spec                         # 519 files, 0 failures (~10 min first compile)
+crystal spec                           # 4121 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green at `175ee85` (the last source change; `make format`, `make lint`,
-`make test`, `make inventory`): 518 linted files, 4,111 passing examples, 3,721
-ledger items. The two commits after it (`cc1272e`, `53b09db`) are ledger and plan
-edits only — `make inventory` and the three ledger guards pass at `53b09db`, and
-the counts are 3,413 `ported`, 54 `missing`, 84 `partial`, 170 documented
-divergences. The two remaining Phase 9 wires carry their deepwiki-distilled
-logic in **Next up**, so the next session starts from it and reads `vendor/` only
-for the exact shapes. The gates used `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
-to keep build artifacts on the internal volume; the full suite ran with
-loopback HTTP access for the provider integration servers.
+Last green with the Interactions step protocol (the 2026-11-21 source commit;
+`make format`, `make lint`, `make test`, `make inventory`): 519 linted files,
+4,121 passing examples, 3,721 ledger items, and the counts are 3,417 `ported`,
+50 `missing`, 84 `partial`, 170 documented divergences. The remaining Phase 9
+wires carry their distilled logic in **Next up**, so the next session starts from
+it and reads `vendor/` only for the exact shapes. The gates used
+`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` to keep build artifacts on the
+internal volume; the full suite ran with loopback HTTP access for the provider
+integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). The checkout is on the external
 `extreme_ssd` volume: if a run dies with an `Input/output error` or a missing

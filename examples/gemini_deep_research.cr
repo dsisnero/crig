@@ -71,7 +71,7 @@ module Crig::Examples::GeminiDeepResearch
         interaction.try(&.id) || state.interaction_id,
         event.event_id || state.last_event_id,
         true,
-        state.saw_text || !extract_text(interaction.try(&.outputs) || [] of Crig::Providers::Gemini::Interactions::Content).empty?
+        state.saw_text || !extract_text(interaction.try(&.output_contents) || [] of Crig::Providers::Gemini::Interactions::Content).empty?
       )
     when .error?
       StreamState.new(state.interaction_id, event.event_id || state.last_event_id, true, state.saw_text)

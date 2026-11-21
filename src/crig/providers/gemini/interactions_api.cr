@@ -262,52 +262,6 @@ module Crig
           end
         end
 
-        enum Role
-          User
-          Model
-
-          def to_json(json : JSON::Builder) : Nil
-            json.string(to_s.downcase)
-          end
-
-          def self.new(pull : JSON::PullParser)
-            parse(pull.read_string.camelcase)
-          end
-        end
-
-        struct TurnContent
-          enum Kind
-            Text
-            Contents
-          end
-
-          getter kind : Kind
-          getter text : String?
-          getter contents : Array(Content)?
-
-          def initialize(@kind : Kind, @text : String? = nil, @contents : Array(Content)? = nil)
-          end
-
-          def self.text(text : String) : self
-            new(Kind::Text, text: text)
-          end
-
-          def self.contents(contents : Array(Content)) : self
-            new(Kind::Contents, contents: contents)
-          end
-
-          def to_json(json : JSON::Builder) : Nil
-            case @kind
-            in .text?
-              json.string(@text || "")
-            in .contents?
-              json.array do
-                @contents.try(&.each(&.to_json(json)))
-              end
-            end
-          end
-        end
-
         struct Annotation
           include JSON::Serializable
 
@@ -457,21 +411,35 @@ module Crig
           end
 
           def to_json(json : JSON::Builder) : Nil
-            case @kind
-            in .text?
-              @text.as(TextContent).to_json(json)
-            in .image?
-              @image.as(ImageContent).to_json(json)
+            json.object do
+              case @kind
+              in .text?
+                write_tagged(json, "text", @text.as(TextContent))
+              in .image?
+                write_tagged(json, "image", @image.as(ImageContent))
+              end
             end
           end
 
+          private def write_tagged(json : JSON::Builder, type : String, content : JSON::Serializable) : Nil
+            json.field "type", type
+            JSON.parse(content.to_json).as_h.each do |key, value|
+              json.field key do
+                value.to_json(json)
+              end
+            end
+          end
+
+          # A summary item is tagged like every content item on this wire; an
+          # untagged one is refused by the API on the round trip of a model's
+          # own reasoning.
           def self.new(pull : JSON::PullParser)
             any = JSON::Any.new(pull)
-            hash = any.as_h
-            if hash["text"]?
-              text(TextContent.from_json(any.to_json))
+            case any.as_h["type"].as_s
+            when "text"  then text(TextContent.from_json(any.to_json))
+            when "image" then image(ImageContent.from_json(any.to_json))
             else
-              image(ImageContent.from_json(any.to_json))
+              raise Crig::ProviderError.response("Unknown Gemini interactions thought summary type")
             end
           end
         end
@@ -877,19 +845,19 @@ module Crig
               text(TextContent.new(content.text.as(Crig::Completion::Text).text))
             in .tool_result?
               tool_result = content.tool_result.as(Crig::Completion::ToolResult)
+              # The wire requires a call id even when the original provider
+              # issued none.
               call_id = tool_result.wire_call_id
-              item = tool_result.content.first
-              raise Crig::Completion::MessageError.new("Tool result content must be text") unless item.kind.text?
-              text_value = item.text.as(Crig::Completion::Text).text
-              result = begin
-                JSON.parse(text_value)
-              rescue
-                JSON.parse(text_value.to_json)
-              end
+              items = tool_result.content
+              value = if items.size == 1
+                        single_tool_result_value(items.first)
+                      else
+                        JSON::Any.new(items.map { |item| rich_tool_result_block(item) })
+                      end
               function_result(
                 FunctionResultContent.new(
-                  name: tool_result.id,
-                  result: result,
+                  name: tool_result.name,
+                  result: value,
                   call_id: call_id
                 )
               )
@@ -902,6 +870,50 @@ module Crig
             in .document?
               document_content(content.document.as(Crig::Completion::Document))
             end
+          end
+
+          # The value a single-item tool result states (upstream
+          # `Content::try_from(UserContent::ToolResult)`): a text item stays that
+          # text, a string or object JSON item is sent as it is, and a scalar or
+          # array is wrapped the way the generate wire wraps it (`{"result": …}`)
+          # because as a text block it would be a multimodal response, which the
+          # models refuse.
+          private def self.single_tool_result_value(item : Crig::Completion::ToolResultContent) : JSON::Any
+            case item.kind
+            in .text?
+              JSON::Any.new(item.text.as(Crig::Completion::Text).text)
+            in .json?
+              value = item.json_value || JSON::Any.new(nil)
+              case value.raw
+              when String, Hash
+                value
+              else
+                JSON::Any.new({"result" => value})
+              end
+            in .image?
+              JSON::Any.new([rich_tool_result_block(item)])
+            end
+          end
+
+          # One item of a multi-item tool result, or a rich single one, as the
+          # tagged content block that carries it.
+          private def self.rich_tool_result_block(item : Crig::Completion::ToolResultContent) : JSON::Any
+            content = case item.kind
+                      in .text?
+                        text(TextContent.new(item.text.as(Crig::Completion::Text).text))
+                      in .json?
+                        text(TextContent.new((item.json_value || JSON::Any.new(nil)).to_json))
+                      in .image?
+                        image_content(item.image.as(Crig::Completion::Image))
+                      end
+            JSON.parse(content.to_json)
+          end
+
+          # Whether `content`'s reasoning part was issued by Gemini, the only
+          # reasoning this wire replays (upstream `reasoning.open(&ISSUER)`).
+          def self.replayable_reasoning?(content : Crig::Completion::AssistantContent) : Bool
+            issuer = content.reasoning_issuer
+            !issuer.nil? && Crig::Completion::Issuer.new(Gemini::ISSUER).accepts(issuer)
           end
 
           def self.from_assistant_content(content : Crig::Completion::AssistantContent) : self
@@ -918,21 +930,31 @@ module Crig
                 )
               )
             in .reasoning?
+              # Reasoning another service issued cannot be replayed here.
+              unless replayable_reasoning?(content)
+                raise Crig::Completion::MessageError.new("Gemini cannot replay reasoning another service issued")
+              end
+
               reasoning = content.reasoning.as(Crig::Completion::Reasoning)
-              signature = nil.as(String?)
-              summary = reasoning.content.map do |item|
+              # The signature is the first text part's, and it must survive with
+              # no summary at all: an empty summary item is refused by the API.
+              signature = reasoning.content.compact_map do |item|
+                item.kind.text? ? item.signature : nil
+              end.first?
+              summary = reasoning.content.compact_map do |item|
                 text = case item.kind
                        in .text?
-                         signature ||= item.signature
                          item.text || ""
                        in .summary?
                          item.summary || ""
                        in .encrypted?, .redacted?
                          item.data || ""
                        end
+                next if text.empty?
+
                 ThoughtSummaryContent.text(TextContent.new(text))
               end
-              thought(ThoughtContent.new(signature: signature, summary: summary))
+              thought(ThoughtContent.new(signature: signature, summary: summary.empty? ? nil : summary))
             in .image?
               image_content(content.image.as(Crig::Completion::Image))
             end
@@ -991,103 +1013,25 @@ module Crig
           end
         end
 
-        struct Turn
-          include JSON::Serializable
-
-          getter role : Role
-          getter content : TurnContent
-
-          def initialize(@role : Role, @content : TurnContent)
-          end
-
-          def self.from_completion_message(message : Crig::Completion::Message) : self
-            case message.role
-            in .user?
-              contents = message.content.to_a.map { |content| Content.from_user_content(content.as(Crig::Completion::UserContent)) }
-              new(Role::User, TurnContent.contents(contents))
-            in .assistant?
-              contents = message.content.to_a.map { |content| Content.from_assistant_content(content.as(Crig::Completion::AssistantContent)) }
-              new(Role::Model, TurnContent.contents(contents))
-            in .system?
-              # A system message in the history replays as a user turn's text
-              # (upstream `Step::from_message`'s `System` arm): the Interactions
-              # route states system instructions separately, so a history
-              # message is carried where a turn's words go rather than dropped
-              # or refused.
-              contents = message.content.to_a.map { |content| Content.from_user_content(content.as(Crig::Completion::UserContent)) }
-              new(Role::User, TurnContent.contents(contents))
-            end
-          end
-
-          # This turn with its tool calls and results spelled by `wire_ids`
-          # (upstream `create_request_body`'s per-message `WireIds#apply`), so
-          # a call and the result answering it state one id.
-          def with_wire_ids(position : Int32, wire_ids : Crig::Providers::Internal::WireIds) : self
-            contents = @content.contents
-            return self unless contents
-
-            slots = contents.compact_map do |content|
-              case content.kind
-              in .function_call?   then content.function_call.try(&.id)
-              in .function_result? then content.function_result.try(&.call_id)
-              in .text?, .image?, .audio?, .document?, .video?, .thought?,
-                 .code_execution_call?, .code_execution_result?, .url_context_call?,
-                 .url_context_result?, .google_search_call?, .google_search_result?,
-                 .mcp_server_tool_call?, .mcp_server_tool_result?, .file_search_result?
-                nil
-              end
-            end
-            wire_ids.apply(position, slots)
-
-            next_slot = 0
-            rewritten = contents.map do |content|
-              case content.kind
-              in .function_call?
-                call = content.function_call
-                next content unless call
-
-                id = slots[next_slot]
-                next_slot += 1
-                Content.function_call(FunctionCallContent.new(call.name, call.arguments, id))
-              in .function_result?
-                result = content.function_result
-                next content unless result
-
-                id = slots[next_slot]
-                next_slot += 1
-                Content.function_result(
-                  FunctionResultContent.new(result.name, result.is_error, result.result, id)
-                )
-              in .text?, .image?, .audio?, .document?, .video?, .thought?,
-                 .code_execution_call?, .code_execution_result?, .url_context_call?,
-                 .url_context_result?, .google_search_call?, .google_search_result?,
-                 .mcp_server_tool_call?, .mcp_server_tool_result?, .file_search_result?
-                content
-              end
-            end
-            self.class.new(@role, TurnContent.contents(rewritten))
-          end
-        end
-
         struct InteractionInput
           enum Kind
             Text
             Content
-            Turns
+            Steps
             Contents
           end
 
           getter kind : Kind
           getter text : String?
           getter content : Content?
-          getter turns : Array(Turn)?
+          getter steps : Array(Step)?
           getter contents : Array(Content)?
 
-          def initialize(@kind : Kind, @text : String? = nil, @content : Content? = nil, @turns : Array(Turn)? = nil, @contents : Array(Content)? = nil)
+          def initialize(@kind : Kind, @text : String? = nil, @content : Content? = nil, @steps : Array(Step)? = nil, @contents : Array(Content)? = nil)
           end
 
-          def self.turns(turns : Array(Turn)) : self
-            new(Kind::Turns, turns: turns)
+          def self.steps(steps : Array(Step)) : self
+            new(Kind::Steps, steps: steps)
           end
 
           def to_json(json : JSON::Builder) : Nil
@@ -1096,9 +1040,9 @@ module Crig
               json.string(@text || "")
             in .content?
               @content.as(Content).to_json(json)
-            in .turns?
+            in .steps?
               json.array do
-                @turns.try(&.each(&.to_json(json)))
+                @steps.try(&.each(&.to_json(json)))
               end
             in .contents?
               json.array do
@@ -1476,7 +1420,7 @@ module Crig
           getter created : String?
           getter updated : String?
           getter role : String?
-          getter outputs : Array(Content) = [] of Content
+          getter steps : Array(Step) = [] of Step
           getter usage : InteractionUsage?
           @[JSON::Field(key: "system_instruction")]
           getter system_instruction : String?
@@ -1501,7 +1445,7 @@ module Crig
             @created : String? = nil,
             @updated : String? = nil,
             @role : String? = nil,
-            @outputs : Array(Content) = [] of Content,
+            @steps : Array(Step) = [] of Step,
             @usage : InteractionUsage? = nil,
             @system_instruction : String? = nil,
             @tools : Array(Tool)? = nil,
@@ -1590,15 +1534,23 @@ module Crig
             code_execution_exchanges.flat_map(&.outputs)
           end
 
+          # The contents the interaction's steps contribute, in step order
+          # (upstream `Interaction#output_contents`): a whole resource states its
+          # content by walking its steps, so the unary and streamed replies fold
+          # the same way.
+          def output_contents : Array(Content)
+            @steps.flat_map(&.output_contents)
+          end
+
           def text_with_inline_citations : String?
-            text = @outputs.compact_map { |content| content.kind.text? ? content.text.as(TextContent).with_inline_citations : nil }.join('\n')
+            text = output_contents.compact_map { |content| content.kind.text? ? content.text.as(TextContent).with_inline_citations : nil }.join('\n')
             text.empty? ? nil : text
           end
 
           private def group_exchanges(type : GoogleSearchExchange.class) : Array(GoogleSearchExchange)
             exchanges = [] of GoogleSearchExchange
             last_index = nil.as(Int32?)
-            @outputs.each do |content|
+            output_contents.each do |content|
               case content.kind
               in .google_search_call?
                 call = content.google_search_call.as(GoogleSearchCallContent)
@@ -1618,7 +1570,7 @@ module Crig
           private def group_exchanges(type : UrlContextExchange.class) : Array(UrlContextExchange)
             exchanges = [] of UrlContextExchange
             last_index = nil.as(Int32?)
-            @outputs.each do |content|
+            output_contents.each do |content|
               case content.kind
               in .url_context_call?
                 call = content.url_context_call.as(UrlContextCallContent)
@@ -1638,7 +1590,7 @@ module Crig
           private def group_exchanges(type : CodeExecutionExchange.class) : Array(CodeExecutionExchange)
             exchanges = [] of CodeExecutionExchange
             last_index = nil.as(Int32?)
-            @outputs.each do |content|
+            output_contents.each do |content|
               case content.kind
               in .code_execution_call?
                 call = content.code_execution_call.as(CodeExecutionCallContent)
@@ -1846,10 +1798,12 @@ module Crig
           # alias where rig did, so a replayed transcript cannot pair a call
           # with the wrong answer.
           wire_ids = Crig::Providers::Internal::WireIds.new(chat)
-          turns = chat.map_with_index do |message, position|
-            Turn.from_completion_message(message).with_wire_ids(position, wire_ids)
+          steps = [] of Step
+          chat.each_with_index do |message, position|
+            converted = Step.from_message(message)
+            steps.concat(Step.with_wire_ids(converted, position, wire_ids))
           end
-          input = InteractionInput.turns(turns)
+          input = InteractionInput.steps(steps)
 
           params = completion_request.additional_params ? AdditionalParameters.from_json_value(completion_request.additional_params.as(JSON::Any)) : AdditionalParameters.new
           generation_config = params.generation_config || GenerationConfig.new
@@ -1974,8 +1928,8 @@ module Crig
           end
 
           def interaction_to_completion_response(interaction : Interaction) : Crig::Completion::CompletionResponse(Interaction)
-            raise Crig::ProviderError.response(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).to_wire})" : "Interaction contained no outputs") if interaction.outputs.empty?
-            choices = interaction.outputs.compact_map { |output| assistant_content_from_output(output) }
+            raise Crig::ProviderError.response(interaction.status ? "Interaction contained no outputs (status: #{interaction.status.as(InteractionStatus).to_wire})" : "Interaction contained no outputs") if interaction.output_contents.empty?
+            choices = interaction.output_contents.compact_map { |output| assistant_content_from_output(output) }
             choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many(choices)
             Crig::Completion::CompletionResponse(Interaction).new(
               choice: choice,
@@ -2049,4 +2003,5 @@ module Crig
   end
 end
 
+require "./interactions_api/step"
 require "./interactions_api/streaming"

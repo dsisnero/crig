@@ -896,11 +896,10 @@ describe Crig::Providers::Gemini::Interactions do
     config.tool_choice.not_nil!.kind.type?.should be_true
     config.tool_choice.not_nil!.type.should eq(Crig::Providers::Gemini::Interactions::ToolChoiceType::Any)
 
-    result.input.kind.turns?.should be_true
-    turn = result.input.turns.not_nil!.first
-    turn.role.should eq(Crig::Providers::Gemini::Interactions::Role::User)
-    turn.content.kind.contents?.should be_true
-    content = turn.content.contents.not_nil!.first
+    result.input.kind.steps?.should be_true
+    step = result.input.steps.not_nil!.first
+    step.kind.user_input?.should be_true
+    content = step.content.first
     content.kind.text?.should be_true
     content.text.not_nil!.text.should eq("Hello")
   end
@@ -930,7 +929,7 @@ describe Crig::Providers::Gemini::Interactions do
   it "maps response function calls into completion tool calls" do
     interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({
       "id":"interaction-1",
-      "outputs":[{"type":"function_call","name":"get_weather","arguments":{"location":"Paris"},"id":"call-123"}],
+      "steps":[{"type":"function_call","name":"get_weather","arguments":{"location":"Paris"},"id":"call-123"}],
       "usage":{"total_input_tokens":5,"total_output_tokens":7,"total_tokens":12}
     }))
 
@@ -957,7 +956,7 @@ describe Crig::Providers::Gemini::Interactions do
 
   it "groups google search helpers by call id" do
     interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({
-      "outputs":[
+      "steps":[
         {"type":"google_search_call","arguments":{"queries":["query-one","query-two"]},"id":"call-1"},
         {"type":"google_search_result","result":[{"url":"https://example.com","title":"Example One"}],"call_id":"call-1"},
         {"type":"google_search_call","arguments":{"queries":["query-three"]},"id":"call-2"},
@@ -976,7 +975,7 @@ describe Crig::Providers::Gemini::Interactions do
 
   it "groups url context and code execution helpers without call ids by recency" do
     url_interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({
-      "outputs":[
+      "steps":[
         {"type":"url_context_call","arguments":{"urls":["https://example.com"]}},
         {"type":"url_context_result","result":[{"url":"https://example.com","status":"success"}]},
         {"type":"url_context_call","arguments":{"urls":["https://example.org"]},"id":"call-2"},
@@ -988,7 +987,7 @@ describe Crig::Providers::Gemini::Interactions do
     url_interaction.url_context_exchanges.find { |exchange| exchange.call_id == "call-2" }.not_nil!.results.size.should eq(1)
 
     code_interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({
-      "outputs":[
+      "steps":[
         {"type":"code_execution_call","arguments":{"language":"python","code":"print(1)"}},
         {"type":"code_execution_result","result":"1"},
         {"type":"code_execution_call","arguments":{"language":"python","code":"print(2)"},"id":"call-2"},
@@ -1001,11 +1000,11 @@ describe Crig::Providers::Gemini::Interactions do
   end
 
   it "reports interaction terminal and completed helpers" do
-    interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({"status":"completed","outputs":[]}))
+    interaction = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({"status":"completed","steps":[]}))
     interaction.is_terminal.should be_true
     interaction.is_completed.should be_true
 
-    failed = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({"status":"failed","outputs":[]}))
+    failed = Crig::Providers::Gemini::Interactions::Interaction.from_json(%({"status":"failed","steps":[]}))
     failed.is_terminal.should be_true
     failed.is_completed.should be_false
   end
@@ -1055,7 +1054,7 @@ describe Crig::Providers::Gemini::Interactions do
     text_content.with_inline_citations.should eq("Hello[1](https://hello.example) world[2](https://example.com)")
 
     interaction = Crig::Providers::Gemini::Interactions::Interaction.new(
-      outputs: [Crig::Providers::Gemini::Interactions::Content.text(text_content)]
+      steps: [Crig::Providers::Gemini::Interactions::Step.model_output([Crig::Providers::Gemini::Interactions::Content.text(text_content)])]
     )
     interaction.text_with_inline_citations.should eq("Hello[1](https://hello.example) world[2](https://example.com)")
   end
@@ -1149,7 +1148,9 @@ describe Crig::Providers::Gemini::Interactions do
         )
       )
     )
+    # A thought summary item is tagged like every content item on this wire.
     thought_summary = Crig::Providers::Gemini::Interactions::ThoughtSummaryContent.from_json(%({
+      "type":"image",
       "data":"SGVsbG8=",
       "mime_type":"image/png",
       "resolution":"high"
@@ -1200,7 +1201,7 @@ data: {"event_type":"content.start","index":0,"content":{"type":"text","text":"H
 
 data: {"event_type":"content.delta","index":0,"delta":{"type":"text","text":" world"}}
 
-data: {"event_type":"interaction.complete","interaction":{"id":"interaction-1","outputs":[{"type":"text","text":"Hello world"}],"usage":{"total_input_tokens":1,"total_output_tokens":2,"total_tokens":3}}}
+data: {"event_type":"interaction.complete","interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello world"}]}],"usage":{"total_input_tokens":1,"total_output_tokens":2,"total_tokens":3}}}
 
 data: [DONE]
 SSE
@@ -1242,7 +1243,7 @@ SSE
     }))
     thought_summary_delta = Crig::Providers::Gemini::Interactions::Streaming::ContentDelta.from_json(%({
       "type":"thought_summary",
-      "content":{"data":"SGVsbG8=","mime_type":"image/png"}
+      "content":{"type":"image","data":"SGVsbG8=","mime_type":"image/png"}
     }))
 
     status_event.kind.interaction_status_update?.should be_true
@@ -1273,9 +1274,9 @@ describe Crig::Providers::Gemini::Interactions::InteractionsCompletionModel do
 
       case context.request.path
       when "/v1beta/interactions"
-        context.response.print(%({"id":"interaction-create","outputs":[{"type":"text","text":"created"}]}))
+        context.response.print(%({"id":"interaction-create","steps":[{"type":"model_output","content":[{"type":"text","text":"created"}]}]}))
       when "/v1beta/interactions/interaction-create"
-        context.response.print(%({"id":"interaction-create","status":"completed","outputs":[{"type":"text","text":"fetched"}]}))
+        context.response.print(%({"id":"interaction-create","status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"fetched"}]}]}))
       else
         context.response.status_code = 404
         context.response.print(%({"message":"not found"}))
@@ -1310,7 +1311,7 @@ data: {"event_type":"content.start","index":0,"content":{"type":"text","text":"H
 
 data: {"event_type":"content.delta","index":0,"delta":{"type":"function_call","name":"search","arguments":{"q":"rust"},"id":"call-1"}}
 
-data: {"event_type":"interaction.complete","interaction":{"id":"interaction-1","outputs":[{"type":"text","text":"done"}],"usage":{"total_input_tokens":1,"total_output_tokens":2,"total_tokens":3}}}
+data: {"event_type":"interaction.complete","interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"done"}]}],"usage":{"total_input_tokens":1,"total_output_tokens":2,"total_tokens":3}}}
 SSE
     end
     address = http_server.bind_tcp("127.0.0.1", 0)

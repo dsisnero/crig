@@ -2049,7 +2049,7 @@ describe Crig::Examples::GeminiDeepResearch, tags: %w[examples gemini_deep_resea
     state = Crig::Examples::GeminiDeepResearch::StreamState.new
     start_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
       "event_type":"interaction.start",
-      "interaction":{"id":"interaction-1","outputs":[]},
+      "interaction":{"id":"interaction-1","steps":[]},
       "event_id":"event-1"
     }))
     delta_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
@@ -2060,7 +2060,7 @@ describe Crig::Examples::GeminiDeepResearch, tags: %w[examples gemini_deep_resea
     }))
     complete_event = Crig::Providers::Gemini::Interactions::Streaming::InteractionSseEvent.from_json(%({
       "event_type":"interaction.complete",
-      "interaction":{"id":"interaction-1","outputs":[{"type":"text","text":"Hello"}]},
+      "interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello"}]}]},
       "event_id":"event-3"
     }))
 

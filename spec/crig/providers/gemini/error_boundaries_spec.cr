@@ -90,7 +90,7 @@ module Crig::Providers::Gemini
       end
 
       it "reports an interaction with no outputs as a response failure" do
-        interaction = Interactions::Interaction.from_json(%({"id":"i-1","outputs":[]}))
+        interaction = Interactions::Interaction.from_json(%({"id":"i-1","steps":[]}))
         model = Interactions::InteractionsCompletionModel.new(
           Gemini::InteractionsClient.new("dummy-key"),
           "gemini-2.5-flash",
