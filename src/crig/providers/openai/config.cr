@@ -1,6 +1,7 @@
 require "json"
 require "random/secure"
 require "../../wire/secret"
+require "../../encode_error"
 require "./wire"
 require "./responses_api"
 require "./wire/auth"
@@ -11,6 +12,7 @@ require "./wire/route"
 require "./wire/sub_route"
 require "./wire/responses_quirks"
 require "./wire/chat/chat_wire"
+require "./wire/route/open_ai_wire"
 require "./responses_api/wire"
 
 module Crig
@@ -99,7 +101,7 @@ module Crig
           # A vendor whose host follows its token (Copilot) chooses the endpoint
           # here; a caller's own base URL is what `with_base_url` states, and it
           # wins over this.
-          endpoint = dialect.default_endpoint.try(&.call(secret.expose))
+          endpoint = quirks.hooks.try(&.default_endpoint).try(&.call(secret.expose))
           new(
             api_key: secret,
             base_url: endpoint || dialect.base_url,
@@ -332,19 +334,16 @@ module Crig
           @route_override || @dialect.quirks.completion_route
         end
 
-        # The completion wire for `model` on this configuration's
-        # [`#completion_route`]: Responses for OpenAI, xAI and ChatGPT, and
-        # Chat Completions for other compatible gateways, unless
-        # [`#with_route`] chose the other one.
+        # The completion wire for `model` on this configuration's route: the
+        # configuration's own `route` override, else the dialect's
+        # `model_route` hook, else its static
+        # [`#completion_route`].
         #
-        # The Copilot dialect's per-model route choice is the provider's own
-        # in the port, so a model that answers on `/responses` is selected by
-        # the client rather than here.
-        def completion(model : String) : Wire::Chat::ChatWire | Responses
-          case completion_route
-          in .chat?      then chat(model)
-          in .responses? then responses(model)
-          end
+        # Upstream returns one wire over a chat/Responses choice; the port's
+        # option setters no-op on the route they do not belong to, so a host
+        # never branches on the route to reach them.
+        def completion(model : String) : Wire::OpenAiWire
+          Wire::OpenAiWire.new(self, model)
         end
 
         # The Responses wire for `model`. It holds this configuration, so every
@@ -526,6 +525,38 @@ module Crig
             result["ChatGPT-Account-Id"] = account
           end
           result
+        end
+
+        # The headers a completion request carries: the shared authentication
+        # and identity step, then the dialect's completion envelope (upstream
+        # `OpenAIConfig::completion_headers`). A hook runs after authentication,
+        # so it may replace the credential header rather than add a second one.
+        #
+        # A header the map refuses raises `ArgumentError`; upstream returns the
+        # builder error when the encoder finishes the request, so this reports
+        # it as an `EncodeError` at the same point.
+        def completion_headers(
+          request : Crig::Completion::Request::CompletionRequest,
+          headers : HTTP::Headers,
+        ) : Nil
+          self.headers.each { |name, value| headers[name] = value }
+          if envelope = @dialect.quirks.hooks.try(&.completion_envelope)
+            envelope.call(self, request, headers)
+          end
+        rescue error : ArgumentError
+          raise Crig::EncodeError.request("invalid completion header: #{error.message}")
+        end
+
+        # Stamp the dialect's modality envelope onto a finished modality
+        # request (upstream `modality::encoded`): embeddings, listing,
+        # verification, transcription, images and speech. It runs after shared
+        # authentication, so a hook may replace the credential header.
+        def apply_modality_envelope(request : HTTP::Request) : Nil
+          if envelope = @dialect.quirks.hooks.try(&.modality_envelope)
+            envelope.call(self, request)
+          end
+        rescue error : ArgumentError
+          raise Crig::EncodeError.request("invalid modality header: #{error.message}")
         end
 
         # The stored form: no credential, the dialect by name, and only the

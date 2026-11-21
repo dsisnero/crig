@@ -47,6 +47,12 @@ module Crig
         getter? strict_tools : Bool
         # Where Rig's system instructions go.
         getter system_instructions : SystemInstructionsPlacement
+        # The envelope this wire applies when a wrapping host owns it. Nil
+        # applies the configuration's own envelope (authentication, identity
+        # and the dialect's `completion_envelope` hook). A wrapper replaces the
+        # dialect's envelope rather than adding to it, as upstream's
+        # `encode_with_headers` closure states.
+        getter envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)?
 
         def initialize(
           @provider : OpenAIConfig,
@@ -54,6 +60,7 @@ module Crig
           @tools : Array(ResponsesToolDefinition) = [] of ResponsesToolDefinition,
           @strict_tools : Bool = false,
           @system_instructions : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions,
+          @envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)? = nil,
         )
         end
 
@@ -118,6 +125,11 @@ module Crig
         def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
           codex = contract.codex?
           streaming = mode.streaming? || codex
+
+          http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
+          apply_envelope(request, http_request.headers)
+          http_request.headers["Content-Type"] = "application/json"
+
           typed = responses_request(request, streaming)
           body = typed.to_json_value
           Crig::Providers::Internal.trace_json(
@@ -125,10 +137,6 @@ module Crig
             "Responses completion request",
             body,
           )
-
-          http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
-          http_request.headers["Content-Type"] = "application/json"
-          @provider.headers.each { |name, value| http_request.headers[name] = value }
 
           encoded = Crig::Wire::Encoded.new(
             http_request,
@@ -139,6 +147,17 @@ module Crig
             projection: ResponsesProjection::PROJECT,
           )
           codex ? encoded.with_relaxed_content_type : encoded
+        end
+
+        # Stamp the request's envelope before the body is built: a wrapping
+        # host's envelope replaces the dialect's, and either runs after the
+        # shared authentication step.
+        private def apply_envelope(request : Op::Request, headers : HTTP::Headers) : Nil
+          if envelope = @envelope
+            envelope.call(@provider, request, headers)
+          else
+            @provider.completion_headers(request, headers)
+          end
         end
 
         # The decoder for one reply from this contract. The codex gateway's
@@ -207,6 +226,20 @@ module Crig
           with_system_instructions_placement(SystemInstructionsPlacement::InputSystemMessages)
         end
 
+        # Stamp a host's own headers onto every request this wire builds, after
+        # the configuration's (a gateway's editor envelope). The wrapper owns
+        # the whole envelope, so the dialect's `completion_envelope` does not
+        # also run.
+        def with_headers(headers : Hash(String, String)) : self
+          host = headers
+          copy(
+            envelope: ->(provider : OpenAIConfig, _request : Crig::Completion::Request::CompletionRequest, target : HTTP::Headers) do
+              provider.headers.each { |name, value| target[name] = value }
+              host.each { |name, value| target[name] = value }
+            end,
+          )
+        end
+
         # The codex gateway takes the turn and the tools; sampling, storage,
         # metadata and structured output are not its to accept, and `store:
         # false` is the one value it wants stated. Reasoning items replay across
@@ -253,6 +286,7 @@ module Crig
           tools : Array(ResponsesToolDefinition) = @tools,
           strict_tools : Bool = @strict_tools,
           system_instructions : SystemInstructionsPlacement = @system_instructions,
+          envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)? = @envelope,
         ) : self
           Responses.new(
             provider: provider,
@@ -260,6 +294,7 @@ module Crig
             tools: tools,
             strict_tools: strict_tools,
             system_instructions: system_instructions,
+            envelope: envelope,
           )
         end
 

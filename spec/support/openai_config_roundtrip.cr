@@ -31,7 +31,7 @@ end
 
 # Every header one encode produced, as one searchable string.
 def openai_config_request_envelope(
-  wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire | Crig::Providers::OpenAI::Responses,
+  wire : Crig::Providers::OpenAI::Wire::OpenAiWire,
 ) : String
   encoded = wire.encode(openai_config_probe_request, Crig::Wire::Mode::Unary)
   encoded.request.headers.map { |name, value| "#{name}: #{value}" }.join("\n")
@@ -42,7 +42,7 @@ end
 def openai_config_wire_sends_no_sentinel(
   config : Crig::Providers::OpenAI::OpenAIConfig,
   key : String,
-  & : Crig::Providers::OpenAI::OpenAIConfig -> Crig::Providers::OpenAI::Wire::Chat::ChatWire | Crig::Providers::OpenAI::Responses
+  & : Crig::Providers::OpenAI::OpenAIConfig -> Crig::Providers::OpenAI::Wire::OpenAiWire
 ) : Nil
   sent = openai_config_request_envelope(yield config)
   sent.includes?(key).should be_true

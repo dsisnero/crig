@@ -124,6 +124,7 @@ module Crig
             http_request = HTTP::Request.new("POST", URI.parse(@provider.uri(quirks_path, deployment)).request_target)
             http_request.headers["Content-Type"] = "application/json"
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @provider.apply_modality_envelope(http_request)
             @headers.each { |name, value| http_request.headers[name] = value }
             Crig::Wire::Encoded.new(
               http_request,

@@ -97,6 +97,7 @@ module Crig
             # the transport that opens the connection.
             http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @provider.apply_modality_envelope(http_request)
             @headers.each { |name, value| http_request.headers[name] = value }
 
             body = case quirks.transcription_body

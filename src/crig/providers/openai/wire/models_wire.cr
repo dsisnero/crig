@@ -135,6 +135,7 @@ module Crig
             target = URI.parse(@provider.uri(@provider.dialect.quirks.models_path)).request_target
             http_request = HTTP::Request.new("GET", target)
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @provider.apply_modality_envelope(http_request)
             @headers.each { |name, value| http_request.headers[name] = value }
             Crig::Wire::Encoded.new(
               http_request,

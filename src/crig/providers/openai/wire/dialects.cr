@@ -414,19 +414,44 @@ module Crig
           )
 
           # GitHub Copilot's OpenAI-compatible routes. The editor-identity
-          # envelope and the per-model route choice belong to its client; the
-          # token-derived endpoint is the dialect's own (upstream
-          # `Dialect::default_endpoint`), so the registry's preset reaches the
-          # account's host without a client.
+          # envelope, the per-model route choice and the token-derived endpoint
+          # are the dialect's hooks (upstream `providers/copilot/wire.rs`'s
+          # `HOOKS`), so the registry's preset reaches the account's host and
+          # its routes without a client.
+          COPILOT_HOOKS = DialectHooks.new(
+            default_endpoint: ->(token : String) { Crig::Providers::Copilot.base_url_from_token(token) },
+            model_route: ->(model : String) do
+              Crig::Providers::Copilot.routes_through_responses(model) ? Route::Responses : Route::Chat
+            end,
+            completion_envelope: ->(provider : OpenAIConfig, request : Crig::Completion::Request::CompletionRequest, headers : HTTP::Headers) do
+              Crig::Providers::Copilot.default_headers(
+                provider.api_key.expose,
+                Crig::Providers::Copilot.request_initiator(request),
+                Crig::Providers::Copilot.request_has_vision(request),
+                Crig::Providers::Copilot::Intent::Panel,
+              ).each { |name, value| headers[name] = value }
+            end,
+            # Non-conversational modality requests use panel intent and a user
+            # initiator.
+            modality_envelope: ->(provider : OpenAIConfig, request : HTTP::Request) do
+              Crig::Providers::Copilot.default_headers(
+                provider.api_key.expose,
+                "user",
+                false,
+                Crig::Providers::Copilot::Intent::Panel,
+              ).each { |name, value| request.headers[name] = value }
+            end,
+          )
+
           COPILOT = Dialect.new(
             name: "copilot",
             base_url: Crig::Providers::Copilot::GITHUB_COPILOT_API_BASE_URL,
             api_key_env: "GITHUB_COPILOT_API_KEY",
             base_url_env: "GITHUB_COPILOT_API_BASE",
             request_id_header: "x-request-id",
-            default_endpoint: ->(token : String) { Crig::Providers::Copilot.base_url_from_token(token) },
             quirks: Quirks.new(
               chat: Chat::Quirks.compatible,
+              hooks: COPILOT_HOOKS,
               # Verification uses token exchange rather than a dedicated
               # endpoint.
               verify_path: "",

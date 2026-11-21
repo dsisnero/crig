@@ -6,6 +6,7 @@ require "./transcription_body"
 require "./image_body"
 require "./speech_body"
 require "./route"
+require "./dialect_hooks"
 require "./chat/quirks"
 
 module Crig
@@ -30,6 +31,9 @@ module Crig
         struct Quirks
           # What the dialect adds to the Chat Completions wire.
           getter chat : Chat::Quirks
+          # The dialect's executable extensions: the endpoint a credential
+          # selects, a per-model route and the two request envelopes.
+          getter hooks : DialectHooks?
           # How the dialect authenticates.
           getter auth : Auth
           # Which completion endpoint the dialect serves as its flagship.
@@ -107,6 +111,7 @@ module Crig
             @default_instructions : String? = nil,
             @instructions_env : String? = nil,
             @identity : Identity? = nil,
+            @hooks : DialectHooks? = nil,
             @responses : ResponsesQuirks = ResponsesQuirks.openai,
             @embedding : EmbeddingQuirks = EmbeddingQuirks.openai,
           )
@@ -148,10 +153,6 @@ module Crig
           # A second credential this dialect accepts, with its own variable
           # and header. Nil for every dialect but Azure.
           getter alternate_auth : AuthAlternative?
-          # The endpoint a credential selects, when the vendor's host follows its
-          # token (upstream `Dialect::default_endpoint`): Copilot's session token
-          # names the account's own host. A caller's own base URL still wins.
-          getter default_endpoint : Proc(String, String?)?
           # Everything that is not identity.
           getter quirks : Quirks
 
@@ -163,7 +164,6 @@ module Crig
             @request_id_header : String? = nil,
             @alternate_auth : AuthAlternative? = nil,
             @quirks : Quirks = Quirks.openai,
-            @default_endpoint : Proc(String, String?)? = nil,
           )
           end
 
@@ -182,7 +182,6 @@ module Crig
               @request_id_header,
               @alternate_auth,
               quirks,
-              @default_endpoint,
             )
           end
 
@@ -197,7 +196,6 @@ module Crig
               @request_id_header,
               @alternate_auth,
               @quirks,
-              @default_endpoint,
             )
           end
 

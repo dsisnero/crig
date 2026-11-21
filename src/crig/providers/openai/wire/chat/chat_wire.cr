@@ -62,6 +62,12 @@ module Crig
             # `encode_with_headers` closure, and a session token is a
             # credential.
             getter headers : Hash(String, String)
+            # The envelope this wire applies when a wrapping host owns it.
+            # Another host's envelope replaces the dialect's rather than adding
+            # to it, which is what upstream's `encode_with_headers` closure
+            # states. Nil applies the configuration's own envelope (authentication,
+            # identity and the dialect's `completion_envelope` hook).
+            getter envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)?
 
             def initialize(
               @provider : OpenAIConfig,
@@ -70,6 +76,7 @@ module Crig
               @tool_result_array_content : Bool = false,
               @prompt_caching : Bool = false,
               @headers : Hash(String, String) = {} of String => String,
+              @envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)? = nil,
             )
             end
 
@@ -121,6 +128,12 @@ module Crig
             # is refused here, before anything is sent: dropping the document
             # would turn a legible local error into an opaque gateway 400.
             def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
+              # Crystal's request carries the request target; the host lives
+              # with the transport that opens the connection.
+              http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
+              http_request.headers["Content-Type"] = "application/json"
+              apply_envelope(request, http_request.headers)
+
               self.class.refuse_file_ids!(request) unless quirks.accepts_file_ids?
 
               params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
@@ -147,13 +160,6 @@ module Crig
                 body,
               )
 
-              # Crystal's request carries the request target; the host lives
-              # with the transport that opens the connection.
-              http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
-              http_request.headers["Content-Type"] = "application/json"
-              @provider.headers.each { |name, value| http_request.headers[name] = value }
-              @headers.each { |name, value| http_request.headers[name] = value }
-
               Crig::Wire::Encoded.new(
                 http_request,
                 mode.streaming? ? Crig::HttpClient::Framing::Sse : Crig::HttpClient::Framing::Whole,
@@ -162,6 +168,17 @@ module Crig
                 body: Crig::Wire::Body.new(body.to_json.to_slice),
                 projection: Projection::PROJECT,
               )
+            end
+
+            # Stamp the request's envelope before the body is built: a wrapping
+            # host's envelope replaces the dialect's, and either runs after the
+            # shared authentication step.
+            private def apply_envelope(request : Op::Request, headers : HTTP::Headers) : Nil
+              if envelope = @envelope
+                envelope.call(@provider, request, headers)
+              else
+                @provider.completion_headers(request, headers)
+              end
             end
 
             # The decoder for one reply from this dialect.
@@ -215,9 +232,18 @@ module Crig
             end
 
             # Stamp a host's own headers onto every request this wire builds,
-            # after the configuration's (a gateway's editor envelope).
+            # after the configuration's (a gateway's editor envelope). The
+            # wrapper owns the whole envelope, so the dialect's
+            # `completion_envelope` does not also run.
             def with_headers(headers : Hash(String, String)) : self
-              copy(headers: headers)
+              host = headers
+              copy(
+                headers: headers,
+                envelope: ->(provider : OpenAIConfig, _request : Crig::Completion::Request::CompletionRequest, target : HTTP::Headers) do
+                  provider.headers.each { |name, value| target[name] = value }
+                  host.each { |name, value| target[name] = value }
+                end,
+              )
             end
 
             # Apply the dialect's typed rewrite before the body is built
@@ -490,6 +516,7 @@ module Crig
               tool_result_array_content : Bool = @tool_result_array_content,
               prompt_caching : Bool = @prompt_caching,
               headers : Hash(String, String) = @headers,
+              envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)? = @envelope,
             ) : self
               ChatWire.new(
                 provider: provider,
@@ -498,6 +525,7 @@ module Crig
                 tool_result_array_content: tool_result_array_content,
                 prompt_caching: prompt_caching,
                 headers: headers,
+                envelope: envelope,
               )
             end
 

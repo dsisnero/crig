@@ -80,7 +80,7 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — the live phase is 9** (its dated *Packaging decisions* section says what ships and what is out of scope; see [Pick up here](#pick-up-here-next-session)). **Phase 12 is complete** (runtime, writer, recorder, family behavior, packaging decided) and **Phase 8 is complete** (2026-11-20: its two deferred items landed — `Model#caching(&book)` and the `CachedContentClient` retirement). Phase 13's ledger drain is **finished** (markers 1,293 → 0 and the `in_progress` bucket 375 → 0, both held by ratchets). **Phases 2, 4, 6, 7, 8, 10, 11 and 12 are complete**, and Phase 12's cassette harness is done. **Phase 9** is what the queue serves next: its last wire — the OpenAI route-dispatching one with the dialect hooks (Gemini's Interactions wire landed 2026-11-21); do not re-open any landed phase's work. |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **in progress — the live phase is 13** (its dated *Packaging decisions* section says what ships and what is out of scope; see [Pick up here](#pick-up-here-next-session)). **Phase 12 is complete** (runtime, writer, recorder, family behavior, packaging decided) and **Phase 8 is complete** (2026-11-20: its two deferred items landed — `Model#caching(&book)` and the `CachedContentClient` retirement). **Phase 9 is complete** (2026-11-21: its last wire, the OpenAI route-dispatching one with the dialect hooks, landed). Phase 13's ledger drain is **finished** (markers 1,293 → 0 and the `in_progress` bucket 375 → 0, both held by ratchets); its **corpus adoption and release gate** are what remains. **Phases 2, 4, 6, 7, 8, 9, 10, 11 and 12 are complete**, and Phase 12's cassette harness is done; do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **in progress** (the same phase as above) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
@@ -92,16 +92,15 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Where we are, in one sentence.** **Phases 8 and 12 are complete**: a host can
-build, register, layer, serve and record an effect (Phase 12), and Gemini's
-completion and cache surfaces are wire-driven — `Model#caching(&book)` wraps a
-`Model<GenerateContent, T>`'s transport in the `Caching` one, and the port-only
-`CachedContentClient` is retired in favour of the `cachedContents` wire model
-(Phase 8, both landed 2026-11-20), and Gemini's whole family is now wire-driven:
-the GenerateContent, embedding, caching and **Interactions** wires have all
-landed with their decoders and client doors (2026-11-20/21). **3,434 of 3,721
-ledger rows are `ported`; 33 are `missing` (each registered in the phase that
-owns it), 84 are `partial` and 170 are documented divergences.**
+**Where we are, in one sentence.** **Phases 8, 9 and 12 are complete**: a host
+can build, register, layer, serve and record an effect (Phase 12), Gemini's
+completion and cache surfaces are wire-driven (Phase 8, both deferred items
+landed 2026-11-20), and every provider wire Phase 9 registered has landed —
+Gemini's GenerateContent, embedding, caching and Interactions wires
+(2026-11-20/21) and, last, OpenAI's **route-dispatching** completion wire with
+the dialect hooks (2026-11-21). **3,459 of 3,721 ledger rows are `ported`; 8 are
+`missing` (all of them the effect bus's corpus rows, Phase 13's corpus item), 84
+are `partial` and 170 are documented divergences.**
 
 **The Gemini ledger's unsupported evidence is corrected** (2026-11-20, docs):
 31 rows cited `src/crig/providers/gemini.cr`, a file that only requires the
@@ -145,12 +144,27 @@ synthetic `Kind`/`merge`/`held?` shrank to the two facts upstream states, and a
 `responseId` plus other fields frame is `Unknown` (`ResponseIdOnly` denies
 unknown fields).
 
-**Start with** the OpenAI route-dispatching wire: `providers/openai/wire/route.rs`
-(`OpenAiWire` with `OpenAiEvent`/`OpenAiDecoder`) and the dialect hooks
-(`DialectHooks`/`CompletionEnvelope`/`ModalityEnvelope`, 22 + 3 ledger rows).
-The distilled logic is in [Next up](#next-up-ordered-candidates)'s OpenAI bullet;
-the structural work is the adapter that narrows a union event to each
-sub-decoder's writer, because the port's writer is typed by the event.
+**Phase 9 closed** — the OpenAI route-dispatching wire landed (2026-11-21, all 25
+rows): `src/crig/providers/openai/wire/route/open_ai_wire.cr` (one completion
+wire over the chat/Responses choice: the route is the configuration's override,
+else the dialect's `model_route` hook, else its static default, and every option
+setter no-ops on the route it does not belong to), `open_ai_event.cr` (the union
+event) and `open_ai_decoder.cr` (the adapter that narrows a union event to the
+route's own state machine; both routes already decode into the same `Out`, so a
+cross-route event answers `Flow::More` without writing), plus
+`wire/dialect_hooks.cr` (`DialectHooks` in `Quirks#hooks`: `default_endpoint`,
+`model_route`, `CompletionEnvelope`, `ModalityEnvelope`),
+`OpenAIConfig#completion` returning the route-dispatching wire,
+`#completion_headers`/`#apply_modality_envelope` (the latter used by all seven
+modality wires) and Copilot's dialect registering all four hooks
+(`Dialects::COPILOT_HOOKS`), so its editor envelope, per-model route and
+token-derived host are no longer its client's. Coverage:
+`spec/crig/providers/openai/wire/route_spec.cr` (13 cells — upstream's ten
+`wire/route/tests.rs` cells plus route selection, storage and the modality
+envelope) and `route_decoder_spec.cr` (6).
+
+**Start with** Phase 13's corpus adoption and release gate — the only item left
+in the phase, and the last thing that runs in this port.
 
 **The Gemini Interactions wire landed** (2026-11-21, all 21 rows) —
 `src/crig/providers/gemini/interactions_api/`:
@@ -174,10 +188,9 @@ credential-redaction and examples cells.
 
 **Then the code slices, in this order** (sizes are ledger rows):
 
-1. **Phase 9's last wire** (25 ledger rows): the OpenAI route-dispatching wire
-   (`providers/openai/wire/route.rs` + its 10 cells, 22 rows) with the dialect
-   hooks (3 rows). Gemini's Interactions wire landed 2026-11-21 and is no longer
-   queued.
+1. **Phase 9's last wire — landed 2026-11-21** (25 ledger rows): the OpenAI
+   route-dispatching wire (`providers/openai/wire/route.rs` + its 10 cells, 22
+   rows) with the dialect hooks (3 rows). See [Pick up here](#pick-up-here-next-session).
 2. **Phase 13's corpus adoption and release gate**, then Phase 3's client collapse
    (which carries the env-reader adoption) and Phase 1's data-shape items.
 
@@ -197,9 +210,9 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 (`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
 behavior one.
 
-**Confirm the baseline first**: the last commit is this one — `port: the Gemini
-Interactions wire` — and the gates must report
-**526 linted files, 0 failures**, **4,138 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
+**Confirm the baseline first**: the last commit is this one — `port: the OpenAI
+route-dispatching wire` — and the gates must report **530 linted files, 0
+failures**, **4,157 examples, 0 failures**, and **3,721 ledger items, 0 stale** —
 run them with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -207,18 +220,17 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger (33 `missing` rows; 84 `partial`
+The whole remaining gap, measured on the ledger (8 `missing` rows; 84 `partial`
 rows are a separate, smaller thread — mostly a Rust type-system device spelled a
 Crystal way, each with its reason in the row's note).
 
 | Where | Rows | What it is | Standing |
 | --- | --- | --- | --- |
-| `src/providers/openai/**` | 25 | The route-dispatching wire (22) and the three dialect hooks | **Phase 9 — the next slice** |
 | `tests/pull_protocol.rs`, `tests/websocket_off_runtime.rs` | 8 | The effect bus's pull-protocol cells (a suspended answer across layers) and one off-runtime read; corpus rows | Phase 13's corpus item, with the bus registered in Phase 12 |
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `missing` (registered in the phase or slice that owns the gap), `partial` or a
-documented `intentional_divergence`; the counts are **3,434 / 33 / 84 / 170**, with
+documented `intentional_divergence`; the counts are **3,459 / 8 / 84 / 170**, with
 no marker and no `in_progress` row (1,293 and 375, both at 0) and two ratchets
 holding them there. Ten of those divergences were `missing` rows until the
 packaging decision (2026-11-20): the 6 local-wire rows,
@@ -230,11 +242,9 @@ artifact, so read it rather than the history when a row's status matters.
 
 **Already registered — do not re-port, and do not re-triage as `missing`:**
 
-- **Phase 9**: the OpenAI route-dispatching wire (`wire::route::OpenAiWire` with
-  `OpenAiEvent`/`OpenAiDecoder`, 12 rows) and the dialect hooks
-  (`DialectHooks`/`CompletionEnvelope`/`ModalityEnvelope`, 3 rows), plus the
-  docs-only provider-removal ledger. (Gemini's Interactions wire landed
-  2026-11-21 and is done.)
+- **Phase 9**: complete — the OpenAI route-dispatching wire and its dialect
+  hooks landed 2026-11-21 (25 rows). The phase's only leftover is the docs-only
+  provider-removal ledger, which needs no code.
 - **Phase 3**: the env-reader adoption — every provider configuration still
   reads `ENV` directly, so the *present-but-not-valid-Unicode* refusal the port
   now states in `Crig::Client.required_env_var`/`optional_env_var` (upstream
@@ -250,10 +260,9 @@ artifact, so read it rather than the history when a row's status matters.
   ECS/bedrock halves are out of scope by the packaging decision.
 - **Phase 1**: the request's preamble cells.
 
-**Order:** [Next up](#next-up-ordered-candidates) is the authority — Phase 9's
-remaining wires (Gemini's Interactions, OpenAI's route-dispatching wire), then
-Phase 13's corpus and release gate, then Phase 3 and Phase 1. **Phase 5 is done
-but not closed** — do not re-open any landed phase's work.
+**Order:** [Next up](#next-up-ordered-candidates) is the authority — Phase 13's
+corpus and release gate, then Phase 3 and Phase 1. **Phase 5 is done but not
+closed** — do not re-open any landed phase's work.
 
 **The four ledger guards** (all green, all ratchets):
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
@@ -264,7 +273,7 @@ second cell, the `in_progress` bucket at a hard zero — so a row either names t
 cell that covers it or the gap it stands for.
 
 **Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (526 linted files, the
+make inventory` must be green at the current commit (530 linted files, the
 example count in [Gate baseline](#gate-baseline), 3,721 ledger items). Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
 [Environment](#environment) first if the drive has dropped — it did three times
@@ -279,50 +288,39 @@ before trusting them.
 
 **Phase 13 is the phase that closes this port**, so it is the destination this
 queue serves: its corpus adoption and release gate are the last thing that runs,
-and nothing else is left once they pass. What stands between the tree and it is
-Phase 9's last wire — OpenAI's route-dispatching one plus its dialect hooks
-(Phase 8's `Model#caching` and the Gemini Interactions wire both landed, 2026-11-20
-and 2026-11-21, and are no longer queued).
+and nothing else is left once they pass. **Nothing stands between the tree and
+it**: Phase 9 closed on 2026-11-21 with its last wire (OpenAI's
+route-dispatching one plus its dialect hooks), so the queue starts at the corpus.
 
-Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 10 and 11 are complete, so
+Phases 2 (including `Verify` and `Rerank`), 4, 6, 7, 8, 9, 10 and 11 are complete, so
 are Phase 12's cassette harness and the whole wire-storage thread; **Phase 12 is
 complete** (packaging decided, runtime and writer and recorder and family
 behavior landed);
 Phase 13's ledger drain is finished.
 
-1. **Phase 9's remaining wires** (32 ledger rows), sharpened by the 2026-11-20
-   sweep (ledger rows + the fixture routes + `chiasmus_search`):
-   - **Gemini's Interactions wire — landed 2026-11-21** (all 21 rows:
-     `step.cr`, `content_delta.cr`, `interaction_sse_event.cr`,
-     `interactions_event.cr`, `interactions_frame.cr`, `interactions_decoder.cr`,
-     `interactions_wire.cr` and the three client doors; the `content.*`
-     vocabulary, `InteractionsClient` and `InteractionsCompletionModel` are
-     retired). Read the code and `spec/crig/providers/gemini/interactions_api/`
-     for its logic; the five points the wiki got wrong are settled there.
-   - **OpenAI's route-dispatching wire** (22 rows): `wire::route::OpenAiWire` with
-     `OpenAiEvent`/`OpenAiDecoder`, plus the `DialectHooks`/`CompletionEnvelope`/
-     `ModalityEnvelope` hooks (3 rows). The largest single slice. **Logic, from
-     deepwiki** (`ask_wiki_question`, 2026-11-20): the route is the config's
-     `route` override, else the dialect's `completion_route`, and a dialect's
-     `model_route` hook may refine it while constructing the completion wire
-     (OpenAI defaults to `Responses`, Groq to `Chat`, `with_route` picks the
-     other); `CompletionEnvelope` is a callback over (config, request,
-     authenticated builder) applied by *either* completion encoder after the
-     shared auth/identity step, while `ModalityEnvelope` is a callback over
-     (config, finished request) that stamps **modality** requests only
-     (Copilot sets both). The adapter's own dispatch order and
-     `OpenAiEvent`/`OpenAiDecoder` variants are **not** in the wiki — read
-     `vendor/rig/crates/rig-core/src/providers/openai/wire/route.rs` for those
-     exact shapes. The port's writer is typed by the event, so a decoder over a
-     union event needs an adapter that narrows to each sub-decoder's writer: that
-     structural change is the slice.
-2. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
-   the ratchets are its prerequisites; the corpus is its remaining item. This is
-   where the packaging decision pays: the ledger no longer carries the rows that
-   describe a runtime this port does not have.
-3. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
+1. **Phase 13's corpus adoption and release gate**. The four gates, the ledger and
+   the ratchets are its prerequisites; the corpus is its remaining item — the 8
+   `tests/pull_protocol.rs`/`tests/websocket_off_runtime.rs` rows (the effect
+   bus's pull-protocol cells and one off-runtime read), then the four gates and
+   the release itself. This is where the packaging decision pays: the ledger no
+   longer carries the rows that describe a runtime this port does not have.
+2. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
    and **Phase 1**'s data-shape items; then the docs-only provider-removal ledger
    (Phase 9's last leftover).
+
+**Landed, do not redo — Phase 9's last wire (2026-11-21, all 25 rows).**
+`wire/route/open_ai_wire.cr` (the route is the config's `route` override, else
+the dialect's `model_route` hook, else `completion_route`; OpenAI defaults to
+Responses, Groq to Chat, `with_route` picks the other; each option setter no-ops
+on the route it does not belong to), `open_ai_event.cr` (`Chat | Responses`
+union event), `open_ai_decoder.cr` (the adapter: both routes decode into the same
+`Out`, so narrowing is the decode argument and a cross-route event answers
+`Flow::More`), `wire/dialect_hooks.cr` (`DialectHooks` in `Quirks#hooks`:
+`default_endpoint`, `model_route`, `CompletionEnvelope` over
+(config, request, authenticated headers), `ModalityEnvelope` over (config,
+finished request)), `OpenAIConfig#completion` returning the route-dispatching
+wire, `#completion_headers`/`#apply_modality_envelope` (the latter consulted by
+all seven modality wires) and Copilot's dialect registering all four hooks.
 
 **Phase 5 is done but not closed** — do not re-open its landed work. It waits on
 Phase 12's effect/serve layers for its stateful handle round-trips, which are now
@@ -332,17 +330,17 @@ in.
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 526 files, 0 failures (~10 min first compile)
-crystal spec                           # 4138 examples, 0 failures, 0 errors
+ameba src spec                         # 530 files, 0 failures (~10 min first compile)
+crystal spec                           # 4157 examples, 0 failures, 0 errors
 make inventory                         # 3721 items tracked, 0 stale, 0 missing
 ```
 
-Last green with the Interactions wire (the 2026-11-21 source commit; `make
-format`, `make lint`, `make test`, `make inventory`): 526 linted files, 4,138
-passing examples, 3,721 ledger items, and the counts are 3,434 `ported`, 33
-`missing`, 84 `partial`, 170 documented divergences. The remaining Phase 9
-wires carry their distilled logic in **Next up**, so the next session starts from
-it and reads `vendor/` only for the exact shapes. The gates used
+Last green with the route-dispatching wire (the 2026-11-21 source commit; `make
+format`, `make lint`, `make test`, `make inventory`): 530 linted files, 4,157
+passing examples, 3,721 ledger items, and the counts are 3,459 `ported`, 8
+`missing`, 84 `partial`, 170 documented divergences. Phase 13's corpus carries
+its distilled logic in **Next up**, so the next session starts from it and reads
+`vendor/` only for the exact shapes. The gates used
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` to keep build artifacts on the
 internal volume; the full suite ran with loopback HTTP access for the provider
 integration servers.
@@ -623,14 +621,41 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 6 | Observe scrub and telemetry spans | complete — the scrub helpers, `SseTail`, `ProviderError#boundary`/`AdapterErrorBoundary`, the `Traced` fold and canonical completion/embedding/rerank spans (with parent adoption and its near-miss warning), the opt-in content flag, system instructions and semantic-convention DTOs (document placement and agent recording included), `Encoded`'s projector hooks with the observing transport, the Chat/Anthropic/Responses wire projectors, truncated-stream retryability and the adoption/near-miss/tool-use cells; the non-completion modality spans moved to Phase 11 with their operations, and attempt endings are Phase 12's effect-bus item |
 | 7 | OpenAI-family wire parity | complete — the provider-model half, the run surface, the Responses decoding and the Responses wire's descriptor/encoder are complete (every OpenAI-compatible provider model rides `ChatWire`; the buffered and streamed drivers agree on what the hooks see; the Responses decoders fold alike, repair codex envelopes, capture the terminal record as `raw`, skip unmodeled parts and invented frames, fail on corrupt or provider-failed frames, and keep a reasoning item's visible text and signature; the ChatGPT dialect applies its request rules through the Responses wire and folds the codex stream through its decoder; the Responses wire is complete in all three slices — descriptor, encoder, decoder and now the `OpenAiWire` dialect configuration, which states every dialect's identity and policy as data and rebuilds either wire from a storable `OpenAIConfig`). Its last piece — Copilot's non-chat routes — landed too: embeddings through the shared wire with the editor envelope, and a catalogue wire of its own for `vendor`/`capabilities.type`. Phase 7 is complete |
 | 8 | Gemini caching and usage mapping | complete — cached-content request types/client/status triage, the listing ceiling, the usage mappings, the `cachedContents` wire and all four automatic-caching slices (request math, stateful `CacheBook`, book I/O, the wrapping `Caching` transport) landed first; **its two deferred items closed on 2026-11-20**: `Model#caching(&book)` (`src/crig/providers/gemini/caching/model_caching.cr`, the same wire over the caching transport with the wire's `thought_replay`) and the retirement of the port's own `CachedContentClient` (deleted, its 14 lifecycle cells re-pointed at the `cachedContents` wire's verbs). Do not re-open |
-| 9 | Anthropic, Cohere, remaining providers | in progress — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. Gemini's GenerateContent and embedding wires have **landed** (2026-11-20 and before; the port drives both through the wire now), so **what is registered here is Gemini's Interactions wire (~7 ledger rows) and the OpenAI route-dispatching wire** (22 + 3 hooks). **This is the live phase.** Also pending: the docs-only provider-removal ledger |
+| 9 | Anthropic, Cohere, remaining providers | complete — model families, mid-conversation placement, rejection-of-forced-tool-choice, the deferred wires (Anthropic's and Gemini's credential checks, VoyageAI's rerank wire, which retired `RerankError`), Gemini's `gcp.gemini` provider name, the credential-value sweep (the per-client `api_key : String`, one family per commit), Cohere's configuration/redaction leg, the per-provider deltas, **typesafeai** (its wire/configuration, typed answers and validation, and the question DSL with its raw-text id validation), `with_static_prefix_cache_ttl`, and the wire-storage run through every family — the OpenAI family's **Responses** and, last, **Chat** wires now hold `OpenAIConfig` and store upstream's field set — are done. Gemini's GenerateContent, embedding and Interactions wires have **landed** (2026-11-20/21), and so has the last one: the **OpenAI route-dispatching wire** with the dialect hooks (2026-11-21, all 25 rows — `wire/route/open_ai_wire.cr`, `open_ai_event.cr`, `open_ai_decoder.cr`, `wire/dialect_hooks.cr`). The phase is complete; the only leftover is the docs-only provider-removal ledger |
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`) **the observation publication** (an observed send publishes its facts to the log as they happen; only an unobserved send is kept as a value) and **the deferred answer** (`Answer`/`Resolver`/`SinkClosed`, the rendezvous whose awaiting half is the `HandlerFuture` divergence), all red first. The serve runtime is complete, **the packaging decisions are recorded (2026-11-20)**: the dated section in `plans/v43.md` says what ships (the `rig-cassette` replay harness, the completion writer, the recorder as an interface, the effect family behavior) and what does not (the effect log's production half, `rig-ecs`/bedrock, the local wire — 6 rows, plus `observe::trace` and the three family markers, all now `intentional_divergence`). **The completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and an unbuffered channel, `Reply#close` for a consumer that stops pulling, `serve_inline`/`serve_inline_with`, and six cells in `spec/crig/serve/writer_spec.cr` plus five in `spec/crig/serve/serve_inline_spec.cr`). Next: the two cells a pending drop states without futures, then the recorder, then the effect family behavior — the last code this phase owns |
-| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,413), `missing` (54, registered in Phases 3 and 9), `partial` (84) or a documented `intentional_divergence` (170). **The upstream test corpus's adoption and the release gate itself are the phase's remaining items** |
+| 13 | Corpus, inventory, release gate | in progress — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. Every row is now `ported` (3,459), `missing` (8 — the effect bus's corpus rows), `partial` (84) or a documented `intentional_divergence` (170). **The upstream test corpus's adoption (those 8 rows) and the release gate itself are the phase's remaining items** |
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 9 — **the OpenAI route-dispatching wire and the dialect hooks** (25
+  ledger rows, `33 → 8` `missing`; the phase closes): `wire/route/open_ai_wire.cr`
+  is one completion wire over the chat/Responses choice — the route is the
+  configuration's override, else the dialect's `model_route` hook, else its
+  static default, and `with_strict_tools` reaches both routes while
+  `with_tool_result_array_content`/`with_prompt_caching` no-op on Responses and
+  `with_tool`/`with_tools`/the instruction placement no-op on chat;
+  `open_ai_event.cr` is the union event; `open_ai_decoder.cr` is the adapter that
+  narrows a union event to the route's state machine (both routes already decode
+  into the same `Out`, so a cross-route event answers `Flow::More` without
+  writing — upstream's rule, stated in the port's type system).
+  `wire/dialect_hooks.cr` adds `DialectHooks` to `Quirks#hooks`
+  (`default_endpoint`, `model_route`, `CompletionEnvelope` over (config, request,
+  authenticated headers), `ModalityEnvelope` over (config, finished request));
+  `OpenAIConfig#completion` returns the route-dispatching wire,
+  `#completion_headers` applies the completion envelope in both encoders and
+  `#apply_modality_envelope` in all seven modality wires. Copilot's dialect
+  registers all four hooks (`Dialects::COPILOT_HOOKS`, with
+  `Copilot.routes_through_responses` shared by the hook and `codex_model?`), so
+  its editor envelope, per-model route and token-derived host are the dialect's
+  rather than its client's. One mechanism divergence is on record: a hook
+  mutates the request's `HTTP::Headers` (after the shared authentication step)
+  instead of returning upstream's request builder, and a header the map refuses
+  becomes an `EncodeError` where upstream returns the builder error. Coverage:
+  `spec/crig/providers/openai/wire/route_spec.cr` (13 cells: upstream's ten
+  `wire/route/tests.rs` cells plus route selection, storage and the modality
+  envelope) and `route_decoder_spec.cr` (6).
 - Phase 8 — **`Model#caching(&book)` and the `CachedContentClient` retirement**
   (2 ledger rows, `55 → 53` `missing`; the phase closes): the same wire over
   `Caching::Transport(T)`, carrying the model's transport, the wire's provider

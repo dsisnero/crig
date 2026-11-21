@@ -59,6 +59,7 @@ module Crig
             target = URI.parse(@provider.uri(path)).request_target
             http_request = HTTP::Request.new("GET", target)
             @provider.authenticate.each { |name, value| http_request.headers[name] = value }
+            @provider.apply_modality_envelope(http_request)
             Crig::Wire::Encoded.new(
               http_request,
               Crig::HttpClient::Framing::Whole,

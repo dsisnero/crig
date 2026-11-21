@@ -16,7 +16,7 @@ private alias CfgSubRoute = Crig::Providers::OpenAI::Wire::SubRoute
 private alias CfgConfig = Crig::Providers::OpenAI::OpenAIConfig
 private alias CfgChatWire = Crig::Providers::OpenAI::Wire::Chat::ChatWire
 private alias CfgResponsesWire = Crig::Providers::OpenAI::Responses
-private alias CfgWire = Crig::Providers::OpenAI::Wire::Chat::ChatWire | Crig::Providers::OpenAI::Responses
+private alias CfgWire = Crig::Providers::OpenAI::Wire::OpenAiWire
 
 # The endpoint route a wire's encoded request declares.
 private def cfg_route_of(wire : CfgWire) : String?
@@ -157,15 +157,16 @@ describe "the OpenAI provider configuration (v0.43)" do
   it "selects the dialect's completion route and rebuilds it from storage" do
     openai = CfgConfig.new("sk-secret").completion("gpt-5.2")
     groq = CfgConfig.with_key(CfgDialects::GROQ, "gsk-secret").completion("llama-3.3-70b-versatile")
-    openai.is_a?(CfgResponsesWire).should be_true
-    groq.is_a?(CfgChatWire).should be_true
+    openai.route.should eq(CfgRoute::Responses)
+    groq.route.should eq(CfgRoute::Chat)
     cfg_route_of(openai).should eq("/responses")
     cfg_route_of(groq).should eq("/chat/completions")
 
     config = CfgConfig.with_key(CfgDialects::GROQ, "gsk-secret")
     restored = CfgConfig.from_json(config.to_json)
     rebuilt = restored.completion("llama-3.3-70b-versatile")
-    rebuilt.is_a?(CfgChatWire).should be_true
+    rebuilt.route.should eq(CfgRoute::Chat)
+    rebuilt.wire.is_a?(CfgChatWire).should be_true
     rebuilt.describe.model.should eq("llama-3.3-70b-versatile")
     rebuilt.describe.name.should eq("groq")
   end
@@ -180,7 +181,7 @@ describe "the OpenAI provider configuration (v0.43)" do
 
     restored = CfgConfig.from_json(on_chat.to_json)
     restored.completion_route.should eq(CfgRoute::Chat)
-    restored.completion("gpt-5.2").is_a?(CfgChatWire).should be_true
+    restored.completion("gpt-5.2").route.should eq(CfgRoute::Chat)
 
     # Without an override, the stored form names no route at all.
     CfgConfig.new("sk-secret").to_json.includes?("route").should be_false

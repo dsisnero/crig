@@ -22,6 +22,15 @@ module Crig
         "https://api.#{host.lchop("proxy.")}"
       end
 
+      # Whether `model` answers on `/responses` (upstream
+      # `providers/copilot/wire.rs`'s `routes_through_responses`): a
+      # codex-named model does, whether or not this build lists it. The
+      # dialect's `model_route` hook and the completion model's own route
+      # choice are the same rule.
+      def self.routes_through_responses(model : String) : Bool
+        model.downcase.includes?("codex")
+      end
+
       GPT_4                  = "gpt-4"
       GPT_4O                 = "gpt-4o"
       GPT_4O_MINI            = "gpt-4o-mini"
@@ -359,7 +368,7 @@ module Crig
         # `wire::routes_through_responses`): a codex-named model does, whether or
         # not this build lists it.
         private def codex_model? : Bool
-          @model.downcase.includes?("codex")
+          Crig::Providers::Copilot.routes_through_responses(@model)
         end
 
         # Copilot's Chat half drives the v0.43 wire (upstream #2538). Upstream's

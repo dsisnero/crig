@@ -123,11 +123,7 @@ module Crig
 
         # One erased completion model per wire: a union of wires resolves no
         # `Op`, so each is stated.
-        private def erased_completion(wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire, transport)
-          Crig::Driver::Model.new(wire, transport).erase
-        end
-
-        private def erased_completion(wire : Crig::Providers::OpenAI::Responses, transport)
+        private def erased_completion(wire : Crig::Providers::OpenAI::Wire::OpenAiWire, transport)
           Crig::Driver::Model.new(wire, transport).erase
         end
 
