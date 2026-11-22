@@ -86,7 +86,29 @@ of every session:
    previous feature (`port: ...`); the tree should be clean apart from the
    unrelated pre-existing `.env.enc.json`/`shard.lock` changes. Finish or stash
    anything else.
-3. Run `make format`, `make lint`, `make test` and `make inventory` before
+3. Sweep for the behavior before planning the work, with **`chiasmus_search`**
+   (the chiasmus MCP server; in Code Mode `tools.chiasmus.chiasmus_search`).
+   It ranks by meaning, so it finds behavior filed under another name that a
+   name grep misses: it is what showed that the OpenAI route-dispatching wire
+   had already landed while one session's plan still queued it (2026-11-22). Ask
+   what already implements the feature, scoped to the provider's own files:
+
+   ```text
+   chiasmus_search(query: "build a <provider> <endpoint> request body",
+                   directory: "<repo>/src",
+                   include: ["crig/providers/<provider>/**/*.cr"], top_k: 8)
+   ```
+
+   Then open the hits and grep their names. A hit for the symbol you were about
+   to write means replace it or register its retirement (see
+   [Definition of done](#definition-of-done-for-every-feature-required)), never a
+   second implementation. If it times out — its embedding provider is
+   unreachable, which happened for a whole session on 2026-11-21 — fall back to
+   `rg` plus every `crystal_refs` file the ledger rows name, and say in the
+   commit that the sweep was name-based. After landing, its sibling
+   `chiasmus_graph(analysis: "dead-code")` shows whether the new type is
+   reachable from anything but specs.
+4. Run `make format`, `make lint`, `make test` and `make inventory` before
    changes to confirm a clean baseline (keep `CRYSTAL_CACHE_DIR` off the repo
    volume — see that file's **Environment** section).
 
@@ -110,8 +132,9 @@ committed as **one** atomic commit before starting the next feature:
 
 1. the API surface is implemented, and **it is not a second implementation of
    behavior the port already has**: before writing a type for an upstream symbol,
-   sweep `src/` for the endpoint action and the type name and read every
-   `crystal_refs` file the ledger rows name (see step 0 of
+   run `chiasmus_search` over `src/` for the behavior, then sweep `src/` for the
+   endpoint action and the type name, and read every `crystal_refs` file the
+   ledger rows name (see step 0 of
    [docs/resuming.md](docs/resuming.md)). If the behavior exists, replace it in
    the same slice or register its retirement with its upstream reference, its
    stand-in file and the specs that must stay green;
