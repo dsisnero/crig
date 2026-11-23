@@ -28,7 +28,7 @@ module Crig
         end
 
         def self.from_env : self
-          from_url(ENV["LLAMACPP_API_BASE_URL"]? || LLAMACPP_API_BASE_URL)
+          from_url(Crig::Client.env_optional("LLAMACPP_API_BASE_URL") || LLAMACPP_API_BASE_URL)
         end
 
         def completion_model(model : String) : CompletionModel

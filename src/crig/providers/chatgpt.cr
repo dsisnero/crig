@@ -167,9 +167,9 @@ module Crig
         end
 
         def self.from_env : self
-          token = ENV["CHATGPT_ACCESS_TOKEN"]? || raise "CHATGPT_ACCESS_TOKEN not set"
-          account_id = ENV["CHATGPT_ACCOUNT_ID"]?
-          base_url = ENV["CHATGPT_API_BASE"]? || ENV["OPENAI_CHATGPT_API_BASE"]? || CHATGPT_API_BASE_URL
+          token = Crig::Client.env_required("CHATGPT_ACCESS_TOKEN")
+          account_id = Crig::Client.env_optional("CHATGPT_ACCOUNT_ID")
+          base_url = Crig::Client.env_optional("CHATGPT_API_BASE") || Crig::Client.env_optional("OPENAI_CHATGPT_API_BASE") || CHATGPT_API_BASE_URL
           new(token, account_id, base_url)
         end
 

@@ -33,7 +33,7 @@ module Crig
 
         # Gemini from `GEMINI_API_KEY`.
         def self.from_env : self
-          new(ENV["GEMINI_API_KEY"]? || raise "GEMINI_API_KEY not set")
+          new(Crig::Client.env_required("GEMINI_API_KEY"))
         end
 
         # Send to a different API root (a proxy, a regional endpoint).

@@ -63,9 +63,13 @@ describe Crig::Providers::Gemini::GeminiConfig do
     end
 
     gemini_with_env({"GEMINI_API_KEY" => nil}) do
-      expect_raises(Exception, "GEMINI_API_KEY not set") do
+      # The refusal is the client's structured environment error, so a
+      # present-but-not-Unicode value fails the same way as an absent one.
+      error = expect_raises(Crig::Client::ProviderClientError) do
         Crig::Providers::Gemini::GeminiConfig.from_env
       end
+      error.kind.environment_variable?.should be_true
+      error.var_name.should eq("GEMINI_API_KEY")
     end
   end
 

@@ -55,10 +55,10 @@ module Crig
 
         # A Messages-format provider from the variables its dialect names.
         def self.from_env_with(dialect : Wire::Dialect) : self
-          api_key = ENV[dialect.api_key_env]? || raise "#{dialect.api_key_env} not set"
+          api_key = Crig::Client.env_required(dialect.api_key_env)
           config = with_dialect(api_key, dialect)
           if name = dialect.base_url_env
-            if base_url = ENV[name]?
+            if base_url = Crig::Client.env_optional(name)
               config = config.with_base_url(base_url)
             end
           end

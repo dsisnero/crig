@@ -75,8 +75,8 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["ZAI_API_KEY"]? || raise "ZAI_API_KEY not set"
-          base_url = ENV["ZAI_API_BASE"]? || GENERAL_API_BASE_URL
+          api_key = Crig::Client.env_required("ZAI_API_KEY")
+          base_url = Crig::Client.env_optional("ZAI_API_BASE") || GENERAL_API_BASE_URL
           new(api_key, base_url)
         end
 
@@ -243,12 +243,12 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["ZAI_API_KEY"]? || raise "ZAI_API_KEY not set"
+          api_key = Crig::Client.env_required("ZAI_API_KEY")
           builder = AnthropicClientBuilder.new(api_key)
 
-          if primary = ENV["ZAI_ANTHROPIC_API_BASE"]?
+          if primary = Crig::Client.env_optional("ZAI_ANTHROPIC_API_BASE")
             builder = builder.base_url(primary)
-          elsif fallback = ENV["ZAI_API_BASE"]?
+          elsif fallback = Crig::Client.env_optional("ZAI_API_BASE")
             builder = builder.base_url(ZAI.normalize_anthropic_base_url(fallback))
           end
 

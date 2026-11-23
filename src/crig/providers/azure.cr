@@ -162,17 +162,17 @@ module Crig
         end
 
         def self.from_env : self
-          auth = if api_key = ENV["AZURE_API_KEY"]?
+          auth = if api_key = Crig::Client.env_optional("AZURE_API_KEY")
                    AzureOpenAIAuth.api_key(api_key)
-                 elsif token = ENV["AZURE_TOKEN"]?
+                 elsif token = Crig::Client.env_optional("AZURE_TOKEN")
                    AzureOpenAIAuth.token(token)
                  else
                    raise "Neither AZURE_API_KEY nor AZURE_TOKEN is set"
                  end
 
-          api_version = ENV["AZURE_API_VERSION"]? || raise "AZURE_API_VERSION not set"
-          endpoint = ENV["AZURE_ENDPOINT"]? || raise "AZURE_ENDPOINT not set"
-          audio_api_version = ENV["AZURE_AUDIO_API_VERSION"]? || OpenAI::Wire::Dialects::AZURE_DEFAULT_AUDIO_API_VERSION
+          api_version = Crig::Client.env_required("AZURE_API_VERSION")
+          endpoint = Crig::Client.env_required("AZURE_ENDPOINT")
+          audio_api_version = Crig::Client.env_optional("AZURE_AUDIO_API_VERSION") || OpenAI::Wire::Dialects::AZURE_DEFAULT_AUDIO_API_VERSION
           new(auth, endpoint, api_version, audio_api_version)
         end
 

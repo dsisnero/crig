@@ -67,7 +67,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["MOONSHOT_API_KEY"]? || raise "MOONSHOT_API_KEY not set"
+          api_key = Crig::Client.env_required("MOONSHOT_API_KEY")
           new(api_key, MOONSHOT_API_BASE_URL)
         end
 
@@ -227,12 +227,12 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["MOONSHOT_API_KEY"]? || raise "MOONSHOT_API_KEY not set"
+          api_key = Crig::Client.env_required("MOONSHOT_API_KEY")
           builder = AnthropicClientBuilder.new(api_key)
 
-          if primary = ENV["MOONSHOT_ANTHROPIC_API_BASE"]?
+          if primary = Crig::Client.env_optional("MOONSHOT_ANTHROPIC_API_BASE")
             builder = builder.base_url(primary)
-          elsif fallback = ENV["MOONSHOT_API_BASE"]?
+          elsif fallback = Crig::Client.env_optional("MOONSHOT_API_BASE")
             if normalized = Moonshot.normalize_anthropic_base_url(fallback)
               builder = builder.base_url(normalized)
             end

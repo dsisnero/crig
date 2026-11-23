@@ -88,7 +88,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["DEEPSEEK_API_KEY"]? || raise "DEEPSEEK_API_KEY not set"
+          api_key = Crig::Client.env_required("DEEPSEEK_API_KEY")
           new(api_key)
         end
 

@@ -132,7 +132,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["MISTRAL_API_KEY"]? || raise "MISTRAL_API_KEY not set"
+          api_key = Crig::Client.env_required("MISTRAL_API_KEY")
           new(api_key)
         end
 

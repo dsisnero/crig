@@ -120,9 +120,11 @@ describe Crig::Providers::Typesafeai::JevConfig do
     end
 
     jev_with_env({"JEV_TOKEN" => nil}) do
-      expect_raises(Exception, "JEV_TOKEN not set") do
+      error = expect_raises(Crig::Client::ProviderClientError) do
         JevConfig.from_env
       end
+      error.kind.environment_variable?.should be_true
+      error.var_name.should eq("JEV_TOKEN")
     end
 
     jev_with_env({"JEV_TOKEN" => "  "}) do

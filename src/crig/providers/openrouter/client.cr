@@ -159,7 +159,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["OPENROUTER_API_KEY"]? || raise "OPENROUTER_API_KEY not set"
+          api_key = Crig::Client.env_required("OPENROUTER_API_KEY")
           new(api_key, OPENROUTER_API_BASE_URL)
         end
 

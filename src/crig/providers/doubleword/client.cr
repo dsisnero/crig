@@ -48,8 +48,8 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["DOUBLEWORD_API_KEY"]? || raise "DOUBLEWORD_API_KEY not set"
-          base_url = ENV["DOUBLEWORD_BASE_URL"]? || DOUBLEWORD_API_BASE_URL
+          api_key = Crig::Client.env_required("DOUBLEWORD_API_KEY")
+          base_url = Crig::Client.env_optional("DOUBLEWORD_BASE_URL") || DOUBLEWORD_API_BASE_URL
           new(api_key, base_url)
         end
 

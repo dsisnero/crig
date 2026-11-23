@@ -166,7 +166,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["ANTHROPIC_API_KEY"]? || raise "ANTHROPIC_API_KEY not set"
+          api_key = Crig::Client.env_required("ANTHROPIC_API_KEY")
           builder.api_key(api_key).build
         end
 

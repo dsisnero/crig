@@ -66,8 +66,8 @@ module Crig
         # (`base_url_env: Some("XIAOMI_MIMO_API_BASE")`), so an operator can
         # point the client at a proxy or a regional endpoint.
         def self.from_env : self
-          api_key = ENV["XIAOMI_MIMO_API_KEY"]? || raise "XIAOMI_MIMO_API_KEY not set"
-          base_url = ENV["XIAOMI_MIMO_API_BASE"]? || XIAOMI_MIMO_API_BASE_URL
+          api_key = Crig::Client.env_required("XIAOMI_MIMO_API_KEY")
+          base_url = Crig::Client.env_optional("XIAOMI_MIMO_API_BASE") || XIAOMI_MIMO_API_BASE_URL
           new(api_key, base_url)
         end
 
@@ -228,12 +228,12 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["XIAOMI_MIMO_API_KEY"]? || raise "XIAOMI_MIMO_API_KEY not set"
+          api_key = Crig::Client.env_required("XIAOMI_MIMO_API_KEY")
           builder = AnthropicClientBuilder.new(api_key)
 
-          if primary = ENV["XIAOMI_MIMO_ANTHROPIC_API_BASE"]?
+          if primary = Crig::Client.env_optional("XIAOMI_MIMO_ANTHROPIC_API_BASE")
             builder = builder.base_url(primary)
-          elsif fallback = ENV["XIAOMI_MIMO_API_BASE"]?
+          elsif fallback = Crig::Client.env_optional("XIAOMI_MIMO_API_BASE")
             builder = builder.base_url(XiaomiMimo.normalize_anthropic_base_url(fallback))
           end
 

@@ -119,6 +119,28 @@ module Crig
       ProviderClientError.environment_variable(name, "value is not valid Unicode")
     end
 
+    # A required variable, refusing an unusable value as an exception.
+    # Upstream `client/env.rs::required` returns the refusal as a `Result`; the
+    # port's constructors raise it, and this is the one shape every provider
+    # configuration reads through, so a present-but-not-Unicode value cannot be
+    # sent as a credential.
+    def self.env_required(name : String) : String
+      value = required_env_var(name)
+      return value if value.is_a?(String)
+
+      raise value
+    end
+
+    # An optional variable, nil when absent and a refusal when unusable (a base
+    # URL, an API version, an account id: a present-but-not-Unicode value must
+    # not be silently dropped).
+    def self.env_optional(name : String) : String?
+      value = optional_env_var(name)
+      return value unless value.is_a?(ProviderClientError)
+
+      raise value
+    end
+
     # Read an optional environment variable for provider client construction.
     # Returns nil when the variable is not present; a present value that is not
     # valid Unicode is an error, because silently ignoring it would send a

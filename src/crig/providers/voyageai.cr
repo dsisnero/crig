@@ -136,7 +136,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["VOYAGE_API_KEY"]? || raise "VOYAGE_API_KEY not set"
+          api_key = Crig::Client.env_required("VOYAGE_API_KEY")
           new(api_key, VOYAGEAI_API_BASE_URL)
         end
 

@@ -74,7 +74,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["HUGGINGFACE_API_KEY"]? || raise "HUGGINGFACE_API_KEY is not set"
+          api_key = Crig::Client.env_required("HUGGINGFACE_API_KEY")
           new(api_key)
         end
 

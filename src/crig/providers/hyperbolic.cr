@@ -202,7 +202,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["HYPERBOLIC_API_KEY"]? || raise "HYPERBOLIC_API_KEY not set"
+          api_key = Crig::Client.env_required("HYPERBOLIC_API_KEY")
           new(api_key, HYPERBOLIC_API_BASE_URL)
         end
 

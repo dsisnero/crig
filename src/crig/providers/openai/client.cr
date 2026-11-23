@@ -89,8 +89,8 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["OPENAI_API_KEY"]? || raise "OPENAI_API_KEY not set"
-          base_url = ENV["OPENAI_BASE_URL"]? || OPENAI_API_BASE_URL
+          api_key = Crig::Client.env_required("OPENAI_API_KEY")
+          base_url = Crig::Client.env_optional("OPENAI_BASE_URL") || OPENAI_API_BASE_URL
           new(api_key, base_url)
         end
 
@@ -174,8 +174,8 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["OPENAI_API_KEY"]? || raise "OPENAI_API_KEY not set"
-          base_url = ENV["OPENAI_BASE_URL"]? || OPENAI_API_BASE_URL
+          api_key = Crig::Client.env_required("OPENAI_API_KEY")
+          base_url = Crig::Client.env_optional("OPENAI_BASE_URL") || OPENAI_API_BASE_URL
           new(api_key, base_url)
         end
 

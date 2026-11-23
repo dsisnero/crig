@@ -133,7 +133,7 @@ module Crig
         end
 
         def self.from_env : self
-          base_url = ENV["OLLAMA_API_BASE_URL"]? || raise "OLLAMA_API_BASE_URL not set"
+          base_url = Crig::Client.env_required("OLLAMA_API_BASE_URL")
           new(Crig::Nothing.new, base_url)
         end
 

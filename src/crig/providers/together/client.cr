@@ -77,7 +77,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["TOGETHER_API_KEY"]? || raise "TOGETHER_API_KEY not set"
+          api_key = Crig::Client.env_required("TOGETHER_API_KEY")
           new(api_key)
         end
 

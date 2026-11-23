@@ -243,7 +243,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["GROQ_API_KEY"]? || raise "GROQ_API_KEY not set"
+          api_key = Crig::Client.env_required("GROQ_API_KEY")
           new(api_key, GROQ_API_BASE_URL)
         end
 

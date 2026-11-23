@@ -48,7 +48,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["XAI_API_KEY"]? || raise "XAI_API_KEY not set"
+          api_key = Crig::Client.env_required("XAI_API_KEY")
           new(api_key, XAI_BASE_URL)
         end
 

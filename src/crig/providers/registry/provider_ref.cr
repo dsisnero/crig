@@ -106,7 +106,7 @@ module Crig
             # build does not register as a preset.
             if configuration = @provider.config_value
               name = configuration.api_key_env
-              return ENV[name]? || ""
+              return Crig::Client.env_optional(name) || ""
             end
             return ""
           end

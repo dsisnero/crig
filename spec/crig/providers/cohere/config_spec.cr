@@ -73,9 +73,11 @@ describe Crig::Providers::Cohere::CohereConfig do
     end
 
     cohere_with_env({"COHERE_API_KEY" => nil}) do
-      expect_raises(Exception, "COHERE_API_KEY not set") do
+      error = expect_raises(Crig::Client::ProviderClientError) do
         Crig::Providers::Cohere::CohereConfig.from_env
       end
+      error.kind.environment_variable?.should be_true
+      error.var_name.should eq("COHERE_API_KEY")
     end
   end
 

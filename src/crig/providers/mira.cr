@@ -345,7 +345,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["MIRA_API_KEY"]? || raise "MIRA_API_KEY not set"
+          api_key = Crig::Client.env_required("MIRA_API_KEY")
           new(api_key, MIRA_API_BASE_URL)
         end
 

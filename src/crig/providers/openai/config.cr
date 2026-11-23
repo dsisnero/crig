@@ -146,9 +146,9 @@ module Crig
         # primary is preferred.
         def self.credential_from_env(dialect : Wire::Dialect) : {String, Wire::Auth}
           if alternative = dialect.alternate_auth
-            if api_key = ENV[dialect.api_key_env]?
+            if api_key = Crig::Client.env_optional(dialect.api_key_env)
               {api_key, dialect.quirks.auth}
-            elsif api_key = ENV[alternative.api_key_env]?
+            elsif api_key = Crig::Client.env_optional(alternative.api_key_env)
               {api_key, alternative.auth}
             else
               raise Crig::Client::ProviderClientError.environment_variable(
@@ -157,7 +157,7 @@ module Crig
               )
             end
           else
-            api_key = ENV[dialect.api_key_env]? || raise(
+            api_key = Crig::Client.env_optional(dialect.api_key_env) || raise(
               Crig::Client::ProviderClientError.environment_variable(dialect.api_key_env, "not set")
             )
             {api_key, dialect.quirks.auth}
@@ -182,7 +182,7 @@ module Crig
           {dialect.base_url_env, quirks.base_url_env_alias}.each do |name|
             next unless name
 
-            if base_url = ENV[name]?
+            if base_url = Crig::Client.env_optional(name)
               return config.with_base_url(base_url)
             end
           end
@@ -192,23 +192,23 @@ module Crig
         private def self.apply_api_versions(dialect : Wire::Dialect, config : self) : self
           return config unless dialect.quirks.routing.azure_deployment?
 
-          api_version = ENV[Wire::Dialects::AZURE_API_VERSION_ENV]? || raise(
+          api_version = Crig::Client.env_optional(Wire::Dialects::AZURE_API_VERSION_ENV) || raise(
             Crig::Client::ProviderClientError.environment_variable(
               Wire::Dialects::AZURE_API_VERSION_ENV,
               "every Azure route carries it and there is no default that would not address the wrong API",
             )
           )
           config.with_api_version(api_version).with_audio_api_version(
-            ENV[Wire::Dialects::AZURE_AUDIO_API_VERSION_ENV]? || Wire::Dialects::AZURE_DEFAULT_AUDIO_API_VERSION
+            Crig::Client.env_optional(Wire::Dialects::AZURE_AUDIO_API_VERSION_ENV) || Wire::Dialects::AZURE_DEFAULT_AUDIO_API_VERSION
           )
         end
 
         private def self.apply_gateway_settings(dialect : Wire::Dialect, config : self) : self
           quirks = dialect.quirks
-          if (name = quirks.account_id_env) && (account_id = ENV[name]?)
+          if (name = quirks.account_id_env) && (account_id = Crig::Client.env_optional(name))
             config = config.with_account_id(account_id)
           end
-          if (name = quirks.instructions_env) && (instructions = ENV[name]?) && !instructions.strip.empty?
+          if (name = quirks.instructions_env) && (instructions = Crig::Client.env_optional(name)) && !instructions.strip.empty?
             config = config.with_instructions(instructions)
           end
           config
@@ -219,13 +219,13 @@ module Crig
           resolved = config.identity
           return config unless identity && resolved
 
-          if (originator = ENV[identity.originator_env]?) && !originator.empty?
+          if (originator = Crig::Client.env_optional(identity.originator_env)) && !originator.empty?
             resolved = Wire::CallerIdentity.new(
               originator,
               Wire::CallerIdentity.default_user_agent(originator),
             )
           end
-          if (user_agent = ENV[identity.user_agent_env]?) && !user_agent.empty?
+          if (user_agent = Crig::Client.env_optional(identity.user_agent_env)) && !user_agent.empty?
             resolved = Wire::CallerIdentity.new(resolved.originator, user_agent)
           end
           config.with_identity(resolved)

@@ -121,7 +121,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["GEMINI_API_KEY"]? || raise "GEMINI_API_KEY not set"
+          api_key = Crig::Client.env_required("GEMINI_API_KEY")
           new(api_key)
         end
 

@@ -27,7 +27,7 @@ module Crig
 
         # Voyage AI from `VOYAGE_API_KEY`.
         def self.from_env : self
-          new(ENV["VOYAGE_API_KEY"]? || raise "VOYAGE_API_KEY not set")
+          new(Crig::Client.env_required("VOYAGE_API_KEY"))
         end
 
         # Point the wires at another API root.

@@ -15,7 +15,7 @@ module Crig::Providers::Venice
     end
 
     def self.from_env : self
-      new((ENV["VENICE_API_KEY"]? || raise("VENICE_API_KEY not set")), ENV["VENICE_BASE_URL"]? || VENICE_API_BASE_URL)
+      new((Crig::Client.env_required("VENICE_API_KEY")), Crig::Client.env_optional("VENICE_BASE_URL") || VENICE_API_BASE_URL)
     end
 
     def build_uri(path : String) : String

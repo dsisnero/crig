@@ -106,9 +106,11 @@ describe Crig::Providers::Anthropic::AnthropicConfig do
     end
 
     anthropic_with_env({"ANTHROPIC_API_KEY" => nil}) do
-      expect_raises(Exception, "ANTHROPIC_API_KEY not set") do
+      error = expect_raises(Crig::Client::ProviderClientError) do
         CfgConfig.from_env
       end
+      error.kind.environment_variable?.should be_true
+      error.var_name.should eq("ANTHROPIC_API_KEY")
     end
   end
 

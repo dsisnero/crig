@@ -41,10 +41,10 @@ module Crig
         # local daemon and an unset key is no credential.
         def self.from_env : self
           config = new
-          if base_url = ENV[OLLAMA_BASE_URL_ENV]?
+          if base_url = Crig::Client.env_optional(OLLAMA_BASE_URL_ENV)
             config = config.with_base_url(base_url) unless base_url.empty?
           end
-          if api_key = ENV[OLLAMA_API_KEY_ENV]?
+          if api_key = Crig::Client.env_optional(OLLAMA_API_KEY_ENV)
             config = config.with_api_key(api_key) unless api_key.empty?
           end
           config

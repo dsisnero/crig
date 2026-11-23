@@ -205,11 +205,11 @@ module Crig
         end
 
         def self.from_env : self
-          token = ENV["GITHUB_TOKEN"]? || ENV["GITHUB_COPILOT_ACCESS_TOKEN"]? ||
-                  ENV["GITHUB_COPILOT_TOKEN"]? || raise "GITHUB_TOKEN not set"
+          token = Crig::Client.env_optional("GITHUB_TOKEN") || Crig::Client.env_optional("GITHUB_COPILOT_ACCESS_TOKEN") ||
+                  Crig::Client.env_required("GITHUB_COPILOT_TOKEN")
           # Upstream's dialect names `COPILOT_BASE_URL` as an alias of the
           # primary variable (`base_url_env_alias`); the first nonblank wins.
-          base_url = ENV["GITHUB_COPILOT_API_BASE"]? || ENV["COPILOT_BASE_URL"]? ||
+          base_url = Crig::Client.env_optional("GITHUB_COPILOT_API_BASE") || Crig::Client.env_optional("COPILOT_BASE_URL") ||
                      GITHUB_COPILOT_API_BASE_URL
           new(token, base_url)
         end

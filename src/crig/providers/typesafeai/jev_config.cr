@@ -48,7 +48,7 @@ module Crig
         # The credential from `JEV_TOKEN`, which must be non-blank (upstream's
         # `EnvError::Invalid` for an empty one).
         def self.from_env : self
-          token = ENV["JEV_TOKEN"]? || raise "JEV_TOKEN not set"
+          token = Crig::Client.env_required("JEV_TOKEN")
           if token.strip.empty?
             raise "JEV_TOKEN credential is empty"
           end

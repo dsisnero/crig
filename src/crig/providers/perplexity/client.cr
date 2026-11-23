@@ -103,7 +103,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = ENV["PERPLEXITY_API_KEY"]? || raise "PERPLEXITY_API_KEY not set"
+          api_key = Crig::Client.env_required("PERPLEXITY_API_KEY")
           new(api_key, PERPLEXITY_API_BASE_URL)
         end
 
