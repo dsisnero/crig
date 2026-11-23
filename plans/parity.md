@@ -103,6 +103,18 @@ the divergence it records (the `partial` bucket was decided row by row on
 2026-11-22: 30 were behaviour already ported under another name, 31 are Rust
 devices with no Crystal counterpart).
 
+**Phase 3 is re-based and its applicable half is closed** (2026-11-22): the
+two checklist items that named `Provider`/`Has*`/`BoxedHttpClient` describe a
+newer upstream than the pin (`vendor/rig` has none of those symbols), so they
+moved to a "not v0.43.0 parity" section at the end of `plans/v43.md`; the pin's
+own client delta (the seven deleted capability-client files, the per-family
+`client/*.rs` modules and `macros.rs`) is ported and ledgered, and its
+configuration-preservation and per-family construction claims are pinned by
+`spec/crig/client/capability_family_spec.cr` (eight cells: completion,
+embeddings, rerank, image, audio, transcription, model listing, and a
+transport swap). **The only applicable open item left is Phase 13's
+reconciliation of the 361 test ids the async-cell discovery exposes.**
+
 **The Gemini ledger's unsupported evidence is corrected** (2026-11-20, docs):
 31 rows cited `src/crig/providers/gemini.cr`, a file that only requires the
 family's modules and defines `PROVIDER_NAME`/`API_KEY_ENV`/`ISSUER` — so their
@@ -715,6 +727,16 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 3 — **the capability families' conformance suite, and the re-base of the
+  two items that named a newer upstream**: `spec/crig/client/capability_family_spec.cr`
+  builds each family from one configuration with a non-default base URL and
+  asserts the encoded payload's route, the configuration's credential header,
+  the declared capabilities and that the model still holds the same wire — eight
+  cells, proved non-vacuous by mutation (a wrong route or credential fails six).
+  The two checklist items that named `Provider`/`Has*`/`BoxedHttpClient` are
+  registered as work for the next upstream target with the evidence that the pin
+  has none of them (`vendor/rig` grep), because the plan was written against a
+  newer `rig-core` than v0.43.0.
 - Phase 13 — **the corpus adoption and the release gate; the port closes** (8
   ledger rows, `8 → 0` `missing`; the phase and the v0.43.0 port close):
   `spec/crig/serve/pull_protocol_spec.cr` adopts seven `tests/pull_protocol.rs`
