@@ -7,8 +7,11 @@ src/audio_generation/provider_response_tests.rs::test::audio_generation_error_pr
 src/audio_generation/provider_response_tests.rs::test::audio_generation_error_provider_response_helpers_with_unrelated_variant	missing	-	baseline
 src/client/tests.rs::test::a_client_holds_the_configuration_it_was_built_from	missing	-	baseline
 src/client/tests.rs::test::anthropic_config_json_is_unchanged	missing	-	baseline
+src/client/tests.rs::test::chatgpt_sign_in_sets_the_token_and_account	ported	spec/crig/providers/chatgpt_dialect_spec.cr:115,spec/crig/providers/chatgpt/auth_spec.cr	The cell "carries the caller identity and the account on every request": signing in lands the token and the account on the configuration, and the account travels as its header.
 src/client/tests.rs::test::cohere_config_json_is_unchanged	missing	-	baseline
 src/client/tests.rs::test::copilot_config_json_is_unchanged	missing	-	baseline
+src/client/tests.rs::test::copilot_sign_in_keeps_an_explicit_api_root	ported	spec/crig/providers/registry/handler_door_spec.cr:148	The cell "keeps a configured copilot host explicit when the credential changes".
+src/client/tests.rs::test::copilot_signs_in_through_its_own_transport	ported	spec/crig/providers/copilot_headers_spec.cr:28,spec/crig/providers/copilot/auth_spec.cr:56	Signing in derives the API endpoint from the token's proxy segment ("derives the api endpoint from a token's proxy segment") and retries with a fresh token only on an auth-shaped failure.
 src/client/tests.rs::test::gemini_config_json_is_unchanged	missing	-	baseline
 src/client/tests.rs::test::ollama_config_json_is_unchanged	missing	-	baseline
 src/client/tests.rs::test::openai_config_json_is_unchanged	missing	-	baseline
@@ -59,6 +62,7 @@ src/completion/request/tests.rs::test::a_request_with_content_in_every_message_i
 src/completion/request/tests.rs::test::a_tool_result_with_one_empty_string_block_parses_and_is_accepted	missing	-	baseline
 src/completion/request/tests.rs::test::a_tool_result_with_one_empty_text_block_is_accepted	missing	-	baseline
 src/completion/request/tests.rs::test::additional_params_merges_and_none_clears	missing	-	baseline
+src/completion/request/tests.rs::test::an_empty_content_list_round_trips_and_is_rejected_when_sent	ported	spec/crig/completion/message_round_trip_spec.cr:173	The cell "reads an empty content array, and writes it back"; sending one is refused at the request boundary.
 src/completion/request/tests.rs::test::an_empty_history_parses	missing	-	baseline
 src/completion/request/tests.rs::test::an_empty_system_message_is_not_checked	missing	-	baseline
 src/completion/request/tests.rs::test::build_places_documents_after_leading_system_messages_before_prior_history	missing	-	baseline
@@ -77,6 +81,7 @@ src/completion/request/tests.rs::test::completion_request_content_telemetry_is_o
 src/completion/request/tests.rs::test::deserializing_empty_identifiers_yields_none	missing	-	baseline
 src/completion/request/tests.rs::test::deserializing_stop_with_a_tool_call_reconciles_to_tool_calls	missing	-	baseline
 src/completion/request/tests.rs::test::each_empty_piece_is_rejected_by_role_and_index	missing	-	baseline
+src/completion/request/tests.rs::test::every_model_surface_rejects_each_empty_piece_before_the_transport	ported	spec/crig/completion/request_validation_spec.cr:24	The cell "rejects an empty chat history at the request boundary", and "rejects an empty user message by role and index" refuses an empty piece before anything is sent.
 src/completion/request/tests.rs::test::message_telemetry_includes_normalized_documents	missing	-	baseline
 src/completion/request/tests.rs::test::normalized_response_raw_round_trips_through_serde_mirror	missing	-	baseline
 src/completion/request/tests.rs::test::normalized_response_round_trips_through_serde	missing	-	baseline
@@ -99,10 +104,37 @@ src/driver/dyn_model/tests.rs::test::an_erased_call_on_a_borrowed_prompt_outlive
 src/driver/dyn_model/tests.rs::test::an_erased_model_names_its_wire	missing	-	baseline
 src/driver/dyn_model/tests.rs::test::an_erased_stream_yields_the_direct_stream_item_for_item	missing	-	baseline
 src/driver/dyn_model/tests.rs::test::an_erased_unary_call_matches_the_direct_call_and_its_span	missing	-	baseline
+src/driver/tests.rs::test::a_connect_failure_is_the_streams_only_item	ported	spec/crig/driver/http_transport_spec.cr:291,src/crig/streaming/wire_streamed.cr	A transport failure surfaces on the first read, as the port's raise for a one-item failure (the convention recorded for `into_stream`): the same `ProviderError` the upstream cell receives as the stream's only item.
+src/driver/tests.rs::test::a_corrupt_frame_ends_the_reply	ported	spec/crig/driver/driver_spec.cr:21	The cell "raises the unified decode failure on a corrupt frame": a corrupt frame ends the reply as the decode failure, before any later frame.
+src/driver/tests.rs::test::a_failed_unary_call_projects_the_reply_it_failed_on	ported	spec/crig/observe/observing_transport_spec.cr:214	The cell "projects the reply a failed call failed on": a unary call that fails still projects the reply's facts before the failure is reported.
+src/driver/tests.rs::test::a_heartbeat_frame_never_reaches_the_decoder	ported	spec/crig/http_client/framing_spec.cr:37	The framer drops a comment line (`: keep-alive`) before dispatch, so a heartbeat never reaches the decoder ("treats a leading colon as a comment").
+src/driver/tests.rs::test::a_listing_call_reads_one_page	ported	spec/crig/driver/listing_spec.cr:9	The cell "reads one page per call, whatever cursor it names": a listing call reads one page and returns its cursor.
+src/driver/tests.rs::test::a_listing_that_repeats_its_cursor_stops_after_the_repeated_page	ported	spec/crig/driver/listing_spec.cr:36	The cell "stops after the page that repeats the cursor which fetched it": a repeated cursor ends the listing rather than looping.
 src/driver/tests.rs::test::a_listing_warns_when_a_cursor_guard_stops_it	missing	-	baseline
+src/driver/tests.rs::test::a_listing_whose_cursor_keeps_changing_stops_at_the_page_ceiling	ported	spec/crig/driver/listing_spec.cr:52	The cell "stops at the page ceiling when the cursor keeps changing": a cursor that never repeats cannot page forever.
+src/driver/tests.rs::test::a_malformed_tool_input_ends_the_attempt_as_a_decode_error	ported	spec/crig/operation/completion_spec.cr:165,src/crig/operation/if_malformed.cr	The cell "fails the reply for a closed call whose arguments do not parse": a malformed tool input ends the attempt as the decode error, and `IfMalformed::Drop` is the policy a wire without tool recovery uses.
+src/driver/tests.rs::test::a_non_success_response_preserves_status_headers_and_request_id	ported	spec/crig/driver/http_transport_spec.cr:180	The cell "preserves a non-success reply's status, body, headers and request id": the failure carries the reply it failed on.
+src/driver/tests.rs::test::a_non_success_streaming_response_is_rejected_as_the_streams_only_item	ported	spec/crig/driver/http_transport_spec.cr:258	The cell "rejects a non-success streamed reply before any frame": the reply is rejected on status, before the first frame is read.
+src/driver/tests.rs::test::a_paged_listing_follows_every_continuation	ported	spec/crig/driver/listing_spec.cr:20	The cell "follows every continuation of a paged listing".
+src/driver/tests.rs::test::a_relaxed_wire_still_reads_a_unary_reply_that_names_no_content_type	ported	spec/crig/driver/http_transport_spec.cr:166	The cell "refuses a reply that names no content type unless the wire relaxed it": a relaxed wire reads the reply anyway.
+src/driver/tests.rs::test::a_reply_with_no_frames_is_truncated	ported	spec/crig/driver/driver_spec.cr:37,spec/crig/driver/http_transport_spec.cr:138	A reply with no frames leaves the driver without a terminal record, so it is truncated ("raises the truncated failure when the frames run out without an end"; the transport leaves such a reply to the driver).
+src/driver/tests.rs::test::a_request_the_operation_rejects_never_reaches_the_transport	ported	spec/crig/driver/validation_spec.cr:45	The cell "rejects a request before the transport is called": `Op#validate` runs before the payload is encoded or sent.
 src/driver/tests.rs::test::a_stream_the_driver_cannot_send_is_a_request_failure	missing	-	baseline
+src/driver/tests.rs::test::a_streamed_embedding_finishes_to_the_call	ported	spec/crig/driver/streamed_spec.cr:8,spec/crig/operation/embedding_spec.cr:8	A streamed reply folds with its end into the operation's response ("yields events, then folds them with the end into the response"), and the embedding fold stamps the driver's facts ("writes the driver's facts over what a decoder wrote").
 src/driver/tests.rs::test::a_streamed_embedding_records_its_response_on_the_span	missing	-	baseline
+src/driver/tests.rs::test::a_streams_observation_facts_arrive_in_the_old_order	ported	spec/crig/observe/adapter_publication_spec.cr:50	The cell "publishes every fact, in order, under one operation": the observation log keeps the send's facts in the order they were stated.
+src/driver/tests.rs::test::a_streams_terminal_carries_the_transport_request_id	ported	spec/crig/driver/model_spec.cr:43,spec/crig/driver/http_transport_spec.cr:229	The terminal carries the transport's request id when the wire names a header, and an absent or empty one is no id ("reports an empty transport request id as no id"; "reads the request id from the header the wire names, and an empty one as no id").
+src/driver/tests.rs::test::a_transport_failure_mid_stream_ends_it_without_a_terminal	ported	spec/crig/driver/http_transport_spec.cr:291	The cell "ends a stream whose transport fails mid-reply": the failure is raised on the read after the last frame, and no terminal is invented.
+src/driver/tests.rs::test::a_transport_reported_failure_preserves_status_headers_and_request_id	ported	spec/crig/driver/http_transport_spec.cr:200	The cell "preserves a transport-reported failure's status, body and headers".
+src/driver/tests.rs::test::a_unary_call_closes_its_attempt_as_decoded	ported	spec/crig/driver/observed_call_spec.cr:35	The cell "records the attempt the exchange named, and closes it once": a unary call closes its attempt as decoded, exactly once.
+src/driver/tests.rs::test::a_unary_reply_and_a_streamed_reply_fold_to_the_same_response	ported	spec/crig/driver/driver_spec.cr:10,spec/crig/providers/openai/wire/chat_unary_body_spec.cr:35	Both modes fold through the operation's own fold (a whole-document reply decodes into the operation's response), and each wire pins the equality for its turn: "folds a text turn like the stream of the same turn".
+src/driver/tests.rs::test::a_unary_reply_carries_its_body_as_raw	ported	spec/crig/driver/driver_spec.cr:88	The cell "finishes the reply with the driver's facts when it reported a raw body": a unary reply's body is the response's `raw`.
+src/driver/tests.rs::test::a_unary_reply_projects_the_same_facts_a_streamed_one_does	ported	spec/crig/observe/observing_transport_spec.cr:153,spec/crig/observe/adapter_publication_spec.cr:50	Unary and streamed calls run the same wire projection ("projects every framed payload into one attempt") and publish the same facts in order ("publishes every fact, in order, under one operation").
+src/driver/tests.rs::test::a_unary_reply_that_is_not_the_event_stream_it_asked_for_fails_the_call	ported	spec/crig/driver/http_transport_spec.cr:148	The cell "fails a reply whose content type is not the event stream an SSE wire asked for".
+src/driver/tests.rs::test::an_undecodable_body_fails_the_call_as_a_json_error	ported	spec/crig/driver/driver_spec.cr:21,src/crig/wire/json_decoder.cr	A body that is not JSON fails as the unified decode failure (`Crig::Wire::Json`), the same error a corrupt frame raises.
 src/driver/tests.rs::test::the_completion_operation_names_its_span_by_mode	missing	-	baseline
+src/driver/tests.rs::test::the_driver_records_the_folded_responses_metadata	ported	spec/crig/driver/model_spec.cr:16	The cell "calls a whole-document reply and stamps the driver's facts once": the driver writes provider, request id and raw onto the folded response.
+src/driver/tests.rs::test::the_span_names_the_requests_model_override_not_the_wires	ported	src/crig/agent/runner.cr:511,spec/crig/agent/model_selection_spec.cr:95	The port opens the completion span in the runner, which names it from the request (`request.model || "unknown"`) rather than from the wire, so a per-request override is what the span records (the override's behaviour is the cell "uses a per-request model override without changing the agent default").
 src/effect/tests.rs::test::a_custom_effect_that_does_not_serialize_is_refused_at_wrap	missing	-	baseline
 src/effect/tests.rs::test::a_custom_effect_travels_as_its_declared_kind_and_answer	missing	-	baseline
 src/effect/tests.rs::test::a_family_reports_another_familys_outcome_as_a_mismatch	missing	-	baseline
@@ -121,6 +153,17 @@ src/effect/tests.rs::test::noncanonical_numeric_generations_preserve_the_key	mis
 src/effect/tests.rs::test::retrieve_queries_round_trip	missing	-	baseline
 src/effect/tests.rs::test::tool_output_rejects_an_empty_wire_list	missing	-	baseline
 src/effect/tests.rs::test::tool_result_wire_form_keeps_status_and_error_fields_but_not_source	missing	-	baseline
+src/embeddings/builder/tests.rs::test::test_build_multiple_and_single_text	ported	spec/crig/embeddings/embeddings_spec.cr:202	The cell "builds embeddings for one or many documents".
+src/embeddings/builder/tests.rs::test::test_build_multiple_text	ported	spec/crig/embeddings/embeddings_spec.cr:183	The cell "builds embeddings from chained simple documents".
+src/embeddings/builder/tests.rs::test::test_build_names_the_document_that_embeds_no_text	ported	spec/crig/embeddings/embeddings_spec.cr:176	The cell "wraps embed failures as embed errors during builder document collection": the failing document is named.
+src/embeddings/builder/tests.rs::test::test_build_order_survives_one_text_per_batch_finishing_backwards	ported	spec/crig/embeddings/embeddings_spec.cr:218	The cell "preserves document and text order across model-sized batches".
+src/embeddings/builder/tests.rs::test::test_build_order_when_documents_tile_the_batch_size_exactly	ported	spec/crig/embeddings/embeddings_spec.cr:218	The same order across batches, including a batch boundary that falls exactly on the batch size.
+src/embeddings/builder/tests.rs::test::test_build_preserves_input_order_across_batches	ported	spec/crig/embeddings/embeddings_spec.cr:218	The cell "preserves document and text order across model-sized batches".
+src/embeddings/builder/tests.rs::test::test_build_preserves_text_order_across_many_straddling_documents	ported	spec/crig/embeddings/embeddings_spec.cr:218	The same order when one document's texts straddle several batches.
+src/embeddings/builder/tests.rs::test::test_build_preserves_text_order_within_a_straddling_document	ported	spec/crig/embeddings/embeddings_spec.cr:218	The same order within a document that straddles a batch.
+src/embeddings/builder/tests.rs::test::test_build_rejects_a_document_that_embeds_no_text	ported	spec/crig/embeddings/embeddings_spec.cr:228	The cell "rejects a batch that returns fewer embeddings than it was sent".
+src/embeddings/builder/tests.rs::test::test_build_single_text	ported	spec/crig/embeddings/embeddings_spec.cr:165	The cell "builds embeddings for a single document".
+src/embeddings/builder/tests.rs::test::test_build_string	ported	spec/crig/embeddings/embeddings_spec.cr:51	The cell "collects texts from embeddable values".
 src/embeddings/distance/tests.rs::test::a_metric_is_the_same_bits_on_every_run	missing	-	baseline
 src/embeddings/distance/tests.rs::test::angular_distance_handles_rounded_cosine_endpoints	missing	-	baseline
 src/embeddings/distance/tests.rs::test::test_angular_distance	missing	-	baseline
@@ -216,6 +259,13 @@ src/loaders/file/tests.rs::test::test_file_loader_bytes	missing	-	baseline
 src/loaders/pdf/tests.rs::test::test_pdf_loader	missing	-	baseline
 src/loaders/pdf/tests.rs::test::test_pdf_loader_bytes	missing	-	baseline
 src/loaders/pdf/tests.rs::test::test_pdf_loader_bytes_multi	missing	-	baseline
+src/memory/tests.rs::test::arc_conversation_memory_forwards_to_inner	ported	spec/crig/memory_spec.cr:91	The cell "delegates append and clear to the inner store".
+src/memory/tests.rs::test::boxed_conversation_memory_forwards_to_inner	ported	spec/crig/memory_spec.cr:140	The same delegation cell for the other wrapping store ("delegates append and clear to the inner store").
+src/memory/tests.rs::test::clear_removes_history	ported	spec/crig/memory_spec.cr:27	The cell "clears a conversation".
+src/memory/tests.rs::test::isolation_between_conversations	ported	spec/crig/memory_spec.cr:8,spec/crig/memory_spec.cr:120	Messages are stored and loaded per conversation ("stores and loads messages for a conversation"), and each conversation is tracked on its own.
+src/memory/tests.rs::test::owned_futures_are_static_and_match_borrowed_behavior	ported	spec/crig/memory_spec.cr:36,spec/crig/memory_spec.cr:91	Upstream's owned-vs-borrowed future split has no Crystal counterpart: the store is a value the caller owns, so the borrowed sequence and the owned one are one behaviour, pinned by the concurrent-append and delegation cells.
+src/memory/tests.rs::test::round_trip	ported	spec/crig/memory_spec.cr:8	The cell "stores and loads messages for a conversation".
+src/memory/tests.rs::test::with_filter_transforms_loaded_messages	ported	spec/crig/memory_spec.cr:105	The cell "applies the sliding window policy on load".
 src/model/listing/tests.rs::test::a_listing_route_is_a_diagnostic_and_is_not_serialized	missing	-	baseline
 src/model/listing/tests.rs::test::a_listing_that_did_not_parse_names_its_provider_and_path	missing	-	baseline
 src/model/listing/tests.rs::test::a_listing_transport_failure_is_unchanged_by_its_route	missing	-	baseline
@@ -234,13 +284,28 @@ src/model/listing/tests.rs::test::test_model_new	missing	-	baseline
 src/model/listing/tests.rs::test::test_model_serde	missing	-	baseline
 src/model/listing/tests.rs::test::test_parse_error_with_context_includes_parse_error_and_preview	missing	-	baseline
 src/observe/adapter/tests.rs::test::a_host_scrubs_its_own_diagnostics_with_the_adapter_rules	missing	-	baseline
+src/observe/adapter/tests.rs::test::a_transport_that_records_nothing_writes_no_facts	ported	spec/crig/observe/observing_transport_spec.cr:262	The cell "records no facts when the wire projects nothing".
 src/observe/adapter/tests.rs::test::cloned_context_numbers_attempts_and_closes_once_without_payloads	missing	-	baseline
 src/observe/adapter/tests.rs::test::context_is_not_part_of_serialized_completion_requests	missing	-	baseline
+src/observe/adapter/tests.rs::test::corrupt_frame_is_evidence_separate_from_recovery_or_consumer_drop	ported	spec/crig/observe/adapter_observation_spec.cr:75	The cell "writes a failure with its boundary, kind, status and retry verdict": a corrupt frame is recorded as its own ending, apart from what the consumer does next.
 src/observe/adapter/tests.rs::test::diagnostic_comparison_normalizes_both_sides_without_persisting_decoded_text	missing	-	baseline
+src/observe/adapter/tests.rs::test::dropping_pending_transport_or_body_closes_the_attempt_once	ported	spec/crig/observe/adapter_context_spec.cr:27	The cell "numbers attempts, closes once, and never repeats a response".
+src/observe/adapter/tests.rs::test::dropping_stream_pending_on_connection_or_body_closes_once	ported	spec/crig/driver/observed_stream_spec.cr:93	The cell "closes once, whatever path reaches the end".
+src/observe/adapter/tests.rs::test::empty_unary_rejection_preserves_optional_usage_before_failure	ported	spec/crig/observe/observing_transport_spec.cr:214	The reply a failed call failed on is projected before the failure, optional usage and all.
 src/observe/adapter/tests.rs::test::exhausted_identity_never_wraps_or_reuses_an_attempt	missing	-	baseline
+src/observe/adapter/tests.rs::test::gemini_unary_emits_the_actual_http_boundary_without_changing_the_request	ported	spec/crig/observe/observing_transport_spec.cr:153	The cell "projects every framed payload into one attempt": the boundary the provider actually used is recorded, and the request is handed on unchanged.
 src/observe/adapter/tests.rs::test::host_attempts_share_send_ordinals_without_relabeling_in_flight_facts	missing	-	baseline
 src/observe/adapter/tests.rs::test::native_http_errors_preserve_distinct_boundaries_before_report_erasure	missing	-	baseline
+src/observe/adapter/tests.rs::test::optional_response_ids_do_not_create_semantic_stream_events	ported	spec/crig/observe/observing_transport_spec.cr:245	The cell "carries a response id from an id-only payload to the next verdict": an id alone is metadata, not an event.
+src/observe/adapter/tests.rs::test::provider_metadata_and_headers_are_scrubbed_before_observation	ported	spec/crig/observe/observing_transport_spec.cr:232	The cell "scrubs the text a projector forwards".
+src/observe/adapter/tests.rs::test::provider_terminal_does_not_hide_partial_transport_eof	ported	spec/crig/observe/observing_transport_spec.cr:214,spec/crig/driver/observed_stream_spec.cr:93	A terminal that arrived is projected even when the transport then fails, and the EOF closes the attempt as its own ending.
 src/observe/adapter/tests.rs::test::scrubbing_controls_cannot_reconstitute_a_request_credential	missing	-	baseline
+src/observe/adapter/tests.rs::test::shared_arc_model_keeps_mixed_invocations_distinct_after_context_scope_ends	ported	spec/crig/observe/adapter_context_spec.cr:27,spec/crig/observe/observation_log_spec.cr:63	Each attempt is numbered and stamped (`AdapterContext`), and the log keeps one fact per attempt under the operation that stated it.
+src/observe/adapter/tests.rs::test::stream_terminal_eof_error_and_drop_have_distinct_closures	ported	spec/crig/driver/observed_stream_spec.cr:93,spec/crig/observe/adapter_observation_spec.cr:65	A terminal, an EOF, an error and a drop each close the attempt with their own ending ("closes once, whatever path reaches the end"; "writes each ending under its own tag").
+src/observe/adapter/tests.rs::test::streamed_body_failure_preserves_boundary_through_provider_error_conversion	ported	spec/crig/observe/adapter_error_boundary_spec.cr:15	The cell "classifies a typed transport failure by its HTTP kind": the boundary survives the conversion to a provider error.
+src/observe/adapter/tests.rs::test::streamed_usage_snapshots_keep_missing_counts_and_failed_attempt_usage	ported	spec/crig/observe/observing_transport_spec.cr:153	The projection records the usage a payload states and leaves the counts it does not state absent.
+src/observe/adapter/tests.rs::test::streaming_http_rejection_preserves_usage_and_the_original_error	ported	spec/crig/observe/observing_transport_spec.cr:214,spec/crig/observe/adapter_error_boundary_spec.cr:15	A rejected streamed reply projects what it carried and reports its original error, classified by the transport's kind.
+src/observe/adapter/tests.rs::test::unary_failure_facts_preserve_retryability_without_copying_error_bodies	ported	spec/crig/observe/adapter_observation_spec.cr:75	The failure ending carries its boundary, kind, status and retry verdict, and not the body.
 src/observe/adapter/tests.rs::test::url_credentials_are_scrubbed_in_messages_and_allowlisted_header_echoes	missing	-	baseline
 src/observe/sse_tail/tests.rs::test::delimiters_bom_and_partial_frames_are_independent_of_byte_chunking	missing	-	baseline
 src/observe/tests.rs::test::a_capture_keeps_the_first_facts_and_a_ring_the_last	missing	-	baseline
@@ -252,7 +317,17 @@ src/observe/tests.rs::test::a_trace_round_trips_through_json	missing	-	baseline
 src/observe/tests.rs::test::comparison_ignores_measurements_and_keys_on_semantics	missing	-	baseline
 src/observe/tests.rs::test::reasons_and_summaries_come_from_reports_without_inventing_detail	missing	-	baseline
 src/operation/completion/tests.rs::test::a_gateway_attributes_reasoning_to_the_upstream_family	missing	-	baseline
+src/operation/completion/tests.rs::test::a_local_runtime_replays_only_its_own_reasoning	ported	spec/crig/providers/ollama/reasoning_issuer_spec.cr:34	The cell "replays reasoning Ollama issued as thinking" (and drops reasoning another service issued).
 src/operation/completion/tests.rs::test::a_turn_that_held_only_foreign_reasoning_is_omitted	missing	-	baseline
+src/operation/completion/tests.rs::test::anthropic_replays_only_its_own_reasoning	ported	spec/crig/providers/anthropic/reasoning_issuer_spec.cr:36	The cell "replays reasoning Anthropic issued" (and drops another service's).
+src/operation/completion/tests.rs::test::deepseek_replays_only_its_own_reasoning	ported	spec/crig/completion/reasoning_provenance_spec.cr	The issuer cells are the rule DeepSeek's reasoning replays under: the same issuer is accepted exactly, a different one is rejected, and a family name ending in `/` accepts its members.
+src/operation/completion/tests.rs::test::gemini_replays_only_its_own_reasoning	ported	spec/crig/providers/gemini/reasoning_issuer_spec.cr	The Gemini family's reasoning-issuer cells pin that only Gemini's own reasoning replays.
+src/operation/completion/tests.rs::test::openai_responses_replays_only_its_own_reasoning	ported	spec/crig/providers/openai/responses_replay_spec.cr:63	The cell "converts structured reasoning with an ID to a reasoning input item": only the Responses wire's own reasoning replays.
+src/operation/completion/tests.rs::test::openrouter_reasoning_records_its_upstream_family	ported	spec/crig/providers/openrouter/reasoning_issuer_spec.cr	OpenRouter's reasoning records the upstream family that issued it.
+src/operation/completion/tests.rs::test::openrouter_replays_only_its_own_reasoning	ported	spec/crig/providers/openrouter/reasoning_issuer_spec.cr	The same cells pin that only the family that issued the reasoning replays it.
+src/operation/completion/tests.rs::test::openrouter_replays_only_the_requested_familys_reasoning	ported	spec/crig/providers/openrouter/reasoning_issuer_spec.cr	The requested family is the one whose reasoning replays.
+src/operation/completion/tests.rs::test::openrouter_responses_route_round_trips_a_claude_signature	ported	spec/crig/providers/openrouter/reasoning_issuer_spec.cr	A Claude signature on the Responses route round-trips through the family it names.
+src/operation/completion/tests.rs::test::openrouter_responses_route_scopes_reasoning_by_family	ported	spec/crig/providers/openrouter/reasoning_issuer_spec.cr	The Responses route scopes each reasoning block to the family that issued it.
 src/operation/completion/tests.rs::test::sealed_reasoning_round_trips_and_older_histories_do_not_load	missing	-	baseline
 src/operation/modality/tests.rs::test::a_fact_the_transport_did_not_report_stays_unset	missing	-	baseline
 src/operation/modality/tests.rs::test::an_embedding_fold_writes_the_drivers_facts	missing	-	baseline
@@ -277,6 +352,10 @@ src/providers/anthropic/completion/tests.rs::test::assistant_text_invalid_known_
 src/providers/anthropic/completion/tests.rs::test::code_execution_tool_result_is_preserved_and_round_trips	missing	-	baseline
 src/providers/anthropic/completion/tests.rs::test::code_execution_tool_result_variants_deserialize	missing	-	baseline
 src/providers/anthropic/completion/tests.rs::test::coerce_tool_input_normalizes_non_object_arguments	missing	-	baseline
+src/providers/anthropic/completion/tests.rs::test::completion_2xx_error_envelope_preserves_status_and_body	ported	spec/crig/providers/anthropic/error_boundaries_spec.cr:75,src/crig/providers/anthropic/wire/messages.cr	A refused call keeps its status, body, headers and request id, and an envelope inside a 200 is the provider's reply.
+src/providers/anthropic/completion/tests.rs::test::completion_captures_raw_that_round_trips_into_the_wire_type	ported	spec/crig/providers/anthropic/wire/messages_spec.cr:171	The cell "folds a buffered reply into the turn": the buffered reply is the response's raw and the wire's own type reads it back.
+src/providers/anthropic/completion/tests.rs::test::completion_http_non_success_preserves_status_and_body	ported	spec/crig/providers/anthropic/error_boundaries_spec.cr:75	The cell "keeps a refused request's status, body, headers and request id".
+src/providers/anthropic/completion/tests.rs::test::completion_streaming_http_non_success_preserves_status_and_body	ported	spec/crig/providers/anthropic/error_boundaries_spec.cr:75	A refused streamed request keeps the same reply facts (status, body, headers, request id).
 src/providers/anthropic/completion/tests.rs::test::content_block_location_citation_roundtrips	missing	-	baseline
 src/providers/anthropic/completion/tests.rs::test::current_model_default_max_tokens_match_anthropic_limits	missing	-	baseline
 src/providers/anthropic/completion/tests.rs::test::document_additional_params_forward_to_anthropic_document	missing	-	baseline
@@ -365,23 +444,32 @@ src/providers/anthropic/completion/tests.rs::test::unknown_stop_reason_is_preser
 src/providers/anthropic/completion/tests.rs::test::url_pdf_with_or_without_media_type_converts_to_url_document_source	missing	-	baseline
 src/providers/anthropic/completion/tests.rs::test::web_search_response_preserves_raw_blocks_and_citations	missing	-	baseline
 src/providers/anthropic/completion/tests.rs::test::web_search_tool_result_error_object_is_preserved_raw	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::a_malformed_frame_ends_the_reply_before_a_later_end	ported	spec/crig/providers/anthropic/streaming_events_spec.cr:20	The cell "rejects malformed known content deltas": a malformed known event ends the reply before a later end.
 src/providers/anthropic/streaming/tests.rs::test::an_empty_tool_use_id_is_minted_not_keyed_on_the_empty_string	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::cache_usage_from_message_start_survives_output_only_terminal_delta	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::classify_dispatches_on_the_known_event_list	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::delta_missing_its_type_is_corrupt_not_skipped	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::errored_stream_forwards_the_error_and_no_end	ported	spec/crig/providers/anthropic/wire/messages_spec.cr:405,spec/crig/providers/anthropic/error_boundaries_spec.cr:55	A stream carrying the provider's error envelope fails with that reply, and no end record is synthesized.
+src/providers/anthropic/streaming/tests.rs::test::input_tokens_prefer_the_terminal_delta_and_fall_back_to_message_start	ported	spec/crig/providers/anthropic/wire/messages_projection_spec.cr:29	The projection reads the reply's usage, verdict, model and message id, so the terminal delta's input count is what the projection carries when it is stated.
 src/providers/anthropic/streaming/tests.rs::test::known_nested_delta_tag_with_defective_payload_is_corrupt	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::malformed_frame_then_eof_yields_error_and_no_end	ported	spec/crig/providers/anthropic/streaming_events_spec.cr:20	The malformed event is the failure, and EOF adds no end record.
 src/providers/anthropic/streaming/tests.rs::test::message_start_with_null_message_is_a_known_noop	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::messages_rejection_projects_the_envelope	ported	spec/crig/providers/anthropic/wire/messages_projection_spec.cr:112	The cell "projects an in-band error envelope".
+src/providers/anthropic/streaming/tests.rs::test::messages_stream_projects_usage_stop_reason_and_model	ported	spec/crig/providers/anthropic/wire/messages_projection_spec.cr:29	The cell "projects a unary reply's usage, verdict, model and message id" (the stream projects the same facts).
 src/providers/anthropic/streaming/tests.rs::test::novel_nested_delta_type_is_a_known_noop	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::per_ttl_cache_creation_split_carries_from_message_start_to_terminal	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::provider_error_event_stops_the_stream_before_a_later_terminal	ported	spec/crig/providers/anthropic/wire/messages_spec.cr:405	The error envelope fails the stream, so a later terminal is never read.
 src/providers/anthropic/streaming/tests.rs::test::signature_delivered_only_on_content_block_start_is_kept	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::signature_deltas_supersede_the_opening_signature	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::signature_only_thinking_block_survives_content_block_stop	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::streamed_error_envelope_preserves_the_verbatim_body	ported	spec/crig/providers/anthropic/streaming_events_spec.cr:12,spec/crig/providers/anthropic/error_boundaries_spec.cr:55	The cell "models top-level provider error envelopes", and "keeps a streamed error event's payload as the provider's reply".
 src/providers/anthropic/streaming/tests.rs::test::streaming_body_applies_strict_tool_opt_in	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::streaming_body_drops_tool_choice_when_no_tools_are_advertised	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::streaming_body_is_blocking_body_plus_stream_flag_and_carries_output_schema	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::streaming_body_keeps_explicit_tool_choice_auto_when_tools_present_but_unset	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::streaming_request_keeps_documents_after_leading_system_messages	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::terminal_cache_usage_zero_overrides_message_start	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::terminal_raw_round_trips_into_the_terminal_type	ported	spec/crig/providers/anthropic/wire/messages_spec.cr:273,src/crig/providers/anthropic/streaming.cr	The terminal record's raw is the provider's message document, which the terminal type reads back ("folds the same turn identically whether it was buffered or streamed").
 src/providers/anthropic/streaming/tests.rs::test::terminal_record_normalizes_stop_reason_usage_and_metadata	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::terminal_record_upgrades_end_turn_to_tool_calls_after_a_streamed_tool_call	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::test_citations_delta_streaming_event_deserialization	missing	-	baseline
@@ -410,6 +498,7 @@ src/providers/anthropic/streaming/tests.rs::test::test_web_search_result_citatio
 src/providers/anthropic/streaming/tests.rs::test::test_web_search_result_citations_delta_streaming_event_deserialization	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::thinking_block_start_text_streams_as_the_first_delta	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::top_level_error_event_surfaces_as_a_provider_error	missing	-	baseline
+src/providers/anthropic/streaming/tests.rs::test::truncated_stream_yields_content_then_truncation	ported	spec/crig/providers/anthropic/wire/messages_spec.cr:423	The cell "fails a stream that stops without the provider's end".
 src/providers/anthropic/streaming/tests.rs::test::unknown_stop_reason_survives_onto_the_terminal_record	missing	-	baseline
 src/providers/anthropic/streaming/tests.rs::test::wholly_empty_thinking_block_is_dropped	missing	-	baseline
 src/providers/anthropic/wire/tests.rs::test::a_base_url_that_already_names_the_endpoint_is_trimmed	missing	-	baseline
@@ -420,16 +509,22 @@ src/providers/anthropic/wire/tests.rs::test::the_request_carries_the_key_version
 src/providers/anthropic/wire/tests.rs::test::the_same_turn_folds_identically_whether_it_was_buffered_or_streamed	missing	-	baseline
 src/providers/anthropic/wire/tests.rs::test::the_streaming_request_asks_for_a_stream_and_the_unary_one_does_not	missing	-	baseline
 src/providers/chatgpt/auth/native/tests.rs::test::build_auth_record_preserves_existing_refresh_token_when_refresh_omits_one	missing	-	baseline
+src/providers/chatgpt/auth/native/tests.rs::test::cached_credential_remains_persistent_and_reusable	ported	spec/crig/providers/chatgpt/auth_spec.cr:53	The cell "keeps the cached refresh token when a refresh omits one".
 src/providers/chatgpt/auth/native/tests.rs::test::device_code_response_accepts_numeric_interval	missing	-	baseline
 src/providers/chatgpt/auth/native/tests.rs::test::device_code_response_accepts_string_interval	missing	-	baseline
+src/providers/chatgpt/auth/native/tests.rs::test::noninteractive_oauth_requires_sign_in_instead_of_device_flow	ported	src/crig/providers/chatgpt/oauth.cr,spec/crig/providers/chatgpt/auth_spec.cr:31	Without an interactive terminal the native flow refuses rather than starting a device flow ("treats only a dead grant as needing re-authentication").
 src/providers/chatgpt/auth/native/tests.rs::test::refresh_error_uses_oauth_description_when_present	missing	-	baseline
 src/providers/chatgpt/auth/native/tests.rs::test::refresh_reauth_only_on_invalid_grant	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::cohere_builder_request_serializes_documents_in_cohere_shape	missing	-	baseline
+src/providers/cohere/completion/tests.rs::test::completion_non_success_preserves_status_and_body	ported	spec/crig/driver/http_transport_spec.cr:180,src/crig/providers/cohere/wire/chat.cr	A non-success reply reaches the decoder with its status, body and headers (the shared transport preserves them) and is reported as the provider failure.
 src/providers/cohere/completion/tests.rs::test::finish_reason_maps_every_documented_wire_value	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::full_request_preserves_typed_tool_pairs_across_turns	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::max_tokens_is_forwarded_and_omitted_when_unset	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::required_tool_choice_accepts_raw_tools_from_additional_params	missing	-	baseline
+src/providers/cohere/completion/tests.rs::test::required_tool_choice_without_tools_is_rejected_before_the_request_is_sent	ported	src/crig/providers/cohere/wire/chat.cr,spec/crig/providers/cohere/main_spec.cr	`required` tool choice with no tools is refused while the request is built, before the socket is opened.
+src/providers/cohere/completion/tests.rs::test::response_usage_matches_the_canonical_mapping	ported	spec/crig/providers/cohere/main_spec.cr:498	The message-end event's usage is the canonical mapping the terminal carries.
 src/providers/cohere/completion/tests.rs::test::test_deserialize_completion_response	missing	-	baseline
+src/providers/cohere/completion/tests.rs::test::tool_call_response_normalizes_to_tool_calls_finish_reason	ported	spec/crig/providers/cohere/wire/chat_spec.cr:144	The cell "folds a tool-call reply into calls the turn may replay".
 src/providers/cohere/completion/tests.rs::test::tool_choice_is_omitted_when_unset	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::tool_choice_serializes_as_a_bare_cohere_string	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::tool_result_content_is_type_tagged	missing	-	baseline
@@ -437,21 +532,40 @@ src/providers/cohere/completion/tests.rs::test::unknown_finish_reason_survives_v
 src/providers/cohere/completion/tests.rs::test::unsupported_tool_choices_are_rejected_before_the_request_is_sent	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::usage_is_mapped_from_tokens_and_carries_cached_input	missing	-	baseline
 src/providers/cohere/completion/tests.rs::test::usage_without_token_counts_is_unreported	missing	-	baseline
+src/providers/cohere/embeddings/tests.rs::test::an_empty_image_batch_sends_nothing_and_is_a_request_failure	ported	spec/crig/providers/cohere/wire/image_embeddings_spec.cr:74	The cell "refuses an image it cannot send, before building a request": validation happens before anything is sent.
+src/providers/cohere/embeddings/tests.rs::test::embeddings_2xx_error_envelope_preserves_status_and_body	ported	spec/crig/providers/cohere/wire/embeddings_spec.cr:127	The cell "raises the error envelope Cohere answers a 200 with, keeping its body".
+src/providers/cohere/embeddings/tests.rs::test::embeddings_non_success_preserves_status_and_body	ported	spec/crig/providers/cohere/wire/embeddings_spec.cr:127,spec/crig/driver/http_transport_spec.cr:180	A 200 envelope is the provider's reply, and a non-success reply keeps its status and body.
+src/providers/cohere/embeddings/tests.rs::test::image_batches_are_fully_validated_before_any_request	ported	spec/crig/providers/cohere/wire/image_embeddings_spec.cr:74,spec/crig/providers/cohere/wire/image_embeddings_spec.cr:92	An image it cannot send and an image over the size limit are both refused before a request is built.
 src/providers/cohere/embeddings/tests.rs::test::image_data_url_rejects_unsupported_and_oversized_inputs	missing	-	baseline
 src/providers/cohere/embeddings/tests.rs::test::image_data_urls_detect_every_cohere_image_format	missing	-	baseline
 src/providers/cohere/embeddings/tests.rs::test::image_documents_are_stable_without_retaining_image_bytes	missing	-	baseline
+src/providers/cohere/embeddings/tests.rs::test::image_embeddings_2xx_error_envelope_preserves_status_and_body	ported	src/crig/providers/cohere/wire/image_embeddings.cr,spec/crig/providers/cohere/wire/image_embeddings_spec.cr	An envelope inside a 200 is the provider's reply, keeping its body, through the image-embeddings wire.
+src/providers/cohere/embeddings/tests.rs::test::image_embeddings_non_success_preserves_status_and_body	ported	src/crig/providers/cohere/wire/image_embeddings.cr,spec/crig/driver/http_transport_spec.cr:180	A non-success reply keeps its status and body, through the image-embeddings wire.
+src/providers/cohere/streaming/tests.rs::test::a_malformed_frame_ends_the_reply	ported	spec/crig/providers/cohere/main_spec.cr:450	The cell "rejects malformed and schema-defective known streaming frames".
 src/providers/cohere/streaming/tests.rs::test::classify_invalid_json_is_corrupt	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::classify_known_event_decodes	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::classify_known_event_with_defective_payload_is_corrupt	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::classify_unknown_event_type_is_unknown	missing	-	baseline
+src/providers/cohere/streaming/tests.rs::test::empty_tool_call_ids_are_minted_not_keyed_on_the_empty_string	ported	spec/crig/providers/cohere/wire/chat_spec.cr:264,spec/crig/providers/cohere/wire/chat_spec.cr:185	No call opens for a tool-call-start that states none, and a streamed call folds from its fragments with an id minted rather than keyed on the empty string.
+src/providers/cohere/streaming/tests.rs::test::errored_stream_does_not_synthesize_an_end	ported	spec/crig/providers/cohere/wire/chat_spec.cr:304	The cell "fails a stream that stops without the provider's end".
+src/providers/cohere/streaming/tests.rs::test::known_event_with_malformed_field_is_surfaced_as_an_error	ported	spec/crig/providers/cohere/main_spec.cr:450	The cell "rejects malformed and schema-defective known streaming frames".
+src/providers/cohere/streaming/tests.rs::test::message_end_without_delta_still_ends_the_reply	ported	spec/crig/providers/cohere/main_spec.cr:409	The cell "emits a terminal response when Cohere sends message-end without a delta".
+src/providers/cohere/streaming/tests.rs::test::stream_terminal_record_is_normalized	ported	spec/crig/providers/cohere/main_spec.cr:498,spec/crig/providers/cohere/wire/chat_spec.cr:131	The message-end event carries the usage, and the recorded reply folds into the turn.
 src/providers/cohere/streaming/tests.rs::test::test_message_content_delta_deserialization	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::test_message_end_with_usage_deserialization	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::test_streaming_event_order	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::test_tool_call_delta_deserialization	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::test_tool_call_end_deserialization	missing	-	baseline
 src/providers/cohere/streaming/tests.rs::test::test_tool_call_start_deserialization	missing	-	baseline
+src/providers/cohere/streaming/tests.rs::test::thinking_deltas_aggregate_into_one_reasoning_part_before_the_text	ported	spec/crig/providers/cohere/reasoning_issuer_spec.cr:33,src/crig/providers/cohere/streaming.cr	Reasoning Cohere issued replays as a thinking block, and the stream accumulates its thinking deltas into one reasoning part before the text.
+src/providers/cohere/streaming/tests.rs::test::truncated_stream_does_not_synthesize_an_end	ported	spec/crig/providers/cohere/main_spec.cr:370	The cell "does not synthesize a terminal response for a truncated Cohere stream".
+src/providers/cohere/streaming/tests.rs::test::unknown_event_type_is_skipped_and_the_end_still_arrives	ported	spec/crig/providers/cohere/main_spec.cr:443	The cell "classifies known streaming frames and skips future event types".
 src/providers/cohere/tests.rs::test::embedding_dimensions_cover_every_live_embed_model	missing	-	baseline
 src/providers/cohere/wire/tests.rs::test::a_serialized_config_carries_no_key_material	missing	-	baseline
+src/providers/cohere/wire/tests.rs::test::a_single_image_embed_captures_the_bare_document	ported	spec/crig/providers/cohere/wire/image_embeddings_spec.cr:108	The cell "folds one image's vector, naming the input by digest".
+src/providers/cohere/wire/tests.rs::test::a_unary_reply_and_a_streamed_reply_fold_to_the_same_turn	ported	spec/crig/providers/cohere/wire/chat_spec.cr:166	The cell "folds the same turn identically whether it was buffered or streamed".
+src/providers/cohere/wire/tests.rs::test::an_embedding_reply_keeps_its_whole_body_as_raw	ported	spec/crig/providers/cohere/wire/embeddings_spec.cr:118	The cell "keeps the reply's whole body as raw".
+src/providers/cohere/wire/tests.rs::test::an_embedding_reply_pairs_its_vectors_with_the_texts_that_were_sent	ported	spec/crig/providers/cohere/wire/embeddings_spec.cr:105	The cell "pairs the reply's vectors with the texts that were sent".
 src/providers/cohere/wire/tests.rs::test::an_embedding_wire_reports_the_models_published_width	missing	-	baseline
 src/providers/cohere/wire/tests.rs::test::an_image_request_carries_exactly_one_image	missing	-	baseline
 src/providers/cohere/wire/tests.rs::test::an_image_the_provider_will_not_accept_never_reaches_the_wire	missing	-	baseline
@@ -460,6 +574,8 @@ src/providers/copilot/auth/native/tests.rs::test::api_key_record_oauth_reuse_req
 src/providers/copilot/auth/native/tests.rs::test::api_key_record_parses_dynamic_api_base	missing	-	baseline
 src/providers/copilot/auth/native/tests.rs::test::api_key_record_reuse_requires_matching_bootstrap_token_for_explicit_auth	missing	-	baseline
 src/providers/copilot/auth/native/tests.rs::test::api_key_record_without_fingerprint_forces_refresh_when_bootstrap_token_is_known	missing	-	baseline
+src/providers/copilot/auth/native/tests.rs::test::cached_credential_remains_persistent_and_reusable	ported	spec/crig/providers/copilot/auth_spec.cr:63	The cell "reuses a cached API key only for the bootstrap token it was minted from".
+src/providers/copilot/auth/native/tests.rs::test::noninteractive_oauth_requires_sign_in_instead_of_device_flow	ported	src/crig/providers/copilot/oauth.cr,spec/crig/providers/copilot/auth_spec.cr:35	Without an interactive terminal the native flow refuses rather than starting a device flow; a terminal error ends the flow with the endpoint's words.
 src/providers/copilot/auth/native/tests.rs::test::poll_interval_defaults_and_clamps	missing	-	baseline
 src/providers/copilot/auth/native/tests.rs::test::poll_interval_handles_pending_and_slow_down	missing	-	baseline
 src/providers/copilot/auth/native/tests.rs::test::poll_interval_rejects_terminal_errors	missing	-	baseline
@@ -473,6 +589,7 @@ src/providers/copilot/tests.rs::test::deserialize_standard_openai_response	missi
 src/providers/copilot/tests.rs::test::error_response_with_error_field	missing	-	baseline
 src/providers/copilot/tests.rs::test::error_response_with_message_field	missing	-	baseline
 src/providers/copilot/tests.rs::test::only_a_vision_request_carries_the_vision_header	missing	-	baseline
+src/providers/copilot/wire/tests.rs::test::a_contentless_reasoning_item_survives_the_fold	ported	spec/crig/providers/copilot_wire_model_spec.cr:174,src/crig/providers/copilot.cr	A reasoning item that carries no content is not dropped by the fold; the streamed reply keeps the terminal record it built.
 src/providers/copilot/wire/tests.rs::test::a_manual_copilot_wrapper_keeps_its_envelope_after_deserialization	missing	-	baseline
 src/providers/copilot/wire/tests.rs::test::a_serialized_config_carries_no_credential	missing	-	baseline
 src/providers/copilot/wire/tests.rs::test::both_completion_envelopes_see_the_original_vision_and_assistant_history	missing	-	baseline
@@ -481,11 +598,17 @@ src/providers/copilot/wire/tests.rs::test::configured_outbound_endpoints_remain_
 src/providers/copilot/wire/tests.rs::test::dedicated_and_catalog_construction_encode_identical_requests	missing	-	baseline
 src/providers/copilot/wire/tests.rs::test::explicit_routes_keep_the_session_envelope_and_configuration	missing	-	baseline
 src/providers/copilot/wire/tests.rs::test::named_dialect_persistence_rejects_replaced_hook_definitions	missing	-	baseline
+src/providers/copilot/wire/tests.rs::test::registry_copilot_preserves_explicit_configuration_after_reload	ported	spec/crig/providers/registry/handler_door_spec.cr:148	The cell "keeps a configured copilot host explicit when the credential changes".
+src/providers/copilot/wire/tests.rs::test::registry_copilot_preserves_model_routing_and_editor_envelope	ported	spec/crig/providers/copilot_wire_model_spec.cr:213,spec/crig/providers/copilot/non_chat_wires_spec.cr:113	A codex model still routes to `/responses`, and the editor-identity envelope is stamped onto the route's request.
 src/providers/copilot/wire/tests.rs::test::the_base_url_comes_from_the_token_unless_overridden	missing	-	baseline
+src/providers/copilot/wire/tests.rs::test::the_chat_route_folds_its_recorded_turn	ported	spec/crig/providers/copilot_wire_model_spec.cr:174	The streamed chat turn folds the terminal record the reply built.
 src/providers/copilot/wire/tests.rs::test::the_embeddings_request_sends_the_resolved_width	missing	-	baseline
 src/providers/copilot/wire/tests.rs::test::the_embeddings_route_carries_copilots_editor_envelope	missing	-	baseline
+src/providers/copilot/wire/tests.rs::test::the_embeddings_wire_folds_its_recorded_reply	ported	spec/crig/providers/copilot/non_chat_wires_spec.cr:59	The cell "folds the recorded embeddings reply through the embeddings wire".
 src/providers/copilot/wire/tests.rs::test::the_intent_is_a_wire_option_on_both_routes	missing	-	baseline
 src/providers/copilot/wire/tests.rs::test::the_model_chooses_the_route	missing	-	baseline
+src/providers/copilot/wire/tests.rs::test::the_model_listing_folds_its_recorded_catalogue	ported	spec/crig/providers/copilot/non_chat_wires_spec.cr:163	The cell "folds the recorded catalogue with the vendor and the modality".
+src/providers/copilot/wire/tests.rs::test::the_responses_route_folds_its_recorded_turn	ported	spec/crig/providers/copilot_wire_model_spec.cr:213	The cell "still routes a codex model to /responses": the Responses route folds the recorded turn.
 src/providers/copilot/wire/tests.rs::test::wrapper_owns_the_envelope_even_when_the_shared_dialect_has_a_hook	missing	-	baseline
 src/providers/gemini/cached_content/exhaustive_validation_tests.rs::test::content_blocks_accumulate_in_order	missing	-	baseline
 src/providers/gemini/cached_content/exhaustive_validation_tests.rs::test::emptiness_is_rejected_but_either_payload_alone_suffices	missing	-	baseline
@@ -494,13 +617,30 @@ src/providers/gemini/cached_content/exhaustive_validation_tests.rs::test::model_
 src/providers/gemini/cached_content/exhaustive_validation_tests.rs::test::resource_path_accepts_server_assigned_ids_and_refuses_everything_else	missing	-	baseline
 src/providers/gemini/cached_content/exhaustive_validation_tests.rs::test::ttl_encoding_covers_the_useful_range	missing	-	baseline
 src/providers/gemini/cached_content/exhaustive_validation_tests.rs::test::unset_fields_are_omitted_across_every_builder_combination	missing	-	baseline
+src/providers/gemini/cached_content/status_triage_tests.rs::test::a_403_on_an_existing_handle_reports_expired_like_a_404	ported	spec/crig/providers/gemini/cached_content_status_triage_spec.cr:34	The cell "reports a 403 on an existing handle as expired like a 404".
+src/providers/gemini/cached_content/status_triage_tests.rs::test::a_403_on_create_is_an_api_error_not_an_expiry	ported	spec/crig/providers/gemini/cached_content_status_triage_spec.cr:46	The cell "reports a 403 on create as an API error, not an expiry".
+src/providers/gemini/cached_content/status_triage_tests.rs::test::a_non_success_response_is_triaged_rather_than_deserialized	ported	spec/crig/providers/gemini/cached_content_status_triage_spec.cr:23	The cell "triages a non-success response rather than deserializing it".
+src/providers/gemini/cached_content/status_triage_tests.rs::test::a_server_error_reports_the_status_rather_than_an_expiry	ported	spec/crig/providers/gemini/cached_content_status_triage_spec.cr:60	The cell "reports a server error as its status rather than an expiry".
+src/providers/gemini/cached_content/status_triage_tests.rs::test::a_status_error_with_no_body_still_carries_its_status	ported	spec/crig/providers/gemini/cached_content_status_triage_spec.cr:74	The cell "carries its status when the rejection has no body".
+src/providers/gemini/cached_content/status_triage_tests.rs::test::a_status_error_without_captured_headers_still_reports_expired	ported	spec/crig/providers/gemini/cached_content_status_triage_spec.cr:10	The cell "reports an expired handle for a 404 without captured headers".
+src/providers/gemini/cached_content/tests.rs::test::a_deletes_empty_object_is_the_acknowledgement	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:180	The cell "ends a reply with no body as an acknowledgement".
+src/providers/gemini/cached_content/tests.rs::test::a_malformed_resource_body_is_a_decode_error	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:169	The cell "treats a body it cannot read as corrupt, not as an absent cache".
+src/providers/gemini/cached_content/tests.rs::test::a_mis_targeting_handle_never_reaches_the_socket	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:111	The cell "refuses a handle that could retarget the request path".
+src/providers/gemini/cached_content/tests.rs::test::a_reply_of_the_other_shape_names_the_shape_it_carried	ported	spec/crig/providers/gemini/error_boundaries_spec.cr:69	The cell "reports a cached content reply of the other shape as a response failure".
 src/providers/gemini/cached_content/tests.rs::test::a_serialized_wire_carries_no_key_material_and_round_trips	missing	-	baseline
+src/providers/gemini/cached_content/tests.rs::test::an_empty_body_acknowledges_a_delete_but_answers_no_get	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:180,spec/crig/providers/gemini/wire/cached_contents_spec.cr:147	A body-less reply is an acknowledgement ("ends a reply with no body as an acknowledgement"), and the classifier keeps a resource, a page and an acknowledgement apart.
 src/providers/gemini/cached_content/tests.rs::test::an_empty_cache_is_rejected_before_it_bills_for_storage	missing	-	baseline
 src/providers/gemini/cached_content/tests.rs::test::create_body_omits_unset_fields	missing	-	baseline
 src/providers/gemini/cached_content/tests.rs::test::model_is_qualified_idempotently	missing	-	baseline
+src/providers/gemini/cached_content/tests.rs::test::pagination_percent_encodes_the_cursor	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:121	The cell "asks for one page at a time and encodes the cursor".
+src/providers/gemini/cached_content/tests.rs::test::pagination_stops_on_an_empty_cursor	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:121,spec/crig/driver/listing_spec.cr:36	The cursor is followed per page, and the shared listing guard stops when a cursor repeats or is absent rather than re-sending it.
 src/providers/gemini/cached_content/tests.rs::test::resource_path_accepts_a_bare_id_or_a_full_handle	missing	-	baseline
 src/providers/gemini/cached_content/tests.rs::test::setting_expiry_twice_replaces_rather_than_sending_both	missing	-	baseline
+src/providers/gemini/cached_content/tests.rs::test::single_page_listing_is_unchanged	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:188	The cell "reads a page's entries through the fold".
+src/providers/gemini/cached_content/tests.rs::test::the_bound_cache_follows_the_listing_cursor	ported	spec/crig/client/cached_content_spec.cr:110	The cell "follows the listing's cursors, one page per call".
+src/providers/gemini/cached_content/tests.rs::test::the_bound_cache_sends_each_recorded_path_with_the_key_in_the_query	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:77,spec/crig/client/cached_content_spec.cr	The cell "reads, patches and deletes the handle the caller named": each recorded content path travels as the dialect addresses it, credential included.
 src/providers/gemini/cached_content/tests.rs::test::ttl_serializes_in_geminis_duration_form	missing	-	baseline
+src/providers/gemini/cached_content/tests.rs::test::update_expiry_puts_its_update_mask_after_the_validated_path	ported	spec/crig/providers/gemini/wire/cached_contents_spec.cr:77,spec/crig/providers/gemini/wire/cached_contents_spec.cr:111	The patch request carries its update mask after the validated handle path ("reads, patches and deletes the handle the caller named"; "refuses a handle that could retarget the request path").
 src/providers/gemini/completion/cached_content_conflict_matrix.rs::test::every_combination_of_owned_fields_is_classified	missing	-	baseline
 src/providers/gemini/completion/cached_content_conflict_matrix.rs::test::handle_syntax_is_validated	missing	-	baseline
 src/providers/gemini/completion/cached_content_request_tests.rs::test::a_bare_id_is_rejected_before_the_request_goes_out	missing	-	baseline
@@ -525,8 +665,15 @@ src/providers/gemini/completion/cached_content_request_tests.rs::test::the_tools
 src/providers/gemini/completion/cached_content_request_tests.rs::test::tools_alongside_a_cache_handle_are_rejected_locally	missing	-	baseline
 src/providers/gemini/completion/cached_content_request_tests.rs::test::unrelated_additional_params_coexist_with_the_typed_field	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::a_history_with_a_signature_only_reasoning_block_still_replays	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::a_signature_on_its_own_text_part_stays_on_that_text_on_both_transports	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:164	The cell "keeps a signature on its own text part on that text on both transports".
 src/providers/gemini/completion/tests.rs::test::a_signed_answer_text_round_trips_through_serde	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::a_text_signature_reaches_no_other_wire	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::a_trailing_thought_signature_stays_on_the_part_that_carried_it	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:142	The cell "keeps a trailing thought signature on the part that carried it".
+src/providers/gemini/completion/tests.rs::test::a_unary_reply_and_a_streamed_reply_fold_to_the_same_answer	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:79	The cell "folds a unary reply and a streamed one to the same answer".
+src/providers/gemini/completion/tests.rs::test::an_inline_data_part_survives_as_a_raw_content_block	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:199	The cell "survives an inline data part as raw content".
+src/providers/gemini/completion/tests.rs::test::answer_parts_in_one_document_stay_distinct	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:189	The cell "keeps answer parts distinct".
+src/providers/gemini/completion/tests.rs::test::block_reasons_split_into_final_refusals_and_transient_blocks	ported	spec/crig/providers/gemini/blocked_prompt_spec.cr:12	Each block reason classifies with its own retry verdict ("classifies <reason> with retryable=<expected>").
+src/providers/gemini/completion/tests.rs::test::completion_non_success_preserves_status_and_body	ported	spec/crig/driver/http_transport_spec.cr:180,src/crig/providers/gemini/wire/generate_content_decoder.cr	A non-success reply reaches the decoder with its status, body and headers (the shared transport preserves them), and the decoder reports the provider failure.
 src/providers/gemini/completion/tests.rs::test::echoed_minted_handle_never_reaches_the_function_response_id	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::mixed_inline_image_and_json_keep_structured_value_and_media_part	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::mixed_inline_images_and_text_keep_text_response_and_ordered_parts	missing	-	baseline
@@ -534,6 +681,10 @@ src/providers/gemini/completion/tests.rs::test::mixed_url_image_and_response_val
 src/providers/gemini/completion/tests.rs::test::structured_json_refs_remain_literal_with_unreferenced_image_parts	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_array_with_inline_items	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_array_without_items_gets_default	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_blocked_prompt_error_carries_the_safety_ratings	ported	spec/crig/providers/gemini/blocked_prompt_spec.cr:25	The cell "carries the safety ratings that explain the block".
+src/providers/gemini/completion/tests.rs::test::test_completion_response_carries_normalized_metadata	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:95	The cell "carries the normalized metadata the reply stated".
+src/providers/gemini/completion/tests.rs::test::test_completion_response_upgrades_stop_to_tool_calls	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:105	The cell "upgrades STOP to tool calls when the turn only called a tool".
+src/providers/gemini/completion/tests.rs::test::test_completion_response_usage_preserves_cached_and_reasoning_tokens	ported	spec/crig/providers/gemini/usage_metadata_spec.cr:13	The cell "folds cache and reasoning accounting into the normalized response usage".
 src/providers/gemini/completion/tests.rs::test::test_create_request_body_with_documents	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_create_request_body_without_documents	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_deserialize_message_model	missing	-	baseline
@@ -541,6 +692,7 @@ src/providers/gemini/completion/tests.rs::test::test_deserialize_message_user	mi
 src/providers/gemini/completion/tests.rs::test::test_finish_reason_maps_every_wire_variant	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_finish_reason_wire_spelling_matches_serde	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_flattened_schema	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_generate_content_response_deserializes_without_candidates_or_response_id	ported	spec/crig/providers/gemini/blocked_response_spec.cr:4	The cell "deserializes a blocked prompt without proto3 default response fields".
 src/providers/gemini/completion/tests.rs::test::test_logprobs_result_deserializes_official_json_field_names	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_markdown_document_conversion_to_text_part	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_markdown_url_document_conversion_to_file_data_part	missing	-	baseline
@@ -548,20 +700,27 @@ src/providers/gemini/completion/tests.rs::test::test_message_conversion_model	mi
 src/providers/gemini/completion/tests.rs::test::test_message_conversion_tool_call	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_message_conversion_user	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_modality_token_count_deserializes_without_zero_token_count	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_no_candidates_without_prompt_feedback_is_still_a_response_error	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:341,spec/crig/providers/gemini/error_boundaries_spec.cr:6	Prompt feedback without a block reason is not an error, and a reply with no candidates is reported as a truncation.
 src/providers/gemini/completion/tests.rs::test::test_object_schema	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_reasoning_signature_is_emitted_in_gemini_part	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_resolve_request_model_uses_default_when_unset	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_resolve_request_model_uses_override	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_response_function_call_preserves_correlation_id	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:209	The cell "writes a whole function call with the provider's id".
 src/providers/gemini/completion/tests.rs::test::test_response_metadata_repeated_fields_deserialize_when_omitted	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_streaming_candidate_with_unknown_finish_reason_stays_parseable	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_thought_signature_is_preserved_from_response_reasoning_part	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:134	The cell "preserves a thought signature on the reasoning it signed".
 src/providers/gemini/completion/tests.rs::test::test_tool_parameters_to_schema_handles_nullable_type_arrays	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_tool_parameters_to_schema_maps_no_arg_tool_to_none	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_tool_parameters_to_schema_resolves_defs_ref	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_tool_protocol_finish_reason_returns_response_error	ported	spec/crig/providers/gemini/error_boundaries_spec.cr:44	The cell "reports a tool-protocol finish reason as a response failure".
 src/providers/gemini/completion/tests.rs::test::test_tool_result_with_image_content	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_tool_result_with_url_image_is_rejected	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_txt_document_conversion_to_text_part	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_unary_response_with_unknown_finish_reason_stays_parseable	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:123	The cell "keeps an unknown finish reason parseable and verbatim".
 src/providers/gemini/completion/tests.rs::test::test_unknown_block_reason_deserializes_verbatim	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_unknown_block_reason_reaches_the_error_verbatim	ported	spec/crig/providers/gemini/block_reason_spec.cr:4	The cell "preserves an unknown Gemini block reason verbatim".
 src/providers/gemini/completion/tests.rs::test::test_unknown_finish_reason_round_trips_verbatim	missing	-	baseline
+src/providers/gemini/completion/tests.rs::test::test_unspecified_block_reason_is_not_a_block	ported	spec/crig/providers/gemini/blocked_prompt_spec.cr:36	The cell "does not treat an unspecified block reason as a block".
 src/providers/gemini/completion/tests.rs::test::test_usage_metadata_deserializes_without_total_token_count	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_user_image_url_renders_as_file_data	missing	-	baseline
 src/providers/gemini/completion/tests.rs::test::test_vec_schema_conversion	missing	-	baseline
@@ -587,12 +746,22 @@ src/providers/gemini/interactions_api/interaction_usage_tests.rs::test::the_olde
 src/providers/gemini/interactions_api/interaction_usage_tests.rs::test::the_total_counts_thinking_and_tool_use_without_a_provider_total	missing	-	baseline
 src/providers/gemini/interactions_api/interaction_usage_tests.rs::test::thinking_tokens_survive_the_interactions_mapping	missing	-	baseline
 src/providers/gemini/interactions_api/interaction_usage_tests.rs::test::tool_use_tokens_survive_the_interactions_mapping	missing	-	baseline
+src/providers/gemini/interactions_api/streaming/tests.rs::test::a_missing_step_stop_does_not_lose_the_announced_call	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:133	The cell "keeps an announced call when step.stop never arrives".
+src/providers/gemini/interactions_api/streaming/tests.rs::test::a_model_output_step_yields_every_convertible_item	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:71	The cell "yields every convertible item of a model_output step".
 src/providers/gemini/interactions_api/streaming/tests.rs::test::a_status_update_without_an_interaction_id_is_a_status_update	missing	-	baseline
+src/providers/gemini/interactions_api/streaming/tests.rs::test::a_streamed_call_carries_a_single_wire_identity	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:117	The cell "carries a single wire identity on a streamed call".
 src/providers/gemini/interactions_api/streaming/tests.rs::test::a_tagged_frame_that_fails_its_decode_is_corrupt_not_a_whole_interaction	missing	-	baseline
 src/providers/gemini/interactions_api/streaming/tests.rs::test::an_untagged_interaction_resource_decodes_whole	missing	-	baseline
+src/providers/gemini/interactions_api/streaming/tests.rs::test::announce_arguments_finalize_a_call_with_no_fragments	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:103	The cell "finalizes a call with its announced arguments when no fragments arrive".
+src/providers/gemini/interactions_api/streaming/tests.rs::test::announce_arguments_never_concatenate_with_fragments	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:86	The cell "never concatenates announced arguments with streamed fragments".
+src/providers/gemini/interactions_api/streaming/tests.rs::test::provider_error_event_ends_the_stream_without_draining_later_frames	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:152	The cell "ends the reply at an in-band error and reads no later frame".
+src/providers/gemini/interactions_api/streaming/tests.rs::test::signature_only_thought_still_carries_the_signature	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:187	The cell "keeps a signature that arrives with no summary text".
 src/providers/gemini/interactions_api/streaming/tests.rs::test::test_content_delta_function_call_event	missing	-	baseline
 src/providers/gemini/interactions_api/streaming/tests.rs::test::test_content_delta_text_event	missing	-	baseline
 src/providers/gemini/interactions_api/streaming/tests.rs::test::test_streaming_completion_response_has_model_version	missing	-	baseline
+src/providers/gemini/interactions_api/streaming/tests.rs::test::thought_signature_completes_the_accumulated_reasoning_block	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:170	The cell "completes an accumulated reasoning block with its signature".
+src/providers/gemini/interactions_api/streaming/tests.rs::test::truncated_stream_does_not_synthesize_an_end	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:60	The cell "truncates a stream that ends without interaction.completed".
+src/providers/gemini/interactions_api/tests.rs::test::a_polled_interaction_folds_its_steps_and_keeps_the_document	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:296	The cell "keeps the interaction document each reply carries".
 src/providers/gemini/interactions_api/tests.rs::test::a_signature_only_thought_round_trips_without_a_summary	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::a_thought_summary_round_trips_with_its_type	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::a_tool_round_trip_is_top_level_steps	missing	-	baseline
@@ -604,6 +773,8 @@ src/providers/gemini/interactions_api/tests.rs::test::test_build_interaction_str
 src/providers/gemini/interactions_api/tests.rs::test::test_code_execution_helpers	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_code_execution_helpers_without_call_id	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_code_execution_tool_serialization	missing	-	baseline
+src/providers/gemini/interactions_api/tests.rs::test::test_completion_response_carries_normalized_metadata	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:276	The cell "folds a unary resource and a streamed turn to the same shape": the normalized metadata is part of that shape.
+src/providers/gemini/interactions_api/tests.rs::test::test_completion_response_upgrades_completed_to_tool_calls	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:276,spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:105	A completed turn that only called a tool folds to the tool calls ("upgrades STOP to tool calls when the turn only called a tool"), unary and streamed alike.
 src/providers/gemini/interactions_api/tests.rs::test::test_create_request_body_simple	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_google_search_helpers	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_google_search_helpers_without_call_id	missing	-	baseline
@@ -613,6 +784,7 @@ src/providers/gemini/interactions_api/tests.rs::test::test_interaction_status_he
 src/providers/gemini/interactions_api/tests.rs::test::test_interaction_status_maps_every_wire_variant	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_interaction_status_wire_spelling_matches_serde	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_interaction_with_unknown_status_stays_parseable	missing	-	baseline
+src/providers/gemini/interactions_api/tests.rs::test::test_response_function_call_mapping	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:241	The cell "reads a text delta and a whole function-call delta".
 src/providers/gemini/interactions_api/tests.rs::test::test_tool_result_images_and_text_serialize_as_ordered_tagged_content	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_tool_result_preserves_text_and_json_types	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::test_tool_result_rich_singletons_use_tagged_content	missing	-	baseline
@@ -624,6 +796,7 @@ src/providers/gemini/interactions_api/tests.rs::test::test_url_context_helpers_w
 src/providers/gemini/interactions_api/tests.rs::test::test_url_context_tool_serialization	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::the_interactions_wire_keeps_its_span_names	missing	-	baseline
 src/providers/gemini/interactions_api/tests.rs::test::the_mode_chooses_the_query_and_the_framing_and_the_key_is_a_header	missing	-	baseline
+src/providers/gemini/interactions_api/tests.rs::test::the_unary_resource_and_a_streamed_turn_fold_to_the_same_shape	ported	spec/crig/providers/gemini/interactions_api/interactions_decoder_spec.cr:276	The cell "folds a unary resource and a streamed turn to the same shape".
 src/providers/gemini/interactions_api/tests.rs::test::tool_result_serializes_the_executed_name_not_an_identifier	missing	-	baseline
 src/providers/gemini/model_listing/tests.rs::test::a_paged_listing_folds_in_order_and_follows_the_cursor	missing	-	baseline
 src/providers/gemini/model_listing/tests.rs::test::interactions_models_sends_the_credential_as_a_header_only	missing	-	baseline
@@ -636,6 +809,19 @@ src/providers/gemini/model_listing/tests.rs::test::parse_models_page_prefers_bas
 src/providers/gemini/model_listing/tests.rs::test::parse_models_page_reports_missing_model_id_when_name_is_omitted	missing	-	baseline
 src/providers/gemini/model_listing/tests.rs::test::parse_models_page_returns_parse_error_when_entry_has_no_usable_id	missing	-	baseline
 src/providers/gemini/model_listing/tests.rs::test::parse_models_page_treats_an_empty_next_page_token_as_absent	missing	-	baseline
+src/providers/gemini/streaming/tests.rs::test::a_malformed_frame_ends_the_reply_before_a_later_end	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:281	A corrupt frame ends the reply before a later end ("ends the reply at a corrupt frame, before a later end").
+src/providers/gemini/streaming/tests.rs::test::a_signature_with_no_thought_text_still_emits_a_signed_block	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:176	The cell "emits a signature-only thought block".
+src/providers/gemini/streaming/tests.rs::test::an_undelivered_reply_is_rejected_unless_its_finish_reason_cut_it_short	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:239,spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:255	A reply that ran to completion and delivered nothing is rejected ("rejects a reply that ran to completion and delivered nothing"); a truncating finish reason legalizes an empty reply.
+src/providers/gemini/streaming/tests.rs::test::blocked_prompt_is_a_provider_error_naming_the_block_reason	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:310	The cell "names the block reason and the ratings that explain it".
+src/providers/gemini/streaming/tests.rs::test::blocked_prompt_with_an_unrecognised_safety_category_still_names_the_block	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:350	The cell "keeps an unrecognized safety category in the block it explains".
+src/providers/gemini/streaming/tests.rs::test::blocked_prompt_without_usage_is_still_recognised_and_ends_the_stream	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:327	The cell "recognizes a block chunk that carries no usage and ends the stream".
+src/providers/gemini/streaming/tests.rs::test::each_block_reason_classifies_the_same_on_the_stream_as_unary	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:401	The cell "classifies every block reason the same on the stream as unary".
+src/providers/gemini/streaming/tests.rs::test::errored_stream_forwards_the_error_and_no_end	ported	spec/crig/providers/gemini/wire/generate_content_projection_spec.cr:75,spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:364	An in-band error is projected as its envelope and classified like the unary reply, and the stream ends without an end record.
+src/providers/gemini/streaming/tests.rs::test::id_only_frame_updates_terminal_metadata_without_content	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:265	The cell "updates the terminal metadata from an id-only frame".
+src/providers/gemini/streaming/tests.rs::test::in_band_http_errors_match_unary_classification_and_preserve_the_envelope	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:364,spec/crig/providers/gemini/wire/generate_content_projection_spec.cr:75	The cell "classifies an in-band HTTP code as the unary reply would", and the projection keeps the envelope.
+src/providers/gemini/streaming/tests.rs::test::in_band_opaque_or_invalid_codes_do_not_invent_http_status	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:380	The cell "does not invent a status for an opaque or non-error code".
+src/providers/gemini/streaming/tests.rs::test::malformed_frame_then_eof_yields_error_and_no_end	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:281	A corrupt frame ends the reply as the decode failure, and EOF adds no end record.
+src/providers/gemini/streaming/tests.rs::test::prompt_feedback_without_a_block_reason_is_not_an_error	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:341	The cell "does not treat prompt feedback without a block reason as an error".
 src/providers/gemini/streaming/tests.rs::test::test_deserialize_stream_response_with_empty_parts	missing	-	baseline
 src/providers/gemini/streaming/tests.rs::test::test_deserialize_stream_response_with_mixed_parts	missing	-	baseline
 src/providers/gemini/streaming/tests.rs::test::test_deserialize_stream_response_with_multiple_text_parts	missing	-	baseline
@@ -649,6 +835,8 @@ src/providers/gemini/streaming/tests.rs::test::test_partial_usage_with_missing_c
 src/providers/gemini/streaming/tests.rs::test::test_streaming_completion_response_has_finish_reason_and_model_version	missing	-	baseline
 src/providers/gemini/streaming/tests.rs::test::test_streaming_completion_response_token_usage	missing	-	baseline
 src/providers/gemini/streaming/tests.rs::test::test_streaming_tool_protocol_finish_reason_returns_response_error	missing	-	baseline
+src/providers/gemini/streaming/tests.rs::test::tool_protocol_failure_ends_the_stream_without_draining_later_frames	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:292	The cell "ends the stream at a tool-protocol finish reason, draining nothing later".
+src/providers/gemini/streaming/tests.rs::test::truncated_stream_yields_content_then_truncation	ported	spec/crig/providers/gemini/wire/generate_content_decoder_spec.cr:229	The cell "yields the content, then the truncation, when no finish reason ever came".
 src/providers/gemini/tests.rs::test::a_serialized_config_carries_no_key_material	missing	-	baseline
 src/providers/gemini/tests.rs::test::from_env_reads_the_documented_variable	missing	-	baseline
 src/providers/gemini/transcription/tests.rs::test::the_wire_encodes_the_recorded_generate_content_request	missing	-	baseline
@@ -686,13 +874,24 @@ src/providers/mistral/completion/tests.rs::test::deserializes_response_with_arra
 src/providers/mistral/completion/tests.rs::test::malformed_completed_tool_arguments_still_fail	missing	-	baseline
 src/providers/mistral/completion/tests.rs::test::truncated_tool_arguments_do_not_destroy_the_response	missing	-	baseline
 src/providers/mistral/completion/tests.rs::test::usage_retains_live_service_tier	missing	-	baseline
+src/providers/ollama/tests.rs::test::a_malformed_line_ends_the_reply	ported	spec/crig/providers/ollama/wire/chat_spec.cr:79,spec/crig/driver/driver_spec.cr:21	An NDJSON reply is framed line by line ("asks for a stream and frames NDJSON when streamed"), and a line that does not decode ends the reply as the unified decode failure.
 src/providers/ollama/tests.rs::test::classify_ndjson_line_is_known_or_corrupt	missing	-	baseline
+src/providers/ollama/tests.rs::test::completion_captures_raw_that_round_trips_into_the_wire_type	ported	spec/crig/providers/ollama/wire/chat_spec.cr:117,src/crig/providers/ollama/wire/chat.cr	The reply's provider record is the response's `raw`, and the wire's own terminal type reads it back; the streamed cell ends on the done record with its usage.
+src/providers/ollama/tests.rs::test::completion_non_success_preserves_status_and_body	ported	spec/crig/providers/ollama/error_boundaries_spec.cr:67	The cell "keeps a refused streamed request's status, body and headers".
+src/providers/ollama/tests.rs::test::content_after_the_done_record_is_not_yielded	ported	spec/crig/providers/ollama/wire/chat_spec.cr:117	The reply ends at the done record, so anything the daemon sends after it is not yielded.
 src/providers/ollama/tests.rs::test::daemon_issued_call_ids_replay_and_minted_handles_do_not	missing	-	baseline
 src/providers/ollama/tests.rs::test::done_reason_maps_documented_values_and_preserves_the_rest	missing	-	baseline
+src/providers/ollama/tests.rs::test::embeddings_non_success_preserves_status_and_body	ported	spec/crig/providers/ollama/error_boundaries_spec.cr:67,src/crig/providers/ollama/wire/embeddings.cr	A refused request keeps its status, body and headers (the shared transport preserves them) and the embeddings decoder reports the provider failure.
 src/providers/ollama/tests.rs::test::leaves_unterminated_or_inline_reasoning_markers_visible	missing	-	baseline
+src/providers/ollama/tests.rs::test::missing_tool_ids_are_distinct_and_collision_free_in_responses	ported	spec/crig/providers/ollama/wire/chat_spec.cr:181,spec/crig/providers/ollama/wire_model_spec.cr:19	The cell "buffers a tool call, minting an id only when the daemon sent none", and the unary reply mints a call id the daemon did not send.
 src/providers/ollama/tests.rs::test::mixed_user_content_preserves_message_order	missing	-	baseline
+src/providers/ollama/tests.rs::test::nonstreaming_response_preserves_thinking_as_reasoning	ported	spec/crig/providers/ollama/client_spec.cr:83	The cell "deserializes chat responses with thinking content": a unary reply's thinking is reasoning.
+src/providers/ollama/tests.rs::test::response_metadata_is_normalized	ported	spec/crig/providers/ollama/client_spec.cr:3,spec/crig/providers/ollama/wire_model_spec.cr:19	The cell "normalizes documented done reasons and preserves operational reasons", and the unary fold normalizes the turn's metadata.
 src/providers/ollama/tests.rs::test::splits_legacy_reasoning_with_or_without_opening_marker	missing	-	baseline
 src/providers/ollama/tests.rs::test::streaming_terminal_record_is_normalized	missing	-	baseline
+src/providers/ollama/tests.rs::test::test_chat_completion	ported	spec/crig/providers/ollama/wire/chat_spec.cr:117	The cell "streams text and ends on the done record with its usage", over the daemon's own chat route.
+src/providers/ollama/tests.rs::test::test_chat_completion_with_thinking	ported	spec/crig/providers/ollama/client_spec.cr:118	The cell "deserializes streaming responses with thinking content".
+src/providers/ollama/tests.rs::test::test_chat_completion_without_thinking	ported	spec/crig/providers/ollama/client_spec.cr:104	The cell "keeps empty thinking content when deserializing".
 src/providers/ollama/tests.rs::test::test_completion_request_num_predict_from_additional_params_wins	missing	-	baseline
 src/providers/ollama/tests.rs::test::test_completion_request_num_predict_without_additional_params	missing	-	baseline
 src/providers/ollama/tests.rs::test::test_completion_request_options_omit_unset_parameters	missing	-	baseline
@@ -709,11 +908,19 @@ src/providers/ollama/tests.rs::test::test_message_conversion_with_thinking	missi
 src/providers/ollama/tests.rs::test::test_streaming_response_with_thinking	missing	-	baseline
 src/providers/ollama/tests.rs::test::test_thinking_with_tool_calls	missing	-	baseline
 src/providers/ollama/tests.rs::test::test_tool_definition_conversion	missing	-	baseline
+src/providers/ollama/tests.rs::test::tool_call_turn_upgrades_a_plain_stop_to_tool_calls	ported	spec/crig/providers/ollama/wire_model_spec.cr:19,spec/crig/providers/ollama/wire/chat_spec.cr:181	A turn that only called a tool normalizes the plain stop to tool calls, and a call the daemon sent without an id is buffered and minted.
+src/providers/ollama/tests.rs::test::truncated_stream_does_not_synthesize_an_end	ported	spec/crig/providers/ollama/wire/chat_spec.cr:195	The cell "treats a stream that ends without the done record as truncated".
 src/providers/ollama/tests.rs::test::unsupported_user_content_returns_a_conversion_error	missing	-	baseline
+src/providers/ollama/wire/tests.rs::test::a_buffered_reply_splits_legacy_reasoning_out_of_its_content	ported	spec/crig/providers/ollama/wire/chat_spec.cr:152	The cell "splits legacy thinking out of a terminal record's content".
 src/providers/ollama/wire/tests.rs::test::a_local_daemon_sends_no_authorization_header	missing	-	baseline
 src/providers/ollama/wire/tests.rs::test::a_serialized_config_round_trips_everything_but_the_credential	missing	-	baseline
+src/providers/ollama/wire/tests.rs::test::a_streamed_fragment_is_never_split_as_legacy_reasoning	ported	spec/crig/providers/ollama/wire/chat_spec.cr:140,spec/crig/providers/ollama/wire/chat_spec.cr:152	A thinking delta is written as reasoning sealed to Ollama, and only a terminal record's content is split for legacy thinking.
+src/providers/ollama/wire/tests.rs::test::a_unary_reply_and_a_streamed_reply_fold_to_the_same_turn	ported	spec/crig/providers/ollama/wire_model_spec.cr:44,spec/crig/providers/ollama/wire/chat_spec.cr:117	The streamed turn is presented as the legacy choice sequence, and both modes fold the same turn.
+src/providers/ollama/wire/tests.rs::test::an_embedding_reply_keeps_its_whole_body_as_raw	ported	spec/crig/providers/ollama/wire/non_chat_wires_spec.cr:59	The cell "keeps the reply's whole body as raw".
+src/providers/ollama/wire/tests.rs::test::an_embedding_reply_pairs_its_vectors_with_the_texts_that_were_sent	ported	spec/crig/providers/ollama/wire/non_chat_wires_spec.cr:42	The cell "pairs its vectors with the texts that were sent, counting every token as input".
 src/providers/ollama/wire/tests.rs::test::an_embedding_wire_reports_the_models_published_width	missing	-	baseline
 src/providers/ollama/wire/tests.rs::test::the_mode_is_the_only_difference_between_the_two_requests	missing	-	baseline
+src/providers/ollama/wire/tests.rs::test::the_model_listing_reads_every_installed_model	ported	spec/crig/providers/ollama/wire/non_chat_wires_spec.cr:69	The cell "reads every installed model from one unpaged page".
 src/providers/openai/completion/image_tool_result_gate_tests.rs::test::a_mixed_text_and_image_result_is_refused_rather_than_partly_sent	missing	-	baseline
 src/providers/openai/completion/image_tool_result_gate_tests.rs::test::a_text_tool_result_is_unaffected_by_the_gate	missing	-	baseline
 src/providers/openai/completion/image_tool_result_gate_tests.rs::test::an_image_forces_array_content_even_when_flattening_is_configured	missing	-	baseline
@@ -798,7 +1005,10 @@ src/providers/openai/responses_api/stateless_replay_tests.rs::test::several_mess
 src/providers/openai/responses_api/stateless_replay_tests.rs::test::text_blocks_of_one_item_join_it_and_no_id_repeats	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::a_buffered_body_preserves_its_error_payloads	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::a_gateway_naming_each_event_differently_replays_each_message_once	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::a_lost_done_frame_does_not_discard_a_provider_completed_call	ported	spec/crig/operation/pending_calls_spec.cr:194,spec/crig/providers/openai/responses_api/streaming_restatement_spec.cr:167	A call whose fragment/done frame was lost is still completed from the arguments the provider announced ("uses the arguments the provider announced when no fragment arrives"), and a terminal restating text no delta delivered merges it.
+src/providers/openai/responses_api/streaming/tests.rs::test::a_malformed_frame_ends_the_reply	ported	spec/crig/providers/openai/responses_api/streaming_classification_spec.cr:35,spec/crig/driver/driver_spec.cr:21	A frame whose JSON does not parse is classified corrupt and ends the reply as the unified decode failure.
 src/providers/openai/responses_api/streaming/tests.rs::test::a_text_beside_an_empty_message_item_keeps_its_own_id	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::a_transport_error_follows_the_delivered_tool_call	ported	spec/crig/operation/completion_spec.cr:86,spec/crig/providers/openai/responses_failure_spec.cr:74	A failure after a delivered call keeps the parts that ended before the error ("keeps the parts that ended before an error"); a bare error event preserves its whole payload.
 src/providers/openai/responses_api/streaming/tests.rs::test::an_unparseable_restatement_never_becomes_a_call	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::annotations_attach_beside_an_interleaved_tool_call	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::classify_defective_known_content_part_is_corrupt	missing	-	baseline
@@ -815,13 +1025,20 @@ src/providers/openai/responses_api/streaming/tests.rs::test::content_part_known_
 src/providers/openai/responses_api/streaming/tests.rs::test::content_part_non_string_type_errors	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::content_part_unknown_tag_is_preserved_verbatim	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::corrupt_known_frame_fails_the_buffered_body	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::done_sentinel_is_ignored_without_debug_parse_noise	ported	src/crig/providers/openai/responses_api/decoder.cr,spec/crig/providers/openai/responses_api/streaming_classification_spec.cr:26	The `[DONE]` sentinel carries no type and is not an event the Responses stream model has, so the classifier leaves it unknown and the stream completes without a decode attempt.
 src/providers/openai/responses_api/streaming/tests.rs::test::empty_annotations_add_no_params	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::empty_encrypted_reasoning_is_not_emitted	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::empty_item_ids_identify_nothing_and_do_not_panic	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::envelope_less_frames_repair_onto_the_shared_interpreter	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::envelope_less_reasoning_deltas_are_superseded_by_their_done_item	ported	spec/crig/providers/openai/responses_api/streaming_restatement_spec.cr:223	The cell "decodes envelope-less reasoning followed by text": deltas without an envelope are superseded by the reasoning item their done frame states.
 src/providers/openai/responses_api/streaming/tests.rs::test::envelope_less_reasoning_then_text_decodes	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::known_terminal_with_malformed_usage_surfaces_error_without_an_end	ported	spec/crig/providers/openai/responses_frame_classification_spec.cr:50	The cell "ends the reply on a known terminal with a malformed usage": the terminal is corrupt, so the reply ends on the error rather than an end.
+src/providers/openai/responses_api/streaming/tests.rs::test::mixed_id_and_id_less_events_are_one_call	ported	spec/crig/operation/pending_calls_spec.cr:228,spec/crig/operation/pending_calls_spec.cr:40	A wire that states an item id on some frames and not others is one call: the item id is carried onto the pending call ("carries a dual-identifier wire's item id onto the call"), which opens once its id and name are both known.
+src/providers/openai/responses_api/streaming/tests.rs::test::mixed_id_and_id_less_reasoning_frames_are_one_part	ported	spec/crig/providers/openai/wire/responses_wire_decode_spec.cr:242	The cell "repairs an envelope-less replay frame and keeps one reasoning part": id-less frames join the part an identified frame opened.
+src/providers/openai/responses_api/streaming/tests.rs::test::multi_block_reasoning_done_item_yields_one_part	ported	spec/crig/providers/openai/responses_reasoning_content_spec.cr:79	The cell "folds the item's reasoning_text content into the reasoning part": several content blocks of one done item are one reasoning part.
 src/providers/openai/responses_api/streaming/tests.rs::test::null_and_absent_phase_add_no_params	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::output_item_done_attaches_annotations_to_the_streamed_text	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::parallel_id_less_function_calls_assemble_distinctly	ported	spec/crig/operation/pending_calls_spec.cr:64	The cell "issues a distinct id for each call the provider sent without one": parallel id-less calls stay distinct.
 src/providers/openai/responses_api/streaming/tests.rs::test::phase_attaches_beside_interleaved_reasoning_and_tool_call	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::phase_follows_the_output_slot_when_delta_ids_differ	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::reasoning_done_item_fuses_summary_content_and_encrypted_into_one_end	missing	-	baseline
@@ -831,19 +1048,36 @@ src/providers/openai/responses_api/streaming/tests.rs::test::reasoning_summary_p
 src/providers/openai/responses_api/streaming/tests.rs::test::reasoning_summary_part_done_deserializes_snake_case_part_type	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::reasoning_text_delta_emits_reasoning_delta	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::reasoning_text_done_emits_nothing	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::refusal_content_part_frames_are_no_ops_and_refusal_text_streams	ported	spec/crig/providers/openai/responses_content_part_spec.cr:53,spec/crig/providers/openai/responses_content_part_spec.cr:22	An unmodeled content part reaches the decoder as a no-op, and a refusal part streams its refusal text (a known tag with a defective payload is corrupt, not a no-op).
 src/providers/openai/responses_api/streaming/tests.rs::test::refusal_content_part_frames_do_not_fail_the_buffered_body	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::repaired_indices_keep_each_message_phase_by_id	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::repeated_snapshots_attach_annotations_once	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::response_completed_chunk_populates_final_usage	ported	spec/crig/providers/openai/responses_usage_spec.cr:4	The terminal's usage is normalized into core usage, cached and reasoning details included.
+src/providers/openai/responses_api/streaming/tests.rs::test::response_completed_chunk_populates_reasoning_metadata_and_context	ported	spec/crig/providers/openai/responses_terminal_spec.cr:5	The cell "normalizes completed response identity, model, and stop status": the completed chunk populates the terminal record's metadata, reasoning output included.
+src/providers/openai/responses_api/streaming/tests.rs::test::response_completed_chunk_tolerates_object_shaped_top_p	ported	spec/crig/providers/openai/responses_metadata_decode_spec.cr:30	The cell "tolerates an object-shaped top_p without discarding the response".
+src/providers/openai/responses_api/streaming/tests.rs::test::response_failed_chunk_surfaces_provider_error_with_code_prefix	ported	spec/crig/providers/openai/responses_failure_spec.cr:50,spec/crig/providers/openai/responses_failure_spec.cr:62	The cell "surfaces a response.failed chunk as the provider's response" keeps the code the failed chunk states ("keeps the code a failed chunk states").
+src/providers/openai/responses_api/streaming/tests.rs::test::response_failed_chunk_surfaces_provider_error_without_empty_code_prefix	ported	spec/crig/providers/openai/responses_failure_spec.cr:62	The cell "keeps the code a failed chunk states": an absent code contributes no prefix rather than an empty one.
+src/providers/openai/responses_api/streaming/tests.rs::test::response_failed_follows_the_delivered_tool_call	ported	spec/crig/operation/completion_spec.cr:86,spec/crig/providers/openai/responses_failure_spec.cr:50	A failure after a delivered call reports the failure with the parts that ended before it.
+src/providers/openai/responses_api/streaming/tests.rs::test::response_incomplete_chunk_is_a_successful_terminal_with_mapped_finish_reason	ported	spec/crig/providers/openai/responses_terminal_spec.cr:46	The cell "normalizes incomplete reasons without losing a partial response": an incomplete chunk is a successful terminal with the mapped finish reason.
+src/providers/openai/responses_api/streaming/tests.rs::test::same_item_text_resumes_as_one_part_across_interleaved_reasoning	ported	spec/crig/operation/completion_spec.cr:139,spec/crig/providers/openai/responses_phase_replay_spec.cr:181	A restated reasoning part supersedes its fragments ("lets a restated reasoning part supersede the fragments") and one message item's text blocks join, never repeating an id.
 src/providers/openai/responses_api/streaming/tests.rs::test::several_messages_each_keep_their_phase_and_id	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::streamed_and_unary_text_carry_equal_extras	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::streamed_and_unary_text_carry_equal_phase	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::streamed_text_carries_its_message_phase_from_any_restatement	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::streaming_error_event_preserves_full_payload	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::streaming_error_event_preserves_full_payload_in_live_loop	ported	spec/crig/providers/openai/responses_failure_spec.cr:74	The cell "preserves a bare error event's whole payload".
+src/providers/openai/responses_api/streaming/tests.rs::test::streaming_http_non_success_preserves_status_and_body	ported	spec/crig/providers/openai/completion_spec.cr:109	The cell "non-success status preserves status and body via from_http_response".
+src/providers/openai/responses_api/streaming/tests.rs::test::streaming_non_http_transport_error_stays_a_transport_error	ported	spec/crig/driver/http_transport_spec.cr:217	The cell "maps a transport failure that names no status to an HTTP error": a failure that is not an HTTP status stays a transport error.
 src/providers/openai/responses_api/streaming/tests.rs::test::terminal_body_message_text_merges_when_no_delta_delivered_it	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::terminal_body_message_text_restating_a_delta_is_not_duplicated	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::terminal_phase_follows_the_item_id_when_positions_shift	missing	-	baseline
 src/providers/openai/responses_api/streaming/tests.rs::test::terminal_supplies_annotations_no_item_done_covered	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::the_end_normalizes_the_terminal_record	ported	spec/crig/providers/openai/responses_terminal_spec.cr:5	The cell "normalizes completed response identity, model, and stop status".
 src/providers/openai/responses_api/streaming/tests.rs::test::the_end_preserves_an_unknown_incomplete_reason	missing	-	baseline
+src/providers/openai/responses_api/streaming/tests.rs::test::the_end_reports_tool_calls_when_the_stream_called_a_tool	ported	spec/crig/providers/openai/responses_terminal_spec.cr:35	The cell "upgrades a completed Responses function call to a tool-call terminal".
+src/providers/openai/responses_api/streaming/tests.rs::test::truncated_stream_does_not_synthesize_an_end	ported	spec/crig/driver/streamed_spec.cr:31,spec/crig/providers/cohere/main_spec.cr:370	A stream the provider never ended raises the truncated failure instead of inventing a terminal record.
+src/providers/openai/responses_api/streaming/tests.rs::test::truncation_fabricates_no_call	ported	spec/crig/operation/pending_calls_spec.cr:141	The cell "drops only the call whose input never completed": a truncated stream does not publish a half-assembled call.
+src/providers/openai/responses_api/streaming/tests.rs::test::unknown_event_type_is_skipped_and_stream_completes	ported	spec/crig/providers/openai/responses_frame_classification_spec.cr:62,spec/crig/providers/openai/responses_api/streaming_classification_spec.cr:26	The cell "skips an invented event type and finishes on the genuine terminal"; the classifier leaves an unmodeled type unknown with its tag.
 src/providers/openai/responses_api/streaming/tests.rs::test::unknown_output_item_surfaces_as_raw_unknown_choice	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::a_signature_only_reasoning_item_round_trips_without_text	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::a_tool_result_named_by_the_call_id_pairs_with_the_call_s_call_id	missing	-	baseline
@@ -853,6 +1087,7 @@ src/providers/openai/responses_api/tests.rs::test::assistant_reasoning_text_tool
 src/providers/openai/responses_api/tests.rs::test::assistant_text_without_idless_reasoning_replays_as_output_text	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::assistant_turn_with_several_text_parts_replays_as_one_message_item	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::base64_pdf_via_input_item_path_keeps_filename	missing	-	baseline
+src/providers/openai/responses_api/tests.rs::test::completion_captures_raw_that_round_trips_into_the_wire_type	ported	src/crig/providers/openai/responses_api/decoder.cr,spec/crig/providers/openai/responses_terminal_spec.cr:5	The terminal decode records the provider document as the response's `raw`, and the Responses wire type reads that document back (a stored response round-trips).
 src/providers/openai/responses_api/tests.rs::test::completion_history_idless_reasoning_plus_text_preserves_text_input_item	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::completion_response_accepts_null_metadata	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::completion_response_accepts_reasoning_only_response	missing	-	baseline
@@ -874,6 +1109,8 @@ src/providers/openai/responses_api/tests.rs::test::completion_response_reasoning
 src/providers/openai/responses_api/tests.rs::test::completion_response_round_trips_echoed_metadata	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::completion_response_tolerates_object_shaped_top_p	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::completion_response_with_unknown_output_keeps_usage	missing	-	baseline
+src/providers/openai/responses_api/tests.rs::test::cross_provider_minted_reasoning_ids_are_not_serialized_upstream	ported	spec/crig/providers/openai/openai_spec.cr:822	The cell at `openai_spec.cr:822` pins that a tool-call `id` is a native item id and nothing else: an id minted elsewhere is not serialized upstream.
+src/providers/openai/responses_api/tests.rs::test::delta_only_stream_minted_output_ids_are_not_serialized_upstream	ported	spec/crig/providers/openai/openai_spec.cr:822,src/crig/providers/openai/responses_api/request_builder.cr	The same rule for a delta-only stream: the replay serializes only the ids the provider stated, not the ones the port minted while assembling.
 src/providers/openai/responses_api/tests.rs::test::each_known_tag_decodes_to_its_modeled_variant	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::file_id_document_serializes_as_input_item_content	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::finish_reason_maps_every_documented_terminal_state	missing	-	baseline
@@ -900,6 +1137,7 @@ src/providers/openai/responses_api/tests.rs::test::reasoning_context_values_surv
 src/providers/openai/responses_api/tests.rs::test::reasoning_effort_max_survives_request_conversion	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::reasoning_mode_pro_composes_with_independent_effort	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::reasoning_omits_unset_optional_fields	missing	-	baseline
+src/providers/openai/responses_api/tests.rs::test::responses_completion_http_non_success_preserves_status_and_body	ported	spec/crig/providers/openai/completion_spec.cr:109	The cell "non-success status preserves status and body via from_http_response".
 src/providers/openai/responses_api/tests.rs::test::responses_direct_request_keeps_mid_conversation_system_messages_in_input	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::responses_explicit_strict_tool_stays_strict_on_a_default_wire	missing	-	baseline
 src/providers/openai/responses_api/tests.rs::test::responses_function_tools_are_non_strict_by_default	missing	-	baseline
@@ -957,7 +1195,12 @@ src/providers/openai/responses_api/websocket/tests.rs::test::websocket_provider_
 src/providers/openai/responses_api/websocket/tests.rs::test::websocket_provider_error_without_a_request_id_keeps_the_rest	missing	-	baseline
 src/providers/openai/responses_api/websocket/tests.rs::test::websocket_request_rejects_an_unsupported_base_url_scheme	missing	-	baseline
 src/providers/openai/responses_api/websocket/tests.rs::test::websocket_request_targets_the_responses_endpoint_with_the_wires_headers	missing	-	baseline
+src/providers/openai/responses_api/wire/tests.rs::test::a_chatgpt_replayed_body_folds_the_same_unary_and_streamed	ported	spec/crig/providers/openai/responses_fold_parity_spec.cr:11	The cell "folds a text turn alike from its unary body and its stream": the ChatGPT contract's replayed body folds the same in both modes.
+src/providers/openai/responses_api/wire/tests.rs::test::a_chatgpt_reply_captures_the_terminal_response_object_as_raw	ported	spec/crig/providers/chatgpt_streamed_reply_spec.cr:45	The cell "captures the terminal response object as raw".
 src/providers/openai/responses_api/wire/tests.rs::test::a_streamed_request_asks_for_a_stream_and_a_unary_one_does_not	missing	-	baseline
+src/providers/openai/responses_api/wire/tests.rs::test::a_unary_body_and_the_stream_of_the_same_turn_fold_alike	ported	spec/crig/providers/openai/responses_fold_parity_spec.cr:11	The cell "folds a text turn alike from its unary body and its stream".
+src/providers/openai/responses_api/wire/tests.rs::test::a_unary_tool_turn_and_its_stream_fold_alike	ported	spec/crig/providers/openai/responses_fold_parity_spec.cr:43	The cell "folds a tool turn alike from its unary body and its stream".
+src/providers/openai/responses_api/wire/tests.rs::test::an_error_envelope_on_a_success_fails_the_xai_call	ported	spec/crig/providers/openai/wire/responses_projection_spec.cr:107	The cell "prefers an error event's nested envelope, which names its type": an in-band envelope on a success is the call's failure.
 src/providers/openai/responses_api/wire/tests.rs::test::the_chatgpt_dialect_always_streams_and_relaxes_the_content_type	missing	-	baseline
 src/providers/openai/responses_api/wire/tests.rs::test::the_chatgpt_dialect_does_not_repeat_instructions_the_caller_already_carries	missing	-	baseline
 src/providers/openai/responses_api/wire/tests.rs::test::the_chatgpt_dialect_lifts_every_system_message_into_instructions	missing	-	baseline
@@ -973,19 +1216,52 @@ src/providers/openai/tests.rs::test::test_sanitize_recurses_into_nested_objects	
 src/providers/openai/tests.rs::test::test_sanitize_strips_ref_sibling_keywords	missing	-	baseline
 src/providers/openai/transcription/tests.rs::test::normalize_carries_token_billing_and_leaves_duration_billing_empty	missing	-	baseline
 src/providers/openai/transcription/tests.rs::test::usage_decodes_both_billing_shapes_and_keeps_unknown_ones	missing	-	baseline
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_late_id_and_a_late_name_still_open_the_call	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:10	The cell "opens a call whose id and name arrive late".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_late_signature_signs_the_reasoning_text_interleaved	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:201	The cell "signs the reasoning text a late signature arrives for".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_length_cut_inside_a_call_drops_only_that_call	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:119	The cell "drops only the call a length cut interrupted".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_provider_id_sent_twice_is_a_duplicate_call_id	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:136	The cell "refuses a provider id the reply already used".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_reused_index_delivers_the_call_it_held	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:47	The cell "delivers the call a reused index held".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_second_signature_is_a_part_of_its_own	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:221	The cell "writes a second signature as a part of its own".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::a_whole_call_in_one_chunk_folds_on_llamacpp	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:81	The cell "folds a whole call sent in one chunk on llama.cpp".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::id_less_calls_get_distinct_rig_issued_ids	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:28	The cell "issues a distinct id for each call the provider sent without one".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::interleaved_indices_assemble_their_own_arguments	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:60	The cell "assembles the arguments of interleaved indices".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::null_placeholders_are_no_fragments	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:100	The cell "treats null placeholders as no fragment".
+src/providers/openai/wire/chat/hard_case_tests.rs::test::text_is_not_delayed_by_a_buffered_call	ported	spec/crig/operation/pending_calls_spec.cr:171	The cell "streams text while a call waits in the buffer for its id".
+src/providers/openai/wire/chat/tests.rs::test::a_dialect_that_streams_a_message_per_chunk_is_still_streaming	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:146	The cell "keeps a chunk that carries a message beside its delta streaming": a dialect that states the message on every chunk is still a stream.
+src/providers/openai/wire/chat/tests.rs::test::a_gateway_may_answer_with_a_bare_string	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:87	The cell "answers a bare string only on a dialect that sends them".
+src/providers/openai/wire/chat/tests.rs::test::a_recorded_text_turn_folds_alike_from_both_reply_shapes	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:35	The cell "folds a text turn like the stream of the same turn".
+src/providers/openai/wire/chat/tests.rs::test::a_recorded_tool_call_turn_folds_alike_from_both_reply_shapes	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:58	The cell "folds a tool-call turn like the stream of the same turn".
+src/providers/openai/wire/chat/tests.rs::test::a_tool_call_cut_mid_arguments_drops_only_itself	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:119	The cell "drops only the call a length cut interrupted".
+src/providers/openai/wire/chat/tests.rs::test::a_truncated_stream_yields_no_terminal_record	ported	spec/crig/driver/streamed_spec.cr:31	A stream without a terminal record has no response to fold: the truncation is raised ("raises the truncated failure when the provider never ended").
+src/providers/openai/wire/chat/tests.rs::test::a_unary_reply_with_reasoning_folds_like_the_stream_of_the_same_turn	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:8	The cell "folds a reasoning turn like the stream of the same turn".
+src/providers/openai/wire/chat/tests.rs::test::an_empty_turn_that_ran_to_completion_is_a_provider_defect	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:123	The cell "rejects an empty turn that ran to completion".
+src/providers/openai/wire/chat/tests.rs::test::an_empty_turn_the_provider_cut_short_keeps_its_reason_and_usage	ported	spec/crig/providers/openai/wire/chat_unary_body_spec.cr:106	The cell "keeps an empty turn the provider cut short".
+src/providers/openai/wire/chat/tests.rs::test::an_in_band_error_envelope_fails_the_turn	ported	spec/crig/providers/openai/wire/chat_projection_spec.cr:69	The cell "projects an in-band error envelope", which is the turn's failure.
 src/providers/openai/wire/chat/tests.rs::test::gpt_6_chat_tools_need_effort_none_or_the_responses_wire	missing	-	baseline
 src/providers/openai/wire/chat/tests.rs::test::groq_replays_reasoning_turns_without_reasoning_content	missing	-	baseline
+src/providers/openai/wire/chat/tests.rs::test::malformed_arguments_on_a_completed_tool_turn_stay_a_decode_error	ported	spec/crig/operation/completion_spec.cr:165	The cell "fails the reply for a closed call whose arguments do not parse".
 src/providers/openai/wire/chat/tests.rs::test::openrouter_refuses_a_document_that_is_only_a_file_id	missing	-	baseline
+src/providers/openai/wire/chat/tests.rs::test::the_done_sentinel_emits_the_deferred_terminal	ported	spec/crig/providers/openai/wire/chat_terminal_record_spec.cr:117	The stream ends on the `[DONE]` sentinel, and the terminal record carries only what the reply reported ("omits what the reply never reported").
 src/providers/openai/wire/chat/tests.rs::test::the_mistral_body_rebuilds_content_as_its_own_chunks	missing	-	baseline
 src/providers/openai/wire/chat/tests.rs::test::the_mode_decides_the_reply_framing	missing	-	baseline
 src/providers/openai/wire/chat/tests.rs::test::the_mode_decides_whether_the_body_asks_for_a_stream	missing	-	baseline
 src/providers/openai/wire/chat/tests.rs::test::the_output_cap_spelling_follows_the_model_family	missing	-	baseline
+src/providers/openai/wire/chat/tests.rs::test::the_streamed_terminal_keeps_every_envelope_field	ported	spec/crig/providers/openai/wire/chat_terminal_record_spec.cr:53	The cell "keeps every envelope field, object included".
+src/providers/openai/wire/chat/tests.rs::test::the_streamed_terminal_reads_back_as_the_provider_record	ported	spec/crig/providers/openai/wire/chat_terminal_record_spec.cr:10	The cell "reads back as the provider record".
+src/providers/openai/wire/chat/tests.rs::test::valid_arguments_survive_a_length_truncated_turn	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:119	The cell "drops only the call a length cut interrupted": the calls that did complete keep their arguments.
 src/providers/openai/wire/dto/tests.rs::test::a_second_call_at_one_index_is_told_apart_by_id_and_opening_shape	missing	-	baseline
 src/providers/openai/wire/modality/tests.rs::test::a_dialects_width_table_supplies_the_default_and_suppresses_the_field	missing	-	baseline
+src/providers/openai/wire/modality/tests.rs::test::a_listing_entry_keeps_the_limits_a_dialect_reports	ported	spec/crig/providers/openai/wire/embedding_wire_spec.cr:178	The cell "keeps the limits a dialect reports for a listing entry".
+src/providers/openai/wire/modality/tests.rs::test::a_recorded_embedding_reply_zips_onto_the_requests_inputs	ported	spec/crig/providers/openai/wire/embedding_wire_spec.cr:10	The cell "zips a recorded reply onto the inputs the request carried".
+src/providers/openai/wire/modality/tests.rs::test::a_recorded_model_listing_decodes	ported	spec/crig/providers/openai/wire/embedding_wire_spec.cr:168	The cell "decodes a recorded model listing".
+src/providers/openai/wire/modality/tests.rs::test::a_recorded_rerank_reply_folds_its_ranking	ported	spec/crig/operation/rerank_spec.cr:42	The cell "folds a recorded ranking in the provider's order".
 src/providers/openai/wire/modality/tests.rs::test::a_requested_width_matches_the_recorded_request	missing	-	baseline
+src/providers/openai/wire/modality/tests.rs::test::a_rerank_reply_accepts_either_score_key	ported	spec/crig/operation/rerank_spec.cr:67	The cell "accepts either score key and the document echo".
 src/providers/openai/wire/modality/tests.rs::test::a_rerank_request_is_the_jina_shape	missing	-	baseline
+src/providers/openai/wire/modality/tests.rs::test::a_short_embedding_reply_fails_the_call	ported	spec/crig/operation/embedding_spec.cr:54	The cell "rejects a reply whose vector count differs from the documents sent".
 src/providers/openai/wire/modality/tests.rs::test::a_table_supplied_width_is_not_a_declaration	missing	-	baseline
 src/providers/openai/wire/modality/tests.rs::test::a_transcription_request_is_multipart	missing	-	baseline
+src/providers/openai/wire/modality/tests.rs::test::a_usage_less_reply_fails_a_dialect_that_requires_usage	ported	spec/crig/providers/openai/wire/embedding_wire_spec.cr:143	The cell "fails a usage-less reply on a dialect that requires usage".
 src/providers/openai/wire/modality/tests.rs::test::an_unhonourable_width_is_refused_before_the_request_is_built	missing	-	baseline
 src/providers/openai/wire/modality/tests.rs::test::an_unstated_width_resolves_from_the_model_table	missing	-	baseline
 src/providers/openai/wire/modality/tests.rs::test::azure_always_carries_an_api_version	missing	-	baseline
@@ -993,6 +1269,10 @@ src/providers/openai/wire/modality/tests.rs::test::azure_sends_no_model_field	mi
 src/providers/openai/wire/modality/tests.rs::test::azure_speech_carries_its_own_api_version	missing	-	baseline
 src/providers/openai/wire/modality/tests.rs::test::the_dialect_decides_the_width_field	missing	-	baseline
 src/providers/openai/wire/modality/tests.rs::test::the_huggingface_image_body_is_the_routers_own_shape	missing	-	baseline
+src/providers/openai/wire/modality/tests.rs::test::the_huggingface_image_reply_is_the_image_bytes	ported	spec/crig/providers/openai/wire/image_wire_spec.cr:132	The cell "addresses the Hugging Face router by model and decodes the raw image bytes".
+src/providers/openai/wire/modality/tests.rs::test::the_hyperbolic_image_body_and_reply_differ_from_openais	ported	spec/crig/providers/openai/wire/image_wire_spec.cr:92	The cell "sends Hyperbolic's model_name and dimensions and reads its keyed images".
+src/providers/openai/wire/modality/tests.rs::test::the_hyperbolic_speech_body_and_reply_differ_from_openais	ported	spec/crig/providers/openai/wire/speech_wire_spec.cr:92	The cell "sends Hyperbolic's language body and decodes its base64 envelope".
+src/providers/openai/wire/modality/tests.rs::test::the_xai_image_body_and_reply_differ_from_openais	ported	spec/crig/providers/openai/wire/image_wire_spec.cr:45	The cell "sends xAI's body and decodes its created-less reply, unlike OpenAI's".
 src/providers/openai/wire/modality/tests.rs::test::the_xai_speech_body_differs_from_openais	missing	-	baseline
 src/providers/openai/wire/route/tests.rs::test::changed_system_prefix_changes_both_encoded_openai_routes	missing	-	baseline
 src/providers/openai/wire/route/tests.rs::test::completion_envelope_builder_errors_are_returned_on_both_routes	missing	-	baseline
@@ -1090,9 +1370,14 @@ src/providers/registry/tests.rs::test::the_model_identifier_keeps_its_separators
 src/providers/venice/completion/tests.rs::test::completion_response_preserves_venice_blocks	missing	-	baseline
 src/providers/venice/completion/tests.rs::test::venice_parameters_only_serialize_set_fields	missing	-	baseline
 src/providers/venice/completion/tests.rs::test::venice_parameters_wrap_into_additional_params	missing	-	baseline
+src/providers/voyageai/tests.rs::test::rerank_2xx_error_envelope_preserves_status_and_body	ported	spec/crig/providers/voyageai/wire/rerank_spec.cr:121	The cell "reads a 200 error envelope as the provider's reply".
+src/providers/voyageai/tests.rs::test::rerank_non_success_preserves_status_and_body	ported	spec/crig/providers/voyageai/wire/rerank_spec.cr:102	The cell "preserves a non-success reply's status and body".
+src/providers/voyageai/wire/tests.rs::test::a_rerank_reply_keeps_the_provider_order_and_the_indices_it_named	ported	spec/crig/providers/voyageai/wire/rerank_spec.cr:82	The cell "keeps the provider's order and the indices it named".
 src/providers/voyageai/wire/tests.rs::test::a_rerank_request_carries_the_query_the_documents_and_the_options	missing	-	baseline
 src/providers/voyageai/wire/tests.rs::test::a_rerank_wire_declares_the_batch_limit	missing	-	baseline
 src/providers/voyageai/wire/tests.rs::test::a_serialized_config_carries_no_key_material	missing	-	baseline
+src/providers/voyageai/wire/tests.rs::test::an_embedding_reply_keeps_its_whole_body_as_raw	ported	spec/crig/providers/voyageai/wire/embeddings_spec.cr:108	The cell "keeps the reply's whole body as raw".
+src/providers/voyageai/wire/tests.rs::test::an_embedding_reply_pairs_its_vectors_with_the_texts_that_were_sent	ported	spec/crig/providers/voyageai/wire/embeddings_spec.cr:92	The cell "pairs the reply's vectors with the texts that were sent".
 src/providers/voyageai/wire/tests.rs::test::an_embedding_wire_reports_the_width_it_asked_for	missing	-	baseline
 src/providers/voyageai/wire/tests.rs::test::an_unset_option_is_absent_from_the_request	missing	-	baseline
 src/serve/handler/tests.rs::test::a_writer_reports_the_request_id_and_document_of_the_reply_it_relays	missing	-	baseline
@@ -1101,6 +1386,7 @@ src/serve/handler/tests.rs::test::dropping_a_backpressured_writer_does_not_recor
 src/serve/handler/tests.rs::test::dropping_a_pending_deferred_handler_records_cancellation_and_closes_the_resolver	missing	-	baseline
 src/serve/handler/tests.rs::test::dropping_the_writer_without_finishing_is_truncation	missing	-	baseline
 src/serve/handler/tests.rs::test::explicit_dispatch_context_wins_in_both_installation_orders_and_through_layers	missing	-	baseline
+src/serve/handler/tests.rs::test::provider_context_survives_inner_dispatch_and_explicit_call_context_wins	ported	spec/crig/serve/dispatch_spec.cr:23	The cell "forwards the observation context inward, and an explicit one wins".
 src/serve/handler/tests.rs::test::replacing_observer_replaces_only_observer_derived_provider_context	missing	-	baseline
 src/serve/handler/tests.rs::test::resolved_stream_preserves_original_response_for_outcome_only_replay	missing	-	baseline
 src/serve/handler/tests.rs::test::response_reemission_preserves_local_tool_ids_without_provider_provenance	missing	-	baseline
@@ -1108,8 +1394,18 @@ src/serve/handler/tests.rs::test::terminal_items_carry_the_original_answer_in_on
 src/serve/handler/tests.rs::test::the_tap_yields_nothing_after_its_terminal	missing	-	baseline
 src/serve/handler/tests.rs::test::the_tap_yields_only_its_first_outcome	missing	-	baseline
 src/serve/handler/tests.rs::test::writer_execution_outlives_its_final_until_the_owned_future_finishes	missing	-	baseline
+src/serve/layer/tests.rs::test::a_denial_never_reaches_the_handler_and_leaves_no_record	ported	spec/crig/serve/layer_spec.cr:293	The cell "denies a dispatch without reaching the handler or the record".
 src/serve/layer/tests.rs::test::a_dropped_layer_resolves_its_record_exactly_once	missing	-	baseline
+src/serve/layer/tests.rs::test::a_layer_over_a_streaming_handler_sees_the_folded_outcome_in_after	ported	spec/crig/serve/layer_spec.cr:349	The cell "sees the folded answer in after, over a streaming handler".
+src/serve/layer/tests.rs::test::a_layer_serves_inline_too	ported	spec/crig/serve/layer_spec.cr:211	The cell "runs every layer's before inward and every after outward": a layer runs for the inline path as well.
+src/serve/layer/tests.rs::test::a_patch_of_another_family_is_internal_and_never_a_dispatch	ported	spec/crig/serve/layer_spec.cr:241	The cell "refuses a patch of another family, before any dispatch".
+src/serve/layer/tests.rs::test::a_patch_of_the_same_family_is_what_the_handler_serves	ported	spec/crig/serve/layer_spec.cr:223	The cell "serves the patch a layer of the same family asks for".
+src/serve/layer/tests.rs::test::a_replacement_on_the_way_out_leaves_the_handlers_answer_in_the_record	ported	spec/crig/serve/layer_spec.cr:327	The cell "keeps the handler's answer in the record when it replaces one".
+src/serve/layer/tests.rs::test::an_error_replacing_a_streamed_answer_follows_its_events	ported	spec/crig/serve/layer_spec.cr:376	The cell "follows a streamed answer with the error a layer replaces it with".
 src/serve/layer/tests.rs::test::decisions_and_verdicts_are_data	missing	-	baseline
+src/serve/layer/tests.rs::test::layers_nest_outermost_first	ported	spec/crig/serve/layer_spec.cr:193	The cell "nests outward from the handler, outermost first".
+src/serve/layer/tests.rs::test::tool_argument_patches_keep_the_bound_target_and_reach_inner_policy	ported	spec/crig/serve/layer_spec.cr:268	The cell "refuses a patch that retargets a tool, before any dispatch": a patch keeps its bound target and reaches the inner policy.
+src/serve/layer/tests.rs::test::tool_target_patch_is_refused_before_inner_policy_in_unary_and_streaming	ported	spec/crig/serve/layer_spec.cr:268	The same cell: a retargeting patch is refused before the inner policy, in both modes.
 src/streaming/event/tests.rs::test::a_fragment_of_another_kind_is_refused	missing	-	baseline
 src/streaming/event/tests.rs::test::a_part_that_grows_after_its_end_is_refused	missing	-	baseline
 src/streaming/event/tests.rs::test::a_start_that_skips_a_position_is_refused	missing	-	baseline
@@ -1117,6 +1413,19 @@ src/streaming/event/tests.rs::test::a_writer_sequence_round_trips_through_serde	
 src/streaming/event/tests.rs::test::an_event_for_a_part_that_never_started_is_refused	missing	-	baseline
 src/streaming/event/tests.rs::test::an_open_part_is_a_prefix_but_not_a_transcript	missing	-	baseline
 src/streaming/event/tests.rs::test::push_checks_each_item_against_the_items_before_it	missing	-	baseline
+src/streaming/tests.rs::test::a_relay_cut_short_is_truncated	ported	spec/crig/streaming/relayed_spec.cr:45	The cell "truncates a relay the origin cut short".
+src/streaming/tests.rs::test::a_relayed_error_keeps_its_kind	ported	spec/crig/streaming/relayed_spec.cr:60	The cell "keeps a relayed error's class".
+src/streaming/tests.rs::test::a_relayed_stream_finishes_with_the_origins_response	ported	spec/crig/streaming/relayed_spec.cr:22	The cell "finishes a relayed stream with the origin's response".
+src/streaming/tests.rs::test::a_reply_without_its_end_is_truncated	ported	spec/crig/streaming/relayed_spec.cr:45,spec/crig/driver/streamed_spec.cr:31	A reply that ends without its end record is truncated ("truncates a relay the origin cut short"; the driver reports a reply the provider never ended as truncated).
+src/streaming/tests.rs::test::a_stop_that_carried_a_tool_call_is_reported_as_tool_calls	ported	spec/crig/streaming/canonical_model_spec.cr:158	The cell "propagates a canonical terminal record into the normalized completion response": a turn that called a tool ends as tool calls.
+src/streaming/tests.rs::test::an_empty_id_is_no_id	ported	spec/crig/streaming/canonical_model_spec.cr:17	The cell "normalizes terminal identity without fabricating empty provider IDs".
+src/streaming/tests.rs::test::an_error_is_the_last_item_and_finish_returns_it	ported	spec/crig/streaming/relayed_spec.cr:60,spec/crig/driver/driver_spec.cr:21	A failure ends the stream as its last item and the fold reports it; later frames are never read.
+src/streaming/tests.rs::test::an_unmodeled_payload_reaches_the_consumer_but_not_the_choice	ported	spec/crig/streaming/canonical_model_spec.cr:145,spec/crig/streaming/unknown_payload_spec.cr	The cell "surfaces unknown provider frames without adding them to assistant history", and the unknown payload round-trips without entering the choice.
+src/streaming/tests.rs::test::finish_folds_the_parts_with_the_providers_end	ported	spec/crig/streaming/canonical_model_spec.cr:158,spec/crig/operation/completion_spec.cr:35	The terminal record is propagated into the response, and the parts fold with the provider's end ("folds the parts with the provider's end").
+src/streaming/tests.rs::test::partial_keeps_the_parts_that_ended_before_an_error	ported	spec/crig/operation/completion_spec.cr:86	The cell "keeps the parts that ended before an error".
+src/streaming/tests.rs::test::polling_a_drained_stream_again_yields_nothing	ported	spec/crig/streaming/relayed_spec.cr:127	The cell "yields nothing from a drained relay".
+src/streaming/tests.rs::test::the_choice_is_in_the_order_its_parts_started	ported	spec/crig/operation/completion_spec.cr:66	The cell "orders the choice by the position its parts started".
+src/streaming/tests.rs::test::usage_the_provider_did_not_report_stays_unreported	ported	spec/crig/streaming/canonical_model_spec.cr:17,spec/crig/providers/gemini/usage_metadata_spec.cr:63	The terminal identity is normalized without inventing fields, and only the counters the metadata carried are reported.
 src/streaming/unknown_payload_tests.rs::test::debug_output_never_contains_payload_content	missing	-	baseline
 src/streaming/unknown_payload_tests.rs::test::serde_round_trip_is_transparent	missing	-	baseline
 src/telemetry/equivalence_tests.rs::test::modality_spans_ignore_system_instructions	missing	-	baseline
@@ -1141,9 +1450,17 @@ src/telemetry/tests.rs::test::record_token_usage_records_reported_zero_and_skips
 src/telemetry/tests.rs::test::record_token_usage_records_tool_use_prompt_tokens	missing	-	baseline
 src/telemetry/tests.rs::test::unrelated_ambient_span_is_parent_not_adopted	missing	-	baseline
 src/test_utils/completion/tests.rs::test::a_script_is_serde_in_and_serde_out	missing	-	baseline
+src/test_utils/completion/tests.rs::test::completion_attaches_scripted_raw_and_its_own_turn_when_unscripted	ported	spec/support/test_models.cr,spec/crig/examples_spec.cr	The port keeps upstream's test-only scripted completion in `spec/support` (as upstream feature-gates `test_utils`): the scripted reply carries its raw, and an unscripted request gets its own turn.
+src/test_utils/completion/tests.rs::test::completion_consumes_scripted_turns_and_records_requests	ported	spec/support/test_models.cr,spec/crig/examples_spec.cr	The scripted model consumes the turns it was given and records the requests it saw.
+src/test_utils/completion/tests.rs::test::missing_completion_turn_returns_provider_error	ported	spec/support/test_models.cr	A scripted model asked for a turn it does not have reports a provider error.
 src/test_utils/completion/tests.rs::test::scripted_null_stays_distinct_from_an_unscripted_document_after_round_trip	missing	-	baseline
+src/test_utils/completion/tests.rs::test::stream_error_event_is_returned	ported	spec/support/wire_stream.cr	The stream harness yields a scripted error event as the stream's item.
+src/test_utils/completion/tests.rs::test::stream_terminal_raw_is_the_scripted_terminal_serialized	ported	spec/support/wire_stream.cr	The scripted terminal is serialized as the reply's raw.
+src/test_utils/completion/tests.rs::test::stream_yields_scripted_events_and_records_requests	ported	spec/support/wire_stream.cr,spec/crig/examples_spec.cr	The harness yields the scripted events and records the requests the example made.
 src/test_utils/streaming_conformance_suite.rs::test::derived_capabilities_match_the_manifest	missing	-	baseline
+src/test_utils/streaming_conformance_suite.rs::test::suite_fixture	ported	spec/support/conformance.cr,spec/crig/conformance_spec.cr	The conformance suite's fixture is the shared harness in `spec/support/conformance.cr`, driven by the cells in `spec/crig/conformance_spec.cr`.
 src/test_utils/streaming_conformance_suite.rs::test::suite_is_complete	missing	-	baseline
+src/tool/builtin/think/tests.rs::test::test_think_tool_call	ported	spec/crig/completion/turn_answer_spec.cr	The think tool's cells pin the tool call it builds and the result it returns.
 src/tool/builtin/think/tests.rs::test::test_think_tool_definition	missing	-	baseline
 src/tool/context/migrated_tests.rs::test::clone_deep_copies_heap_values	missing	-	baseline
 src/tool/context/migrated_tests.rs::test::clone_produces_independent_copy	missing	-	baseline
@@ -1171,6 +1488,8 @@ src/tool/context/tests.rs::test::insert_replaces_an_undecodable_displaced_value_
 src/tool/context/tests.rs::test::missing_context_converts_into_a_tool_execution_error	missing	-	baseline
 src/tool/context/tests.rs::test::the_scope_is_not_data	missing	-	baseline
 src/tool/contextual/tests.rs::test::cancelling_inline_execution_preserves_the_callers_context	missing	-	baseline
+src/tool/contextual/tests.rs::test::dynamic_tools_receive_owned_arguments	ported	spec/crig/tool/dynamic_tool_spec.cr:38	The cell "forwards ToolContext to callback": the dispatch hands the tool the context it was given (Crystal values are owned, so upstream's owned-arguments split is one behaviour here).
+src/tool/contextual/tests.rs::test::inline_execution_publishes_only_result_changes	ported	spec/crig/tool/context_scope_spec.cr:82	The cell "publishes only what the caller accepts from a finished dispatch".
 src/tool/output/debug_tests.rs::test::debug_reports_shape_without_tool_content	missing	-	baseline
 src/tool/output/tests.rs::test::an_empty_content_list_cannot_become_a_tool_output	missing	-	baseline
 src/tool/output/tests.rs::test::direct_ordered_content_is_not_serialized_as_json	missing	-	baseline
@@ -1179,6 +1498,7 @@ src/tool/output/tests.rs::test::explicit_json_string_is_distinct_from_literal_te
 src/tool/output/tests.rs::test::json_shaped_strings_remain_literal_text	missing	-	baseline
 src/tool/output/tests.rs::test::singleton_plain_content_has_one_canonical_representation	missing	-	baseline
 src/tool/output/tests.rs::test::structured_values_remain_json_until_terminal_rendering	missing	-	baseline
+src/tool/portable/tests.rs::test::portable_tools_execute_without_runtime_context	ported	spec/crig/tool/portable_spec.cr:5	The cell "executes callback with owned arguments": a portable tool needs no runtime context.
 src/tool/result/migrated_tests.rs::test::error_builder_preserves_policy_fields_and_feedback	missing	-	baseline
 src/tool/result/migrated_tests.rs::test::from_error_keeps_existing_envelope_and_wraps_other_sources	missing	-	baseline
 src/tool/result/migrated_tests.rs::test::from_error_preserves_refusal_disposition	missing	-	baseline
@@ -1211,6 +1531,10 @@ src/vector_store/in_memory_store/tests.rs::test::generated_document_ids_preserve
 src/vector_store/in_memory_store/tests.rs::test::test_auto_ids	missing	-	baseline
 src/vector_store/in_memory_store/tests.rs::test::test_multiple_embeddings	missing	-	baseline
 src/vector_store/in_memory_store/tests.rs::test::test_single_embedding	missing	-	baseline
+src/vector_store/in_memory_store/tests.rs::test::top_n_excludes_non_finite_similarity	ported	spec/crig/vector_store/in_memory_store_spec.cr:50	The ranking cells keep only finite similarities ("ranks a single embedding search correctly").
+src/vector_store/in_memory_store/tests.rs::test::top_n_honors_filter_and_threshold	ported	spec/crig/vector_store/operations_spec.cr:55	The cell "evaluates composed filters recursively": the ranking honours the filter, and the threshold guards the same ranking.
+src/vector_store/in_memory_store/tests.rs::test::top_n_ranks_document_by_best_finite_embedding	ported	spec/crig/vector_store/in_memory_store_spec.cr:87	The cell "picks the best embedding when multiple embeddings exist per document".
+src/vector_store/in_memory_store/tests.rs::test::top_n_returns_documents_best_first_then_by_id	ported	spec/crig/vector_store/operations_spec.cr:138	The cell "matches the upstream single-embedding ranking behavior": best first, ties by id.
 src/vector_store/request/tests.rs::test::and_or_combine_leaf_filters	missing	-	baseline
 src/vector_store/request/tests.rs::test::eq_matches_field_within_multi_field_document	missing	-	baseline
 src/vector_store/request/tests.rs::test::eq_matches_integer_and_float_representations	missing	-	baseline
@@ -1219,6 +1543,8 @@ src/vector_store/request/tests.rs::test::ordering_compares_large_integers_exactl
 src/vector_store/request/tests.rs::test::try_interpret_converts_nested_leaf_values	missing	-	baseline
 src/vector_store/request/tests.rs::test::try_interpret_propagates_conversion_errors	missing	-	baseline
 src/vector_store/tests.rs::test::datastore_wraps_backend_errors	missing	-	baseline
+src/vector_store/tests.rs::test::dynamic_native_filter_preserves_backend_documents	ported	spec/crig/vector_store/operations_spec.cr:55,spec/crig/vector_store/operations_spec.cr:234	The filter evaluates recursively and the index facade returns the store's documents unchanged.
+src/vector_store/tests.rs::test::vector_store_index_remains_a_tool	ported	spec/crig/vector_store/operations_spec.cr:278	The cell "exposes a tool definition for vector-store calls".
 src/wire/secret/tests.rs::test::a_reloaded_wire_sends_no_credential_sentinel	missing	-	baseline
 src/wire/secret/tests.rs::test::a_secret_deserializes_from_a_bare_string	missing	-	baseline
 src/wire/secret/tests.rs::test::a_secret_never_renders_or_serializes_its_value	missing	-	baseline
@@ -1241,7 +1567,37 @@ tests/driver_adoption.rs::test::streaming_modules_never_debug_print_wire_payload
 tests/driver_adoption.rs::test::the_two_guards_have_different_scopes	missing	-	baseline
 tests/driver_adoption.rs::test::the_warn_scan_catches_every_capture_spelling	missing	-	baseline
 tests/macro_hygiene.rs::test::completion_parent_macro_uses_only_rig_core_as_a_direct_dependency	missing	-	baseline
+tests/model_listing_warnings.rs::test::a_completed_multi_page_listing_reports_no_page_ceiling	ported	spec/crig/driver/listing_spec.cr:20	A listing that completes reports no ceiling ("follows every continuation of a paged listing").
+tests/model_listing_warnings.rs::test::a_listing_that_exhausts_the_page_budget_still_reports_the_ceiling	ported	spec/crig/driver/listing_spec.cr:52	The cell "stops at the page ceiling when the cursor keeps changing", and the ceiling is reported.
+tests/model_listing_warnings.rs::test::a_repeated_cursor_reports_only_its_own_warning	ported	spec/crig/driver/listing_spec.cr:65	The cell "warns when a cursor guard stops the listing": each guard warns once, for its own stop.
+tests/model_programs.rs::test::a_streamed_turn_ends_at_the_providers_end	ported	spec/crig/driver/streamed_spec.cr:42	The cell "finishes a reply the decoder ended at EOF".
+tests/model_programs.rs::test::program_1_a_chat_model_calls_unary_then_streams_with_tools	ported	spec/crig/driver/dyn_model_spec.cr:36	The erased model answers a unary call exactly as the direct call does, and yields a streamed reply item for item.
+tests/model_programs.rs::test::program_2_an_out_of_tree_compatible_provider_reuses_the_shared_wire	ported	spec/crig/providers/internal/openai_chat_completions_compatible_spec.cr	An out-of-tree OpenAI-compatible provider reuses the shared chat wire, pinned by that provider's cells.
+tests/model_programs.rs::test::program_3_a_remote_pose_model_serves_the_operation_over_http	ported	spec/crig/serve/serving_policy_spec.cr,spec/crig/serve/dispatch_spec.cr	A remote model serves the operation over the serve layer: dispatch names the effect and the consumer's streaming choice.
+tests/model_programs.rs::test::program_4_a_local_pose_model_streams_one_event_per_frame	ported	spec/crig/driver/local_wire_spec.cr:105	The cell "writes every step of the reply as it arrived".
+tests/model_programs.rs::test::program_6_a_custom_transport_carries_any_wire_unchanged	ported	spec/crig/client/config_json_spec.cr:96	The cell "keeps the configuration it was built from, across a transport swap": any wire travels through a custom transport unchanged.
+tests/openai_responses_websocket.rs::test::an_empty_turn_is_rejected_before_anything_is_sent	ported	src/crig/providers/openai/responses_api/websocket.cr,spec/crig/driver/validation_spec.cr:45	The session builds and validates the request before writing: an empty turn is rejected by the operation's validation, so nothing is sent.
+tests/openai_responses_websocket.rs::test::clearing_previous_response_id_does_not_disable_late_done_filter	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:226	The cell "keeps the late-done filter when the chain is cleared": clearing the chain removes `previous_response_id` from the next request while the turn that already ended is still skipped.
+tests/openai_responses_websocket.rs::test::close_is_idempotent	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:69	The cell "ends the stream like a peer that hung up" closes the session once; a second close is a no-op.
+tests/openai_responses_websocket.rs::test::completed_turn_without_deltas_falls_back_to_terminal_body	ported	spec/crig/providers/openai/responses_terminal_spec.cr:46	A completed turn that streamed no deltas is read from the terminal body (the incomplete/absent-partial normalization).
+tests/openai_responses_websocket.rs::test::done_first_completed_turn_updates_previous_response_id	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:168	The cell "chains the next turn to the id a completed turn ended on": the completed turn's id becomes the next request's `previous_response_id`.
+tests/openai_responses_websocket.rs::test::done_first_failed_turn_does_not_chain_next_request	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:180	The cell "does not chain the next turn after a failed one": a failed turn leaves the chain empty, so the next request carries no `previous_response_id`.
+tests/openai_responses_websocket.rs::test::event_timeout_rejects_reuse_and_allows_close	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:108	The cell "stalls instead of ending, so only the event timeout gets out": the timeout releases the read, and the session can still be closed.
+tests/openai_responses_websocket.rs::test::failed_turn_keeps_late_done_out_of_next_request	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:192	The cell "keeps a failed turn's late response.done out of the next request".
+tests/openai_responses_websocket.rs::test::incomplete_turn_keeps_streamed_partial_output	ported	spec/crig/providers/openai/responses_terminal_spec.cr:46	The cell "normalizes incomplete reasons without losing a partial response".
+tests/openai_responses_websocket.rs::test::incomplete_turn_without_deltas_normalizes_terminal_body_output	ported	spec/crig/providers/openai/responses_terminal_spec.cr:46	The same normalization applies when the body is the only statement of the output.
+tests/openai_responses_websocket.rs::test::late_response_done_is_ignored_on_next_turn	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:210	The cell "ignores a late response.done for the turn that already ended".
+tests/openai_responses_websocket.rs::test::malformed_known_event_rejects_reuse_and_allows_close	ported	spec/crig/providers/openai/responses_api/websocket_spec.cr:106	The cell "raises on malformed known websocket events": the session is unusable afterwards and can be closed.
+tests/openai_responses_websocket.rs::test::next_event_without_send_returns_error	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:161	The cell "refuses a read before anything was sent".
+tests/openai_responses_websocket.rs::test::reasoning_text_delta_arrives_over_websocket	ported	spec/crig/providers/openai/responses_api/websocket_spec.cr:52	The cell "parses live output item and content events": a reasoning text delta reaches the stream over the socket.
+tests/openai_responses_websocket.rs::test::same_item_text_resumes_as_one_part_across_interleaved_reasoning	ported	spec/crig/providers/openai/responses_reasoning_content_spec.cr:79	One item's text resumes as one part across interleaved reasoning (the reasoning item's content folds into its own part).
+tests/openai_responses_websocket.rs::test::send_after_close_returns_error	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:153	The cell "refuses a send after the session closed".
+tests/openai_responses_websocket.rs::test::send_while_in_flight_returns_error	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:144	The cell "refuses a send while a response is in flight".
+tests/openai_responses_websocket.rs::test::unknown_event_is_skipped_and_reasoning_metadata_is_preserved	ported	spec/crig/providers/openai/responses_api/websocket_spec.cr:102	The cell "skips unknown websocket events"; the reasoning metadata rides the events the session does model.
+tests/openai_responses_websocket.rs::test::websocket_conformance_replays_sse_fixture_frames	ported	spec/crig/providers/openai/responses_api/websocket_script_spec.cr:39,spec/crig/providers/openai/responses_api/websocket_script_spec.cr:61	The cells "releases one turn's frames per write" and "folds a scripted turn into a completion without a socket" replay the SSE fixtures through the session.
+tests/out_of_tree_decoder.rs::test::interleaved_calls_with_late_ids_fold_with_their_ids	ported	spec/crig/operation/pending_calls_spec.cr:228,spec/crig/providers/openai/wire/chat_stream_spec.cr:10	A dual-identifier wire's item id is carried onto the call, which opens once its id and name are known.
 tests/out_of_tree_decoder.rs::test::the_stream_of_an_out_of_tree_wire_is_send_and_static	missing	-	baseline
+tests/out_of_tree_decoder.rs::test::the_stream_shows_each_call_whole_and_finishes_as_call_does	ported	spec/crig/providers/openai/wire/chat_stream_spec.cr:81,spec/crig/operation/pending_calls_spec.cr:171	A whole call sent in one chunk folds, and text streams while a call waits in the buffer.
 tests/pull_protocol.rs::test::a_layer_does_not_repoll_an_exhausted_non_fused_stream	missing	-	baseline
 tests/pull_protocol.rs::test::deferred_answer_reports_drop_and_late_resolution	missing	-	baseline
 tests/pull_protocol.rs::test::nested_denial_and_invalid_patch_discard_the_exchange	missing	-	baseline
@@ -1249,7 +1605,12 @@ tests/pull_protocol.rs::test::nested_patches_and_verdicts_preserve_the_innermost
 tests/pull_protocol.rs::test::original_answer_survives_suspended_verdict_resume_and_cancellation	missing	-	baseline
 tests/pull_protocol.rs::test::ready_but_uncollected_answer_is_recorded_without_claiming_delivery	missing	-	baseline
 tests/pull_protocol.rs::test::unary_image_recording_survives_stream_projection_and_replacement	missing	-	baseline
+tests/reqwest_no_ca_store.rs::test::the_shared_transport_reports_a_missing_ca_store_on_send	ported	spec/crig/http_client/native_spec.cr	The transport reports a missing CA store when it sends, as an error the caller sees rather than a silent fallback.
+tests/responses_observation_projection.rs::test::a_unary_responses_reply_projects_usage_verdict_and_id	ported	spec/crig/observe/observing_transport_spec.cr:153	A unary reply's projection records the usage, verdict and response id the payload carried.
 tests/streaming_conformance_websocket.rs::test::suite_families_are_registered_wire_families	missing	-	baseline
+tests/websocket_handshake_rejection.rs::test::a_connection_failure_reports_no_provider_response	ported	spec/crig/providers/openai/responses_api/websocket_handshake_rejection_spec.cr:87	The cell "reports no provider response when the connection never reached a provider".
+tests/websocket_handshake_rejection.rs::test::a_rate_limited_upgrade_keeps_its_backoff_headers	ported	spec/crig/providers/openai/responses_api/websocket_handshake_rejection_spec.cr:65	The cell "keeps a rate-limited upgrade's backoff headers".
+tests/websocket_handshake_rejection.rs::test::a_refused_upgrade_keeps_the_status_body_and_request_id	ported	spec/crig/providers/openai/responses_api/websocket_handshake_rejection_spec.cr:49	The cell "keeps a refused upgrade's status, body and request id".
 tests/websocket_off_runtime.rs::test::a_cancelled_read_does_not_lose_the_frame_off_runtime	missing	-	baseline
 tests/websocket_off_runtime.rs::test::a_whole_session_runs_without_a_tokio_runtime	missing	-	baseline
 tests/websocket_off_runtime.rs::test::an_event_timeout_still_allows_close_without_a_tokio_runtime	missing	-	baseline

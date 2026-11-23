@@ -103,6 +103,14 @@ the divergence it records (the `partial` bucket was decided row by row on
 2026-11-22: 30 were behaviour already ported under another name, 31 are Rust
 devices with no Crystal counterpart).
 
+**Phase 13 closed its reconciliation** (2026-11-22): the discovery reads every
+test attribute form (any `#[path::test]`, `async fn`), and the **361** ids it
+exposes now have ledger rows — all `ported`, with the eight websocket
+session-turn cells written to back the only cluster that lacked coverage. The
+ledger is **3,880 ported / 0 missing / 0 partial / 202 divergences**, the
+manifests are 4,082 items and 1,615 tests, and `scripts/ensure_parity_plan.sh`
+validates all three. **Every v0.43.0 checklist item is closed.**
+
 **Phase 3 is re-based and its applicable half is closed** (2026-11-22): the
 two checklist items that named `Provider`/`Has*`/`BoxedHttpClient` describe a
 newer upstream than the pin (`vendor/rig` has none of those symbols), so they
@@ -727,6 +735,21 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- Phase 13 — **the async test reconciliation; the last v0.43.0 item closes**:
+  `scripts/parity_inventory_lib.rb` now discovers every test attribute form
+  (`#[test]`, `#[tokio::test]`, any `#[path::test]`) and an `async fn`, which
+  exposed **361** upstream test ids the ledger had never seen. All 361 are
+  reconciled as `ported` with the cell or implementation that carries them
+  (the driver, wire, streaming, observe, embeddings, operation, serve, vector
+  store and provider groups map to near-verbatim cells). The only cluster with
+  no dedicated cells was `tests/openai_responses_websocket.rs`'s session-turn
+  semantics, so `websocket_script_spec.cr` gained eight cells — the chain from a
+  completed turn, no chain after a failed one, a late `response.done` filtered
+  per turn (even after the chain is cleared), send-while-in-flight,
+  send-after-close and read-before-send — proved non-vacuous by dropping the
+  pending-done record (three fail). Manifests: 4,082 port inventory rows and
+  1,615 tracked tests; ledger 3,880 ported / 0 missing / 0 partial / 202
+  divergences.
 - Phase 3 — **the capability families' conformance suite, and the re-base of the
   two items that named a newer upstream**: `spec/crig/client/capability_family_spec.cr`
   builds each family from one configuration with a non-default base URL and

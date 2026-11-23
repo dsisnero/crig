@@ -116,3 +116,129 @@ describe WebSocketScript::Script do
     error.message.to_s.should contain("Timed out waiting for the next OpenAI websocket event")
   end
 end
+
+# ── turn-to-turn session semantics (upstream
+# `tests/openai_responses_websocket.rs`) ────────────────────────────────────
+#
+# A session is a sequence of turns: each `response.create` chains to the last
+# completed turn, and a terminal that arrives a second time belongs to the turn
+# it already ended. These cells drive those rules through the same scripted
+# peer, so the assertions are about the session's state and what it writes.
+private def done_frame(response_id : String, status : String = "completed") : String
+  %({"type":"response.done","response":{"id":#{response_id.to_json},"status":#{status.to_json}}})
+end
+
+private def failed_turn_frames(response_id : String) : Array(String)
+  [
+    %({"type":"response.failed","sequence_number":0,"response":{"id":#{response_id.to_json},) +
+      %("object":"response","created_at":1,"status":"failed","model":"gpt-4o",) +
+      %("error":{"code":"server_error","message":"boom"},"output":[],"tools":[]}}),
+  ]
+end
+
+private def written_response_id(session : Session, script : WebSocketScript::Script) : JSON::Any?
+  JSON.parse(script.sent.last)["previous_response_id"]?
+end
+
+describe "a Responses websocket session's turns" do
+  it "refuses a send while a response is in flight" do
+    script = WebSocketScript::Script.new([turn_frames("Web")])
+    session = scripted_session(script)
+    session.send(scripted_request)
+
+    error = expect_raises(Crig::ProviderError) { session.send(scripted_request) }
+    error.message.to_s.should contain("already in flight on this session")
+  end
+
+  it "refuses a send after the session closed" do
+    session = scripted_session(WebSocketScript::Script.new([turn_frames("Web")]))
+    session.close
+
+    error = expect_raises(Crig::ProviderError) { session.send(scripted_request) }
+    error.message.to_s.should contain("session is closed")
+  end
+
+  it "refuses a read before anything was sent" do
+    session = scripted_session(WebSocketScript::Script.new([turn_frames("Web")]))
+
+    error = expect_raises(Crig::ProviderError) { session.next_event }
+    error.message.to_s.should contain("No OpenAI websocket response is currently in flight")
+  end
+
+  it "chains the next turn to the id a completed turn ended on" do
+    script = WebSocketScript::Script.new([turn_frames("one"), turn_frames("two")])
+    session = scripted_session(script)
+
+    session.send(scripted_request)
+    session.wait_for_completed_response.id.should eq("resp_1")
+    session.previous_response_id.should eq("resp_1")
+
+    session.send(scripted_request)
+    written_response_id(session, script).should eq(JSON::Any.new("resp_1"))
+  end
+
+  it "does not chain the next turn after a failed one" do
+    script = WebSocketScript::Script.new([failed_turn_frames("resp_failed"), turn_frames("after")])
+    session = scripted_session(script)
+
+    session.send(scripted_request)
+    expect_raises(Crig::ProviderError) { session.wait_for_completed_response }
+    session.previous_response_id.should be_nil
+
+    session.send(scripted_request)
+    written_response_id(session, script).should be_nil
+  end
+
+  it "keeps a failed turn's late response.done out of the next request" do
+    script = WebSocketScript::Script.new([
+      failed_turn_frames("resp_failed"),
+      [done_frame("resp_failed", "failed")] + turn_frames("after"),
+    ])
+    session = scripted_session(script)
+
+    session.send(scripted_request)
+    expect_raises(Crig::ProviderError) { session.wait_for_completed_response }
+
+    session.send(scripted_request)
+    # The late done is skipped, so the first event is the next turn's own.
+    event = session.next_event
+    event.kind.response?.should be_true
+    event.response.not_nil!.kind.response_created?.should be_true
+    written_response_id(session, script).should be_nil
+  end
+
+  it "ignores a late response.done for the turn that already ended" do
+    script = WebSocketScript::Script.new([
+      turn_frames("one"),
+      [done_frame("resp_1")] + turn_frames("two"),
+    ])
+    session = scripted_session(script)
+
+    session.send(scripted_request)
+    session.wait_for_completed_response.id.should eq("resp_1")
+
+    session.send(scripted_request)
+    event = session.next_event
+    event.kind.response?.should be_true
+    event.response.not_nil!.kind.response_created?.should be_true
+  end
+
+  it "keeps the late-done filter when the chain is cleared" do
+    script = WebSocketScript::Script.new([
+      turn_frames("one"),
+      [done_frame("resp_1")] + turn_frames("two"),
+    ])
+    session = scripted_session(script)
+
+    session.send(scripted_request)
+    session.wait_for_completed_response
+    session.clear_previous_response_id
+    session.previous_response_id.should be_nil
+
+    session.send(scripted_request)
+    # The chain is gone from the request, but the late done is still skipped.
+    written_response_id(session, script).should be_nil
+    event = session.next_event
+    event.response.not_nil!.kind.response_created?.should be_true
+  end
+end
