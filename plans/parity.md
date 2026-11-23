@@ -211,11 +211,22 @@ cells), Phase 9's provider-removal record, and Phase 13's boilerplate drain.
      item" and `responses_streaming_citations_spec`'s snapshot-only cell assert
      the *legacy* fold's shape (one joined text block), while the wire publishes
      one part per snapshot content part, as the unary reply does;
-   - `openai_spec`'s Responses-streaming cell reaches the Responses model through
-     the Chat model's delegation and reports truncation although its fixture ends
-     with `response.completed` and both frames classify `Known` — unexplained,
-     and a wire-level truncation there would be a real defect, so it must be
-     diagnosed before the fold is deleted.
+   - `openai_spec`'s Responses-streaming cell **diagnosed 2026-11-22**: the
+     truncation was a fixture artifact, not the wire. Driving that exact body
+     through `HttpClient::SseFramer` yields **7 of the 8 events** and leaves
+     **336 bytes pending** — the heredoc's last `data:` line has no terminating
+     blank line, so `response.completed` never dispatches (the same Crystal
+     heredoc trap that made Cohere's two SSE fixtures look truncated). With the
+     blank line added the reply folds; the migration can proceed. The same
+     attempt then exposed **two real gaps the fold deletion depends on**:
+     (a) `WireChoices` surfaces no per-fragment `tool_call_delta` — the v0.43
+     `Out` holds a call's fragments and emits one `Arguments` event when the part
+     closes, so `openai_spec`'s "3 deltas" cell must assert the wire's shape (the
+     call arrives whole) or `WireChoices` must synthesize fragments; and
+     (b) the Responses decoder publishes an `output_item.added` snapshot's text
+     immediately, so a message stated by `added` plus deltas arrives as two text
+     parts where the legacy fold produced one — a decoder-side dedupe question,
+     not a spec rename.
    **Nothing changed in the tree**: the migration was reverted rather than
    committed half-working, so the legacy fold is still the only path and the
    gates stay green.
