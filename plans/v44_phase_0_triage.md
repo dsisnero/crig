@@ -1,0 +1,136 @@
+# v0.44.0 Phase 0 — Delta triage and regression corpus
+
+**Upstream baseline:** `654567eb64274fca00cab86cdd32c86b9913769e` (v0.43.0)
+→ `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (v0.44.0, tagged 2026-10-07).
+
+## Method and disposition
+
+The exact `rig-core` file delta is **369 paths** (119 added, 221 modified, 27
+deleted, 2 renamed) across **69 commits** since v0.43.0: `+66,335 / −57,485`
+lines. It was obtained with
+
+```bash
+git -C vendor/rig diff --name-status v0.43.0..v0.44.0 -- crates/rig-core
+```
+
+and the checked-in, exhaustive result is
+[`plans/inventory/v44_delta_triage.tsv`](./inventory/v44_delta_triage.tsv).
+Changed paths are stripped of their `crates/rig-core/` prefix, as in the v0.43
+triage.
+
+v0.44.0 is **another architecture release**, dominated by five new subsystems
+that upstream specifies together in `crates/rig-core/TYPED_OPTIONS.md`
+(2,472 lines) and lands as a **stack of six phases** — `P1` make room, `P2`
+`GenerationOptions`, `P3` model catalog, `P4` typed provider options/extras,
+`P5` one raw shape, `P6` citations and cost — plus a rewiring of every provider
+wire onto them, an item-shaped assistant history with provenance, streamed
+tool-call argument deltas, and a read-through of the OpenAI-compatible
+providers through OpenAI's chat types.
+
+Because the stack is strictly cumulative, **this plan's phases 1–6 follow
+upstream's `P1…P6` order**. Everything from Phase 7 on is a consumer: a
+provider phase that lands before its dependency would have to be re-ported.
+
+As in v0.43, each changed path is assigned to exactly one later phase **by path
+heuristic**, not by hand. The `assigned_phase` column is a planning starting
+point that the phase must confirm against the actual upstream source and tests
+before implementing, and it never marks an unported behavior as ported. A phase's
+path count is not its effort: Phase 2 owns four paths and two of them are the
+whole `GenerationOptions`/`OptionMap`/`FinalBody` mechanism, while Phase 8 owns
+68 paths that are mostly provider test files.
+
+| Assigned phase | Changed paths | What it is | Source-file-sized queue |
+| --- | ---: | --- | --- |
+| 0 — triage/corpus | 20 | release bookkeeping, test harness | `TYPED_OPTIONS.md`, `Cargo.toml`, `lib.rs`, `test_utils/{completion,streaming,streaming_conformance,mod}.rs`, `tests/{pull_protocol,openai_responses_websocket,websocket_*,serde_policy_allowlist}`, three deleted `tests/*.rs` |
+| 1 — make room | 7 | `Usage.cost`, constructors, `#[non_exhaustive]` | `completion/{request,cache_cost,mod}*` |
+| 2 — typed generation options | 4 | `GenerationOptions`, `OptionMap`, `request_params`/`FinalBody` | `completion/options*` |
+| 3 — catalog + connect-by-reference | 18 | catalog tables, `ProviderRef`, client constructors | `catalog/`, `client/`, `operation/verify*`, `providers/registry*`, `tests/{provider_config_base_url_env,model_listing_warnings}.rs` |
+| 4 — provider options + extras | 54 | `ProviderOptions`, `ProviderExtension`, `ReplyExtras` | `completion/provider_options*`, all 20 `providers/*/extension.rs` and `providers/{anthropic,gemini,openai}/options*` |
+| 5 — one raw shape + driver fold | 19 | `Reassemble`/`Serves`, one decode/fold step | `wire.rs`, `wire/document.rs`, `driver*`, `operation*`, `test_utils/raw_parity*`, `tests/{driver_adoption,out_of_tree_decoder}.rs` |
+| 6 — history, provenance, citations | 15 | `history::adapt`, `Native`/`Origin`, `Citation`/`Source` | `completion/history*`, `completion/message{,/native,/citation}*`, `wire/citation.rs`, `structured_output.rs`, `transcript*`, `test_utils/history*` |
+| 7 — streamed argument deltas | 5 | `StreamEvent`/`Transcript` surface | `streaming/*`, `tests/streaming_conformance_websocket.rs` |
+| 8 — OpenAI family | 68 | openai, chatgpt, copilot, internal compat, llamacpp | `providers/{openai,chatgpt,copilot,internal,llamacpp}` |
+| 9 — Gemini | 34 | gemini wires, grounding, interactions | `providers/gemini` |
+| 10 — Anthropic, Cohere, Ollama | 39 | native routes and documents | `providers/{anthropic,cohere,ollama}` |
+| 11 — remaining providers | 29 | OpenAI-compatible read-through and the rest | `providers/{openrouter,deepseek,mistral,venice,together,xai,groq,perplexity,minimax,moonshot,xiaomimimo,zai,azure,voyageai,huggingface,doubleword,hyperbolic,mira}` |
+| 12 — tools, media, errors, JSON | 25 | typed tool failures, `ToolName`, media constructors | `tool/*`, `error*`, `json_utils*`, `{audio,image}_generation/*`, `transcription*` |
+| 13 — vector/embeddings/loaders | 16 | named search results, tightened request | `vector_store/*`, `embeddings/*`, `loaders/*`, `model/listing` |
+| 14 — observe/telemetry/serve/effect | 16 | `gen_ai.request.stream`, handler/writer | `observe/*`, `telemetry/*`, `serve/*`, `effect/*` |
+
+The table is derived directly from the 369 rows, not estimated from directory
+size.
+
+## Reading the release: what the changelog says vs what the tree holds
+
+The release notes list more changes than the tree carries, because work landed
+and was then superseded **inside the same release**. Two examples that matter:
+
+- `transcript::answer_unanswered` (#2699) is in `CHANGELOG.md` but **not in the
+  v0.44.0 tree** — the item-shaped-history refactor (#2713) replaced it before
+  release. It is not a work item; `completion/history.rs` is.
+- `tests/model_programs.rs`, `tests/responses_observation_projection.rs` and
+  `tests/websocket_handshake_rejection.rs` were **deleted**; their behavior must
+  be found before their Crystal specs are retired (Phase 0's deletion triage),
+  because a deleted upstream test is not automatically a deleted behavior.
+
+The rule for this plan: **the tree wins over the changelog**, and a changelog
+item absent from the tree is recorded here rather than queued.
+
+## Deletions and moves that break existing Crystal references
+
+| Upstream path (v0.43.0) | v0.44.0 state | Why it matters |
+| --- | --- | --- |
+| `src/client/verify.rs` | deleted → `src/operation/verify.rs` (+`tests.rs`, renamed from `client/verify/tests.rs`) | the port's `Client` verify door and every ledger row pointing at `client/verify.rs` re-point |
+| `src/providers/cohere/completion.rs` (+`tests.rs`) | deleted → `src/providers/cohere/chat.rs` (+`tests.rs`, `wire/document.rs`, `streaming/document.rs`) | Cohere's native documents/citations/`tool_plan` is a **new wire**, not a rename (#2729) |
+| `src/providers/cohere/tests.rs` | deleted → `chat/tests.rs` + `history_tests.rs` | the family suite splits by route |
+| `src/providers/internal/thoughts.rs` | deleted | the shared thought split moves into the compat wire |
+| `src/providers/{chatgpt,copilot}/auth/wasm.rs` | deleted | the wasm auth fork is not portable; record it as a divergence in Phase 8 |
+| `src/providers/internal/device_auth.rs` | renamed → `src/providers/internal/auth/device.rs` | device-code auth records re-point |
+| `src/client/verify/tests.rs` | renamed → `src/operation/verify/tests.rs` | ledger test ids re-point |
+| `src/operation/cached_content.rs` | deleted | Gemini caching verbs move onto the `cachedContents` wire (already the port's shape) |
+| 17 test files under `src/` (`tests.rs`, `*_tests.rs`) | deleted | each deletion is triaged in Phase 0, not silently dropped |
+
+## Bodies of work the plan must not under-count
+
+- **Options mapping is per wire, and every wire is a spec.** `map_options` has
+  no default upstream (`E0046`); in Crystal the equivalent is an `abstract def`
+  on the wire's base plus a conformance spec that walks every registered wire.
+  The upstream guard suite (`options-mapping`, `options-precedence`,
+  `extras-off-decode-path`) becomes three Crystal source-guard specs.
+- **The catalog is data.** `src/catalog/models.json` is 1,550 hand-formatted
+  lines over 28 providers; the port carries it verbatim and adds the guard test
+  that every public model constant has an entry.
+- **History replay is a matrix.** `completion/history.rs` is 1,636 lines and
+  every provider gains a `history_tests.rs`; `test_utils/history_conformance.rs`
+  is the shared matrix.
+- **The driver fold is shared.** #2681 ("decode and fold every reply through one
+  step, one EOF rule and one fold") is the reason `operation/completion.rs`
+  (+2,382 lines changed) and `driver.rs` change together.
+
+## Corpus work carried by Phase 0
+
+- `tests/serde_policy_allowlist.txt` is **new**: the port's serde policy must
+  state which shapes may be relaxed, and the spec that reads it must exist.
+- The v0.43 corpus files that survive (`pull_protocol.rs`,
+  `openai_responses_websocket.rs`, `websocket_off_runtime.rs`) are **modified**,
+  so their Crystal cells must be re-read against the new bodies, not assumed
+  still-green.
+- The v0.43 plan's async-cell discovery (`scripts/parity_inventory_lib.rb`
+  reads `#[path::test]` + `async fn`) stays; the v0.44 test manifest is
+  regenerated for the new layout.
+
+## Gate state immediately after the pin
+
+The pin itself changes only `vendor/rig` and the plan files, so the Crystal-side
+gates (`make format`, `make lint`, `make test`) are unaffected. `make inventory`
+**fails on purpose** until Phase 0's re-base lands:
+
+```
+Source items missing from inventory:  1,747 ids
+```
+
+(the ledger is keyed to the v0.43.0 tree: it does not carry the symbols that are
+new or re-shaped in v0.44.0, and it still names the 27 deleted paths). This is
+the same
+state the v0.43 pin commit (`a042aaa`) left behind, and the re-base is Phase 0's
+first work item — it is **not** a regression to hide by widening a ratchet.

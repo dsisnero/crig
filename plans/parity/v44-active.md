@@ -1,0 +1,86 @@
+# v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
+
+> **Status: in progress (opened 2026-11-23).** Split out of
+> [`plans/parity.md`](../parity.md), which keeps the **Where we are** block
+> (last landed, current focus, next up, porting gotchas, gate baseline) and the
+> plan-file index. The per-item checklist is [`plans/v44.md`](../v44.md); the
+> delta record is [`plans/v44_phase_0_triage.md`](../v44_phase_0_triage.md)
+> with its 369-row inventory
+> [`plans/inventory/v44_delta_triage.tsv`](../inventory/v44_delta_triage.tsv).
+
+**Upstream release:** `v0.44.0`
+(`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`, tagged 2026-10-07).
+**Previous baseline:** `v0.43.0`
+(`654567eb64274fca00cab86cdd32c86b9913769e`) — ported, released as `0.43.0`,
+closed; do not re-open.
+
+**Opened with:** the vendor re-pinned to v0.44.0 and Phase 0's delta recorded
+(369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2 renamed, across 69
+commits). Nothing is ported yet, so the ledger is **not** re-based: `make
+inventory` fails with 1,747 unledgered source ids until Phase 0's first work
+item lands. The Crystal-side gates (`make format`, `make lint`, `make test`) are
+unaffected by the pin, because it changed only `vendor/rig` and `plans/`.
+
+**Ordering rule (the one thing that cannot slip):** TYPED_OPTIONS' `P1…P6` stack
+is cumulative and is Phases 1–6 below. A provider wire ported before its stack
+phase has encoded options — or a history entry, or a streamed `raw` — against a
+shape that later changes, so it has to be ported twice. Land Phases 1–6 before
+Phases 7–14.
+
+## Phase status
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the delta is recorded (369 rows); the ledger re-base, the manifest regeneration, the deletion triage and the fixture extraction are open |
+| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | not started |
+| 2 | Typed generation options on every completion wire | not started |
+| 3 | Model catalog and connect-by-reference | not started |
+| 4 | Typed provider options and reply extras | not started |
+| 5 | One raw shape: the reassembler and the driver's one-step fold | not started |
+| 6 | History replay, native provenance and citations | not started |
+| 7 | Streamed tool-argument deltas and the stream/transcript surface | not started |
+| 8 | OpenAI family | not started |
+| 9 | Gemini family | not started |
+| 10 | Anthropic, Cohere and Ollama | not started |
+| 11 | Remaining providers and the OpenAI-compatible read-through | not started |
+| 12 | Tools, media contents, errors and JSON utilities | not started |
+| 13 | Vector stores, embeddings and loaders | not started |
+| 14 | Observe, telemetry, serve and effect | not started |
+| 15 | Non-core companion crates: scope decisions | not started |
+| 16 | Corpus, inventory reconciliation and release gate | not started |
+
+## Exit conditions
+
+1. Every `plans/v44.md` item is checked, or its behavior is registered in the
+   phase that owes it (**Deferred into this phase**, with the upstream
+   reference, the standing-in file and the spec that must stay green).
+2. `plans/inventory/rust_port_inventory.tsv` is re-based on the v0.44.0 pin —
+   no row is unexplained `missing`, every `crystal_refs` file exists, and the
+   three source-guard specs from Phases 2 and 4 (options mapping, options
+   precedence, extras off the decode path) plus Phase 3's catalog guard are
+   green.
+3. `make format`, `make lint`, `make test`, `make inventory`,
+   `scripts/ensure_parity_plan.sh` and `scripts/verify_parity_adversarial.sh`
+   are green against `crates/rig-core` at
+   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
+4. `shard.yml` says `0.44.0`, `CHANGELOG.md` records the port, and `v0.44.0` is
+   tagged — in that order, in the closing commit.
+
+## Registered divergences (candidates, decided when the phase lands)
+
+These are the Rust devices this release leans on that Crystal cannot restate.
+Each becomes an `intentional_divergence` row only with its rationale, not by
+default:
+
+- `#[non_exhaustive]` (#2735) — no Crystal equivalent; the guard is an `else`
+  arm that answers a refusal plus a doc comment (Phase 1).
+- "no default implementation" for `map_options` — `E0046` upstream; an
+  `abstract def` plus a conformance walk in the port (Phase 2).
+- `FinalBody`'s private field as the only request-bytes door — an immutable
+  value with one door plus a source-guard spec (Phase 2).
+- Module-visibility isolation of `providers::*::extension` — a source-guard spec
+  (Phase 4).
+- `Emit = Free` keeping `raw` away from a completion decoder — the writer is the
+  only owner of `raw` (Phase 5).
+- The wasm auth forks (`chatgpt`/`copilot`) — deleted upstream, not portable
+  (Phase 8).

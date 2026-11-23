@@ -16,7 +16,7 @@ Before opening or finishing a change:
      stale notes
    - `plans/inventory/rust_source_parity.tsv` and
      `plans/inventory/rust_test_parity.tsv` — keep in sync with `vendor/rig`
-   - `plans/parity.md` / `plans/v43.md` — refresh the **Where we are** block and
+   - `plans/parity.md` / `plans/v44.md` — refresh the **Where we are** block and
      check off the landed item
 3. Run the quality gates:
 

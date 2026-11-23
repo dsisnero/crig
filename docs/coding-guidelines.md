@@ -18,7 +18,7 @@ When upstream removes a type or behavior, the port removes it too (see the
 
 When the faithful behavior is genuinely blocked, it does not become a
 divergence — it becomes a work item in the target phase's **Deferred into this
-phase** list in `plans/v43.md`, recording the upstream reference, the file that
+phase** list in `plans/v44.md`, recording the upstream reference, the file that
 stands in for it today, and the spec that must stay green. A source comment
 alone is not enough.
 

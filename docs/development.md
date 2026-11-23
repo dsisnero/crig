@@ -46,8 +46,8 @@ provider HTTP calls.
 - Upstream repository: `https://github.com/0xPlaygrounds/rig.git`
 - Vendored checkout: `vendor/rig` (git submodule, see `.gitmodules`)
 - Crate under port: `vendor/rig/crates/rig-core`
-- Pinned upstream: `654567eb64274fca00cab86cdd32c86b9913769e` (`v0.43.0`)
-- Previous baseline: `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (`v0.42.0`)
+- Pinned upstream: `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`)
+- Previous baseline: `654567eb64274fca00cab86cdd32c86b9913769e` (`v0.43.0`)
 
 Upstream Rust behavior, tests, and fixtures are normative. Crystal may use
 Crystal-appropriate structure, but the public API, serialization, errors, and
@@ -83,7 +83,7 @@ adaptations without documenting them.
 ## Porting workflow
 
 1. Pick the next item from `plans/parity.md` (or the first unchecked item in
-   `plans/v43.md`).
+   `plans/v44.md`).
 2. Read the upstream source and nearest upstream tests under
    `vendor/rig/crates/rig-core`.
 3. Write the failing Crystal spec first, watch it fail, then implement.
@@ -91,7 +91,7 @@ adaptations without documenting them.
    implementation.
 5. Run `make format`, `make lint`, `make test`, and `make inventory`.
 6. Refresh the **Where we are** block in `plans/parity.md`, check the item in
-   `plans/v43.md`, and commit one atomic `port:` commit.
+   `plans/v44.md`, and commit one atomic `port:` commit.
 
 ## Parity scripts
 

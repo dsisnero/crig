@@ -4,11 +4,12 @@
 > below for the current focus and the next feature, then confirm the working
 > tree and a clean baseline (see [Session continuity](#session-continuity)).
 
-The detailed, feature-sized checklist is [plans/v43.md](./v43.md). This file
-records where the work stands, is the first thing a session reads, and indexes
-the per-area plan files (see [Plan files](#plan-files-status-and-what-is-being-worked-on)
-below); the v0.43 phase roll-up and the closed release plans live in
-`plans/parity/`. Per-symbol state lives in `plans/inventory/`, not here.
+The detailed, feature-sized checklist is [plans/v44.md](./v44.md) — the live
+phase. This file records where the work stands, is the first thing a session
+reads, and indexes the per-area plan files (see
+[Plan files](#plan-files-status-and-what-is-being-worked-on) below); the v0.44
+and v0.43 phase roll-ups and the closed release plans live in `plans/parity/`.
+Per-symbol state lives in `plans/inventory/`, not here.
 
 Status legend: `complete`, `in progress`, `not started`.
 
@@ -18,9 +19,27 @@ Status legend: `complete`, `in progress`, `not started`.
 plan-files row says which phase is live, [Pick up here](#pick-up-here-next-session)
 names the next feature and its files, then run the four commands under
 [Gate baseline](#gate-baseline). That is enough to pick up;
-[plans/v43.md](./v43.md) has the per-item checkbox detail and `plans/inventory/`
+[plans/v44.md](./v44.md) has the per-item checkbox detail and `plans/inventory/`
 has per-symbol state (its `missing` rows lag the code — verify against `spec/`
 before trusting one).
+
+**The pin moved to v0.44.0 on 2026-11-23.** `vendor/rig` is at
+`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged 2026-10-07) and
+[plans/v44.md](./v44.md) opened with the 369-row delta. **Nothing of v0.44.0 is
+ported yet**, and that has one consequence a session must not misread:
+`make inventory` **fails on purpose** with 1,747 unledgered source ids, because
+the curated ledger is still keyed to the v0.43.0 tree. Phase 0's first work item
+is the re-base; do not "fix" it by widening a ratchet or bulk-marking rows
+`missing`. `make format`, `make lint` and `make test` are unaffected — the pin
+changed only `vendor/rig`, `plans/` and the docs that name the pin.
+
+**The v0.43.0 port is complete and released as `0.43.0`** (Phase 13 closed it on
+2026-11-21): its ledger was 3,880 `ported` / 0 `missing` / 0 `partial` / 202
+documented divergences, and the four gates plus
+`scripts/verify_parity_adversarial.sh` were green against the v0.43.0 pin. Its
+record is below under **Superseded** and in
+[`plans/parity/v43-active.md`](./parity/v43-active.md); do not re-open its
+phases.
 
 **Restart after checking the drive** (this checkout lives on the external
 `exFAT` volume `extreme_ssd`, which has dropped repeatedly under sustained IO —
@@ -31,7 +50,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory
+make inventory               # red until v44 Phase 0 re-bases the ledger
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -80,19 +99,64 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed the port on 2026-11-21** (its dated *Packaging decisions* section says what ships and what is out of scope). Its corpus adoption is in (`pull_protocol`'s seven cells, `websocket_off_runtime`'s one recorded divergence), the ledger has **no `missing` row**, and the four gates plus `scripts/verify_parity_adversarial.sh` are green against `rig-core` v0.43.0. **Phases 2, 4, 6, 7, 8, 9, 10, 11, 12 and 13 are complete**, and Phase 12's cassette harness is done; do not re-open any landed phase's work. |
-| [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | **complete** (every phase it rolls up has landed) |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — opened 2026-11-23 with the pin and the delta. Phase 0 (ledger re-base, manifest regeneration, deletion triage, fixture extraction) is the only open-phased item; phases 1–16 are not started. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — every phase row is `not started` except Phase 0 |
+| [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — the delta is recorded; the re-base is open |
+| [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
+| [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
 | [`plans/parity/v42-historical.md`](./parity/v42-historical.md) | v0.42.0 plan, all phases | complete — closed, do not restart |
 | [`plans/parity/v41-and-earlier.md`](./parity/v41-and-earlier.md) | v0.41.0 – v0.39.0 plans | complete — closed |
 | [`plans/v43_phase_0_triage.md`](./v43_phase_0_triage.md) | v0.43.0 delta triage detail (Phase 0) | complete |
 
 Only one phase is live at a time. Resume from **Pick up here** below, take the
-item it names in `plans/v43.md`, and refresh this file's **Where we are** block
-plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
+item it names in `plans/v44.md`, and refresh this file's **Where we are** block
+plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Where we are, in one sentence.** **The v0.43.0 port is complete and released
+**Where we are, in one sentence.** **The vendor is re-pinned to `rig-core`
+v0.44.0** (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`) and the v0.44.0 plan is
+open with its 369-row delta; **nothing of v0.44.0 is ported yet**, so
+`make inventory` is red with 1,747 unledgered source ids until Phase 0 re-bases
+the curated ledger onto the new pin.
+
+**The next work item (Phase 0, in this order):**
+
+1. **Re-base `plans/inventory/rust_port_inventory.tsv`** onto the v0.44.0 tree.
+   `make inventory` currently fails because the ledger is keyed to v0.43.0: it
+   does not carry the symbols the release adds or reshapes, and it still names
+   the 27 deleted paths. A moved symbol keeps its decision with
+   `Moved upstream in v0.44: was <old id>`; a deleted path is closed with its
+   deletion note (the table in
+   [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) lists all 27, and
+   the two renames); a new id is triaged from the generator's row, never
+   bulk-marked `missing`.
+2. **Regenerate both generated manifests** for the new layout
+   (`./scripts/ensure_parity_plan.sh . vendor/rig/crates/rig-core rust auto 0`),
+   then re-point the `crystal_refs` the pin invalidates — the `verify` door
+   follows `client/verify.rs` into `operation/verify.rs`, and Cohere's family
+   moves to `providers/cohere/chat*`.
+3. **Triage the deletions before retiring any Crystal cell**:
+   `tests/model_programs.rs`, `tests/responses_observation_projection.rs`,
+   `tests/websocket_handshake_rejection.rs` and seventeen deleted test files
+   under `src/`. A deleted upstream test is not automatically a deleted behavior.
+4. **Extract the fixtures Phases 1–6 need** (an `option_matrix` golden, catalog
+   lookups, per-provider extras round-trips, unary/streamed `raw` parity pairs,
+   history replay targets, citation spans), so a later phase starts
+   red-first against a recorded expectation instead of a reading of Rust.
+
+Then Phase 1 (`TYPED_OPTIONS` `P1`: `Usage.cost`, constructors, non-exhaustive
+enums) — and **do not start any provider phase before Phases 1–6 land**: the
+upstream stack is cumulative, and a wire ported early has to be ported twice.
+
+**The one thing not to misread:** the inventory failure is the pin, not a
+regression. Do not widen a ratchet, do not bulk-mark rows `missing`, and do not
+"fix" the ledger by appending v0.44 rows to a v0.43 file — the ledger is a
+current-state artifact and is re-based, never appended across versions.
+
+#### Superseded: the v0.43.0 closure record
+
+**Where we were, in one sentence.** **The v0.43.0 port is complete and released
 as `0.43.0`**: every provider wire, the effect bus and the serve layer are
 driven by the v0.43 `Wire` model, and **Phase 13 closed the port on 2026-11-21**
 — its corpus is adopted, **no ledger row is `missing`**, and the four gates plus
@@ -321,120 +385,76 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger: **no row is `missing` and none
-is `partial`**. Every row holds either the behaviour the port carries
-(`ported`, with the mechanism it uses) or the divergence it records
-(`intentional_divergence`, 202 rows) — mostly a Rust type-system device spelled a
-Crystal way, each with its reason in the row's note.
+The gap is now the **whole v0.44.0 delta**: 369 changed `rig-core` paths (119
+added, 221 modified, 27 deleted, 2 renamed) and 69 commits since the v0.43.0 pin
+— `+66,335 / −57,485` lines. The v0.43.0 port was closed at 3,880 `ported` / 0
+`missing` / 0 `partial` / 202 documented divergences and released as `0.43.0`;
+that work is done and is not a queue.
 
-| Where | Rows | What it is | Standing |
-| --- | --- | --- | --- |
-| — | 0 | No registered port gap remains | Phase 13 closed 2026-11-21 |
+| Where | Size | What it is | Standing |
+| --- | ---: | --- | --- |
+| Ledger | 1,747 ids | Symbols v0.44.0 adds or reshapes that no row carries | Phase 0 (re-base) |
+| Phases 1–6 | 117 paths | The five new subsystems + make-room, in the upstream `P1…P6` order | not started |
+| Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 1–6 | not started |
+| Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | not started |
 
-**Do not restart the ledger drain — it is finished.** Every row is `ported`,
-`partial` or a documented `intentional_divergence`; the counts are
-**3,519 / 0 / 0 / 202**, with
-no marker and no `in_progress` row (1,293 and 375, both at 0) and two ratchets
-holding them there. Ten of those divergences were `missing` rows until the
-packaging decision (2026-11-20): the 6 local-wire rows,
-`observe/mod.rs::func::trace`, and `Family`/`Sealed`/`Served`, each now noting what
-stands in for it and which slice lands its behavior. The per-family record of the
-drain is under **Last
-landed** and in the commits that carried it; the ledger itself is a current-state
-artifact, so read it rather than the history when a row's status matters.
+**The order is not negotiable.** `TYPED_OPTIONS`' stack is cumulative: Phase 2
+(`GenerationOptions`) changes every completion wire's encode, Phase 4 replaces
+per-provider setters, Phase 5 changes what a streamed `raw` is, and Phase 6 adds
+the history entry a wire encodes. A provider wire ported first is ported twice.
 
-**Already registered — do not re-port, and do not re-triage as `missing`:**
+**Do not restart the v0.43 ledger drain.** Its rows are `ported` or a documented
+`intentional_divergence`, with two ratchets holding the marker and `in_progress`
+buckets at zero. The v0.44 re-base starts from the **generator's** rows for the
+new tree and carries a v0.43 decision over only where the same symbol still
+exists.
 
-- **Phase 9**: complete — the OpenAI route-dispatching wire and its dialect
-  hooks landed 2026-11-21 (25 rows). The phase's only leftover is the docs-only
-  provider-removal ledger, which needs no code.
-- **Phase 3**: the env-reader adoption — every provider configuration still
-  reads `ENV` directly, so the *present-but-not-valid-Unicode* refusal the port
-  now states in `Crig::Client.required_env_var`/`optional_env_var` (upstream
-  `client/env.rs`) is only observed by the helpers' direct callers.
-- **Phase 12**: nothing code-wise is left — the effect family behavior landed
-  (`src/crig/effect/family.cr`, `custom_effect.cr`, `tool_call_request.cr`, with
-  `spec/crig/effect/family_spec.cr`), and `Served`/`Sealed`/`Family` are recorded
-  divergences whose behavior now lives in the same module. Everything has landed — the effect bus's
-  DTOs, the erased-handler runtime, the completion writer with `serve_inline`, the
-  two dropped-serving cells, the recorder, the
-  observation log, the provider registry's live half and the dispatch-context
-  surfaces — and the local wire, the effect log's production half and the
-  ECS/bedrock halves are out of scope by the packaging decision.
-- **Phase 1**: the request's preamble cells.
-
-**Order:** [Next up](#next-up-ordered-candidates) is the authority — the v0.43.0
-phases are closed, so nothing in them is queued; Phase 3 and Phase 1 are
-post-v0.43 work. **Phase 5 is done but not closed** — do not re-open any landed
-phase's work.
-
-**The four ledger guards** (all green, all ratchets):
+**The four ledger guards stay green as the floor, not as the goal:**
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
-source; `spec/crig/ledger_boilerplate_spec.cr` holds the v0.42 deferred-test
-phrase at zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage
-markers at 0 (lower the constant in the same commit that drains rows) and, in its
-second cell, the `in_progress` bucket at a hard zero — so a row either names the
-cell that covers it or the gap it stands for.
+source; `spec/crig/ledger_boilerplate_spec.cr` holds the deferred-test phrase at
+zero; `spec/crig/ledger_triage_spec.cr` holds the re-base's own triage markers
+at 0 and the `in_progress` bucket at a hard zero. A re-base that only satisfies
+them has not been done: a row must name the cell that covers it or the gap it
+stands for.
 
-**Before writing any code:** `make format && make lint && make test &&
-make inventory` must be green at the current commit (530 linted files, the
-example count in [Gate baseline](#gate-baseline), 3,721 ledger items, **0
-`missing`**). Keep `CRYSTAL_CACHE_DIR` off the repo volume
+**Before writing any code:** `make format && make lint && make test` must be
+green, and `make inventory` must be green **after Phase 0's re-base** — today it
+fails on 1,747 unledgered ids, and that failure is the pin, not a regression.
+Keep `CRYSTAL_CACHE_DIR` off the repo volume
 (`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`), and read
-[Environment](#environment) first if the drive has dropped — it did three times
-in the sessions that closed the Anthropic and Gemini slices, and the recovery is
-move the session to `/private/tmp`, `diskutil mount disk4s1`, move back, then
-re-run the gate that died. A plan or ratchet edit made just before a drop can be
-lost even though `git` keeps its own copy: after a remount, re-read
-`plans/v43.md`'s Phase 13 bullets and the ratchet constant against the ledger
-before trusting them.
+[Environment](#environment) first if the drive has dropped — it has dropped
+repeatedly, and the recovery is move the session to `/private/tmp`,
+`diskutil mount disk4s1`, move back, then re-run the gate that died. A plan or
+ratchet edit made just before a drop can be lost even though `git` keeps its own
+copy: after a remount, re-read the phase bullets you just wrote against the
+files before trusting them.
 
 ### Next up (ordered candidates)
 
-**The v0.43.0 port is closed.** Phase 13 landed its corpus adoption and ran the
-release gate on 2026-11-21: the ledger has **no `missing` row**, the four gates
-pass, `scripts/ensure_parity_plan.sh` validates all three manifests, and
-`scripts/verify_parity_adversarial.sh` passes `crystal spec` against
-`cargo test -p rig-core`. The version is `0.43.0` and the changelog records the
-port. There is no queued item left in this plan's phases.
+1. **Phase 0 — the ledger re-base** (v0.44.0). Re-base
+   `plans/inventory/rust_port_inventory.tsv` onto
+   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`, regenerate both manifests, re-point
+   the refs the pin invalidates, and get `make inventory` green again. The delta
+   and the 27 deletions are already recorded in
+   [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md); what is open is the
+   work itself.
+2. **Phase 0 — deletion triage and fixtures.** Decide each deleted upstream test
+   (three `tests/*.rs`, seventeen test files under `src/`) against the file that
+   carries the behavior now, before any Crystal cell is retired, and extract the
+   fixtures phases 1–6 start red against.
+3. **Phase 1 — make room.** `Usage.cost`, the named constructors, the
+   non-exhaustive-enum guard, one name for the unknown-finish-reason setting, and
+   the `StreamEvent`/`MultiTurnStreamItem` round trip.
+4. **Phase 2 — typed generation options**, then Phases 3–6 in order. Nothing in
+   Phases 7–14 starts before Phase 6 is green.
 
-What remains is explicitly **post-v0.43 work**, not a port gap:
-
-1. **The `partial` bucket is empty (2026-11-22)** — all 61 rows were decided: 30
-   state behaviour the port carries under another name (`ported`, mechanism in
-   the note: the dialogs' identity parts, the inline error envelope, the
-   `MessageError` marker refusals, the `ToolContext` value/error shape) and 31
-   are Rust type-system devices with no Crystal counterpart and no behaviour of
-   their own (`intentional_divergence`: `Assembled`/`Free`/`Ended`/`Closing`/
-   `Emit`, `Sealed`/`Served`/`Family`'s sealing, `BoxError`/`SharedError`,
-   phantom handler keys, the serde map adapters, the boxed connection). The
-   OpenAI dialect cluster (17 rows) was audited field by field the same day and
-   re-recorded as `ported`.
-2. **Phase 3's client collapse** (which carries the Phase 3 env-reader adoption)
-   and **Phase 1**'s data-shape items.
-3. **The docs-only provider-removal ledger** (Phase 9's leftover), which needs no
-   code.
-
-A new upstream release starts at Phase 0's delta triage: re-base the ledger on
-the new pin, never append across versions.
-
-**Landed, do not redo — Phase 9's last wire (2026-11-21, all 25 rows).**
-`wire/route/open_ai_wire.cr` (the route is the config's `route` override, else
-the dialect's `model_route` hook, else `completion_route`; OpenAI defaults to
-Responses, Groq to Chat, `with_route` picks the other; each option setter no-ops
-on the route it does not belong to), `open_ai_event.cr` (`Chat | Responses`
-union event), `open_ai_decoder.cr` (the adapter: both routes decode into the same
-`Out`, so narrowing is the decode argument and a cross-route event answers
-`Flow::More`), `wire/dialect_hooks.cr` (`DialectHooks` in `Quirks#hooks`:
-`default_endpoint`, `model_route`, `CompletionEnvelope` over
-(config, request, authenticated headers), `ModalityEnvelope` over (config,
-finished request)), `OpenAIConfig#completion` returning the route-dispatching
-wire, `#completion_headers`/`#apply_modality_envelope` (the latter consulted by
-all seven modality wires) and Copilot's dialect registering all four hooks.
-
-**Phase 5 is done but not closed** — do not re-open its landed work. It waits on
-Phase 12's effect/serve layers for its stateful handle round-trips, which are now
-in.
+**Already registered — do not re-port:** every v0.43.0 phase is closed; the
+`Provider`/`Has*`/`BoxedHttpClient` items in
+[plans/next-target.md](./next-target.md) are **still not in the pin** (re-checked
+against v0.44.0: `grep -rn 'trait Provider\b\|trait Has[A-Z]\|BoxedHttpClient'
+vendor/rig/crates/rig-core/src/` finds nothing), so they stay post-v0.44 work;
+and v0.44.0's own client work (#2691's consistent constructors, the verify move)
+is Phase 3, not a revival of the collapse.
 
 ### Gate baseline
 
@@ -442,18 +462,32 @@ in.
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 530 files, 0 failures (~10 min first compile)
 crystal spec                           # 4165 examples, 0 failures, 0 errors
-make inventory                         # 3721 items tracked, 0 stale, 0 missing
+make inventory                         # RED until Phase 0 re-bases the ledger on v0.44.0
 ```
 
-Last green with the v0.43.0 release gate (the 2026-11-21 release commit; `make
-format`, `make lint`, `make test`, `make inventory`,
-`scripts/ensure_parity_plan.sh` and `scripts/verify_parity_adversarial.sh`):
-530 linted files, 4,165 passing examples, 3,721 ledger items, and the counts are
-3,519 `ported`, 0 `missing`, 0 `partial`, 202 documented divergences. The
-upstream side of the adversarial gate is `cargo test -p rig-core` in
-`vendor/rig` at the pinned `v0.43.0` commit. The gates used
+The Crystal-side numbers were last measured green at the v0.43.0 release gate
+(the 2026-11-21 release commit): 530 linted files and 4,165 passing examples.
+The **v0.44.0 pin changed only `vendor/rig` and `plans/`**, so those two gates
+are unaffected — but they were not re-run in the pin commit, and the next
+session should re-measure them before it changes code.
+
+`make inventory` is the one gate the pin moves, and it is red **on purpose**:
+
+```text
+Source items missing from inventory:  1,747 ids
+```
+
+The curated ledger is keyed to the v0.43.0 tree (`# baseline=v0.43.0 (654567e…)`)
+— it does not carry what v0.44.0 adds or reshapes, and it still names the 27
+deleted paths. Phase 0 re-bases it; nothing else may "fix" that failure. Once it
+is re-based, expect the same four-line baseline with the v0.44.0 item counts,
+and re-measure rather than asserting them.
+
+The upstream side of the adversarial gate was `cargo test -p rig-core` in
+`vendor/rig` at the pinned `v0.43.0` commit; after the pin it must be run against
+`v0.44.0`'s `2d1071e0`. The gates use
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` to keep build artifacts on the
-internal volume; the full suite ran with loopback HTTP access for the provider
+internal volume; the full suite needs loopback HTTP access for the provider
 integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
 (15–20 minutes for a full `crystal spec` here). The checkout is on the external
@@ -467,12 +501,14 @@ before treating a stall or an abort as a failure. `ameba` inspects `src` only
 ### The ledger is current-state, not history
 
 `plans/inventory/rust_port_inventory.tsv` is keyed to the **pinned baseline** in
-its own header (`# baseline=v0.43.0 (654567e…)`). It is a join between two trees
-that both churn, so it must be **re-based when the target release changes and
-never appended across versions** — otherwise rows keep describing symbols that
-no longer exist. The per-release history lives in
+its own header — today `# baseline=v0.43.0 (654567e…)`, which is the **previous**
+pin and is Phase 0's first work item. It is a join between two trees that both
+churn, so it must be **re-based when the target release changes and never
+appended across versions** — otherwise rows keep describing symbols that no
+longer exist. The per-release history lives in
 `plans/inventory/v<NN>_delta_triage.tsv` (added/modified/deleted, one file per
-release, never edited afterwards).
+release, never edited afterwards); v0.44.0's is
+[`v44_delta_triage.tsv`](./inventory/v44_delta_triage.tsv) (369 rows).
 
 `make inventory` (`scripts/check_port_inventory.rb`) is what keeps this honest.
 It fails on a duplicate or invalid row, on a row naming an upstream symbol the
@@ -489,6 +525,15 @@ The v0.43 re-base, measured against the previous ledger: 3,894 rows → 3,721.
 `v43_delta_triage.tsv` plus git history. 380 rows lost their Crystal evidence to
 the spec-monolith split and are now `in_progress` with the reason written down,
 rather than claiming `ported` against a file that no longer exists.
+
+The v0.44.0 re-base starts from the same shape and a different problem: the tree
+**adds or reshapes** far more than it deletes (119 added and 221 modified paths
+against 27 deleted and 2 renamed), and `make inventory` already names the 1,747
+ids that need a row. Three rules from the v0.43 re-base carry over: a moved
+symbol says `Moved upstream in v0.44: was <old id>`; a deleted symbol is closed
+with its deletion note rather than dropped silently; and a row whose evidence
+file moved is re-pointed in the same commit (the `verify` door and Cohere's
+family are the two known ones).
 
 ### Environment
 
@@ -719,7 +764,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
   an `is_`-prefixed predicate; the port's own idioms (`empty?`, `unknown?`) are
   the versions to use even where upstream spells `is_empty`/`is_unknown`.
 
-### Chunk status by phase (detail in [plans/v43.md](./v43.md))
+### Chunk status by phase (v0.43.0 history; the live table is [plans/parity/v44-active.md](./parity/v44-active.md))
 
 | Phase | Focus | Status |
 | --- | --- | --- |
@@ -740,6 +785,20 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- **The v0.44.0 pin and its plan** (2026-11-23, `chore:`): `vendor/rig` moved from
+  v0.43.0 to `v0.44.0` (`2d1071e0`), and the new target opened as
+  [`plans/v44.md`](./v44.md) — 17 phases whose first six follow upstream's own
+  `TYPED_OPTIONS` `P1…P6` stack (typed generation options, model catalog with
+  connect-by-reference, typed provider options and reply extras, one `raw` shape,
+  citations and cost) and whose remaining phases rewire the providers and the
+  shared layers onto them. The delta is recorded as
+  [`plans/inventory/v44_delta_triage.tsv`](./inventory/v44_delta_triage.tsv)
+  (369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2 renamed, over 69
+  commits) with its method and deletion table in
+  [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md). The pin changes only
+  `vendor/rig` and `plans/`, so the ledger is now keyed to a tree that no longer
+  exists under it: `make inventory` fails with 1,747 unledgered ids until Phase 0
+  re-bases it — the same state the v0.43 pin commit left.
 - Phase 13 — **the async test reconciliation; the last v0.43.0 item closes**:
   `scripts/parity_inventory_lib.rb` now discovers every test attribute form
   (`#[test]`, `#[tokio::test]`, any `#[path::test]`) and an `async fn`, which
@@ -3556,7 +3615,7 @@ do not re-derive state from git history. At the start of every session:
    feature and the slice to start with, the files and seams that already exist,
    the cells to port first, and the small known gaps found but not yet fixed.
    Then skim **Next up**, **Last landed** and the **Crystal porting gotchas**.
-   Open [`plans/v43.md`](./v43.md) for that item: its first unchecked leaf is not
+   Open [`plans/v44.md`](./v44.md) for that item: its first unchecked leaf is not
    necessarily next (the plan's ordering is the queue). The generated
    inventory's `missing` rows lag the code — verify a candidate against `spec/`
    before trusting it.
@@ -3582,7 +3641,7 @@ session can resume from the commit alone.
 feature lands with a behavior postponed to a later phase (a span from Phase 6, a
 unified error from Phase 4, a packaging decision from Phase 12), the same commit
 must add the work item to that phase's **Deferred into this phase** list in
-`plans/v43.md`, naming the upstream reference, the source file that stands in
+`plans/v44.md`, naming the upstream reference, the source file that stands in
 for it today, and the spec that will have to stay green. A comment at the source
 is not enough on its own: the source is read while working on the feature, so it
 is exactly the place a later session will not look.
@@ -3599,26 +3658,29 @@ way and update the index in the same commit.
 ## Upstream Baseline
 
 - **Repository**: `https://github.com/0xPlaygrounds/rig.git`
-- **Crates**: `crates/rig-core` (v0.43.0 also splits out `rig-agent` and satellites tracked in Phase 12)
-- **Pinned upstream**: `654567eb64274fca00cab86cdd32c86b9913769e` (rig-core v0.43.0); previous baseline `d5a34986a1ad57f1e9c5984b82f8d7438ffc717e` (v0.42.0)
-- **Crystal release target**: `v0.43.0` (in progress); the v0.42.0 baseline is fully reconciled (3,024 ported, 289 intentional divergences, 2 partial mappings).
+- **Crates**: `crates/rig-core` (v0.44.0 also churns `rig-agent`, `rig-cassette`, `rig-ecs` and the satellites tracked in Phase 15)
+- **Pinned upstream**: `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (rig-core v0.44.0, tagged 2026-10-07); previous baseline `654567eb64274fca00cab86cdd32c86b9913769e` (v0.43.0)
+- **Crystal release target**: `v0.44.0` (in progress); `0.43.0` is released and reconciled (the v0.43 ledger closed at 3,880 ported / 0 missing / 0 partial / 202 intentional divergences at the time of the pin).
 
 ## Remaining Gaps
 
-- The curated ledger — `plans/inventory/rust_port_inventory.tsv`, 3,721 rows
-  against the pinned v0.43.0 tree — is the source of truth for each symbol's
-  state. The two generated manifests beside it (`rust_source_parity.tsv`,
-  2,467 items; `rust_test_parity.tsv`, 1,254) are inputs it reconciles, not a
-  second opinion: when they disagree, the curated row and its `crystal_refs`
-  win.
-- Every ledger row is triaged (no marker, no `in_progress`). The **registered
-  gaps** are the 179 `missing` rows (Phases 1, 3, 8, 9 and 12), the 84 `partial`
-  rows and the 165 documented `intentional_divergence` rows.
+- The curated ledger — `plans/inventory/rust_port_inventory.tsv`, 4,084 rows
+  against the pinned tree — is the source of truth for each symbol's state, but
+  its header and its rows are still **keyed to v0.43.0**: Phase 0 of
+  [`plans/v44.md`](./v44.md) re-bases it onto the v0.44.0 pin. Until then
+  `make inventory` fails with 1,747 unledgered source ids. The two generated
+  manifests beside it (`rust_source_parity.tsv`, `rust_test_parity.tsv`) are
+  inputs it reconciles, not a second opinion: when they disagree, the curated
+  row and its `crystal_refs` win.
+- The v0.43.0 baseline is fully reconciled and must not be re-drained; the v0.44
+  work is the five new subsystems (`TYPED_OPTIONS` `P1…P6`) and the provider
+  rewiring that consumes them.
 - Upstream `rig-core`'s test suite has not been re-run side by side with
-  `crystal spec` (the adversarial harness exists:
-  `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'`).
-- Phase 13's corpus adoption and the release gate are the phase's own remaining
-  items.
+  `crystal spec` since the pin (the adversarial harness exists:
+  `./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'`),
+  and it must be run against v0.44.0 before the release gate.
+- Phase 16's corpus adoption and the release gate are the closing phase's own
+  remaining items.
 
 ## Companion Crates Ported
 

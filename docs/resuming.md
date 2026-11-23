@@ -11,7 +11,7 @@ back to a known-good state.
   baseline** with its expected numbers, the **Crystal porting gotchas**,
   per-phase **Chunk status**, and finally the recent **Last landed** commits
   (the full history is `git log`). Do not re-derive state from git history.
-- `plans/v43.md` — the detailed v0.43.0 checklist. Look up the item **Pick up
+- `plans/v44.md` — the detailed v0.44.0 checklist. Look up the item **Pick up
   here** names rather than taking its first `[ ]` leaf (see step 4).
 - `plans/inventory/rust_port_inventory.tsv` — the per-symbol ledger (status +
   Crystal references). Its `missing` rows lag the code — verify a candidate
@@ -113,7 +113,7 @@ For each feature:
 2. Port the tests first (red → green); never weaken assertions.
 3. Satisfy the **Definition of done** in `AGENTS.md` (API, tests, the four
    gates including `make inventory`, inventory rows, `plans/parity.md` +
-   `plans/v43.md` status and **Where we are** refresh, divergences — and any
+   `plans/v44.md` status and **Where we are** refresh, divergences — and any
    deferred behaviour registered as a Phase work item with its upstream
    reference, its stand-in file and the specs that must stay green).
 4. Commit atomically with the `port: ...` message format from `AGENTS.md`.
@@ -123,10 +123,10 @@ For each feature:
 `plans/parity.md` is already split: its **Plan files** table links every
 per-area plan and marks each one complete/in-progress, naming the file being
 worked on plus the next phase to start. Today those files are
-`plans/parity/v43-active.md` (in progress, Phase 10),
+`plans/parity/v44-active.md` (in progress, Phase 0),
 `plans/parity/v42-historical.md` (complete), and
-`plans/parity/v41-and-earlier.md` (complete), with the per-item v0.43 checklist
-in `plans/v43.md` and the Phase 0 triage in `plans/v43_phase_0_triage.md`.
+`plans/parity/v41-and-earlier.md` (complete), with the per-item v0.44 checklist
+in `plans/v44.md` and the Phase 0 triage in `plans/v44_phase_0_triage.md`.
 
 Any further split follows the same rule: put the detail in
 `plans/parity/<area>.md`, link it from `plans/parity.md`, and mark its status and

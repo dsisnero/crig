@@ -10,8 +10,8 @@
 
 Crystal port of the Rust `rig-core` crate from
 [0xPlaygrounds/rig](https://github.com/0xPlaygrounds/rig), vendored at
-`vendor/rig` (release `v0.43.0`, commit
-`654567eb64274fca00cab86cdd32c86b9913769e`).
+`vendor/rig` (release `v0.44.0`, commit
+`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Commands
 
@@ -63,12 +63,12 @@ mid-run under machine load before treating it as a failure.
 - Upstream repository: `https://github.com/0xPlaygrounds/rig.git`.
 - Pinned checkout: `vendor/rig` (git submodule; see `.gitmodules`).
 - Current parity target: the Rust crate at `vendor/rig/crates/rig-core`,
-  release `v0.43.0`, commit `654567eb64274fca00cab86cdd32c86b9913769e`.
+  release `v0.44.0`, commit `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
 - The ledger is a **current-state** artifact of the pinned baseline — re-base it
   when the target release changes, never append across versions; the per-release
   history lives in `plans/inventory/v<NN>_delta_triage.tsv` (added/modified/
   deleted symbols, one file per release, never edited afterwards).
-- Detailed checklist: `plans/v43.md`. Per-symbol state:
+- Detailed checklist: `plans/v44.md`. Per-symbol state:
   `plans/inventory/rust_port_inventory.tsv` (its `missing` rows lag the code —
   verify against `spec/` before trusting one).
 
@@ -146,13 +146,14 @@ committed as **one** atomic commit before starting the next feature:
    when the pinned upstream layout changed) and `make inventory` passes — it
    checks every row against the pinned tree *and* that each `crystal_refs` file
    still exists, which is the half that rots when files move;
-5. `plans/parity.md` and `plans/v43.md` statuses are updated and the
-   **Where we are** block is refreshed (current focus + next up);
+5. `plans/parity.md`, `plans/parity/v44-active.md` and `plans/v44.md` statuses
+   are updated and the **Where we are** block is refreshed (current focus + next
+   up);
 6. any intentional divergence is documented in the plan and/or the commit
    message, with its upstream source reference and an observable-behavior
    rationale;
 7. any behavior postponed to a later phase is registered as a work item in that
-   phase's **Deferred into this phase** list in `plans/v43.md` — with the
+   phase's **Deferred into this phase** list in `plans/v44.md` — with the
    upstream reference, the file standing in for it today, and the spec that must
    stay green — in the same commit. A source comment alone is not enough: the
    source is read while working on the feature, which is exactly where a later
@@ -171,7 +172,7 @@ port: <feature>
 - <divergence and why, if any>
 - make format, make lint, make test: green
 
-0xPlaygrounds/rig v0.43.0 (654567eb64274fca00cab86cdd32c86b9913769e)
+0xPlaygrounds/rig v0.44.0 (2d1071e0e0c602f994e9d6cfd8cf5faea6f53650)
 ```
 
 Docs-only parity refreshes use `docs:` and releases use `feat:`/`fix:`/
