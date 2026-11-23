@@ -456,6 +456,8 @@ module Crig
 
         def self.from_core_message(message : Crig::Completion::Message) : Array(self)
           return from_core_user_message(message) if message.role.user?
+          return [system(message.rag_text || "")] if message.role.system?
+
           from_core_assistant_message(message)
         end
 

@@ -447,7 +447,12 @@ module Crig
       struct CompletionRequestBuilder
         getter prompt : Crig::Completion::Message
         getter request_model : String?
+        # The newest preamble a `preamble` call added; the ones it went ahead of
+        # are `earlier_preambles`. `build` turns them into leading system turns
+        # in that order (upstream's `preamble` inserts a `Message::System` at the
+        # head of the history, so call order reverses).
         getter preamble : String?
+        getter earlier_preambles : Array(String)
         getter chat_history : Array(Crig::Completion::Message)
         getter documents : Array(Document)
         getter tools : Array(Crig::Completion::ToolDefinition)
@@ -466,6 +471,7 @@ module Crig
           @prompt : Crig::Completion::Message,
           @request_model : String? = nil,
           @preamble : String? = nil,
+          @earlier_preambles : Array(String) = [] of String,
           @chat_history : Array(Crig::Completion::Message) = [] of Crig::Completion::Message,
           @documents : Array(Document) = [] of Document,
           @tools : Array(Crig::Completion::ToolDefinition) = [] of Crig::Completion::ToolDefinition,
@@ -488,26 +494,33 @@ module Crig
           new(prompt)
         end
 
+        # A system turn ahead of everything else (upstream
+        # `CompletionRequest::preamble`, which inserts a `Message::System` at the
+        # head of the history). The setters apply in call order, so a second
+        # preamble goes ahead of the first.
         def preamble(value : String) : self
-          self.class.new(@prompt, @request_model, value, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          earlier = (@preamble ? [@preamble.as(String)] : [] of String) + @earlier_preambles
+          self.class.new(@prompt, @request_model, value, earlier, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def model(value : String) : self
           warn_if_shadowed("model", true)
-          self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, value, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def model_opt(value : String?) : self
           warn_if_shadowed("model", !value.nil?)
-          self.class.new(@prompt, value, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, value, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
+        # Drop every preamble a `preamble` call added. The port's convenience:
+        # upstream has none, because its preamble *is* a history message.
         def without_preamble : self
-          self.class.new(@prompt, @request_model, nil, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, nil, [] of String, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def message(value : Crig::Completion::Message) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history + [value], @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history + [value], @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def messages(values : Array(Crig::Completion::Message)) : self
@@ -515,7 +528,7 @@ module Crig
         end
 
         def document(value : Document) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents + [value], @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents + [value], @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def documents(values : Array(Document)) : self
@@ -524,7 +537,7 @@ module Crig
 
         def tool(value : Crig::Completion::ToolDefinition) : self
           warn_if_shadowed("tools", @tools.empty?)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools + [value], @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools + [value], @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def tools(values : Array(Crig::Completion::ToolDefinition)) : self
@@ -537,6 +550,7 @@ module Crig
             @prompt,
             @request_model,
             @preamble,
+            @earlier_preambles,
             @chat_history,
             @documents,
             @tools,
@@ -568,11 +582,11 @@ module Crig
           ).each { |key| warn_shadowed(key) }
 
           merged = @additional_params ? merge_json(@additional_params.as(JSON::Any), value) : value
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
         end
 
         def additional_params_opt(value : JSON::Any?) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, value, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, value, @output_schema, @record_telemetry_content)
         end
 
         # The provider tools a request still carries after a passthrough
@@ -588,50 +602,57 @@ module Crig
 
         def temperature(value : Float64) : self
           warn_if_shadowed("temperature", true)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def temperature_opt(value : Float64?) : self
           warn_if_shadowed("temperature", !value.nil?)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, value, @max_tokens, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def max_tokens(value : Int64) : self
           warn_if_shadowed("max_tokens", true)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def max_tokens_opt(value : Int64?) : self
           warn_if_shadowed("max_tokens", !value.nil?)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, value, @tool_choice, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def tool_choice(value : Crig::Completion::ToolChoice) : self
           warn_if_shadowed("tool_choice", true)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, value, @additional_params, @output_schema, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, value, @additional_params, @output_schema, @record_telemetry_content)
         end
 
         def output_schema(value : JSON::Any) : self
           warn_if_shadowed("response_format", true)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
         end
 
         def output_schema_opt(value : JSON::Any?) : self
           warn_if_shadowed("response_format", !value.nil?)
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, value, @record_telemetry_content)
         end
 
         # Opt in to sensitive content telemetry; every later builder step
         # carries the choice (upstream `record_content_telemetry`).
         def record_content_telemetry(enabled : Bool) : self
-          self.class.new(@prompt, @request_model, @preamble, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, enabled)
+          self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, @provider_tools, @temperature, @max_tokens, @tool_choice, @additional_params, @output_schema, enabled)
+        end
+
+        # The preambles as leading system turns, newest first (upstream's
+        # insert-at-head order).
+        private def preamble_messages : Array(Crig::Completion::Message)
+          preambles = (@preamble ? [@preamble.as(String)] : [] of String) + @earlier_preambles
+          preambles.map { |text| Crig::Completion::Message.system(text) }
         end
 
         def build : CompletionRequest
           CompletionRequest.new(
-            @chat_history + [@prompt],
+            preamble_messages + @chat_history + [@prompt],
             model: @request_model,
-            preamble: @preamble,
+            preamble: nil,
             documents: @documents,
             tools: @tools,
             provider_tools: @provider_tools,

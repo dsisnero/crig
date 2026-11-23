@@ -21,16 +21,20 @@ describe Crig::Completion::Request::CompletionRequestBuilder do
     request.additional_params.not_nil!["tools"].as_a.map { |entry| entry["type"].as_s }.should eq(["web_search", "file_search"])
   end
 
-  it "preserves preamble on the request by default" do
+  it "carries the preamble as the leading system turn" do
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Prompt")
       .preamble("System prompt")
       .message(Crig::Completion::Message.user("History"))
       .build
 
-    request.preamble.should eq("System prompt")
+    # Upstream's preamble is a `Message::System` at the head of the history, not
+    # a field (`completion/request/plain_value_tests.rs`).
+    request.preamble.should be_nil
     history = request.chat_history.to_a
-    history.size.should eq(2)
-    history.first.rag_text.should eq("History")
+    history.size.should eq(3)
+    history.first.role.system?.should be_true
+    history.first.rag_text.should eq("System prompt")
+    history[1].rag_text.should eq("History")
     history.last.rag_text.should eq("Prompt")
   end
 

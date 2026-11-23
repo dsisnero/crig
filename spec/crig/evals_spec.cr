@@ -209,7 +209,7 @@ module Crig
           json.object do
             json.field "kind", outcome.kind.to_s
             json.field "explanation", outcome.output.not_nil!.explanation
-            json.field "preamble", model.last_request.not_nil!.preamble
+            json.field "preamble", model.last_request.not_nil!.system_instructions
           end
         end)
       CRYSTAL
@@ -346,7 +346,7 @@ module Crig
           json.object do
             json.field "kind", outcome.kind.to_s
             json.field "feedback", outcome.output.not_nil!.feedback
-            json.field "preamble", model.last_request.not_nil!.preamble
+            json.field "preamble", model.last_request.not_nil!.system_instructions
           end
         end)
       CRYSTAL

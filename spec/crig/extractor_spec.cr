@@ -219,8 +219,10 @@ module Crig
         end)
       CRYSTAL
 
-      result["roles"].as_a.map(&.as_s).should eq(["Assistant", "User"])
-      result["texts"].as_a.first.as_s.includes?("Earlier answer").should be_true
+      # The extractor's instructions are the leading system turn, so the roles
+      # and texts shift by one: the answer and the prompt follow it.
+      result["roles"].as_a.map(&.as_s).should eq(["System", "Assistant", "User"])
+      result["texts"].as_a[1].as_s.includes?("Earlier answer").should be_true
       result["texts"].as_a.last.as_s.includes?("weather").should be_true
     end
   end

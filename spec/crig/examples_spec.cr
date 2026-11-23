@@ -1180,7 +1180,7 @@ describe Crig::Examples::OllamaStreamingPauseControl, tags: %w[examples ollama_s
     request = Crig::Examples::OllamaStreamingPauseControl.build_request(model)
 
     request.chat_history.last.rag_text.should eq(Crig::Examples::OllamaStreamingPauseControl::PROMPT)
-    request.preamble.should eq(Crig::Examples::OllamaStreamingPauseControl::PREAMBLE)
+    request.system_instructions.should eq(Crig::Examples::OllamaStreamingPauseControl::PREAMBLE)
     request.temperature.should eq(0.7)
   end
 

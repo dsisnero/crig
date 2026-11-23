@@ -96,9 +96,9 @@ plus the `plans/parity/v43-active.md` phase row when the item or phase lands.
 as `0.43.0`**: every provider wire, the effect bus and the serve layer are
 driven by the v0.43 `Wire` model, and **Phase 13 closed the port on 2026-11-21**
 — its corpus is adopted, **no ledger row is `missing`**, and the four gates plus
-the adversarial parity script are green against `rig-core` v0.43.0. **3,486 of
-3,721 ledger rows are `ported`; 0 are `missing`, 64 are `partial` and 171 are
-documented divergences** (the 64 `partial` rows are the separate, smaller thread
+the adversarial parity script are green against `rig-core` v0.43.0. **3,488 of
+3,721 ledger rows are `ported`; 0 are `missing`, 62 are `partial` and 171 are
+documented divergences** (the 62 `partial` rows are the separate, smaller thread
 noted below).
 
 **The Gemini ledger's unsupported evidence is corrected** (2026-11-20, docs):
@@ -153,7 +153,7 @@ cannot arise; the peer channel's buffer is asserted instead). The seventh cell
 silently through a layer, where upstream reports `stream_truncated()`; `LayerStream`
 now runs the verdict on the folded truncation, raises it once, and marks itself
 ended (upstream's `.fuse()`). The version is `0.43.0`, the changelog records the
-port, and the ledger counts are 3,486 `ported` / 0 `missing` / 64 `partial` / 171
+port, and the ledger counts are 3,488 `ported` / 0 `missing` / 62 `partial` / 171
 divergences.
 
 **Phase 9 closed** — the OpenAI route-dispatching wire landed (2026-11-21, all 25
@@ -177,7 +177,7 @@ envelope) and `route_decoder_spec.cr` (6).
 
 **Start with** whatever the next release's delta triage registers: the v0.43.0
 port is closed, so there is no queue item left in this plan's phases. The
-remaining `partial` rows (64) are a separate thread — each names the Rust
+remaining `partial` rows (62) are a separate thread — each names the Rust
 type-system device or legacy surface it stands for — and Phase 3's client
 collapse and Phase 1's data-shape items are post-v0.43 work, not port gaps.
 
@@ -235,7 +235,7 @@ test: run the whole suite instead.
 
 ### What is left, at a glance
 
-The whole remaining gap, measured on the ledger: **no row is `missing`**. The 64
+The whole remaining gap, measured on the ledger: **no row is `missing`**. The 62
 `partial` rows are a separate, smaller thread — mostly a Rust type-system device
 spelled a Crystal way, each with its reason in the row's note — and 171 rows are
 documented divergences.
@@ -246,7 +246,7 @@ documented divergences.
 
 **Do not restart the ledger drain — it is finished.** Every row is `ported`,
 `partial` or a documented `intentional_divergence`; the counts are
-**3,486 / 0 / 64 / 171**, with
+**3,488 / 0 / 62 / 171**, with
 no marker and no `in_progress` row (1,293 and 375, both at 0) and two ratchets
 holding them there. Ten of those divergences were `missing` rows until the
 packaging decision (2026-11-20): the 6 local-wire rows,
@@ -313,7 +313,7 @@ port. There is no queued item left in this plan's phases.
 
 What remains is explicitly **post-v0.43 work**, not a port gap:
 
-1. **The 64 `partial` rows** — each names the Rust type-system device or legacy
+1. **The 62 `partial` rows** — each names the Rust type-system device or legacy
    surface it stands for (a `Send + 'static` bound, an `Arc<dyn Any>` downcast
    spelled with `Tool::ScopeBox`, a legacy client shape Phase 3 replaces). They
    are a clean-up thread, not missing behavior. The OpenAI dialect cluster (17
@@ -359,7 +359,7 @@ Last green with the v0.43.0 release gate (the 2026-11-21 release commit; `make
 format`, `make lint`, `make test`, `make inventory`,
 `scripts/ensure_parity_plan.sh` and `scripts/verify_parity_adversarial.sh`):
 530 linted files, 4,165 passing examples, 3,721 ledger items, and the counts are
-3,486 `ported`, 0 `missing`, 64 `partial`, 171 documented divergences. The
+3,488 `ported`, 0 `missing`, 62 `partial`, 171 documented divergences. The
 upstream side of the adversarial gate is `cargo test -p rig-core` in
 `vendor/rig` at the pinned `v0.43.0` commit. The gates used
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` to keep build artifacts on the
@@ -646,7 +646,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 10 | Vector stores, embeddings, loaders | complete — distance determinism, in-memory-store fixes, image helpers, the EPUB strip-XML port, `ErrorReport.from(VectorStoreError)`, the WASM bounds/`InsertDocuments` trait, the builder/request/LSH diffs (including `additional_params`), the finite-ranking characterizations and the PDF loader's literal-string extraction all landed |
 | 11 | Media modalities | complete — the audio/image/transcription builder fixes are done, and so are the three operations with their stamped responses and canonical spans (moved from Phase 6), plus the transcription, image-generation and speech wires; every `openai_vendor!` provider now uses the wires it exposes — OpenAI and Azure (all three), OpenRouter (transcription and speech), Groq and Mistral (transcription), plus xAI, Hyperbolic, Venice, Hugging Face (its model-addressed routes) and Gemini (its own `generateContent` wires); the three upstream provider-response test files are ported and every media model trait is retired |
 | 12 | Non-core crate splits and ECS scope | in progress — the `rig-cassette` decision is recorded and revised: its replay half is ported as `Crig::Cassette` in `spec/support/` and complete (the engine, the recorded unary/stream `fold_both`, terminal-record and request-encoding cells, and the `truncated_turn_matrix`). **The effect bus's vocabulary is landing**: the key grammar, the row algebra (`EffectRow`/`RowGap`/`RowDiff`, `EffectFamily`, the two descriptors), the delivery vocabulary (`EffectId`/`Delivery`/`DeliveryKind`), two answer payloads, the embedding answer, the rerank, tool-output and tool-result wire forms, **`Outcome` — the answer half, with its decision on record** (the erased completion response is `CompletionResponse(JSON::Any)`), **the request payloads** (`EmbedInputs`, `RerankRequest`, `MemoryOp`, `RetrieveQuery`, with the vector-search wire forms they sit on) and **`CompletionRequest`'s wire form**, with the `Document`/`ToolChoice` shapes it needed, **`EffectKind`** (both halves of the vocabulary), **`EffectRecord`** with `ToolResultContext`, and **the two descriptors' tagged serde** — the bus's DTOs are complete — **the observation log** and its adapter half (the sink, the trace, the facts, the comparison, the provider-boundary fact and the live context), **`Driver::DynModel`** with the driver's observation seam, **the registry's model door**, **`Serve::Dispatch`** (the serve layer's first value), **`Serve::Reply`** with its `StreamTap` and the `Folded` slot a layer's tap writes (its second), **the handler runtime** — `Serve`/`Handler`/`HandlerErased`/`ErasedHandler`, the `Observe`/`Observed`/`ObservedStream` observer machinery, `Reply#into_stream`/`#observed` and `Operation::Completion.events_of` — **the three model adapters** (`CompletionModelAdapter`, `EmbeddingModelAdapter`, `RerankModelAdapter`, with `Serve.wrong_family`) **the registry's handler door** (`ProviderConfig#completion_handler`, which also closed a real gap: `Dialect#default_endpoint`, so a stored Copilot preset reaches its account's host) and **the layer vocabulary** (`Decision`, `Verdict`, `Intercept`, `Layer` with its streamed verdicts, and `ErasedHandler#layered`) and **the dispatch scopes** (`Tool::Scopes` over `ScopeOf` boxes, `Dispatch#with_scope`/`#scope`/`#scopes`, `ToolContext`'s scope half and `PublishedContext`), **the tool adapters** (`ToolAdapter` with `retrievable`, `ToolFn` with `ToolCallback`, and the `dispatch_context`/`publish` helpers) and **`MemoryAdapter`/`RetrieveAdapter`** (labelled backends, and the `VectorStoreIndex` trait's id-only search) **the liveness probe with the managed-registry contract** (`LivenessFn`, `DynamicTool#is_live`, `ManagedToolToken`, `ManagedToolSink`) **the observation publication** (an observed send publishes its facts to the log as they happen; only an unobserved send is kept as a value) and **the deferred answer** (`Answer`/`Resolver`/`SinkClosed`, the rendezvous whose awaiting half is the `HandlerFuture` divergence), all red first. The serve runtime is complete, **the packaging decisions are recorded (2026-11-20)**: the dated section in `plans/v43.md` says what ships (the `rig-cassette` replay harness, the completion writer, the recorder as an interface, the effect family behavior) and what does not (the effect log's production half, `rig-ecs`/bedrock, the local wire — 6 rows, plus `observe::trace` and the three family markers, all now `intentional_divergence`). **The completion writer has landed** (`StreamWriter` + `Reply.written` over a fiber and an unbuffered channel, `Reply#close` for a consumer that stops pulling, `serve_inline`/`serve_inline_with`, and six cells in `spec/crig/serve/writer_spec.cr` plus five in `spec/crig/serve/serve_inline_spec.cr`). Next: the two cells a pending drop states without futures, then the recorder, then the effect family behavior — the last code this phase owns |
-| 13 | Corpus, inventory, release gate | **complete (2026-11-21)** — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. The corpus is adopted: `pull_protocol`'s seven cells in `spec/crig/serve/pull_protocol_spec.cr` (which found and fixed the layer's missing stream truncation) and `websocket_off_runtime`'s cancelled-read cell as a recorded divergence. Every row is now `ported` (3,486), `partial` (64) or a documented `intentional_divergence` (171) — **none `missing`** — and the four gates plus the adversarial parity script are green |
+| 13 | Corpus, inventory, release gate | **complete (2026-11-21)** — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. The corpus is adopted: `pull_protocol`'s seven cells in `spec/crig/serve/pull_protocol_spec.cr` (which found and fixed the layer's missing stream truncation) and `websocket_off_runtime`'s cancelled-read cell as a recorded divergence. Every row is now `ported` (3,488), `partial` (62) or a documented `intentional_divergence` (171) — **none `missing`** — and the four gates plus the adversarial parity script are green |
 
 ### Last landed (recent; the full history is `git log --oneline`)
 

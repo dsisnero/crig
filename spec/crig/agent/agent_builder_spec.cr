@@ -26,7 +26,10 @@ describe Crig::Agent(FakeCompletionClientModel), tags: %w[agent] do
     agent.resolved_name.should eq("assistant")
     request.should_not be_nil
     built = request.not_nil!
-    built.preamble.should eq("Be concise.")
+    # The agent's preamble reaches the request as the leading system turn
+    # (upstream's preamble is a `Message::System` in the history).
+    built.preamble.should be_nil
+    built.system_instructions.should eq("Be concise.")
     built.documents.map(&.text).should eq(["Denver is cold."])
     built.tools.map(&.name).should eq(["weather", "final_result"])
     built.temperature.should eq(0.3)
@@ -185,7 +188,8 @@ describe Crig::Agent(FakeCompletionClientModel), tags: %w[agent] do
 
     request = model.last_request
     request.should_not be_nil
-    request.try(&.preamble).should eq("Override.")
+    request.try(&.preamble).should be_nil
+    request.try(&.system_instructions).should eq("Override.")
     request.try(&.temperature).should eq(0.7)
     request.try(&.max_tokens).should eq(256)
     request.try(&.tool_choice).try(&.kind.auto?).should be_true

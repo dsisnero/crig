@@ -106,8 +106,11 @@ describe Crig::Completion::Request::CompletionRequestBuilder, tags: %w[completio
       .max_tokens(42)
       .build
 
-    request.preamble.should eq("You are Marvin.")
-    request.chat_history.to_a.size.should eq(2)
+    # The preamble is the leading system turn (upstream's preamble is a
+    # `Message::System` in the history, not a field).
+    request.preamble.should be_nil
+    request.chat_history.to_a.size.should eq(3)
+    request.chat_history.to_a.first.rag_text.should eq("You are Marvin.")
     request.documents.size.should eq(1)
     request.tool_choice.try(&.kind.required?).should be_true
     request.max_tokens.should eq(42)

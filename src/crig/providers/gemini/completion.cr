@@ -1972,6 +1972,20 @@ module Crig
         end
         full_history.concat(completion_request.chat_history.to_a)
 
+        # A system turn is an instruction, not content: it joins the
+        # `systemInstruction` ahead of the history (upstream
+        # `split_system_messages_from_history`).
+        history = [] of Crig::Completion::Message
+        system_turns = [] of String
+        full_history.each do |message|
+          if message.role.system?
+            text = message.rag_text
+            system_turns << text if text
+          else
+            history << message
+          end
+        end
+
         additional_params_json = completion_request.additional_params || JSON.parse("{}")
         params = AdditionalParameters.from_json_value(additional_params_json)
         generation_config = params.generation_config
@@ -1987,8 +2001,9 @@ module Crig
           generation_config.max_output_tokens = completion_request.max_tokens if completion_request.max_tokens
         end
 
-        system_instruction = completion_request.preamble.try do |preamble|
-          Content.new([Part.text(preamble)], role: Role::Model)
+        instruction = system_turns.empty? ? completion_request.preamble : system_turns.join("\n\n")
+        system_instruction = instruction.try do |text|
+          Content.new([Part.text(text)], role: Role::Model)
         end
 
         tools = completion_request.tools.empty? ? nil : [Tool.from_tool_definitions(completion_request.tools)]
@@ -1997,7 +2012,7 @@ module Crig
         end
 
         GenerateContentRequest.new(
-          full_history.map { |message| Content.from_message(message) },
+          history.map { |message| Content.from_message(message) },
           tools: tools,
           tool_config: tool_config,
           generation_config: generation_config,

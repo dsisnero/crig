@@ -46,6 +46,30 @@ describe "the request builder's plain values (v0.43)" do
     built.preamble.should be_nil
   end
 
+  it "puts the preamble first and the prompt last" do
+    # Upstream inserts a `Message::System` at the head of the history rather
+    # than keeping a field, so one preamble is the leading system turn.
+    built = PlainBuilder.new("prompt")
+      .message(Crig::Completion::Message.user("earlier"))
+      .preamble("system")
+      .build
+
+    built.chat_history.map { |message| message.role.to_s }.should eq(["System", "User", "User"])
+    plain_parts(built).should eq(["system", "earlier", "prompt"])
+    built.preamble.should be_nil
+    built.system_instructions.should eq("system")
+  end
+
+  it "adds a second preamble ahead of the first" do
+    built = PlainBuilder.new("prompt")
+      .message(Crig::Completion::Message.user("earlier"))
+      .preamble("first")
+      .preamble("second")
+      .build
+
+    plain_parts(built).should eq(["second", "first", "earlier", "prompt"])
+  end
+
   it "puts a message and messages before the prompt, in order" do
     built = PlainBuilder.new("prompt")
       .message(Crig::Completion::Message.user("one"))

@@ -267,11 +267,13 @@ module Crig
             end.join('\n')
             RawMessage.new("assistant", text)
           in .system?
+            # Mira refuses a `system` role, so a system turn is stated as a user
+            # message, exactly as the preamble used to be.
             text = message.content.map do |content|
               user = content.as(Crig::Completion::UserContent)
               user.kind.text? ? (user.text.try(&.text) || "") : ""
             end.join('\n')
-            RawMessage.new("system", text)
+            RawMessage.new("user", text)
           end
         end
       end
