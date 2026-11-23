@@ -638,7 +638,7 @@ module Crig
 
     private def dispatch_tool_call_delta_hook(ctx, call : Completion::ToolCall, error_history : Array(Completion::Message)) : Nil
       event = StepEvent.tool_call_delta(
-        call.call_id, call.id, call.function.name, call.function.arguments.to_json)
+        call.provider.try(&.call_id), call.id, call.function.name, call.function.arguments.to_json)
       @hooks.each do |hook|
         action = hook.on_tool_call_delta(ctx, event)
         if action.kind.stop?
@@ -706,7 +706,7 @@ module Crig
       tool_name = tc.function.name
       args = tc.function.arguments.to_json
 
-      call_event = StepEvent.tool_call(tool_name, tc.call_id, tc.id, args)
+      call_event = StepEvent.tool_call(tool_name, tc.provider.try(&.call_id), tc.id, args)
       effective_args, skip_reason = dispatch_tool_call_hook(ctx, call_event, error_history)
 
       if reason = skip_reason
@@ -717,11 +717,11 @@ module Crig
 
       result_text = execute_single_tool(tool_name, effective_args)
 
-      result_event = StepEvent.tool_result(tool_name, tc.call_id, tc.id, args, result_text)
+      result_event = StepEvent.tool_result(tool_name, tc.provider.try(&.call_id), tc.id, args, result_text)
       effective_result = dispatch_tool_result_hook(ctx, result_event, error_history)
 
       content = Completion::ToolResultContent.from_tool_output(effective_result)
-      if cid = tc.call_id
+      if cid = tc.provider.try(&.call_id)
         Completion::UserContent.tool_result_with_call_id(tc.id, cid, content)
       else
         Completion::UserContent.tool_result_with_call_id(tc.id, tc.id, content)

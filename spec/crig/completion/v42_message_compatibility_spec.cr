@@ -71,9 +71,13 @@ describe "v0.42 completion message compatibility" do
     round_trip.provider.not_nil!.call_id.should eq("call_abc")
     round_trip.provider.not_nil!.item_id.should eq("fc_123")
 
-    legacy = Crig::Completion::ToolCall.from_json(%({"id":"minted","call_id":"call_legacy","function":{"name":"get_weather","arguments":{}}}))
-    legacy.id.should eq("minted")
-    legacy.provider.should be_nil
+    # The pre-v0.43 `call_id` key names nothing recoverable under v0.43's
+    # identity, so a document carrying it no longer loads (upstream
+    # `legacy_call_id_key_cannot_recover_an_untagged_identity`). The v0.42
+    # promise that it did is retired with the field.
+    expect_raises(Crig::Completion::MessageError, /provider/) do
+      Crig::Completion::ToolCall.from_json(%({"id":"minted","call_id":"call_legacy","function":{"name":"get_weather","arguments":{}}}))
+    end
 
     Crig::Completion::ToolCall.new("", function).id.should_not be_empty
     idless = Crig::Completion::ToolCall.from_dual_wire("", "", function)

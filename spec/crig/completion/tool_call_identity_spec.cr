@@ -79,6 +79,17 @@ describe "a tool call's identity (v0.43)" do
     delta.content.not_nil!.value.should eq("{\"x\":1}")
   end
 
+  it "refuses a legacy call id beside an id" do
+    # Upstream's identity is a tagged enum, so the pre-v0.43 shape names nothing
+    # that can be recovered: it fails to load (upstream
+    # `legacy_call_id_key_cannot_recover_an_untagged_identity`).
+    expect_raises(Crig::Completion::MessageError, /call_id/) do
+      Crig::Completion::ToolCall.from_json(
+        %({"id":"fc_123","call_id":"call_abc","function":{"name":"add","arguments":{"x":1}}}),
+      )
+    end
+  end
+
   it "keeps a raw delta's id reachable without a call" do
     choice = Crig::RawStreamingChoice(String).tool_call_delta(
       "call-1",

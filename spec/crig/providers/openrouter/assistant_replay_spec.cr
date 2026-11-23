@@ -46,9 +46,9 @@ describe "OpenRouter assistant replay" do
     tool_call = Crig::Completion::ToolCall.new(
       "minted-id",
       Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({}))),
-      "call-wire",
       "sig-data",
       JSON.parse(%({"format":"anthropic"})),
+      provider: Crig::Completion::ProviderCallId.new("call-wire"),
     )
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
@@ -72,8 +72,8 @@ describe "OpenRouter assistant replay" do
     tool_call = Crig::Completion::ToolCall.new(
       "minted-id",
       Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({}))),
-      "call-wire",
       "sig-data",
+      provider: Crig::Completion::ProviderCallId.new("call-wire"),
     )
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,

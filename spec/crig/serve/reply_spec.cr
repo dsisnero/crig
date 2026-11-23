@@ -205,9 +205,9 @@ describe Crig::Serve::Reply do
       provider_call = Crig::Completion::ToolCall.new(
         "wire-item",
         Crig::Completion::ToolFunction.new("provider", JSON.parse(%({"x":1}))),
-        "wire-call",
         "signature",
         JSON.parse(%({"metadata":true})),
+        provider: Crig::Completion::ProviderCallId.new("wire-call"),
       )
       calls = local + [
         Crig::Completion::AssistantContent.new(

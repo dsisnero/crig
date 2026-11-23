@@ -188,7 +188,7 @@ module Crig
                 json.field "id", tc.id
                 json.field "name", tc.function.name
                 json.field "args", tc.function.arguments.to_json
-                if cid = tc.call_id
+                if cid = tc.provider.try(&.call_id)
                   json.field "call_id", cid
                 end
               end
@@ -817,7 +817,7 @@ module Crig
         raise Completion::PromptError.unknown_tool_call(rn, @exe_tools, @alw_tools, diagnostic_history) unless @alw_tools.includes?(rn)
         old_tc = @items[@next_idx].tool_call || raise "Bug: expected tool_call at index #{@next_idx}"
         new_fn = Completion::ToolFunction.new(rn, old_tc.function.arguments)
-        new_tc = Completion::ToolCall.new(old_tc.id, new_fn, old_tc.call_id, old_tc.signature, old_tc.additional_params)
+        new_tc = Completion::ToolCall.new(old_tc.id, new_fn, old_tc.signature, old_tc.additional_params, provider: old_tc.provider)
         @items[@next_idx] = Completion::AssistantContent.new(
           Completion::AssistantContent::Kind::ToolCall, tool_call: new_tc)
       end

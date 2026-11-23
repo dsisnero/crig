@@ -60,7 +60,7 @@ module Crig
             call.function.name,
             call.function.arguments,
             call.id,
-            call.call_id,
+            call.provider.try(&.call_id),
             call.signature,
             call.additional_params,
           )

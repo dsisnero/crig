@@ -179,7 +179,7 @@ module Crig
             if content && content.kind.tool_call?
               call = content.tool_call
               if call
-                calls << {call.id, call.call_id}
+                calls << {call.id, call.provider.try(&.call_id)}
               end
             end
           end

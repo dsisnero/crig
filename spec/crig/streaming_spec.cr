@@ -334,7 +334,7 @@ module Crig
       converted = tool_call.to_tool_call
 
       converted.should be_a(Completion::ToolCall)
-      converted.call_id.should_not be_nil
+      converted.provider.try(&.call_id).should eq("call-1")
       converted.signature.should_not be_nil
       converted.additional_params.should_not be_nil
     end

@@ -376,10 +376,9 @@ module Crig
           repaired = Completion::ToolCall.new(
             tool_call.id,
             Completion::ToolFunction.new(name, tool_call.function.arguments),
-            tool_call.call_id,
             tool_call.signature,
             tool_call.additional_params,
-            tool_call.provider,
+            provider: tool_call.provider,
           )
         end
         @pending_tool_calls << {repaired, pending.internal_call_id}

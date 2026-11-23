@@ -348,7 +348,7 @@ module Crig
         in .tool_call_delta?
         in .tool_call?
           if tool_call = item.tool_call
-            internal_call_id = item.internal_call_id || tool_call.call_id || tool_call.id
+            internal_call_id = item.internal_call_id || tool_call.provider.try(&.call_id) || tool_call.id
 
             # Tool output mode (#1928): a call to the synthetic output tool
             # finalizes the run with the call's arguments as the structured
@@ -419,7 +419,7 @@ module Crig
         committed_user_contents = executed_tool_results.map do |tool_call, _internal_call_id, tool_result|
           Crig::Completion::UserContent.tool_result_with_call_id(
             tool_call.id,
-            tool_call.call_id || tool_call.id,
+            tool_call.provider.try(&.call_id) || tool_call.id,
             Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
               Crig::Completion::ToolResultContent.text(tool_result)
             ),
@@ -429,7 +429,7 @@ module Crig
         items << Crig::MultiTurnStreamItem(Crig::PromptResponse).tool_execution_committed(committed_user_contents)
 
         executed_tool_results.each do |tool_call, internal_call_id, tool_result|
-          tool_results << {tool_call.id, tool_call.call_id, tool_result}
+          tool_results << {tool_call.id, tool_call.provider.try(&.call_id), tool_result}
           items << Crig::MultiTurnStreamItem(Crig::PromptResponse).stream_user_item(
             Crig::StreamedUserContent.tool_result(
               Crig::Completion::ToolResult.new(
@@ -437,7 +437,7 @@ module Crig
                 Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
                   Crig::Completion::ToolResultContent.text(tool_result)
                 ),
-                tool_call.call_id,
+                tool_call.provider.try(&.call_id),
               ),
               internal_call_id,
             )
@@ -473,7 +473,7 @@ module Crig
 
       ctx = HookContext.new(is_streaming: true, agent_name: @agent.name)
       if hs = @hooks
-        evt = StepEvent.tool_call(tool_call.function.name, tool_call.call_id, internal_call_id, args)
+        evt = StepEvent.tool_call(tool_call.function.name, tool_call.provider.try(&.call_id), internal_call_id, args)
         hs.each do |hook|
           flow = hook.on_event(ctx, evt)
           if flow.kind.terminate?
@@ -495,7 +495,7 @@ module Crig
       end
 
       if hs = @hooks
-        evt = StepEvent.tool_result(tool_call.function.name, tool_call.call_id, internal_call_id, args, result)
+        evt = StepEvent.tool_result(tool_call.function.name, tool_call.provider.try(&.call_id), internal_call_id, args, result)
         hs.each do |hook|
           flow = hook.on_event(ctx, evt)
           if flow.kind.terminate?

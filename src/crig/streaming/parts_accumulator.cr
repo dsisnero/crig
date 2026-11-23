@@ -163,12 +163,13 @@ module Crig
       @finished_tools << end_event.id
       @active_text = nil
       durable_id = end_event.tool_id.try(&.as_str) || end_event.id.wire_value? || ""
+      provider = end_event.call_id.try { |call_id| Completion::ProviderCallId.new(call_id) }
       call = Completion::ToolCall.new(
         durable_id,
         Completion::ToolFunction.new(name, arguments),
-        end_event.call_id,
         end_event.signature,
         end_event.additional_params,
+        provider: provider,
       )
       @parts << Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: call)
       CompletedStreamingToolCall.new(call, input.try(&.internal_call_id) || Crig.generate_id)

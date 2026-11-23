@@ -38,9 +38,9 @@ private def transcript_round_trip_items : Array(Crig::Streaming::Item(Crig::Stre
           tool_call: Crig::Completion::ToolCall.new(
             "fc_1",
             Crig::Completion::ToolFunction.new("lookup_order", JSON.parse(%({"order_id":"A-1"}))),
-            "call_1",
             "sig-call-1",
             nil,
+            provider: Crig::Completion::ProviderCallId.new("call_1"),
           ),
         ),
       ),

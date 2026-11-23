@@ -105,12 +105,13 @@ module Crig
     end
 
     def to_tool_call : Crig::Completion::ToolCall
+      provider = @call_id.try { |call_id| Crig::Completion::ProviderCallId.new(call_id) }
       Crig::Completion::ToolCall.new(
         @id,
         Crig::Completion::ToolFunction.new(@name, @arguments),
-        @call_id,
         @signature,
-        @additional_params
+        @additional_params,
+        provider: provider,
       )
     end
   end
@@ -848,8 +849,8 @@ module Crig
               tool_call.id,
               tool_call.function.name,
               tool_call.function.arguments,
-              tool_call.call_id || tool_call.id,
-              tool_call.call_id,
+              tool_call.provider.try(&.call_id) || tool_call.id,
+              tool_call.provider.try(&.call_id),
               tool_call.signature,
               tool_call.additional_params
             )

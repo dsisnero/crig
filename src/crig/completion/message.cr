@@ -133,7 +133,6 @@ module Crig
     end
 
     struct ToolCall
-      property call_id : String?
       property signature : String?
       property additional_params : JSON::Any?
       getter id : String
@@ -143,7 +142,6 @@ module Crig
       def initialize(
         id : String,
         @function : ToolFunction,
-        @call_id : String? = nil,
         @signature : String? = nil,
         additional_params : JSON::Any? = nil,
         @provider : ProviderCallId? = nil,
@@ -152,16 +150,19 @@ module Crig
         @additional_params = AdditionalParams.normalize(additional_params)
       end
 
+      # This call with its provider correlator (the wire's own id, which a
+      # dual-identifier wire issues beside an output-item id).
       def with_call_id(call_id : String) : self
-        self.class.new(@id, @function, call_id, @signature, @additional_params, @provider)
+        provider = ProviderCallId.new(call_id, @provider.try(&.item_id))
+        self.class.new(@id, @function, @signature, @additional_params, provider)
       end
 
       def with_signature(signature : String?) : self
-        self.class.new(@id, @function, @call_id, signature, @additional_params, @provider)
+        self.class.new(@id, @function, signature, @additional_params, @provider)
       end
 
       def with_additional_params(additional_params : JSON::Any?) : self
-        self.class.new(@id, @function, @call_id, @signature, additional_params, @provider)
+        self.class.new(@id, @function, @signature, additional_params, @provider)
       end
 
       # The result that answers this call (upstream `ToolCall::result`): it
@@ -172,7 +173,7 @@ module Crig
       end
 
       def wire_call_id : String
-        @provider.try(&.call_id) || @call_id.presence || @id
+        @provider.try(&.call_id) || @id
       end
 
       def self.from_dual_wire(item_id : String, call_id : String, function : ToolFunction) : self
@@ -187,12 +188,6 @@ module Crig
       # The call's fields, for a document that tags them with its own `type`.
       def write_fields(json : JSON::Builder) : Nil
         json.field "id", @id
-        # The port's own pre-v0.43 call identity, kept beside the v0.43
-        # `ProviderCallId` so a restored call still knows the id its provider
-        # gave it.
-        if call_id = @call_id
-          json.field "call_id", call_id
-        end
         if provider = @provider
           json.field "provider", provider
         end
@@ -208,6 +203,12 @@ module Crig
       def self.new(pull : JSON::PullParser) : self
         value = JSON::Any.new(pull)
         object = value.as_h? || raise MessageError.new("Tool call must be a JSON object")
+        # The pre-v0.43 shape named a second id beside `id`; identity is a
+        # provider correlator now (upstream's tagged `CallId`), so a document
+        # carrying it names nothing recoverable and does not load.
+        if object["call_id"]?
+          raise MessageError.new("A tool call states its provider id in provider, not call_id")
+        end
         id = object["id"]?.try(&.as_s?) || raise MessageError.new("Tool call requires id")
         function_value = object["function"]? || raise MessageError.new("Tool call requires function")
         function = ToolFunction.from_json(function_value.to_json)
@@ -216,7 +217,6 @@ module Crig
         new(
           id,
           function,
-          object["call_id"]?.try(&.as_s?),
           signature: object["signature"]?.try(&.as_s?),
           additional_params: object["additional_params"]?,
           provider: provider,
@@ -1488,7 +1488,7 @@ module Crig
         new(
           Kind::ToolCall,
           nil,
-          ToolCall.new(id, ToolFunction.new(name, arguments), nil, nil, nil),
+          ToolCall.new(id, ToolFunction.new(name, arguments)),
         )
       end
 
@@ -1496,7 +1496,7 @@ module Crig
         new(
           Kind::ToolCall,
           nil,
-          ToolCall.new(id, ToolFunction.new(name, arguments), call_id, nil, nil),
+          ToolCall.new(id, ToolFunction.new(name, arguments), provider: ProviderCallId.new(call_id)),
         )
       end
 

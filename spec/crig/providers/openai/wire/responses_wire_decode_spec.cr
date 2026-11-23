@@ -122,8 +122,8 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
       streamed.choice.first.tool_call.try(&.function.name).should eq("lookup")
       streamed.choice.first.tool_call.try(&.function.arguments)
         .should eq(unary.choice.first.tool_call.try(&.function.arguments))
-      streamed.choice.first.tool_call.try(&.call_id)
-        .should eq(unary.choice.first.tool_call.try(&.call_id))
+      streamed.choice.first.tool_call.try(&.provider).try(&.call_id)
+        .should eq(unary.choice.first.tool_call.try(&.provider).try(&.call_id))
       streamed.usage.should eq(unary.usage)
       streamed.response_id.should eq(unary.response_id)
     end

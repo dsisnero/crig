@@ -305,13 +305,15 @@ module Crig
         json = draft.arguments.text.empty? ? parsed.to_json : draft.arguments.text
         part = start(items, Crig::Streaming::PartKind::ToolCall)
         emit(items, Crig::Streaming::StreamEvent.arguments(part, json))
+        # The provider identity the reply stated: the draft's own correlator
+        # when a frame named one, else the id it issued.
+        provider_id = draft.call_id.presence || (draft.provider_issued? ? draft.id : nil)
         call = Crig::Completion::ToolCall.new(
           draft.id,
           Crig::Completion::ToolFunction.new(draft.name, parsed),
-          draft.call_id,
           signature: draft.signature,
           additional_params: draft.additional_params,
-          provider: draft.provider_issued? ? Crig::Completion::ProviderCallId.new(draft.id, draft.item_id) : nil,
+          provider: provider_id.try { |id| Crig::Completion::ProviderCallId.new(id, draft.item_id) },
         )
         emit(
           items,
@@ -343,7 +345,7 @@ module Crig
           draft.arguments.announced = call.function.arguments
           draft.signature = call.signature
           draft.additional_params = call.additional_params
-          draft.call_id = call.call_id
+          draft.call_id = call.provider.try(&.call_id)
         end
         close_call(items, slot)
       end
