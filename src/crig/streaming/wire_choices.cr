@@ -41,10 +41,18 @@ module Crig
               choices << Choice.tool_call_delta(id, id, ToolCallDeltaContent.delta(json))
             end
           in .end?
-            # A closed reasoning part is the legacy surface's whole block, so a
-            # consumer that reads summaries or signatures still sees them.
-            if (content = event.content) && content.kind.reasoning? && (reasoning = content.reasoning)
-              choices << Choice.reasoning(reasoning.id, reasoning.content)
+            if content = event.content
+              # A closed reasoning part is the legacy surface's whole block, so a
+              # consumer that reads summaries or signatures still sees them.
+              if content.kind.reasoning? && (reasoning = content.reasoning)
+                choices << Choice.reasoning(reasoning.id, reasoning.content)
+              end
+              # A text part's extras (a message's phase, its citations) ride the
+              # part it closes; the legacy surface states them as their own
+              # choice, which `from_raw_choices` attaches to the open text part.
+              if content.kind.text? && (params = content.text.try(&.additional_params))
+                choices << Choice.text_additional_params(params)
+              end
             end
             announce_closed_part(choices, event.content)
           in .start?

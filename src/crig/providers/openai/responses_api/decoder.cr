@@ -125,6 +125,7 @@ module Crig
           @anonymous_text = nil
           @anonymous_text_slot = nil
           @delta_text_items = Set(String).new
+          @part_params = {} of Int32 => JSON::Any
           @delta_text_slots = Set(Int64).new
           @unattributed_text_delta = false
           @extras_items = Set(String).new
@@ -397,7 +398,7 @@ module Crig
             next unless item
 
             extras = message_item_extras(item, several)
-            writer.text_params(part, extras) if extras
+            write_text_params(part, extras, writer) if extras
           end
           return unless part = @anonymous_text
 
@@ -405,7 +406,7 @@ module Crig
           return unless item
 
           extras = message_item_extras(item, several)
-          writer.text_params(part, extras) if extras
+          write_text_params(part, extras, writer) if extras
         end
 
         # The message item a text part belongs to: its own id first, then the
@@ -505,7 +506,7 @@ module Crig
             end
           end
           if (slot = part) && (params = extras)
-            writer.text_params(slot, params)
+            write_text_params(slot, params, writer)
           end
         end
 
@@ -516,6 +517,15 @@ module Crig
           return right unless left
 
           merge_extras_value(left, right)
+        end
+
+        # Give a text part `params`, merged with what the part already states so
+        # a later statement (a phase after annotations) adds to it rather than
+        # replacing it.
+        private def write_text_params(slot : Int32, params : JSON::Any, writer : ResponsesWriter) : Nil
+          merged = @part_params[slot]?.try { |previous| merge_extras_value(previous, params) } || params
+          @part_params[slot] = merged
+          writer.text_params(slot, merged)
         end
 
         # Two extras documents on one part: a hash merges key by key, an array
@@ -566,7 +576,7 @@ module Crig
             # states two cited parts keeps both (a shallow merge kept the last).
             merge_content_extras(merged, params)
           end
-          writer.text_params(part, extras) if extras
+          write_text_params(part, extras, writer) if extras
           note_extras(output_index, message.id)
         end
 

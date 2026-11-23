@@ -1,4 +1,5 @@
 require "../spec_helper"
+require "./responses_wire_fold"
 
 # The turns several Responses specs fold (upstream
 # `providers/openai/responses_api/wire/tests.rs`, `streaming/tests.rs`): a
@@ -70,11 +71,10 @@ module Crig::Providers::OpenAI::ResponsesFoldFixtures
     Crig::Providers::OpenAI::CompletionResponsePayload.from_json(body).to_completion_response
   end
 
-  # The streamed fold of a turn, as the model's `stream` does.
+  # The streamed fold of a turn, through the Responses wire as the model's
+  # `completion` folds a gateway that always streams.
   def self.model_folded_stream(events : Array(JSON::Any)) : Crig::Completion::CompletionResponse(JSON::Any)
-    Crig::Providers::OpenAI::ResponsesCompletionModel.new(
-      Crig::Providers::OpenAI::Client.new("test-key"), "gpt-4o"
-    ).completion_from_sse(sse(events))
+    responses_wire_fold(events)
   end
 
   def self.event(type : String, sequence : Int64, fields : Hash(String, JSON::Any) = {} of String => JSON::Any) : JSON::Any

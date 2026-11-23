@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "../../../support/responses_wire_fold"
 
 # Upstream `responses_api/streaming/tests.rs`'s
 # `several_messages_each_keep_their_phase_and_id`: a reply with several message
@@ -77,10 +78,7 @@ module Crig::Providers::OpenAI
 
     # Every text block a streamed reply ends with, in order.
     def self.streamed_texts(events : Array(JSON::Any)) : Array(Crig::Completion::Text)
-      raw_choices = model.parse_streaming_choices(body(events))
-      response = Crig::StreamingCompletionResponse(
-        Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-      ).from_raw_choices(raw_choices)
+      response = responses_wire_fold(events)
       response.choice.to_a.select(&.kind.text?).compact_map(&.text)
     end
 

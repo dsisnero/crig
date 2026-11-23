@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "../../../support/responses_wire_fold"
 
 module Crig::Providers::OpenAI
   # Helpers mirroring upstream `responses_api/streaming/tests.rs` fixtures for
@@ -74,10 +75,7 @@ module Crig::Providers::OpenAI
 
     # The single aggregated text item a streamed reply ends with, if any.
     def self.ended_text(events : Array(JSON::Any)) : Crig::Completion::Text?
-      raw_choices = model.parse_streaming_choices(body(events))
-      response = Crig::StreamingCompletionResponse(
-        Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-      ).from_raw_choices(raw_choices)
+      response = responses_wire_fold(events)
 
       text_items = response.choice.to_a.select(&.kind.text?)
       text_items.size.should eq(1)
@@ -171,25 +169,19 @@ module Crig::Providers::OpenAI
           "arguments":"{\\"q\\":\\"rust\\"}","status":"completed"
         }))
         message = ResponsesCitationFixtures.annotated_message("msg_1", [{"Rust is fast.", [citation]}])
-        raw_choices = ResponsesCitationFixtures.model.parse_streaming_choices(
-          ResponsesCitationFixtures.body([
-            ResponsesCitationFixtures.text_delta("msg_1", 0, 0, 1, "Rust is fast."),
-            JSON.parse(%({
+        response = responses_wire_fold([
+          ResponsesCitationFixtures.text_delta("msg_1", 0, 0, 1, "Rust is fast."),
+          JSON.parse(%({
               "type":"response.output_item.added","output_index":1,"sequence_number":2,"item":#{call.to_json}
             })),
-            JSON.parse(%({
+          JSON.parse(%({
               "type":"response.function_call_arguments.delta","item_id":"fc_1","output_index":1,
               "sequence_number":3,"delta":"{\\"q\\":\\"rust\\"}"
             })),
-            ResponsesCitationFixtures.item_done(0, 4, message),
-            ResponsesCitationFixtures.item_done(1, 5, call),
-            ResponsesCitationFixtures.completed_with(6, [message, call]),
-          ])
-        )
-
-        response = Crig::StreamingCompletionResponse(
-          Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-        ).from_raw_choices(raw_choices)
+          ResponsesCitationFixtures.item_done(0, 4, message),
+          ResponsesCitationFixtures.item_done(1, 5, call),
+          ResponsesCitationFixtures.completed_with(6, [message, call]),
+        ])
         text_items = response.choice.to_a.select(&.kind.text?)
         text_items.size.should eq(1)
         ResponsesCitationFixtures.annotations_of(text_items.first.text).should eq([citation])

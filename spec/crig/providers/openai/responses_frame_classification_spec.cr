@@ -51,8 +51,7 @@ module Crig::Providers::OpenAI
         corrupt = FrameClassificationFixtures.completed(1, JSON.parse(%("banana")))
 
         error = expect_raises(Crig::ProviderError) do
-          FrameClassificationFixtures.model.parse_streaming_choices(
-            FrameClassificationFixtures.body([corrupt]))
+          responses_wire_fold([corrupt])
         end
 
         # A data-level defect, not silent truncation: the frame is JSON-shaped
@@ -64,12 +63,10 @@ module Crig::Providers::OpenAI
         unknown = JSON.parse(%({"type":"response.rocket_launch","payload":{"count":3}}))
         terminal = FrameClassificationFixtures.completed(2, FrameClassificationFixtures.usage)
 
-        choices = FrameClassificationFixtures.model.parse_streaming_choices(
-          FrameClassificationFixtures.body([unknown, terminal]))
+        choices, final = responses_wire_choices([unknown, terminal])
 
-        final = choices.compact_map(&.final_response).last?
         final.should_not be_nil
-        final.as(ResponsesStreamingCompletionResponse).usage.total_tokens.should eq(2)
+        final.not_nil!.usage.total_tokens.should eq(2)
         choices.compact_map { |choice| choice.kind.message? ? choice.message : nil }.join.should eq("hi")
       end
     end

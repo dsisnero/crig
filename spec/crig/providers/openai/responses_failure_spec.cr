@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "../../../support/responses_wire_fold"
 
 # Upstream `providers/openai/responses_api/streaming/tests.rs`: a reply the
 # provider failed mid-stream is the provider's failure, not an unknown frame.
@@ -14,10 +15,10 @@ module Crig::Providers::OpenAI
       ResponsesCompletionModel.new(Client.new("test-key"), "gpt-4o")
     end
 
-    # What decoding the reply raises.
+    # What folding the reply through the wire raises.
     def self.failure(events : Array(JSON::Any)) : Crig::ProviderError
       begin
-        model.completion_from_sse(sse(events))
+        responses_wire_fold(events)
       rescue error : Crig::ProviderError
         return error
       end

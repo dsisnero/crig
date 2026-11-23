@@ -3067,85 +3067,42 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A unary call drives the Responses wire (upstream #2538): the wire
+        # builds the body, addresses the endpoint and decodes the reply, and the
+        # driver folds it. `system_instructions_placement` and `strict_tools`
+        # are the wire's own options.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          span = Crig::Span.chat_span("openai", @model, request.preamble, nil)
+          span = Crig::Span.chat_span("openai", @model, request.system_instructions, nil)
+          response = wire_model.call(request)
 
-          payload = build_request(request)
-          response = @client.post_json("/responses", payload.to_json_value.to_json)
-          text = response.body
-
-          if response.status_code >= 400
-            raise Crig::ProviderError
-              .from_http_response(response.status_code, text)
-              .with_provider_request_id(response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
-
-          body = CompletionResponsePayload.from_json(text)
-          if error = body.error
-            raise Crig::ProviderError.provider(error.message)
-          end
-
-          result = parse_completion_response(body)
-          if response = result.raw_response
-            span.record_response_metadata(response) if response.responds_to?(:get_response_id)
-            span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
-          end
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
           span.end_span
-          result
+          response
         end
 
+        # A streamed call drives the same wire: its decoder assembles the turn's
+        # parts, and `WireChoices` presents them as the legacy choice sequence
+        # with the folded turn as the terminal record.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          payload = build_request(request).with_stream(true).to_json_value.as_h
-          response = @client.post_json(
-            "/responses",
-            payload.to_json,
-            {"Accept" => "text/event-stream"}
-          )
-          text = response.body
-
-          if response.status_code >= 400
-            raise Crig::ProviderError
-              .from_http_response(response.status_code, text)
-              .with_provider_request_id(response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
-
-          raw_choices = parse_streaming_choices(text)
-          Crig::StreamingCompletionResponse(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).stream_raw_choices(raw_choices)
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
-        # Fold an event-stream reply into the unary response it stands for: the
-        # turn's content from its deltas and item events, and the terminal
-        # `response.completed` object as the raw record (a gateway that always
-        # streams states no reply document of its own).
-        def completion_from_sse(
-          text : String,
-          provider : String = "openai",
-          repair_envelopes : Bool = false,
-        ) : Crig::Completion::CompletionResponse(JSON::Any)
-          choices = parse_streaming_choices(text, repair_envelopes: repair_envelopes)
-          terminal = choices.compact_map { |choice| choice.final_response.try(&.terminal) }.last?
-          unless terminal
-            # The reply stopped before the provider ended it: the same verdict
-            # the driver reaches when a stream's frames run out (upstream
-            # `ProviderError::Truncated`).
-            raise Crig::ProviderError.truncated
-          end
-
-          streamed = Crig::StreamingCompletionResponse(
-            Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-          ).from_raw_choices(choices)
-
-          Crig::Completion::CompletionResponse(JSON::Any).new(
-            streamed.choice.to_a,
-            terminal.usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
-            terminal.to_json_value,
-            message_id: terminal.output.compact_map(&.message_id).first?,
-            response_id: terminal.id,
-            model: terminal.model.presence,
-            finish_reason: OpenAI.finish_reason_for(terminal.status, terminal.incomplete_details),
-            provider: provider,
+        # The wire this model drives, with the model's own options applied.
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Responses,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = @client.config.responses(@model)
+          wire = wire.with_system_instructions_as_messages if @system_instructions_placement.input_system_messages?
+          wire = wire.with_strict_tools if @strict_tools
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
           )
         end
 

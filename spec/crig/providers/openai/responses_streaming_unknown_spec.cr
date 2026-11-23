@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "../../../support/responses_wire_fold"
 
 module Crig::Providers::OpenAI
   # Drives the Responses streaming decoder with a minimal SSE body, mirroring
@@ -35,13 +36,24 @@ module Crig::Providers::OpenAI
       }.to_json)
     end
 
-    def self.raw_choices(events : Array(JSON::Any)) : Array(RawStreamingChoice(ResponsesStreamingCompletionResponse))
-      model = ResponsesCompletionModel.new(Client.new("test-key"), "gpt-5.3-codex")
-      model.parse_streaming_choices(body(events))
+    # The reply's unmodeled items, as the wire hands them to the consumer.
+    def self.unknown_payloads(events : Array(JSON::Any)) : Array(JSON::Any)
+      frames = events.map { |event| Crig::HttpClient::WireFrame.text(event.to_json) }
+      wire = Crig::Providers::OpenAI::OpenAIConfig
+        .with_key(Crig::Providers::OpenAI::Wire::Dialects::CHATGPT, "test-key")
+        .responses("gpt-5.3-codex")
+      stream = Crig::Driver::Model.new(wire, WireSpecStreamTransport.new(frames))
+        .stream(responses_wire_request)
+      payloads = [] of JSON::Any
+      while item = stream.next_item
+        next unless item.kind.unknown?
+        payloads << item.unknown.not_nil!.value
+      end
+      payloads
     end
 
     def self.unknown_payload(events : Array(JSON::Any)) : JSON::Any?
-      raw_choices(events).find(&.kind.unknown?).try(&.unknown)
+      unknown_payloads(events).first?
     end
   end
 

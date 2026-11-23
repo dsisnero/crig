@@ -64,11 +64,7 @@ module Crig::Providers::OpenAI
         }.to_json),
         completed(output),
       ]
-      choices = model.parse_streaming_choices(sse(events))
-      response = Crig::StreamingCompletionResponse(
-        Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-      ).from_raw_choices(choices)
-      response.choice.to_a.compact_map(&.reasoning)
+      responses_wire_fold(events).choice.to_a.compact_map(&.reasoning)
     end
 
     # The reasoning parts the unary decode of the same output ends with.

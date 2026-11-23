@@ -90,17 +90,17 @@ module Crig::Providers::OpenAI
     def self.folded(
       events : Array(JSON::Any),
       repair_envelopes : Bool = false,
-    ) : Crig::StreamingCompletionResponse(ResponsesStreamingCompletionResponse)
-      raw_choices = model.parse_streaming_choices(body(events), repair_envelopes: repair_envelopes)
-      Crig::StreamingCompletionResponse(ResponsesStreamingCompletionResponse)
-        .from_raw_choices(raw_choices)
+    ) : Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+      choices, _final = responses_wire_choices(events, codex: repair_envelopes)
+      Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+        .from_raw_choices(choices)
     end
 
-    def self.texts(response : Crig::StreamingCompletionResponse(ResponsesStreamingCompletionResponse)) : Array(String)
+    def self.texts(response : Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)) : Array(String)
       response.choice.to_a.compact_map(&.text).map(&.text)
     end
 
-    def self.replayed(response : Crig::StreamingCompletionResponse(ResponsesStreamingCompletionResponse)) : Array(JSON::Any)
+    def self.replayed(response : Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)) : Array(JSON::Any)
       message = response.to_completion_response.message.not_nil!
       InputItem.from_completion_message(message).map(&.to_json_value)
     end
@@ -203,7 +203,8 @@ module Crig::Providers::OpenAI
           "status"    => "incomplete",
         }.to_json))
 
-        [[delta, done], [done]].each do |events|
+        [[delta, done], [done]].each do |variation|
+          events = variation + [ResponsesRestatementFixtures.completed_with(3, [] of JSON::Any)]
           response = ResponsesRestatementFixtures.folded(events)
           response.choice.to_a.none?(&.kind.tool_call?).should be_true
         end
@@ -213,6 +214,7 @@ module Crig::Providers::OpenAI
         response = ResponsesRestatementFixtures.folded([
           ResponsesRestatementFixtures.text_delta("", 0, 0, 1, "still text"),
           ResponsesRestatementFixtures.item_done(0, 2, ResponsesRestatementFixtures.message("", "", content: [] of JSON::Any)),
+          ResponsesRestatementFixtures.completed_with(3, [] of JSON::Any),
         ])
 
         ResponsesRestatementFixtures.texts(response).should eq(["still text"])
@@ -230,6 +232,7 @@ module Crig::Providers::OpenAI
           JSON.parse(%({"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":0,"sequence_number":1,"delta":"thinking"})),
           ResponsesRestatementFixtures.item_done(0, 2, reasoning),
           ResponsesRestatementFixtures.text_delta("msg_1", 1, 0, 3, "the answer"),
+          ResponsesRestatementFixtures.completed_with(4, [] of JSON::Any),
         ])
 
         ResponsesRestatementFixtures.texts(response).should eq(["the answer"])

@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "../../../support/responses_wire_fold"
 
 # Upstream `responses_api/streaming/tests.rs`'s
 # `phase_follows_the_output_slot_when_delta_ids_differ`: a gateway may name a
@@ -72,11 +73,7 @@ module Crig::Providers::OpenAI
     end
 
     def self.streamed_text(events : Array(JSON::Any)) : Crig::Completion::Text?
-      model = ResponsesCompletionModel.new(Client.new("test-key"), "gpt-5.3-codex")
-      raw_choices = model.parse_streaming_choices(body(events))
-      response = Crig::StreamingCompletionResponse(
-        Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse,
-      ).from_raw_choices(raw_choices)
+      response = responses_wire_fold(events, "gpt-5.3-codex")
       text_items = response.choice.to_a.select(&.kind.text?)
       text_items.size.should eq(1)
       text_items.first.text

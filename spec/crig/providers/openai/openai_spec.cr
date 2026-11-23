@@ -189,6 +189,8 @@ data: {"type":"response.output_text.delta","output_index":2,"content_index":0,"s
 
 data: {"type":"response.completed","response":{"id":"resp_stream","object":"response","created_at":1,"status":"completed","model":"gpt-4o","usage":{"input_tokens":3,"input_tokens_details":{"cached_tokens":0},"output_tokens":4,"output_tokens_details":{"reasoning_tokens":1},"total_tokens":7},"output":[],"tools":[]},"sequence_number":8}
 
+
+
 SSE
       }
     end
@@ -201,16 +203,18 @@ SSE
       Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What is 2+5?").build
     )
 
-    items = [] of Crig::StreamedAssistantContent(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse)
+    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
     response.each_item { |item| items << item }
 
-    items.count(&.kind.tool_call_delta?).should eq(3)
+    # The v0.43 writer holds a call's fragments and states them once, when the
+    # part closes: one argument delta, then the whole call.
+    items.count(&.kind.tool_call_delta?).should eq(1)
     items.any? { |item| item.kind.reasoning_delta? && item.reasoning_delta == "thinking" }.should be_true
     items.any? { |item| item.kind.reasoning? && item.reasoning.not_nil!.content.first.summary == "step 1" }.should be_true
     items.any? { |item| item.kind.reasoning? && item.reasoning.not_nil!.encrypted_content == "enc_blob" }.should be_true
     items.any? { |item| item.kind.tool_call? && item.tool_call.not_nil!.function.name == "sum" }.should be_true
     items.any? { |item| item.kind.text? && item.text.not_nil!.text == "7" }.should be_true
-    items.last.final.not_nil!.usage.total_tokens.should eq(7)
+    items.last.final.not_nil!.usage.not_nil!.total_tokens.should eq(7)
 
     http_server.close
   end

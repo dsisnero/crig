@@ -1,4 +1,5 @@
 require "../../../spec_helper"
+require "../../../support/responses_wire_fold"
 
 # Ported from `providers/openai/responses_api/tests.rs` (upstream #2483,
 # #2493, #2531) and `responses_api/streaming/tests.rs`. An echoed metadata
@@ -99,14 +100,12 @@ describe "OpenAI Responses streamed terminal lenient metadata (upstream #2483)" 
       "usage"      => {"input_tokens" => 10, "output_tokens" => 5, "total_tokens" => 15},
       "output"     => [] of JSON::Any,
     }
-    event = {"type" => "response.completed", "sequence_number" => 1, "response" => response}
-    body = "data: #{event.to_json}\n\n"
+    event = JSON.parse({"type" => "response.completed", "sequence_number" => 1, "response" => response}.to_json)
 
-    raw_choices = model.parse_streaming_choices(body)
-    terminal = raw_choices.compact_map(&.final_response).last
+    _choices, final = responses_wire_choices([event], "MiniMax-M2")
 
-    terminal.should_not be_nil
-    terminal.not_nil!.usage.total_tokens.should eq(15)
-    terminal.not_nil!.usage.input_tokens.should eq(10)
+    final.should_not be_nil
+    final.not_nil!.usage.total_tokens.should eq(15)
+    final.not_nil!.usage.input_tokens.should eq(10)
   end
 end
