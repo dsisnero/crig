@@ -177,36 +177,40 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
+        # A unary call drives the route-dispatching wire (upstream's `XAI`
+        # dialect routes through Responses): the wire builds the body, addresses
+        # the endpoint and decodes the reply, and the driver folds it.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          payload = build_request(request).to_json_value
-
-          Crig::Providers::Internal::GenericCompletionModel.send_completion_request(
-            @client,
-            "/v1/responses",
-            payload.to_json,
-            "xai",
-            @model,
-            request.preamble,
-          ) do |body|
-            parsed = ApiResponse(CompletionResponse).from_json_value(body) { |value| CompletionResponse.from_json(value.to_json) }
-            if error = parsed.error
-              raise Crig::ProviderError.provider(error.message)
-            end
-            response_body = parsed.ok || raise Crig::ProviderError.response("xAI response did not include a success payload")
-            response_body.to_crig_response
-          end
+          span = Crig::Span.chat_span("xai", @model, request.system_instructions, nil)
+          response = wire_model.call(request)
+          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(response))
+          span.record_token_usage(response.usage)
+          span.end_span
+          response
         end
 
+        # A streamed call drives the same wire: its decoder assembles the turn's
+        # parts, and `WireChoices` presents them as the legacy choice sequence
+        # with the folded turn as the terminal record.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          XAI.send_xai_streaming_request(@client, @model, build_request(request))
+          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
+          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
+            .stream_raw_choices(choices, final)
         end
 
-        # A request the adapter cannot build is reported as the request failure
-        # it is (`Crig::EncodeError` converts only into `ProviderError::Request`).
-        private def build_request(request : Crig::Completion::Request::CompletionRequest) : XAICompletionRequest
-          XAICompletionRequest.from_request(@model, request, @strict_tools)
-        rescue error : Crig::EncodeError
-          raise error.into_provider_error
+        # `strict: true` on every function schema, as the wire's own opt-in says.
+        private def wire_model : Crig::Driver::Model(
+          Crig::Providers::OpenAI::Wire::OpenAiWire,
+          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
+        )
+          wire = @client.config.completion(@model)
+          wire = wire.with_strict_tools if @strict_tools
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
+            ),
+          )
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

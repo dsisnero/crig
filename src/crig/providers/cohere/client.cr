@@ -156,6 +156,18 @@ module Crig
         def completion_model(model : String) : Crig::Providers::Cohere::CompletionModel
           CompletionModel.new(self, model)
         end
+
+        # The chat wire for `model`, bound to a transport rooted at this
+        # client's API root (upstream `Client::completion`): a caller drives the
+        # wire directly, and `CompletionModel#stream` does.
+        def completion(model : String) : Crig::Driver::Model(Wire::Chat, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            Wire::Chat.new(config, model),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
+        end
       end
     end
   end

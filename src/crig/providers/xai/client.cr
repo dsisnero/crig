@@ -64,6 +64,25 @@ module Crig
           Crig::Providers::XAI::CompletionModel.new(self, model)
         end
 
+        # The configuration this client states (upstream's `XAI` dialect): the
+        # credential and the API root its routes are built from.
+        def config : Crig::Providers::OpenAI::OpenAIConfig
+          Crig::Providers::OpenAI::OpenAIConfig
+            .with_key(Crig::Providers::OpenAI::Wire::Dialects::XAI, @api_key.token)
+            .with_base_url(@base_url)
+        end
+
+        # The completion wire for `model`, bound to a transport rooted at this
+        # client's API root. xAI's dialect routes through Responses by default.
+        def completion(model : String) : Crig::Driver::Model(Crig::Providers::OpenAI::Wire::OpenAiWire, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          Crig::Driver::Model.new(
+            config.completion(model),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
+        end
+
         def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
           all_headers = HTTP::Headers{
             "Authorization" => "Bearer #{@api_key.token}",

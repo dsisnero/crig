@@ -370,10 +370,14 @@ describe Crig::Providers::Cohere::CompletionModel do
   it "does not synthesize a terminal response for a truncated Cohere stream" do
     http_server = HTTP::Server.new do |context|
       context.response.content_type = "text/event-stream"
+      # A dispatched SSE event ends with a blank line, so the body ends with
+      # two newlines after its last event.
       context.response.print <<-SSE
 data: {"type":"message-start","id":"msg_1"}
 
 data: {"type":"content-delta","delta":{"message":{"content":{"text":"hi"}}}}
+
+
 
 SSE
     end
@@ -389,13 +393,15 @@ SSE
 
     model = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
       .completion_model(Crig::Providers::Cohere::COMMAND_R)
-    stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
-    items = [] of Crig::StreamedAssistantContent(Crig::Providers::Cohere::Streaming::StreamingCompletionResponse)
-    stream.each_item { |item| items << item }
+    # A stream that stops without `message-end` is truncation: the wire reports
+    # it through the decoder's end-of-frames verdict, and no terminal record is
+    # synthesized for the reply.
+    error = expect_raises(Crig::ProviderError) do
+      stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+      stream.each_item { |_item| }
+    end
 
-    items.select(&.kind.text?).map { |item| item.text.not_nil!.text }.should eq(["hi"])
-    items.any?(&.kind.final?).should be_false
-    stream.to_completion_response.raw_response.should be_nil
+    error.truncated?.should be_true
 
     http_server.close
   end
@@ -406,6 +412,8 @@ SSE
       context.response.print <<-SSE
 data: {"type":"message-end"}
 
+
+
 SSE
     end
 
@@ -421,7 +429,7 @@ SSE
     model = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
       .completion_model(Crig::Providers::Cohere::COMMAND_R)
     stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
-    items = [] of Crig::StreamedAssistantContent(Crig::Providers::Cohere::Streaming::StreamingCompletionResponse)
+    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
     stream.each_item { |item| items << item }
 
     items.size.should eq(1)

@@ -55,8 +55,13 @@ describe Crig::Providers::XAI::Client do
     server = FakeOpenAIChatServer.new do |_request|
       {
         content_type: "application/json",
-        body:         %({
+        # A Responses reply states its `object` and `status`; the wire's
+        # decoder validates them.
+        body: %({
           "id":"resp_xai",
+          "object":"response",
+          "created_at":1700000000,
+          "status":"completed",
           "model":"grok-3",
           "output":[
             {
@@ -104,8 +109,12 @@ describe Crig::Providers::XAI::Client do
     spawn { http_server.listen }
 
     client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    client.completion_model(Crig::Providers::XAI::GROK_4)
-      .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    # The request states `stream: true` with no `additional_params`; the reply
+    # ends without a terminal record, which the wire reports as truncation.
+    expect_raises(Crig::ProviderError) do
+      client.completion_model(Crig::Providers::XAI::GROK_4)
+        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+    end
 
     requests.first["stream"].as_bool.should be_true
     http_server.close
