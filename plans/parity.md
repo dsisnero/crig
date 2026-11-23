@@ -184,23 +184,34 @@ the mechanism it uses or the divergence it records), and Phase 3's client
 collapse and Phase 1's data-shape items are post-v0.43 work, not port gaps.
 
 **`plans/v43.md`'s checkboxes were reconciled against the code (2026-11-22):**
-35 were unticked although the plan calls most of their phases complete. 19 are
-now ticked after checking what they name — 13 umbrella parents whose children
-were all landed (the wire module, the smaller model layer, the Phase 5 round
-trips, the telemetry opt-in, Phase 9's credential-redaction and model-family
-legs, Phase 10's embedding builders, Phase 11's media wires and builders,
-Phase 13's boilerplate drain and the 1,293-row triage) and six single items
-with concrete artifacts (provider clients own their transport, the driver's
-identity stamping, the `CachedContentClient` retirement, the erased-handler
-runtime, the attempt endings, and the call's span in streamed openings).
-**16 remain open**, and they are the real residue: Phase 1's two (the
-stream-vocabulary child below), Phase 2's wire-boundary-independence spec,
-Phase 3's five client-collapse items, Phase 4's modality-span item, Phase 6's
-three projector/span items, Phase 9's two (the legacy Responses fold and the
-docs-only provider-removal ledger), Phase 11's media spans, and Phase 13's
-manifest re-run — which names a concrete gap (the test manifest lists 4 of the
-37 `driver/tests.rs` cells), so "Phase 13 complete" and that checkbox should not
-both be true; regenerating the manifest is the work.
+35 were unticked although the plan calls most of their phases complete. **26 are
+now ticked** after checking what they name or landing the missing piece: 13
+umbrella parents whose children were all landed, six single items with concrete
+artifacts (provider clients own their transport, the driver's identity
+stamping, the `CachedContentClient` retirement, the erased-handler runtime, the
+attempt endings, the call's span in streamed openings), Phase 2's
+wire-boundary-independence spec (`spec/crig/wire/decoded_identity_spec.cr`, 4
+cells), Phase 4's and Phase 6's/Phase 11's modality spans
+(`spec/crig/telemetry/modality_spans_spec.cr`, 3 cells), Phase 6's projector
+parent (the shared `EmbeddingProjection` for all eight embedding wires, 6
+cells), Phase 9's provider-removal record, and Phase 13's boilerplate drain.
+**9 remain open, in three workstreams**:
+1. **The Responses pre-wire fold** (Phase 1's stream-vocabulary child, Phase 1's
+   parent and Phase 9's legacy-fold row are the same slice): move
+   `ResponsesCompletionModel#completion`/`#stream` and `completion_from_sse` onto
+   `OpenAI::Responses`, delete `parse_streaming_choices`, and re-point the ten
+   spec files that call it (listed in `plans/v43.md`).
+2. **Phase 3's client collapse** (five boxes): `Provider` + `Has*`, the erased
+   transport default, per-provider configuration preservation, the conformance
+   specs, and the env-reader adoption (every configuration still reads `ENV`
+   directly instead of `Client.required_env_var`/`optional_env_var`, whose
+   not-valid-Unicode refusal those helpers own).
+3. **Phase 13's test-manifest reconciliation**: the generator/check sees only a
+   bare `#[test]` + plain `fn`, so `#[tokio::test]` cells are invisible (4 of 31
+   in `driver/tests.rs`). Teaching it to see them is one change, but the
+   port-inventory gate then demands a ledger row for each — **361** test ids
+   have none, so discovery and reconciliation must land together. The refresh's
+   curation-loss defect is already fixed (`ParityInventory.existing_rows`).
 
 **The Gemini Interactions wire landed** (2026-11-21, all 21 rows) —
 `src/crig/providers/gemini/interactions_api/`:
