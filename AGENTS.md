@@ -102,10 +102,11 @@ of every session:
    Then open the hits and grep their names. A hit for the symbol you were about
    to write means replace it or register its retirement (see
    [Definition of done](#definition-of-done-for-every-feature-required)), never a
-   second implementation. If it times out — its embedding provider is
-   unreachable, which happened for a whole session on 2026-11-21 — fall back to
-   `rg` plus every `crystal_refs` file the ledger rows name, and say in the
-   commit that the sweep was name-based. After landing, its sibling
+   second implementation. If it times out (its embedding provider unreachable —
+   it happened for a whole session on 2026-11-21) **or the `chiasmus` server is
+   not connected at all** (the Code Mode catalog can drop the namespace for a
+   session), fall back to `rg` plus every `crystal_refs` file the ledger rows
+   name, and say in the commit that the sweep was name-based. After landing, its sibling
    `chiasmus_graph(analysis: "dead-code")` shows whether the new type is
    reachable from anything but specs.
 4. Run `make format`, `make lint`, `make test` and `make inventory` before

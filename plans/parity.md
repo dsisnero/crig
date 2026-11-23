@@ -34,7 +34,11 @@ that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` move
 is visible and can only fall. The
 generated manifests are 2,688 API items and 1,378 tests.
 
-**Phase 1 has started.** The 1,729 are mostly *discovery renames*
+**Phase 0's triage and re-base are done** — only its fixture extraction and the
+surviving-corpus re-read remain, and the phase that needs a fixture owns it.
+**Phase 1 has landed three slices** (the cost of a turn, the vector-search
+surface, the media constructors) and is down to `ToolName` and the
+non-exhaustive guard. The 1,729 `missing` rows are mostly *discovery renames*
 (v0.44 turned free functions into inherent methods, split modules and
 reorganized the provider suites), so each phase starts by re-pointing rows at the
 cells that already carry the behavior; what survives that is the real gap.
@@ -120,45 +124,79 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Where we are, in one sentence.** **The vendor is re-pinned to `rig-core`
-v0.44.0** (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`), the ledger is re-based
-onto it (**4,066 rows: 2,160 `ported`, 177 divergences, 1,729 `missing`**, all
-registered by phase), and the generated manifests are regenerated — **nothing of
-v0.44.0 is ported yet**.
+**State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
+(`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
+(**4,066 rows: 2,160 `ported`, 177 `intentional_divergence`, 1,729 `missing`**,
+every missing row naming the phase that owns it); **Phase 0's triage and re-base
+are done and Phase 1 has landed three slices**; and every gate is green at
+`HEAD`.
 
-**The next work item (Phase 0, in this order):**
+**What the 2026-11-23 session did** (`git log --oneline` has the detail):
 
-1. **Adopt the corpus policy**: `tests/serde_policy_allowlist.txt` (new) names
-   which serde shapes may be relaxed; the port states the same policy in one
-   spec-read table instead of per-type exceptions. Then re-read the surviving
-   v0.43 corpus files against their v0.44 bodies (`pull_protocol.rs`,
-   `openai_responses_websocket.rs`, `websocket_off_runtime.rs`) — a modified body
-   can weaken a cell the port already claims.
-2. **Extract the fixtures Phases 1–6 start red against** (an `option_matrix`
-   golden, catalog lookups, per-provider extras round-trips, unary/streamed
-   `raw` parity pairs, history replay targets, citation spans).
-3. **Start the drain with Phase 1's cluster** (51 ids) as the model for the rest:
-   re-point a row when a cell already carries the behavior, port it when the gap
-   is real, and lower the ceiling in the same commit.
+- re-pinned to v0.44.0 and opened [plans/v44.md](./v44.md) (17 phases), with the
+  369-row path triage and the 6,097-row per-declaration drift;
+- re-based the ledger (4,082 → 4,066; 2,319 untouched, 9 moved, 1,754 v0.43 ids
+  dropped with their record in `v44_delta_symbols.tsv`, 1,738 registered
+  `missing`), regenerated the manifests (2,688 API items, 1,378 tests) and moved
+  the triage ratchet 0 → 1,738;
+- fixed the corpus the pin deleted: 16 upstream cassettes now live in
+  `spec/cassettes/` and `Crig::Cassette` resolves local-copy-first;
+- triaged all 20 deleted upstream test suites (fixture moves by #2713/#2720 — no
+  behavior lost) and re-pointed the verify door;
+- **Phase 1, slice 1** — `Crig::Completion::Cost` + `Usage#cost` with v0.44's sum
+  rules (`src/crig/completion/{cost,usage}.cr`);
+- **Phase 1, slice 2** — the vector-search surface (#2683): `additional_params`
+  gone, `VectorStoreError::SamplesOutOfRange`;
+- **Phase 1, slice 3** — media constructors name their encoding (#2685):
+  `audio_base64`, `document_text`, new `document_base64`;
+- wrote the re-pin procedure down (this file + `AGENTS.md` + `docs/resuming.md`).
 
-The deletion triage, the ledger re-base, the manifest regeneration and the
-`crystal_refs` re-points are **done** (2026-11-23); the `VerifyClient` retirement
-is registered in `plans/v44.md` Phase 3's **Deferred into this phase** list.
+**The next work item, in order:**
 
-Then Phase 1 (`TYPED_OPTIONS` `P1`: `Usage.cost`, constructors, non-exhaustive
-enums) — and **do not start any provider phase before Phases 1–6 land**: the
-upstream stack is cumulative, and a wire ported early has to be ported twice.
+1. **Phase 1 → `ToolName` (#2689).** A typed tool name for tool definitions,
+  tool choices and MCP tool lists, rejecting an empty name, with serde that
+  validates too. Port it where the port's names live —
+  `src/crig/completion/message.cr` (`ToolDefinition`, `ToolChoice`) and the
+  `src/crig/tool/` definitions — then re-point the wire encoders that spell a
+  tool name by hand. Cells: `spec/crig/completion/tool_definition_spec.cr` and
+  `spec/crig/tool/`. Red first: an empty name is refused at construction *and*
+  on decode. Phase 12 owns the thread-through; this phase only lands the type and
+  its own cells.
+2. **Phase 1 → the non-exhaustive guard (#2735).** Upstream marks the enums it
+  expects to grow `#[non_exhaustive]`; Crystal has no equivalent, so each
+  affected `case … in` gets an `else` that answers a refusal rather than
+  pretending exhaustiveness, the type's doc comment says where the guard lives,
+  and one spec walks the list so a new enum cannot opt out silently. Record the
+  divergence per type.
+3. **Phase 1 closes except the catalog-priced path**, which waits on Phase 3's
+  table (`CacheRates`/`CacheCost` re-pointed at `Catalog::Pricing`).
+4. **Then Phase 2 — `GenerationOptions`**, the gate for every provider phase.
+  Build the **`option_matrix` golden first** (`options/merge` + `FinalBody` +
+  `Mapping`/`OptionMap`, with the three source guards the upstream
+  `TYPED_OPTIONS` stack names), because every wire's `map_options` is checked
+  against it.
 
-**The one thing not to misread:** the ledger's **1,729 `missing` rows are the
-drain, not a verdict on the port.** Most are discovery renames (v0.44 turned free
-functions into inherent methods, split modules, and reorganized the provider
-suites), so the first task in each phase is to re-point the row at the cell that
-already carries the behavior — and only what is left after that is a real gap.
-The marker ceiling in `spec/crig/ledger_triage_spec.cr` (0 → 1,738 → 1,729)
-records the
-bucket and can only fall; a row leaves it either by naming the cell that covers
-it or by naming the gap and its phase. Never raise the ceiling to add rows, and
-never claim `ported` without a cell.
+**Before changing code after a reset**, confirm the baseline:
+
+```bash
+make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
+make inventory
+# 532 files, 0 failures; 4,222 examples, 0 failures; 4,066 items, 0 stale
+```
+
+**Three traps to keep in view.**
+
+- **Provider phases are blocked until Phases 1–6 land.** The upstream
+  `TYPED_OPTIONS` stack is cumulative; a wire ported early is ported twice.
+- **The 1,729 `missing` rows are the drain, not a verdict.** Most are discovery
+  renames — v0.44 turned free functions into inherent methods, split modules and
+  reorganized the test suites — so each phase starts by re-pointing rows at the
+  cell that already carries the behavior. The ceiling in
+  `spec/crig/ledger_triage_spec.cr` (1,729) only falls, lowered in the same
+  commit that drains rows.
+- **Do not "fix" a red gate by widening a ratchet**, bulk-marking rows, or
+  appending to the ledger across versions. `plans/parity.md`'s *Re-pinning
+  upstream* section records what each of those cost.
 
 #### Superseded: the v0.43.0 closure record
 
@@ -438,30 +476,33 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 0 — the ledger re-base** (v0.44.0). Re-base
-   `plans/inventory/rust_port_inventory.tsv` onto
-   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`, regenerate both manifests, re-point
-   the refs the pin invalidates, and get `make inventory` green again. The delta
-   and the 27 deletions are already recorded in
-   [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md); what is open is the
-   work itself.
-2. **Phase 0 — deletion triage and fixtures.** Decide each deleted upstream test
-   (three `tests/*.rs`, seventeen test files under `src/`) against the file that
-   carries the behavior now, before any Crystal cell is retired, and extract the
-   fixtures phases 1–6 start red against.
-3. **Phase 1 — make room.** `Usage.cost`, the named constructors, the
-   non-exhaustive-enum guard, one name for the unknown-finish-reason setting, and
-   the `StreamEvent`/`MultiTurnStreamItem` round trip.
-4. **Phase 2 — typed generation options**, then Phases 3–6 in order. Nothing in
-   Phases 7–14 starts before Phase 6 is green.
+1. **Phase 1 — `ToolName` (#2689)**, then **the non-exhaustive guard (#2735)**.
+   Both are constructor/type work with no dependency on the option stack; each is
+   a red-first cell plus its ledger rows. Details in
+   [Pick up here](#pick-up-here-next-session).
+2. **Phase 1 closes** once those land, except the **catalog-priced path**
+   (`CacheRates`/`CacheCost` → `Catalog::Pricing`), which waits on Phase 3.
+3. **Phase 2 — typed generation options** (`GenerationOptions`, `OptionMap`,
+   `Mapping`, `request_params`/`FinalBody`), with the `option_matrix` golden built
+   first. This is the gate for every provider phase.
+4. **Phases 3–6 in order** (catalog + connect-by-reference, provider
+   options/extras, one `raw` shape + the driver fold, history/provenance/
+   citations). **Nothing in Phases 7–14 starts before Phase 6 is green** — the
+   upstream `TYPED_OPTIONS` stack is cumulative.
+5. **Phase 0's leftovers are fixtures, not code**: the `option_matrix` golden and
+   the catalog/extras/raw-parity/history/citation fixtures above. The serde wall
+   moved to Phase 5 (it guards the classify/decode boundary), and the
+   unknown-finish-reason model to Phase 6.
 
 **Already registered — do not re-port:** every v0.43.0 phase is closed; the
 `Provider`/`Has*`/`BoxedHttpClient` items in
 [plans/next-target.md](./next-target.md) are **still not in the pin** (re-checked
 against v0.44.0: `grep -rn 'trait Provider\b\|trait Has[A-Z]\|BoxedHttpClient'
 vendor/rig/crates/rig-core/src/` finds nothing), so they stay post-v0.44 work;
-and v0.44.0's own client work (#2691's consistent constructors, the verify move)
-is Phase 3, not a revival of the collapse.
+v0.44.0's own client work (#2691's consistent constructors, the verify move) is
+Phase 3, not a revival of the collapse; and the `VerifyClient` traits, the serde
+wall and `StopReason`/`turn_failure` are each registered in their phase's
+**Deferred into this phase** list.
 
 ### Gate baseline
 
