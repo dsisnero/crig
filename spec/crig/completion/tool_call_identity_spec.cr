@@ -51,6 +51,46 @@ describe "a tool call's identity (v0.43)" do
     roundtrip.wire_call_id.should eq(call.id)
   end
 
+  it "refuses an empty tool name on the call side, as the result side does" do
+    # Upstream's `ToolName` cannot hold `""`, so a call name is never empty; the
+    # port states the same invariant in both constructors.
+    expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
+      Crig::Completion::ToolFunction.new("", JSON.parse("{}"))
+    end
+    expect_raises(Crig::Completion::MessageError, /tool result name cannot be empty/) do
+      Crig::Completion::ToolResult.new("call-1", "", [Crig::Completion::ToolResultContent.text("ok")])
+    end
+  end
+
+  it "carries a streamed delta's identity without a placeholder call" do
+    # A delta has no call yet: it carries the correlators the fragments are
+    # keyed by. Upstream's delta content holds no `ToolFunction` at all, so the
+    # port keeps no placeholder one (which is what let a nameless call exist).
+    delta = Crig::StreamedAssistantContent(String).tool_call_delta(
+      "call-1",
+      "internal-1",
+      Crig::ToolCallDeltaContent.delta("{\"x\":1}"),
+    )
+
+    delta.kind.tool_call_delta?.should be_true
+    delta.tool_call.should be_nil
+    delta.tool_call_id.should eq("call-1")
+    delta.internal_call_id.should eq("internal-1")
+    delta.content.not_nil!.value.should eq("{\"x\":1}")
+  end
+
+  it "keeps a raw delta's id reachable without a call" do
+    choice = Crig::RawStreamingChoice(String).tool_call_delta(
+      "call-1",
+      "internal-1",
+      Crig::ToolCallDeltaContent.name("add"),
+    )
+
+    choice.kind.tool_call_delta?.should be_true
+    choice.id.should eq("call-1")
+    choice.tool_call.should be_nil
+  end
+
   it "builds the result that answers it, under the same id and name" do
     call = Crig::Completion::ToolCall.new("call_1", identity_function)
     result = call.result([Crig::Completion::ToolResultContent.text("42")])

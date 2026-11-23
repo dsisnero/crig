@@ -265,6 +265,10 @@ module Crig
     getter kind : Kind
     getter text : Crig::Completion::Text?
     getter tool_call : Crig::Completion::ToolCall?
+    # The provider's correlator for a call still arriving as fragments. A delta
+    # has no call yet, so it states this instead of a placeholder `ToolCall`
+    # (upstream's `ToolCallDelta` carries no `ToolFunction` at all).
+    getter tool_call_id : String?
     getter internal_call_id : String?
     getter content : ToolCallDeltaContent?
     getter reasoning : Crig::Completion::Reasoning?
@@ -276,6 +280,7 @@ module Crig
       @kind : Kind,
       @text : Crig::Completion::Text? = nil,
       @tool_call : Crig::Completion::ToolCall? = nil,
+      @tool_call_id : String? = nil,
       @internal_call_id : String? = nil,
       @content : ToolCallDeltaContent? = nil,
       @reasoning : Crig::Completion::Reasoning? = nil,
@@ -294,11 +299,7 @@ module Crig
     end
 
     def self.tool_call_delta(id : String, internal_call_id : String, content : ToolCallDeltaContent) : self
-      placeholder = Crig::Completion::ToolCall.new(
-        id,
-        Crig::Completion::ToolFunction.new("", JSON.parse("null"))
-      )
-      new(Kind::ToolCallDelta, tool_call: placeholder, internal_call_id: internal_call_id, content: content)
+      new(Kind::ToolCallDelta, tool_call_id: id, internal_call_id: internal_call_id, content: content)
     end
 
     def self.reasoning(reasoning : Crig::Completion::Reasoning) : self
@@ -317,8 +318,9 @@ module Crig
       new(Kind::Unknown, unknown: payload)
     end
 
+    # The call's id: a whole call's own, or a delta's correlator.
     def id : String?
-      @tool_call.try(&.id)
+      @tool_call.try(&.id) || @tool_call_id
     end
 
     def message : String?

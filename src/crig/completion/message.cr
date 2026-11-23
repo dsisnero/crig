@@ -103,6 +103,7 @@ module Crig
       getter arguments : JSON::Any
 
       def initialize(@name : String, @arguments : JSON::Any)
+        raise MessageError.new("A tool name cannot be empty") if @name.empty?
       end
     end
 
