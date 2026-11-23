@@ -103,6 +103,11 @@ the divergence it records (the `partial` bucket was decided row by row on
 2026-11-22: 30 were behaviour already ported under another name, 31 are Rust
 devices with no Crystal counterpart).
 
+**Every v0.43.0 checklist item is closed** (2026-11-22): `plans/v43.md` has no
+open box; the two client-collapse items its first draft carried name symbols the
+pin does not have (`trait Provider`, `trait Has*`, `BoxedHttpClient`) and now
+live in [plans/next-target.md](./next-target.md), which starts the next re-base.
+
 **Phase 13 closed its reconciliation** (2026-11-22): the discovery reads every
 test attribute form (any `#[path::test]`, `async fn`), and the **361** ids it
 exposes now have ledger rows — all `ported`, with the eight websocket
