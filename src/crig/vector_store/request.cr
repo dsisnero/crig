@@ -312,14 +312,12 @@ module Crig
       getter query : String
       getter samples : UInt64
       getter threshold : Float64?
-      getter additional_params : JSON::Any?
       getter filter : F?
 
       def initialize(
         @query : String,
         @samples : UInt64,
         @threshold : Float64? = nil,
-        @additional_params : JSON::Any? = nil,
         @filter : F? = nil,
       )
       end
@@ -340,13 +338,6 @@ module Crig
           json.field "query", @query
           json.field "samples", @samples
           json.field "threshold", @threshold
-          json.field "additional_params" do
-            if params = @additional_params
-              params.to_json(json)
-            else
-              json.null
-            end
-          end
           json.field "filter" do
             if filter = @filter
               filter.to_json(json)
@@ -371,7 +362,6 @@ module Crig
           else              raise FilterError.type_error("A threshold must be a number")
           end
         end
-        additional_params = present(hash["additional_params"]?)
         filter = present(hash["filter"]?).try do |entry|
           {% if F == JSON::Any %}
             entry
@@ -386,7 +376,6 @@ module Crig
           query,
           samples,
           threshold: threshold,
-          additional_params: additional_params,
           filter: filter,
         )
       end
@@ -403,7 +392,6 @@ module Crig
           @query,
           @samples,
           threshold: @threshold,
-          additional_params: @additional_params,
           filter: mapped_filter,
         )
       end
@@ -414,7 +402,6 @@ module Crig
           @query,
           @samples,
           threshold: @threshold,
-          additional_params: @additional_params,
           filter: mapped_filter,
         )
       end
@@ -426,39 +413,30 @@ module Crig
       getter query_value : String?
       getter samples_value : UInt64?
       getter threshold_value : Float64?
-      getter additional_params_value : JSON::Any?
       getter filter_value : F?
 
       def initialize(
         @query_value : String? = nil,
         @samples_value : UInt64? = nil,
         @threshold_value : Float64? = nil,
-        @additional_params_value : JSON::Any? = nil,
         @filter_value : F? = nil,
       )
       end
 
       def query(query : String) : self
-        self.class.new(query, @samples_value, @threshold_value, @additional_params_value, @filter_value)
+        self.class.new(query, @samples_value, @threshold_value, @filter_value)
       end
 
       def samples(samples : UInt64 | Int32 | Int64) : self
-        self.class.new(@query_value, samples.to_u64, @threshold_value, @additional_params_value, @filter_value)
+        self.class.new(@query_value, samples.to_u64, @threshold_value, @filter_value)
       end
 
       def threshold(threshold : Float32 | Float64) : self
-        self.class.new(@query_value, @samples_value, threshold.to_f64, @additional_params_value, @filter_value)
-      end
-
-      # Replaces the backend-specific parameters. Any JSON value is accepted
-      # without validation (upstream `additional_params`): the backend decides
-      # what it means.
-      def additional_params(params : JSON::Any) : self
-        self.class.new(@query_value, @samples_value, @threshold_value, params, @filter_value)
+        self.class.new(@query_value, @samples_value, threshold.to_f64, @filter_value)
       end
 
       def filter(filter : F) : self
-        self.class.new(@query_value, @samples_value, @threshold_value, @additional_params_value, filter)
+        self.class.new(@query_value, @samples_value, @threshold_value, filter)
       end
 
       def build : VectorSearchRequest(F)
@@ -472,7 +450,6 @@ module Crig
           query,
           samples,
           threshold: @threshold_value,
-          additional_params: @additional_params_value,
           filter: @filter_value,
         )
       end

@@ -52,7 +52,7 @@ describe "an effect kind" do
 
     EffectKind.retrieve(RetrieveQuery.top_n_ids(a_search)).to_json.should eq(
       %({"effect":"retrieve","query":{"query":"top_n_ids","req":{"query":"cats",) +
-      %("samples":3,"threshold":null,"additional_params":null,"filter":null}}}),
+      %("samples":3,"threshold":null,"filter":null}}}),
     )
   end
 

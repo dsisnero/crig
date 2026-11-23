@@ -1,30 +1,12 @@
 require "../../spec_helper"
 
 # The vector-search request builder (upstream
-# `vector_store::request::VectorSearchRequestBuilder`, #2561): `query` and
-# `samples` are required, and `additional_params` takes any JSON value — the
-# backend decides what it means, so the builder never validates it.
+# `vector_store::request::VectorSearchRequestBuilder`): `query` and `samples` are
+# required. v0.44.0 dropped the backend-specific `additional_params` (#2683) —
+# the field was dead, and its absence is pinned in `request_surface_spec.cr`.
 private alias SearchRequest = Crig::VectorStore::VectorSearchRequest
 
 describe Crig::VectorStore::VectorSearchRequestBuilder do
-  it "accepts any JSON value as additional params" do
-    [
-      JSON.parse(%({"limit":5})),
-      JSON.parse(%([1, 2, 3])),
-      JSON.parse(%("tight")),
-      JSON.parse("7"),
-      JSON.parse("null"),
-    ].each do |params|
-      request = SearchRequest(Crig::VectorStore::Filter(JSON::Any)).builder
-        .query("q")
-        .samples(3)
-        .additional_params(params)
-        .build
-
-      request.additional_params.should eq(params)
-    end
-  end
-
   it "requires a query and a sample count" do
     expect_raises(Crig::BuilderError, /query/) do
       SearchRequest(Crig::VectorStore::Filter(JSON::Any)).builder.samples(3).build

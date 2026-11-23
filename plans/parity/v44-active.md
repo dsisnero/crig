@@ -18,11 +18,11 @@ closed; do not re-open.
 path triage (369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2
 renamed, across 69 commits), its per-declaration twin (`v44_delta_symbols.tsv`,
 6,097 rows) — and **the ledger re-based onto the new pin on 2026-11-23**:
-**4,066 rows — 2,159 `ported`, 177 `intentional_divergence`, 1,730 `missing`**
+**4,066 rows — 2,160 `ported`, 177 `intentional_divergence`, 1,729 `missing`**
 (2,319 carried untouched, 9 moved, 1,754 v0.43 ids gone from the tree), with the
 generated manifests at 2,688 API items and 1,378 tests. `make inventory` is green
-and the marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 (1,730
-since Phase 1's cost slice) in
+and the marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 (1,729
+after Phase 1's cost and vector-surface slices) in
 the same commit. The Crystal-side gates (`make format`, `make lint`,
 `make test`) are unaffected by the pin, which changed only `vendor/rig`, the
 inventories and the docs.
@@ -38,7 +38,7 @@ Phases 7–14.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows), the **ledger re-base** (4,066 rows: 2,151 ported / 177 divergences / 1,738 missing, ceiling recorded), the manifest regeneration, the **deletion triage** (all 20 deleted suites are fixture moves by #2713/#2720) and the `crystal_refs` re-points have landed; the serde corpus policy and the Phase 1–6 fixtures remain |
-| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **in progress** — `Crig::Completion::Cost` (`cost.cr`) and `Usage#cost` with v0.44's sum rules have landed (`spec/crig/completion/cost_spec.cr`, 10 cells; `Usage` moved out of the `completion.cr` monolith into `usage.cr`); the catalog-priced path, the named constructors, the non-exhaustive guard and the finish-reason naming are open |
+| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **in progress** — `Crig::Completion::Cost` (`cost.cr`) and `Usage#cost` with v0.44's sum rules have landed (`spec/crig/completion/cost_spec.cr`, 10 cells; `Usage` moved out of the `completion.cr` monolith into `usage.cr`); the catalog-priced path, the remaining named constructors, the non-exhaustive guard and the finish-reason naming are open |
 | 2 | Typed generation options on every completion wire | not started |
 | 3 | Model catalog and connect-by-reference | not started |
 | 4 | Typed provider options and reply extras | not started |
@@ -64,7 +64,7 @@ Phases 7–14.
    no row names a symbol the tree lacks, every `crystal_refs` file exists, and
    the three source-guard specs from Phases 2 and 4 (options mapping, options
    precedence, extras off the decode path) plus Phase 3's catalog guard are
-   green. The 1,730 `missing` rows are the drain: each leaves the bucket by
+   green. The 1,729 `missing` rows are the drain: each leaves the bucket by
    naming the cell that covers it or the gap and its phase, and the marker
    ceiling in `spec/crig/ledger_triage_spec.cr` reaches 0 by the release gate.
 3. `make format`, `make lint`, `make test`, `make inventory`,

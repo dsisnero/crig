@@ -46,6 +46,7 @@ module Crig
         MissingIdError
         HttpError
         ExternalApiError
+        SamplesOutOfRange
         BuilderError
         Other
       end
@@ -54,6 +55,9 @@ module Crig
       getter source_error : Exception?
       getter status_code : Int32?
       getter detail : String?
+      # A backend's sample ceiling, from `samples_out_of_range`.
+      getter requested : UInt64?
+      getter max : UInt64?
 
       def initialize(
         @kind : Kind = Kind::Other,
@@ -61,6 +65,8 @@ module Crig
         @source_error : Exception? = nil,
         @status_code : Int32? = nil,
         @detail : String? = nil,
+        @requested : UInt64? = nil,
+        @max : UInt64? = nil,
       )
         super(message || build_message)
       end
@@ -97,6 +103,13 @@ module Crig
         new(Kind::BuilderError, detail: detail)
       end
 
+      # The requested sample count exceeds what the backend can express
+      # (upstream `VectorStoreError::SamplesOutOfRange`, v0.44.0's replacement
+      # for the builder-string failure the field carried).
+      def self.samples_out_of_range(requested : UInt64, max : UInt64) : self
+        new(Kind::SamplesOutOfRange, requested: requested, max: max)
+      end
+
       private def build_message : String
         case @kind
         when Kind::EmbeddingError
@@ -113,6 +126,8 @@ module Crig
           "HTTP request error: #{source_message}"
         when Kind::ExternalApiError
           "External call to API returned an error. Error code: #{@status_code} Message: #{@detail}"
+        when Kind::SamplesOutOfRange
+          "Requested #{@requested} samples, but this vector store returns at most #{@max}"
         when Kind::BuilderError
           "Error while building VectorSearchRequest: #{@detail}"
         else
@@ -136,7 +151,7 @@ module Crig
           build_report(Crig::ErrorKind::Json)
         in .datastore_error?
           build_report(Crig::ErrorKind::Provider)
-        in .filter_error?, .builder_error?
+        in .filter_error?, .samples_out_of_range?, .builder_error?
           build_report(Crig::ErrorKind::Request)
         in .missing_id_error?
           build_report(Crig::ErrorKind::Response)

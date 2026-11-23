@@ -297,7 +297,7 @@ each phase is therefore to **re-point** the row at the cell that already carries
 the behavior; only what remains after that is a real gap.
 
 The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 in the
-same commit (1,730 after Phase 1's cost slice; `plans/parity.md` carries the
+same commit (1,729 after Phase 1's slices; `plans/parity.md` carries the
 current counts), as that spec requires ("a re-base that surfaces new untriaged
 symbols has to say so here"), so the drain is visible and can only fall. The
 three ledger specs are green, and `make inventory` reports "Port inventory check

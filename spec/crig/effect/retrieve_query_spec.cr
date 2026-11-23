@@ -13,19 +13,19 @@ describe "a retrieval request" do
   it "names the answer it wants and carries the search under req" do
     RetrieveQuery.top_n(a_search).to_json.should eq(
       %({"query":"top_n","req":{"query":"query text","samples":3,"threshold":null,) +
-      %("additional_params":null,"filter":{"eq":["category","fruit"]}}}),
+      %("filter":{"eq":["category","fruit"]}}}),
     )
 
     RetrieveQuery.top_n_ids(a_search).to_json.should eq(
       %({"query":"top_n_ids","req":{"query":"query text","samples":3,"threshold":null,) +
-      %("additional_params":null,"filter":{"eq":["category","fruit"]}}}),
+      %("filter":{"eq":["category","fruit"]}}}),
     )
   end
 
   it "reads both forms back" do
     top_n = RetrieveQuery.from_json(
       %({"query":"top_n","req":{"query":"query text","samples":3,"threshold":null,) +
-      %("additional_params":null,"filter":null}}),
+      %("filter":null}}),
     )
     top_n.top_n?.should be_true
     top_n.top_n_ids?.should be_false
@@ -35,11 +35,11 @@ describe "a retrieval request" do
 
     ids = RetrieveQuery.from_json(
       %({"query":"top_n_ids","req":{"query":"q","samples":1,"threshold":null,) +
-      %("additional_params":null,"filter":null}}),
+      %("filter":null}}),
     )
     ids.top_n_ids?.should be_true
     ids.request.to_json.should eq(
-      %({"query":"q","samples":1,"threshold":null,"additional_params":null,"filter":null}),
+      %({"query":"q","samples":1,"threshold":null,"filter":null}),
     )
   end
 

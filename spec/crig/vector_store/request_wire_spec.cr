@@ -56,29 +56,27 @@ describe "a vector-store filter's wire form" do
 end
 
 describe "a vector-search request's wire form" do
-  it "writes every field, null where absent" do
+  it "writes every field it has, null where absent" do
     SearchRequest.new("query text", 3_u64).to_json.should eq(
-      %({"query":"query text","samples":3,"threshold":null,) +
-      %("additional_params":null,"filter":null}),
+      %({"query":"query text","samples":3,"threshold":null,"filter":null}),
     )
   end
 
-  it "writes a threshold, additional params and a filter when it carries them" do
+  it "writes a threshold and a filter when it carries them" do
     request = SearchRequest.new(
       "query text",
       3_u64,
       threshold: 0.5,
-      additional_params: JSON.parse(%({"alpha":1})),
       filter: categorised,
     )
 
     request.to_json.should eq(
       %({"query":"query text","samples":3,"threshold":0.5,) +
-      %("additional_params":{"alpha":1},"filter":{"eq":["category","fruit"]}}),
+      %("filter":{"eq":["category","fruit"]}}),
     )
   end
 
-  it "reads a request back with its filter" do
+  it "reads a request back with its filter, ignoring v0.43's backend params" do
     request = SearchRequest.from_json(
       %({"query":"query text","samples":3,"threshold":0.5,) +
       %("additional_params":{"alpha":1},"filter":{"eq":["category","fruit"]}}),
@@ -87,11 +85,10 @@ describe "a vector-search request's wire form" do
     request.query.should eq("query text")
     request.samples.should eq(3_u64)
     request.threshold.should eq(0.5)
-    request.additional_params.should eq(JSON.parse(%({"alpha":1})))
     request.filter.try(&.key).should eq("category")
     request.to_json.should eq(
       %({"query":"query text","samples":3,"threshold":0.5,) +
-      %("additional_params":{"alpha":1},"filter":{"eq":["category","fruit"]}}),
+      %("filter":{"eq":["category","fruit"]}}),
     )
   end
 end
