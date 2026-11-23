@@ -200,7 +200,25 @@ cells), Phase 9's provider-removal record, and Phase 13's boilerplate drain.
    parent and Phase 9's legacy-fold row are the same slice): move
    `ResponsesCompletionModel#completion`/`#stream` and `completion_from_sse` onto
    `OpenAI::Responses`, delete `parse_streaming_choices`, and re-point the ten
-   spec files that call it (listed in `plans/v43.md`).
+   spec files that call it (listed in `plans/v43.md`). **Attempted 2026-11-22 and
+   reverted, with the findings that make it a session of its own** — the
+   migration compiles and 8 of the 10 files re-point mechanically to a
+   wire-driven fold, but the remaining cells need per-cell decisions:
+   - four `streaming_restatement_spec` fixtures end without
+     `response.completed` (the item-identity cells never needed one), which the
+     wire reports as truncation — each needs a terminal appended;
+   - `responses_phase_slot_spec`'s "phase when only the terminal restates the
+     item" and `responses_streaming_citations_spec`'s snapshot-only cell assert
+     the *legacy* fold's shape (one joined text block), while the wire publishes
+     one part per snapshot content part, as the unary reply does;
+   - `openai_spec`'s Responses-streaming cell reaches the Responses model through
+     the Chat model's delegation and reports truncation although its fixture ends
+     with `response.completed` and both frames classify `Known` — unexplained,
+     and a wire-level truncation there would be a real defect, so it must be
+     diagnosed before the fold is deleted.
+   **Nothing changed in the tree**: the migration was reverted rather than
+   committed half-working, so the legacy fold is still the only path and the
+   gates stay green.
 2. **Phase 3's client collapse** (five boxes): `Provider` + `Has*`, the erased
    transport default, per-provider configuration preservation, the conformance
    specs, and the env-reader adoption (every configuration still reads `ENV`
