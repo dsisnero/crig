@@ -38,7 +38,7 @@ Phases 7–14.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows), the **ledger re-base** (4,066 rows: 2,160 ported / 177 divergences / 1,729 missing, ceiling recorded), the manifest regeneration, the **deletion triage** (all 20 deleted suites are fixture moves by #2713/#2720) and the `crystal_refs` re-points have landed; what remains is the fixture extraction (each fixture is owned by the phase that needs it) and the surviving-corpus re-read |
-| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **in progress** — `Crig::Completion::Cost` (`cost.cr`) and `Usage#cost` with v0.44's sum rules have landed (`spec/crig/completion/cost_spec.cr`, 10 cells; `Usage` moved out of the `completion.cr` monolith into `usage.cr`); the vector-search surface (#2683), the media constructors (#2685) and **`ToolName` (#2689)** (`src/crig/completion/tool_name.cr`, with `ToolDefinition#name` carrying it) have landed; the catalog-priced path (Phase 3's table), the non-exhaustive guard and the finish-reason naming are open |
+| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **in progress** — `Crig::Completion::Cost` (`cost.cr`) and `Usage#cost` with v0.44's sum rules have landed (`spec/crig/completion/cost_spec.cr`, 10 cells; `Usage` moved out of the `completion.cr` monolith into `usage.cr`); the vector-search surface (#2683), the media constructors (#2685), **`ToolName` (#2689)** (`src/crig/completion/tool_name.cr`, with `ToolDefinition#name` carrying it) and **the `#[non_exhaustive]` guard (#2735)** (`non_exhaustive_guard_spec.cr` walks every marked enum, with each type's doc comment naming its exhaustive cases) have landed; still open: `StreamEvent`/`MultiTurnStreamItem` deserialization (#2723) and the catalog-priced path (Phase 3's table) |
 | 2 | Typed generation options on every completion wire | not started |
 | 3 | Model catalog and connect-by-reference | not started |
 | 4 | Typed provider options and reply extras | not started |
@@ -80,8 +80,11 @@ These are the Rust devices this release leans on that Crystal cannot restate.
 Each becomes an `intentional_divergence` row only with its rationale, not by
 default:
 
-- `#[non_exhaustive]` (#2735) — no Crystal equivalent; the guard is an `else`
-  arm that answers a refusal plus a doc comment (Phase 1).
+- `#[non_exhaustive]` (#2735) — no attribute, and no refusal arm either: an
+  exhaustive `case … in` rejects an `else` and fails to compile when a member is
+  added, so growth breaks every consumer instead of being non-breaking for a
+  downstream wildcard. Guard: the exhaustive cases plus the member walk in
+  `spec/crig/completion/non_exhaustive_guard_spec.cr` (Phase 1).
 - `PartialEq<ToolName> for str` (#2689) — `String#==` resolves before any type
   can answer for it, so the port compares name-first (`name == "add"`) instead of
   reopening `String` (Phase 1).

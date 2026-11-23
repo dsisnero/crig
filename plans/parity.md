@@ -36,9 +36,10 @@ generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
 surviving-corpus re-read remain, and the phase that needs a fixture owns it.
-**Phase 1 has landed four slices** (the cost of a turn, the vector-search
-surface, the media constructors, the typed tool name) and is down to the
-non-exhaustive guard. The 1,729 `missing` rows are mostly *discovery renames*
+**Phase 1 has landed five slices** (the cost of a turn, the vector-search
+surface, the media constructors, the typed tool name, the `#[non_exhaustive]`
+guard) and is down to the streamed round-trip (#2723). The 1,729 `missing` rows
+are mostly *discovery renames*
 (v0.44 turned free functions into inherent methods, split modules and
 reorganized the provider suites), so each phase starts by re-pointing rows at the
 cells that already carry the behavior; what survives that is the real gap.
@@ -128,7 +129,7 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
 (**4,066 rows: 2,160 `ported`, 177 `intentional_divergence`, 1,729 `missing`**,
 every missing row naming the phase that owns it); **Phase 0's triage and re-base
-are done and Phase 1 has landed four slices**; and every gate is green at
+are done and Phase 1 has landed five slices**; and every gate is green at
 `HEAD`.
 
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
@@ -152,16 +153,19 @@ are done and Phase 1 has landed four slices**; and every gate is green at
 - **Phase 1, slice 4** — the typed tool name (#2689):
   `Crig::Completion::ToolName` in `src/crig/completion/tool_name.cr`, refusing an
   empty name at construction *and* on decode, carried by `ToolDefinition#name`;
+- **Phase 1, slice 5** — the `#[non_exhaustive]` guard (#2735):
+  `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the
+  release marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in
+  Phase 6), and each type's doc comment names the exhaustive cases that guard it;
 - wrote the re-pin procedure down (this file + `AGENTS.md` + `docs/resuming.md`).
 
 **The next work item, in order:**
 
-1. **Phase 1 → the non-exhaustive guard (#2735).** Upstream marks the enums it
-   expects to grow `#[non_exhaustive]`; Crystal has no equivalent, so each
-   affected `case … in` gets an `else` that answers a refusal rather than
-   pretending exhaustiveness, the type's doc comment says where the guard lives,
-   and one spec walks the list so a new enum cannot opt out silently. Record the
-   divergence per type.
+1. **Phase 1 → `StreamEvent`/`MultiTurnStreamItem` deserialize again (#2723).**
+   Both types lost their serde upstream and regained it in this release; the port
+   keeps them hand-built (`MultiTurnStreamItem` in
+   `src/crig/agent/prompt_request/streaming.cr` has no decode door at all), so the
+   work is the round-trip cells Phase 7 extends.
 2. **Phase 1 closes except the catalog-priced path**, which waits on Phase 3's
    table (`CacheRates`/`CacheCost` re-pointed at `Catalog::Pricing`).
 3. **Then Phase 2 — `GenerationOptions`**, the gate for every provider phase.

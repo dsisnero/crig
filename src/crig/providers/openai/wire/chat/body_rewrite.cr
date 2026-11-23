@@ -9,6 +9,14 @@ module Crig
           # The shared conversion emits one OpenAI-compatible shape; a dialect
           # that renames a field, rejects one, or spells a value differently
           # asks for the rewrite here instead of forking the conversion.
+          #
+          # Upstream marks this enum `#[non_exhaustive]` (#2735) so a release may
+          # grow it. Crystal cannot hold that attribute, but needs no refusal arm:
+          # the two exhaustive `case … in` arms in `chat_wire.cr` (`prepare` and
+          # `finalize_body`) fail to compile when a rewrite is added, and the
+          # compiler rejects an `else` on an exhaustive case. The guard is those
+          # two cases plus `spec/crig/completion/non_exhaustive_guard_spec.cr`,
+          # which walks the members.
           enum BodyRewrite
             # Send the OpenAI-compatible body unchanged.
             None

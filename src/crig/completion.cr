@@ -283,7 +283,15 @@ module Crig
       end
     end
 
+    # The normalized ending of a generation.
     struct FinishReason
+      # Upstream marks this enum `#[non_exhaustive]` (#2735) so a release may
+      # grow it. Crystal cannot hold that attribute, but it needs no refusal arm
+      # either: an exhaustive `case … in` over an enum fails to compile when a
+      # member is added, and the compiler rejects an `else` on such a case. The
+      # guard is the two exhaustive cases below (`#to_wire` and `#to_json`) plus
+      # `spec/crig/completion/non_exhaustive_guard_spec.cr`, which walks the
+      # members and their spellings.
       enum Kind
         Stop
         Length
