@@ -179,7 +179,7 @@ describe Crig::Providers::OpenRouter::UserContent do
     document_b64.file.not_nil!.filename.should eq("document.pdf")
 
     document_text = Crig::Providers::OpenRouter::UserContent.from_core(
-      Crig::Completion::UserContent.document("Plain text document content", Crig::Completion::DocumentMediaType::TXT)
+      Crig::Completion::UserContent.document_text("Plain text document content", Crig::Completion::DocumentMediaType::TXT)
     )
     document_text.kind.text?.should be_true
     document_text.text.should eq("Plain text document content")
@@ -208,7 +208,7 @@ describe Crig::Providers::OpenRouter::UserContent do
     video_b64.video_url.not_nil!.url.should eq("data:video/mp4;base64,SGVsbG8=")
 
     audio_b64 = Crig::Providers::OpenRouter::UserContent.from_core(
-      Crig::Completion::UserContent.audio("audiodata", Crig::Completion::AudioMediaType::MP3)
+      Crig::Completion::UserContent.audio_base64("audiodata", Crig::Completion::AudioMediaType::MP3)
     )
     audio_b64.kind.input_audio?.should be_true
     audio_b64.input_audio.not_nil!.data.should eq("audiodata")

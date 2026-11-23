@@ -1334,7 +1334,9 @@ module Crig
         new(Kind::Image, image: Image.new(DocumentSourceKind.url(url), media_type, detail))
       end
 
-      def self.audio(data : String, media_type : AudioMediaType? = nil) : self
+      # User audio from base64-encoded data (upstream `audio_base64`, #2685: the
+      # constructor names the encoding it takes).
+      def self.audio_base64(data : String, media_type : AudioMediaType? = nil) : self
         new(Kind::Audio, audio: Audio.new(DocumentSourceKind.base64(data), media_type))
       end
 
@@ -1358,8 +1360,15 @@ module Crig
         new(Kind::Video, video: Video.new(DocumentSourceKind.url(url), media_type))
       end
 
-      def self.document(data : String, media_type : DocumentMediaType? = nil) : self
+      # User document content from text (upstream `document_text`, #2685).
+      def self.document_text(data : String, media_type : DocumentMediaType? = nil) : self
         new(Kind::Document, document: Document.new(DocumentSourceKind.string(data), media_type))
+      end
+
+      # User document content from base64-encoded data (upstream
+      # `document_base64`, which #2685 added beside the text form).
+      def self.document_base64(data : String, media_type : DocumentMediaType? = nil) : self
+        new(Kind::Document, document: Document.new(DocumentSourceKind.base64(data), media_type))
       end
 
       def self.document_file_id(file_id : String) : self

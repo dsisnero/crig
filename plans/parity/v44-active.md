@@ -38,7 +38,7 @@ Phases 7–14.
 | Phase | Focus | Status |
 | --- | --- | --- |
 | 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows), the **ledger re-base** (4,066 rows: 2,151 ported / 177 divergences / 1,738 missing, ceiling recorded), the manifest regeneration, the **deletion triage** (all 20 deleted suites are fixture moves by #2713/#2720) and the `crystal_refs` re-points have landed; the serde corpus policy and the Phase 1–6 fixtures remain |
-| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **in progress** — `Crig::Completion::Cost` (`cost.cr`) and `Usage#cost` with v0.44's sum rules have landed (`spec/crig/completion/cost_spec.cr`, 10 cells; `Usage` moved out of the `completion.cr` monolith into `usage.cr`); the catalog-priced path, the remaining named constructors, the non-exhaustive guard and the finish-reason naming are open |
+| 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **in progress** — `Crig::Completion::Cost` (`cost.cr`) and `Usage#cost` with v0.44's sum rules have landed (`spec/crig/completion/cost_spec.cr`, 10 cells; `Usage` moved out of the `completion.cr` monolith into `usage.cr`); the vector-search surface (#2683) and the media constructors (#2685) have landed; the catalog-priced path, `ToolName` and the vector/media constructors, the non-exhaustive guard and the finish-reason naming are open |
 | 2 | Typed generation options on every completion wire | not started |
 | 3 | Model catalog and connect-by-reference | not started |
 | 4 | Typed provider options and reply extras | not started |

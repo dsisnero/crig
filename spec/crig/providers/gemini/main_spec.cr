@@ -1134,10 +1134,10 @@ describe Crig::Providers::Gemini::Interactions do
 
   it "converts multimodal content and thought summary variants" do
     audio = Crig::Providers::Gemini::Interactions::Content.from_user_content(
-      Crig::Completion::UserContent.audio("audiodata", Crig::Completion::AudioMediaType::MP3)
+      Crig::Completion::UserContent.audio_base64("audiodata", Crig::Completion::AudioMediaType::MP3)
     )
     document = Crig::Providers::Gemini::Interactions::Content.from_user_content(
-      Crig::Completion::UserContent.document("plain text document", Crig::Completion::DocumentMediaType::TXT)
+      Crig::Completion::UserContent.document_text("plain text document", Crig::Completion::DocumentMediaType::TXT)
     )
     video = Crig::Providers::Gemini::Interactions::Content.from_user_content(
       Crig::Completion::UserContent.new(

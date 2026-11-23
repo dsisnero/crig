@@ -95,7 +95,7 @@ describe Crig::Providers::Anthropic::Message do
       Crig::Completion::Message::Role::User,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
         Crig::Completion::UserContent.text("hello"),
-        Crig::Completion::UserContent.document("plain text document", Crig::Completion::DocumentMediaType::TXT),
+        Crig::Completion::UserContent.document_text("plain text document", Crig::Completion::DocumentMediaType::TXT),
       ] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent)),
     )
     assistant_message = Crig::Completion::Message.new(

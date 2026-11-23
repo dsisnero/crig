@@ -91,7 +91,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 532 files, 0 failures and `crystal spec` 4,220 examples, 0
+Expect `ameba` 532 files, 0 failures and `crystal spec` 4,222 examples, 0
 failures at this commit.
 
 Two artifacts of a past outage are expected and are **not** problems: a
@@ -383,7 +383,7 @@ behavior one.
 
 **Confirm the baseline first**: the last commit is this one — `port: the cost of
 a turn` — and the gates must report **532 linted files, 0 failures**,
-**4,220 examples, 0 failures**, and **4,066 ledger items, 0 stale** — run them
+**4,222 examples, 0 failures**, and **4,066 ledger items, 0 stale** — run them
 with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -468,14 +468,14 @@ is Phase 3, not a revival of the collapse.
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 532 files, 0 failures (~10 min first compile)
-crystal spec                           # 4220 examples, 0 failures, 0 errors
+crystal spec                           # 4222 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the v0.43.0 release gate
 (the 2026-11-21 release commit) and re-measured at the v0.44.0 re-base
-(2026-11-23): **532 linted files, 0 failures; 4,220 examples, 0 failures, 0
-errors** (1:22 on the internal cache). The twelve extra cells are `replay_spec`'s
+(2026-11-23): **532 linted files, 0 failures; 4,222 examples, 0 failures, 0
+errors** (1:54 on the internal cache). The twelve extra cells are `replay_spec`'s
 two cassette-resolution cells and `cost_spec`'s ten.
 
 `make inventory` is green on the re-based ledger:
@@ -823,6 +823,16 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- **Phase 1's third slice — media constructors name their encoding**
+  (2026-11-23, `port:`): upstream's #2685 landed: `UserContent.audio` becomes
+  `audio_base64`, `document` becomes `document_text`, and `document_base64` joins
+  them, so a constructor states its encoding (video's trio already did). Every
+  call site follows (the OpenAI chat decoder's `input_audio`/`file_data` arms and
+  five providers' specs), and `spec/crig/completion/media_constructors_spec.cr`
+  pins each source kind plus the absence of the old names. The chat decoder's
+  `file_data` arm keeps the `string` source it had — splitting the data URL into
+  `document_base64` is registered for Phase 8, because #2685 renamed
+  constructors without changing a decode path.
 - **Phase 1's second slice — the vector-search surface** (2026-11-23, `port:`):
   upstream's #2683 landed: `additional_params` is gone from
   `VectorSearchRequest`, its builder and its wire form (a v0.43 payload reads

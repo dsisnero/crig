@@ -1210,13 +1210,16 @@ module Crig
                 in .audio?
                   audio = content.input_audio || raise Crig::ProviderError.response("Missing OpenAI audio content")
                   media_type = Crig::Completion::AudioMediaType.parse?(audio.format.upcase) || Crig::Completion::AudioMediaType::MP3
-                  Crig::Completion::UserContent.audio(audio.data, media_type)
+                  Crig::Completion::UserContent.audio_base64(audio.data, media_type)
                 in .file?
                   file = content.file || raise Crig::ProviderError.response("Missing OpenAI file content")
                   if file_id = file.file_id
                     Crig::Completion::UserContent.document_file_id(file_id)
                   elsif data = file.file_data
-                    Crig::Completion::UserContent.document(data, Crig::Completion::DocumentMediaType::PDF)
+                    # OpenAI's chat `file_data` is a base64 data URL; the port keeps
+                    # it as text for now, as it did before #2685 (the decode path's
+                    # encoding is registered for Phase 8 in plans/v44.md).
+                    Crig::Completion::UserContent.document_text(data, Crig::Completion::DocumentMediaType::PDF)
                   else
                     raise Crig::ProviderError.response("OpenAI file content carries neither file_data nor file_id")
                   end

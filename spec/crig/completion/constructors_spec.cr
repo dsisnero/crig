@@ -235,8 +235,8 @@ end
 describe Crig::Completion::UserContent, tags: %w[completion content] do
   it "builds multimedia helpers" do
     image = Crig::Completion::UserContent.image_url("https://example.com/a.png", Crig::Completion::ImageMediaType::PNG)
-    audio = Crig::Completion::UserContent.audio("Zm9v", Crig::Completion::AudioMediaType::MP3)
-    document = Crig::Completion::UserContent.document("hello", Crig::Completion::DocumentMediaType::TXT)
+    audio = Crig::Completion::UserContent.audio_base64("Zm9v", Crig::Completion::AudioMediaType::MP3)
+    document = Crig::Completion::UserContent.document_text("hello", Crig::Completion::DocumentMediaType::TXT)
     video = Crig::Completion::UserContent.video_url("https://example.com/a.mp4", Crig::Completion::VideoMediaType::MP4)
 
     image.kind.image?.should be_true

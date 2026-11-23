@@ -51,7 +51,7 @@ module Crig::Examples::AnthropicPlaintextDocument
     prompt : String = PROMPT,
   ) : Crig::Completion::Message
     Crig::Completion::Message.user([
-      Crig::Completion::UserContent.document(text, Crig::Completion::DocumentMediaType::TXT),
+      Crig::Completion::UserContent.document_text(text, Crig::Completion::DocumentMediaType::TXT),
       Crig::Completion::UserContent.text(prompt),
     ])
   end

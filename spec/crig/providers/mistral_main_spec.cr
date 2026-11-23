@@ -234,7 +234,7 @@ describe Crig::Providers::Mistral do
   end
 
   it "maps base64 user audio to Mistral's input_audio chunk" do
-    audio = Crig::Completion::UserContent.audio("c291bmQ=", Crig::Completion::AudioMediaType::WAV)
+    audio = Crig::Completion::UserContent.audio_base64("c291bmQ=", Crig::Completion::AudioMediaType::WAV)
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::User,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(audio.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
