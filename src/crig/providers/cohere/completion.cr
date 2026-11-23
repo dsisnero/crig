@@ -237,7 +237,7 @@ module Crig
         end
 
         def self.from_core(tool : Crig::Completion::ToolDefinition) : self
-          new(tool.name, tool.parameters, tool.description)
+          new(tool.name.to_s, tool.parameters, tool.description)
         end
 
         def to_json(json : JSON::Builder) : Nil

@@ -71,7 +71,7 @@ module Crig
             json.field "tools" do
               json.array do
                 model.last_request.not_nil!.tools.each do |tool|
-                  json.string(tool.name)
+                  json.string(tool.name.to_s)
                 end
               end
             end

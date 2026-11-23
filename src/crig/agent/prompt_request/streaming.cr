@@ -174,7 +174,7 @@ module Crig
       current_turn = 0
       hook_context = HookContext.new(is_streaming: true, agent_name: @agent.name)
       output_tool_name = if @agent.output_schema
-                           Crig.pick_output_tool_name(@agent.static_tools.map(&.name).to_set)
+                           Crig.pick_output_tool_name(@agent.static_tools.map(&.name.to_s).to_set)
                          end
 
       loop do

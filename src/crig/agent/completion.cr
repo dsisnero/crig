@@ -235,7 +235,7 @@ module Crig
       effective_tool_defs = tool_defs.dup
       output_tool_name = (unforced_native ? nil : committed_output_tool) || begin
         if resolved_mode.tool?
-          Crig.pick_output_tool_name(effective_tool_defs.map(&.name).to_set)
+          Crig.pick_output_tool_name(effective_tool_defs.map(&.name.to_s).to_set)
         end
       end
       if (name = output_tool_name) && (schema = output_schema)
@@ -259,7 +259,7 @@ module Crig
       builder = builder.documents(static_context) unless static_context.empty?
 
       # Determine executable tool names (includes output tool if added)
-      executable_names = effective_tool_defs.map(&.name).to_set
+      executable_names = effective_tool_defs.map(&.name.to_s).to_set
 
       # Determine allowed tool names
       active_tools = patch.try(&.active_tools)

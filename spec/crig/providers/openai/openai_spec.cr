@@ -1081,7 +1081,7 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
       })),
     )
 
-    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name, tool.description, tool.parameters)
+    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name.to_s, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
   end
@@ -1122,7 +1122,7 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
       })),
     )
 
-    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name, tool.description, tool.parameters)
+    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name.to_s, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
   end
@@ -1166,7 +1166,7 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
       })),
     )
 
-    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name, tool.description, tool.parameters)
+    response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name.to_s, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
   end

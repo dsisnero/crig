@@ -36,8 +36,8 @@ generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
 surviving-corpus re-read remain, and the phase that needs a fixture owns it.
-**Phase 1 has landed three slices** (the cost of a turn, the vector-search
-surface, the media constructors) and is down to `ToolName` and the
+**Phase 1 has landed four slices** (the cost of a turn, the vector-search
+surface, the media constructors, the typed tool name) and is down to the
 non-exhaustive guard. The 1,729 `missing` rows are mostly *discovery renames*
 (v0.44 turned free functions into inherent methods, split modules and
 reorganized the provider suites), so each phase starts by re-pointing rows at the
@@ -128,7 +128,7 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
 (**4,066 rows: 2,160 `ported`, 177 `intentional_divergence`, 1,729 `missing`**,
 every missing row naming the phase that owns it); **Phase 0's triage and re-base
-are done and Phase 1 has landed three slices**; and every gate is green at
+are done and Phase 1 has landed four slices**; and every gate is green at
 `HEAD`.
 
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
@@ -149,32 +149,29 @@ are done and Phase 1 has landed three slices**; and every gate is green at
   gone, `VectorStoreError::SamplesOutOfRange`;
 - **Phase 1, slice 3** — media constructors name their encoding (#2685):
   `audio_base64`, `document_text`, new `document_base64`;
+- **Phase 1, slice 4** — the typed tool name (#2689):
+  `Crig::Completion::ToolName` in `src/crig/completion/tool_name.cr`, refusing an
+  empty name at construction *and* on decode, carried by `ToolDefinition#name`;
 - wrote the re-pin procedure down (this file + `AGENTS.md` + `docs/resuming.md`).
 
 **The next work item, in order:**
 
-1. **Phase 1 → `ToolName` (#2689).** A typed tool name for tool definitions,
-  tool choices and MCP tool lists, rejecting an empty name, with serde that
-  validates too. Port it where the port's names live —
-  `src/crig/completion/message.cr` (`ToolDefinition`, `ToolChoice`) and the
-  `src/crig/tool/` definitions — then re-point the wire encoders that spell a
-  tool name by hand. Cells: `spec/crig/completion/tool_definition_spec.cr` and
-  `spec/crig/tool/`. Red first: an empty name is refused at construction *and*
-  on decode. Phase 12 owns the thread-through; this phase only lands the type and
-  its own cells.
-2. **Phase 1 → the non-exhaustive guard (#2735).** Upstream marks the enums it
-  expects to grow `#[non_exhaustive]`; Crystal has no equivalent, so each
-  affected `case … in` gets an `else` that answers a refusal rather than
-  pretending exhaustiveness, the type's doc comment says where the guard lives,
-  and one spec walks the list so a new enum cannot opt out silently. Record the
-  divergence per type.
-3. **Phase 1 closes except the catalog-priced path**, which waits on Phase 3's
-  table (`CacheRates`/`CacheCost` re-pointed at `Catalog::Pricing`).
-4. **Then Phase 2 — `GenerationOptions`**, the gate for every provider phase.
-  Build the **`option_matrix` golden first** (`options/merge` + `FinalBody` +
-  `Mapping`/`OptionMap`, with the three source guards the upstream
-  `TYPED_OPTIONS` stack names), because every wire's `map_options` is checked
-  against it.
+1. **Phase 1 → the non-exhaustive guard (#2735).** Upstream marks the enums it
+   expects to grow `#[non_exhaustive]`; Crystal has no equivalent, so each
+   affected `case … in` gets an `else` that answers a refusal rather than
+   pretending exhaustiveness, the type's doc comment says where the guard lives,
+   and one spec walks the list so a new enum cannot opt out silently. Record the
+   divergence per type.
+2. **Phase 1 closes except the catalog-priced path**, which waits on Phase 3's
+   table (`CacheRates`/`CacheCost` re-pointed at `Catalog::Pricing`).
+3. **Then Phase 2 — `GenerationOptions`**, the gate for every provider phase.
+   Build the **`option_matrix` golden first** (`options/merge` + `FinalBody` +
+   `Mapping`/`OptionMap`, with the three source guards the upstream
+   `TYPED_OPTIONS` stack names), because every wire's `map_options` is checked
+   against it.
+4. **Phase 12 keeps the rest of `ToolName`**: the call/result/`ToolChoice`
+   carriers, the MCP tool list, each wire's own name field, and upstream's
+   `pub(crate) new_unchecked`.
 
 **Before changing code after a reset**, confirm the baseline:
 

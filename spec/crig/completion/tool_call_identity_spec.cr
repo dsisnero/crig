@@ -52,13 +52,26 @@ describe "a tool call's identity (v0.43)" do
   end
 
   it "refuses an empty tool name on the call side, as the result side does" do
-    # Upstream's `ToolName` cannot hold `""`, so a call name is never empty; the
-    # port states the same invariant in both constructors.
+    # A name is a `ToolName` on both sides, so neither a call nor the result that
+    # answers it can name nothing.
     expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
       Crig::Completion::ToolFunction.new("", JSON.parse("{}"))
     end
-    expect_raises(Crig::Completion::MessageError, /tool result name cannot be empty/) do
+    expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
       Crig::Completion::ToolResult.new("call-1", "", [Crig::Completion::ToolResultContent.text("ok")])
+    end
+  end
+
+  it "refuses an empty tool name when a stored call or result decodes" do
+    # Upstream's `ToolName` validates on deserialize too, so a transcript that
+    # lost a name fails to load instead of carrying a nameless call.
+    expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
+      Crig::Completion::ToolFunction.from_json(%({"name":"","arguments":{"x":1}}))
+    end
+    expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
+      Crig::Completion::ToolResult.from_json(
+        %({"call":"call_1","name":"","content":[{"type":"text","text":"ok"}]}),
+      )
     end
   end
 

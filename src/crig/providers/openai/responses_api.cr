@@ -1186,7 +1186,7 @@ module Crig
 
         def self.from_tool_definition(tool : Crig::Completion::ToolDefinition) : self
           new(
-            name: tool.name,
+            name: tool.name.to_s,
             parameters: tool.parameters,
             description: tool.description,
           )

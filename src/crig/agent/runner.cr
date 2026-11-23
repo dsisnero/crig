@@ -209,9 +209,9 @@ module Crig
       elsif @output_schema && @output_mode != OutputMode::Native && @output_mode != OutputMode::Prompted
         # Derive the collision-safe synthetic output tool name so the run can
         # intercept it, matching the name advertised by the request builder.
-        tool_names = (@static_tools || [] of Completion::ToolDefinition).map(&.name)
+        tool_names = (@static_tools || [] of Completion::ToolDefinition).map(&.name.to_s)
         if tsh = @tool_server_handle
-          tool_names += tsh.get_tool_defs(nil).map(&.name)
+          tool_names += tsh.get_tool_defs(nil).map(&.name.to_s)
         end
         run.with_output_tool_name(Crig.pick_output_tool_name(tool_names.to_set))
       end
@@ -313,7 +313,7 @@ module Crig
     # tools stand in for the runner-declared catalog.
     private def tool_name_sets(prepared, request) : Tuple(Set(String), Set(String))
       if prepared.executable_tool_names.empty?
-        offered = (request.tools ? request.tools.map(&.name) : [] of String).to_set
+        offered = (request.tools ? request.tools.map(&.name.to_s) : [] of String).to_set
         {offered, offered}
       else
         {prepared.executable_tool_names, prepared.allowed_tool_names}

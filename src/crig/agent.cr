@@ -467,7 +467,7 @@ module Crig
       matches.each do |tools|
         next unless tools
         tools.each do |tool|
-          tool_map[tool.name] = tool
+          tool_map[tool.name.to_s] = tool
         end
       end
 

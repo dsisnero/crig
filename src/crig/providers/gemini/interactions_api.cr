@@ -1194,7 +1194,7 @@ module Crig
           end
 
           def self.from_tool_definition(tool : Crig::Completion::ToolDefinition) : self
-            function(FunctionTool.new(name: tool.name, description: tool.description, parameters: tool.parameters))
+            function(FunctionTool.new(name: tool.name.to_s, description: tool.description, parameters: tool.parameters))
           end
 
           private def write_function_fields(json : JSON::Builder, function : FunctionTool) : Nil

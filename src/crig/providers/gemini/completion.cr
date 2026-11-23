@@ -861,7 +861,7 @@ module Crig
                          Schema.try_from(tool.parameters)
                        end
 
-          new([FunctionDeclaration.new(tool.name, tool.description, parameters)])
+          new([FunctionDeclaration.new(tool.name.to_s, tool.description, parameters)])
         end
 
         def self.from_tool_definitions(tools : Array(Crig::Completion::ToolDefinition)) : self
@@ -871,7 +871,7 @@ module Crig
                          else
                            Schema.try_from(tool.parameters)
                          end
-            FunctionDeclaration.new(tool.name, tool.description, parameters)
+            FunctionDeclaration.new(tool.name.to_s, tool.description, parameters)
           rescue ex
             raise Crig::EncodeError.request("Tool '#{tool.name}' could not be converted to a schema: #{ex.message}")
           end

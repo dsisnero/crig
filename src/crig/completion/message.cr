@@ -96,14 +96,45 @@ module Crig
       end
     end
 
+    # A tool function to call: the name of the tool and its arguments
+    # (upstream `ToolFunction`). The name is a tool name, so it is never empty —
+    # upstream's constructor takes a `ToolName`, and the decode below takes the
+    # same door.
     struct ToolFunction
-      include JSON::Serializable
-
       property name : String
       getter arguments : JSON::Any
 
-      def initialize(@name : String, @arguments : JSON::Any)
-        raise MessageError.new("A tool name cannot be empty") if @name.empty?
+      def initialize(name : String, @arguments : JSON::Any)
+        @name = ToolName.new(name).to_s
+      end
+
+      # A name assigned later is checked like a constructed one.
+      def name=(name : String) : String
+        @name = ToolName.new(name).to_s
+      end
+
+      def to_json(json : JSON::Builder) : Nil
+        json.object do
+          json.field "name", @name
+          json.field "arguments", @arguments
+        end
+      end
+
+      # A call a stored document carries is read through the same check as one
+      # built by hand, so an empty name cannot arrive from a transcript.
+      def self.new(pull : JSON::PullParser) : self
+        from_value(JSON::Any.new(pull))
+      end
+
+      def self.from_json(string : String) : self
+        from_value(JSON.parse(string))
+      end
+
+      private def self.from_value(value : JSON::Any) : self
+        object = value.as_h? || raise MessageError.new("Tool function must be a JSON object")
+        name = object["name"]?.try(&.as_s?) || raise MessageError.new("Tool function requires name")
+        arguments = object["arguments"]? || raise MessageError.new("Tool function requires arguments")
+        new(name, arguments)
       end
     end
 
@@ -1223,9 +1254,11 @@ module Crig
       getter name : String
       getter content : Array(ToolResultContent)
 
-      def initialize(call : String, @name : String, @content : Array(ToolResultContent), @provider : ProviderCallId? = nil)
+      def initialize(call : String, name : String, @content : Array(ToolResultContent), @provider : ProviderCallId? = nil)
         @call = call.empty? ? Crig.generate_id : call
-        raise MessageError.new("A tool result name cannot be empty") if @name.empty?
+        # A result names the call it answers, so its name is a tool name and is
+        # never empty (upstream `ToolResult.name` is a `ToolName`).
+        @name = ToolName.new(name).to_s
       end
 
       # Compatibility constructor for the pre-v0.42 public shape. New code

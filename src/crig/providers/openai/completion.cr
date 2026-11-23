@@ -652,7 +652,7 @@ module Crig
           end
 
           def self.from_tool(tool : Crig::Completion::ToolDefinition) : self
-            new(FunctionDefinition.new(tool.name, tool.description, tool.parameters))
+            new(FunctionDefinition.new(tool.name.to_s, tool.description, tool.parameters))
           end
 
           def with_strict : self

@@ -270,17 +270,16 @@ module Crig
     struct ToolDefinition
       include JSON::Serializable
 
-      getter name : String
+      getter name : ToolName
       getter description : String
       getter parameters : JSON::Any
 
       # A tool the model may call by `name` (upstream
       # `ToolDefinition::new(ToolName, …)`): a definition with no name is a tool
-      # the model can never call, so an empty one is refused here. A stored
-      # document still decodes through the plain `name` field, as upstream's
-      # struct does.
-      def initialize(@name : String, @description : String, @parameters : JSON::Any)
-        raise Crig::Completion::MessageError.new("A tool definition name cannot be empty") if @name.empty?
+      # the model can never call, so the name is a `ToolName` and an empty one is
+      # refused when the definition is built *and* when a stored document loads.
+      def initialize(name : String | ToolName, @description : String, @parameters : JSON::Any)
+        @name = ToolName.from(name)
       end
     end
 
@@ -447,6 +446,7 @@ end
 require "./completion/cost"
 require "./completion/usage"
 require "./completion/model_ref"
+require "./completion/tool_name"
 require "./completion/completion_response"
 require "./completion/wire_response_metadata"
 require "./completion/provider_capabilities"

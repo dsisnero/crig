@@ -1565,7 +1565,7 @@ module Crig
           messages = full_history.map { |entry| Message.from_core_message(entry) }
           tools = req.tools.map do |tool|
             schema = params.strict_tools? ? Anthropic.sanitize_strict_tool_schema(tool.parameters) : tool.parameters
-            ToolDefinition.new(tool.name, schema, tool.description, strict: params.strict_tools?)
+            ToolDefinition.new(tool.name.to_s, schema, tool.description, strict: params.strict_tools?)
           end
 
           additional_params = req.additional_params
