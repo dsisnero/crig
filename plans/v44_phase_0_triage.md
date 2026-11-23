@@ -171,6 +171,55 @@ a Rust scan that stopped emitting one of them would otherwise look like a smalle
 release rather than a broken extraction). Re-run it after the manifests are
 regenerated.
 
+## Deletion triage: the twenty deleted test files
+
+A deleted upstream test is not a deleted behavior until it is shown to be one.
+Every one of the twenty was deleted by **one of two refactors**, not by a
+behavior change, so no port cell is retired on the strength of a deletion:
+
+- **#2713** (`a023bd5b4`, "item-shaped assistant history with provenance") — eight
+  provider completion suites. The assertions about a turn's shape became the
+  per-provider `history_tests.rs` the same commit **added**, plus the shared
+  `completion/history.rs` matrix; the wire-shape assertions moved into the wire's
+  own request/response tests.
+- **#2720** (`daff77b93`, "shape-matched cassettes, encoder snapshots, and a
+  coverage gate") — twelve suites. This commit replaced hand-written per-provider
+  fixtures with shape-matched cassettes and a mutation-coverage gate, i.e. the
+  fixtures moved **out of `rig-core`** into `rig-cassette`'s corpus and the
+  `test_utils/` conformance harness.
+
+| Deleted file (v0.43.0) | Deleted by | Where the assertions live at v0.44.0 | Phase 0 disposition |
+| --- | --- | --- | --- |
+| `src/providers/cohere/completion/tests.rs` | #2713 | `providers/cohere/history_tests.rs` (new), `cohere/chat/tests.rs` (new route) | keep the port's cells; Phase 10 re-points them with the native route |
+| `src/providers/cohere/tests.rs` | #2713 | `cohere/embeddings/tests.rs` (survives), `cohere/history_tests.rs` | keep; Phase 10 |
+| `src/providers/llamacpp/completion/tests.rs` | #2713 | `providers/llamacpp/extension/tests.rs` (new), the compat wire's own suite | keep; Phase 8 |
+| `src/providers/mistral/completion/tests.rs` | #2713 | `providers/mistral/extension/tests.rs` (new), OpenAI chat read-through | keep; Phase 11 |
+| `src/providers/ollama/tests.rs` | #2713 | `ollama/chat/tests.rs`, `ollama/history_tests.rs` (both new) | keep; Phase 10 |
+| `src/providers/openai/completion/image_tool_result_gate_tests.rs` | #2713 | `openai/wire/chat/document/tests.rs` (the gate is a document rule now) | keep; Phase 8 |
+| `src/providers/openrouter/completion/tests.rs` | #2713 | `providers/openrouter/extension/tests.rs` (new), OpenAI chat read-through | keep; Phase 11 |
+| `src/providers/venice/completion/tests.rs` | #2713 | `providers/venice/extension/tests.rs` (new) | keep; Phase 11 |
+| `src/embeddings/tool/tests.rs` | #2720 | `completion/request/plain_value_tests.rs` + shape-matched cassettes | keep; Phase 13 |
+| `src/operation/modality/tests.rs` | #2720 | modality builder cells in `operation/modality.rs`, cassette corpus | keep; Phase 5 |
+| `src/providers/gemini/interactions_api/interaction_usage_tests.rs` | #2720 | `interactions_api/history_tests.rs` (new), `client/gemini_caching.rs` usage cells | keep; Phase 9 |
+| `src/providers/openai/responses_api/stateless_replay_tests.rs` | #2720 | `completion/history.rs`'s replay matrix (`ReplayTarget`) | keep; Phase 6 |
+| `src/providers/voyageai/tests.rs` | #2720 | `providers/voyageai/wire/tests.rs` (survives) | keep; Phase 11 |
+| `src/tool/contextual/tests.rs` | #2720 | the tool suites that survive beside it; cassette corpus | keep; Phase 12 |
+| `src/tool/portable/tests.rs` | #2720 | `completion/request/plain_value_tests.rs`; cassette corpus | keep; Phase 12 |
+| `src/tool/result/migrated_tests.rs` | #2720 | `tool/result.rs`'s typed failures (which land in v0.44) | keep; Phase 12 |
+| `src/transcription/provider_response_tests.rs` | #2720 | `provider_response/tests.rs` (modified, shared) | keep; Phase 12 |
+| `tests/model_programs.rs` | #2720 | cassette-driven program matrix in `rig-cassette` (not shipped) | keep; Phase 15 decision |
+| `tests/responses_observation_projection.rs` | #2720 | `observe/adapter` projection cells + cassettes | keep; Phase 14 |
+| `tests/websocket_handshake_rejection.rs` | #2720 | `tests/streaming_conformance_websocket.rs` (survives, modified) | re-read the Crystal cell against the new body |
+
+**What Phase 0 concludes:** none of the twenty is evidence that a behavior left
+`rig-core`; each is a fixture or suite move, and the port's cells stay until the
+phase named in the last column re-derives them (or records a divergence where the
+successor is a companion crate the port does not ship, as with #2720's cassettes
+and `rig-cassette`'s coverage gate). The `crystal_refs` consequence is the same
+one the re-base applied: a row whose evidence file survives keeps its row; a row
+whose upstream id is gone leaves the ledger with its record in
+`v44_delta_symbols.tsv`.
+
 ## Deletions and moves that break existing Crystal references
 
 | Upstream path (v0.43.0) | v0.44.0 state | Why it matters |

@@ -36,7 +36,7 @@ Phases 7–14.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows) and the **ledger re-base** (4,066 rows: 2,151 ported / 177 divergences / 1,738 missing, ceiling recorded) have landed and all three inventories validate; the deletion triage and the Phase 1–6 fixtures remain |
+| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows), the **ledger re-base** (4,066 rows: 2,151 ported / 177 divergences / 1,738 missing, ceiling recorded), the manifest regeneration, the **deletion triage** (all 20 deleted suites are fixture moves by #2713/#2720) and the `crystal_refs` re-points have landed; the serde corpus policy and the Phase 1–6 fixtures remain |
 | 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | not started |
 | 2 | Typed generation options on every completion wire | not started |
 | 3 | Model catalog and connect-by-reference | not started |

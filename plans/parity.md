@@ -127,17 +127,22 @@ v0.44.0 is ported yet**.
 
 **The next work item (Phase 0, in this order):**
 
-1. **Triage the deletions before retiring any Crystal cell**:
-   `tests/model_programs.rs`, `tests/responses_observation_projection.rs`,
-   `tests/websocket_handshake_rejection.rs` and seventeen deleted test files
-   under `src/`. A deleted upstream test is not automatically a deleted behavior.
+1. **Adopt the corpus policy**: `tests/serde_policy_allowlist.txt` (new) names
+   which serde shapes may be relaxed; the port states the same policy in one
+   spec-read table instead of per-type exceptions. Then re-read the surviving
+   v0.43 corpus files against their v0.44 bodies (`pull_protocol.rs`,
+   `openai_responses_websocket.rs`, `websocket_off_runtime.rs`) — a modified body
+   can weaken a cell the port already claims.
 2. **Extract the fixtures Phases 1–6 start red against** (an `option_matrix`
    golden, catalog lookups, per-provider extras round-trips, unary/streamed
    `raw` parity pairs, history replay targets, citation spans).
-3. **Re-point the `crystal_refs` the pin invalidates** — the `verify` door
-   follows `client/verify.rs` into `operation/verify.rs`, and Cohere's family
-   moves to `providers/cohere/chat*` (Phase 10 lands it; the ledger rows for
-   those ids are among the 1,738 until then).
+3. **Start the drain with Phase 1's cluster** (51 ids) as the model for the rest:
+   re-point a row when a cell already carries the behavior, port it when the gap
+   is real, and lower the ceiling in the same commit.
+
+The deletion triage, the ledger re-base, the manifest regeneration and the
+`crystal_refs` re-points are **done** (2026-11-23); the `VerifyClient` retirement
+is registered in `plans/v44.md` Phase 3's **Deferred into this phase** list.
 
 Then Phase 1 (`TYPED_OPTIONS` `P1`: `Usage.cost`, constructors, non-exhaustive
 enums) — and **do not start any provider phase before Phases 1–6 land**: the
