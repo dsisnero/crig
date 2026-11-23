@@ -22,6 +22,12 @@ back to a known-good state.
     | cut -f3 | sort | uniq -c
   ```
 
+- **Re-pinning `vendor/`?** Stop and read
+  [`AGENTS.md` → Re-pinning upstream](../AGENTS.md#re-pinning-upstream-a-new-release-tag)
+  and `plans/parity.md`'s *Re-pinning upstream* section first: the bump is a
+  release-sized change (path triage, declaration drift, a semantic sweep of the
+  port, a ledger re-base, the cassette/ fixture check), not a refresh.
+
 ## 2. Confirm the drive and the working tree
 
 This checkout lives on the external `extreme_ssd` volume, which has dropped

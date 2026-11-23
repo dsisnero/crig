@@ -203,6 +203,46 @@ Do not grow monolith files:
 ./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'
 ```
 
+### Re-pinning upstream (a new release tag)
+
+A vendor bump is a release-sized change, not a refresh. In order:
+
+1. Check out the new tag in `vendor/rig` (`git -C vendor/rig checkout <tag>`),
+   verify with `git submodule status`, and update the pin in this file,
+   `README.md`, `plans/parity.md` and the docs that name it.
+2. Record the **path** delta (`git diff --name-status <old>..<new> --
+   crates/rig-core`) as `plans/inventory/v<NN>_delta_triage.tsv`, one phase per
+   path, with its method in `plans/v<NN>_phase_0_triage.md`. **The tree wins over
+   the changelog**: work that landed and was superseded inside the release is not
+   a work item.
+3. Record the **declaration** delta with the parity skill's `vendor_drift.py`
+   (`plans/inventory/v<NN>_delta_symbols.tsv`). Treat it as a report, not a
+   re-base input: its kinds are tree-sitter's and the curated ledger's are the
+   discovery's, so it is joined by name, never copied.
+4. **Sweep the port before planning any of the release's behavior** —
+   `chiasmus_search` over `src/`, scoped with `include` so the scan stays under
+   its file cap. A released symbol often already exists in the port under another
+   name; the sweep is what stops a second implementation, and a hit means replace
+   it or register its retirement (step 3 of the resume checklist).
+5. Re-base `plans/inventory/rust_port_inventory.tsv` onto the new tree: carry a
+   row only for an id the tree still has; match a move on **area + file stem +
+   kind + symbol name** (a bare kind-and-name match re-points rows at other
+   symbols — exactly the mis-pointed evidence the refs spec catches) and record
+   `Moved upstream in v<NN>: was <old id>`; drop a vanished id with its record in
+   the two artifacts above; register a new id `missing` with the phase that owns
+   its file. Never append across versions, and move the triage ratchet in the
+   same commit.
+6. Regenerate the manifests with `PORT_PARSER=regex` (the vocabulary the ledger
+   is keyed on) and run the skill's curated-kind gate
+   (`check_kind_vocabulary.py`) before trusting them.
+7. Check what the pin deleted **besides code** — cassettes, goldens, fixture
+   corpora the specs read. A pin that removes them must not delete cells: give
+   the port its own copy (`spec/cassettes/` is the precedent) and resolve the
+   local copy first.
+8. Open `plans/v<NN>.md` and `plans/parity/v<NN>-active.md`, then run the four
+   gates. (v0.44.0 is the worked example: `plans/parity.md`'s *Re-pinning
+   upstream* section records what bit us.)
+
 ## Release process
 
 Versions are tracked via annotated git tags and `CHANGELOG.md`. On each release:
