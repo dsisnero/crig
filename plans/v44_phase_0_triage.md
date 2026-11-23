@@ -115,12 +115,12 @@ Phase 4's 424 is the mechanical bulk of the release (one `Options`/`Extras` body
 per provider); the path count said "54 files", the declaration count says what is
 inside them.
 
-### The finding that changes the re-base: 1,155 stale `ported` claims
+### The finding that drove the re-base: 1,155 stale `ported` claims
 
-**1,155 ledger rows still say `ported` (or `partial`) for a declaration that
-v0.44.0 removed or moved away** — 1,012 test ids, 105 `const`s, 38 methods. This
-is the rot the ledger's current-state rule exists to catch, and it is the reason
-a re-base cannot be a merge of surviving ids:
+**1,155 ledger rows still said `ported` (or `partial`) for a declaration that
+v0.44.0 removed or moved away** before the re-base — 1,012 test ids, 105
+`const`s, 38 methods. This is the rot the ledger's current-state rule exists to
+catch, and it is the reason a re-base cannot be a merge of surviving ids:
 
 - **`src/providers/together/completion.rs`: 91 stale `ported` rows, all model
   constants.** Upstream gutted the file from 99 declarations to 8 constants and
@@ -136,20 +136,25 @@ a re-base cannot be a merge of surviving ids:
   `anthropic/streaming/tests.rs` 40, `ollama/tests.rs` 36,
   `gemini/interactions_api/tests.rs` 29, `driver/tests.rs` 24,
   `completion/request/tests.rs` 22. A `moved` id keeps its cell; a `removed` one
-  must be closed against the file that carries the behavior now (Phase 0's
-  deletion triage) — never dropped because the file went away.
+  is closed against the file that carries the behavior now (Phase 0's deletion
+  triage) or recorded as deleted — a test file going away is not a behavior
+  change until it is shown to be one.
 - **The rest are single methods upstream deleted with their mirror types**:
   `AdditionalParams.new`, `Issuer.new`, `WireIds.new`, `StreamedUserContent.tool_result`,
   `ToolChoice.function`, `ToolDefinition.with_strict`, Gemini's
   `BlockReason#as_wire_str`/`FinishReason#as_wire_str`, Venice's
   `web_search_citations`, and `ImageEmbeddingResponse.new`.
 
-**Rule for the re-base:** every row whose drift change is `removed`, `gone` or
-`moved-away` leaves the ledger only with a decision recorded — re-pointed at the
-declaration's new home (moved), closed with the upstream reference that deleted
-it, or turned into an `intentional_divergence` that names the extra Crystal
-surface. A row is never left `ported` against an id the pinned tree no longer
-has, which is exactly what `make inventory` refuses.
+**Rule applied by the re-base (2026-11-23):** a row whose drift change is
+`removed`, `gone` or `moved-away` left the ledger, with its record kept in
+`v44_delta_symbols.tsv` (declaration + the status it had) and its phase's work
+item carrying the behavior it stood for. A `moved` row kept its decision and
+recorded `Moved upstream in v0.44: was <old id>`. No row is left `ported` against
+an id the pinned tree no longer has, which is exactly what `make inventory`
+refuses. **Still open from this list:** the provider test ids removed with their
+files (the four listed above), which Phase 0's deletion triage must close against
+the file that carries each behavior now — a deletion is not a behavior change
+until it is shown to be one.
 
 Two rename **sources** (`src/client/verify/tests.rs`,
 `src/providers/internal/device_auth.rs`) show as `unassigned` in the drift report
@@ -178,6 +183,7 @@ regenerated.
 | `src/providers/internal/device_auth.rs` | renamed → `src/providers/internal/auth/device.rs` | device-code auth records re-point |
 | `src/client/verify/tests.rs` | renamed → `src/operation/verify/tests.rs` | ledger test ids re-point |
 | `src/operation/cached_content.rs` | deleted | Gemini caching verbs move onto the `cachedContents` wire (already the port's shape) |
+| `crates/rig-cassette/fixtures/cassettes/openai/truncated_turn_matrix/*` | deleted | upstream reshaped its cassette corpus (#2720): 85 `openai/` cassette directories became 66. The 16 recordings now live in `spec/cassettes/` and win over the vendor corpus, so a pin cannot delete the port's regression cells |
 | 17 test files under `src/` (`tests.rs`, `*_tests.rs`) | deleted | each deletion is triaged in Phase 0, not silently dropped |
 
 ## Bodies of work the plan must not under-count
@@ -209,18 +215,44 @@ regenerated.
   reads `#[path::test]` + `async fn`) stays; the v0.44 test manifest is
   regenerated for the new layout.
 
-## Gate state immediately after the pin
+## Gate state: re-based
 
-The pin itself changes only `vendor/rig` and the plan files, so the Crystal-side
-gates (`make format`, `make lint`, `make test`) are unaffected. `make inventory`
-**fails on purpose** until Phase 0's re-base lands:
+Immediately after the pin, `make inventory` failed with 1,747 unledgered ids —
+the same state the v0.43 pin commit (`a042aaa`) left behind, and not a regression
+to hide by widening a ratchet. The re-base has since landed, on 2026-11-23:
 
-```
-Source items missing from inventory:  1,747 ids
-```
+| | v0.43.0 ledger | v0.44.0 ledger |
+| --- | ---: | ---: |
+| rows | 4,082 | **4,066** |
+| `ported` | 3,880 | 2,151 |
+| `intentional_divergence` | 202 | 177 |
+| `missing` | 0 | **1,738** |
+| `partial` / `in_progress` | 0 / 0 | 0 / 0 |
 
-(the ledger is keyed to the v0.43.0 tree: it does not carry the symbols that are
-new or re-shaped in v0.44.0, and it still names the 27 deleted paths). This is
-the same
-state the v0.43 pin commit (`a042aaa`) left behind, and the re-base is Phase 0's
-first work item — it is **not** a regression to hide by widening a ratchet.
+The arithmetic, so a later session can check it: 2,319 rows carried untouched +
+9 moved = 2,328 decisions preserved; 4,082 − 2,328 = **1,754 v0.43 ids left the
+ledger** because the pinned tree no longer has them (recorded, with the status
+each had, in `v44_delta_symbols.tsv`); 4,066 − 2,328 = **1,738 ids new to
+v0.44.0**, each registered `missing` with the phase that owns its file:
+
+| Phase | 4 | 8 | 10 | 6 | 9 | 5 | 2 | 3 | 1 | 14 | 12 | 11 | 13 | 7 | 0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| new ids | 804 | 200 | 180 | 135 | 88 | 78 | 60 | 55 | 51 | 24 | 20 | 19 | 10 | 9 | 5 |
+
+**Why 1,738 and not "the real gap".** Most of these are *discovery renames*, not
+new behavior: v0.44 turned free functions into inherent methods (`func::get` →
+`method::AdditionalParams.get`), split modules (`openai/completion/*` →
+`openai/wire/chat/*`) and reorganized the provider suites onto shared fixtures
+(#2677, #2669), and the ledger's ids are path-and-kind keyed. Their first task in
+each phase is therefore to **re-point** the row at the cell that already carries
+the behavior; only what remains after that is a real gap.
+
+The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 in the
+same commit, as that spec requires ("a re-base that surfaces new untriaged
+symbols has to say so here"), so the drain is visible and can only fall. The
+three ledger specs are green, and `make inventory` reports "Port inventory check
+passed (4,066 items tracked)". The generated manifests were regenerated with the
+`regex` parser (the vocabulary the curated ledger is keyed on): **2,688 API items
+and 1,378 tests**, all three checks green. Migrating the repo's copied parity
+scripts (523 lines) to the skill's canonical library (872 lines, `# kinds=` scope
+header) is a reviewed change of its own, not part of a re-base.

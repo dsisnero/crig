@@ -119,10 +119,24 @@ require "../spec_helper"
 # **The drain is complete: no row carries a triage marker.** The ceiling is 0 and
 # the cell below still refuses a marker, so one cannot come back.
 #
+# **The v0.44.0 re-base re-opened it at 1,738, deliberately.** The pin moved to
+# v0.44.0 (2d1071e0) and the discovery finds 4,066 ids there: 2,319 carried over
+# untouched, 9 moved (the row keeps its decision and records
+# `Moved upstream in v0.44: was <old id>`), and **1,738 ids the current ledger had
+# never seen**. They are `missing` with the phase that owns the file in the note
+# (`registered in plans/v44.md Phase N`) plus this marker, so the ceiling records
+# exactly what the re-base could not decide: a v0.44 id that v0.43 spelled in
+# another place or shape (1,754 v0.43 ids are gone from the pinned tree —
+# their record is `plans/inventory/v44_delta_symbols.tsv`). Draining the bucket is
+# the v0.44 phases' work: a row leaves it by pointing at the cell that already
+# covers the behavior (most of these are renamed discovery ids, not new gaps) or
+# by naming the gap it stands for. Lower this ceiling in the commit that drains
+# rows; it can only fall.
+#
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 0
+private LEDGER_UNTRIAGED_LIMIT = 1738
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

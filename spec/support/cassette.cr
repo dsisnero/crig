@@ -8,7 +8,9 @@ module Crig
   # #2443). Test-only: it reads the provider recordings committed under
   # `vendor/rig/crates/rig-cassette/fixtures/cassettes` and replays them
   # through the production transport, so a spec exercises a decoder on the
-  # bytes the provider actually sent.
+  # bytes the provider actually sent. A recording the pinned release stopped
+  # carrying (but a cell still needs) lives in `spec/cassettes/` and resolves
+  # first — see `spec/cassettes/README.md` and `Crig::Cassette.path_for`.
   #
   # Only the replay half is ported. The effect-log goldens, the agent/ECS world
   # replay and the `bedrock` event-stream feature encode Rust runtimes, and

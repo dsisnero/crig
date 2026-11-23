@@ -14,16 +14,17 @@
 (`654567eb64274fca00cab86cdd32c86b9913769e`) — ported, released as `0.43.0`,
 closed; do not re-open.
 
-**Opened with:** the vendor re-pinned to v0.44.0 and Phase 0's delta recorded —
-the path triage (369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2
-renamed, across 69 commits) and its per-declaration twin
-(`v44_delta_symbols.tsv`, 6,097 rows) — with the curated-kind gate green.
-Nothing is ported yet, so the ledger is **not** re-based: `make inventory` fails
-with 1,747 unledgered source ids until Phase 0's first work item lands, and the
-drift report shows **1,155 rows still claiming `ported`/`partial` on declarations
-v0.44.0 removed or moved away**. The Crystal-side gates (`make format`,
-`make lint`, `make test`) are unaffected by the pin, because it changed only
-`vendor/rig`, `plans/` and the docs that name the pin.
+**Opened with:** the vendor re-pinned to v0.44.0, Phase 0's delta recorded — the
+path triage (369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2
+renamed, across 69 commits), its per-declaration twin (`v44_delta_symbols.tsv`,
+6,097 rows) — and **the ledger re-based onto the new pin on 2026-11-23**:
+**4,066 rows — 2,151 `ported`, 177 `intentional_divergence`, 1,738 `missing`**
+(2,319 carried untouched, 9 moved, 1,754 v0.43 ids gone from the tree), with the
+generated manifests at 2,688 API items and 1,378 tests. `make inventory` is green
+and the marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 in
+the same commit. The Crystal-side gates (`make format`, `make lint`,
+`make test`) are unaffected by the pin, which changed only `vendor/rig`, the
+inventories and the docs.
 
 **Ordering rule (the one thing that cannot slip):** TYPED_OPTIONS' `P1…P6` stack
 is cumulative and is Phases 1–6 below. A provider wire ported before its stack
@@ -35,7 +36,7 @@ Phases 7–14.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows) and the per-declaration drift (6,097 rows, `v44_delta_symbols.tsv`) are recorded and the kind-vocabulary gate is green; the ledger re-base, the 1,155 stale `ported` claims it exposes, the manifest regeneration, the deletion triage and the fixture extraction are open |
+| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows) and the **ledger re-base** (4,066 rows: 2,151 ported / 177 divergences / 1,738 missing, ceiling recorded) have landed and all three inventories validate; the deletion triage and the Phase 1–6 fixtures remain |
 | 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | not started |
 | 2 | Typed generation options on every completion wire | not started |
 | 3 | Model catalog and connect-by-reference | not started |
@@ -59,10 +60,12 @@ Phases 7–14.
    phase that owes it (**Deferred into this phase**, with the upstream
    reference, the standing-in file and the spec that must stay green).
 2. `plans/inventory/rust_port_inventory.tsv` is re-based on the v0.44.0 pin —
-   no row is unexplained `missing`, every `crystal_refs` file exists, and the
-   three source-guard specs from Phases 2 and 4 (options mapping, options
+   no row names a symbol the tree lacks, every `crystal_refs` file exists, and
+   the three source-guard specs from Phases 2 and 4 (options mapping, options
    precedence, extras off the decode path) plus Phase 3's catalog guard are
-   green.
+   green. The 1,738 `missing` rows are the drain: each leaves the bucket by
+   naming the cell that covers it or the gap and its phase, and the marker
+   ceiling in `spec/crig/ledger_triage_spec.cr` reaches 0 by the release gate.
 3. `make format`, `make lint`, `make test`, `make inventory`,
    `scripts/ensure_parity_plan.sh` and `scripts/verify_parity_adversarial.sh`
    are green against `crates/rig-core` at

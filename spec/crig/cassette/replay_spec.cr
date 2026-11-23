@@ -127,6 +127,28 @@ describe Crig::Cassette do
     end
   end
 
+  it "prefers the port's own copy to the vendored corpus, and falls back to it" do
+    # A recording the pinned release still carries resolves into the vendor tree.
+    vendored = Crig::Cassette.path_for("openai/raw_capture_matrix/chat_raw_round_trips_typed")
+    vendored.should start_with(Crig::Cassette::CASSETTES_DIR)
+    File.exists?(vendored).should be_true
+
+    # One the pin deleted resolves into `spec/cassettes`, which carries it.
+    local = Crig::Cassette.path_for("openai/truncated_turn_matrix/chat_blocking_gpt_5_1_budget_exhausted")
+    local.should start_with(Crig::Cassette::LOCAL_CASSETTES_DIR)
+    File.exists?(local).should be_true
+    File.exists?(File.join(Crig::Cassette::CASSETTES_DIR, "openai/truncated_turn_matrix")).should be_false
+  end
+
+  it "reads a matrix from the port's own copy when it carries one" do
+    cells = Crig::Cassette.matrix("openai/truncated_turn_matrix")
+
+    cells.size.should be >= 10
+    cells.should contain("chat_blocking_gpt_5_1_budget_exhausted")
+    # The vendored matrices still resolve where they always did.
+    Crig::Cassette.matrix("openai/raw_capture_matrix").should_not be_empty
+  end
+
   it "lets the environment point at another corpus" do
     begin
       ENV["CRIG_CASSETTE_ROOT"] = "/tmp/a-moved-corpus"
