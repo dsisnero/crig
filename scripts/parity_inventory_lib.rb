@@ -244,10 +244,7 @@ module ParityInventory
         source << emit_source(rel, 'method', "#{pub_impl}.#{m[1]}")
       end
 
-      # Any `#[test]`-shaped attribute, including the async runners
-      # (`#[tokio::test]`, `#[async_std::test]`): an async test is still a test
-      # cell, and a file whose cells are all async would otherwise report none.
-      pending_test_attr = true if stripped.match?(/^#\[(?:[A-Za-z_][A-Za-z0-9_]*::)*test(?:\([^\]]*\))?\]/)
+      pending_test_attr = true if stripped.start_with?('#[test]')
       if pending_test_attr && (m = stripped.match(/^(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][A-Za-z0-9_]*)\s*\(/))
         tests << emit_test(rel, m[1])
         pending_test_attr = false
