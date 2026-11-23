@@ -131,12 +131,15 @@ require "../spec_helper"
 # the v0.44 phases' work: a row leaves it by pointing at the cell that already
 # covers the behavior (most of these are renamed discovery ids, not new gaps) or
 # by naming the gap it stands for. Lower this ceiling in the commit that drains
-# rows; it can only fall.
+# rows; it can only fall. 1,738 -> 1,730 with Phase 1's cost slice
+# (`src/completion/request.rs`'s `Cost` and the `Usage` cost rule:
+# `src/crig/completion/cost.cr`, `usage.cr`, `spec/crig/completion/cost_spec.cr`,
+# which also re-pointed `func::is_reported` at `usage.cr` after the move).
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 1738
+private LEDGER_UNTRIAGED_LIMIT = 1730
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
