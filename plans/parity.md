@@ -183,6 +183,25 @@ port is closed, so there is no queue item left in this plan's phases. The
 the mechanism it uses or the divergence it records), and Phase 3's client
 collapse and Phase 1's data-shape items are post-v0.43 work, not port gaps.
 
+**`plans/v43.md`'s checkboxes were reconciled against the code (2026-11-22):**
+35 were unticked although the plan calls most of their phases complete. 19 are
+now ticked after checking what they name — 13 umbrella parents whose children
+were all landed (the wire module, the smaller model layer, the Phase 5 round
+trips, the telemetry opt-in, Phase 9's credential-redaction and model-family
+legs, Phase 10's embedding builders, Phase 11's media wires and builders,
+Phase 13's boilerplate drain and the 1,293-row triage) and six single items
+with concrete artifacts (provider clients own their transport, the driver's
+identity stamping, the `CachedContentClient` retirement, the erased-handler
+runtime, the attempt endings, and the call's span in streamed openings).
+**16 remain open**, and they are the real residue: Phase 1's two (the
+stream-vocabulary child below), Phase 2's wire-boundary-independence spec,
+Phase 3's five client-collapse items, Phase 4's modality-span item, Phase 6's
+three projector/span items, Phase 9's two (the legacy Responses fold and the
+docs-only provider-removal ledger), Phase 11's media spans, and Phase 13's
+manifest re-run — which names a concrete gap (the test manifest lists 4 of the
+37 `driver/tests.rs` cells), so "Phase 13 complete" and that checkbox should not
+both be true; regenerating the manifest is the work.
+
 **The Gemini Interactions wire landed** (2026-11-21, all 21 rows) —
 `src/crig/providers/gemini/interactions_api/`:
 `step.cr` (`Step`, `output_contents`, `from_message`/`split`),
