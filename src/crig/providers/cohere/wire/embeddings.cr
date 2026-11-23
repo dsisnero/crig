@@ -13,6 +13,7 @@ require "../../../wire/flow"
 require "../../../wire/out"
 require "../../../wire/reply"
 require "../../../operation/embedding"
+require "../../internal/embedding_projection"
 require "../config"
 
 module Crig
@@ -112,6 +113,7 @@ module Crig
               Crig::HttpClient::Framing::Whole,
               route: "/v1/embed",
               body: Crig::Wire::Body.new(body.to_slice),
+              projection: Crig::Providers::Internal::EmbeddingProjection::PROJECT,
             )
           end
 

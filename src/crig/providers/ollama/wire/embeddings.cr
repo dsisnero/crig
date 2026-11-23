@@ -8,6 +8,7 @@ require "../../../wire/decoder"
 require "../../../wire/operation"
 require "../../../wire/flow"
 require "../../../operation/embedding"
+require "../../internal/embedding_projection"
 require "../../../embeddings"
 require "../config"
 require "../../internal/wire"
@@ -89,6 +90,7 @@ module Crig
               Crig::HttpClient::Framing::Whole,
               route: "/api/embed",
               body: Crig::Wire::Body.new(body.to_slice),
+              projection: Crig::Providers::Internal::EmbeddingProjection::PROJECT,
             )
           end
 

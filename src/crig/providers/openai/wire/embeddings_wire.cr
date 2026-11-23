@@ -15,6 +15,7 @@ require "../../../wire/out"
 require "../../../encode_error"
 require "../../../wire/reply"
 require "../../../operation/embedding"
+require "../../internal/embedding_projection"
 require "../../internal/wire"
 require "../config"
 
@@ -132,6 +133,7 @@ module Crig
               request_id_header: @provider.dialect.request_id_header,
               route: quirks_path,
               body: Crig::Wire::Body.new(body.to_slice),
+              projection: Crig::Providers::Internal::EmbeddingProjection::PROJECT,
             )
           end
 
