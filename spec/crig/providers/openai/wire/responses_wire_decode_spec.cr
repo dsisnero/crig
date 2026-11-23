@@ -286,3 +286,119 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
     end
   end
 end
+
+# The restatement gaps the legacy fold used to hide (2026-11-22): a terminal's
+# array position is not the stream's slot, a snapshot's content parts share one
+# text part, and the legacy choice surface still sees a held call's arguments and
+# a closed reasoning block.
+private def responses_wire_choices(
+  events : Array(JSON::Any),
+) : Tuple(Array(Crig::Streaming::WireChoices::Choice), Crig::StreamFinal?)
+  chunks = events.map { |event| "data: #{event.to_json}\n\n".to_slice }
+  client = HttpTransportSpecClient.new(chunks: chunks)
+  stream = Crig::Driver::Model.new(responses_wire, Crig::Driver::HttpTransport.new(client))
+    .stream(responses_request)
+  Crig::Streaming::WireChoices.from(stream)
+end
+
+describe "the Responses stream's restatements (upstream #2639)" do
+  it "publishes a restated message once when the terminal's slot differs" do
+    # The stream states the message at slot 1 and names its deltas with another
+    # item id; the terminal restates it at array position 0.
+    message = ResponsesFoldFixtures.message_item("msg_2", "Bye.")
+    response = responses_wire_stream([
+      ResponsesFoldFixtures.event("response.output_item.added", 0, {
+        "output_index" => JSON::Any.new(1_i64),
+        "item"         => ResponsesFoldFixtures.message_item("msg_2", "Bye.", "in_progress"),
+      }),
+      ResponsesFoldFixtures.event("response.output_text.delta", 1, {
+        "item_id"       => JSON::Any.new("item_b"),
+        "output_index"  => JSON::Any.new(1_i64),
+        "content_index" => JSON::Any.new(0_i64),
+        "delta"         => JSON::Any.new("Bye."),
+      }),
+      ResponsesFoldFixtures.completed(2, [message], ResponsesFoldFixtures.usage(1, 1)),
+    ])
+
+    # One part, not the delta's plus the terminal's.
+    response.choice.count(&.kind.text?).should eq(1)
+    responses_text(response).should eq("Bye.")
+  end
+
+  it "accumulates a snapshot's annotations in content-part order" do
+    first = JSON.parse(%({"type":"url_citation","start_index":0,"end_index":4,"url":"https://a.example","title":"A"}))
+    second = JSON.parse(%({"type":"url_citation","start_index":0,"end_index":4,"url":"https://b.example","title":"B"}))
+    message = JSON.parse({
+      "type"    => "message",
+      "id"      => "msg_1",
+      "role"    => "assistant",
+      "status"  => "completed",
+      "content" => [
+        {"type" => "output_text", "text" => "Part one.", "annotations" => [first]},
+        {"type" => "output_text", "text" => "Part two.", "annotations" => [second]},
+      ],
+    }.to_json)
+
+    response = responses_wire_stream([
+      ResponsesFoldFixtures.event("response.output_item.done", 1, {
+        "output_index" => JSON::Any.new(0_i64),
+        "item"         => message,
+      }),
+      ResponsesFoldFixtures.completed(2, [message], ResponsesFoldFixtures.usage(1, 1)),
+    ])
+
+    # The item's content parts publish into its one text part, and each part's
+    # annotation list grows rather than replacing the one before it.
+    response.choice.count(&.kind.text?).should eq(1)
+    annotations = response.choice.compact_map(&.text).first.additional_params
+      .try(&.["openai_responses"]?).try(&.["annotations"]?).try(&.as_a?).not_nil!
+    annotations.size.should eq(2)
+    annotations.map { |item| item["url"].as_s }.should eq(["https://a.example", "https://b.example"])
+  end
+
+  it "surfaces a held call's arguments and a closed reasoning block" do
+    call = ResponsesFoldFixtures.function_call_item("fc_1", "call_1", "sum", "")
+    reasoning = JSON.parse({
+      "type"    => "reasoning",
+      "id"      => "rs_1",
+      "summary" => [{"type" => "summary_text", "text" => "step 1"}],
+      "status"  => "completed",
+    }.to_json)
+
+    choices, _final = responses_wire_choices([
+      ResponsesFoldFixtures.event("response.output_item.added", 1, {
+        "output_index" => JSON::Any.new(0_i64),
+        "item"         => call,
+      }),
+      ResponsesFoldFixtures.event("response.function_call_arguments.delta", 2, {
+        "item_id"      => JSON::Any.new("fc_1"),
+        "output_index" => JSON::Any.new(0_i64),
+        "delta"        => JSON::Any.new(%({"a":2})),
+      }),
+      ResponsesFoldFixtures.event("response.output_item.added", 3, {
+        "output_index" => JSON::Any.new(1_i64),
+        "item"         => reasoning,
+      }),
+      ResponsesFoldFixtures.event("response.output_item.done", 4, {
+        "output_index" => JSON::Any.new(1_i64),
+        "item"         => reasoning,
+      }),
+      ResponsesFoldFixtures.event("response.output_item.done", 5, {
+        "output_index" => JSON::Any.new(0_i64),
+        "item"         => call,
+      }),
+      ResponsesFoldFixtures.completed(6, [] of JSON::Any, ResponsesFoldFixtures.usage(1, 1)),
+    ])
+
+    # The v0.43 writer holds a call's fragments and states them once.
+    deltas = choices.select(&.kind.tool_call_delta?)
+    deltas.size.should eq(1)
+    deltas.first.content.not_nil!.value.should eq(%({"a":2}))
+    choices.any? { |choice| choice.kind.tool_call? && choice.tool_call.not_nil!.name == "sum" }.should be_true
+
+    # A closed reasoning part reaches the legacy surface as its whole block.
+    blocks = choices.compact_map(&.reasoning_contents)
+    blocks.size.should eq(1)
+    blocks.first.first.summary.should eq("step 1")
+  end
+end

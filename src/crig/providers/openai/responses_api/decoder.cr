@@ -461,6 +461,24 @@ module Crig
             @delta_text_items.includes?(item_id)
         end
 
+        # Whether a delta delivered this message item's text at the *stream's*
+        # slot for it. The terminal's array position is not the stream's — a
+        # gateway may shift the arrays, and it may name a message's deltas with
+        # ids its item events do not use — so the item's noted slots are checked
+        # too. Without this, a restated message is published a second time.
+        private def delivered_at_stream_slot?(message : OutputMessage) : Bool
+          return false if message.id.empty? && @message_items.empty?
+
+          @message_slots.each do |slot, position|
+            item = @message_items[position]?
+            next unless item
+            next unless item.id == message.id || (item.id.empty? && message.id.empty?)
+
+            return true if delta_delivered_text?(slot, message.id)
+          end
+          false
+        end
+
         # Publish one message item's visible text as the fragments that built
         # it, recording what it delivered.
         private def publish_message_text(
@@ -470,15 +488,51 @@ module Crig
         ) : Nil
           note_text_delta(output_index, message.id) unless message.content.empty?
           note_extras(output_index, message.id)
+          part = nil.as(Int32?)
+          extras = nil.as(JSON::Any?)
           message.content.each do |content|
             text = content.to_completion_content.text
             next unless text
 
-            part = text_part(output_index, message.id, writer)
-            writer.write_text(part, text.text)
+            slot = text_part(output_index, message.id, writer)
+            part = slot
+            writer.write_text(slot, text.text)
             if params = text.additional_params
-              writer.text_params(part, params)
+              # Every content part's extras land on the item's one text part:
+              # an annotation list grows in content-part order rather than the
+              # last part replacing the ones before it.
+              extras = extras ? merge_extras_value(extras, params) : params
             end
+          end
+          if (slot = part) && (params = extras)
+            writer.text_params(slot, params)
+          end
+        end
+
+        # Two content parts' extras on one text part: every key the second
+        # states wins except an array, which grows, so annotations accumulate in
+        # content-part order.
+        private def merge_content_extras(left : JSON::Any?, right : JSON::Any) : JSON::Any
+          return right unless left
+
+          merge_extras_value(left, right)
+        end
+
+        # Two extras documents on one part: a hash merges key by key, an array
+        # concatenates (annotations accumulate in content-part order), and every
+        # other value is the second's.
+        private def merge_extras_value(left : JSON::Any, right : JSON::Any) : JSON::Any
+          if (merged = left.as_h?) && (incoming = right.as_h?)
+            result = merged.dup
+            incoming.each do |key, value|
+              previous = result[key]?
+              result[key] = previous ? merge_extras_value(previous, value) : value
+            end
+            JSON::Any.new(result)
+          elsif (previous = left.as_a?) && (added = right.as_a?)
+            JSON::Any.new(previous.as(Array(JSON::Any)) + added.as(Array(JSON::Any)))
+          else
+            right
           end
         end
 
@@ -507,7 +561,10 @@ module Crig
             params = content.to_completion_content.text.try(&.additional_params)
             next merged unless params
 
-            merged ? Crig::JSONUtils.merge(merged, params) : params
+            # Each content part's extras are the parts' to keep: an annotation
+            # list is concatenated, not replaced, so a message whose snapshot
+            # states two cited parts keeps both (a shallow merge kept the last).
+            merge_content_extras(merged, params)
           end
           writer.text_params(part, extras) if extras
           note_extras(output_index, message.id)
@@ -530,7 +587,8 @@ module Crig
             note_message_item(output_index, message, Statement::Terminal)
             next if message.content.empty?
 
-            if delta_delivered_text?(output_index, message.id)
+            if delta_delivered_text?(output_index, message.id) ||
+               delivered_at_stream_slot?(message)
               attach_message_extras(output_index, message, writer)
             else
               publish_message_text(output_index, message, writer)

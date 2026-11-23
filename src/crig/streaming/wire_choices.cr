@@ -16,6 +16,7 @@ module Crig
     module WireChoices
       alias Choice = RawStreamingChoice(Crig::Client::FinalCompletionResponse)
 
+      # ameba:disable Metrics/CyclomaticComplexity
       def self.from(streamed) : Tuple(Array(Choice), StreamFinal?)
         choices = [] of Choice
         while item = streamed.next_item
@@ -30,9 +31,23 @@ module Crig
             if text = event.text
               choices << Choice.reasoning_delta(nil, text)
             end
+          in .arguments?
+            # The v0.43 writer holds a call's fragments and states them once,
+            # when the part closes; the legacy surface sees that statement as
+            # its argument delta.
+            json = event.json || ""
+            unless json.empty?
+              id = event.part.index.to_s
+              choices << Choice.tool_call_delta(id, id, ToolCallDeltaContent.delta(json))
+            end
           in .end?
+            # A closed reasoning part is the legacy surface's whole block, so a
+            # consumer that reads summaries or signatures still sees them.
+            if (content = event.content) && content.kind.reasoning? && (reasoning = content.reasoning)
+              choices << Choice.reasoning(reasoning.id, reasoning.content)
+            end
             announce_closed_part(choices, event.content)
-          in .start?, .arguments?
+          in .start?
           end
         end
 
@@ -45,6 +60,8 @@ module Crig
         )
         {choices, final_of(response)}
       end
+
+      # ameba:enable Metrics/CyclomaticComplexity
 
       # A closed tool call becomes one whole call. Text and reasoning already
       # reached the consumer as fragments, so their close announces nothing;
