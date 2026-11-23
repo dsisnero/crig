@@ -244,8 +244,11 @@ module ParityInventory
         source << emit_source(rel, 'method', "#{pub_impl}.#{m[1]}")
       end
 
-      pending_test_attr = true if stripped.start_with?('#[test]')
-      if pending_test_attr && (m = stripped.match(/^fn\s+([a-zA-Z_][A-Za-z0-9_]*)\s*\(/))
+      # Any `#[test]`-shaped attribute, including the async runners
+      # (`#[tokio::test]`, `#[async_std::test]`): an async test is still a test
+      # cell, and a file whose cells are all async would otherwise report none.
+      pending_test_attr = true if stripped.match?(/^#\[(?:[A-Za-z_][A-Za-z0-9_]*::)*test(?:\([^\]]*\))?\]/)
+      if pending_test_attr && (m = stripped.match(/^(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][A-Za-z0-9_]*)\s*\(/))
         tests << emit_test(rel, m[1])
         pending_test_attr = false
       end
@@ -401,15 +404,38 @@ module ParityInventory
     end
   end
 
+  # The curated state already recorded for `path`'s ids, so a regeneration adds
+  # newly discovered rows without discarding the status, evidence and notes a
+  # session wrote for the rows it had.
+  def self.existing_rows(path)
+    return {} unless path && File.file?(path)
+
+    rows = {}
+    File.readlines(path, chomp: true).each_with_index do |line, idx|
+      next if line.start_with?('#') || line.strip.empty?
+
+      cols = line.split("\t", -1)
+      next if cols.length < 4
+
+      rows[cols[0]] = [cols[1], cols[2], cols[3]]
+    end
+    rows
+  end
+
   def write_scope_manifest(path, items, scope:, header_id:, notes_overrides: {})
     FileUtils.mkdir_p(File.dirname(path))
+    curated = ParityInventory.existing_rows(path)
     File.open(path, 'w') do |f|
       f.puts "# #{header_id}\tstatus\tcrystal_refs\tnotes"
       items.select { |item| item.scope == scope }
            .sort_by(&:id)
            .each do |item|
-        notes = notes_overrides[item.id] || 'baseline'
-        f.puts "#{item.id}\tmissing\t-\t#{notes}"
+        if (kept = curated[item.id])
+          f.puts "#{item.id}\t#{kept[0]}\t#{kept[1]}\t#{kept[2]}"
+        else
+          notes = notes_overrides[item.id] || 'baseline'
+          f.puts "#{item.id}\tmissing\t-\t#{notes}"
+        end
       end
     end
   end
