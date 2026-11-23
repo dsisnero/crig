@@ -14,12 +14,16 @@
 (`654567eb64274fca00cab86cdd32c86b9913769e`) — ported, released as `0.43.0`,
 closed; do not re-open.
 
-**Opened with:** the vendor re-pinned to v0.44.0 and Phase 0's delta recorded
-(369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2 renamed, across 69
-commits). Nothing is ported yet, so the ledger is **not** re-based: `make
-inventory` fails with 1,747 unledgered source ids until Phase 0's first work
-item lands. The Crystal-side gates (`make format`, `make lint`, `make test`) are
-unaffected by the pin, because it changed only `vendor/rig` and `plans/`.
+**Opened with:** the vendor re-pinned to v0.44.0 and Phase 0's delta recorded —
+the path triage (369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2
+renamed, across 69 commits) and its per-declaration twin
+(`v44_delta_symbols.tsv`, 6,097 rows) — with the curated-kind gate green.
+Nothing is ported yet, so the ledger is **not** re-based: `make inventory` fails
+with 1,747 unledgered source ids until Phase 0's first work item lands, and the
+drift report shows **1,155 rows still claiming `ported`/`partial` on declarations
+v0.44.0 removed or moved away**. The Crystal-side gates (`make format`,
+`make lint`, `make test`) are unaffected by the pin, because it changed only
+`vendor/rig`, `plans/` and the docs that name the pin.
 
 **Ordering rule (the one thing that cannot slip):** TYPED_OPTIONS' `P1…P6` stack
 is cumulative and is Phases 1–6 below. A provider wire ported before its stack
@@ -31,7 +35,7 @@ Phases 7–14.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the delta is recorded (369 rows); the ledger re-base, the manifest regeneration, the deletion triage and the fixture extraction are open |
+| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows) and the per-declaration drift (6,097 rows, `v44_delta_symbols.tsv`) are recorded and the kind-vocabulary gate is green; the ledger re-base, the 1,155 stale `ported` claims it exposes, the manifest regeneration, the deletion triage and the fixture extraction are open |
 | 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | not started |
 | 2 | Typed generation options on every completion wire | not started |
 | 3 | Model catalog and connect-by-reference | not started |

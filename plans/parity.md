@@ -394,6 +394,7 @@ that work is done and is not a queue.
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
 | Ledger | 1,747 ids | Symbols v0.44.0 adds or reshapes that no row carries | Phase 0 (re-base) |
+| Ledger | 1,155 rows | `ported`/`partial` rows whose upstream declaration v0.44.0 removed or moved away | Phase 0 (re-base; per-declaration drift) |
 | Phases 1–6 | 117 paths | The five new subsystems + make-room, in the upstream `P1…P6` order | not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 1–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | not started |
@@ -534,6 +535,21 @@ symbol says `Moved upstream in v0.44: was <old id>`; a deleted symbol is closed
 with its deletion note rather than dropped silently; and a row whose evidence
 file moved is re-pointed in the same commit (the `verify` door and Cohere's
 family are the two known ones).
+
+The path triage's per-declaration twin is
+[`v44_delta_symbols.tsv`](./inventory/v44_delta_symbols.tsv) (6,097 rows, from
+the parity skill's `vendor_drift.py`; `source_id kind change visibility phase
+ledger_status upstream_path`). It answers what the path count cannot, and one
+answer is a defect in the current ledger: **1,155 rows still claim
+`ported`/`partial` on a declaration v0.44.0 removed or moved away** — 1,012 test
+ids (mostly deleted or renamed provider test files), 105 `const`s and 38 methods.
+The largest single cluster is `src/providers/together/completion.rs`, where
+upstream dropped 91 hand-written mirror types and model constants in favour of
+the OpenAI-compatible wire (#2656); the port's copies have no upstream
+counterpart and Phase 11 retires them. The re-base closes each of those rows with
+a decision — re-pointed, closed against the deleting upstream reference, or an
+`intentional_divergence` naming the extra Crystal surface — and leaves none
+`ported` against an id the pinned tree lacks.
 
 ### Environment
 

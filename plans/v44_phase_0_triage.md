@@ -76,6 +76,96 @@ and was then superseded **inside the same release**. Two examples that matter:
 The rule for this plan: **the tree wins over the changelog**, and a changelog
 item absent from the tree is recorded here rather than queued.
 
+## Per-declaration drift: what the path triage cannot see
+
+A path can hold dozens of declarations, so the path table above says *where* the
+work is but not *what a phase owes*. The per-declaration twin was produced with
+the cross-language-parity skill's `vendor_drift.py` (tree-sitter extraction of
+`v0.43.0` against the working tree, then a join against the curated ledger):
+
+```bash
+python3 "$SKILL/scripts/vendor_drift.py" \
+  --vendor vendor/rig --old v0.43.0 --new v0.44.0 \
+  --scan-subdirs crates/rig-core/src crates/rig-core/tests \
+  --ledger plans/inventory/rust_port_inventory.tsv \
+  --triage plans/inventory/v44_delta_triage.tsv \
+  --out plans/inventory/v44_delta_symbols.tsv
+```
+
+The result is [`plans/inventory/v44_delta_symbols.tsv`](./inventory/v44_delta_symbols.tsv)
+— 6,097 rows, columns
+`source_id kind change visibility phase ledger_status upstream_path`, read-only
+with respect to the vendor and the ledger. Change kinds are `added` (2,907),
+`removed` (2,280), `moved` (470, same name and kind in a new file) and
+`moved-away` (440, the old location of a move). Of the added ids, **2,555 are
+non-test declarations: 931 `pub`, 1,428 private, 191 `pub(crate)`** — and the
+`pub` half is what the port actually owes:
+
+| Phase | New `pub` declarations (non-test) |
+| --- | ---: |
+| 4 — provider options/extras | **424** |
+| 6 — history/provenance/citations | 87 |
+| 2 — generation options | 46 |
+| 1 / 5 — make room / one raw shape | 36 each |
+| 3 — catalog + connect-by-reference | 33 |
+| 9 / 10 / 14 / 8 | 21 / 19 / 18 / 14 |
+| 0 / 12 / 13 / 7 / 11 | 6 / 6 / 5 / 1 / 1 |
+
+Phase 4's 424 is the mechanical bulk of the release (one `Options`/`Extras` body
+per provider); the path count said "54 files", the declaration count says what is
+inside them.
+
+### The finding that changes the re-base: 1,155 stale `ported` claims
+
+**1,155 ledger rows still say `ported` (or `partial`) for a declaration that
+v0.44.0 removed or moved away** — 1,012 test ids, 105 `const`s, 38 methods. This
+is the rot the ledger's current-state rule exists to catch, and it is the reason
+a re-base cannot be a merge of surviving ids:
+
+- **`src/providers/together/completion.rs`: 91 stale `ported` rows, all model
+  constants.** Upstream gutted the file from 99 declarations to 8 constants and
+  moved Together onto the OpenAI-compatible wire (#2656, "drop mirror types kept
+  in step by hand-written conversions"). Every one of the port's
+  `Together*`/`TOGETHER_*` mirror types and model constants now has **no upstream
+  counterpart** — Phase 11 retires them (or records a divergence), and Phase 3's
+  catalog guard would fail a public model constant with no catalog entry.
+- **Deleted or renamed provider test files account for most of the test ids**:
+  `anthropic/completion/tests.rs` 79, `openai/responses_api/tests.rs` 71,
+  `openai/responses_api/streaming/tests.rs` 64, `openai/completion/tests.rs` 61,
+  `gemini/completion/tests.rs` 49, `openrouter/completion/tests.rs` 42,
+  `anthropic/streaming/tests.rs` 40, `ollama/tests.rs` 36,
+  `gemini/interactions_api/tests.rs` 29, `driver/tests.rs` 24,
+  `completion/request/tests.rs` 22. A `moved` id keeps its cell; a `removed` one
+  must be closed against the file that carries the behavior now (Phase 0's
+  deletion triage) — never dropped because the file went away.
+- **The rest are single methods upstream deleted with their mirror types**:
+  `AdditionalParams.new`, `Issuer.new`, `WireIds.new`, `StreamedUserContent.tool_result`,
+  `ToolChoice.function`, `ToolDefinition.with_strict`, Gemini's
+  `BlockReason#as_wire_str`/`FinishReason#as_wire_str`, Venice's
+  `web_search_citations`, and `ImageEmbeddingResponse.new`.
+
+**Rule for the re-base:** every row whose drift change is `removed`, `gone` or
+`moved-away` leaves the ledger only with a decision recorded — re-pointed at the
+declaration's new home (moved), closed with the upstream reference that deleted
+it, or turned into an `intentional_divergence` that names the extra Crystal
+surface. A row is never left `ported` against an id the pinned tree no longer
+has, which is exactly what `make inventory` refuses.
+
+Two rename **sources** (`src/client/verify/tests.rs`,
+`src/providers/internal/device_auth.rs`) show as `unassigned` in the drift report
+because the path triage lists rename destinations only (as `git diff
+--name-status` reports them). They inherit their destination's phase — 3 and 8
+respectively — and the table above is authoritative for them.
+
+A second gate from the skill, `check_kind_vocabulary.py`, gates the curated kind
+sets. It was run over the new tree and is green — "6,991 declarations in 6
+kinds, no drops: every emitted declaration kind is curated" — so the extraction
+did not silently lose a declaration category (the port's ledger uses the
+historical `func`/`struct`/`enum`/`trait` labels beside the native vocabulary, and
+a Rust scan that stopped emitting one of them would otherwise look like a smaller
+release rather than a broken extraction). Re-run it after the manifests are
+regenerated.
+
 ## Deletions and moves that break existing Crystal references
 
 | Upstream path (v0.43.0) | v0.44.0 state | Why it matters |
