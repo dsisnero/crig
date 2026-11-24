@@ -41,10 +41,12 @@ module Crig
           new(gemini: config)
         end
 
-        # Build this selection's preset with `api_key`.
+        # Build a registered selection's preset with `api_key`. A catalog-only
+        # provider has no preset — `ProviderId#config` answers nil for it before
+        # reaching here — so this states the gap rather than building one.
         def self.for(selection : ProviderId, api_key : String | Crig::Wire::Secret) : self
           case selection.format
-          in .open_ai?
+          in Format::OpenAi
             open_ai(
               Crig::Providers::OpenAI::OpenAIConfig.with_key(
                 Crig::Providers::OpenAI::Wire::Dialects.by_name(selection.vendor) ||
@@ -52,7 +54,7 @@ module Crig
                 api_key,
               )
             )
-          in .anthropic?
+          in Format::Anthropic
             anthropic(
               Crig::Providers::Anthropic::AnthropicConfig.with_dialect(
                 api_key,
@@ -60,8 +62,10 @@ module Crig
                 Crig::Providers::Anthropic::Wire::Dialects::ANTHROPIC,
               )
             )
-          in .gemini?
+          in Format::Gemini
             gemini(Crig::Providers::Gemini::GeminiConfig.new(api_key))
+          in nil
+            raise "a catalog-only provider has no preset (#{selection.vendor})"
           end
         end
 

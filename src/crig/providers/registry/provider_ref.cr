@@ -30,8 +30,15 @@ module Crig
           new(provider, model, true)
         end
 
-        # A reference to a non-empty `model` on a registered selection.
+        # A reference to a non-empty `model` on a registered selection. Raises
+        # `RefError.empty_model` for an empty identifier, and
+        # `SelectionError.unknown` for a catalog-only provider, which the
+        # registry cannot configure.
         def self.registered(selection : ProviderId, model : String) : self
+          unless selection.registered?
+            raise RefError.from(SelectionError.unknown(selection.vendor))
+          end
+
           new(Provider.registered(selection), model)
         end
 
@@ -77,7 +84,7 @@ module Crig
           case provider.kind
           in .registered?
             selection = provider.id_value || raise "a registered provider names a selection"
-            selection.config(api_key)
+            selection.config(api_key) || raise "a reference names a registered selection, not #{selection.vendor}"
           in .configured?
             configuration = provider.config_value || raise "a configured provider holds a configuration"
             configuration.with_credential(api_key)
@@ -111,7 +118,10 @@ module Crig
             return ""
           end
 
-          value = Crig::Client.required_env_var(selection.api_key_env)
+          name = selection.api_key_env
+          raise Crig::ProviderError.request("#{selection} names no credential variable") unless name
+
+          value = Crig::Client.required_env_var(name)
           return value if value.is_a?(String)
 
           raise Crig::ProviderError.request(value.message || "missing credential for #{selection}")

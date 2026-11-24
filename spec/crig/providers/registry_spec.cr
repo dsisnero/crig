@@ -36,15 +36,37 @@ module Crig::Providers::Registry
     end
   end
 
+  # The providers the registry cannot configure but the model catalog files
+  # models under (upstream `CATALOG_ONLY`): an SDK-backed or local provider in a
+  # companion crate, or one that serves no completions.
+  describe CatalogOnly do
+    it "lists the five catalog-only providers, each with where it is served" do
+      CatalogOnly::ALL.map(&.vendor).should eq(
+        %w[aws_bedrock vertexai gemini-grpc candle voyageai],
+      )
+      # A local engine needs no credential; the hosted ones do.
+      CatalogOnly::ALL.reject(&.credential?).map(&.vendor).should eq(%w[candle])
+      CatalogOnly::ALL.each { |provider| provider.home.should_not be_empty }
+      CatalogOnly.find("aws_bedrock").not_nil!.home.should eq("the `rig-bedrock` crate")
+      CatalogOnly.find("openai").should be_nil
+    end
+  end
+
   describe ProviderId do
     it "registers one selection per dialect in every family" do
       selections = ProviderId.all
 
-      selections.map(&.format).uniq.sort_by(&.as_str).should eq([Format::Anthropic, Format::Gemini, Format::OpenAi])
+      # Every selection names a family: `.all` lists what the registry can
+      # configure, and a catalog-only provider is not a selection.
+      formats = selections.compact_map(&.format)
+      formats.size.should eq(selections.size)
+      formats.uniq.sort_by(&.as_str).should eq([Format::Anthropic, Format::Gemini, Format::OpenAi])
       # Every OpenAI-shaped dialect, every Messages-format dialect, and Gemini.
-      selections.count(&.format.open_ai?).should eq(Crig::Providers::OpenAI::Wire::Dialects.all.size)
-      selections.count(&.format.anthropic?).should eq(Crig::Providers::Anthropic::Wire::Dialects.all.size)
-      selections.count(&.format.gemini?).should eq(1)
+      selections.count { |selection| selection.format == Format::OpenAi }
+        .should eq(Crig::Providers::OpenAI::Wire::Dialects.all.size)
+      selections.count { |selection| selection.format == Format::Anthropic }
+        .should eq(Crig::Providers::Anthropic::Wire::Dialects.all.size)
+      selections.count { |selection| selection.format == Format::Gemini }.should eq(1)
       selections.map(&.vendor).should contain("gcp.gemini")
     end
 
@@ -107,6 +129,55 @@ module Crig::Providers::Registry
       ProviderId.resolve("deepseek").requires_credential?.should be_true
       ProviderId.resolve("gcp.gemini").requires_credential?.should be_true
     end
+
+    # Ported from `providers/registry/tests.rs`:
+    # `a_catalog_only_id_describes_itself_and_round_trips`.
+    it "describes a catalog-only id, which has no format and no preset, and round-trips it" do
+      {"aws_bedrock" => true, "candle" => false}.each do |vendor, credential|
+        selection = ProviderId.catalog(vendor).not_nil!
+
+        selection.registered?.should be_false
+        selection.format.should be_nil
+        selection.api_key_env.should be_nil
+        selection.config("sk-test").should be_nil
+        selection.requires_credential?.should eq(credential)
+        # No format to spell: the vendor alone is the spelling.
+        selection.to_s.should eq(vendor)
+        selection.to_json.should eq(%("#{vendor}"))
+        ProviderId.from_json(selection.to_json).should eq(selection)
+      end
+
+      # A catalog-only id names the companion crate that serves it, which is what
+      # the connect door refuses by; a registered selection names none.
+      ProviderId.catalog("aws_bedrock").not_nil!.served_by.should eq("the `rig-bedrock` crate")
+      ProviderId.resolve("openai/openai").served_by.should be_nil
+
+      # A vendor the registry configures resolves to its selection, not to a
+      # catalog-only id; a vendor this build does not know has neither.
+      openai = ProviderId.catalog("openai").not_nil!
+      openai.registered?.should be_true
+      openai.to_json.should eq(%("openai/openai"))
+      ProviderId.catalog("nosuchvendor").should be_nil
+      expect_raises(JSON::ParseException) { ProviderId.from_json(%("nosuchvendor")) }
+      # A catalog-only provider is not a selection, so it does not resolve.
+      expect_raises(SelectionError) { ProviderId.resolve("aws_bedrock") }.kind.unknown?.should be_true
+    end
+
+    it "compares and hashes a catalog-only id by its vendor and absent format" do
+      bedrock = ProviderId.catalog("aws_bedrock").not_nil!
+
+      # Two lookups build two values, and they are one id.
+      bedrock.should eq(ProviderId.catalog("aws_bedrock").not_nil!)
+      bedrock.hash.should eq(ProviderId.catalog("aws_bedrock").not_nil!.hash)
+      bedrock.should_not eq(ProviderId.catalog("vertexai").not_nil!)
+      # A catalog-only id differs from every registered selection: its absent
+      # format is part of the pair.
+      bedrock.should_not eq(ProviderId.resolve("openai/openai"))
+      # Ordering is the spelling's, which is stable across lookups.
+      catalog_only = %w[vertexai aws_bedrock].compact_map { |vendor| ProviderId.catalog(vendor) }
+      catalog_only.map(&.to_s).should eq(%w[vertexai aws_bedrock])
+      catalog_only.sort.map(&.to_s).should eq(%w[aws_bedrock vertexai])
+    end
   end
 
   describe ProviderRef do
@@ -139,6 +210,17 @@ module Crig::Providers::Registry
       expect_raises(RefError) { ProviderRef.parse("deepseek:") }.kind.no_model?.should be_true
       expect_raises(RefError) { ProviderRef.registered(ProviderId.resolve("deepseek"), "") }.kind.empty_model?.should be_true
       expect_raises(RefError) { ProviderRef.parse("nonesuch:m") }.selection.not_nil!.kind.unknown?.should be_true
+    end
+
+    # A reference is a reference to a preset: a catalog-only provider has none,
+    # so naming one fails where naming an unknown vendor does.
+    it "refuses a catalog-only provider, which the registry cannot configure" do
+      bedrock = ProviderId.catalog("aws_bedrock").not_nil!
+
+      error = expect_raises(RefError) { ProviderRef.registered(bedrock, "m") }
+      error.kind.selection?.should be_true
+      error.selection.not_nil!.kind.unknown?.should be_true
+      error.selection.not_nil!.vendor.should eq("aws_bedrock")
     end
 
     it "clears the credential of an explicit configuration" do

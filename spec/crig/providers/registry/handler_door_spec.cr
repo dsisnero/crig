@@ -55,7 +55,7 @@ describe "a configuration's handler door" do
   it "describes a registered and an equivalent configured reference alike" do
     registered = Registry::ProviderRef.parse("deepseek:deepseek-chat")
     configured = Registry::ProviderRef.configured(
-      Registry::ProviderId.resolve("deepseek/openai").config(""),
+      Registry::ProviderId.resolve("deepseek/openai").config("").not_nil!,
       "deepseek-chat",
     )
 
@@ -77,12 +77,12 @@ describe "a configuration's handler door" do
     chat.vendor.should eq(messages.vendor)
     chat.format.should_not eq(messages.format)
 
-    openai = chat.config("").openai
+    openai = chat.config("").not_nil!.openai
     raise "zai/openai is an OpenAI configuration" unless openai
     openai.base_url.should eq("https://api.z.ai/api/paas/v4")
     openai.dialect.name.should eq("zai")
 
-    anthropic = messages.config("").anthropic
+    anthropic = messages.config("").not_nil!.anthropic
     raise "zai/anthropic is a Messages configuration" unless anthropic
     anthropic.base_url.should eq("https://api.z.ai/api/anthropic")
     anthropic.dialect.name.should eq("zai")
@@ -95,7 +95,7 @@ describe "a configuration's handler door" do
     openai = Registry::ProviderId.resolve("openai/openai")
 
     # Absent: the dialect's own placement — top-level `instructions`.
-    default = door_responses_body(openai.config("k"))
+    default = door_responses_body(openai.config("k").not_nil!)
     default["instructions"]?.try(&.as_s?).should eq("be brief")
 
     # Overridden in data: the preamble travels as a `system` message in `input`
@@ -153,7 +153,7 @@ describe "a configuration's handler door" do
       {"", token, "https://api.githubcopilot.com"},
       {token, "host-secret", "https://api.individual.githubcopilot.com"},
     ].each do |(initial_key, resolved_key, expected_host)|
-      reference = Registry::ProviderRef.configured(id.config(initial_key), "gpt-4o")
+      reference = Registry::ProviderRef.configured(id.config(initial_key).not_nil!, "gpt-4o")
       restored = Registry::ProviderRef.from_json(reference.to_json)
 
       {reference, restored}.each do |build|

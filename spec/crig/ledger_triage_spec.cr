@@ -146,7 +146,13 @@ require "../spec_helper"
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 1687
+#
+# 1,687 -> 1,684 with Phase 3's catalog variant: `ProviderId::catalog` and
+# `is_registered` now name `src/crig/providers/registry/{provider_id,catalog_only}.cr`,
+# and `a_catalog_only_id_describes_itself_and_round_trips` names the cell that
+# covers it (`spec/crig/providers/registry_spec.cr`). The catalog itself is the
+# next slice, and its rows stay in the bucket until it lands.
+private LEDGER_UNTRIAGED_LIMIT = 1684
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

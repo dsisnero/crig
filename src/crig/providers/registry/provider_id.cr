@@ -1,5 +1,6 @@
 require "./format"
 require "./selection_error"
+require "./catalog_only"
 require "../gemini"
 require "../openai/wire/dialects"
 
@@ -7,39 +8,58 @@ module Crig
   module Providers
     module Registry
       # A validated vendor and protocol-family pair from this build's dialect
-      # tables (upstream `providers::registry::ProviderId`, #2538).
-      # Construction and deserialization reject unregistered pairs; equality and
-      # hashing use the pair, never the dialect's payload, so two ids naming the
-      # same selection are the same id.
+      # tables (upstream `providers::registry::ProviderId`, #2538), or a
+      # catalog-only provider the registry cannot configure. Construction and
+      # deserialization reject unregistered pairs; only `.catalog` and the model
+      # catalog produce a catalog-only id, which has no format and no preset.
+      # Equality and hashing use the pair, never the dialect's payload, so two
+      # ids naming the same selection are the same id; display emits
+      # `vendor/format`, or the vendor alone for a catalog-only id.
       struct ProviderId
         include Comparable(ProviderId)
 
-        # Which table the selection came from, and the dialect it names there.
-        getter format : Format
+        # What an id names (upstream `providers::registry::Kind`). The variant is
+        # the id's own tag, read through `#registered?`; upstream's `Kind` is
+        # private too, so this is not a second door.
+        enum Kind
+          # A selection the registry configures.
+          Registered
+          # A provider only the model catalog names.
+          CatalogOnly
+        end
+
+        # The protocol family, or nil for a catalog-only provider, which the
+        # registry cannot configure.
+        getter format : Format?
         # The vendor, spelled as the provider's own descriptor name.
         getter vendor : String
+        @kind : Kind
         @openai : Crig::Providers::OpenAI::Wire::Dialect?
         @anthropic : Crig::Providers::Anthropic::Wire::Dialect?
+        @catalog_only : CatalogOnly?
 
         private def initialize(
-          @format : Format,
+          @kind : Kind,
+          @format : Format?,
           @vendor : String,
           @openai : Crig::Providers::OpenAI::Wire::Dialect? = nil,
           @anthropic : Crig::Providers::Anthropic::Wire::Dialect? = nil,
+          @catalog_only : CatalogOnly? = nil,
         )
         end
 
         # Every selection this build registers: one per OpenAI-shaped dialect,
-        # one per Messages-format dialect, and Gemini.
+        # one per Messages-format dialect, and Gemini. Catalog-only providers
+        # are not selections.
         def self.all : Array(self)
           selections = [] of self
           Crig::Providers::OpenAI::Wire::Dialects.all.each do |dialect|
-            selections << new(Format::OpenAi, dialect.name, openai: dialect)
+            selections << new(Kind::Registered, Format::OpenAi, dialect.name, openai: dialect)
           end
           Crig::Providers::Anthropic::Wire::Dialects.all.each do |dialect|
-            selections << new(Format::Anthropic, dialect.name, anthropic: dialect)
+            selections << new(Kind::Registered, Format::Anthropic, dialect.name, anthropic: dialect)
           end
-          selections << new(Format::Gemini, Crig::Providers::Gemini::PROVIDER_NAME)
+          selections << new(Kind::Registered, Format::Gemini, Crig::Providers::Gemini::PROVIDER_NAME)
           selections
         end
 
@@ -49,12 +69,25 @@ module Crig
           case format
           in .open_ai?
             dialect = Crig::Providers::OpenAI::Wire::Dialects.by_name(vendor)
-            dialect.try { |found| new(format, vendor, openai: found) }
+            dialect.try { |found| new(Kind::Registered, format, vendor, openai: found) }
           in .anthropic?
             dialect = Crig::Providers::Anthropic::Wire::Dialects.by_name(vendor)
-            dialect.try { |found| new(format, vendor, anthropic: found) }
+            dialect.try { |found| new(Kind::Registered, format, vendor, anthropic: found) }
           in .gemini?
-            new(format, vendor) if vendor == Crig::Providers::Gemini::PROVIDER_NAME
+            new(Kind::Registered, format, vendor) if vendor == Crig::Providers::Gemini::PROVIDER_NAME
+          end
+        end
+
+        # The id the model catalog files `vendor`'s models under: its first
+        # registered selection, or a catalog-only id for a provider the registry
+        # cannot configure (`aws_bedrock`, `vertexai`, `gemini-grpc`, `candle`,
+        # `voyageai`). Nil for a vendor this build does not know.
+        def self.catalog(vendor : String) : self?
+          registered = vendor_selections(vendor).first?
+          return registered if registered
+
+          CatalogOnly.find(vendor).try do |provider|
+            new(Kind::CatalogOnly, nil, provider.vendor, catalog_only: provider)
           end
         end
 
@@ -67,7 +100,8 @@ module Crig
         #
         # A bare vendor is accepted only when this build registers exactly one
         # family for it; otherwise the error names the qualified alternatives,
-        # each of which this resolver accepts.
+        # each of which this resolver accepts. A catalog-only provider is not a
+        # selection, so it does not resolve.
         def self.resolve(selection : String) : self
           parts = selection.split('/')
           return raise SelectionError.malformed(selection) if parts.size > 2
@@ -104,21 +138,35 @@ module Crig
           vendor_selections(vendor).map(&.to_s)
         end
 
-        # Environment variable named by the registered credential
-        # configuration.
-        def api_key_env : String
-          case format
-          in .open_ai?
-            dialect = @openai
-            return dialect.api_key_env if dialect
-          in .anthropic?
-            dialect = @anthropic
-            return dialect.api_key_env if dialect
-          in .gemini?
-            return Crig::Providers::Gemini::API_KEY_ENV
-          end
+        # Whether the registry can configure this provider. A catalog-only
+        # provider is served by its companion crate instead.
+        def registered? : Bool
+          @kind.registered?
+        end
 
-          raise "unregistered selection #{to_s}"
+        # Where a catalog-only provider's models are served from, or nil for a
+        # registered selection. The connect door refuses a catalog-only
+        # reference by this name (Phase 3's slice 4).
+        def served_by : String?
+          @catalog_only.try(&.home)
+        end
+
+        # Environment variable named by the registered credential
+        # configuration, or nil for a catalog-only provider, whose companion
+        # crate reads its own credentials.
+        def api_key_env : String?
+          case @format
+          in Format::OpenAi
+            dialect = @openai || raise "unregistered selection #{self}"
+            dialect.api_key_env
+          in Format::Anthropic
+            dialect = @anthropic || raise "unregistered selection #{self}"
+            dialect.api_key_env
+          in Format::Gemini
+            Crig::Providers::Gemini::API_KEY_ENV
+          in nil
+            nil
+          end
         end
 
         # Whether this selection needs a credential at all.
@@ -126,22 +174,35 @@ module Crig
         # A local `llama-server` authenticates optionally, so naming its
         # variable is a hint rather than a requirement.
         def requires_credential? : Bool
-          case format
-          in .open_ai?
-            dialect = @openai || raise "unregistered selection #{to_s}"
+          if provider = @catalog_only
+            return provider.credential?
+          end
+
+          case @format
+          in Format::OpenAi
+            dialect = @openai || raise "unregistered selection #{self}"
             !dialect.quirks.auth.optional_bearer?
-          in .anthropic?, .gemini?
+          in Format::Anthropic, Format::Gemini
             true
+          in nil
+            raise "unregistered selection #{self}"
           end
         end
 
-        # This selection's preset, configured with `api_key`.
-        def config(api_key : String | Crig::Wire::Secret) : ProviderConfig
+        # This selection's preset, configured with `api_key`, or nil for a
+        # catalog-only provider, which the registry cannot configure.
+        def config(api_key : String | Crig::Wire::Secret) : ProviderConfig?
+          return unless registered?
+
           ProviderConfig.for(self, api_key)
         end
 
         def to_s(io : IO) : Nil
-          io << @vendor << '/' << @format.as_str
+          if format = @format
+            io << @vendor << '/' << format.as_str
+          else
+            io << @vendor
+          end
         end
 
         def ==(other : self) : Bool
@@ -162,12 +223,21 @@ module Crig
         end
 
         # A stored selection is its own qualified spelling, which must name a
-        # pair this build registers.
+        # pair this build registers; a catalog-only provider is stored as its
+        # vendor name, so a catalog id reads back.
         def self.new(pull : JSON::PullParser) : self
           text = pull.read_string
-          resolve(text)
-        rescue error : SelectionError
-          raise JSON::ParseException.new(error.message || "unregistered selection", pull.location[0], pull.location[1])
+          begin
+            resolve(text)
+          rescue error : SelectionError
+            if (id = catalog(text)) && !id.registered?
+              return id
+            end
+
+            raise JSON::ParseException.new(
+              error.message || "unregistered selection", pull.location[0], pull.location[1]
+            )
+          end
         end
       end
     end
