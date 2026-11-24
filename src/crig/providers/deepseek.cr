@@ -6,8 +6,12 @@ module Crig
       DEEPSEEK_API_BASE_URL = "https://api.deepseek.com"
       DEEPSEEK_CHAT         = "deepseek-chat"
       DEEPSEEK_REASONER     = "deepseek-reasoner"
-      DEEPSEEK_V4_FLASH     = "deepseek-v4-flash"
-      DEEPSEEK_V4_PRO       = "deepseek-v4-pro"
+
+      # The unversioned name DeepSeek points at its latest Flash model, which is
+      # DeepSeek-V4.1-Flash as of September 2026 (upstream #2704).
+      DEEPSEEK_FLASH    = "deepseek-flash"
+      DEEPSEEK_V4_FLASH = "deepseek-v4-flash"
+      DEEPSEEK_V4_PRO   = "deepseek-v4-pro"
 
       # The service that issues DeepSeek's reasoning (upstream #2580): the
       # provider name a decoded reasoning value is sealed to, and the only

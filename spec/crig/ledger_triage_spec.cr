@@ -157,8 +157,10 @@ require "../spec_helper"
 # four specs under `spec/crig/catalog/`. Then 1,654 -> 1,647 with that
 # validation half: `ModelSpec#validate`, the two `refusal` doors and their two
 # upstream cells name `src/crig/catalog/{model_spec,reasoning_support,cache_support}.cr`
-# and `spec/crig/catalog/validation_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1647
+# and `spec/crig/catalog/validation_spec.cr`. Then 1,647 -> 1,645 with the two
+# constants #2704 adds (`DEEPSEEK_FLASH`, `GEMINI_3_8_FLASH`), which guarantee 4's
+# walk resolves in the catalog.
+private LEDGER_UNTRIAGED_LIMIT = 1645
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

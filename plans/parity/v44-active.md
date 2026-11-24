@@ -18,10 +18,10 @@ closed; do not re-open.
 path triage (369 `rig-core` paths: 119 added, 221 modified, 27 deleted, 2
 renamed, across 69 commits), its per-declaration twin (`v44_delta_symbols.tsv`,
 6,097 rows) — and **the ledger re-based onto the new pin on 2026-11-23**:
-**4,066 rows — 2,242 `ported`, 177 `intentional_divergence`, 1,647 `missing`**
+**4,066 rows — 2,244 `ported`, 177 `intentional_divergence`, 1,645 `missing`**
 (2,319 carried untouched, 9 moved, 1,754 v0.43 ids gone from the tree), with the
 generated manifests at 2,688 API items and 1,378 tests. `make inventory` is green
-and the marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 (1,647
+and the marker ceiling in `spec/crig/ledger_triage_spec.cr` moved 0 → 1,738 (1,645
 after Phases 1–2's slices and Phase 3's three slices) in the same commit. The
 Crystal-side gates (`make format`, `make lint`, `make test`) are unaffected by
 the pin, which changed only `vendor/rig`, the inventories and the docs.
@@ -36,10 +36,10 @@ Phases 7–14.
 
 | Phase | Focus | Status |
 | --- | --- | --- |
-| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows), the **ledger re-base** (4,066 rows: 2,242 ported / 177 divergences / 1,647 missing, ceiling recorded), the manifest regeneration, the **deletion triage** (all 20 deleted suites are fixture moves by #2713/#2720) and the `crystal_refs` re-points have landed; what remains is the fixture extraction (each fixture is owned by the phase that needs it) and the surviving-corpus re-read |
+| 0 | Delta triage, ledger re-base, regression corpus | **in progress** — the path delta (369 rows), the per-declaration drift (6,097 rows), the **ledger re-base** (4,066 rows: 2,244 ported / 177 divergences / 1,645 missing, ceiling recorded), the manifest regeneration, the **deletion triage** (all 20 deleted suites are fixture moves by #2713/#2720) and the `crystal_refs` re-points have landed; what remains is the fixture extraction (each fixture is owned by the phase that needs it) and the surviving-corpus re-read |
 | 1 | Make room: `Usage.cost`, constructors, non-exhaustive enums | **landed** (six slices) — `Crig::Completion::Cost` + `Usage#cost` (`spec/crig/completion/cost_spec.cr`), the vector-search surface (#2683), the media constructors (#2685), **`ToolName` (#2689)** (`src/crig/completion/tool_name.cr`, carried by `ToolDefinition#name`), the **`#[non_exhaustive]` guard (#2735)** (`non_exhaustive_guard_spec.cr` walks every marked enum; Crystal forbids an `else` on an exhaustive case, so the compiler is the guard) and the **streamed vocabulary's own read-back (#2723)** (`StreamEvent`/`Part`/`Item` decode, the private mirror deleted). Two items left it by registration: the catalog-priced cache path → **Phase 3**, the agent half of #2723 (`MultiTurnStreamItem`) → **Phase 7** |
 | 2 | Typed generation options on every completion wire | **landed** (eight slices) — `Crig::Completion::Options::{GenerationOptions, Reasoning, Effort, CacheRetention, ServiceTier, Verbosity, OnUnsupported, UnsupportedOption}` with `ProviderError.unsupported_option`/`EncodeError.unsupported` as its carrier; `OptionFields`/`Mapping`/`OptionMap` + `#fields`; the **`map_options` door** (`Options::Mapper`, an abstract def included by all nine completion wires, with a compile-time walk); `CompletionRequest#options` (on the wire only when not default); the **one merge** (`FinalBody.request_params` over `BaseInput`/`RawAt`, precedence base → options → `additional_params`); the **pre-encode check** (`Wire::Operation#prepare` + `Merge.check`); the **`option_matrix` golden** (nine wires × eight options, all `Refuse` until a provider phase maps them); and §12.1's **Anthropic automatic-caching deletion** (with a retirement spec). Two knob deletions stay open, each going with its wire's `cache` mapping: Chat `prompt_caching`/OpenRouter's caching rewrite → **Phase 11**, Anthropic's `top_level_cache_control` → **Phase 10** |
-| 3 | Model catalog and connect-by-reference | **in progress** — two slices landed 2026-11-24. Slice 1: `ProviderId`'s **catalog variant** (`Kind::{Registered,CatalogOnly}` over `CatalogOnly::ALL`, `ProviderId.catalog`, `#registered?`, `#served_by`, nilable `format`/`config`/`api_key_env`, `ProviderRef.registered`'s refusal). Slice 2: **the catalog itself** — `src/crig/catalog/` (`Catalog`, `Row`, `ModelSpec`, `Pricing` + its `cost`, `ReasoningSupport`, `CacheSupport`, `Modalities`, `Sampling`, `Compat`, `CatalogError`) with `models.json` copied byte for byte from the pin (1,422 rows over 26 vendors) and four specs under `spec/crig/catalog/`; 33 ledger rows drained, ceiling 1,687 → 1,654. Then slice 3's validation half (`ModelSpec#validate` + the two `refusal` doors, no `src/catalog/` row left `missing`); next is the guarantee-4 walk |
+| 3 | Model catalog and connect-by-reference | **in progress** — two slices landed 2026-11-24. Slice 1: `ProviderId`'s **catalog variant** (`Kind::{Registered,CatalogOnly}` over `CatalogOnly::ALL`, `ProviderId.catalog`, `#registered?`, `#served_by`, nilable `format`/`config`/`api_key_env`, `ProviderRef.registered`'s refusal). Slice 2: **the catalog itself** — `src/crig/catalog/` (`Catalog`, `Row`, `ModelSpec`, `Pricing` + its `cost`, `ReasoningSupport`, `CacheSupport`, `Modalities`, `Sampling`, `Compat`, `CatalogError`) with `models.json` copied byte for byte from the pin (1,422 rows over 26 vendors) and four specs under `spec/crig/catalog/`; 33 ledger rows drained, ceiling 1,687 → 1,654. Then slice 3 (`ModelSpec#validate` + the two `refusal` doors, and Guarantee 4's walk over every public model constant: 450 walked / 309 resolved / 141 registered); next is slice 4, connect-by-reference |
 | 4 | Typed provider options and reply extras | not started |
 | 5 | One raw shape: the reassembler and the driver's one-step fold | not started |
 | 6 | History replay, native provenance and citations | not started |
@@ -63,7 +63,7 @@ Phases 7–14.
    no row names a symbol the tree lacks, every `crystal_refs` file exists, and
    the three source-guard specs from Phases 2 and 4 (options mapping, options
    precedence, extras off the decode path) plus Phase 3's catalog guard are
-   green. The 1,647 `missing` rows are the drain: each leaves the bucket by
+   green. The 1,645 `missing` rows are the drain: each leaves the bucket by
    naming the cell that covers it or the gap and its phase, and the marker
    ceiling in `spec/crig/ledger_triage_spec.cr` reaches 0 by the release gate.
 3. `make format`, `make lint`, `make test`, `make inventory`,
