@@ -41,8 +41,9 @@ surface, the media constructors, the typed tool name, the `#[non_exhaustive]`
 guard, the streamed vocabulary's own read-back) and is closed except its
 catalog-priced cache path, which Phase 3 owns. **Phase 2 has started**: its value
 module (`Crig::Completion::Options::*`) and the `UnsupportedOption` carrier have
-landed, and its next slice is the `map_options` door and its conformance walk.
-The 1,698
+landed — the value module, the mapping vocabulary, and the `map_options` door
+with its walk over all nine completion wires — and its next slice is the
+`option_matrix` golden. The 1,698
 `missing` rows are mostly *discovery renames* (v0.44 turned free functions into
 inherent methods, split modules and reorganized the provider suites), so each
 phase starts by re-pointing rows at the cells that already carry the behavior;
@@ -161,6 +162,11 @@ are done and Phase 1 has landed six slices**; and every gate is green at
   `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the
   release marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in
   Phase 6), and each type's doc comment names the exhaustive cases that guard it;
+- **Phase 2, slice 3** — the `map_options` door (#2750): `Options::Mapper`, a
+  completion-only marker whose `abstract def` fails an includer that does not
+  answer, included by all nine completion wires, with a compile-time walk that
+  fails the build for a completion wire that skipped it; a wire refuses a set
+  option until its provider phase maps it (Phases 8–11 own each replacement);
 - **Phase 2, slice 2** — the option mapping vocabulary (#2750):
   `Options::{OptionFields, Mapping, OptionMap}` + `GenerationOptions#fields`,
   with the compile-time guard Crystal can state (`OptionMap.new` takes all eight
@@ -178,12 +184,11 @@ are done and Phase 1 has landed six slices**; and every gate is green at
 
 **The next work item, in order:**
 
-1. **Phase 2 → the `map_options` door** (`abstract def` on the completion-wire
-   base plus the conformance walk over every registered completion wire), then
-   the **`option_matrix` golden** (`options/merge` + `FinalBody`, with the three
-   source guards the upstream `TYPED_OPTIONS` stack names), because every wire's
-   `map_options` is checked against it. The value module these sit beside is
-   landed (`src/crig/completion/options/`).
+1. **Phase 2 → `options/merge.cr` and the `option_matrix` golden**
+   (`request_params` over a `FinalBody` only it can build, with the three source
+   guards the upstream `TYPED_OPTIONS` stack names), because every wire's
+   `map_options` is checked against it. The value module, the mapping vocabulary
+   and the door these sit beside are landed (`src/crig/completion/options/`).
 2. **Phase 1 is otherwise closed**: its catalog-priced cache path is registered in
    Phase 3 (which owns `Catalog::Pricing`) and the agent half of #2723
    (`MultiTurnStreamItem`) in Phase 7.

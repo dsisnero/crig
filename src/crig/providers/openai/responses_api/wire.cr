@@ -30,6 +30,16 @@ module Crig
       # request asks for a stream.
       struct Responses
         include Crig::Wire::Wire
+        include Crig::Completion::Options::Mapper
+
+        # Every option is refused until this wire's provider phase maps it
+        # (Guarantee 1: no wire drops an option silently).
+        def map_options(
+          request : Crig::Completion::Request::CompletionRequest,
+          fields : Crig::Completion::Options::OptionFields,
+        ) : Crig::Completion::Options::OptionMap
+          refuse_unmapped_options(fields, describe.name)
+        end
 
         alias Op = Crig::Operation::Completion
         alias Frame = Crig::HttpClient::WireFrame

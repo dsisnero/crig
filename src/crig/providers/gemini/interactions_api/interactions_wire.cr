@@ -29,6 +29,16 @@ module Crig
           # `x-goog-api-key` header, not the query the rest of the provider uses.
           class Interactions
             include Crig::Wire::Wire
+            include Crig::Completion::Options::Mapper
+
+            # Every option is refused until this wire's provider phase maps it
+            # (Guarantee 1: no wire drops an option silently).
+            def map_options(
+              request : Crig::Completion::Request::CompletionRequest,
+              fields : Crig::Completion::Options::OptionFields,
+            ) : Crig::Completion::Options::OptionMap
+              refuse_unmapped_options(fields, describe.name)
+            end
 
             alias Op = Crig::Operation::Completion
             alias Frame = Crig::HttpClient::WireFrame
@@ -101,6 +111,16 @@ module Crig
           # request contributes nothing: what to read is this wire's own data.
           class InteractionResume
             include Crig::Wire::Wire
+            include Crig::Completion::Options::Mapper
+
+            # Every option is refused until this wire's provider phase maps it
+            # (Guarantee 1: no wire drops an option silently).
+            def map_options(
+              request : Crig::Completion::Request::CompletionRequest,
+              fields : Crig::Completion::Options::OptionFields,
+            ) : Crig::Completion::Options::OptionMap
+              refuse_unmapped_options(fields, describe.name)
+            end
 
             alias Op = Crig::Operation::Completion
             alias Frame = Crig::HttpClient::WireFrame
