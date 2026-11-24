@@ -18,28 +18,39 @@ module Crig
       # The telemetry operation for a call in each mode, when the endpoint has
       # a canonical name of its own (Gemini `generate_content`).
       getter telemetry : Proc(Mode, Crig::Telemetry::GenAiOperation)?
+      # The API this wire encodes, when its provider's typed options name a
+      # section per route (`"openai.chat"`, `"openai.responses"`, upstream
+      # `ReplayTarget::api`, v0.44 #2750). A wire that states none reads only the
+      # provider's shared section.
+      getter api : String?
 
       def initialize(
         @name : String,
         @model : String? = nil,
         @capabilities : Capabilities = Capabilities.new,
         @telemetry : Proc(Mode, Crig::Telemetry::GenAiOperation)? = nil,
+        @api : String? = nil,
       )
       end
 
       # The model id the wire addresses, when it addresses one.
       def model(model : String?) : self
-        Descriptor.new(@name, model, @capabilities, @telemetry)
+        Descriptor.new(@name, model, @capabilities, @telemetry, @api)
       end
 
       # What a runtime accounts for.
       def capabilities(capabilities : Capabilities) : self
-        Descriptor.new(@name, @model, capabilities, @telemetry)
+        Descriptor.new(@name, @model, capabilities, @telemetry, @api)
       end
 
       # The endpoint's own telemetry operation for each mode.
       def telemetry(telemetry : Proc(Mode, Crig::Telemetry::GenAiOperation)) : self
-        Descriptor.new(@name, @model, @capabilities, telemetry)
+        Descriptor.new(@name, @model, @capabilities, telemetry, @api)
+      end
+
+      # The API this wire encodes, for the provider-options layer.
+      def api(api : String) : self
+        Descriptor.new(@name, @model, @capabilities, @telemetry, api)
       end
     end
   end

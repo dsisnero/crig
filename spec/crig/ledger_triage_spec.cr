@@ -168,7 +168,14 @@ require "../spec_helper"
 # 1,631 -> 1,627 with the catalog-priced cost path: the four
 # `operation/completion/tests.rs` cost cells the Phase 5 registration carried now
 # name `src/crig/operation/priced.cr` and `spec/crig/operation/completion_cost_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1627
+# Then 1,627 -> 1,611 with Phase 4's first slice: the provider-options
+# vocabulary (`const::SHARED`, `OptionsError`, the five `ProviderOptions` rows,
+# `ExtensionOptions`) and eight of its cells now name
+# `src/crig/completion/options/{provider_options,extension_options,options_error}.cr`
+# and `spec/crig/completion/provider_extension_spec.cr`. The two marker traits and
+# the extras cells stay in the bucket: they have no consumer until the first real
+# provider extension lands.
+private LEDGER_UNTRIAGED_LIMIT = 1611
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

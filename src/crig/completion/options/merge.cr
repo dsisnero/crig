@@ -86,8 +86,61 @@ module Crig
         # `Ignore`-policy refusal is also logged by the merge itself (documented
         # divergence — a second warning, never a second failure).
         def self.check(wire : Mapper, request : Request::CompletionRequest) : Nil
+          # A provider entry whose options did not serialize fails every request
+          # carrying it, whichever provider the request goes to.
+          if error = request.provider_options.failure
+            raise Crig::EncodeError.request(error)
+          end
           settle(wire, request)
+          provider_layer(wire, request).refused.each do |(provider, section, field, reason)|
+            refuse_option(wire, request, "#{provider}.#{section}.#{field}", reason)
+          end
           nil
+        end
+
+        # The provider-options layer `wire` reads from `request`: the `SHARED`
+        # section, then the section named by the wire's API, merged (a section for
+        # another route is skipped). Each field the entry's typed options refuse
+        # for this wire is taken out and reported by the section it came from
+        # (upstream `provider_layer`, v0.44 #2750).
+        struct ProviderLayer
+          getter fields : Hash(String, JSON::Any)
+          # `{provider, section, field, reason}` per refused field.
+          getter refused : Array(Tuple(String, String, String, String))
+
+          def initialize(
+            @fields : Hash(String, JSON::Any),
+            @refused : Array(Tuple(String, String, String, String)),
+          )
+          end
+        end
+
+        # `request`'s provider options as `wire` reads them.
+        def self.provider_layer(wire : Mapper, request : Request::CompletionRequest) : ProviderLayer
+          fields = Hash(String, JSON::Any).new
+          refused = [] of Tuple(String, String, String, String)
+          provider = wire.describe.name
+          sections = request.provider_options.get(provider)
+          return ProviderLayer.new(fields, refused) unless sections
+
+          api = wire.describe.api
+          sections.each do |name, section|
+            next unless name == ProviderOptions::SHARED || name == api
+
+            object = section.as_h?
+            deep_merge(fields, object) if object
+          end
+
+          request.provider_options.refusals(provider, wire, request).each do |(field, reason)|
+            next unless fields.has_key?(field)
+
+            fields.delete(field)
+            from_route = api.try do |route|
+              sections[route]?.try(&.as_h?).try(&.has_key?(field)) || false
+            end
+            refused << {provider, from_route ? (api || ProviderOptions::SHARED) : ProviderOptions::SHARED, field, reason}
+          end
+          ProviderLayer.new(fields, refused)
         end
 
         # The object a `Send` merges, refused when it is not a JSON object.
@@ -142,10 +195,12 @@ module Crig
         # layer as placed.
         def self.upper_layers(
           sends : Array(Hash(String, JSON::Any)),
+          provider : Hash(String, JSON::Any),
           raw : Hash(String, JSON::Any),
         ) : Hash(String, JSON::Any)
           upper = Hash(String, JSON::Any).new
           sends.each { |send| deep_merge(upper, send) }
+          deep_merge(upper, provider)
           deep_merge(upper, raw)
           upper
         end
@@ -162,6 +217,7 @@ module Crig
             object = mapping.sent_value.try(&.as_h?)
             deep_merge(upper, object) if object
           end
+          deep_merge(upper, provider_layer(wire, request).fields)
           params = request.additional_params.try(&.as_h?)
           deep_merge(upper, params) if params
           upper[key]?

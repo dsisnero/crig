@@ -134,6 +134,12 @@ module Crig
         # the document v0.43 wrote.
         getter options : Crig::Completion::Options::GenerationOptions
 
+        # Typed per-provider request options (upstream
+        # `CompletionRequest::provider_options`, v0.44 #2750): one entry per
+        # provider, read only by the wire whose provider names it. Written only
+        # when a provider has an entry.
+        getter provider_options : Crig::Completion::Options::ProviderOptions
+
         # ameba:enable Naming/QueryBoolMethods
 
         def initialize(
@@ -150,6 +156,7 @@ module Crig
           @output_schema : JSON::Any? = nil,
           @record_telemetry_content : Bool = false,
           @options : Crig::Completion::Options::GenerationOptions = Crig::Completion::Options::GenerationOptions.new,
+          @provider_options : Crig::Completion::Options::ProviderOptions = Crig::Completion::Options::ProviderOptions.new,
         )
         end
 
@@ -168,8 +175,9 @@ module Crig
           output_schema : JSON::Any? = nil,
           record_telemetry_content : Bool = false,
           options : Crig::Completion::Options::GenerationOptions = Crig::Completion::Options::GenerationOptions.new,
+          provider_options : Crig::Completion::Options::ProviderOptions = Crig::Completion::Options::ProviderOptions.new,
         )
-          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content, options)
+          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content, options, provider_options)
         end
 
         # This request with `value` as its generation options (upstream's
@@ -190,6 +198,29 @@ module Crig
             @output_schema,
             @record_telemetry_content,
             value,
+            @provider_options,
+          )
+        end
+
+        # This request with `options` stored as their provider's entry (upstream's
+        # `.provider_option(options)`): every other field is the original's, so a
+        # caller adds one provider's typed options without rebuilding the request.
+        def provider_option(options : Crig::Completion::Options::ExtensionOptions) : self
+          self.class.new(
+            @chat_history,
+            @model,
+            @preamble,
+            @documents,
+            @tools,
+            @provider_tools,
+            @temperature,
+            @max_tokens,
+            @tool_choice,
+            @additional_params,
+            @output_schema,
+            @record_telemetry_content,
+            @options,
+            @provider_options.set(options),
           )
         end
 
@@ -235,6 +266,7 @@ module Crig
               end
             end
             json.field "options", @options unless @options.default?
+            json.field "provider_options", @provider_options unless @provider_options.empty?
           end
         end
 
@@ -265,6 +297,9 @@ module Crig
             # Upstream's `#[serde(default)]` on `options`: a document that states
             # none reads back with the default, and one that states `null` too.
             options: stored_options(value),
+            # Upstream's `#[serde(default)]` on `provider_options`, as for
+            # `options`.
+            provider_options: stored_provider_options(value),
           )
         end
 
@@ -290,6 +325,14 @@ module Crig
           return Crig::Completion::Options::GenerationOptions.new if stored.nil? || stored.raw.nil?
 
           Crig::Completion::Options::GenerationOptions.from_json(stored.to_json)
+        end
+
+        # The per-provider options a stored request states, or none.
+        private def self.stored_provider_options(value : Hash(String, JSON::Any)) : Crig::Completion::Options::ProviderOptions
+          stored = value["provider_options"]?
+          return Crig::Completion::Options::ProviderOptions.new if stored.nil? || stored.raw.nil?
+
+          Crig::Completion::Options::ProviderOptions.from_json_value(stored)
         end
 
         private def self.optional_string(value : Hash(String, JSON::Any), key : String) : String?

@@ -8,9 +8,8 @@ module Crig
       # `#pointer` and `#into_body`.
       #
       # The merge order is the contract: the wire's own encoding of the request
-      # (its base builder), then the mapped options, then `additional_params`. The
-      # provider-options layer sits between the options and `additional_params`
-      # upstream and lands with Phase 4.
+      # (its base builder), then the mapped options, then the provider's typed
+      # options (the shared section and the route's), then `additional_params`.
       struct FinalBody
         @body : Hash(String, JSON::Any)
 
@@ -29,6 +28,7 @@ module Crig
           &base : BaseInput -> Hash(String, JSON::Any)
         ) : self
           settled = Merge.settle(wire, request)
+          provider = Merge.provider_layer(wire, request)
           raw = Merge.raw_layer(request)
           # `additional_params.tools` belongs at the top level, where the base
           # appends it after the request's own tools; a layer placed under a
@@ -40,10 +40,11 @@ module Crig
           in .under?, .ignored?
           end
           raw = Merge.placed(raw, raw_at)
-          upper = Merge.upper_layers(settled.sends, raw)
+          upper = Merge.upper_layers(settled.sends, provider.fields, raw)
           input = BaseInput.new(wire, request, settled.cache, upper, raw_tools)
           body = base.call(input)
           settled.sends.each { |send| Merge.deep_merge(body, send) }
+          Merge.deep_merge(body, provider.fields)
           Merge.deep_merge(body, raw)
           new(body)
         end
