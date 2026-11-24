@@ -136,12 +136,17 @@ require "../spec_helper"
 # `src/crig/completion/cost.cr`, `usage.cr`, `spec/crig/completion/cost_spec.cr`,
 # which also re-pointed `func::is_reported` at `usage.cr` after the move), and
 # 1,730 -> 1,729 with the vector-search surface (`#2683`: the samples ceiling is
-# a typed request error, pinned by `samples_out_of_range_is_a_non_retryable_request_error`).
+# a typed request error, pinned by `samples_out_of_range_is_a_non_retryable_request_error`),
+# and 1,729 -> 1,704 with Phase 2's options vocabulary: the twenty-five
+# `src/completion/options.rs` rows for `GenerationOptions`, its enums and
+# `UnsupportedOption` now name `src/crig/completion/options/*.cr` and
+# `spec/crig/completion/generation_options_spec.cr` (`func::fields` stays, because
+# `OptionFields` is the next slice's).
 #
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 1729
+private LEDGER_UNTRIAGED_LIMIT = 1704
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

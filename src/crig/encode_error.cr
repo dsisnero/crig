@@ -23,6 +23,13 @@ module Crig
       new(ProviderError.request(reason))
     end
 
+    # A request whose option the wire or model cannot honour (upstream
+    # `EncodeError::unsupported`, v0.44 #2750): the refusal is the failure's
+    # display and it classifies as a request failure.
+    def self.unsupported(option : Crig::Completion::Options::UnsupportedOption) : self
+      new(ProviderError.unsupported_option(option))
+    end
+
     # A request that could not be built because `reason` failed.
     def self.request(reason : Exception) : self
       new(ProviderError.request(reason))

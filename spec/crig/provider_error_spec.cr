@@ -169,6 +169,27 @@ describe Crig::ProviderError do
       duplicate.report.kind.should eq(Crig::ErrorKind::Response)
     end
 
+    # An option the wire or model cannot honour is a request failure carrying
+    # the refusal (upstream `ProviderError::UnsupportedOption`, v0.44 #2750):
+    # upstream's `EncodeError::unsupported` is the only door that builds it.
+    it "carries an unsupported option as a request failure" do
+      refusal = Crig::Completion::Options::UnsupportedOption.new(
+        "cache", "deepseek", "deepseek-v4", "no cache control",
+      )
+      error = Crig::EncodeError.unsupported(refusal).into_provider_error
+
+      error.kind.should eq(Crig::ErrorKind::Request)
+      error.retryable?.should be_false
+      error.unsupported_option.should eq(refusal)
+      error.message.should eq(
+        "RequestError: `cache` is not supported by deepseek model `deepseek-v4`: no cache control",
+      )
+      report = error.report
+      report.kind.should eq(Crig::ErrorKind::Request)
+      report.retryable.should be_false
+      report.provider_response.should be_nil
+    end
+
     it "names every kind with a stable code" do
       Crig::ErrorKind::Http.code.should eq("http")
       Crig::ErrorKind::Json.code.should eq("json")

@@ -5,6 +5,7 @@ require "./provider_response"
 require "./http_client"
 require "./observe/adapter_error_boundary"
 require "./operation/malformed_tool_input"
+require "./completion/options/unsupported_option"
 
 module Crig
   # A failed provider operation (upstream `error::ProviderError`, #2582, #2586):
@@ -48,6 +49,7 @@ module Crig
       Relayed
       Truncated
       DuplicateCallId
+      UnsupportedOption
     end
 
     @variant : Variant
@@ -63,6 +65,8 @@ module Crig
     getter dimensions : MismatchedDimensions?
     # The two calls the provider named alike.
     getter duplicate_id : String?
+    # The option a wire or model refused, when this failure is that refusal.
+    getter unsupported_option : Crig::Completion::Options::UnsupportedOption?
 
     # The message this failure carries before its classification prefix, when
     # it carries one (`Response` and `Provider` variants); nil otherwise.
@@ -79,6 +83,7 @@ module Crig
       @cache_name : String? = nil,
       @dimensions : MismatchedDimensions? = nil,
       @duplicate_id : String? = nil,
+      @unsupported_option : Crig::Completion::Options::UnsupportedOption? = nil,
       cause : Exception? = nil,
     )
       super(render, cause)
@@ -190,6 +195,13 @@ module Crig
       new(Variant::DuplicateCallId, duplicate_id: id)
     end
 
+    # The wire or model cannot honour an option the request sets (upstream
+    # `ProviderError::UnsupportedOption`, v0.44 #2750). It is a request failure,
+    # not a reply's verdict, so it carries no preserved response.
+    def self.unsupported_option(option : Crig::Completion::Options::UnsupportedOption) : self
+      new(Variant::UnsupportedOption, unsupported_option: option)
+    end
+
     # A 401 or 403 reply for a credential check is a verdict on the credential
     # rather than a provider failure (upstream `client/verify.rs`::
     # `authentication`), keeping the reply — status, body, headers, request id
@@ -226,10 +238,10 @@ module Crig
     # the report it delivered.
     def kind : ErrorKind
       case @variant
-      in .http?    then ErrorKind::Http
-      in .json?    then ErrorKind::Json
-      in .url?     then ErrorKind::Url
-      in .request? then ErrorKind::Request
+      in .http?                          then ErrorKind::Http
+      in .json?                          then ErrorKind::Json
+      in .url?                           then ErrorKind::Url
+      in .request?, .unsupported_option? then ErrorKind::Request
       in .response?, .mismatched_dimensions?, .malformed_tool_input?, .truncated?, .duplicate_call_id?
         ErrorKind::Response
       in .provider?                                                     then ErrorKind::Provider
@@ -299,7 +311,8 @@ module Crig
       in .relayed?
         @relayed.try(&.retryable?) == true
       in .json?, .url?, .request?, .response?, .provider?, .invalid_authentication?,
-         .cache_expired?, .mismatched_dimensions?, .malformed_tool_input?, .duplicate_call_id?
+         .cache_expired?, .mismatched_dimensions?, .malformed_tool_input?, .duplicate_call_id?,
+         .unsupported_option?
         false
       end
     end
@@ -444,6 +457,8 @@ module Crig
         "ResponseError: the reply ended before the provider ended it"
       in .duplicate_call_id?
         "ResponseError: the provider named two tool calls `#{@duplicate_id}`"
+      in .unsupported_option?
+        "RequestError: #{@unsupported_option.try(&.message)}"
       end
     end
 
