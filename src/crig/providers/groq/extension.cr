@@ -202,24 +202,15 @@ module Crig
         def self.from_reply(api : String, raw : JSON::Any) : self
           new(
             x_groq: Crig::Completion::Options.reply_field(raw, "/x_groq"),
-            queue_time: number(raw, "/usage/queue_time"),
-            prompt_time: number(raw, "/usage/prompt_time"),
-            completion_time: number(raw, "/usage/completion_time"),
-            total_time: number(raw, "/usage/total_time"),
+            queue_time: Crig::Completion::Options.reply_number(raw, "/usage/queue_time"),
+            prompt_time: Crig::Completion::Options.reply_number(raw, "/usage/prompt_time"),
+            completion_time: Crig::Completion::Options.reply_number(raw, "/usage/completion_time"),
+            total_time: Crig::Completion::Options.reply_number(raw, "/usage/total_time"),
             usage_breakdown: Crig::Completion::Options.reply_field(raw, "/usage_breakdown"),
             service_tier: Crig::Completion::Options.reply_text(raw, "/service_tier"),
             executed_tools: Crig::Completion::Options.reply_array(raw, "/choices/0/message/executed_tools"),
             system_fingerprint: Crig::Completion::Options.reply_text(raw, "/system_fingerprint"),
           )
-        end
-
-        private def self.number(raw : JSON::Any, pointer : String) : Float64?
-          field = Crig::Completion::Options.reply_field(raw, pointer)
-          return unless field
-          return field.as_f if field.raw.is_a?(Float64)
-          return field.as_i.to_f if field.raw.is_a?(Int64)
-
-          raise JSON::ParseException.new("#{pointer} is a number", 0, 0)
         end
       end
     end

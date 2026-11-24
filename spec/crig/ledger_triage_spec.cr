@@ -183,15 +183,23 @@ require "../spec_helper"
 # Then 1,587 -> 1,553 with Phase 4's second provider extension, llama.cpp's: its
 # twenty declarations and fourteen cells now name
 # `src/crig/providers/llamacpp/extension.cr` and its spec.
-# Then 1,553 -> 1,453 with Phase 4's third, OpenAI's — the largest: its
-# eighty-one declarations and nineteen of its twenty-one cells now name
+# Then 1,553 -> 1,453 with Phase 4's third, OpenAI's: its eighty-one declarations
+# and nineteen of its twenty-one cells now name
 # `src/crig/providers/openai/extension.cr`, `extension/{chat,responses}.cr`,
 # the reused enums in `src/crig/providers/openai/responses_api.cr` and
 # `spec/crig/providers/openai/extension_spec.cr`. The two cells that stay are
 # registered: the model-fact body check needs `check_body`/`catalog_refusals`
 # (this phase's OpenAI options slice) and the streamed-extras parity needs
 # Phase 5's one `raw` shape.
-private LEDGER_UNTRIAGED_LIMIT = 1453
+# Then 1,453 -> 1,370 with Phase 4's fourth, OpenRouter's: its sixty declarations
+# and twenty-three of its twenty-five cells now name
+# `src/crig/providers/openrouter/extension.cr` and its spec — with
+# `src/crig/providers/openrouter/completion.cr` (and
+# `provider_preferences_spec.cr`) carrying the thirty-seven rows for the routing
+# vocabulary the port already had, which the extension reuses. The two cells that
+# stay are registered: the streamed-extras parity (Phase 5) and the
+# mapped-effort merge (Phase 11's read-through).
+private LEDGER_UNTRIAGED_LIMIT = 1370
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

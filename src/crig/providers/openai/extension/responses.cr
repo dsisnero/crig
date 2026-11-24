@@ -160,13 +160,6 @@ module Crig
           end
         end
 
-        # Whether the section writes no field.
-        def empty? : Bool
-          @reasoning.nil? && @include.empty? && @conversation.nil? && @truncation.nil? &&
-            @context_management.empty? && @prompt_cache_options.nil? && @background.nil? &&
-            @max_tool_calls.nil? && @top_logprobs.nil? && @access_programs.nil?
-        end
-
         private def copy(
           reasoning : ReasoningOptions? = @reasoning,
           entries : Array(Include) = @include,

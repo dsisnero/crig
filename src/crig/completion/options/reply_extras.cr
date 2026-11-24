@@ -49,6 +49,38 @@ module Crig
         raise JSON::ParseException.new("#{pointer} is an array", 0, 0)
       end
 
+      # The number at `pointer` as a `Float64`, or nil when absent. A whole number
+      # reads as its float, because a provider may state either; a field of another
+      # shape is an error, as upstream's `Deserialize` makes it.
+      def self.reply_number(raw : JSON::Any, pointer : String) : Float64?
+        value = reply_field(raw, pointer)
+        return unless value
+        return value.as_f if value.raw.is_a?(Float64)
+        return value.as_i.to_f if value.raw.is_a?(Int64)
+
+        raise JSON::ParseException.new("#{pointer} is a number", 0, 0)
+      end
+
+      # The boolean at `pointer`, or nil when absent. A field of another shape is
+      # an error, as upstream's `Deserialize` makes it.
+      def self.reply_bool(raw : JSON::Any, pointer : String) : Bool?
+        value = reply_field(raw, pointer)
+        return unless value
+        return value.as_bool if value.raw.is_a?(Bool)
+
+        raise JSON::ParseException.new("#{pointer} is a boolean", 0, 0)
+      end
+
+      # The object at `pointer` as a string-keyed map, or nil when absent. A field
+      # of another shape is an error, as upstream's `Deserialize` makes it.
+      def self.reply_object(raw : JSON::Any, pointer : String) : Hash(String, JSON::Any)?
+        value = reply_field(raw, pointer)
+        return unless value
+        return value.as_h if value.raw.is_a?(Hash)
+
+        raise JSON::ParseException.new("#{pointer} is an object", 0, 0)
+      end
+
       # The value at `pointer` read as `type`, or nil when absent. A field of
       # another shape is an error, as upstream's `Deserialize` makes it.
       def self.reply_typed(raw : JSON::Any, pointer : String, type : T.class) : T? forall T

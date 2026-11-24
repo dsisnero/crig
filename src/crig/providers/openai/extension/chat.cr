@@ -147,13 +147,6 @@ module Crig
           end
         end
 
-        # Whether the section writes no field.
-        def empty? : Bool
-          @logit_bias.empty? && @prediction.nil? && @logprobs.nil? && @top_logprobs.nil? &&
-            @frequency_penalty.nil? && @presence_penalty.nil? && @modalities.empty? &&
-            @audio.nil? && @web_search_options.nil?
-        end
-
         private def copy(
           prediction : Prediction? = @prediction,
           logprobs : Bool? = @logprobs,

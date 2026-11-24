@@ -3,12 +3,6 @@ require "http/client"
 module Crig
   module Providers
     module OpenRouter
-      struct OpenRouterExt
-      end
-
-      struct OpenRouterExtBuilder
-      end
-
       struct ClientBuilder
         getter api_key : String?
         getter base_url : String

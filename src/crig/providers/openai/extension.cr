@@ -208,11 +208,6 @@ module Crig
             end
           end
         end
-
-        # Whether the section writes no field.
-        def empty? : Bool
-          @store.nil? && @metadata.empty? && @prompt_cache_key.nil? && @safety_identifier.nil?
-        end
       end
 
       # The typed view of an OpenAI reply (upstream `OpenAiExtras`). A field the
