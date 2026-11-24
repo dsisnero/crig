@@ -115,6 +115,22 @@ module Crig
           replace(on_unsupported: policy)
         end
 
+        # Every option but the policy, as a wire maps it (upstream
+        # `#fields`): the values a wire reads, with the policy left out because a
+        # wire answers about options, not about what happens to a refusal.
+        def fields : OptionFields
+          OptionFields.new(
+            @reasoning,
+            @cache,
+            @service_tier,
+            @verbosity,
+            @parallel_tool_calls,
+            @top_p,
+            @seed,
+            @stop,
+          )
+        end
+
         # `self` with every field `over` sets put on top: a set option, a
         # non-empty `stop` list, a set `on_unsupported` (so a run can restore
         # `Error` over an agent's `Ignore`). Every other field keeps `self`'s
