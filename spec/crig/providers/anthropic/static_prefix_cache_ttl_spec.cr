@@ -4,8 +4,10 @@ require "../../../spec_helper"
 # `providers/anthropic/completion/tests.rs`): the breakpoints on the prefix —
 # the last tool and the system block — can live longer than the conversation
 # tail, and asking for one marks the prefix even without manual prompt caching.
-private def static_prefix_request : Crig::Completion::Request::CompletionRequest
-  Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello")
+# v0.44 §12.1 deleted the automatic-caching knobs, so a top-level breakpoint is a
+# raw `cache_control` in `additional_params` — the highest-ranked layer.
+private def static_prefix_request(top_level_cache_control : String? = nil) : Crig::Completion::Request::CompletionRequest
+  builder = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello")
     .preamble("System prompt")
     .max_tokens(64_i64)
     .tool(
@@ -15,22 +17,22 @@ private def static_prefix_request : Crig::Completion::Request::CompletionRequest
         JSON.parse(%({"type":"object","properties":{}})),
       ),
     )
-    .build
+  if raw = top_level_cache_control
+    builder = builder.additional_params(JSON.parse(%({"cache_control":#{raw}})))
+  end
+  builder.build
 end
 
 private def static_prefix_payload(
   prompt_caching : Bool = false,
-  automatic_caching : Bool = false,
-  automatic_caching_ttl : Crig::Providers::Anthropic::CacheTtl? = nil,
+  top_level_cache_control : String? = nil,
   static_prefix_cache_ttl : Crig::Providers::Anthropic::CacheTtl? = nil,
 ) : JSON::Any
   Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(
     Crig::Providers::Anthropic::AnthropicRequestParams.new(
       Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
-      static_prefix_request,
+      static_prefix_request(top_level_cache_control),
       prompt_caching: prompt_caching,
-      automatic_caching: automatic_caching,
-      automatic_caching_ttl: automatic_caching_ttl,
       static_prefix_cache_ttl: static_prefix_cache_ttl,
     ),
   ).to_json_value
@@ -62,9 +64,9 @@ describe "Anthropic static prefix cache TTL" do
     payload["cache_control"]?.should be_nil
   end
 
-  it "marks the prefix only under automatic caching" do
+  it "marks the prefix and leaves the tail to the provider's own breakpoint" do
     payload = static_prefix_payload(
-      automatic_caching: true,
+      top_level_cache_control: %({"type":"ephemeral"}),
       static_prefix_cache_ttl: Crig::Providers::Anthropic::CacheTtl::OneHour,
     )
 
@@ -87,24 +89,23 @@ describe "Anthropic static prefix cache TTL" do
     static_prefix_tail(payload).should be_nil
   end
 
-  it "refuses a five-minute prefix under a one-hour automatic breakpoint" do
+  it "refuses a five-minute prefix under a one-hour top-level breakpoint" do
     error = expect_raises(Crig::EncodeError) do
       static_prefix_payload(
-        automatic_caching: true,
-        automatic_caching_ttl: Crig::Providers::Anthropic::CacheTtl::OneHour,
+        top_level_cache_control: %({"type":"ephemeral","ttl":"1h"}),
         static_prefix_cache_ttl: Crig::Providers::Anthropic::CacheTtl::FiveMinutes,
       )
     end
 
     message = error.message.not_nil!
     message.should contain("with_static_prefix_cache_ttl")
-    message.should contain("with_automatic_caching_1h")
+    message.should contain("raw top-level")
   end
 
   it "accepts a five-minute prefix that matches the automatic default" do
     # 5m prefix and a 5m top-level breakpoint are uniform, not an inversion.
     payload = static_prefix_payload(
-      automatic_caching: true,
+      top_level_cache_control: %({"type":"ephemeral"}),
       static_prefix_cache_ttl: Crig::Providers::Anthropic::CacheTtl::FiveMinutes,
     )
 
@@ -117,7 +118,7 @@ describe "Anthropic static prefix cache TTL" do
     # Automatic mode reserves one marker for the provider's own breakpoint; the
     # static prefix spends from what is left — the final tool and the system.
     payload = static_prefix_payload(
-      automatic_caching: true,
+      top_level_cache_control: %({"type":"ephemeral"}),
       static_prefix_cache_ttl: Crig::Providers::Anthropic::CacheTtl::OneHour,
     )
 

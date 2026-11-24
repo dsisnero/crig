@@ -136,7 +136,7 @@ module Crig::Providers::Anthropic
           .max_tokens(16)
           .additional_params(JSON.parse(%({"cache_control":{"type":"bogus"}})))
           .build
-        params = AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request, automatic_caching: true, automatic_caching_ttl: CacheTtl::OneHour)
+        params = AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request)
 
         error = expect_raises(Crig::EncodeError, /Invalid Anthropic cache_control payload/) do
           AnthropicCompletionRequest.from_params(params)

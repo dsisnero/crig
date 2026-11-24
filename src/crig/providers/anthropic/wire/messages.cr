@@ -54,10 +54,6 @@ module Crig
           getter default_max_tokens : Int32?
           # Manual prompt caching, when asked for.
           getter? prompt_caching : Bool
-          # Anthropic's automatic prompt caching, when asked for.
-          getter? automatic_caching : Bool
-          # TTL for the automatic breakpoint. `nil` takes the API default.
-          getter automatic_caching_ttl : CacheTtl?
           # TTL for the static prefix (tools and system), independent of the
           # conversation tail. `nil` inherits the top-level TTL.
           getter static_prefix_cache_ttl : CacheTtl?
@@ -69,8 +65,6 @@ module Crig
             @provider : AnthropicConfig,
             @model : String,
             @prompt_caching : Bool = false,
-            @automatic_caching : Bool = false,
-            @automatic_caching_ttl : CacheTtl? = nil,
             @strict_tools : Bool = false,
             @static_prefix_cache_ttl : CacheTtl? = nil,
             default_max_tokens : Int32? = nil,
@@ -136,8 +130,6 @@ module Crig
               json.field("model", @model)
               json.field("default_max_tokens", @default_max_tokens)
               json.field("prompt_caching", @prompt_caching)
-              json.field("automatic_caching", @automatic_caching)
-              json.field("automatic_caching_ttl", @automatic_caching_ttl.try(&.to_wire))
               json.field("static_prefix_cache_ttl", @static_prefix_cache_ttl.try(&.to_wire))
               json.field("strict_tools", @strict_tools)
             end
@@ -157,8 +149,6 @@ module Crig
               provider: AnthropicConfig.from_json_value(object["provider"]),
               model: object["model"].as_s,
               prompt_caching: object["prompt_caching"]?.try(&.as_bool?) || false,
-              automatic_caching: object["automatic_caching"]?.try(&.as_bool?) || false,
-              automatic_caching_ttl: read_ttl(object["automatic_caching_ttl"]?),
               strict_tools: object["strict_tools"]?.try(&.as_bool?) || false,
               static_prefix_cache_ttl: read_ttl(object["static_prefix_cache_ttl"]?),
               default_max_tokens: object["default_max_tokens"]?.try(&.as_i?).try(&.to_i32),
@@ -185,18 +175,6 @@ module Crig
             copy(prompt_caching: true)
           end
 
-          # Enable the provider-owned top-level breakpoint, at the API's own TTL
-          # (upstream `Messages::with_automatic_caching`).
-          def with_automatic_caching : self
-            copy(automatic_caching: true, automatic_caching_ttl: nil)
-          end
-
-          # Automatic caching with the one-hour TTL rather than the default five
-          # minutes (upstream `Messages::with_automatic_caching_1h`).
-          def with_automatic_caching_1h : self
-            copy(automatic_caching: true, automatic_caching_ttl: CacheTtl::OneHour)
-          end
-
           # Request the provider's strict validation for every rig-generated
           # tool. A dialect that does not implement constrained tool schemas
           # leaves them unchanged, which the encoder decides.
@@ -215,8 +193,6 @@ module Crig
           private def copy(
             default_max_tokens : Int32? = @default_max_tokens,
             prompt_caching : Bool = @prompt_caching,
-            automatic_caching : Bool = @automatic_caching,
-            automatic_caching_ttl : CacheTtl? = @automatic_caching_ttl,
             strict_tools : Bool = @strict_tools,
             static_prefix_cache_ttl : CacheTtl? = @static_prefix_cache_ttl,
           ) : self
@@ -224,8 +200,6 @@ module Crig
               @provider,
               @model,
               prompt_caching: prompt_caching,
-              automatic_caching: automatic_caching,
-              automatic_caching_ttl: automatic_caching_ttl,
               strict_tools: strict_tools,
               static_prefix_cache_ttl: static_prefix_cache_ttl,
               default_max_tokens: default_max_tokens,
@@ -264,8 +238,6 @@ module Crig
                 # that does not implement them leaves rig-generated schemas
                 # unchanged (upstream `strict_tools && quirks.strict_tool_schemas`).
                 strict_tools_granted?,
-                @automatic_caching,
-                @automatic_caching_ttl,
                 static_prefix_cache_ttl: @static_prefix_cache_ttl,
               )
             ).to_json_value

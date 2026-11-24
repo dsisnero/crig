@@ -13,7 +13,6 @@ private def stored_messages_wire : StoredMessagesWire
     .completion(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     .with_default_max_tokens(4_096)
     .with_prompt_caching
-    .with_automatic_caching_1h
     .with_static_prefix_cache_ttl(StoredMessagesTtl::OneHour)
     .with_strict_tools
 end
@@ -36,9 +35,7 @@ describe "a stored Anthropic Messages wire" do
     stored["model"].as_s.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     stored["default_max_tokens"].as_i.should eq(4_096)
     stored["prompt_caching"].as_bool.should be_true
-    stored["automatic_caching"].as_bool.should be_true
-    # The TTLs are the ones the request carries, not the variant names.
-    stored["automatic_caching_ttl"].as_s.should eq("1h")
+    # The TTL is the one the request carries, not the variant name.
     stored["static_prefix_cache_ttl"].as_s.should eq("1h")
     stored["strict_tools"].as_bool.should be_true
 
@@ -56,7 +53,6 @@ describe "a stored Anthropic Messages wire" do
         .to_json,
     )
 
-    stored["automatic_caching_ttl"].raw.should be_nil
     stored["static_prefix_cache_ttl"].raw.should be_nil
   end
 
@@ -69,7 +65,6 @@ describe "a stored Anthropic Messages wire" do
     reloaded.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     reloaded.default_max_tokens.should eq(4_096)
     reloaded.prompt_caching?.should be_true
-    reloaded.automatic_caching_ttl.should eq(StoredMessagesTtl::OneHour)
     reloaded.static_prefix_cache_ttl.should eq(StoredMessagesTtl::OneHour)
     reloaded.strict_tools?.should be_true
 
@@ -79,8 +74,6 @@ describe "a stored Anthropic Messages wire" do
       reloaded.provider.with_api_key("sk-ant-live"),
       reloaded.model,
       prompt_caching: reloaded.prompt_caching?,
-      automatic_caching: reloaded.automatic_caching?,
-      automatic_caching_ttl: reloaded.automatic_caching_ttl,
       strict_tools: reloaded.strict_tools?,
       static_prefix_cache_ttl: reloaded.static_prefix_cache_ttl,
       default_max_tokens: reloaded.default_max_tokens,

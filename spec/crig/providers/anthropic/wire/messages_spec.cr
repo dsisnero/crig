@@ -184,13 +184,10 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     wire = messages_wire
       .with_default_max_tokens(1_024)
       .with_prompt_caching
-      .with_automatic_caching_1h
       .with_strict_tools
 
     wire.default_max_tokens.should eq(1_024)
     wire.prompt_caching?.should be_true
-    wire.automatic_caching?.should be_true
-    wire.automatic_caching_ttl.should eq(Crig::Providers::Anthropic::CacheTtl::OneHour)
     wire.strict_tools?.should be_true
 
     # The caller's default replaces the dialect's.
@@ -213,13 +210,6 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     body["system"].as_a.last["cache_control"]["ttl"].as_s.should eq("1h")
     # The prefix alone: no provider-owned tail breakpoint.
     body["cache_control"]?.should be_nil
-  end
-
-  it "defaults automatic caching to the API's own TTL" do
-    wire = messages_wire.with_automatic_caching
-
-    wire.automatic_caching?.should be_true
-    wire.automatic_caching_ttl.should be_nil
   end
 
   it "grants strict tools only where the dialect implements them" do

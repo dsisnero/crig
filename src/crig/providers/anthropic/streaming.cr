@@ -489,8 +489,6 @@ module Crig
               request,
               @prompt_caching,
               @strict_tools,
-              @automatic_caching,
-              @automatic_caching_ttl,
             )
           ).to_json_value
 

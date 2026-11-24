@@ -37,22 +37,20 @@ module Crig::Providers::Anthropic
       payload["tools"].as_a.last["cache_control"]["type"].as_s.should eq("ephemeral")
     end
 
-    it "rejects a raw TTL that conflicts with typed automatic caching" do
+    # v0.44 §12.1 deleted the typed automatic-caching TTL, so there is nothing
+    # for a raw marker to conflict with: the raw marker ranks above anything the
+    # wire writes, and its own TTL is the one the breakpoints take.
+    it "lets a raw top-level marker win, with its own TTL" do
       request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
         .max_tokens(64_i64)
-        .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral"}})))
+        .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral","ttl":"1h"}})))
         .build
 
-      expect_raises(Crig::EncodeError, "conflicts with the typed automatic caching TTL") do
-        AnthropicCompletionRequest.from_params(
-          AnthropicRequestParams.new(
-            CLAUDE_SONNET_4_6,
-            request,
-            automatic_caching: true,
-            automatic_caching_ttl: CacheTtl::OneHour,
-          ),
-        )
-      end
+      payload = AnthropicCompletionRequest.from_params(
+        AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request, prompt_caching: true),
+      ).to_json_value
+
+      payload["cache_control"]["ttl"].as_s.should eq("1h")
     end
   end
 end

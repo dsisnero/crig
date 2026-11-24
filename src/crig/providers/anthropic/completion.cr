@@ -1547,7 +1547,6 @@ module Crig
         )
         end
 
-        # ameba:disable Metrics/CyclomaticComplexity
         def self.from_params(params : AnthropicRequestParams) : self
           # Only reasoning this dialect issued is replayed here.
           req = params.request.replayable_to([Crig::Completion::Issuer.new(Crig::Providers::Anthropic::ISSUER)])
@@ -1573,12 +1572,10 @@ module Crig
             raise Crig::EncodeError.request("Anthropic additional_params must be a JSON object")
           end
           additional_fields = additional_params.try(&.as_h?.try(&.dup)) || {} of String => JSON::Any
-          raw_cache_control = additional_fields.delete("cache_control").try { |value| CacheControl.from_json_value(value) }
-          typed_cache_control = params.automatic_caching? ? CacheControl.new(CacheControl::Kind::Ephemeral, params.automatic_caching_ttl) : nil
-          if typed_cache_control && raw_cache_control && params.automatic_caching_ttl && typed_cache_control.ttl != raw_cache_control.ttl
-            raise Crig::EncodeError.request("Anthropic additional_params.cache_control conflicts with the typed automatic caching TTL")
-          end
-          cache_control = raw_cache_control || typed_cache_control
+          # A raw top-level marker is the top-level marker: with the automatic-caching
+          # knobs deleted (v0.44 §12.1) there is no typed TTL for it to conflict
+          # with, and `GenerationOptions::cache` ranks below it.
+          cache_control = additional_fields.delete("cache_control").try { |value| CacheControl.from_json_value(value) }
 
           system = if preamble = req.preamble
                      contents = preamble.empty? ? [] of SystemContent : [SystemContent.text(preamble)]
@@ -1790,7 +1787,7 @@ module Crig
            top_level_cache_control.try(&.ttl).try(&.one_hour?)
           raise Crig::EncodeError.request(
             "`with_static_prefix_cache_ttl(CacheTtl::FiveMinutes)` conflicts with the 1-hour " \
-            "top-level cache TTL (`with_automatic_caching_1h` or a raw top-level " \
+            "top-level cache TTL (a raw top-level " \
             "`cache_control`): Anthropic requires 1h markers to precede 5-minute ones, and the " \
             "static prefix precedes the conversation tail")
         end
@@ -1901,11 +1898,9 @@ module Crig
         getter model : String
         getter default_max_tokens : Int64?
         getter? prompt_caching : Bool
-        getter? automatic_caching : Bool
-        getter automatic_caching_ttl : CacheTtl?
         getter? strict_tools : Bool
 
-        def initialize(@client : Client, @model : String, @default_max_tokens : Int64? = nil, @prompt_caching : Bool = false, @automatic_caching : Bool = false, @automatic_caching_ttl : CacheTtl? = nil, @strict_tools : Bool = false)
+        def initialize(@client : Client, @model : String, @default_max_tokens : Int64? = nil, @prompt_caching : Bool = false, @strict_tools : Bool = false)
           @default_max_tokens ||= Anthropic.calculate_max_tokens(@model)
         end
 
@@ -1917,20 +1912,14 @@ module Crig
           new(client, model, Anthropic.calculate_max_tokens_custom(model))
         end
 
+        # Mark the conversation tail's breakpoint (v0.44 §12.1 keeps this door;
+        # `GenerationOptions::cache` replaced the automatic-caching knobs).
         def with_prompt_caching : self
-          self.class.new(@client, @model, @default_max_tokens, true, @automatic_caching, @automatic_caching_ttl, @strict_tools)
-        end
-
-        def with_automatic_caching : self
-          self.class.new(@client, @model, @default_max_tokens, @prompt_caching, true, nil, @strict_tools)
-        end
-
-        def with_automatic_caching_1h : self
-          self.class.new(@client, @model, @default_max_tokens, @prompt_caching, true, CacheTtl::OneHour, @strict_tools)
+          self.class.new(@client, @model, @default_max_tokens, true, @strict_tools)
         end
 
         def with_strict_tools : self
-          self.class.new(@client, @model, @default_max_tokens, @prompt_caching, @automatic_caching, @automatic_caching_ttl, true)
+          self.class.new(@client, @model, @default_max_tokens, @prompt_caching, true)
         end
 
         def composes_native_output_with_tools? : Bool
@@ -1975,7 +1964,7 @@ module Crig
                     end
 
           AnthropicCompletionRequest.from_params(
-            AnthropicRequestParams.new(@model, request, @prompt_caching, @strict_tools, @automatic_caching, @automatic_caching_ttl)
+            AnthropicRequestParams.new(@model, request, @prompt_caching, @strict_tools)
           )
         rescue error : Crig::EncodeError
           raise error.into_provider_error
@@ -2020,14 +2009,12 @@ module Crig
         getter request : Crig::Completion::Request::CompletionRequest
         getter? prompt_caching : Bool
         getter? strict_tools : Bool
-        getter? automatic_caching : Bool
-        getter automatic_caching_ttl : CacheTtl?
 
         # A TTL for the static prefix (tools and system), independent of the
         # conversation tail. `nil` inherits the top-level TTL.
         getter static_prefix_cache_ttl : CacheTtl?
 
-        def initialize(@model : String, @request : Crig::Completion::Request::CompletionRequest, @prompt_caching : Bool = false, @strict_tools : Bool = false, @automatic_caching : Bool = false, @automatic_caching_ttl : CacheTtl? = nil, @static_prefix_cache_ttl : CacheTtl? = nil)
+        def initialize(@model : String, @request : Crig::Completion::Request::CompletionRequest, @prompt_caching : Bool = false, @strict_tools : Bool = false, @static_prefix_cache_ttl : CacheTtl? = nil)
         end
       end
 
