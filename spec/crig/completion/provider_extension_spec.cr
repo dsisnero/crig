@@ -104,21 +104,24 @@ private def po_request : PORequest
 end
 
 # Every extension marker this build ships, by path so a macro can read its
-# constants. A provider's `extension` module states the three names upstream
-# states as associated types, so this walk is what makes a marker that names
-# nothing fail — it is the port's statement of upstream's trait bound, and the
-# list is the whole registry until a provider phase adds its own.
-EXTENSION_WALK = [
-  "Crig::Providers::Groq::Extension",
-  "Crig::Providers::LlamaCpp::Extension",
-  "Crig::Providers::OpenAI::Extension",
-  "Crig::Providers::OpenRouter::Extension",
-]
+# constants, with the API its extras read. A provider's `extension` module states
+# the three names upstream states as associated types, so this walk is what makes
+# a marker that names nothing fail — it is the port's statement of upstream's
+# trait bound, and the list is the whole registry until a provider phase adds its
+# own. The API is the one the provider's own wire states: Anthropic's extras
+# refuse another route's document, which is why the walk carries it.
+EXTENSION_WALK = {
+  "Crig::Providers::Groq::Extension"       => "openai.chat",
+  "Crig::Providers::LlamaCpp::Extension"   => "openai.chat",
+  "Crig::Providers::OpenAI::Extension"     => "openai.chat",
+  "Crig::Providers::OpenRouter::Extension" => "openai.chat",
+  "Crig::Providers::Anthropic::Extension"  => "anthropic.messages",
+}
 
 describe "the provider extensions this build ships" do
   it "answers for its provider, its options and its extras" do
     {% begin %}
-      {% for path in ["Crig::Providers::Groq::Extension", "Crig::Providers::LlamaCpp::Extension", "Crig::Providers::OpenAI::Extension", "Crig::Providers::OpenRouter::Extension"] %}
+      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages"} %}
         begin
           provider = {{ (path + "::PROVIDER").id }}
           # The key is the vendor the model catalog files the provider under, and
@@ -127,7 +130,7 @@ describe "the provider extensions this build ships" do
           {{ (path + "::Options").id }}.new.provider.should eq(provider)
           # The view reads an empty document without failing, so an extras type
           # cannot pass this walk by never reading.
-          {{ (path + "::Extras").id }}.from_reply("openai.chat", JSON.parse("{}")).should_not be_nil
+          {{ (path + "::Extras").id }}.from_reply({{ api }}, JSON.parse("{}")).should_not be_nil
         end
       {% end %}
     {% end %}

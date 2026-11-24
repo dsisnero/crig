@@ -199,7 +199,16 @@ require "../spec_helper"
 # vocabulary the port already had, which the extension reuses. The two cells that
 # stay are registered: the streamed-extras parity (Phase 5) and the
 # mapped-effort merge (Phase 11's read-through).
-private LEDGER_UNTRIAGED_LIMIT = 1370
+#
+# → 1,313 with Anthropic's extension: all forty-three of its declarations (the
+# marker replacing the empty v0.43 `AnthropicExt`, the options and their shared
+# section, the five enums, the nine remaining types, `CacheCreation` as the usage
+# decode's own type, and every setter) plus thirteen of its sixteen cells, and
+# `claude_spec` — the spelling rule the refusal check reads — with the catalog
+# lookup `spec` beside it. The three cells that stay are registered: the history
+# container (Phase 10, on Phase 6's opaque blocks), the mapped-effort merge into
+# `output_config` (Phase 10), and the response's `ReplyExtras` door (Phase 5).
+private LEDGER_UNTRIAGED_LIMIT = 1313
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

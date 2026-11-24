@@ -136,6 +136,11 @@ end
 private def guarantee4_model?(name : String, value : String) : Bool
   return false if GUARANTEE4_NOT_MODEL_NAMES.includes?(name)
   return false if GUARANTEE4_NOT_MODEL.matches?(name)
+  # An `anthropic-beta` flag: a `_BETA` name whose value is a dated flag
+  # (`fast-mode-2026-02-01`). The date is what tells it from a model id that
+  # ends in `_BETA` and states the provider's own spelling
+  # (`HuggingFaceH4/zephyr-7b-beta`), which is a model.
+  return false if name.ends_with?("_BETA") && value.matches?(/-\d{4}-\d{2}-\d{2}\z/)
   return false if value.starts_with?("http://") || value.starts_with?("https://")
   return false if value.starts_with?("/")
   return false if value.includes?(' ')

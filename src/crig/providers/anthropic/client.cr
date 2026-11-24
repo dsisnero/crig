@@ -7,9 +7,6 @@ module Crig
       ANTHROPIC_API_BASE_URL   = "https://api.anthropic.com"
       ANTHROPIC_VERSION_LATEST = "2023-06-01"
 
-      struct AnthropicExt
-      end
-
       struct AnthropicBuilder
         getter anthropic_version : String
         getter anthropic_betas : Array(String)

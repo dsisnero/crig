@@ -1216,6 +1216,26 @@ module Crig
         !rest.nil? && (rest.empty? || rest.starts_with?("-20"))
       end
 
+      # The catalog entry of Anthropic's `model`, or of the model a snapshot
+      # names (upstream `providers/anthropic/completion.rs::spec`). A model the
+      # catalog does not list is nil.
+      def self.spec(model : String) : Catalog::ModelSpec?
+        Catalog::Catalog.lookup_snapshot(Wire::Dialects::ANTHROPIC.name, model)
+      end
+
+      # The catalog entry of the Claude `model`, however the serving API spells
+      # it: direct (`claude-opus-5-5`), through a gateway
+      # (`anthropic/claude-opus-5.5`) or through a cloud vendor
+      # (`us.anthropic.claude-opus-5-5-v1:0`), or one of its dated snapshots.
+      # Its sampling and reasoning are read through this one spelling rule on
+      # every wire that serves Claude (upstream `claude_spec`).
+      def self.claude_spec(model : String) : Catalog::ModelSpec?
+        served = model.rpartition("anthropic.")[2] || model
+        served = served.lchop("anthropic/")
+        served = served.split("-v1:").first
+        spec(served.gsub('.', '-'))
+      end
+
       def self.calculate_max_tokens_custom(model : String) : Int64
         calculate_max_tokens(model) || 2_048_i64
       end
@@ -1669,8 +1689,8 @@ module Crig
         struct CacheCreation
           include JSON::Serializable
 
-          getter ephemeral_5m_input_tokens : Int64
-          getter ephemeral_1h_input_tokens : Int64
+          getter ephemeral_5m_input_tokens : Int64 = 0_i64
+          getter ephemeral_1h_input_tokens : Int64 = 0_i64
 
           def initialize(@ephemeral_5m_input_tokens : Int64 = 0_i64, @ephemeral_1h_input_tokens : Int64 = 0_i64)
           end

@@ -75,10 +75,12 @@ module Crig
           # The provider the dialect names, the model, and what the model
           # composes: constrained output decoding does not suppress strict tool
           # calls, and the models that answer a forced tool choice with a 400
-          # say so.
+          # say so. The API is the Messages one, which is what a typed provider
+          # option's extras read and the section a future route would key by.
           def describe : Crig::Wire::Descriptor
             Crig::Wire::Descriptor.new(@provider.dialect.name)
               .model(@model)
+              .api("anthropic.messages")
               .capabilities(
                 Crig::Wire::Capabilities.completion(
                   Crig::Completion::ProviderCapabilities.new
