@@ -180,7 +180,10 @@ require "../spec_helper"
 # `src/crig/providers/groq/extension.cr` and the two specs. The conformance walk
 # reads the marker's three names, which is what turns `ProviderExtension` from a
 # declaration into a checked convention.
-private LEDGER_UNTRIAGED_LIMIT = 1587
+# Then 1,587 -> 1,553 with Phase 4's second provider extension, llama.cpp's: its
+# twenty declarations and fourteen cells now name
+# `src/crig/providers/llamacpp/extension.cr` and its spec.
+private LEDGER_UNTRIAGED_LIMIT = 1553
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

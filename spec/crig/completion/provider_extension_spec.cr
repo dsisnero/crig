@@ -110,12 +110,13 @@ end
 # list is the whole registry until a provider phase adds its own.
 EXTENSION_WALK = [
   "Crig::Providers::Groq::Extension",
+  "Crig::Providers::LlamaCpp::Extension",
 ]
 
 describe "the provider extensions this build ships" do
   it "answers for its provider, its options and its extras" do
     {% begin %}
-      {% for path in ["Crig::Providers::Groq::Extension"] %}
+      {% for path in ["Crig::Providers::Groq::Extension", "Crig::Providers::LlamaCpp::Extension"] %}
         begin
           provider = {{ (path + "::PROVIDER").id }}
           # The key is the vendor the model catalog files the provider under, and
