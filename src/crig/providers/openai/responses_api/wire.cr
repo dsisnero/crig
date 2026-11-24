@@ -125,6 +125,11 @@ module Crig
                   .with_native_output_tool_composition(!contract.xai?)
               )
             )
+            # The typed-options route this wire reads beside the shared section
+            # (upstream `ReplayTarget::api`). The extension's Responses section is
+            # keyed by the same name; the two are asserted together in
+            # `spec/crig/providers/openai/extension_spec.cr`.
+            .api("openai.responses")
         end
 
         # The request to send for `request` in `mode`.

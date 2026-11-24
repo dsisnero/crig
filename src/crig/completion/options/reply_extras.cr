@@ -29,6 +29,35 @@ module Crig
         value
       end
 
+      # The string at `pointer`, or nil when absent. A field of another shape is
+      # an error, as upstream's `Deserialize` makes it.
+      def self.reply_text(raw : JSON::Any, pointer : String) : String?
+        value = reply_field(raw, pointer)
+        return unless value
+        return value.as_s if value.raw.is_a?(String)
+
+        raise JSON::ParseException.new("#{pointer} is a string", 0, 0)
+      end
+
+      # The array at `pointer`, or nil when absent. A field of another shape is
+      # an error, as upstream's `Deserialize` makes it.
+      def self.reply_array(raw : JSON::Any, pointer : String) : Array(JSON::Any)?
+        value = reply_field(raw, pointer)
+        return unless value
+        return value.as_a if value.raw.is_a?(Array)
+
+        raise JSON::ParseException.new("#{pointer} is an array", 0, 0)
+      end
+
+      # The value at `pointer` read as `type`, or nil when absent. A field of
+      # another shape is an error, as upstream's `Deserialize` makes it.
+      def self.reply_typed(raw : JSON::Any, pointer : String, type : T.class) : T? forall T
+        value = reply_field(raw, pointer)
+        return unless value
+
+        T.from_json(value.to_json)
+      end
+
       # The value at `pointer` (`/a/b`), or nil when any step is absent.
       def self.pointer_read(raw : JSON::Any, pointer : String) : JSON::Any?
         path = pointer.lstrip('/')

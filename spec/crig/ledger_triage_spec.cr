@@ -183,7 +183,15 @@ require "../spec_helper"
 # Then 1,587 -> 1,553 with Phase 4's second provider extension, llama.cpp's: its
 # twenty declarations and fourteen cells now name
 # `src/crig/providers/llamacpp/extension.cr` and its spec.
-private LEDGER_UNTRIAGED_LIMIT = 1553
+# Then 1,553 -> 1,453 with Phase 4's third, OpenAI's — the largest: its
+# eighty-one declarations and nineteen of its twenty-one cells now name
+# `src/crig/providers/openai/extension.cr`, `extension/{chat,responses}.cr`,
+# the reused enums in `src/crig/providers/openai/responses_api.cr` and
+# `spec/crig/providers/openai/extension_spec.cr`. The two cells that stay are
+# registered: the model-fact body check needs `check_body`/`catalog_refusals`
+# (this phase's OpenAI options slice) and the streamed-extras parity needs
+# Phase 5's one `raw` shape.
+private LEDGER_UNTRIAGED_LIMIT = 1453
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

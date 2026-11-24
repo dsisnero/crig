@@ -44,23 +44,32 @@ module Crig
 
       enum Include
         FileSearchCallResults
+        WebSearchCallResults
+        WebSearchCallActionSources
         MessageInputImageImageUrl
         ComputerCallOutputOutputImageUrl
         ReasoningEncryptedContent
         CodeInterpreterCallOutputs
+        MessageOutputTextLogprobs
 
         def to_wire : String
           case self
           in .file_search_call_results?
             "file_search_call.results"
+          in .web_search_call_results?
+            "web_search_call.results"
+          in .web_search_call_action_sources?
+            "web_search_call.action.sources"
           in .message_input_image_image_url?
             "message.input_image.image_url"
           in .computer_call_output_output_image_url?
-            "computer_call.output.image_url"
+            "computer_call_output.output.image_url"
           in .reasoning_encrypted_content?
             "reasoning.encrypted_content"
           in .code_interpreter_call_outputs?
             "code_interpreter_call.outputs"
+          in .message_output_text_logprobs?
+            "message.output_text.logprobs"
           end
         end
       end
@@ -166,16 +175,22 @@ module Crig
       end
 
       enum ReasoningMode
+        Standard
         Pro
 
         def to_wire : String
-          "pro"
+          case self
+          in .standard? then "standard"
+          in .pro?      then "pro"
+          end
         end
 
         def self.from_wire(value : String) : self
-          return Pro if value == "pro"
-
-          raise ArgumentError.new("Unknown reasoning mode: #{value}")
+          case value
+          when "standard" then Standard
+          when "pro"      then Pro
+          else                 raise ArgumentError.new("Unknown reasoning mode: #{value}")
+          end
         end
       end
 
@@ -604,14 +619,20 @@ module Crig
           case value
           when "file_search_call.results"
             Include::FileSearchCallResults
+          when "web_search_call.results"
+            Include::WebSearchCallResults
+          when "web_search_call.action.sources"
+            Include::WebSearchCallActionSources
           when "message.input_image.image_url"
             Include::MessageInputImageImageUrl
-          when "computer_call.output.image_url"
+          when "computer_call_output.output.image_url"
             Include::ComputerCallOutputOutputImageUrl
           when "reasoning.encrypted_content"
             Include::ReasoningEncryptedContent
           when "code_interpreter_call.outputs"
             Include::CodeInterpreterCallOutputs
+          when "message.output_text.logprobs"
+            Include::MessageOutputTextLogprobs
           end
         end
 

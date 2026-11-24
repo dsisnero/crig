@@ -207,9 +207,9 @@ module Crig
             completion_time: number(raw, "/usage/completion_time"),
             total_time: number(raw, "/usage/total_time"),
             usage_breakdown: Crig::Completion::Options.reply_field(raw, "/usage_breakdown"),
-            service_tier: text(raw, "/service_tier"),
-            executed_tools: tools(raw, "/choices/0/message/executed_tools"),
-            system_fingerprint: text(raw, "/system_fingerprint"),
+            service_tier: Crig::Completion::Options.reply_text(raw, "/service_tier"),
+            executed_tools: Crig::Completion::Options.reply_array(raw, "/choices/0/message/executed_tools"),
+            system_fingerprint: Crig::Completion::Options.reply_text(raw, "/system_fingerprint"),
           )
         end
 
@@ -220,22 +220,6 @@ module Crig
           return field.as_i.to_f if field.raw.is_a?(Int64)
 
           raise JSON::ParseException.new("#{pointer} is a number", 0, 0)
-        end
-
-        private def self.text(raw : JSON::Any, pointer : String) : String?
-          field = Crig::Completion::Options.reply_field(raw, pointer)
-          return unless field
-          return field.as_s if field.raw.is_a?(String)
-
-          raise JSON::ParseException.new("#{pointer} is a string", 0, 0)
-        end
-
-        private def self.tools(raw : JSON::Any, pointer : String) : Array(JSON::Any)?
-          field = Crig::Completion::Options.reply_field(raw, pointer)
-          return unless field
-          return field.as_a if field.raw.is_a?(Array)
-
-          raise JSON::ParseException.new("#{pointer} is an array", 0, 0)
         end
       end
     end

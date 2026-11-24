@@ -130,6 +130,12 @@ module Crig
                       .with_native_output_tool_composition(quirks.supports_response_format?)
                   )
                 )
+                # The typed-options route this wire reads beside the shared
+                # section (upstream `ReplayTarget::api`): Chat Completions on every
+                # OpenAI-compatible dialect. The extension's Chat section is keyed
+                # by the same name; the two are asserted together in
+                # `spec/crig/providers/openai/extension_spec.cr`.
+                .api("openai.chat")
             end
 
             # The request to send for `request` in `mode`.
