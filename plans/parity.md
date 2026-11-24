@@ -155,8 +155,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete**; **Phase 4 is live** with five slices (the provider-options vocabulary + merge, Guarantee 3's guard, Groq's, llama.cpp's and OpenAI's extensions, the last with `spec/support/provider_extensions.cr`) and eighteen extensions + §12.3's setters to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 complete, Phase 4 live with five slices in, phases 5–16 not started |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete**; **Phase 4 is live** with six slices (the provider-options vocabulary + merge, Guarantee 3's guard, and Groq's, llama.cpp's, OpenAI's and OpenRouter's extensions — the last two with `spec/support/provider_extensions.cr` and the shared reply readers) and seventeen extensions + §12.3's setters to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 complete, Phase 4 live with six slices in, phases 5–16 not started |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -451,16 +451,61 @@ the other half of its extension's slice — it goes with OpenAI's wire in Phase 
 
 **The next work item, in order:**
 
-1. **Phase 4, slice 7 — Anthropic's extension** (`providers/anthropic/extension/`,
-   59 rows), which unblocks Z.AI's and Minimax's Messages routes: the marker,
-   `MessagesStop`, `Nested` and `AnthropicExtras`. Its route is the Anthropic
-   Messages wire, so its section is the shared one; copy OpenAI's shape (cells in
-   `spec/crig/providers/anthropic/extension_spec.cr`, one line in
-   `EXTENSION_WALK`, one in the walk's macro list, and
-   `spec/support/provider_extensions.cr` for the harness). **Before writing the
-   provider preferences it may reuse**, `chiasmus_search` the provider's own tree:
-   OpenRouter and OpenAI both already held half their vocabulary, and that is what
-   shrank those slices.
+1. **Phase 4, slice 7 — Anthropic's extension** — the measured plan, so the slice
+   starts from facts rather than from scratch:
+   - **Upstream**: `providers/anthropic/extension.rs` (657 lines) plus
+     `extension/tests.rs` (422), **59 ledger rows** — 43 declarations (7 consts,
+     5 enums, 12 structs, 14 funcs, 5 methods) and 16 cells. The Messages API is
+     its one route, so every field sits in the **shared `*` section** (`AnthropicOptions` over `AnthropicShared`: `top_k`,
+     `metadata_user_id`, `inference_geo`, `speed`, `task_budget`, `fallbacks`,
+     `container`, `context_management`, `mcp_servers`,
+     `diagnostics_previous_message_id`). Types: `AnthropicExtras` with
+     `CacheCreation`/`ServerToolUse`/`StopDetails`, `TaskBudget`,
+     `Fallbacks` (a tagged two-form enum), `Container`/`ContainerParam`,
+     `ContextManagement`, `McpServer`, `Skill`/`SkillKind`, `InferenceGeo`,
+     `Speed`, the `pub(crate)` helpers `Nested` (`{key: value}`) and
+     `MessagesStop`, and **seven `*_BETA` header consts**.
+   - **Reuse sweep first** (this is the step that shrank the last two slices):
+     `chiasmus_search` the Anthropic tree, then `rg` its names. Two measured hits
+     already: the port's **`AnthropicExt`** is another dead v0.43 struct
+     (`src/crig/providers/anthropic/client.cr`: empty, no caller, no upstream
+     counterpart — its siblings `MiniMaxAnthropicExt`/`ZAiAnthropicExt` are the
+     same) so retire it for the marker, exactly as OpenRouter's was; and
+     **`CacheCreation`** already exists, nested in
+     `src/crig/providers/anthropic/completion.cr`'s usage decode with **the same
+     two fields and defaults** upstream's extras type has
+     (`ephemeral_5m_input_tokens`, `ephemeral_1h_input_tokens`) — reuse it if the
+     nesting allows, and say in the commit why if it does not. If the semantic
+     search is unavailable this session, fall back to `rg` plus every
+     `crystal_refs` file the 59 ledger rows name, and say so in the commit.
+   - **The two model-fact cells do not wait for Phase 10.**
+     `top_k_is_refused_on_a_model_that_fixes_its_sampling` and
+     `speed_is_sent_where_the_model_offers_it` are refused as
+     `"anthropic.*.top_k"`/`"anthropic.*.speed"` — the `*` says the refusal comes
+     from the typed options themselves (`AnthropicOptions#unsupported`), not from
+     a wire `map_options`. The port already has both halves: the
+     `ExtensionOptions#unsupported` closure `ProviderOptions` stores, and the
+     catalog (`ModelSpec#sampling == Never`, the fast-mode model list). Port them.
+   - **Trap for the gate**: the seven `*_BETA` consts are only *defined* upstream
+     — nothing in `rig-core` sets an `anthropic-beta` header from them, and the
+     port's `AnthropicBuilder`/`Client` already carry an `anthropic_betas` list
+     (v0.43 config that no wire applies today). So the faithful port carries the
+     consts and no new header wiring; the wire is Phase 10's. They will trip
+     **Guarantee 4's walk** (`spec/crig/catalog/guarantee_four_spec.cr` reads every
+     `NAME = "value"` provider const as a model id), so add `_BETA` to its
+     not-a-model classifier in the same commit, beside `_ENV` and `VERSION`.
+   - **Expected deferral, register it when it lands**: the one cell that needs
+     the `ReplyExtras` door on a response
+     (`extras_are_none_for_another_provider_and_an_error_for_another_route`)
+     belongs to **Phase 5** with the nine streamed-parity cells; the other fifteen
+     cells are portable now (they read built reply documents, or the wire's own
+     encode beside the provider layer).
+   - **Shape**: `src/crig/providers/anthropic/extension.cr` (the guard exempts
+     that path), cells in `spec/crig/providers/anthropic/extension_spec.cr`
+     through the Anthropic Messages wire with
+     `spec/support/provider_extensions.cr`, one line in `EXTENSION_WALK` and one
+     in the walk's macro list. Then Z.AI's and Minimax's Messages routes are
+     unblocked for their own slices.
 2. **Then Gemini's** extension (122 rows, self-contained, the largest with
    OpenRouter's gone); then the rest smallest-first — measured by rows on
    2026-11-24: `xiaomimimo` 7, `deepseek` 8, `perplexity` 9, `chatgpt` 10,
@@ -763,7 +808,7 @@ that work is done and is not a queue.
 | Ledger | 4,066 rows | 2,519 `ported`, 177 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | Phase 4 live (five slices in); Phases 5–6 not started |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | Phase 4 live (six slices in); Phases 5–6 not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -853,9 +898,9 @@ make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
-2026-11-24 session (OpenRouter's extension): **576 linted files, 0 failures;
-4,377 examples, 0 failures, 0 errors** (2–10 minutes on the internal cache,
-depending on machine load). `ameba` inspects `src` **and** `spec`, so its
+2026-11-24 session (`2650d59`, OpenRouter's extension): **576 linted files, 0
+failures; 4,377 examples, 0 failures, 0 errors** (2–10 minutes on the internal
+cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
 `make inventory` is green on the re-based ledger:
