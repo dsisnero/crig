@@ -157,8 +157,9 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 (**4,066 rows: 2,202 `ported`, 177 `intentional_divergence`, 1,687 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them) and
-**Phase 3 is live with no code yet**; and every gate is green at `HEAD`
-(`a875899`, a docs commit whose parent `8459652` passed all four).
+**Phase 3 is live with no code yet**; and every gate is green at the last code
+commit (`8459652`; the two docs commits after it touch markdown only, and
+`make format`/`make inventory` were re-run at `75a3010`).
 
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
 
