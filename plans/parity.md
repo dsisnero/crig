@@ -162,6 +162,10 @@ are done and Phase 1 has landed six slices**; and every gate is green at
   `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the
   release marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in
   Phase 6), and each type's doc comment names the exhaustive cases that guard it;
+- **Phase 2, slice 7** — the `option_matrix` golden (#2750): nine completion
+  wires × eight options, each set alone, against `Merge`/`Push`/`Omit`/`Refuse`
+  cells — all `Refuse` until a provider phase maps the option, with a fake row
+  proving the comparing cells;
 - **Phase 2, slice 6** — the pre-encode option check (#2750):
   `Wire::Operation#prepare` + `Operation::Completion#prepare` running
   `Merge.check` in the driver beside `validate`, so a refused option reaches no
@@ -197,12 +201,11 @@ are done and Phase 1 has landed six slices**; and every gate is green at
 
 **The next work item, in order:**
 
-1. **Phase 2 → the `option_matrix` golden** — for every wire × every option ×
-   its section-6 cell, the encoded request either contains the mapped JSON or
-   omits it — because every wire's `map_options` is checked against it, and
-   because it is also what proves a `Send` that never reaches the body fails. The
-   value module, the mapping vocabulary, the door, the merge and the pre-encode
-   check are landed (`src/crig/completion/options/`).
+1. **Phase 2 → the caching knobs §12.1 deletes**: the old doors `cache` fully
+   replaces upstream, each deletion pinned by a spec that the old door is gone.
+   Everything else in Phase 2 is landed — the value module, the mapping
+   vocabulary, the door, the merge, the pre-encode check and the `option_matrix`
+   golden (`src/crig/completion/options/`, `option_matrix_spec.cr`).
 2. **Phase 1 is otherwise closed**: its catalog-priced cache path is registered in
    Phase 3 (which owns `Catalog::Pricing`) and the agent half of #2723
    (`MultiTurnStreamItem`) in Phase 7.

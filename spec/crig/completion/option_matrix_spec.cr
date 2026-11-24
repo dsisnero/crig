@@ -1,0 +1,230 @@
+require "../../spec_helper"
+
+# The option matrix (ported from `rig-cassette`'s `typed_options::option_matrix`
+# golden and `TYPED_OPTIONS.md` §6, upstream v0.44 #2750): for every completion
+# wire, each option set **alone** either changes the body exactly as its cell says
+# or is refused as an `UnsupportedOption` naming that option.
+#
+# Every cell of every real wire is `Refuse` today: a wire answers
+# `refuse_unmapped_options` until its provider phase maps the option (Phases 8–11),
+# and the phase that maps one changes that cell here to the JSON it sends. The
+# fake row below is what proves the comparing cells work — a `Send` that never
+# reaches the body fails, an `Omit` passes only where the cell says "omit", and a
+# `Place` shows up in the base's own write.
+private alias Options = Crig::Completion::Options::GenerationOptions
+private alias OptionFields = Crig::Completion::Options::OptionFields
+private alias OptionMap = Crig::Completion::Options::OptionMap
+private alias Mapping = Crig::Completion::Options::Mapping
+private alias BaseInput = Crig::Completion::Options::BaseInput
+private alias FinalBody = Crig::Completion::Options::FinalBody
+private alias Request = Crig::Completion::Request::CompletionRequest
+private alias Json = Hash(String, JSON::Any)
+
+# What a cell says the wire does with one option set alone.
+private enum MatrixCell
+  # The baseline body with this object deep-merged in.
+  Merge
+  # The baseline body with this value pushed onto the array at the pointer.
+  Push
+  # The baseline body, unchanged: the provider's default already does what was asked.
+  Omit
+  # An `UnsupportedOption` naming the field and the provider.
+  Refuse
+end
+
+private record MatrixExpectation,
+  cell : MatrixCell,
+  value : JSON::Any? = nil,
+  pointer : String? = nil
+
+private def matrix_merge(source : String) : MatrixExpectation
+  MatrixExpectation.new(MatrixCell::Merge, value: JSON.parse(source))
+end
+
+private def matrix_push(pointer : String, source : String) : MatrixExpectation
+  MatrixExpectation.new(MatrixCell::Push, value: JSON.parse(source), pointer: pointer)
+end
+
+private def matrix_omit : MatrixExpectation
+  MatrixExpectation.new(MatrixCell::Omit)
+end
+
+private def matrix_refuse : MatrixExpectation
+  MatrixExpectation.new(MatrixCell::Refuse)
+end
+
+# The eight options, each set alone, in `OptionMap` field order.
+private def matrix_requests : Array({String, Request})
+  base = Options.new
+  pairs = {
+    {"reasoning", base.reasoning(Crig::Completion::Options::Effort::High)},
+    {"cache", base.cache(Crig::Completion::Options::CacheRetention::Short)},
+    {"service_tier", base.service_tier(Crig::Completion::Options::ServiceTier::Default)},
+    {"verbosity", base.verbosity(Crig::Completion::Options::Verbosity::Low)},
+    {"parallel_tool_calls", base.parallel_tool_calls(false)},
+    {"top_p", base.top_p(0.5)},
+    {"seed", base.seed(7_u64)},
+    {"stop", base.stop(["END"])},
+  }
+  requests = [] of {String, Request}
+  pairs.each do |(option, options)|
+    requests << {option, Request.new([Crig::Completion::Message.user("hi")], options: options)}
+  end
+  requests
+end
+
+# A deep copy, so a cell's expectation cannot change the shared baseline.
+private def matrix_copy(body : Json) : Json
+  JSON.parse(JSON::Any.new(body).to_json).as_h
+end
+
+private def matrix_body(wire, request : Request) : Json
+  encoded = wire.encode(request, Crig::Wire::Mode::Unary)
+  body = encoded.as(Crig::Wire::Encoded).request.body
+  raise "a completion wire's request carries no body" if body.nil?
+
+  JSON.parse(body.not_nil!).as_h
+end
+
+private def matrix_check(
+  name : String,
+  wire,
+  baseline : Json,
+  requests : Array({String, Request}),
+  expectations : Array(MatrixExpectation),
+) : Nil
+  operation = Crig::Operation::Completion.new
+  requests.each_with_index do |(option, request), index|
+    expectation = expectations[index]
+    case expectation.cell
+    in .refuse?
+      error = expect_raises(Crig::EncodeError, "`#{option}` is not supported by") do
+        operation.prepare(request, wire)
+        wire.encode(request, Crig::Wire::Mode::Unary)
+      end
+      refusal = error.into_provider_error.unsupported_option
+      refusal.should_not be_nil, "#{name}: #{option}: expected an UnsupportedOption"
+      refusal.not_nil!.option.should eq(option), "#{name}: #{option}: refused as another option"
+    in .omit?
+      operation.prepare(request, wire)
+      matrix_body(wire, request).should eq(baseline), "#{name}: #{option}: the body changed"
+    in .merge?
+      operation.prepare(request, wire)
+      body = matrix_body(wire, request)
+      expected = matrix_copy(baseline)
+      Crig::Completion::Options::Merge.deep_merge(expected, expectation.value.not_nil!.as_h)
+      body.should eq(expected), "#{name}: #{option}: the body is not the baseline with the mapped JSON"
+    in .push?
+      operation.prepare(request, wire)
+      body = matrix_body(wire, request)
+      expected = matrix_copy(baseline)
+      matrix_pointer(expected, expectation.pointer.not_nil!).as_a << expectation.value.not_nil!
+      body.should eq(expected), "#{name}: #{option}: the value never reached #{expectation.pointer}"
+    end
+  end
+end
+
+private def matrix_pointer(body : Json, pointer : String) : JSON::Any
+  value = JSON::Any.new(body)
+  pointer.split('/').reject(&.empty?).each do |segment|
+    value = value.as_h[segment.gsub("~1", "/").gsub("~0", "~")]
+  end
+  value
+end
+
+# A wire that maps every option for real, so the matrix's comparing cells are
+# exercised end to end: `reasoning` and `top_p` merge, `cache` places a marker in
+# the base's own write, `verbosity` and `parallel_tool_calls` are omitted, `seed`
+# and `stop` are refused.
+private class MatrixSpecWire
+  include Crig::Wire::Wire
+  include Crig::Completion::Options::Mapper
+
+  alias Op = Crig::Operation::Completion
+  alias Frame = Crig::HttpClient::WireFrame
+  alias Payload = Crig::Wire::Encoded
+
+  def describe : Crig::Wire::Descriptor
+    Crig::Wire::Descriptor.new("matrix-spec").model("matrix-1")
+  end
+
+  def map_options(request : Request, fields : OptionFields) : OptionMap
+    OptionMap.new(
+      Mapping.of(fields.reasoning) { |_| Mapping.send(JSON.parse(%({"thinking":{"type":"enabled"}}))) },
+      Mapping.of(fields.cache) { |_| Mapping.place },
+      Mapping.of(fields.service_tier) { |_| Mapping.omit("the default") },
+      Mapping.of(fields.verbosity) { |_| Mapping.omit("the default") },
+      Mapping.of(fields.parallel_tool_calls) { |_| Mapping.omit("the default") },
+      Mapping.of(fields.top_p) { |top_p| Mapping.send(JSON.parse(%({"top_p":#{top_p}}))) },
+      Mapping.of(fields.seed) { |_| Mapping.unsupported("no seed field") },
+      Mapping.of_stop(fields.stop) { |_| Mapping.unsupported("no stop sequences") },
+    )
+  end
+
+  def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
+    body = FinalBody.request_params(self, request) do |input|
+      base = JSON.parse(%({"model":"matrix-1","blocks":[{"type":"text"}]})).as_h
+      if input.cache
+        base["blocks"].as_a << JSON.parse(%({"type":"cache"}))
+      end
+      base
+    end
+    Crig::Wire::Encoded.new(
+      HTTP::Request.new("POST", "https://matrix.invalid/v1/chat", body: body.into_body),
+      Crig::HttpClient::Framing::Sse,
+    )
+  end
+
+  def decoder : Crig::Wire::Decoder(Op, Crig::Streaming::StreamEvent, Frame, CompletionSpecOut::Type)
+    CompletionSpecDecoder.new
+  end
+end
+
+ANTHROPIC_MATRIX_WIRE = Crig::Providers::Anthropic::AnthropicConfig.new("sk-test").completion("claude-haiku-4-5")
+COHERE_MATRIX_WIRE    = Crig::Providers::Cohere::CohereConfig.new("test-key").completion("command-a-03-2025")
+GEMINI_MATRIX_CONFIG  = Crig::Providers::Gemini::GeminiConfig.new("test-key")
+OLLAMA_MATRIX_WIRE    = Crig::Providers::Ollama::OllamaConfig.new("http://localhost:11434").completion("llama3.1")
+OPENAI_MATRIX_CONFIG  = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+  Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "sk-test",
+)
+
+private MATRIX_WIRES = [
+  {"anthropic", ANTHROPIC_MATRIX_WIRE},
+  {"cohere", COHERE_MATRIX_WIRE},
+  {"gcp.gemini", GEMINI_MATRIX_CONFIG.completion("gemini-2.5-flash")},
+  {"gcp.gemini interactions", GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")},
+  {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
+  {"ollama", OLLAMA_MATRIX_WIRE},
+  {"openai", OPENAI_MATRIX_CONFIG.responses("gpt-5.5")},
+  {"openai chat", OPENAI_MATRIX_CONFIG.chat("gpt-5.5")},
+  {"openai route", OPENAI_MATRIX_CONFIG.completion("gpt-5.5")},
+]
+
+describe "the option matrix (v0.44 #2750)" do
+  it "refuses every option on every completion wire until its provider phase maps it" do
+    requests = matrix_requests
+    expectations = Array.new(8) { matrix_refuse }
+
+    MATRIX_WIRES.each do |(name, wire)|
+      matrix_check(name, wire, {} of String => JSON::Any, requests, expectations)
+    end
+  end
+
+  it "checks a mapped cell against the body the wire sends" do
+    requests = matrix_requests
+    expectations = [
+      matrix_merge(%({"thinking":{"type":"enabled"}})),
+      matrix_push("/blocks", %({"type":"cache"})),
+      matrix_omit,
+      matrix_omit,
+      matrix_omit,
+      matrix_merge(%({"top_p":0.5})),
+      matrix_refuse,
+      matrix_refuse,
+    ]
+    wire = MatrixSpecWire.new
+    baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+
+    matrix_check("matrix-spec", wire, baseline, requests, expectations)
+  end
+end
