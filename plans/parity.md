@@ -169,8 +169,8 @@ Guarantee 4, connect-by-reference, #2691's `with_key` and verify cell, the
 listing-warning cell, and the catalog-priced cost path). **Phase 4 is live**: its
 first slice — the provider-options vocabulary (`ProviderOptions`,
 `ExtensionOptions`, `OptionsError`), `Descriptor#api` and the provider layer in
-the merge — has landed; the 20 provider `extension` modules and the
-`extras-off-decode-path` guard are next.
+the merge — has landed, with the `extras-off-decode-path` guard (Guarantee 3);
+the 20 provider `extension` modules are next.
 
 **What the 2026-11-24 session did** (`git log --oneline` has the detail):
 
@@ -261,6 +261,10 @@ the merge — has landed; the 20 provider `extension` modules and the
   `provider_extension_spec.cr` ports ten upstream cells through a fake two-route
   provider. Sixteen ledger rows drained, ceiling 1,627 → 1,611; the two marker
   traits and the extras cells stay `missing` until the first real extension lands.
+  **Slice 2** then landed Guarantee 3's mechanism:
+  `spec/crig/completion/extras_off_decode_path_spec.cr` walks the provider tree
+  and fails on any typed-view name outside an `extension` module (checked red by
+  adding a real violation and reverting it).
 - **Phase 3, slice 1** — `ProviderId`'s catalog variant:
   `src/crig/providers/registry/catalog_only.cr` (`CatalogOnly` +
   `CatalogOnly::ALL`: `aws_bedrock`, `vertexai`, `gemini-grpc`, `candle`,
@@ -343,10 +347,10 @@ the merge — has landed; the 20 provider `extension` modules and the
 
 **The next work item, in order:**
 
-1. **Phase 4, next slices** — the `extras-off-decode-path` source guard
-   (Guarantee 3), then the 20 provider `extension` modules with the conformance
-   walk that replaces upstream's trait bound, then §12.3's three provider setters
-   deleted.
+1. **Phase 4, next slice** — the 20 provider `extension` modules (Anthropic's,
+   Gemini's and OpenAI's `options` modules among them) with the conformance walk
+   that replaces upstream's trait bound, then §12.3's three provider setters
+   deleted. The `extras-off-decode-path` guard is already green and fails closed.
 2. **Then Phase 5** (one `raw` shape: the reassembler and the driver's one-step
    fold), then Phase 6 (history replay, provenance, citations).
 3. **The catalog-priced cache path is now unblocked** — Phase 1 left it here
@@ -363,7 +367,7 @@ the merge — has landed; the 20 provider `extension` modules and the
 ```bash
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
-# 570 files, 0 failures; 4,324 examples, 0 failures; 4,066 items, 0 stale
+# 570 files, 0 failures; 4,325 examples, 0 failures; 4,066 items, 0 stale
 ```
 
 **Three traps to keep in view.**
@@ -605,7 +609,7 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 behavior one.
 
 **Confirm the baseline first**: the gates must report **570 linted files, 0
-failures**, **4,324 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+failures**, **4,325 examples, 0 failures**, and **4,066 ledger items, 0 stale**
 (the triage ceiling at 1,627) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
@@ -707,7 +711,7 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 561 files, 0 failures (~3 min first compile)
-crystal spec                           # 4324 examples, 0 failures, 0 errors
+crystal spec                           # 4325 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
