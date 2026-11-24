@@ -207,10 +207,14 @@ are done and Phase 1 has landed six slices**; and every gate is green at
 **The next work item, in order:**
 
 1. **Phase 3 — the model catalog and connect-by-reference** (`plans/v44.md`),
-   which unblocks Phase 1's deferred catalog-priced cache path. Phase 2 is closed
-   except the caching knobs whose replacement lands with their wire's `cache`
-   mapping (Chat/OpenRouter in Phase 11, Anthropic's `top_level_cache_control` in
-   Phase 10) — both registered in those phases.
+   whose slice order is now written down there: **slice 1 is `ProviderId`'s
+   catalog variant** (the nilable `format`/`config`/`api_key_env` it forces, and
+   every call site that follows), then the catalog itself with `models.json`
+   copied verbatim, then `ModelSpec::validate` + the guarantee-4 walk, then
+   connect-by-reference. Phase 2 is closed except the caching knobs whose
+   replacement lands with their wire's `cache` mapping (Chat/OpenRouter in
+   Phase 11, Anthropic's `top_level_cache_control` in Phase 10) — both registered
+   in those phases.
 2. **Phase 1 is otherwise closed**: its catalog-priced cache path is registered in
    Phase 3 (which owns `Catalog::Pricing`) and the agent half of #2723
    (`MultiTurnStreamItem`) in Phase 7.
