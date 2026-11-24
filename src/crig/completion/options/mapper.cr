@@ -21,6 +21,10 @@ module Crig
           fields : OptionFields,
         ) : OptionMap
 
+        # The wire as it reports itself. The merge names the wire in a refusal,
+        # and reads its model when a request overrides none.
+        abstract def describe : Crig::Wire::Descriptor
+
         # Every set option refused, for a wire whose typed mapping has not landed
         # yet: a set option that disappears silently is worse than a loud refusal
         # (Guarantee 1), and the provider phase that owns the wire replaces these

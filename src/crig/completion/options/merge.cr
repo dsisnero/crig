@@ -1,0 +1,201 @@
+module Crig
+  module Completion
+    module Options
+      # The layers a completion body is merged from (upstream
+      # `completion/options/merge.rs`, v0.44 #2750). `FinalBody.request_params` is
+      # the one caller: a wire hands it a base builder and the merge lands the
+      # mapped options, then `additional_params`, in that order.
+      module Merge
+        # A wire's answers after the request's policy: what to send, the retention
+        # the base may place markers for, and the options skipped under
+        # `OnUnsupported::Ignore`.
+        struct Settled
+          getter sends : Array(Hash(String, JSON::Any))
+          getter cache : CacheRetention?
+          getter ignored : Array(String)
+
+          def initialize(
+            @sends : Array(Hash(String, JSON::Any)),
+            @cache : CacheRetention?,
+            @ignored : Array(String),
+          )
+          end
+        end
+
+        # Merge `upper` into `body`: objects key by key, recursively; any other
+        # value — `null` and arrays included — replaces.
+        def self.deep_merge(body : Hash(String, JSON::Any), upper : Hash(String, JSON::Any)) : Nil
+          upper.each do |key, value|
+            lower = body[key]?
+            if lower && (lower_object = lower.as_h?) && (upper_object = value.as_h?)
+              deep_merge(lower_object, upper_object)
+            else
+              body[key] = value
+            end
+          end
+        end
+
+        # `wire`'s answer for every option of `request`, with each refusal
+        # reported under the request's policy: an error under
+        # `OnUnsupported::Error`, a warning under `OnUnsupported::Ignore`, where
+        # the option is skipped. A wire that answers an option wrongly is refused
+        # by name, because that is a port defect rather than a provider's
+        # limitation.
+        def self.settle(wire : Mapper, request : Request::CompletionRequest) : Settled
+          fields = request.options.fields
+          set = fields.set
+          map = wire.map_options(request, fields)
+          provider = wire.describe.name
+          sends = [] of Hash(String, JSON::Any)
+          ignored = [] of String
+          cache = nil.as(CacheRetention?)
+
+          map.slots.each_with_index do |(option, mapping), index|
+            is_set = set[index]
+            next if !is_set && mapping.nothing?
+
+            fail(provider, unset_answer(option)) unless is_set
+            case mapping.kind
+            when .nothing?
+              fail(provider, "answered `Mapping::Nothing` for the option `#{option}`, which the request sets")
+            when .send?
+              sends << send_object(provider, option, mapping)
+              cache = request.options.cache if option == "cache"
+            when .omit?
+              Log.debug { "#{provider}: option=#{option} reason=#{mapping.reason}: honoured by sending nothing" }
+            when .place?
+              unless option == "cache"
+                fail(provider, "answered `Mapping::Place` for the option `#{option}`; only `cache` places markers")
+              end
+              cache = request.options.cache
+            when .unsupported?
+              refuse_option(wire, request, option, mapping.reason || "")
+              ignored << option
+            end
+          end
+
+          Settled.new(sends, cache, ignored)
+        end
+
+        # The object a `Send` merges, refused when it is not a JSON object.
+        private def self.send_object(provider : String, option : String, mapping : Mapping) : Hash(String, JSON::Any)
+          mapping.sent_value.try(&.as_h?) ||
+            fail(provider, "sent a value that is not a JSON object for the option `#{option}`")
+        end
+
+        # `additional_params` as an object, or empty.
+        def self.raw_layer(request : Request::CompletionRequest) : Hash(String, JSON::Any)
+          params = request.additional_params
+          return Hash(String, JSON::Any).new if params.nil? || params.raw.nil?
+
+          params.as_h? || raise Crig::EncodeError.request("`additional_params` must be a JSON object")
+        end
+
+        # `raw` placed in the body as `raw_at` says.
+        def self.placed(raw : Hash(String, JSON::Any), raw_at : RawAt) : Hash(String, JSON::Any)
+          case raw_at.kind
+          in .top?
+            raw
+          in .under?
+            return Hash(String, JSON::Any).new if raw.empty?
+
+            value = JSON::Any.new(raw)
+            (raw_at.pointer || "").split('/').reject(&.empty?).reverse_each do |key|
+              value = JSON::Any.new({key => value})
+            end
+            value.as_h? || Hash(String, JSON::Any).new
+          in .split?
+            body = Hash(String, JSON::Any).new
+            under = Hash(String, JSON::Any).new
+            rest = raw_at.rest || ""
+            raw.each do |key, value|
+              if key == rest || raw_at.top.includes?(key)
+                deep_merge(body, {key => value})
+              else
+                under[key] = value
+              end
+            end
+            deep_merge(body, {rest => JSON::Any.new(under)}) unless under.empty?
+            body
+          in .ignored?
+            unless raw.empty?
+              Log.warn { "#{raw_at.warning}: additional_params skipped" }
+            end
+            Hash(String, JSON::Any).new
+          end
+        end
+
+        # The layers above the base, merged: the mapped options, then the raw
+        # layer as placed.
+        def self.upper_layers(
+          sends : Array(Hash(String, JSON::Any)),
+          raw : Hash(String, JSON::Any),
+        ) : Hash(String, JSON::Any)
+          upper = Hash(String, JSON::Any).new
+          sends.each { |send| deep_merge(upper, send) }
+          deep_merge(upper, raw)
+          upper
+        end
+
+        # The value top-level `key` gets from the mapped options and
+        # `additional_params`, merged as `request_params` merges them, with no
+        # base. For a reader that runs before encoding and must agree with the
+        # body. It reports nothing — a refused option simply adds nothing here —
+        # and a wire's `map_options` must not call it, since it calls
+        # `map_options`.
+        def self.param(wire : Mapper, request : Request::CompletionRequest, key : String) : JSON::Any?
+          upper = Hash(String, JSON::Any).new
+          wire.map_options(request, request.options.fields).slots.each do |(_, mapping)|
+            object = mapping.sent_value.try(&.as_h?)
+            deep_merge(upper, object) if object
+          end
+          params = request.additional_params.try(&.as_h?)
+          deep_merge(upper, params) if params
+          upper[key]?
+        end
+
+        # The model `request` addresses on `wire`.
+        def self.model_of(wire : Mapper, request : Request::CompletionRequest) : String
+          model = request.model
+          return model if model && !model.empty?
+
+          wire.describe.model || ""
+        end
+
+        # Report `option` as unsupported for `reason` under the request's policy:
+        # an `UnsupportedOption` failure under `OnUnsupported::Error`, a warning
+        # under `OnUnsupported::Ignore`. A base builder reports a cache marker it
+        # cannot place through this, by the name `cache`.
+        def self.refuse_option(
+          wire : Mapper,
+          request : Request::CompletionRequest,
+          option : String,
+          reason : String,
+        ) : Nil
+          provider = wire.describe.name
+          model = model_of(wire, request)
+          case request.options.unsupported_policy
+          in .error?
+            raise Crig::EncodeError.unsupported(
+              UnsupportedOption.new(option, provider, model, reason),
+            )
+          in .ignore?
+            Log.warn do
+              "option=#{option} provider=#{provider} model=#{model} reason=#{reason}: " \
+              "option skipped: the provider cannot honour it"
+            end
+          end
+        end
+
+        private def self.unset_answer(option : String) : String
+          "answered the option `#{option}`, which the request does not set; " \
+          "an unset option answers `Mapping::Nothing` (see `Mapping.of`)"
+        end
+
+        private def self.fail(provider : String, what : String) : NoReturn
+          raise Crig::EncodeError.request("#{provider} #{what}")
+        end
+      end
+    end
+  end
+end

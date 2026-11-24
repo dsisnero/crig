@@ -27,10 +27,10 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 2,192 `ported`, 177
-`intentional_divergence` and **1,697 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 2,206 `ported`, 177
+`intentional_divergence` and **1,683 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
-0 → 1,738 in that commit and to 1,697 with Phases 1 and 2's slices, so the bucket
+0 → 1,738 in that commit and to 1,683 with Phases 1 and 2's slices, so the bucket
 is visible and can only fall. The generated manifests are 2,688 API items and
 1,378 tests.
 
@@ -43,7 +43,7 @@ catalog-priced cache path, which Phase 3 owns. **Phase 2 has started**: its valu
 module (`Crig::Completion::Options::*`) and the `UnsupportedOption` carrier have
 landed — the value module, the mapping vocabulary, and the `map_options` door
 with its walk over all nine completion wires — and its next slice is the
-`option_matrix` golden. The 1,697
+`option_matrix` golden. The 1,683
 `missing` rows are mostly *discovery renames* (v0.44 turned free functions into
 inherent methods, split modules and reorganized the provider suites), so each
 phase starts by re-pointing rows at the cells that already carry the behavior;
@@ -66,7 +66,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (2,192 ported / 1,697 missing)
+make inventory               # green: 4,066 rows (2,206 ported / 1,683 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -132,7 +132,7 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 2,192 `ported`, 177 `intentional_divergence`, 1,697 `missing`**,
+(**4,066 rows: 2,206 `ported`, 177 `intentional_divergence`, 1,683 `missing`**,
 every missing row naming the phase that owns it); **Phase 0's triage and re-base
 are done and Phase 1 has landed six slices**; and every gate is green at
 `HEAD`.
@@ -162,10 +162,15 @@ are done and Phase 1 has landed six slices**; and every gate is green at
   `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the
   release marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in
   Phase 6), and each type's doc comment names the exhaustive cases that guard it;
+- **Phase 2, slice 5** — the one merge (#2750): `Options::{FinalBody, BaseInput,
+  RawAt}` + `Merge` — `FinalBody.request_params` the only builder, the precedence
+  base → mapped options → `additional_params`, each refusal under the request's
+  policy, and `Merge.param` as the sanctioned pre-encode reader; 14 ledger rows
+  drained, ceiling 1,697 → 1,683;
 - **Phase 2, slice 4** — the request carries the options (#2750):
   `CompletionRequest#options` + `#options(value)`, on the wire only when not
   default (so a request that sets none is unchanged); 1 ledger row drained,
-  ceiling 1,698 → 1,697;
+  ceiling 1,698 → 1,683;
 - **Phase 2, slice 3** — the `map_options` door (#2750): `Options::Mapper`, a
   completion-only marker whose `abstract def` fails an includer that does not
   answer, included by all nine completion wires, with a compile-time walk that
@@ -174,12 +179,12 @@ are done and Phase 1 has landed six slices**; and every gate is green at
 - **Phase 2, slice 2** — the option mapping vocabulary (#2750):
   `Options::{OptionFields, Mapping, OptionMap}` + `GenerationOptions#fields`,
   with the compile-time guard Crystal can state (`OptionMap.new` takes all eight
-  fields, no defaults); 6 ledger rows drained, ceiling 1,704 → 1,697;
+  fields, no defaults); 6 ledger rows drained, ceiling 1,704 → 1,683;
 - **Phase 2, slice 1** — the typed generation options (#2750):
   `Crig::Completion::Options::GenerationOptions` plus its six enums and
   `UnsupportedOption` (`src/crig/completion/options/`), carried by
   `ProviderError.unsupported_option`/`EncodeError.unsupported`; 25 ledger rows
-  drained, ceiling 1,729 → 1,697;
+  drained, ceiling 1,729 → 1,683;
 - **Phase 1, slice 6** — the streamed vocabulary reads back on its own (#2723):
   `StreamEvent`, `Part` and `Item(StreamEvent)` decode from their serialized form,
   and `Transcript.parse_prefix` reads through the type instead of the private
@@ -188,11 +193,12 @@ are done and Phase 1 has landed six slices**; and every gate is green at
 
 **The next work item, in order:**
 
-1. **Phase 2 → `options/merge.cr` and the `option_matrix` golden**
-   (`request_params` over a `FinalBody` only it can build, with the three source
-   guards the upstream `TYPED_OPTIONS` stack names), because every wire's
-   `map_options` is checked against it. The value module, the mapping vocabulary
-   and the door these sit beside are landed (`src/crig/completion/options/`).
+1. **Phase 2 → `Completion.prepare` and the `option_matrix` golden**
+   — `prepare` reports every `Unsupported` slot through `on_unsupported` and
+   fails a set option whose slot is `Nothing` before `encode` — and then the
+   golden, because every wire's `map_options` is checked against it. The value
+   module, the mapping vocabulary, the door and the merge are landed
+   (`src/crig/completion/options/`).
 2. **Phase 1 is otherwise closed**: its catalog-priced cache path is registered in
    Phase 3 (which owns `Catalog::Pricing`) and the agent half of #2723
    (`MultiTurnStreamItem`) in Phase 7.
@@ -212,11 +218,11 @@ make inventory
 
 - **Provider phases are blocked until Phases 1–6 land.** The upstream
   `TYPED_OPTIONS` stack is cumulative; a wire ported early is ported twice.
-- **The 1,697 `missing` rows are the drain, not a verdict.** Most are discovery
+- **The 1,683 `missing` rows are the drain, not a verdict.** Most are discovery
   renames — v0.44 turned free functions into inherent methods, split modules and
   reorganized the test suites — so each phase starts by re-pointing rows at the
   cell that already carries the behavior. The ceiling in
-  `spec/crig/ledger_triage_spec.cr` (1,697) only falls, lowered in the same
+  `spec/crig/ledger_triage_spec.cr` (1,683) only falls, lowered in the same
   commit that drains rows.
 - **Do not "fix" a red gate by widening a ratchet**, bulk-marking rows, or
   appending to the ledger across versions. `plans/parity.md`'s *Re-pinning
@@ -461,8 +467,8 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 1,697 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 2,192 `ported`, 177 documented divergences | `make inventory` green |
+| Ledger | 1,683 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 2,206 `ported`, 177 documented divergences | `make inventory` green |
 | Phases 1–6 | 117 paths | The five new subsystems + make-room, in the upstream `P1…P6` order | not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 1–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
@@ -475,7 +481,7 @@ the history entry a wire encodes. A provider wire ported first is ported twice.
 **The v0.43 drain stays closed; the v0.44 drain is new work.** v0.43's rows are
 `ported` or a documented `intentional_divergence`, with two ratchets holding the
 marker and `in_progress` buckets at zero. The v0.44 re-base carried 2,328 of them
-over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 1,697
+over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 1,683
 rows in the new bucket are the re-base's own registration, not a reset of old
 work.
 
@@ -551,9 +557,9 @@ Source parity check passed (2688 API items tracked).
 Test parity check passed (1378 tests tracked).
 ```
 
-The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,192
-`ported`, 177 `intentional_divergence` and 1,697 `missing` (the drain, registered
-by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 1,697),
+The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,206
+`ported`, 177 `intentional_divergence` and 1,683 `missing` (the drain, registered
+by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 1,683),
 `ledger_refs_spec.cr` and `ledger_boilerplate_spec.cr` — are green; re-measure
 the other gates rather than asserting them.
 
@@ -949,7 +955,7 @@ override them with `JevConfig#with_endpoint` / `#model`.
   builder cells were re-pointed at the new shape and the cell that exercised the
   removed field retired with the API. Ledger: the upstream
   `samples_out_of_range_is_a_non_retryable_request_error` cell is drained, so the
-  triage ceiling is **1,730 → 1,697**.
+  triage ceiling is **1,730 → 1,683**.
 - **Phase 1's first slice — the cost of a turn** (2026-11-23, `port:`):
   `Crig::Completion::Cost` (`src/crig/completion/cost.cr`) is v0.44.0's USD cost
   type — optional input/output/cache_read/cache_write parts, a required `total`,
@@ -3861,8 +3867,8 @@ way and update the index in the same commit.
 
 - The curated ledger — `plans/inventory/rust_port_inventory.tsv`, **4,066 rows**
   against the pinned v0.44.0 tree — is the source of truth for each symbol's
-  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,192
-  `ported`, 177 `intentional_divergence` and **1,697 `missing`**; each missing row
+  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,206
+  `ported`, 177 `intentional_divergence` and **1,683 `missing`**; each missing row
   names the phase that owns it, and the marker ceiling in
   `spec/crig/ledger_triage_spec.cr` records the bucket. The two generated
   manifests beside it (`rust_source_parity.tsv`, 2,688 items;
@@ -3870,7 +3876,7 @@ way and update the index in the same commit.
   opinion: when they disagree, the curated row and its `crystal_refs` win.
 - The v0.43.0 baseline is fully reconciled and must not be re-drained. The v0.44
   work is the five new subsystems (`TYPED_OPTIONS` `P1…P6`), the provider
-  rewiring that consumes them, and the drain of the 1,697 registered rows (most
+  rewiring that consumes them, and the drain of the 1,683 registered rows (most
   are discovery renames awaiting a re-point, not new behavior).
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` since the pin (the adversarial harness exists:
