@@ -159,8 +159,12 @@ require "../spec_helper"
 # upstream cells name `src/crig/catalog/{model_spec,reasoning_support,cache_support}.cr`
 # and `spec/crig/catalog/validation_spec.cr`. Then 1,647 -> 1,645 with the two
 # constants #2704 adds (`DEEPSEEK_FLASH`, `GEMINI_3_8_FLASH`), which guarantee 4's
-# walk resolves in the catalog.
-private LEDGER_UNTRIAGED_LIMIT = 1645
+# walk resolves in the catalog. Then 1,645 -> 1,633 with Phase 3's slice 4:
+# `ConnectError`, `ModelSelector`, its `provider_ref` door, the two
+# `ProviderConfig#base_url`/`#with_base_url` rows and six `registry/tests.rs`
+# cells now name `src/crig/providers/registry/{connect_error,model_selector,connect,provider_config}.cr`
+# and the two specs beside them.
+private LEDGER_UNTRIAGED_LIMIT = 1633
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

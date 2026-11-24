@@ -154,6 +154,38 @@ module Crig
           ProviderId.new(vendor, format)
         end
 
+        # The base URL this configuration sends requests to. Endpoint paths,
+        # such as `/chat/completions` or `/v1/messages`, resolve against it. A
+        # route the dialect serves at the server root drops a trailing `/v1`
+        # first.
+        #
+        # A Copilot preset built with a session token holds the endpoint that
+        # token names, and `#with_credential` keeps the URL it finds.
+        def base_url : String
+          if provider = @openai
+            return provider.base_url
+          end
+          if provider = @anthropic
+            return provider.base_url
+          end
+
+          require_gemini.base_url
+        end
+
+        # The same configuration sending to `base_url`, such as a proxy, with
+        # every other setting kept. A Messages-format configuration normalizes
+        # the URL with its dialect's own rule.
+        def with_base_url(base_url : String) : self
+          if provider = @openai
+            return self.class.open_ai(provider.with_base_url(base_url))
+          end
+          if provider = @anthropic
+            return self.class.anthropic(provider.with_base_url(base_url))
+          end
+
+          self.class.gemini(require_gemini.with_base_url(base_url))
+        end
+
         # Whether the credential is empty, as it is after a serialization
         # round-trip because a secret omits its value.
         def unauthenticated? : Bool
