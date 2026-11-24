@@ -56,16 +56,26 @@ wires) with its compile-time walk, the request field, the one merge
 (`FinalBody.request_params`), the pre-encode `prepare` check, the `option_matrix`
 golden, and the Anthropic automatic-caching deletion.
 
-**Phase 3 is complete** — every slice, every checklist item and Phase 1's catalog-priced cost deferral: the
-`ProviderId` **catalog variant** (`Kind::{Registered,CatalogOnly}` over
-`CatalogOnly::ALL`, `ProviderId.catalog`, `#registered?`, `#served_by`, nilable
-`format`/`config`/`api_key_env`, with `ProviderRef.registered` refusing a
-catalog-only id), **the catalog itself** (`src/crig/catalog/`, `models.json`
-byte-identical to the pin, 1,422 rows over 26 vendors) and **its validation half
-plus Guarantee 4** (`ModelSpec#validate`, the two `refusal` doors, and the walk
-that resolves every public model constant in `Catalog.builtin`) and the
-connect-by-reference door (`ModelSelector`, `ConnectError`, `Registry.connect`,
-`ProviderConfig#base_url`) — see [Pick up here](#pick-up-here-next-session).
+**Phase 3 is complete** — every slice, every checklist item and Phase 1's
+catalog-priced cost deferral: the `ProviderId` **catalog variant**
+(`Kind::{Registered,CatalogOnly}` over `CatalogOnly::ALL`, `ProviderId.catalog`,
+`#registered?`, `#served_by`, nilable `format`/`config`/`api_key_env`, with
+`ProviderRef.registered` refusing a catalog-only id); **the catalog itself**
+(`src/crig/catalog/`, `models.json` byte-identical to the pin, 1,422 rows over 26
+vendors); **its validation half plus Guarantee 4** (`ModelSpec#validate`, the two
+`refusal` doors, and the walk that resolves every public model constant in
+`Catalog.builtin`); the **connect-by-reference** door (`ModelSelector`,
+`ConnectError`, `Registry.connect`, `ProviderConfig#base_url`); #2691's
+`with_key` and the verify cell; the listing-warning cell; and the
+**catalog-priced cost path** (`Operation::Priced`).
+
+**Phase 4 is live with four slices landed** — the provider-options vocabulary
+(`ProviderOptions`, `ExtensionOptions`, `OptionsError`) with `Descriptor#api` and
+the provider layer in the merge; Guarantee 3's `extras-off-decode-path` guard; and
+the first two provider extensions, **Groq's** and **llama.cpp's**, with the
+conformance walk. **Eighteen of the twenty extensions remain**; OpenAI's
+(`ChatOptions`) and Anthropic's (`MessagesStop`) block most of the rest. See
+[Pick up here](#pick-up-here-next-session).
 
 The 1,553 `missing` rows are mostly *discovery renames* (v0.44 turned free
 functions into inherent methods, split modules and reorganized the provider
@@ -144,7 +154,7 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete** (`ProviderId`'s catalog variant, the catalog, validation + Guarantee 4, connect-by-reference, #2691's `with_key`, the listing-warning cell and the catalog-priced cost path). Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete**; **Phase 4 is live** with four slices (the provider-options vocabulary + merge, Guarantee 3's guard, Groq's and llama.cpp's extensions) and eighteen extensions + §12.3's setters to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
 | [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 live with slices 1–2 in, phases 4–16 not started |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
@@ -163,14 +173,14 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
 (**4,066 rows: 2,336 `ported`, 177 `intentional_divergence`, 1,553 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
-landed** (their deferrals are registered in the phases that own them) and
-**Phase 3 is complete** (the catalog variant, the catalog itself, validation with
-Guarantee 4, connect-by-reference, #2691's `with_key` and verify cell, the
-listing-warning cell, and the catalog-priced cost path). **Phase 4 is live**: its
-first slice — the provider-options vocabulary (`ProviderOptions`,
-`ExtensionOptions`, `OptionsError`), `Descriptor#api` and the provider layer in
-the merge — has landed, with the `extras-off-decode-path` guard (Guarantee 3);
-the 20 provider `extension` modules are next.
+landed** (their deferrals are registered in the phases that own them),
+**Phase 3 is complete**, and **Phase 4 is live with four slices landed**: the
+provider-options vocabulary (`ProviderOptions`, `ExtensionOptions`,
+`OptionsError`) with `Descriptor#api` and the provider layer in the merge, the
+`extras-off-decode-path` guard (Guarantee 3), and the first two real provider
+extensions (Groq's and llama.cpp's) with the conformance walk. **Eighteen of the
+twenty provider extensions remain**, and two of them block the rest: OpenAI's
+(`ChatOptions`) and Anthropic's (`MessagesStop`).
 
 **What the 2026-11-24 session did** (`git log --oneline` has the detail):
 
@@ -265,6 +275,14 @@ the 20 provider `extension` modules are next.
   `spec/crig/completion/extras_off_decode_path_spec.cr` walks the provider tree
   and fails on any typed-view name outside an `extension` module (checked red by
   adding a real violation and reverting it).
+- **Phase 4, slice 2** — Guarantee 3's mechanism:
+  `spec/crig/completion/extras_off_decode_path_spec.cr` walks every provider
+  source file, exempts only `extension.cr`/`extension/` paths, and fails on
+  `ExtensionOptions`, `ReplyExtras`, `ProviderExtension`, a qualified
+  `::Extension` or a `module Extension` declared elsewhere — so no encoder or
+  decoder can read a typed view. Checked red by adding a real violation and
+  reverting it; Gemini's cache-extension `struct Extension` is deliberately not
+  matched.
 - **Phase 4, slice 3** — Groq's provider extension, the first real one:
   `src/crig/providers/groq/extension.cr` holds the marker
   (`Providers::Groq::Extension`: `PROVIDER`, `Options`, `Extras`), `GroqOptions`
@@ -373,22 +391,34 @@ the 20 provider `extension` modules are next.
 
 **The next work item, in order:**
 
-1. **Phase 4, next slices** — OpenAI's `options`/extension (its `ChatOptions`
-   blocks six of the remaining extensions), then Anthropic's (`MessagesStop`
-   unblocks Z.AI), then Gemini's, then the rest smallest-first per the order
-   recorded in `plans/v44.md`, and finally §12.3's three provider setters
-   deleted. Groq's extension is the pattern to copy: an `extension.cr` file, its
-   cells through the provider's own wire, and one line in the conformance walk.
-2. **Then Phase 5** (one `raw` shape: the reassembler and the driver's one-step
-   fold), then Phase 6 (history replay, provenance, citations).
-3. **The catalog-priced cache path is now unblocked** — Phase 1 left it here
-   (`CacheRates`/`CacheCost` still take the caller's prices) and `#validate` is
-   what it waits on, so it can be taken with slice 4 or on its own.
+1. **Phase 4, slice 5 — OpenAI's `options`/extension**
+   (`vendor/rig/crates/rig-core/src/providers/openai/extension/`: `mod.rs` 317
+   lines, `chat.rs` 306, `responses.rs` 357, `tests.rs` 382). It is first because
+   its `ChatOptions`/`PromptTokensDetails`/`CompletionTokensDetails` **block six
+   of the remaining extensions** (Azure imports them directly, and Mistral imports
+   `Prediction`). Suggested split: `chat.rs` first (self-contained, and the six
+   importers need only that), then `responses.rs` with `mod.rs`'s
+   `OpenAiOptions`/`OpenAiExtras` over both routes. Note the port's
+   `Crig::Providers::OpenAI::PROVIDER_NAME` question: the marker's key is the
+   OpenAI dialect's name, exactly as Groq's and llama.cpp's markers do it.
+2. **Then Anthropic's extension** (`MessagesStop`, `Nested`), which unblocks Z.AI
+   and Minimax's Messages routes; then **Gemini's** (89 rows, self-contained);
+   then the rest smallest-first (`zai` 13, `minimax` 13, `venice` 23, `azure` 14,
+   `cohere` 18, `mistral` 14, `ollama` 25, `huggingface`, `hyperbolic`,
+   `doubleword`, `perplexity`, `together`, `xiaomimimo`, `copilot`, `chatgpt`),
+   and finally **§12.3's three provider setters deleted**. Each is one commit:
+   an `extension.cr` file, cells through the provider's own wire, one line in
+   `EXTENSION_WALK` and one in the walk's macro list — Groq's and llama.cpp's are
+   the templates.
+3. **Then Phase 5** (one `raw` shape: the reassembler and the driver's one-step
+   fold), then Phase 6 (history replay, provenance, citations). **Nothing in
+   Phases 7–14 starts before Phase 6 is green** — the `TYPED_OPTIONS` stack is
+   cumulative.
 4. **Registered elsewhere, do not start them here:** the agent half of #2723
    (Phase 7), §12.1's Chat/OpenRouter caching knobs (Phase 11), Anthropic's
-   `top_level_cache_control` (Phase 10), the rest of `ToolName` (Phase 12), and
+   `top_level_cache_control` (Phase 10), the rest of `ToolName` (Phase 12),
    Cohere/Ollama registering as OpenAI-shaped selections so their catalog tables
-   join (Phase 11).
+   join (Phase 11), and #2691's Bedrock/Vertex halves (Phase 15).
 
 **Before changing code after a reset**, confirm the baseline:
 
@@ -398,13 +428,21 @@ make inventory
 # 572 files, 0 failures; 4,334 examples, 0 failures; 4,066 items, 0 stale
 ```
 
-**Three traps to keep in view.**
+**Four traps to keep in view.**
 
 - **Provider phases (7–14) are blocked until Phases 2–6 land.** The upstream
   `TYPED_OPTIONS` stack is cumulative; a wire ported early is ported twice.
-  Phases 1–2 are done, so the stack is now at Phase 3 (catalog) — and every wire's
-  `map_options` answers `Refuse` until its own provider phase replaces them, which
-  is what the `option_matrix` golden records.
+  Phases 1–3 are done and Phase 4 is live, so the stack is at Phase 4 (typed
+  provider options and extras) — and every wire's `map_options` still answers
+  `Refuse` until its own provider phase replaces them, which is what the
+  `option_matrix` golden records.
+- **Phase 4's extensions compose, so the order is not free.** OpenAI's
+  `ChatOptions` blocks six of the remaining eighteen and Anthropic's
+  `MessagesStop` blocks Z.AI and Minimax's Messages routes; both are already
+  registered in `plans/v44.md`'s measured order. Groq's and llama.cpp's
+  extensions are the template: `extension.cr` (a path the guard exempts), cells
+  through the provider's own wire, one line in `EXTENSION_WALK` and one in the
+  walk's macro list.
 - **The 1,553 `missing` rows are the drain, not a verdict.** Most are discovery
   renames — v0.44 turned free functions into inherent methods, split modules and
   reorganized the test suites — so each phase starts by re-pointing rows at the
@@ -699,30 +737,36 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 3, slice 2 — the catalog itself**, then `ModelSpec::validate` with the
-   guarantee-4 walk and connect-by-reference. Slice 1 (`ProviderId`'s catalog
-   variant) landed 2026-11-24; the order, each remaining slice's files and its
-   traps are in [Pick up here](#pick-up-here-next-session) and
-   [plans/v44.md](./v44.md)'s Phase 3 section.
-2. **Phases 4–6 in order**: typed provider options and extras, the one `raw` shape
-   with the driver's fold, then history replay/provenance/citations.
-   **Nothing in Phases 7–14 starts before Phase 6 is green** — the upstream
-   `TYPED_OPTIONS` stack is cumulative, and a wire ported early is ported twice.
-3. **Phases 7–14 then consume the stack**, each phase replacing the baseline
+1. **Phase 4, slice 5 — OpenAI's `options`/extension** (`extension/mod.rs` 317
+   lines, `chat.rs` 306, `responses.rs` 357, `tests.rs` 382): its `ChatOptions` and
+   token-details block six of the remaining extensions, so it is first. Take
+   `chat.rs` alone if the session is short — the six importers need only that.
+2. **Then Anthropic's extension** (`MessagesStop` unblocks Z.AI and Minimax),
+   **Gemini's** (89 rows), then the remaining extensions smallest-first, then
+   §12.3's three setters. Per-extension order, sizes and the exact commit shape
+   are in [Pick up here](#pick-up-here-next-session) and
+   [plans/v44.md](./v44.md)'s Phase 4 section.
+3. **Phases 5–6 in order**: the one `raw` shape with the driver's fold, then
+   history replay/provenance/citations. **Nothing in Phases 7–14 starts before
+   Phase 6 is green** — the `TYPED_OPTIONS` stack is cumulative, and a wire ported
+   early is ported twice.
+4. **Phases 7–14 then consume the stack**, each phase replacing the baseline
    `Refuse` answers in its wires (Phases 8–11) and flipping their rows in
    `spec/crig/completion/option_matrix_spec.cr`. That is also when the two
    `options-precedence` source guards can go green, because they need every
    completion wire on `request_params`.
-4. **Phase 15's non-core decisions and Phase 16's release gate close the
+5. **Phase 15's non-core decisions and Phase 16's release gate close the
    release**: `shard.yml` to `0.44.0`, the changelog entry and the tag, in that
    order, in the closing commit.
 
-**Deferred, already registered (do not start them out of turn):** Phase 1's
-catalog-priced cache path (Phase 3), the agent half of #2723 (Phase 7), §12.1's
-Chat/OpenRouter caching knobs (Phase 11), Anthropic's `top_level_cache_control`
-(Phase 10), the rest of `ToolName` (Phase 12), `StopReason` + the
-unknown-finish-reason model (Phase 6), and the four `rig-agent` types #2735 marks
-(Phase 7).
+**Deferred, already registered (do not start them out of turn):** the agent half
+of #2723 (Phase 7), §12.1's Chat/OpenRouter caching knobs (Phase 11), Anthropic's
+`top_level_cache_control` (Phase 10), the rest of `ToolName` (Phase 12),
+`StopReason` + the unknown-finish-reason model (Phase 6), the four `rig-agent`
+types #2735 marks (Phase 7), #2691's Bedrock/Vertex halves (Phase 15), and the
+two marker traits' extras cells (`ProviderExtension`, `ReplyExtras` — they flip as
+the remaining extensions land). Phase 1's catalog-priced cache path is **done**
+(Phase 3's close-out).
 
 **Already registered — do not re-port:** every v0.43.0 phase is closed; the
 `Provider`/`Has*`/`BoxedHttpClient` items in
@@ -738,14 +782,14 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 561 files, 0 failures (~3 min first compile)
+ameba src spec                         # 572 files, 0 failures (~3 min first compile)
 crystal spec                           # 4334 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
-2026-11-24 session (after Phase 3's catalog slice): **561 linted files, 0
-failures; 4,299 examples, 0 failures, 0 errors** (2–10 minutes on the internal
+2026-11-24 session (llama.cpp's extension, `9c80d61`): **572 linted files, 0
+failures; 4,334 examples, 0 failures, 0 errors** (2–10 minutes on the internal
 cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
