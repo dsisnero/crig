@@ -107,3 +107,73 @@ describe "Streaming::Transcript (v0.43)" do
     stated_null.items.first.unknown.not_nil!.value.raw.should be_nil
   end
 end
+
+# A relayed stream is newline-delimited JSON: a client reads one item at a time,
+# without checking it against the items around it (upstream #2723,
+# `streaming/event/tests.rs`). `Transcript.parse` stays the one place a sequence
+# is checked.
+describe "Streaming::StreamEvent read back on its own (v0.44 #2723)" do
+  it "reads a part back from its serialized form" do
+    part = Crig::Streaming::Part.from_json("7")
+
+    part.index.should eq(7)
+    part.to_json.should eq("7")
+  end
+
+  it "reads an event back without its order being checked" do
+    value = %({"item":"event","value":{"event":"text","part":3,"text":"late"}})
+
+    # The sequence is refused: part 3 never started.
+    error = expect_raises(Crig::Streaming::SequenceError) do
+      Crig::Streaming::Transcript.parse(JSON.parse("[#{value}]"))
+    end
+    error.kind.should eq(Crig::Streaming::SequenceError::Kind::UnknownPart)
+
+    # The item itself reads back, and writes the value it was read from.
+    item = Crig::Streaming::Item(Crig::Streaming::StreamEvent).from_json(value)
+    JSON.parse(item.to_json).should eq(JSON.parse(value))
+    item.event.not_nil!.part.index.should eq(3)
+    item.event.not_nil!.text.should eq("late")
+  end
+
+  it "refuses a misshapen item" do
+    # Upstream's `a_misshapen_item_is_refused`: a negative part is no part.
+    expect_raises(Crig::Streaming::SequenceError) do
+      Crig::Streaming::Item(Crig::Streaming::StreamEvent).from_json(
+        %({"item":"event","value":{"event":"text","part":-1,"text":"x"}}),
+      )
+    end
+  end
+
+  it "refuses an event tag or kind it does not model" do
+    expect_raises(Crig::Streaming::SequenceError) do
+      Crig::Streaming::StreamEvent.from_json(%({"event":"compaction","part":0}))
+    end
+    expect_raises(Crig::Streaming::SequenceError) do
+      Crig::Streaming::StreamEvent.from_json(%({"event":"start","part":0,"kind":"opaque"}))
+    end
+  end
+
+  # An image part reads back, checks against its kind, and hands its items back
+  # in order (upstream `an_image_part_reads_back_and_names_its_events`).
+  it "reads an image part back and names its events" do
+    image = Crig::Completion::AssistantContent.image_base64(
+      "aGk=",
+      Crig::Completion::ImageMediaType::PNG,
+    )
+    value = JSON.parse(%([
+      {"item":"event","value":{"event":"start","part":0,"kind":"reasoning"}},
+      {"item":"event","value":{"event":"reasoning","part":0,"text":"hm"}},
+      {"item":"event","value":{"event":"start","part":1,"kind":"image"}},
+      {"item":"event","value":{"event":"end","part":1,"content":#{image.to_json}}}
+    ]))
+
+    transcript = Crig::Streaming::Transcript.parse_prefix(value)
+    transcript.events.map(&.name).should eq(["Start", "Reasoning", "Start", "End"])
+    transcript.events.last.content.try(&.image).should_not be_nil
+
+    # The items it hands back write the value they were read from.
+    items = transcript.into_items
+    JSON.parse(items.to_json).should eq(value)
+  end
+end

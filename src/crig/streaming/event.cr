@@ -4,7 +4,9 @@ module Crig
   # The v0.43 completion-stream vocabulary (upstream #2419, #2617, #2626):
   # one event sequence a reply arrives as, the unmodeled payloads a decoder
   # does not name, and the recorded transcript that checks a serialized
-  # sequence back into the order the writer could have produced.
+  # sequence back into the order the writer could have produced. An item also
+  # reads back from its serialized form on its own, unchecked, so a client can
+  # decode a relayed stream as it arrives (upstream #2723).
   module Streaming
     # Unmodeled JSON payload with content-redacted `inspect` output.
     # Serialization preserves the payload; `value` exposes it explicitly.
@@ -128,6 +130,55 @@ module Crig
         @event.to_s
       end
 
+      # A serialized event reads back on its own, without the order it sits in
+      # being checked: that is `Transcript`'s business, not a single event's
+      # (upstream's `Deserialize for StreamEvent`, #2723).
+      def self.new(pull : JSON::PullParser) : self
+        from_value(JSON::Any.new(pull))
+      end
+
+      def self.from_json(string : String) : self
+        from_value(JSON.parse(string))
+      end
+
+      private def self.from_value(value : JSON::Any) : self
+        object = value.as_h? || raise SequenceError.shape("event value is not an object")
+        event = object["event"]?.try(&.as_s?) || raise SequenceError.shape("event requires an `event` tag")
+        raw_part = object["part"]?.try(&.as_i?)
+        raise SequenceError.shape("event requires a part") if raw_part.nil? || raw_part < 0
+        part = Part.new(raw_part.to_i)
+        case event
+        when "start"
+          start(part, part_kind(object["kind"]?.try(&.as_s?)))
+        when "text"
+          text(part, required_string(object, "text"))
+        when "reasoning"
+          reasoning(part, required_string(object, "text"))
+        when "arguments"
+          arguments(part, required_string(object, "json"))
+        when "end"
+          content = object["content"]? || raise SequenceError.shape("end event is missing its content")
+          ended(part, Completion::AssistantContent.from_json(content.to_json))
+        else
+          raise SequenceError.shape("unknown event tag: #{event}")
+        end
+      end
+
+      private def self.required_string(object : Hash(String, JSON::Any), field : String) : String
+        object[field]?.try(&.as_s?) || raise SequenceError.shape("event is missing its `#{field}`")
+      end
+
+      private def self.part_kind(value : String?) : PartKind
+        case value
+        when "text"      then PartKind::Text
+        when "reasoning" then PartKind::Reasoning
+        when "tool_call" then PartKind::ToolCall
+        when "image"     then PartKind::Image
+        else
+          raise SequenceError.shape("unknown part kind: #{value.inspect}")
+        end
+      end
+
       def to_json(json : JSON::Builder) : Nil
         json.object do
           json.field "event", @event.to_s.underscore
@@ -208,6 +259,33 @@ module Crig
         end
       end
 
+      # A serialized item reads back on its own, unchecked (upstream's
+      # `Deserialize for Item`, #2723): a client decoding a relayed stream gets
+      # one item per line, and `Transcript.parse` is what checks the order.
+      def self.new(pull : JSON::PullParser) : self
+        from_value(JSON::Any.new(pull))
+      end
+
+      def self.from_json(string : String) : self
+        from_value(JSON.parse(string))
+      end
+
+      private def self.from_value(value : JSON::Any) : self
+        object = value.as_h? || raise SequenceError.shape("item is not an object")
+        tag = object["item"]?.try(&.as_s?) || raise SequenceError.shape("item requires an `item` tag")
+        # The value is mandatory for both arms, as upstream's serde derive makes
+        # it: a stated `null` is a payload, an absent one is a malformed item.
+        payload = object["value"]? || raise SequenceError.shape("item is missing its value")
+        case tag
+        when "event"
+          event(E.from_json(payload.to_json))
+        when "unknown"
+          unknown(UnknownPayload.new(payload))
+        else
+          raise SequenceError.shape("unknown item tag: #{tag}")
+        end
+      end
+
       def ==(other : self) : Bool
         @kind == other.@kind && @event == other.@event && @unknown == other.@unknown
       end
@@ -281,11 +359,7 @@ module Crig
       # parts may still be open at its end.
       def self.parse_prefix(value : JSON::Any) : self
         array = value.as_a? || raise SequenceError.shape("not an array")
-        transcript = new
-        array.each do |raw|
-          transcript.push(parse_item(raw))
-        end
-        transcript
+        from_items(array.map { |raw| Item(StreamEvent).from_json(raw.to_json) })
       end
 
       # Append the next item a stream yielded, refusing one the writer could
@@ -395,60 +469,6 @@ module Crig
         in .reasoning? then PartKind::Reasoning
         in .tool_call? then PartKind::ToolCall
         in .image?     then PartKind::Image
-        end
-      end
-
-      private def self.parse_item(raw : JSON::Any) : Item(StreamEvent)
-        object = raw.as_h? || raise SequenceError.shape("item is not an object")
-        tag = object["item"]?.try(&.as_s?) || raise SequenceError.shape("item requires an `item` tag")
-        # The value is mandatory for both arms, as upstream's serde derive makes
-        # it: a stated `null` is a payload, an absent one is a malformed item.
-        value = object["value"]? || raise SequenceError.shape("item is missing its value")
-        case tag
-        when "event"
-          Item(StreamEvent).event(parse_event(value))
-        when "unknown"
-          Item(StreamEvent).unknown(UnknownPayload.new(value))
-        else
-          raise SequenceError.shape("unknown item tag: #{tag}")
-        end
-      end
-
-      private def self.parse_event(value : JSON::Any) : StreamEvent
-        object = value.as_h? || raise SequenceError.shape("event value is not an object")
-        event = object["event"]?.try(&.as_s?) || raise SequenceError.shape("event requires an `event` tag")
-        raw_part = object["part"]?.try(&.as_i?)
-        raise SequenceError.shape("event requires a part") if raw_part.nil? || raw_part < 0
-        part = Part.new(raw_part.to_i)
-        case event
-        when "start"
-          StreamEvent.start(part, parse_part_kind(object["kind"]?.try(&.as_s?)))
-        when "text"
-          StreamEvent.text(part, required_string(object, "text"))
-        when "reasoning"
-          StreamEvent.reasoning(part, required_string(object, "text"))
-        when "arguments"
-          StreamEvent.arguments(part, required_string(object, "json"))
-        when "end"
-          content = object["content"]? || raise SequenceError.shape("end event is missing its content")
-          StreamEvent.ended(part, Completion::AssistantContent.from_json(content.to_json))
-        else
-          raise SequenceError.shape("unknown event tag: #{event}")
-        end
-      end
-
-      private def self.required_string(object : Hash(String, JSON::Any), field : String) : String
-        object[field]?.try(&.as_s?) || raise SequenceError.shape("event is missing its `#{field}`")
-      end
-
-      private def self.parse_part_kind(value : String?) : PartKind
-        case value
-        when "text"      then PartKind::Text
-        when "reasoning" then PartKind::Reasoning
-        when "tool_call" then PartKind::ToolCall
-        when "image"     then PartKind::Image
-        else
-          raise SequenceError.shape("unknown part kind: #{value.inspect}")
         end
       end
     end

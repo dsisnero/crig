@@ -36,13 +36,14 @@ generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
 surviving-corpus re-read remain, and the phase that needs a fixture owns it.
-**Phase 1 has landed five slices** (the cost of a turn, the vector-search
+**Phase 1 has landed six slices** (the cost of a turn, the vector-search
 surface, the media constructors, the typed tool name, the `#[non_exhaustive]`
-guard) and is down to the streamed round-trip (#2723). The 1,729 `missing` rows
-are mostly *discovery renames*
-(v0.44 turned free functions into inherent methods, split modules and
-reorganized the provider suites), so each phase starts by re-pointing rows at the
-cells that already carry the behavior; what survives that is the real gap.
+guard, the streamed vocabulary's own read-back) and is closed except its
+catalog-priced cache path, which Phase 3 owns. The 1,729 `missing` rows are
+mostly *discovery renames* (v0.44 turned free functions into inherent methods,
+split modules and reorganized the provider suites), so each phase starts by
+re-pointing rows at the cells that already carry the behavior; what survives that
+is the real gap.
 
 **The v0.43.0 port is complete and released as `0.43.0`** (Phase 13 closed it on
 2026-11-21): its ledger was 3,880 `ported` / 0 `missing` / 0 `partial` / 202
@@ -129,7 +130,7 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
 (**4,066 rows: 2,160 `ported`, 177 `intentional_divergence`, 1,729 `missing`**,
 every missing row naming the phase that owns it); **Phase 0's triage and re-base
-are done and Phase 1 has landed five slices**; and every gate is green at
+are done and Phase 1 has landed six slices**; and every gate is green at
 `HEAD`.
 
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
@@ -157,23 +158,22 @@ are done and Phase 1 has landed five slices**; and every gate is green at
   `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the
   release marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in
   Phase 6), and each type's doc comment names the exhaustive cases that guard it;
+- **Phase 1, slice 6** — the streamed vocabulary reads back on its own (#2723):
+  `StreamEvent`, `Part` and `Item(StreamEvent)` decode from their serialized form,
+  and `Transcript.parse_prefix` reads through the type instead of the private
+  `parse_item`/`parse_event` mirror, which is deleted;
 - wrote the re-pin procedure down (this file + `AGENTS.md` + `docs/resuming.md`).
 
 **The next work item, in order:**
 
-1. **Phase 1 → `StreamEvent`/`MultiTurnStreamItem` deserialize again (#2723).**
-   Both types lost their serde upstream and regained it in this release; the port
-   keeps them hand-built (`MultiTurnStreamItem` in
-   `src/crig/agent/prompt_request/streaming.cr` has no decode door at all), so the
-   work is the round-trip cells Phase 7 extends.
-2. **Phase 1 closes except the catalog-priced path**, which waits on Phase 3's
-   table (`CacheRates`/`CacheCost` re-pointed at `Catalog::Pricing`).
-3. **Then Phase 2 — `GenerationOptions`**, the gate for every provider phase.
-   Build the **`option_matrix` golden first** (`options/merge` + `FinalBody` +
-   `Mapping`/`OptionMap`, with the three source guards the upstream
-   `TYPED_OPTIONS` stack names), because every wire's `map_options` is checked
-   against it.
-4. **Phase 12 keeps the rest of `ToolName`**: the call/result/`ToolChoice`
+1. **Phase 2 — `GenerationOptions`**, the gate for every provider phase. Build the
+   **`option_matrix` golden first** (`options/merge` + `FinalBody` + `Mapping`/
+   `OptionMap`, with the three source guards the upstream `TYPED_OPTIONS` stack
+   names), because every wire's `map_options` is checked against it.
+2. **Phase 1 is otherwise closed**: its catalog-priced cache path is registered in
+   Phase 3 (which owns `Catalog::Pricing`) and the agent half of #2723
+   (`MultiTurnStreamItem`) in Phase 7.
+3. **Phase 12 keeps the rest of `ToolName`**: the call/result/`ToolChoice`
    carriers, the MCP tool list, each wire's own name field, and upstream's
    `pub(crate) new_unchecked`.
 
