@@ -34,6 +34,16 @@ module Crig
         Fold.new(call.wire.name, span)
       end
 
+      # Report every generation option this wire cannot honour, and fail a wire
+      # whose answers break the mapping contract, before anything is encoded
+      # (upstream `Completion::prepare` calling `options::check`, v0.44 #2750).
+      # A completion wire that maps no options has nothing to report.
+      def prepare(request : Object, wire : Object) : Nil
+        return unless request.is_a?(Request) && wire.is_a?(Crig::Completion::Options::Mapper)
+
+        Crig::Completion::Options::Merge.check(wire, request)
+      end
+
       # A completion re-emitted as the events a stream would have carried
       # (upstream's crate-private `operation::completion::events_of`, #2538): one
       # writer pass over the reply's parts, in the order they were assembled, so

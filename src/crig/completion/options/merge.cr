@@ -77,6 +77,19 @@ module Crig
           Settled.new(sends, cache, ignored)
         end
 
+        # Report every refused option of `request` for `wire` under the request's
+        # policy, and fail a wire whose answers break the mapping contract
+        # (upstream's `options::check`). It runs before a wire encodes, so a
+        # request the wire cannot honour reaches no encoder and no transport.
+        # Upstream clears each ignored option here so it is reported once; the
+        # port's request is immutable and the merge is stateless, so an
+        # `Ignore`-policy refusal is also logged by the merge itself (documented
+        # divergence — a second warning, never a second failure).
+        def self.check(wire : Mapper, request : Request::CompletionRequest) : Nil
+          settle(wire, request)
+          nil
+        end
+
         # The object a `Send` merges, refused when it is not a JSON object.
         private def self.send_object(provider : String, option : String, mapping : Mapping) : Hash(String, JSON::Any)
           mapping.sent_value.try(&.as_h?) ||
