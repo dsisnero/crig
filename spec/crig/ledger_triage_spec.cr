@@ -150,9 +150,13 @@ require "../spec_helper"
 # 1,687 -> 1,684 with Phase 3's catalog variant: `ProviderId::catalog` and
 # `is_registered` now name `src/crig/providers/registry/{provider_id,catalog_only}.cr`,
 # and `a_catalog_only_id_describes_itself_and_round_trips` names the cell that
-# covers it (`spec/crig/providers/registry_spec.cr`). The catalog itself is the
-# next slice, and its rows stay in the bucket until it lands.
-private LEDGER_UNTRIAGED_LIMIT = 1684
+# covers it (`spec/crig/providers/registry_spec.cr`). Then 1,684 -> 1,654 with
+# Phase 3's catalog itself: the ten `src/catalog/mod.rs` rows, the eight
+# `src/catalog/spec.rs` types (its `validate`/`refusal` half is the next slice)
+# and eleven `src/catalog/tests.rs` cells now name `src/crig/catalog/` and the
+# four specs under `spec/crig/catalog/`; seven rows (the validation half) stay
+# in the bucket until that slice lands.
+private LEDGER_UNTRIAGED_LIMIT = 1654
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
