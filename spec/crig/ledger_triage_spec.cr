@@ -146,7 +146,7 @@ require "../spec_helper"
 # A correction worth keeping: the `src/client/*` commit drained 58 marker rows
 # but left this ceiling at 244. It is a ratchet — a drain lowers it in the same
 # commit — so it was lowered here, with both drops accounted for.
-private LEDGER_UNTRIAGED_LIMIT = 1698
+private LEDGER_UNTRIAGED_LIMIT = 1697
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

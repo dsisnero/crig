@@ -127,6 +127,13 @@ module Crig
         # ameba:disable Naming/QueryBoolMethods
         getter record_telemetry_content : Bool
 
+        # Portable generation options (upstream `CompletionRequest::options`,
+        # v0.44 #2750): stated once here, mapped to each wire's own JSON by its
+        # `map_options`. They are written only when they differ from the default,
+        # as upstream's `skip_serializing_if` does, so a request that sets none is
+        # the document v0.43 wrote.
+        getter options : Crig::Completion::Options::GenerationOptions
+
         # ameba:enable Naming/QueryBoolMethods
 
         def initialize(
@@ -142,6 +149,7 @@ module Crig
           @additional_params : JSON::Any? = nil,
           @output_schema : JSON::Any? = nil,
           @record_telemetry_content : Bool = false,
+          @options : Crig::Completion::Options::GenerationOptions = Crig::Completion::Options::GenerationOptions.new,
         )
         end
 
@@ -159,8 +167,30 @@ module Crig
           additional_params : JSON::Any? = nil,
           output_schema : JSON::Any? = nil,
           record_telemetry_content : Bool = false,
+          options : Crig::Completion::Options::GenerationOptions = Crig::Completion::Options::GenerationOptions.new,
         )
-          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content)
+          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content, options)
+        end
+
+        # This request with `value` as its generation options (upstream's
+        # `.options(options)` builder door): every other field is the original's,
+        # so a caller can overlay a run's options on a model's request.
+        def options(value : Crig::Completion::Options::GenerationOptions) : self
+          self.class.new(
+            @chat_history,
+            @model,
+            @preamble,
+            @documents,
+            @tools,
+            @provider_tools,
+            @temperature,
+            @max_tokens,
+            @tool_choice,
+            @additional_params,
+            @output_schema,
+            @record_telemetry_content,
+            value,
+          )
         end
 
         # The request's wire form (upstream's derived serde): every field, null
@@ -204,6 +234,7 @@ module Crig
                 json.null
               end
             end
+            json.field "options", @options unless @options.default?
           end
         end
 
@@ -231,6 +262,9 @@ module Crig
             end,
             additional_params: optional_field(value, "additional_params"),
             output_schema: optional_field(value, "output_schema"),
+            # Upstream's `#[serde(default)]` on `options`: a document that states
+            # none reads back with the default, and one that states `null` too.
+            options: stored_options(value),
           )
         end
 
@@ -248,6 +282,14 @@ module Crig
           return if raw.raw.nil?
 
           raw
+        end
+
+        # The options a stored request states, or the default when it states none.
+        private def self.stored_options(value : Hash(String, JSON::Any)) : Crig::Completion::Options::GenerationOptions
+          stored = value["options"]?
+          return Crig::Completion::Options::GenerationOptions.new if stored.nil? || stored.raw.nil?
+
+          Crig::Completion::Options::GenerationOptions.from_json(stored.to_json)
         end
 
         private def self.optional_string(value : Hash(String, JSON::Any), key : String) : String?
