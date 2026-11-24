@@ -103,6 +103,34 @@ private def po_request : PORequest
   PORequest.new([Crig::Completion::Message.user("hi")])
 end
 
+# Every extension marker this build ships, by path so a macro can read its
+# constants. A provider's `extension` module states the three names upstream
+# states as associated types, so this walk is what makes a marker that names
+# nothing fail — it is the port's statement of upstream's trait bound, and the
+# list is the whole registry until a provider phase adds its own.
+EXTENSION_WALK = [
+  "Crig::Providers::Groq::Extension",
+]
+
+describe "the provider extensions this build ships" do
+  it "answers for its provider, its options and its extras" do
+    {% begin %}
+      {% for path in ["Crig::Providers::Groq::Extension"] %}
+        begin
+          provider = {{ (path + "::PROVIDER").id }}
+          # The key is the vendor the model catalog files the provider under, and
+          # the one a request's entries are keyed by.
+          Crig::Providers::Registry::ProviderId.catalog(provider).should_not be_nil
+          {{ (path + "::Options").id }}.new.provider.should eq(provider)
+          # The view reads an empty document without failing, so an extras type
+          # cannot pass this walk by never reading.
+          {{ (path + "::Extras").id }}.from_reply("openai.chat", JSON.parse("{}")).should_not be_nil
+        end
+      {% end %}
+    {% end %}
+  end
+end
+
 describe "the provider-options layer" do
   it "stores one entry per provider, its sections the stored form" do
     options = POOptions.new.set(FakeOptions.new(top_k: 3, truncation: "auto"))

@@ -36,13 +36,24 @@ module Crig
 
         current = raw
         path.split('/').reject(&.empty?).each do |key|
-          object = current.as_h?
-          return unless object
+          if object = current.as_h?
+            value = object[key]?
+            return unless value
 
-          value = object[key]?
-          return unless value
+            current = value
+          elsif array = current.as_a?
+            # A numeric segment indexes an array, as JSON pointers do:
+            # `/choices/0/message/executed_tools`.
+            index = key.to_i?
+            return unless index
 
-          current = value
+            value = array[index]?
+            return unless value
+
+            current = value
+          else
+            return
+          end
         end
         current
       end

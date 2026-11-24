@@ -175,7 +175,12 @@ require "../spec_helper"
 # and `spec/crig/completion/provider_extension_spec.cr`. The two marker traits and
 # the extras cells stay in the bucket: they have no consumer until the first real
 # provider extension lands.
-private LEDGER_UNTRIAGED_LIMIT = 1611
+# Then 1,611 -> 1,587 with Phase 4's first provider extension, Groq's: its
+# seventeen declarations and seven cells now name
+# `src/crig/providers/groq/extension.cr` and the two specs. The conformance walk
+# reads the marker's three names, which is what turns `ProviderExtension` from a
+# declaration into a checked convention.
+private LEDGER_UNTRIAGED_LIMIT = 1587
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
