@@ -75,7 +75,7 @@ failure.
 The upstream checkout must also be pinned correctly:
 
 ```bash
-git submodule status vendor/rig   # expect 654567eb64274fca00cab86cdd32c86b9913769e
+git submodule status vendor/rig   # expect 2d1071e0e0c602f994e9d6cfd8cf5faea6f53650 (v0.44.0)
 ```
 
 ## 4. Pick the next feature
@@ -85,8 +85,10 @@ feature, the slice to start with, the files and seams that already exist, the
 upstream cells to port first, and the small gaps found but not yet fixed. The
 **Plan files** table repeats which plan is live, and **Next up** holds the
 ordered queue beyond that. Do **not** start from the first `[ ]` leaf in
-`plans/v43.md`: a deeper leaf can wait for several sessions while shallower
-items land, so the plan's ordering, not the checkbox order, is the queue.
+[`plans/v44.md`](../plans/v44.md): a deeper leaf can wait for several sessions
+while shallower items land, so the plan's ordering, not the checkbox order, is the
+queue — and each phase now opens with a **slice order** paragraph saying which
+piece lands first and which files it touches.
 For each feature:
 
 0. **Sweep before you write** — the port already has more than the ledger says.

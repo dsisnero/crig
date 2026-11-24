@@ -30,24 +30,40 @@ before trusting one).
 `make inventory` is **green at 4,066 rows** — 2,202 `ported`, 177
 `intentional_divergence` and **1,687 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
-0 → 1,738 in that commit and to 1,687 with Phases 1 and 2's slices, so the bucket
-is visible and can only fall. The generated manifests are 2,688 API items and
-1,378 tests.
+0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
+once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
+cells that upstream now drives through `cache(Short/Long)` — every move, up or
+down, is recorded in the commit that made it. The generated manifests are 2,688
+API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
 surviving-corpus re-read remain, and the phase that needs a fixture owns it.
-**Phase 1 has landed six slices** (the cost of a turn, the vector-search
-surface, the media constructors, the typed tool name, the `#[non_exhaustive]`
-guard, the streamed vocabulary's own read-back) and is closed except its
-catalog-priced cache path, which Phase 3 owns. **Phase 2 has started**: its value
-module (`Crig::Completion::Options::*`) and the `UnsupportedOption` carrier have
-landed — the value module, the mapping vocabulary, and the `map_options` door
-with its walk over all nine completion wires — and its next slice is the
-`option_matrix` golden. The 1,687
-`missing` rows are mostly *discovery renames* (v0.44 turned free functions into
-inherent methods, split modules and reorganized the provider suites), so each
-phase starts by re-pointing rows at the cells that already carry the behavior;
-what survives that is the real gap.
+
+**Phase 1 is closed** (six slices: the cost of a turn, the vector-search surface,
+the media constructors, the typed tool name, the `#[non_exhaustive]` guard, the
+streamed vocabulary's own read-back). Two items left it by registration: the
+catalog-priced cache path is **Phase 3's** (`Catalog::Pricing`) and the agent half
+of #2723 (`MultiTurnStreamItem`, which has no JSON door at all) is **Phase 7's**.
+
+**Phase 2 is closed** except two knob deletions whose replacement ships with
+their wire: §12.1's Chat `prompt_caching`/`OpenRouter` caching rewrite go with
+**Phase 11**'s `cache` mapping and Anthropic's `top_level_cache_control` with
+**Phase 10**'s. Everything else landed in eight slices, all of it under
+`src/crig/completion/options/` plus its carrier: the typed `GenerationOptions`
+and its six enums, `OptionFields`/`Mapping`/`OptionMap`, the `map_options` door
+(an abstract def on a completion-only marker, included by all nine completion
+wires) with its compile-time walk, the request field, the one merge
+(`FinalBody.request_params`), the pre-encode `prepare` check, the `option_matrix`
+golden, and the Anthropic automatic-caching deletion.
+
+**Phase 3 is the live phase and has no code yet**: its slice order is written
+into [plans/v44.md](./v44.md), and **slice 1 is `ProviderId`'s catalog variant**
+(see [Pick up here](#pick-up-here-next-session)).
+
+The 1,687 `missing` rows are mostly *discovery renames* (v0.44 turned free
+functions into inherent methods, split modules and reorganized the provider
+suites), so each phase starts by re-pointing rows at the cells that already carry
+the behavior; what survives that is the real gap.
 
 **The v0.43.0 port is complete and released as `0.43.0`** (Phase 13 closed it on
 2026-11-21): its ledger was 3,880 `ported` / 0 `missing` / 0 `partial` / 202
@@ -101,8 +117,14 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 532 files, 0 failures and `crystal spec` 4,222 examples, 0
-failures at this commit.
+Expect `ameba` 549 files, 0 failures and `crystal spec` 4,276 examples, 0
+failures at this commit (`a875899`). A full `crystal spec` takes 3–10 minutes on
+this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
+overwrites the first's runner binary and the first dies with `crystal-run-spec
+.tmp: No such file or directory`, which is not a test failure). The disk matters
+too: when `/private/tmp` fills up, three probe-building cells in `evals_spec` and
+`examples_spec` fail with `No space left on device` — clear the stale
+`/private/tmp/crig-*-cache` directories and re-run.
 
 Two artifacts of a past outage are expected and are **not** problems: a
 `temp.broken/` directory at the checkout root (a filesystem-damaged
@@ -115,8 +137,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta, per-declaration drift, ledger re-base and manifest regeneration have landed (2026-11-23); its deletion triage and fixture extraction are open, and phases 1–16 are not started. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — every phase row is `not started` except Phase 0 |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is live** with its four-slice order written down, slice 1 being `ProviderId`'s catalog variant. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 live, phases 4–16 not started |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -133,9 +155,10 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
 (**4,066 rows: 2,202 `ported`, 177 `intentional_divergence`, 1,687 `missing`**,
-every missing row naming the phase that owns it); **Phase 0's triage and re-base
-are done and Phase 1 has landed six slices**; and every gate is green at
-`HEAD`.
+every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
+landed** (their deferrals are registered in the phases that own them) and
+**Phase 3 is live with no code yet**; and every gate is green at `HEAD`
+(`a875899`, a docs commit whose parent `8459652` passed all four).
 
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
 
@@ -159,81 +182,98 @@ are done and Phase 1 has landed six slices**; and every gate is green at
   `Crig::Completion::ToolName` in `src/crig/completion/tool_name.cr`, refusing an
   empty name at construction *and* on decode, carried by `ToolDefinition#name`;
 - **Phase 1, slice 5** — the `#[non_exhaustive]` guard (#2735):
-  `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the
-  release marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in
-  Phase 6), and each type's doc comment names the exhaustive cases that guard it;
-- **Phase 2, slice 8** — §12.1's Anthropic caching deletion (#2750): the
-  automatic-caching knobs and their stored fields, params and TTL conflict are
-  gone, `with_prompt_caching`/`with_static_prefix_cache_ttl`/`CacheTtl` stay, and a
-  retirement spec pins it; five Anthropic caching cells moved `ported` → `missing`
-  (upstream drives them through `cache(Short/Long)`), ceiling 1,682 → 1,687;
-- **Phase 2, slice 7** — the `option_matrix` golden (#2750): nine completion
-  wires × eight options, each set alone, against `Merge`/`Push`/`Omit`/`Refuse`
-  cells — all `Refuse` until a provider phase maps the option, with a fake row
-  proving the comparing cells;
-- **Phase 2, slice 6** — the pre-encode option check (#2750):
-  `Wire::Operation#prepare` + `Operation::Completion#prepare` running
-  `Merge.check` in the driver beside `validate`, so a refused option reaches no
-  encoder in either mode; 1 ledger row drained, ceiling 1,683 → 1,687;
-- **Phase 2, slice 5** — the one merge (#2750): `Options::{FinalBody, BaseInput,
-  RawAt}` + `Merge` — `FinalBody.request_params` the only builder, the precedence
-  base → mapped options → `additional_params`, each refusal under the request's
-  policy, and `Merge.param` as the sanctioned pre-encode reader; 14 ledger rows
-  drained, ceiling 1,697 → 1,687;
-- **Phase 2, slice 4** — the request carries the options (#2750):
-  `CompletionRequest#options` + `#options(value)`, on the wire only when not
-  default (so a request that sets none is unchanged); 1 ledger row drained,
-  ceiling 1,698 → 1,687;
-- **Phase 2, slice 3** — the `map_options` door (#2750): `Options::Mapper`, a
-  completion-only marker whose `abstract def` fails an includer that does not
-  answer, included by all nine completion wires, with a compile-time walk that
-  fails the build for a completion wire that skipped it; a wire refuses a set
-  option until its provider phase maps it (Phases 8–11 own each replacement);
-- **Phase 2, slice 2** — the option mapping vocabulary (#2750):
-  `Options::{OptionFields, Mapping, OptionMap}` + `GenerationOptions#fields`,
-  with the compile-time guard Crystal can state (`OptionMap.new` takes all eight
-  fields, no defaults); 6 ledger rows drained, ceiling 1,704 → 1,687;
-- **Phase 2, slice 1** — the typed generation options (#2750):
-  `Crig::Completion::Options::GenerationOptions` plus its six enums and
-  `UnsupportedOption` (`src/crig/completion/options/`), carried by
-  `ProviderError.unsupported_option`/`EncodeError.unsupported`; 25 ledger rows
-  drained, ceiling 1,729 → 1,687;
+  `spec/crig/completion/non_exhaustive_guard_spec.cr` walks every enum the release
+  marks as growing (`FinishReason`, `BodyRewrite`; `StopReason` lands in Phase 6),
+  and each type's doc comment names the exhaustive cases that guard it — Crystal
+  forbids an `else` on an exhaustive case, so the compiler is the guard;
 - **Phase 1, slice 6** — the streamed vocabulary reads back on its own (#2723):
   `StreamEvent`, `Part` and `Item(StreamEvent)` decode from their serialized form,
   and `Transcript.parse_prefix` reads through the type instead of the private
   `parse_item`/`parse_event` mirror, which is deleted;
-- wrote the re-pin procedure down (this file + `AGENTS.md` + `docs/resuming.md`).
+- **Phase 2, slice 1** — the typed generation options (#2750):
+  `Crig::Completion::Options::GenerationOptions` plus its six enums and
+  `UnsupportedOption` (`src/crig/completion/options/`), carried by
+  `ProviderError.unsupported_option`/`EncodeError.unsupported`; ceiling
+  1,729 → 1,704;
+- **Phase 2, slice 2** — the option mapping vocabulary: `Options::{OptionFields,
+  Mapping, OptionMap}` + `GenerationOptions#fields`; ceiling 1,704 → 1,698;
+- **Phase 2, slice 3** — the `map_options` door: `Options::Mapper`, a
+  completion-only marker whose `abstract def` fails an includer that does not
+  answer, included by all nine completion wires, with a compile-time walk that
+  fails the build for a completion wire that skipped it;
+- **Phase 2, slice 4** — the request carries the options:
+  `CompletionRequest#options` + `#options(value)`, on the wire only when not
+  default (so a request that sets none is unchanged); ceiling 1,698 → 1,697;
+- **Phase 2, slice 5** — the one merge: `Options::{FinalBody, BaseInput, RawAt}`
+  + `Merge` — `FinalBody.request_params` the only builder (a private
+  `initialize`), the precedence base → mapped options → `additional_params`, each
+  refusal under the request's policy, `Merge.param` the sanctioned pre-encode
+  reader; ceiling 1,697 → 1,683;
+- **Phase 2, slice 6** — the pre-encode option check:
+  `Wire::Operation#prepare` + `Operation::Completion#prepare` running
+  `Merge.check` in the driver beside `validate`, so a refused option reaches no
+  encoder in either mode; ceiling 1,683 → 1,682;
+- **Phase 2, slice 7** — the `option_matrix` golden: nine completion wires ×
+  eight options, each set alone, against `Merge`/`Push`/`Omit`/`Refuse` cells —
+  all `Refuse` until a provider phase maps the option, with a fake row proving the
+  comparing cells;
+- **Phase 2, slice 8** — §12.1's Anthropic caching deletion: the
+  automatic-caching knobs, their stored fields, their params and the
+  typed-versus-raw TTL conflict are gone; `with_prompt_caching`,
+  `with_static_prefix_cache_ttl` and `CacheTtl` stay, and a raw top-level marker
+  is now the only top-level marker. Five Anthropic caching cells moved `ported` →
+  `missing` (upstream drives them through `cache(Short/Long)`), so the ceiling
+  **rose** 1,682 → 1,687 with that record in the same commit, and they are
+  registered in Phase 10;
+- wrote the re-pin procedure down (this file + `AGENTS.md` + `docs/resuming.md`)
+  and Phase 3's four-slice order into [plans/v44.md](./v44.md).
 
 **The next work item, in order:**
 
-1. **Phase 3 — the model catalog and connect-by-reference** (`plans/v44.md`),
-   whose slice order is now written down there: **slice 1 is `ProviderId`'s
-   catalog variant** (the nilable `format`/`config`/`api_key_env` it forces, and
-   every call site that follows), then the catalog itself with `models.json`
-   copied verbatim, then `ModelSpec::validate` + the guarantee-4 walk, then
-   connect-by-reference. Phase 2 is closed except the caching knobs whose
-   replacement lands with their wire's `cache` mapping (Chat/OpenRouter in
-   Phase 11, Anthropic's `top_level_cache_control` in Phase 10) — both registered
-   in those phases.
-2. **Phase 1 is otherwise closed**: its catalog-priced cache path is registered in
-   Phase 3 (which owns `Catalog::Pricing`) and the agent half of #2723
-   (`MultiTurnStreamItem`) in Phase 7.
-3. **Phase 12 keeps the rest of `ToolName`**: the call/result/`ToolChoice`
-   carriers, the MCP tool list, each wire's own name field, and upstream's
-   `pub(crate) new_unchecked`.
+1. **Phase 3, slice 1 — `ProviderId`'s catalog variant.** `Catalog::from_json`
+   maps a models.dev section key through `ProviderId::catalog(vendor)` — a
+   selection with no format and no preset — and
+   [plans/v44.md](./v44.md)'s Phase 3 item requires that as an **explicit
+   variant, not a sentinel string**. So this comes first and lands alone:
+   - `src/crig/providers/registry/provider_id.cr`: the catalog variant, and
+     `format` / `config` / `api_key_env` answering `nil` for it (upstream's
+     `Option`).
+   - The call sites that follow: `src/crig/providers/registry/{provider_config,
+     provider_ref}.cr` and every reader of `provider_id.format` in
+     `src/crig/**` (grep `\.format` next to `provider_id`).
+   - Cells: `spec/crig/providers/registry_spec.cr`, `spec/crig/client_interfaces_spec.cr`,
+     plus whichever provider spec constructs a `ProviderId` today. Add one cell
+     that a catalog-only id answers `nil` to all three accessors and still
+     compares and hashes by `(format?, vendor)`.
+   - The trap: `ProviderId#<=>` and `#hash` use the pair, so a nilable format has
+     to keep a stable order and hash for the catalog variant while two ids naming
+     the same selection stay equal.
+2. **Then Phase 3, slice 2** — the catalog itself (`src/crig/catalog/`) with
+   `models.json` copied **verbatim** from
+   `vendor/rig/crates/rig-core/src/catalog/` and a shape spec; then slice 3
+   (`ModelSpec::validate` + the guarantee-4 walk, which is also what Phase 1's
+   catalog-priced cache path waits on), then slice 4 (connect-by-reference). The
+   order and each slice's files are in [plans/v44.md](./v44.md).
+3. **Registered elsewhere, do not start them here:** Phase 1's catalog-priced
+   cache path (Phase 3), the agent half of #2723 (Phase 7), §12.1's Chat/OpenRouter
+   caching knobs (Phase 11) and Anthropic's `top_level_cache_control` (Phase 10),
+   and the rest of `ToolName` (Phase 12).
 
 **Before changing code after a reset**, confirm the baseline:
 
 ```bash
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
-# 532 files, 0 failures; 4,222 examples, 0 failures; 4,066 items, 0 stale
+# 549 files, 0 failures; 4,276 examples, 0 failures; 4,066 items, 0 stale
 ```
 
 **Three traps to keep in view.**
 
-- **Provider phases are blocked until Phases 1–6 land.** The upstream
+- **Provider phases (7–14) are blocked until Phases 2–6 land.** The upstream
   `TYPED_OPTIONS` stack is cumulative; a wire ported early is ported twice.
+  Phases 1–2 are done, so the stack is now at Phase 3 (catalog) — and every wire's
+  `map_options` answers `Refuse` until its own provider phase replaces them, which
+  is what the `option_matrix` golden records.
 - **The 1,687 `missing` rows are the drain, not a verdict.** Most are discovery
   renames — v0.44 turned free functions into inherent methods, split modules and
   reorganized the test suites — so each phase starts by re-pointing rows at the
@@ -465,13 +505,14 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 (`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
 behavior one.
 
-**Confirm the baseline first**: the last commit is this one — `port: the cost of
-a turn` — and the gates must report **532 linted files, 0 failures**,
-**4,222 examples, 0 failures**, and **4,066 ledger items, 0 stale** — run them
-with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
+**Confirm the baseline first**: the gates must report **549 linted files, 0
+failures**, **4,276 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+(the triage ceiling at 1,687) — run them with
+`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
-test: run the whole suite instead.
+test: run the whole suite instead — `spec/crig/streaming/relayed_spec.cr` alone
+still trips it.
 
 ### What is left, at a glance
 
@@ -485,14 +526,19 @@ that work is done and is not a queue.
 | --- | ---: | --- | --- |
 | Ledger | 1,687 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
 | Ledger | 4,066 rows | 2,202 `ported`, 177 documented divergences | `make inventory` green |
-| Phases 1–6 | 117 paths | The five new subsystems + make-room, in the upstream `P1…P6` order | not started |
-| Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 1–6 | not started |
+| Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
+| Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **live** — slice order written, slice 1 next |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | not started |
+| Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
 **The order is not negotiable.** `TYPED_OPTIONS`' stack is cumulative: Phase 2
-(`GenerationOptions`) changes every completion wire's encode, Phase 4 replaces
-per-provider setters, Phase 5 changes what a streamed `raw` is, and Phase 6 adds
-the history entry a wire encodes. A provider wire ported first is ported twice.
+(`GenerationOptions`) changed every completion wire's encode — which is why each
+wire now answers `Refuse` until its provider phase maps the options — Phase 3
+supplies the catalog facts those answers read, Phase 4 replaces per-provider
+setters, Phase 5 changes what a streamed `raw` is, and Phase 6 adds the history
+entry a wire encodes. A provider wire ported before the stack reaches it is ported
+twice.
 
 **The v0.43 drain stays closed; the v0.44 drain is new work.** v0.43's rows are
 `ported` or a documented `intentional_divergence`, with two ratchets holding the
@@ -522,23 +568,30 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 1 — `ToolName` (#2689)**, then **the non-exhaustive guard (#2735)**.
-   Both are constructor/type work with no dependency on the option stack; each is
-   a red-first cell plus its ledger rows. Details in
-   [Pick up here](#pick-up-here-next-session).
-2. **Phase 1 closes** once those land, except the **catalog-priced path**
-   (`CacheRates`/`CacheCost` → `Catalog::Pricing`), which waits on Phase 3.
-3. **Phase 2 — typed generation options** (`GenerationOptions`, `OptionMap`,
-   `Mapping`, `request_params`/`FinalBody`), with the `option_matrix` golden built
-   first. This is the gate for every provider phase.
-4. **Phases 3–6 in order** (catalog + connect-by-reference, provider
-   options/extras, one `raw` shape + the driver fold, history/provenance/
-   citations). **Nothing in Phases 7–14 starts before Phase 6 is green** — the
-   upstream `TYPED_OPTIONS` stack is cumulative.
-5. **Phase 0's leftovers are fixtures, not code**: the `option_matrix` golden and
-   the catalog/extras/raw-parity/history/citation fixtures above. The serde wall
-   moved to Phase 5 (it guards the classify/decode boundary), and the
-   unknown-finish-reason model to Phase 6.
+1. **Phase 3, slice 1 — `ProviderId`'s catalog variant**, then the catalog itself,
+   `ModelSpec::validate` with the guarantee-4 walk, and connect-by-reference. The
+   order, each slice's files and its traps are in
+   [Pick up here](#pick-up-here-next-session) and
+   [plans/v44.md](./v44.md)'s Phase 3 section.
+2. **Phases 4–6 in order**: typed provider options and extras, the one `raw` shape
+   with the driver's fold, then history replay/provenance/citations.
+   **Nothing in Phases 7–14 starts before Phase 6 is green** — the upstream
+   `TYPED_OPTIONS` stack is cumulative, and a wire ported early is ported twice.
+3. **Phases 7–14 then consume the stack**, each phase replacing the baseline
+   `Refuse` answers in its wires (Phases 8–11) and flipping their rows in
+   `spec/crig/completion/option_matrix_spec.cr`. That is also when the two
+   `options-precedence` source guards can go green, because they need every
+   completion wire on `request_params`.
+4. **Phase 15's non-core decisions and Phase 16's release gate close the
+   release**: `shard.yml` to `0.44.0`, the changelog entry and the tag, in that
+   order, in the closing commit.
+
+**Deferred, already registered (do not start them out of turn):** Phase 1's
+catalog-priced cache path (Phase 3), the agent half of #2723 (Phase 7), §12.1's
+Chat/OpenRouter caching knobs (Phase 11), Anthropic's `top_level_cache_control`
+(Phase 10), the rest of `ToolName` (Phase 12), `StopReason` + the
+unknown-finish-reason model (Phase 6), and the four `rig-agent` types #2735 marks
+(Phase 7).
 
 **Already registered — do not re-port:** every v0.43.0 phase is closed; the
 `Provider`/`Has*`/`BoxedHttpClient` items in
@@ -554,16 +607,16 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 532 files, 0 failures (~10 min first compile)
-crystal spec                           # 4222 examples, 0 failures, 0 errors
+ameba src spec                         # 549 files, 0 failures (~3 min first compile)
+crystal spec                           # 4276 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
-The Crystal-side numbers were last measured green at the v0.43.0 release gate
-(the 2026-11-21 release commit) and re-measured at the v0.44.0 re-base
-(2026-11-23): **532 linted files, 0 failures; 4,222 examples, 0 failures, 0
-errors** (1:54 on the internal cache). The twelve extra cells are `replay_spec`'s
-two cassette-resolution cells and `cost_spec`'s ten.
+The Crystal-side numbers were last measured green at the last code commit of the
+2026-11-23 session (`8459652`, after Phases 1 and 2): **549 linted files, 0
+failures; 4,276 examples, 0 failures, 0 errors** (2–10 minutes on the internal
+cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
+file count grows with every new source and spec file.
 
 `make inventory` is green on the re-based ledger:
 
@@ -593,13 +646,17 @@ The upstream side of the adversarial gate was `cargo test -p rig-core` in
 internal volume; the full suite needs loopback HTTP access for the provider
 integration servers.
 `ameba` and `crystal spec` compile the whole project; give them long timeouts
-(15–20 minutes for a full `crystal spec` here). The checkout is on the external
+(15–20 minutes for a full `crystal spec` here). Two compiles must not share a
+`CRYSTAL_CACHE_DIR`: the second replaces the first's runner binary and the first
+dies with `crystal-run-spec.tmp: No such file or directory`, which reads like a
+crash. And watch free disk space: with `/private/tmp` full, three probe-building
+cells in `evals_spec`/`examples_spec` fail with `No space left on device` — clear
+the stale `/private/tmp/crig-*-cache` directories first. The checkout is on the external
 `extreme_ssd` volume: if a run dies with an `Input/output error` or a missing
 working directory, confirm the mount (`mount | grep extreme_ssd`), remount it,
 and re-run — that is the environment, not a red test. Under heavy machine load a run
 can stall without printing (load average 60+); re-run under a calmer machine
-before treating a stall or an abort as a failure. `ameba` inspects `src` only
-(it excludes `spec/`), so its file count grows with every provider wire.
+before treating a stall or an abort as a failure.
 
 ### Re-pinning upstream (the procedure and what has bitten us)
 
@@ -951,6 +1008,49 @@ override them with `JevConfig#with_endpoint` / `#model`.
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
+- **Phase 3's slice order written down** (`a875899`, `docs:`): the catalog needs
+  `ProviderId`'s catalog variant before anything compiles against it, so that lands
+  alone first; then the catalog with `models.json` copied verbatim, then
+  `ModelSpec::validate` with the guarantee-4 walk, then connect-by-reference.
+- **§12.1's Anthropic caching deletion** (2026-11-23, `port:`, `8459652`):
+  `with_automatic_caching`/`with_automatic_caching_1h`/`automatic_caching?`/
+  `automatic_caching_ttl` deleted from the model and the `Messages` wire, with
+  their params, stored fields and the typed-versus-raw TTL conflict;
+  `with_prompt_caching`, `with_static_prefix_cache_ttl` and `CacheTtl` stay, and a
+  raw top-level marker is now the only top-level marker. A retirement spec pins it;
+  five Anthropic caching cells moved `ported` → `missing` because upstream drives
+  them through `cache(Short/Long)` now (ceiling 1,682 → 1,687, with the record).
+- **The `option_matrix` golden** (`85986ba`): nine completion wires × eight
+  options, each set alone, against `Merge`/`Push`/`Omit`/`Refuse` cells — all
+  `Refuse` until a provider phase maps the option, with a fake row proving the
+  comparing cells.
+- **The pre-encode option check** (`7e4f6d9`): `Wire::Operation#prepare` +
+  `Operation::Completion#prepare` running `Merge.check` in the driver beside
+  `validate`, in both modes, so a refused option reaches no encoder.
+- **The one completion-body merge** (`af07ca8`): `Options::{FinalBody, BaseInput,
+  RawAt}` + `Merge` — `FinalBody.request_params` the only builder (private
+  `initialize`), precedence base → mapped options → `additional_params`, each
+  refusal under the request's policy, `Merge.param` the sanctioned pre-encode
+  reader.
+- **The request carries its options** (`d34110a`): `CompletionRequest#options` +
+  `#options(value)`, written only when not default, so a request that sets none is
+  byte-for-byte the v0.43 document.
+- **The `map_options` door** (`59d0db6`): `Options::Mapper`, a completion-only
+  marker whose `abstract def` fails an includer that does not answer, included by
+  all nine completion wires, with a compile-time walk.
+- **The option mapping vocabulary** (`5891676`): `Options::{OptionFields,
+  Mapping, OptionMap}` + `GenerationOptions#fields`, guarded by `OptionMap`'s
+  eight-argument constructor.
+- **The typed generation options** (`13ff916`): `Crig::Completion::Options::*`
+  with `ProviderError.unsupported_option`/`EncodeError.unsupported` as the carrier.
+- **The streamed vocabulary reads back on its own** (`6fa2b0a`): `StreamEvent`,
+  `Part` and `Item(StreamEvent)` decode, and `Transcript.parse_prefix` reads
+  through the type instead of the deleted private mirror.
+- **The non-exhaustive guard** (`1ce3de4`): each marked enum's doc comment names
+  its exhaustive cases and `non_exhaustive_guard_spec.cr` walks every member;
+  Crystal forbids an `else` on an exhaustive case, so the compiler is the guard.
+- **The typed tool name** (`d23d17e`): `Crig::Completion::ToolName`, refusing an
+  empty name at construction and on decode, carried by `ToolDefinition#name`.
 - **Phase 1's third slice — media constructors name their encoding**
   (2026-11-23, `port:`): upstream's #2685 landed: `UserContent.audio` becomes
   `audio_base64`, `document` becomes `document_text`, and `document_base64` joins
