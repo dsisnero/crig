@@ -121,7 +121,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 561 files, 0 failures and `crystal spec` 4,298 examples, 0
+Expect `ameba` 561 files, 0 failures and `crystal spec` 4,299 examples, 0
 failures at the last code commit of the 2026-11-24 session. A full `crystal spec`
 takes 3–10 minutes on this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
 overwrites the first's runner binary and the first dies with `crystal-run-spec
@@ -288,7 +288,7 @@ the catalog itself; `ModelSpec#validate` is next.
 ```bash
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
-# 561 files, 0 failures; 4,298 examples, 0 failures; 4,066 items, 0 stale
+# 561 files, 0 failures; 4,299 examples, 0 failures; 4,066 items, 0 stale
 ```
 
 **Three traps to keep in view.**
@@ -530,7 +530,7 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 behavior one.
 
 **Confirm the baseline first**: the gates must report **561 linted files, 0
-failures**, **4,298 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+failures**, **4,299 examples, 0 failures**, and **4,066 ledger items, 0 stale**
 (the triage ceiling at 1,654) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
@@ -632,13 +632,13 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 561 files, 0 failures (~3 min first compile)
-crystal spec                           # 4298 examples, 0 failures, 0 errors
+crystal spec                           # 4299 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
 2026-11-24 session (after Phase 3's catalog slice): **561 linted files, 0
-failures; 4,298 examples, 0 failures, 0 errors** (2–10 minutes on the internal
+failures; 4,299 examples, 0 failures, 0 errors** (2–10 minutes on the internal
 cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
