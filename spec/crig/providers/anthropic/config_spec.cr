@@ -75,8 +75,22 @@ describe Crig::Providers::Anthropic::AnthropicConfig do
     anthropic_config_envelope(reloaded).should_not contain("redacted")
   end
 
+  # Upstream #2691: the Messages constructor now mirrors `OpenAIConfig::with_key`
+  # — the dialect first, then the credential — so both families build a provider
+  # from a dialect the same way.
+  it "builds a provider from a dialect and a key, dialect first" do
+    config = CfgConfig.with_key(CfgDialects::MINIMAX, "gateway-key")
+
+    config.dialect.should eq(CfgDialects::MINIMAX)
+    config.base_url.should eq(CfgDialects::MINIMAX.base_url)
+    config.api_key.expose.should eq("gateway-key")
+    # Anthropic itself is the same call with its own dialect.
+    CfgConfig.with_key(CfgDialects::ANTHROPIC, "k").base_url
+      .should eq(CfgConfig.new("k").base_url)
+  end
+
   it "stores its dialect by name and refuses a name this build does not know" do
-    config = CfgConfig.with_dialect("gateway-key", CfgDialects::MINIMAX)
+    config = CfgConfig.with_key(CfgDialects::MINIMAX, "gateway-key")
     CfgConfig.from_json(config.to_json).dialect.should eq(CfgDialects::MINIMAX)
 
     expect_raises(Crig::Providers::Anthropic::Wire::DialectError) do
@@ -150,7 +164,7 @@ describe Crig::Providers::Anthropic::AnthropicConfig do
     end
   end
   it "builds its own wires from a stored configuration" do
-    config = CfgConfig.with_dialect("gateway-key", CfgDialects::MINIMAX)
+    config = CfgConfig.with_key(CfgDialects::MINIMAX, "gateway-key")
     wire = config.completion("MiniMax-M2.7")
 
     wire.provider.should eq(config)

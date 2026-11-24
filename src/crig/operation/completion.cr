@@ -31,7 +31,7 @@ module Crig
           .system_instructions(request.system_instructions, request.record_telemetry_content)
           .build
         call.instrument(span)
-        Fold.new(call.wire.name, span)
+        Fold.new(call.wire.name, span, model)
       end
 
       # Report every generation option this wire cannot honour, and fail a wire

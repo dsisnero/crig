@@ -1,4 +1,5 @@
 require "http/client"
+require "../../client/verify"
 
 module Crig
   module Providers

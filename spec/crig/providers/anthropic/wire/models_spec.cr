@@ -59,7 +59,7 @@ describe Crig::Providers::Anthropic::Wire::Models do
   end
 
   it "names its dialect, and a gateway's own endpoint" do
-    config = ModelsConfig.with_dialect("gateway-key", ModelsDialects::MINIMAX)
+    config = ModelsConfig.with_key(ModelsDialects::MINIMAX, "gateway-key")
     wire = anthropic_models_wire(config)
     wire.describe.name.should eq("minimax")
 

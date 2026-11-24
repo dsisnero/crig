@@ -27,13 +27,13 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 2,256 `ported`, 177
-`intentional_divergence` and **1,633 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 2,262 `ported`, 177
+`intentional_divergence` and **1,627 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
 cells that upstream now drives through `cache(Short/Long)`, and Phase 3's three
-slices took it to **1,633** — every move, up or down, is recorded in the commit
+slices took it to **1,627** — every move, up or down, is recorded in the commit
 that made it. The generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
@@ -56,7 +56,7 @@ wires) with its compile-time walk, the request field, the one merge
 (`FinalBody.request_params`), the pre-encode `prepare` check, the `option_matrix`
 golden, and the Anthropic automatic-caching deletion.
 
-**Phase 3 is the live phase and all four of its slices have landed** (its two remaining checklist items — #2691's constructors and the model-listing warning — are open): the
+**Phase 3 is complete** — every slice, every checklist item and Phase 1's catalog-priced cost deferral: the
 `ProviderId` **catalog variant** (`Kind::{Registered,CatalogOnly}` over
 `CatalogOnly::ALL`, `ProviderId.catalog`, `#registered?`, `#served_by`, nilable
 `format`/`config`/`api_key_env`, with `ProviderRef.registered` refusing a
@@ -67,7 +67,7 @@ that resolves every public model constant in `Catalog.builtin`) and the
 connect-by-reference door (`ModelSelector`, `ConnectError`, `Registry.connect`,
 `ProviderConfig#base_url`) — see [Pick up here](#pick-up-here-next-session).
 
-The 1,633 `missing` rows are mostly *discovery renames* (v0.44 turned free
+The 1,627 `missing` rows are mostly *discovery renames* (v0.44 turned free
 functions into inherent methods, split modules and reorganized the provider
 suites), so each phase starts by re-pointing rows at the cells that already carry
 the behavior; what survives that is the real gap.
@@ -89,7 +89,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (2,256 ported / 1,633 missing)
+make inventory               # green: 4,066 rows (2,262 ported / 1,627 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -144,7 +144,7 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is live with all four slices in** (`ProviderId`'s catalog variant, the catalog, validation + Guarantee 4, and connect-by-reference); #2691's constructors and the model-listing warning are its two open items. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete** (`ProviderId`'s catalog variant, the catalog, validation + Guarantee 4, connect-by-reference, #2691's `with_key`, the listing-warning cell and the catalog-priced cost path). Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
 | [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 live with slices 1–2 in, phases 4–16 not started |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
@@ -161,12 +161,13 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 2,256 `ported`, 177 `intentional_divergence`, 1,633 `missing`**,
+(**4,066 rows: 2,262 `ported`, 177 `intentional_divergence`, 1,627 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them) and
-**Phase 3 is live with all four slices landed** — the catalog variant, the catalog
-itself, its validation half with Guarantee 4, and connect-by-reference; #2691's
-consistent constructors and the model-listing warning are its two open items.
+**Phase 3 is complete** — the catalog variant, the catalog itself, validation with
+Guarantee 4, connect-by-reference, #2691's `with_key` and verify cell, the
+listing-warning cell, and the catalog-priced cost path (`Operation::Priced`, which
+closes Phase 1's deferral). The next phase is **Phase 4**.
 
 **What the 2026-11-24 session did** (`git log --oneline` has the detail):
 
@@ -214,6 +215,34 @@ consistent constructors and the model-listing warning are its two open items.
   (`spec/crig/providers/registry/{connect,base_url}_spec.cr`): both connect
   cells, both base-URL cells, the vendor-identity pair and the repeated-field
   refusal. Twelve ledger rows drained, ceiling 1,645 → 1,633.
+- **Phase 3, the last two items** — #2691 and the listing warning:
+  `AnthropicConfig.with_key(dialect, api_key)` replaces
+  `with_dialect(api_key, dialect)` so both families build a provider from a
+  dialect the same way (every call site follows, plus a cell pinning the order);
+  `a_rejected_verification_keeps_its_reply` is ported (a 500/529/429 keeps its
+  reply and `Retry-After`, a 401/403 is the credential verdict and still keeps
+  the reply, its request id and its non-retryability); and
+  `tests/model_listing_warnings.rs` is ported for what it tests — the cursor
+  guards' **absence** on a listing the provider ends, the rig#2339 regression,
+  added red against a simulated exhaust-time warning (the plan's item said
+  something the tree does not). Two ledger rows drained, ceiling 1,633 → 1,631.
+  The `VerifyClient` traits are kept as a recorded divergence, and #2691's
+  Bedrock/Vertex halves are registered in Phase 15.
+- **Phase 3, the catalog-priced cost path** — the phase's last item and Phase 1's
+  deferral: `src/crig/operation/priced.cr` (`Operation::Priced`) keeps a
+  provider-reported cost and otherwise prices a reply's counters at
+  `Catalog::Pricing#cost` for the requested model (falling back to the reported
+  model, then a dated snapshot), skipping the providers the catalog does not bill
+  (ChatGPT, Copilot, Ollama). The fold attaches it in `Turn#response`, where
+  upstream calls `priced`. The catalog installs its price through a hook rather
+  than being required by the fold — the catalog's entries carry `ProviderId`s, so
+  requiring it from `operation` pulled the provider tree in ahead of the client
+  capability modules, and a probe building one file alone failed to load (that
+  failure is what the three provider client files' new `require` of
+  `client/verify` also fixes). Cells: `completion_cost_spec.cr` ports the four
+  upstream cost cells; the `ollama` half is asserted as the Phase 11 gap the
+  catalog's shape spec pins. Ceiling 1,631 → 1,627; Phase 5's registration of the
+  four cells is corrected there.
 - **Phase 3, slice 1** — `ProviderId`'s catalog variant:
   `src/crig/providers/registry/catalog_only.cr` (`CatalogOnly` +
   `CatalogOnly::ALL`: `aws_bedrock`, `vertexai`, `gemini-grpc`, `candle`,
@@ -296,13 +325,12 @@ consistent constructors and the model-listing warning are its two open items.
 
 **The next work item, in order:**
 
-1. **Phase 3's last two items** — #2691's consistent client constructors (the
-   Anthropic dialect, the Bedrock builder, the Vertex error shapes, and the
-   `verify` door's move to `operation/verify.rs`, which also decides the
-   `VerifyClient` traits the phase carries) and the model-listing warning — then
-   the phase closes.
-2. **Then Phase 4** (typed provider options and extras), the next step of the
-   `TYPED_OPTIONS` stack.
+1. **Phase 4 — typed provider options and extras**, the next step of the
+   `TYPED_OPTIONS` stack: per-provider `Options`/`Extras` in each family's
+   `extension` module, behind the `extras-off-decode-path` guard, and the option
+   cells flipping from `Refuse` as each wire maps them.
+2. **Then Phase 5** (one `raw` shape: the reassembler and the driver's one-step
+   fold), then Phase 6 (history replay, provenance, citations).
 3. **The catalog-priced cache path is now unblocked** — Phase 1 left it here
    (`CacheRates`/`CacheCost` still take the caller's prices) and `#validate` is
    what it waits on, so it can be taken with slice 4 or on its own.
@@ -317,7 +345,7 @@ consistent constructors and the model-listing warning are its two open items.
 ```bash
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
-# 564 files, 0 failures; 4,311 examples, 0 failures; 4,066 items, 0 stale
+# 565 files, 0 failures; 4,318 examples, 0 failures; 4,066 items, 0 stale
 ```
 
 **Three traps to keep in view.**
@@ -327,11 +355,11 @@ make inventory
   Phases 1–2 are done, so the stack is now at Phase 3 (catalog) — and every wire's
   `map_options` answers `Refuse` until its own provider phase replaces them, which
   is what the `option_matrix` golden records.
-- **The 1,633 `missing` rows are the drain, not a verdict.** Most are discovery
+- **The 1,627 `missing` rows are the drain, not a verdict.** Most are discovery
   renames — v0.44 turned free functions into inherent methods, split modules and
   reorganized the test suites — so each phase starts by re-pointing rows at the
   cell that already carries the behavior. The ceiling in
-  `spec/crig/ledger_triage_spec.cr` (1,633) only falls, lowered in the same
+  `spec/crig/ledger_triage_spec.cr` (1,627) only falls, lowered in the same
   commit that drains rows.
 - **Do not "fix" a red gate by widening a ratchet**, bulk-marking rows, or
   appending to the ledger across versions. `plans/parity.md`'s *Re-pinning
@@ -558,9 +586,9 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 (`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
 behavior one.
 
-**Confirm the baseline first**: the gates must report **564 linted files, 0
-failures**, **4,311 examples, 0 failures**, and **4,066 ledger items, 0 stale**
-(the triage ceiling at 1,633) — run them with
+**Confirm the baseline first**: the gates must report **565 linted files, 0
+failures**, **4,318 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+(the triage ceiling at 1,627) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -577,10 +605,10 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 1,633 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 2,256 `ported`, 177 documented divergences | `make inventory` green |
+| Ledger | 1,627 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 2,262 `ported`, 177 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
-| Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **live** — all four slices landed; #2691's consistent constructors and the model-listing warning are open |
+| Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
 | Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
@@ -596,7 +624,7 @@ twice.
 **The v0.43 drain stays closed; the v0.44 drain is new work.** v0.43's rows are
 `ported` or a documented `intentional_divergence`, with two ratchets holding the
 marker and `in_progress` buckets at zero. The v0.44 re-base carried 2,328 of them
-over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 1,633
+over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 1,627
 rows in the new bucket are the re-base's own registration, not a reset of old
 work.
 
@@ -661,7 +689,7 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 561 files, 0 failures (~3 min first compile)
-crystal spec                           # 4311 examples, 0 failures, 0 errors
+crystal spec                           # 4318 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
@@ -4045,7 +4073,7 @@ way and update the index in the same commit.
   opinion: when they disagree, the curated row and its `crystal_refs` win.
 - The v0.43.0 baseline is fully reconciled and must not be re-drained. The v0.44
   work is the five new subsystems (`TYPED_OPTIONS` `P1…P6`), the provider
-  rewiring that consumes them, and the drain of the 1,633 registered rows (most
+  rewiring that consumes them, and the drain of the 1,627 registered rows (most
   are discovery renames awaiting a re-point, not new behavior).
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` since the pin (the adversarial harness exists:

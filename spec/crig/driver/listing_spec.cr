@@ -81,6 +81,26 @@ describe "Operation::ModelListing (v0.43)" do
     end
   end
 
+  # Ported from `tests/model_listing_warnings.rs`'s
+  # `a_completed_multi_page_listing_reports_no_page_ceiling` (rig#2339): the
+  # guards warn only when a page is *refused*. A listing the provider ends is not
+  # a ceiling, however many pages it took; deciding that from the leftover cursor
+  # fired the warning on every real multi-page listing.
+  it "reports no guard warning for a listing the provider ends" do
+    Log.capture(level: Log::Severity::Warn) do |logs|
+      transport = WireSpecSequencedTransport.new([
+        WireSpecCatalogue.page(["a"], next_cursor: "a"),
+        WireSpecCatalogue.page(["b"], next_cursor: "b"),
+        WireSpecCatalogue.page(["c"]),
+      ])
+      Crig::Driver::Model.new(WireSpecCatalogue.new, transport).list.map(&.id)
+        .should eq(["a", "b", "c"])
+
+      # `empty` is the absence assertion: a completed listing logs no warning.
+      logs.empty
+    end
+  end
+
   it "names the provider and the request path when a page is rejected" do
     model = Crig::Driver::Model.new(
       WireSpecCatalogue.new,

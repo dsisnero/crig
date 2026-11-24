@@ -4,6 +4,7 @@ require "./model_spec"
 require "./row"
 require "../providers/registry/provider_id"
 require "../providers/registry/format"
+require "../operation/priced"
 
 module Crig
   module Catalog
@@ -31,6 +32,15 @@ module Crig
     # by vendor and then id. The built-in catalog is data; a harness can read an
     # override file in the same shape and lay it over the built-in one with
     # `#merge`.
+    # The completion fold prices a reply's usage with this catalog: the fold
+    # cannot require the catalog without pulling the provider tree in ahead of
+    # the client capability modules, so the catalog installs its lookup here
+    # instead (`Priced` names the providers it does not bill).
+    Crig::Operation::Priced.catalog_cost = ->(provider : String, model : String, usage : Crig::Completion::Usage) do
+      spec = Catalog.lookup(provider, model) || Catalog.lookup_snapshot(provider, model)
+      spec.try(&.pricing).try(&.cost(usage))
+    end
+
     struct Catalog
       include Enumerable(ModelSpec)
 

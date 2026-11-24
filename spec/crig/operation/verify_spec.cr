@@ -48,6 +48,46 @@ describe Crig::Operation::Verify do
     end
   end
 
+  # Ported from `operation/verify/tests.rs`'s
+  # `a_rejected_verification_keeps_its_reply`: a verify that fails keeps the
+  # reply it failed on — status, body, headers — and reads a 401 or 403 as a
+  # verdict on the credential instead.
+  it "keeps a rejected verification's reply" do
+    body = %({"error":{"message":"slow down"}})
+    headers = HTTP::Headers{"Retry-After" => "20"}
+
+    # A retryable refusal stays the provider's reply, with its headers.
+    {500, 529, 429}.each do |status|
+      error = Crig::ProviderError.authentication(
+        Crig::ProviderError.from_http_response(status, body).with_response_headers(headers),
+      )
+
+      error.preserved_reply?.should be_true
+      (error.message || "").should_not contain("invalid authentication")
+      error.provider_response_status.should eq(status)
+      error.provider_response_body.should eq(body)
+      error.provider_response_headers.try(&.["Retry-After"]?).should eq("20")
+    end
+
+    # A 401 or 403 is a verdict on the credential, and still keeps the reply.
+    {401, 403}.each do |status|
+      [
+        Crig::ProviderError.from_http_response(status, body),
+        Crig::ProviderError.from_transport_error(
+          Crig::HttpClient::Error.invalid_status_code_with_details(status, body, headers),
+        ),
+      ].each do |raw|
+        error = Crig::ProviderError.authentication(raw.with_provider_request_id("req_1"))
+
+        (error.message || "").should start_with("invalid authentication")
+        error.provider_response_status.should eq(status)
+        error.provider_response_body.should eq(body)
+        error.provider_request_id.should eq("req_1")
+        error.retryable?.should be_false
+      end
+    end
+  end
+
   it "reports the provider it verified against" do
     verify_wire(Crig::Providers::OpenAI::Wire::Dialects::OPENAI)
       .describe.name.should eq("openai")

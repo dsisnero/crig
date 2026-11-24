@@ -8,6 +8,7 @@ require "../json_utils"
 require "./arguments"
 require "./call_fragment"
 require "./finish"
+require "./priced"
 require "./seal"
 require "./if_malformed"
 require "./malformed_tool_input"
@@ -112,7 +113,11 @@ module Crig
         new(provider)
       end
 
-      def initialize(@provider : String, @span : Tracing::Span? = nil)
+      # The model the request named, which is what the catalog prices. A request
+      # that names none is priced at the model the provider reports.
+      @model : String
+
+      def initialize(@provider : String, @span : Tracing::Span? = nil, @model : String = "")
         @drafts = [] of Draft
         @next_part = 0
         @issuer = nil
@@ -588,9 +593,14 @@ module Crig
         end_value : Finish,
         reply : Crig::Wire::Reply,
       ) : Crig::Completion::CompletionResponse(JSON::Any)
+        # The requested model prices the counters; a request that named none is
+        # priced at the model the provider reports (upstream's `origin.model`
+        # fallback).
+        model = @model
+        model = end_value.model || "" if model.empty?
         Crig::Completion::CompletionResponse(JSON::Any).new(
           choice,
-          end_value.usage,
+          Priced.usage(end_value.usage, @provider, model),
           reply.raw,
           message_id: @recorded_message_id || end_value.message_id,
           response_id: end_value.response_id,

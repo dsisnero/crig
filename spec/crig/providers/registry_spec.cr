@@ -297,7 +297,7 @@ module Crig::Providers::Registry
       )
       reference = ProviderRef.configured(
         ProviderConfig.anthropic(
-          Crig::Providers::Anthropic::AnthropicConfig.with_dialect("k", custom)
+          Crig::Providers::Anthropic::AnthropicConfig.with_key(custom, "k")
         ),
         "m",
       )

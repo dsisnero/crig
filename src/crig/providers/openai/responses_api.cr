@@ -1,3 +1,5 @@
+require "../../operation/priced"
+
 module Crig
   module Providers
     module OpenAI
@@ -1106,9 +1108,17 @@ module Crig
           raise Crig::ProviderError.response("Response contained no parts") if content.empty? && !@status.incomplete?
           raise Crig::ProviderError.response("Response contained no message or tool call (empty)") if content.empty? && !@status.incomplete?
 
+          # The reported cost, else the counters priced at the catalog's prices
+          # for the model this reply reports — the same rule the wire fold
+          # applies, so a unary body and its stream fold to one usage.
+          usage = Crig::Operation::Priced.usage(
+            @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
+            provider,
+            @model || "",
+          )
           Crig::Completion::CompletionResponse(JSON::Any).new(
             content,
-            @usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
+            usage,
             to_json_value,
             message_id: @output.compact_map(&.message_id).first?,
             response_id: @id,

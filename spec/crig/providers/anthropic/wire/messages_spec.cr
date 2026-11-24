@@ -114,7 +114,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
 
   it "addresses a gateway's own endpoint and name" do
     wire = MessagesWire.new(
-      MessagesConfig.with_dialect("gateway-key", MessagesDialects::MINIMAX),
+      MessagesConfig.with_key(MessagesDialects::MINIMAX, "gateway-key"),
       "MiniMax-M2.7",
     )
     encoded = messages_encode(wire)
@@ -237,7 +237,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     # A gateway documents no constrained schemas, so asking for strict tools
     # leaves the generated schema exactly as rig built it.
     gateway = MessagesWire.new(
-      MessagesConfig.with_dialect("gateway-key", MessagesDialects::ZAI),
+      MessagesConfig.with_key(MessagesDialects::ZAI, "gateway-key"),
       "glm-4",
     ).with_strict_tools
     gateway_body = JSON.parse(

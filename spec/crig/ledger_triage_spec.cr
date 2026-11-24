@@ -163,8 +163,12 @@ require "../spec_helper"
 # `ConnectError`, `ModelSelector`, its `provider_ref` door, the two
 # `ProviderConfig#base_url`/`#with_base_url` rows and six `registry/tests.rs`
 # cells now name `src/crig/providers/registry/{connect_error,model_selector,connect,provider_config}.cr`
-# and the two specs beside them.
-private LEDGER_UNTRIAGED_LIMIT = 1633
+# and the two specs beside them. Then 1,633 -> 1,631 with the phase's last two
+# items: #2691's `AnthropicConfig.with_key` and the verify-rejection cell. Then
+# 1,631 -> 1,627 with the catalog-priced cost path: the four
+# `operation/completion/tests.rs` cost cells the Phase 5 registration carried now
+# name `src/crig/operation/priced.cr` and `spec/crig/operation/completion_cost_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1627
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

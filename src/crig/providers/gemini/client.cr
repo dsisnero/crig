@@ -1,5 +1,6 @@
 require "http/client"
 require "../../wire/secret"
+require "../../client/verify"
 
 module Crig
   module Providers

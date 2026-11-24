@@ -40,11 +40,13 @@ module Crig
 
         # Anthropic itself, with default settings.
         def self.new(api_key : String) : self
-          with_dialect(api_key, Wire::Dialects::ANTHROPIC)
+          with_key(Wire::Dialects::ANTHROPIC, api_key)
         end
 
-        # A Messages-format provider at its dialect's defaults.
-        def self.with_dialect(api_key : String | Crig::Wire::Secret, dialect : Wire::Dialect) : self
+        # `dialect` with `api_key`, at the dialect's default base URL and with
+        # default settings (upstream #2691, which made this mirror
+        # `OpenAIConfig.with_key`: the dialect first, then the credential).
+        def self.with_key(dialect : Wire::Dialect, api_key : String | Crig::Wire::Secret) : self
           new(api_key: api_key, base_url: dialect.base_url, dialect: dialect)
         end
 
@@ -56,7 +58,7 @@ module Crig
         # A Messages-format provider from the variables its dialect names.
         def self.from_env_with(dialect : Wire::Dialect) : self
           api_key = Crig::Client.env_required(dialect.api_key_env)
-          config = with_dialect(api_key, dialect)
+          config = with_key(dialect, api_key)
           if name = dialect.base_url_env
             if base_url = Crig::Client.env_optional(name)
               config = config.with_base_url(base_url)

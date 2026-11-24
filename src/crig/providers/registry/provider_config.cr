@@ -56,10 +56,10 @@ module Crig
             )
           in Format::Anthropic
             anthropic(
-              Crig::Providers::Anthropic::AnthropicConfig.with_dialect(
-                api_key,
+              Crig::Providers::Anthropic::AnthropicConfig.with_key(
                 Crig::Providers::Anthropic::Wire::Dialects.by_name(selection.vendor) ||
                 Crig::Providers::Anthropic::Wire::Dialects::ANTHROPIC,
+                api_key,
               )
             )
           in Format::Gemini
