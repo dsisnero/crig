@@ -1,4 +1,5 @@
 require "../completion/options/effort"
+require "../completion/options/reasoning"
 
 module Crig
   module Catalog
@@ -27,6 +28,49 @@ module Crig
         @can_disable : Bool = false,
         @default : Completion::Options::Effort? = nil,
       )
+      end
+
+      # Why the model cannot take `reasoning`, or nil when it can.
+      def refusal(reasoning : Completion::Options::Reasoning) : String?
+        case reasoning.kind
+        in .off?    then off_refusal
+        in .effort? then effort_refusal(reasoning)
+        in .budget? then budget_refusal(reasoning)
+        end
+      end
+
+      # A model that does not reason takes no `off` either; one that can be
+      # turned off takes it.
+      private def off_refusal : String?
+        return if !@supported || @can_disable
+
+        "reasoning cannot be turned off on this model"
+      end
+
+      private def effort_refusal(reasoning : Completion::Options::Reasoning) : String?
+        return "the model does not reason" unless @supported
+
+        effort = reasoning.effort || raise Completion::MessageError.new("A reasoning effort names its level")
+        return if @levels.includes?(effort)
+        return "the model takes a reasoning budget, not an effort level" if @levels.empty? && @budget
+        return "the model takes no effort level" if @levels.empty?
+
+        "the model has no `#{effort.to_wire}` effort level"
+      end
+
+      private def budget_refusal(reasoning : Completion::Options::Reasoning) : String?
+        return "the model does not reason" unless @supported
+
+        tokens = reasoning.tokens || raise Completion::MessageError.new("A reasoning budget names its token count")
+        budget = @budget
+        unless budget
+          return "the model takes no reasoning budget" if @levels.empty?
+
+          return "the model takes an effort level, not a reasoning budget"
+        end
+        return if budget.includes?(tokens)
+
+        "the model takes a reasoning budget from #{budget.begin} to #{budget.end} tokens"
       end
     end
   end

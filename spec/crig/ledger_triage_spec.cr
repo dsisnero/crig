@@ -154,9 +154,11 @@ require "../spec_helper"
 # Phase 3's catalog itself: the ten `src/catalog/mod.rs` rows, the eight
 # `src/catalog/spec.rs` types (its `validate`/`refusal` half is the next slice)
 # and eleven `src/catalog/tests.rs` cells now name `src/crig/catalog/` and the
-# four specs under `spec/crig/catalog/`; seven rows (the validation half) stay
-# in the bucket until that slice lands.
-private LEDGER_UNTRIAGED_LIMIT = 1654
+# four specs under `spec/crig/catalog/`. Then 1,654 -> 1,647 with that
+# validation half: `ModelSpec#validate`, the two `refusal` doors and their two
+# upstream cells name `src/crig/catalog/{model_spec,reasoning_support,cache_support}.cr`
+# and `spec/crig/catalog/validation_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1647
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

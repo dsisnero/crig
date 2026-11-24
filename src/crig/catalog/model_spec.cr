@@ -5,13 +5,15 @@ require "./cache_support"
 require "./pricing"
 require "./sampling"
 require "./compat"
+require "../completion/options/generation_options"
+require "../completion/options/unsupported_option"
 
 module Crig
   module Catalog
     # One model's facts: limits, input modalities, the reasoning and caching it
     # takes, and its prices (upstream `catalog::ModelSpec`). Built by `Catalog`
-    # from its data; `#validate` (v0.44.0 Phase 3's next slice) checks a
-    # request's generation options against it.
+    # from its data; `#validate` checks a request's generation options against it
+    # before anything is sent.
     struct ModelSpec
       # The provider's own model id.
       getter id : String
@@ -58,6 +60,26 @@ module Crig
         @deprecated : Bool = false,
         @sampling : Sampling? = nil,
       )
+      end
+
+      # Checks `options` against what the model takes: `reasoning` against
+      # `#reasoning` and `cache` against `#caching`. The refusal names the
+      # option, the provider's vendor and this model, or nil when the model takes
+      # everything the request sets. A reasoning row with no reasoning options
+      # refuses every reasoning value (see `ReasoningSupport`).
+      def validate(options : Completion::Options::GenerationOptions) : Completion::Options::UnsupportedOption?
+        if reasoning = options.reasoning
+          if reason = @reasoning.refusal(reasoning)
+            return Completion::Options::UnsupportedOption.new(
+              "reasoning", @provider.vendor, @id, reason,
+            )
+          end
+        end
+        if cache = options.cache
+          if reason = @caching.refusal(cache)
+            Completion::Options::UnsupportedOption.new("cache", @provider.vendor, @id, reason)
+          end
+        end
       end
     end
   end
