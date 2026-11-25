@@ -10,6 +10,7 @@ require "../../../telemetry/gen_ai_operation"
 require "../config"
 require "../interactions_api"
 require "./interactions_decoder"
+require "./interactions_document"
 
 module Crig
   module Providers
@@ -45,12 +46,11 @@ module Crig
 
             include Crig::Wire::Document::Reassembling(Frame)
 
-            # The document this wire's frames rebuild (upstream
-            # `Wire::Reassembler`): it records none until this family's rebuild
-            # lands, so a streamed reply states `raw` as `null`
-            # (`plans/v44.md` Phase 5).
+            # The interaction resource this wire's frames rebuild (upstream
+            # `Wire::Reassembler`), so a streamed reply's `raw` is the resource
+            # a unary reply states.
             def reassembler : Crig::Wire::Document::Reassemble(Frame)
-              Crig::Wire::Document::Unreassembled(Frame).new
+              InteractionsDocument.new
             end
 
             alias Payload = Crig::Wire::Encoded
@@ -138,12 +138,11 @@ module Crig
             alias Op = Crig::Operation::Completion
             alias Frame = Crig::HttpClient::WireFrame
 
-            # The document this wire's frames rebuild (upstream
-            # `Wire::Reassembler`): it records none until this family's rebuild
-            # lands, so a streamed reply states `raw` as `null`
-            # (`plans/v44.md` Phase 5).
+            # The interaction resource this wire's frames rebuild (upstream
+            # `Wire::Reassembler`), so a streamed reply's `raw` is the resource
+            # a unary reply states.
             def reassembler : Crig::Wire::Document::Reassemble(Frame)
-              Crig::Wire::Document::Unreassembled(Frame).new
+              InteractionsDocument.new
             end
 
             alias Payload = Crig::Wire::Encoded

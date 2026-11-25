@@ -301,11 +301,13 @@ describe InteractionsWire::InteractionsDecoder do
       interaction.is_terminal.should be_true
 
       streamed_response = gemini_interactions_stream(streamed, "gemini-3-flash-preview")
-      # A streamed reply's native record is the envelope, so the resource is
-      # under `interaction`.
-      record = JSON.parse(streamed_response.raw_response.to_json)
-      InteractionsWire::Interaction.from_json(record["interaction"].to_json)
-        .id.should eq("v1_REDACTED_1")
+      # A streamed reply's document is the resource too: the wire's reassembler
+      # rebuilds the steps `interaction.completed` leaves out.
+      rebuilt = InteractionsWire::Interaction.from_json(streamed_response.raw_response.to_json)
+      rebuilt.id.should eq("v1_REDACTED_1")
+      rebuilt.model.should eq("gemini-3-flash-preview")
+      rebuilt.is_terminal.should be_true
+      rebuilt.steps.map(&.kind).should eq(interaction.steps.map(&.kind))
     end
   end
 end

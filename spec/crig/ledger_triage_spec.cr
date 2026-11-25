@@ -321,7 +321,10 @@ require "../spec_helper"
 # rebuild, its seven cells (every Messages dialect included), the shared
 # `Operation::Completion.merge` the deltas fold through, and the `fallback`
 # content block the document has to keep.
-private LEDGER_UNTRIAGED_LIMIT = 889
+# Then 889 -> 881 with Phase 5's seventh slice, Gemini's Interactions document:
+# the rebuild, its six cells, the shape-only route (`InteractionsFrame.route`)
+# its document reads, and the decoder's interim native record it retires.
+private LEDGER_UNTRIAGED_LIMIT = 881
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

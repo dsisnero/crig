@@ -8,7 +8,6 @@ require "../../../operation/finish"
 require "../../../operation/turn"
 require "../../../completion/message"
 require "../../internal/thoughts"
-require "../streaming"
 require "./step"
 require "./content_delta"
 require "./interaction_sse_event"
@@ -212,8 +211,9 @@ module Crig
           end
 
           # The provider's end: every still-pending call closes, the open text
-          # and reasoning parts close, and the native record the reply built
-          # becomes its provider document.
+          # and reasoning parts close, and the reply ends with the status-derived
+          # finish reason. The reply's provider document is the wire's
+          # reassembler's (`InteractionsDocument`), so the decoder writes none.
           private def finish_interaction(interaction : Interaction, writer : Writer) : Crig::Wire::Flow
             # Provider completion finalizes calls even without step.stop.
             writer.pending_calls.each do |index|
@@ -224,18 +224,12 @@ module Crig
             @thoughts.close(writer, nil)
 
             model_version = interaction.model
-            native = Streaming::StreamingCompletionResponse.new(
-              usage: interaction.usage,
-              interaction: interaction,
-              model_version: model_version,
-            )
-            writer.raw(JSON.parse(native.to_json))
             # The lifecycle status supplies the finish reason; an absent status
             # stays unknown.
             reason = interaction.status.try { |status| Crig::Providers::Gemini::Interactions.map_interaction_status(status) }
             writer.end(
               Crig::Operation::Finish.new(
-                usage: native.token_usage || Crig::Completion::Usage.new,
+                usage: interaction.token_usage || Crig::Completion::Usage.new,
                 reason: reason,
                 response_id: interaction.id,
                 model: model_version,

@@ -1896,11 +1896,11 @@ module Crig
 end
 
 require "./interactions_api/step"
-require "./interactions_api/streaming"
 require "./interactions_api/frame_fields"
 require "./interactions_api/content_delta"
 require "./interactions_api/interaction_sse_event"
 require "./interactions_api/interactions_event"
 require "./interactions_api/interactions_frame"
+require "./interactions_api/interactions_document"
 require "./interactions_api/interactions_decoder"
 require "./interactions_api/interactions_wire"

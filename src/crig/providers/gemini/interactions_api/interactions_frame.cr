@@ -34,6 +34,30 @@ module Crig
           # interaction itself, not a malformed event.
           INTERACTION_MARKER_KEYS = %w[steps status usage object id]
 
+          # The shape of one frame, decided without decoding it (upstream's
+          # `InteractionsEvent`, which keeps an event's fields verbatim and a
+          # whole resource as the map it states).
+          enum Shape
+            # A tagged event whose tag this wire models.
+            Event
+            # The whole interaction resource.
+            Whole
+            # No shape this client knows: an unlisted tag, the sentinel, or JSON
+            # that is no object.
+            Unrecognized
+          end
+
+          # One routed frame: its shape, the event's `event_type` when it is an
+          # event, and the frame as the provider stated it.
+          struct Routed
+            getter shape : Shape
+            getter event_type : String?
+            getter value : JSON::Any?
+
+            def initialize(@shape : Shape, @event_type : String? = nil, @value : JSON::Any? = nil)
+            end
+          end
+
           # A frame as the wire decoded it: one SSE event or the whole resource.
           def self.classify(data : String) : Crig::Wire::WireEvent(InteractionsEvent)
             Crig::Providers::Internal::Wire.classify_or_untagged(
@@ -42,6 +66,29 @@ module Crig
               ->(frame : String) { classify_tagged(frame) },
               ->(frame : String) { classify_whole(frame) },
             )
+          end
+
+          # What `data` is, by shape alone. The decoder additionally decodes an
+          # event's payload into the chunk it folds; a reply's document needs
+          # only the shape, because it rebuilds the resource from the fields the
+          # provider stated — including a delta kind this wire's typed
+          # vocabulary does not model yet.
+          def self.route(data : String) : Routed
+            value =
+              begin
+                JSON.parse(data)
+              rescue JSON::ParseException
+                return Routed.new(Shape::Unrecognized)
+              end
+            fields = value.as_h? || return Routed.new(Shape::Unrecognized)
+            if event_type = fields["event_type"]?.try(&.as_s?)
+              return Routed.new(Shape::Unrecognized) unless KNOWN_EVENT_TYPES.includes?(event_type)
+
+              return Routed.new(Shape::Event, event_type, value)
+            end
+            return Routed.new(Shape::Unrecognized) unless marker_key?(fields)
+
+            Routed.new(Shape::Whole, value: value)
           end
 
           # A `event_type`-tagged frame: a known tag must decode fully, an
@@ -64,6 +111,10 @@ module Crig
             ) do |json|
               InteractionsEvent.whole(Interaction.from_json(json))
             end
+          end
+
+          private def self.marker_key?(fields : Hash(String, JSON::Any)) : Bool
+            fields.keys.any? { |key| INTERACTION_MARKER_KEYS.includes?(key) }
           end
         end
       end
