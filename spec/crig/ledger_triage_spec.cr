@@ -264,7 +264,12 @@ require "../spec_helper"
 # five cells. The one that stays is Phase 5's response door, with its read pinned
 # against the same Copilot recording in
 # `spec/crig/providers/azure/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1096
+# Then 1,096 -> 1,078 with Phase 4's seventeenth, MiniMax's: its thirteen
+# extension declarations, the provider name its marker reports, and four of its
+# six cells (both routes' option cells plus the reserved-leaf walk and the
+# field-setter law). The two that stay are Phase 5's response door, their reads
+# pinned in `spec/crig/providers/minimax/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1078
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

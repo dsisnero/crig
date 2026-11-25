@@ -10,6 +10,10 @@ module Crig
       GLOBAL_ANTHROPIC_API_BASE_URL = "https://api.minimax.io/anthropic"
       CHINA_ANTHROPIC_API_BASE_URL  = "https://api.minimaxi.com/anthropic"
 
+      # The provider name both of its wires report (upstream
+      # `providers/minimax.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "minimax"
+
       MINIMAX_M2_7           = "MiniMax-M2.7"
       MINIMAX_M2_7_HIGHSPEED = "MiniMax-M2.7-highspeed"
       MINIMAX_M2_5           = "MiniMax-M2.5"
