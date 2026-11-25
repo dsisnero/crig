@@ -229,7 +229,12 @@ require "../spec_helper"
 # two cells that stay are Phase 5's — one reads off the response door, the other
 # is in the streamed-extras parity list — and the read itself is pinned by
 # `spec/crig/providers/deepseek/extension_spec.cr` meanwhile.
-private LEDGER_UNTRIAGED_LIMIT = 1184
+# Then 1,184 -> 1,176 with Phase 4's tenth, Perplexity's: its seven extension
+# declarations and the provider name its marker reports. Both of its cells stay
+# in Phase 5 (the unary one reads off the response door and checks a foreign
+# marker, the streamed one is in the parity list), and the read is pinned by the
+# same recording's cell in `spec/crig/providers/perplexity/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1176
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -5,8 +5,9 @@ module Crig
     module Perplexity
       PERPLEXITY_API_BASE_URL = "https://api.perplexity.ai"
 
-      struct PerplexityExt
-      end
+      # The provider name its wire reports (upstream
+      # `providers/perplexity.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "perplexity"
 
       struct PerplexityBuilder
       end
