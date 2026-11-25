@@ -136,9 +136,12 @@ describe Crig::Providers::Typesafeai::JevConfig do
 
   # upstream `recorded_mixed_batch`
   it "folds the recorded mixed batch" do
-    transport = WireSpecStreamTransport.new(
+    # A unary reply's document is the body the transport states, as a real HTTP
+    # reply does (a JSON wire names no reassembler).
+    transport = WireSpecLocalTransport.new(
       [Crig::HttpClient::WireFrame.text(JEV_TRIAGE_REPLY)],
-      "typesafe-request-1",
+      request_id: "typesafe-request-1",
+      document: JSON.parse(JEV_TRIAGE_REPLY),
     )
     response = Crig::Driver::Model.new(jev_config, transport).call(jev_request)
 

@@ -30,13 +30,15 @@ describe "Driver model (v0.43)" do
       response.raw.should eq(document)
     end
 
-    it "falls back to the decoder's document when the transport reported none" do
+    # One rule: the transport's whole body, else the wire's reassembler. A
+    # decoder keeps no document beside them (upstream's `Opened` owns it).
+    it "states no document when neither the transport nor the wire states one" do
       transport = WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(%({"text":"hi"}))])
       model = Crig::Driver::Model.new(WireSpecDocWire.new, transport)
 
       response = model.call("say hi")
 
-      response.raw.should eq(JSON.parse(%({"text":"hi"})))
+      response.raw.should eq(JSON.parse("null"))
       response.provider_request_id.should be_nil
     end
 

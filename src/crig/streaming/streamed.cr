@@ -25,6 +25,9 @@ module Crig
       @done : Bool
       @source_ended : Bool
       @failed : Exception?
+      # The reply's document, recorded once it ends (upstream `Streamed`'s
+      # `raw`): a reply still open states none.
+      @document : JSON::Any?
 
       def initialize(
         @shared : Crig::Wire::Shared(Op, E, EndT, F),
@@ -35,6 +38,7 @@ module Crig
         @done = false
         @source_ended = false
         @failed = nil
+        @document = nil
         @frames_pulled = 0
       end
 
@@ -62,11 +66,14 @@ module Crig
           @source_ended = true unless pull
         end
         @done = true
+        capture_document
         close_attempt(end_ending)
         nil
       rescue error : Exception
         @failed = error
         @done = true
+        # A reply cut short or failed still states what arrived.
+        capture_document
         close_attempt(error_ending(error))
         raise error
       end
@@ -166,17 +173,23 @@ module Crig
       private def current_reply : Crig::Wire::Reply
         Crig::Wire::Reply.new(
           provider: @provider,
-          raw: reply_document,
+          raw: @document || JSON::Any.new(nil),
           provider_request_id: @shared.request_id,
           api: @api,
         )
       end
 
-      # The reply's provider document so far (upstream's reassembler `finish`,
-      # recorded once the reply ends): the transport's whole body when it
-      # reported one, else what the wire rebuilt from the frames.
+      # The reply's provider document (upstream's reassembler `finish`, recorded
+      # once the reply ends): the transport's whole body when it reported one,
+      # else what the wire rebuilt from the frames.
       protected def reply_document : JSON::Any
-        @shared.document || @shared.raw || JSON::Any.new(nil)
+        @shared.document || JSON::Any.new(nil)
+      end
+
+      # Record the reply's document, once: the first end — finished, cut or
+      # failed — is the one whose document the reply states.
+      private def capture_document : Nil
+        @document ||= reply_document
       end
     end
   end

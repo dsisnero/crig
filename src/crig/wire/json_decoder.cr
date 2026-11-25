@@ -5,8 +5,8 @@ require "../http_client/framing"
 module Crig
   module Wire
     # The decoder of a reply that is one JSON document (upstream `wire::Json`,
-    # #2613): the document is the operation's end, and is kept as the reply's
-    # `raw`.
+    # #2613): the document is the operation's end. The reply's `raw` is the
+    # driver's to record (the transport's whole body), never the decoder's.
     #
     # `EndT` is the operation's end type; it must decode from JSON
     # (`JSON::Serializable`) and need not be the response type, which the fold
@@ -29,8 +29,7 @@ module Crig
       end
 
       def decode(event : Tuple(EndT, JSON::Any), writer : OutT) : Flow
-        end_value, document = event
-        writer.raw(document)
+        end_value, _document = event
         writer.end(end_value)
       end
     end

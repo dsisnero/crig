@@ -24,7 +24,6 @@ describe "Wire reply core (v0.43)" do
       shared.fold.should be_a(WireSpecFold)
       shared.items.should be_empty
       shared.end_value.should be_nil
-      shared.raw.should be_nil
       shared.request_id.should be_nil
       shared.document.should be_nil
       shared.route.should eq("")
@@ -32,14 +31,6 @@ describe "Wire reply core (v0.43)" do
   end
 
   describe Crig::Wire::Out do
-    it "records the reply's provider document as the raw body" do
-      shared = wire_spec_shared
-      writer = WireSpecOut.new(shared)
-      document = JSON.parse(%({"text":"hi"}))
-      writer.raw(document)
-      shared.raw.should eq(document)
-    end
-
     it "ends the reply with the provider's end" do
       shared = wire_spec_shared
       writer = WireSpecOut.new(shared)

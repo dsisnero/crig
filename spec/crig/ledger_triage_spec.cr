@@ -337,7 +337,9 @@ require "../spec_helper"
 # harness, its two declarations and its four cells.
 # Then 845 -> 836 with Phase 5's twelfth slice, the nine streamed-extras parity
 # cells (each folds one turn both ways and compares the typed extras).
-private LEDGER_UNTRIAGED_LIMIT = 836
+# Then 836 -> 834 with Phase 5's thirteenth slice, the driver's one-step fold: the
+# interim decoder-record channel retired and the two document cells it makes true.
+private LEDGER_UNTRIAGED_LIMIT = 834
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

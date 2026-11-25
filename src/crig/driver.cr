@@ -79,9 +79,8 @@ module Crig
 
     # Fold a fed reply (upstream `driver::settle`): absorb its event items
     # into the fold, then finish it with the provider's end and the driver's
-    # facts. The reply's `raw` stands unless it is null, when the decoder's
-    # record does — an interim the family reassemblers in `plans/v44.md` Phase 5
-    # retire, one wire at a time.
+    # facts. The reply's `raw` is what the driver recorded — the transport's
+    # whole body, or the wire's reassembler — and no decoder keeps one beside it.
     def self.settle(
       shared : Wire::Shared(Op, E, EndT, F),
       reply : Wire::Reply,
@@ -89,15 +88,8 @@ module Crig
       shared.items.each do |item|
         shared.fold.absorb(item.event.as(E)) if item.kind.event?
       end
-      raw = reply.raw.raw.nil? ? (shared.raw || JSON::Any.new(nil)) : reply.raw
-      final = Wire::Reply.new(
-        provider: reply.provider,
-        raw: raw,
-        provider_request_id: reply.provider_request_id,
-        api: reply.api,
-      )
       end_value = shared.end_value || raise Crig::ProviderError.truncated
-      shared.fold.finish(end_value, final)
+      shared.fold.finish(end_value, reply)
     end
 
     # Decode a reply whose frames are already in hand through `wire`'s decoder

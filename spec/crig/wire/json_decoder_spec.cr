@@ -35,7 +35,7 @@ describe Crig::Wire::Json do
     event.known.not_nil![0].text.should eq("hi")
   end
 
-  it "writes the document as raw and ends the reply with the end" do
+  it "ends the reply with the end the document states" do
     shared = wire_spec_shared
     writer = WireSpecOut.new(shared)
 
@@ -43,7 +43,8 @@ describe Crig::Wire::Json do
 
     flow.ended?.should be_true
     shared.end_value.not_nil!.text.should eq("hi")
-    shared.raw.not_nil!.as_h["text"].should eq(JSON::Any.new("hi"))
+    # The reply's `raw` is the driver's to record, never the decoder's.
+    shared.document.should be_nil
   end
 
   it "reports a truncated reply when the frames ran out without an end" do

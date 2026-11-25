@@ -57,17 +57,10 @@ module Crig
         end
       end
 
-      # The transport's whole body wins; else the wire's rebuild; else the
-      # decoder's interim record (`plans/v44.md` Phase 5 retires that fallback as
-      # each family's rebuild lands).
+      # The transport's whole body wins; else the wire's rebuild, which states
+      # `null` itself when it recorded nothing.
       protected def reply_document : JSON::Any
-        document = @shared.document
-        return document if document
-
-        rebuilt = @reassemble.finish
-        return rebuilt unless rebuilt.raw.nil?
-
-        @shared.raw || JSON::Any.new(nil)
+        @shared.document || @reassemble.finish
       end
 
       private def ensure_open : Nil

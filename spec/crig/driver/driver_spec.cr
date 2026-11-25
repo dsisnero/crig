@@ -85,11 +85,10 @@ describe Crig::Driver do
   end
 
   describe ".settle" do
-    it "finishes the reply with the driver's facts when it reported a raw body" do
+    it "finishes the reply with the driver's facts" do
       fold = WireSpecRecordingFold(WireSpecEcho).new
       shared = wire_spec_recording_shared(fold)
       shared.end_value = WireSpecEnd.new("hi")
-      shared.raw = JSON.parse(%({"decoder":true}))
 
       response = Crig::Driver.settle(
         shared,
@@ -107,15 +106,15 @@ describe Crig::Driver do
       last.raw.should eq(JSON.parse(%({"driver":true})))
     end
 
-    it "falls back to the decoder's recorded raw when the reply's raw is null" do
+    # The driver's rule is one step: what it recorded is the reply's document.
+    it "states no document when the reply recorded none" do
       fold = WireSpecRecordingFold(WireSpecEcho).new
       shared = wire_spec_recording_shared(fold)
       shared.end_value = WireSpecEnd.new("hi")
-      shared.raw = JSON.parse(%({"decoder":true}))
 
       Crig::Driver.settle(shared, Crig::Wire::Reply.new(provider: "echo"))
 
-      fold.last_reply.not_nil!.raw.should eq(JSON.parse(%({"decoder":true})))
+      fold.last_reply.not_nil!.raw.should eq(JSON.parse("null"))
     end
   end
 end

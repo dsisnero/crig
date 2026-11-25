@@ -21,6 +21,16 @@ class WireSpecStreamFold(Op)
     end_value.raw = reply.raw
     end_value
   end
+
+  # What arrived so far: the provider's end when it came, else nothing yet.
+  def partial(end_value : Op::End?, reply : Crig::Wire::Reply) : Op::Response
+    answer = end_value || WireSpecStampedAnswer.new
+    answer.text = "#{@absorbed}#{answer.text}"
+    answer.provider = reply.provider
+    answer.provider_request_id = reply.provider_request_id
+    answer.raw = reply.raw
+    answer
+  end
 end
 
 # A streaming operation whose events are text fragments and whose end is the
@@ -66,10 +76,13 @@ class WireSpecStreamWire
 
   include Crig::Wire::Document::Reassembling(Frame)
 
-  # The spec wire's reply carries the transport's document and nothing
-  # rebuilt (a completion wire states its own reassembler).
+  # The reassembler this wire names: none by default (the transport's document
+  # is the reply's), or the one a cell hands in.
+  def initialize(@reassembler : Crig::Wire::Document::Reassemble(Frame) = Crig::Wire::Document::Unreassembled(Frame).new)
+  end
+
   def reassembler : Crig::Wire::Document::Reassemble(Frame)
-    Crig::Wire::Document::Unreassembled(Frame).new
+    @reassembler
   end
 
   alias Payload = Crig::Wire::Encoded
@@ -111,4 +124,30 @@ end
 
 def stream_frames(*texts : String) : Array(Crig::HttpClient::WireFrame)
   texts.map { |text| Crig::HttpClient::WireFrame.text(text) }.to_a
+end
+
+# The document an echo reply's frames add up to: the text of every delta, joined
+# (upstream `driver/tests.rs`'s `EchoDocument`, in miniature).
+class WireSpecEchoDocument
+  include Crig::Wire::Document::Reassemble(Crig::HttpClient::WireFrame)
+
+  @text : String?
+
+  def initialize
+    @text = nil
+  end
+
+  def absorb(frame : Crig::HttpClient::WireFrame) : Nil
+    text = frame.as_str
+    return if text == "stop"
+
+    @text = (@text || "") + text
+  end
+
+  def finish : JSON::Any
+    text = @text
+    return JSON::Any.new(nil) if text.nil?
+
+    JSON::Any.new({"type" => JSON::Any.new("message"), "text" => JSON::Any.new(text)})
+  end
 end

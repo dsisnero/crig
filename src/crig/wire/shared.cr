@@ -17,9 +17,6 @@ module Crig
       getter items : Deque(Streaming::Item(E))
       # The provider's end, once the reply ended.
       property end_value : EndT?
-      # The reply's provider document (a completion's `raw`), when the decoder
-      # recorded one.
-      property raw : JSON::Any?
       # The provider's transport request id from the reply headers.
       property request_id : String?
       # The whole reply body as one document, when the transport reported it.
@@ -35,7 +32,6 @@ module Crig
       )
         @items = Deque(Streaming::Item(E)).new
         @end_value = nil
-        @raw = nil
       end
     end
   end

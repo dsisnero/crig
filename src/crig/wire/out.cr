@@ -25,11 +25,6 @@ module Crig
         Flow::Ended
       end
 
-      # Record the reply's provider document, the response's `raw`.
-      def raw(document : JSON::Any) : Nil
-        @shared.raw = document
-      end
-
       # A payload the provider sent that this decoder does not model. It
       # reaches the consumer as an unknown item.
       def unknown(payload : Streaming::UnknownPayload) : Nil
