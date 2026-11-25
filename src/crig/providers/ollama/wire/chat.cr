@@ -49,7 +49,14 @@ module Crig
           end
 
           def describe : Crig::Wire::Descriptor
-            Crig::Wire::Descriptor.new(Crig::Providers::Ollama::PROVIDER_NAME).model(@model)
+            Crig::Wire::Descriptor.new(Crig::Providers::Ollama::PROVIDER_NAME)
+              .model(@model)
+              # The typed-options route this wire reads beside the shared section:
+              # this wire speaks the native API (`/api/chat`), which is the route
+              # the extension's model parameters are keyed by; the `/v1` route
+              # lands with this family's provider phase. The two are asserted
+              # together in `spec/crig/providers/ollama/extension_spec.cr`.
+              .api("ollama.chat")
           end
 
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload

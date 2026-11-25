@@ -1,0 +1,189 @@
+require "../../../spec_helper"
+
+# Ported from `providers/ollama/extension/tests.rs` (upstream v0.44 #2750):
+# Ollama's model parameters as the `options` object the merge writes, its
+# top-level knobs, the raw-above-typed law, the reserved-leaf walk, and the
+# extras read from a final record built here (no Ollama recording carries log
+# probabilities — upstream's cell builds the same one).
+#
+# Three upstream cells stay `missing` and are registered in **Phase 10**, this
+# family's wire phase, because each needs the OpenAI-compatible `/v1` route this
+# build does not have: `keep_alive_goes_top_level_on_both_routes`,
+# `the_native_section_is_skipped_on_v1` and `model_options_join_the_request_options`
+# (the last asserts the wire merging the model parameters with the ones its
+# mapped generation options write). Their portable halves are pinned here.
+private alias OllamaOptions = Crig::Providers::Ollama::OllamaOptions
+private alias OllamaNative = Crig::Providers::Ollama::OllamaNative
+private alias OllamaShared = Crig::Providers::Ollama::OllamaShared
+private alias OllamaExtras = Crig::Providers::Ollama::OllamaExtras
+private alias OllamaExtension = Crig::Providers::Ollama::Extension
+private alias Ollama = Crig::Providers::Ollama
+
+private OLLAMA_MODEL = "qwen3:8b"
+
+private def ollama_wire(model : String = OLLAMA_MODEL)
+  # The port's config has one route, and it is the native `/api/chat` one.
+  Ollama::OllamaConfig.new.completion(model)
+end
+
+private def ollama_body(options : OllamaOptions) : Crig::Completion::Options::FinalBody
+  extension_body(ollama_wire, options)
+end
+
+# The `options` object the merge writes for `options`.
+private def ollama_options_sent(options : OllamaOptions) : JSON::Any
+  ollama_body(options)["options"].not_nil!
+end
+
+describe "Ollama's provider extension" do
+  it "names its provider, its options and its extras" do
+    OllamaExtension::PROVIDER.should eq("ollama")
+    OllamaExtension::Options.new.provider.should eq(OllamaExtension::PROVIDER)
+
+    # The key must be the name the wire reports, or the merge never reads the
+    # entry. Like Cohere, Ollama has no `ProviderId` selection while this build
+    # serves it natively (Phase 11 registers the OpenAI-shaped one, and the
+    # catalog's section joins with it).
+    ollama_wire.describe.name.should eq(OllamaExtension::PROVIDER)
+    Crig::Providers::Registry::ProviderId.catalog(OllamaExtension::PROVIDER).should be_nil
+
+    # The native section's key is the API the port's chat wire states.
+    ollama_wire.describe.api.should eq("ollama.chat")
+    OllamaExtension::Extras.from_reply("ollama.chat", JSON.parse("{}")).eval_count.should be_nil
+  end
+
+  # The upstream cell also asserts the `/v1` body; its native half is pinned here.
+  it "sends keep_alive at the top level, as a duration or a count of seconds" do
+    ollama_body(OllamaOptions.new.keep_alive(Ollama::KeepAlive.duration("5m")))["keep_alive"]
+      .not_nil!.as_s.should eq("5m")
+    ollama_body(OllamaOptions.new.keep_alive(Ollama::KeepAlive.seconds(-1_i64)))["keep_alive"]
+      .not_nil!.as_i.should eq(-1)
+  end
+
+  it "puts num_ctx in options" do
+    ollama_options_sent(OllamaOptions.new.num_ctx(4096_i64)).to_json.should eq(%({"num_ctx":4096}))
+  end
+
+  it "puts num_keep in options" do
+    ollama_options_sent(OllamaOptions.new.num_keep(4_i64)).to_json.should eq(%({"num_keep":4}))
+  end
+
+  it "puts top_k in options" do
+    ollama_options_sent(OllamaOptions.new.top_k(20_i64)).to_json.should eq(%({"top_k":20}))
+  end
+
+  it "puts min_p in options" do
+    ollama_options_sent(OllamaOptions.new.min_p(0.05)).to_json.should eq(%({"min_p":0.05}))
+  end
+
+  it "puts repeat_penalty in options" do
+    ollama_options_sent(OllamaOptions.new.repeat_penalty(1.1)).to_json.should eq(%({"repeat_penalty":1.1}))
+  end
+
+  it "puts repeat_last_n in options" do
+    ollama_options_sent(OllamaOptions.new.repeat_last_n(-1_i64)).to_json.should eq(%({"repeat_last_n":-1}))
+  end
+
+  it "puts num_gpu in options" do
+    ollama_options_sent(OllamaOptions.new.num_gpu(10_i64)).to_json.should eq(%({"num_gpu":10}))
+  end
+
+  it "puts num_thread in options" do
+    ollama_options_sent(OllamaOptions.new.num_thread(8_i64)).to_json.should eq(%({"num_thread":8}))
+  end
+
+  # The parameters accumulate in one object, and an empty one is left out.
+  it "collects the model parameters in one options object" do
+    body = ollama_body(OllamaOptions.new.num_ctx(4096_i64).top_k(20_i64))
+    body["options"].not_nil!.to_json.should eq(%({"num_ctx":4096,"top_k":20}))
+    ollama_body(OllamaOptions.new)["options"].should be_nil
+    Ollama::ModelOptions.new.empty?.should be_true
+    Ollama::ModelOptions.new.num_gpu(1_i64).empty?.should be_false
+  end
+
+  it "sends logprobs at the top level, writing the false" do
+    ollama_body(OllamaOptions.new.logprobs(true))["logprobs"].not_nil!.as_bool.should be_true
+    ollama_body(OllamaOptions.new.logprobs(false))["logprobs"].not_nil!.as_bool.should be_false
+  end
+
+  it "sends top_logprobs at the top level" do
+    ollama_body(OllamaOptions.new.top_logprobs(2_i64))["top_logprobs"].not_nil!.as_i.should eq(2)
+  end
+
+  # Raw `additional_params` sit above the typed layer wherever they share a leaf
+  # at the top level. The `options` half of upstream's cell needs the wire's
+  # `RawAt::Split` (its `num_ctx` belongs inside `options`), which is Phase 5's
+  # one-raw-shape adoption, so it is registered there.
+  it "lets raw parameters beat the typed ones at the top level" do
+    request = extension_request(
+      OllamaOptions.new.num_ctx(4096_i64).logprobs(true),
+      additional_params: JSON.parse(%({"logprobs": false})),
+    )
+    body = Crig::Completion::Options::FinalBody.request_params(ollama_wire, request) do |_input|
+      {} of String => JSON::Any
+    end
+    body["logprobs"].not_nil!.as_bool.should be_false
+    body["options"].not_nil!.to_json.should eq(%({"num_ctx":4096}))
+  end
+
+  # Every field set at once writes no leaf a mapped option or the request owns.
+  it "writes no reserved leaf" do
+    options = OllamaOptions.new
+      .keep_alive(Ollama::KeepAlive.duration("5m"))
+      .num_ctx(4096_i64)
+      .num_keep(4_i64)
+      .top_k(20_i64)
+      .min_p(0.05)
+      .repeat_penalty(1.1)
+      .repeat_last_n(64_i64)
+      .num_gpu(10_i64)
+      .num_thread(8_i64)
+      .logprobs(true)
+      .top_logprobs(2_i64)
+    extension_assert_no_reserved_leaf([ollama_wire], options)
+  end
+
+  # Built here, not recorded: no Ollama recording carries log probabilities.
+  it "reads a native reply's log probabilities" do
+    raw = JSON.parse(%({
+      "model": "qwen3:4b",
+      "done": true,
+      "done_reason": "stop",
+      "eval_count": 1,
+      "logprobs": [{
+        "token": "Hi",
+        "logprob": -0.25,
+        "bytes": [72, 105],
+        "top_logprobs": [{"token": "Hello", "logprob": -1.5, "bytes": [72]}]
+      }]
+    }))
+    extras = OllamaExtras.from_reply("ollama.chat", raw)
+    extras.done_reason.should eq("stop")
+    extras.eval_count.should eq(1)
+    logprob = extras.logprobs.not_nil!.first
+    logprob.token.should eq("Hi")
+    logprob.logprob.should eq(-0.25)
+    logprob.bytes.should eq([72_i64, 105_i64])
+    top = logprob.top_logprobs.not_nil!.first
+    top.token.should eq("Hello")
+    top.logprob.should eq(-1.5)
+    top.bytes.should eq([72_i64])
+    top.top_logprobs.should be_nil
+
+    # A field of another shape is an error, as upstream's `Deserialize` makes it.
+    expect_raises(JSON::ParseException) { OllamaExtras.from_reply("ollama.chat", JSON.parse(%({"eval_count": "x"}))) }
+  end
+
+  # The setter law: a field setter equals the section form it writes, and the
+  # section keeps the two households apart.
+  it "keeps the shared and native fields in their own sections" do
+    sections = OllamaOptions.new.keep_alive(Ollama::KeepAlive.duration("5m")).num_ctx(4096_i64).sections
+    sections["*"].not_nil!.to_json.should eq(%({"keep_alive":"5m"}))
+    sections["ollama.chat"].not_nil!.to_json.should eq(%({"options":{"num_ctx":4096}}))
+    OllamaOptions.new.sections["*"].not_nil!.as_h.not_nil!.should be_empty
+    OllamaOptions.new.sections["ollama.chat"].not_nil!.as_h.not_nil!.should be_empty
+    OllamaShared.new.keep_alive(Ollama::KeepAlive.seconds(0_i64)).keep_alive.not_nil!
+      .kind.should eq(Ollama::KeepAlive::Kind::Seconds)
+    OllamaNative.new.logprobs(false).logprobs.should be_false
+  end
+end

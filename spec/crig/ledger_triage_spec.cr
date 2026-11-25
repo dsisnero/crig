@@ -295,7 +295,15 @@ require "../spec_helper"
 # twelve of its fourteen cells. `extras_from_a_unary_recording` stays in Phase 5
 # with its read pinned against the same recording, and its streamed twin was
 # already registered there.
-private LEDGER_UNTRIAGED_LIMIT = 974
+# Then 974 -> 937 with Phase 4's twenty-second and last, Ollama's: its
+# twenty-five extension declarations and twelve of its sixteen cells (the eight
+# model parameters, both top-level knobs, the reserved-leaf walk and the extras
+# read from a record built as upstream builds it). Four stay registered — three in
+# Phase 10, which owns its `/v1` route and its mapped generation options, and
+# `raw_beats_typed` in Phase 5, because its raw `num_ctx` lands inside `options`
+# only once the wire states `RawAt::Split` — with their portable halves pinned in
+# `spec/crig/providers/ollama/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 937
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
