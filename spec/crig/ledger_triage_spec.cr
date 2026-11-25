@@ -237,7 +237,12 @@ require "../spec_helper"
 # Then 1,176 -> 1,166 with Phase 4's eleventh, ChatGPT's: its seven extension
 # declarations, the provider name its marker reports (whose row used to cite a
 # directory) and both of its cells, which need no door.
-private LEDGER_UNTRIAGED_LIMIT = 1166
+# Then 1,166 -> 1,159 with Phase 4's twelfth, Copilot's: its seven extension
+# declarations, with all three of its cells in Phase 5 (two read off the response
+# door — one on each route — and the third is the streamed parity) and their
+# reads pinned against the same recordings in
+# `spec/crig/providers/copilot/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1159
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

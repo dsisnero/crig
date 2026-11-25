@@ -5,6 +5,7 @@ end
 
 require "./providers/internal"
 require "./providers/copilot"
+require "./providers/copilot/extension"
 require "./providers/chatgpt"
 require "./providers/chatgpt/extension"
 require "./providers/anthropic"
