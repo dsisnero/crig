@@ -333,7 +333,9 @@ require "../spec_helper"
 # record it retires.
 # Then 853 -> 852 with Phase 5's tenth slice, Cohere's router: the one
 # reassembler that hands each frame to the API whose shape it has.
-private LEDGER_UNTRIAGED_LIMIT = 852
+# Then 852 -> 845 with Phase 5's eleventh slice, the one `raw` shape: the parity
+# harness, its two declarations and its four cells.
+private LEDGER_UNTRIAGED_LIMIT = 845
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

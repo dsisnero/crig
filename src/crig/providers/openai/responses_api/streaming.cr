@@ -307,6 +307,22 @@ module Crig
         end
       end
 
+      # A summary text `.done` event: the summary the stream already delivered
+      # in fragments, restated whole (upstream ignores the frame; this wire's
+      # typed vocabulary still has to name its shape).
+      struct SummaryTextDoneChunk
+        include JSON::Serializable
+
+        @[JSON::Field(key: "summary_index")]
+        getter summary_index : Int64
+        @[JSON::Field(key: "sequence_number")]
+        getter sequence_number : Int64
+        getter text : String
+
+        def initialize(@summary_index : Int64, @sequence_number : Int64, @text : String)
+        end
+      end
+
       struct OutputItemAdded
         getter message : StreamingItemDoneOutput
 
@@ -399,9 +415,9 @@ module Crig
       end
 
       struct ReasoningSummaryTextDone
-        getter chunk : SummaryTextChunk
+        getter chunk : SummaryTextDoneChunk
 
-        def initialize(@chunk : SummaryTextChunk)
+        def initialize(@chunk : SummaryTextDoneChunk)
         end
       end
 
@@ -488,7 +504,7 @@ module Crig
           when "response.reasoning_summary_text.delta"
             ReasoningSummaryTextDelta.new(SummaryTextChunk.from_json(value.to_json))
           when "response.reasoning_summary_text.done"
-            ReasoningSummaryTextDone.new(SummaryTextChunk.from_json(value.to_json))
+            ReasoningSummaryTextDone.new(SummaryTextDoneChunk.from_json(value.to_json))
           when "response.reasoning_text.delta"
             ReasoningTextDelta.new(DeltaTextChunkWithItemId.from_json(value.to_json))
           when "response.reasoning_text.done"
