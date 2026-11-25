@@ -20,6 +20,7 @@ module Crig
         @decoder : Crig::Wire::Decoder(Op, DE, Frame, OutT),
         provider : String,
         observation : Crig::Observe::AdapterContext? = nil,
+        @reassemble : Crig::Wire::Document::Reassemble(Frame) = Crig::Wire::Document::Unreassembled(Frame).new,
       )
         super(shared, provider, observation)
         @frames = nil
@@ -43,6 +44,9 @@ module Crig
       end
 
       private def step(frame : Frame) : Nil
+        # The wire's reassembler sees the frame before the decoder reads it, as
+        # it does on the unary path.
+        @reassemble.absorb(frame)
         item = Crig::Driver.triage(@decoder.classify(frame))
         writer = Crig::Wire::Out(Op, E, EndT, F).new(@shared)
         if item.kind.event?
@@ -50,6 +54,19 @@ module Crig
         else
           writer.unknown(item.unknown.as(UnknownPayload))
         end
+      end
+
+      # The transport's whole body wins; else the wire's rebuild; else the
+      # decoder's interim record (`plans/v44.md` Phase 5 retires that fallback as
+      # each family's rebuild lands).
+      protected def reply_document : JSON::Any
+        document = @shared.document
+        return document if document
+
+        rebuilt = @reassemble.finish
+        return rebuilt unless rebuilt.raw.nil?
+
+        @shared.raw || JSON::Any.new(nil)
       end
 
       private def ensure_open : Nil

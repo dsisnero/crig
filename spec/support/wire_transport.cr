@@ -53,14 +53,15 @@ end
 # The wire that addresses `WireSpecDocOp` over a whole-document reply.
 class WireSpecDocWire
   include Crig::Wire::Wire
-  include Crig::Wire::Document::Reassembling
 
   alias Op = WireSpecDocOp
   alias Frame = Crig::HttpClient::WireFrame
   alias Payload = Crig::Wire::Encoded
 
+  include Crig::Wire::Document::Reassembling(Frame)
+
   def initialize(
-    @reassembler : Crig::Wire::Document::Reassemble = Crig::Wire::Document::Unreassembled.new,
+    @reassembler : Crig::Wire::Document::Reassemble(Frame) = Crig::Wire::Document::Unreassembled(Frame).new,
   )
   end
 
@@ -77,7 +78,7 @@ class WireSpecDocWire
     )
   end
 
-  def reassembler : Crig::Wire::Document::Reassemble
+  def reassembler : Crig::Wire::Document::Reassemble(Frame)
     @reassembler
   end
 
@@ -89,7 +90,7 @@ end
 # A reassembler that records every frame it absorbs, so a cell can see what the
 # driver hands it and what it finishes with.
 class WireSpecRecordingReassembler
-  include Crig::Wire::Document::Reassemble
+  include Crig::Wire::Document::Reassemble(Crig::HttpClient::WireFrame)
 
   getter frames = [] of String
 

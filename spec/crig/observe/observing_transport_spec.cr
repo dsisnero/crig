@@ -53,6 +53,15 @@ private class ObserveSpecWire
 
   alias Op = ObserveSpecOp
   alias Frame = JevFrame
+
+  include JevWire::Document::Reassembling(Frame)
+
+  # The spec wire's reply carries the transport's document and nothing
+  # rebuilt (a completion wire states its own reassembler).
+  def reassembler : JevWire::Document::Reassemble(Frame)
+    JevWire::Document::Unreassembled(Frame).new
+  end
+
   alias Payload = JevWire::Encoded
 
   def initialize(

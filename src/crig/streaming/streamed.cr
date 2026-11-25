@@ -165,9 +165,16 @@ module Crig
       private def current_reply : Crig::Wire::Reply
         Crig::Wire::Reply.new(
           provider: @provider,
-          raw: @shared.document || @shared.raw || JSON::Any.new(nil),
+          raw: reply_document,
           provider_request_id: @shared.request_id,
         )
+      end
+
+      # The reply's provider document so far (upstream's reassembler `finish`,
+      # recorded once the reply ends): the transport's whole body when it
+      # reported one, else what the wire rebuilt from the frames.
+      protected def reply_document : JSON::Any
+        @shared.document || @shared.raw || JSON::Any.new(nil)
       end
     end
   end

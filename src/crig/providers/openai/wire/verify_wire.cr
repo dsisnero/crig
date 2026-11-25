@@ -23,6 +23,16 @@ module Crig
 
           alias Op = Crig::Operation::Verify
           alias Frame = Crig::HttpClient::WireFrame
+
+          include Crig::Wire::Document::Reassembling(Frame)
+
+          # The document this wire's frames rebuild (upstream
+          # `Wire::Reassembler`): none, unless the wire's operation has one to
+          # rebuild (every completion wire names its own).
+          def reassembler : Crig::Wire::Document::Reassemble(Frame)
+            Crig::Wire::Document::Unreassembled(Frame).new
+          end
+
           alias Payload = Crig::Wire::Encoded
 
           # Which provider, and how to reach it.

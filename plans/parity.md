@@ -146,7 +146,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 594 files, 0 failures and `crystal spec` 4,563 examples, 0
+Expect `ameba` 595 files, 0 failures and `crystal spec` 4,570 examples, 0
 failures at the last code commit of the 2026-11-24 session. A full `crystal spec`
 takes 3–10 minutes on this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
 overwrites the first's runner binary and the first dies with `crystal-run-spec
@@ -870,7 +870,7 @@ Cohere's, Venice's and Ollama's) with the conformance walk; the
 ```bash
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
-# 594 files, 0 failures; 4,563 examples, 0 failures; 4,066 items, 0 stale
+# 595 files, 0 failures; 4,570 examples, 0 failures; 4,066 items, 0 stale
 ```
 
 **Four traps to keep in view.**
@@ -1120,8 +1120,8 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 (`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
 behavior one.
 
-**Confirm the baseline first**: the gates must report **594 linted files, 0
-failures**, **4,563 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+**Confirm the baseline first**: the gates must report **595 linted files, 0
+failures**, **4,570 examples, 0 failures**, and **4,066 ledger items, 0 stale**
 (the triage ceiling at 918) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
@@ -1183,12 +1183,14 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 5's next slice**: the **per-family reassemblers** — each completion
-   wire's `Document::Reassemble` replacing the interim `Driver.settle` fallback to
-   the decoder's `shared.raw` — which is what the thirteen streamed-parity cells
-   wait for, then the one `raw` shape, the parity harness and the driver's
-   one-step fold. The door (nineteen cells) and the mechanism (the nine wires, the
-   driver recording `finish()`) landed 2026-11-24; then Phase 6.
+1. **Phase 5's next slice**: the **remaining family reassemblers** — Ollama's
+   landed, and the eight left are measured in upstream lines: Cohere wire 55,
+   Responses 141, Cohere streaming 166, Anthropic 220, Interactions 237, Gemini
+   259, the route wire 273 and **Chat 394** (the one the nine OpenAI-shaped
+   streamed-parity cells wait for). Each replaces that family's decoder write and
+   then the interim `Driver.settle`/`reply_document` fallback to `shared.raw`; then
+   the one `raw` shape, the parity harness and the driver's one-step fold.
+   Phase 5's door and mechanism landed 2026-11-24; then Phase 6.
    The measured sizes, the sections each keys, the vocabulary each provider
    already carries and the slice recipe are in
    [Pick up here](#pick-up-here-next-session); `chiasmus_search` each provider's
@@ -1229,14 +1231,14 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 594 files, 0 failures (~3 min first compile)
-crystal spec                           # 4563 examples, 0 failures, 0 errors
+ameba src spec                         # 595 files, 0 failures (~3 min first compile)
+crystal spec                           # 4570 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
-2026-11-24 session (Phase 5's document mechanism): **594 linted files, 0 failures;
-4,563 examples, 0 failures, 0 errors** (2–10 minutes on the internal
+2026-11-24 session (Phase 5's first family rebuild): **595 linted files, 0 failures;
+4,570 examples, 0 failures, 0 errors** (2–10 minutes on the internal
 cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 

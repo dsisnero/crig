@@ -42,6 +42,13 @@ module Crig
     class Local(Operation)
       include Crig::Wire::Wire
 
+      # A local reply carries no provider document beyond what the runtime
+      # states, so nothing is rebuilt (upstream `Unreassembled`, which serves
+      # exactly the `Free` operations this wire speaks for).
+      def reassembler : Crig::Wire::Document::Reassemble(Step(Operation, Operation::Event, Operation::End))
+        Crig::Wire::Document::Unreassembled(Step(Operation, Operation::Event, Operation::End)).new
+      end
+
       # The name the wire is recorded and reported under.
       getter name : String
       # The model id this wire addresses, when it addresses one.

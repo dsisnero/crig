@@ -8,7 +8,7 @@ describe "the reply document a wire rebuilds" do
   # Upstream's doctest: the reassembler that records nothing absorbs a frame and
   # finishes with `null`, whichever operation asks it to.
   it "records nothing when it has nothing to rebuild" do
-    reassembler = Crig::Wire::Document::Unreassembled.new
+    reassembler = Crig::Wire::Document::Unreassembled(String).new
     reassembler.absorb("frame")
     reassembler.finish.should eq(JSON.parse("null"))
   end

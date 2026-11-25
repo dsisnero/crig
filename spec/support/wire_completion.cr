@@ -77,6 +77,15 @@ class CompletionSpecWire
 
   alias Op = Crig::Operation::Completion
   alias Frame = Crig::HttpClient::WireFrame
+
+  include Crig::Wire::Document::Reassembling(Frame)
+
+  # The spec wire's reply carries the transport's document and nothing
+  # rebuilt (a completion wire states its own reassembler).
+  def reassembler : Crig::Wire::Document::Reassemble(Frame)
+    Crig::Wire::Document::Unreassembled(Frame).new
+  end
+
   alias Payload = Crig::Wire::Encoded
 
   def describe : Crig::Wire::Descriptor

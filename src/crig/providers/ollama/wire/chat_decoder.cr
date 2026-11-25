@@ -96,7 +96,6 @@ module Crig
 
             close_text(writer)
             @thoughts.close(writer, nil)
-            writer.raw(native_record(response))
             writer.end(
               Crig::Operation::Finish.new(
                 usage: usage_of(response),
@@ -185,20 +184,6 @@ module Crig
 
           # The terminal record as the reply's raw document: the daemon's own
           # counters and reason, without the content they ended.
-          private def native_record(response : Crig::Providers::Ollama::CompletionResponse) : JSON::Any
-            JSON.parse(JSON.build do |json|
-              json.object do
-                json.field "model", response.model
-                json.field "done_reason", response.done_reason
-                json.field "total_duration", response.total_duration
-                json.field "load_duration", response.load_duration
-                json.field "prompt_eval_count", response.prompt_eval_count
-                json.field "prompt_eval_duration", response.prompt_eval_duration
-                json.field "eval_count", response.eval_count
-                json.field "eval_duration", response.eval_duration
-              end
-            end)
-          end
         end
       end
     end
