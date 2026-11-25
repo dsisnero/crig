@@ -224,7 +224,12 @@ require "../spec_helper"
 # registered in Phase 5 — they read their extras off a response's `ReplyExtras`
 # door, and the reads themselves are pinned by two cells in
 # `spec/crig/providers/xiaomimimo/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1191
+# Then 1,191 -> 1,184 with Phase 4's ninth, DeepSeek's: its five extension
+# declarations, the provider name its marker reports, and its options cell. The
+# two cells that stay are Phase 5's — one reads off the response door, the other
+# is in the streamed-extras parity list — and the read itself is pinned by
+# `spec/crig/providers/deepseek/extension_spec.cr` meanwhile.
+private LEDGER_UNTRIAGED_LIMIT = 1184
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

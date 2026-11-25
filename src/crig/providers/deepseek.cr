@@ -13,16 +13,14 @@ module Crig
       DEEPSEEK_V4_FLASH = "deepseek-v4-flash"
       DEEPSEEK_V4_PRO   = "deepseek-v4-pro"
 
+      # The provider name its wire reports (upstream
+      # `providers/deepseek.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "deepseek"
+
       # The service that issues DeepSeek's reasoning (upstream #2580): the
       # provider name a decoded reasoning value is sealed to, and the only
       # issuer a DeepSeek request replays.
-      ISSUER = "deepseek"
-
-      struct DeepSeekExt
-      end
-
-      struct DeepSeekExtBuilder
-      end
+      ISSUER = PROVIDER_NAME
 
       struct ClientBuilder
         getter api_key : Crig::Wire::Secret?
