@@ -69,7 +69,7 @@ vendors); **its validation half plus Guarantee 4** (`ModelSpec#validate`, the tw
 `with_key` and the verify cell; the listing-warning cell; and the
 **catalog-priced cost path** (`Operation::Priced`).
 
-**Phase 4 is live with twenty-three slices landed** — the provider-options
+**Phase 4 is complete** (twenty-three slices) — the provider-options
 vocabulary (`ProviderOptions`, `ExtensionOptions`, `OptionsError`) with
 `Descriptor#api` and the provider layer in the merge; Guarantee 3's
 `extras-off-decode-path` guard; and **all twenty-one provider extensions**,
@@ -78,10 +78,14 @@ vocabulary (`ProviderOptions`, `ExtensionOptions`, `OptionsError`) with
 extras-only), **ChatGPT's**, **Copilot's**, **xAI's**, **Together AI's**,
 **Moonshot's**, **Azure OpenAI's**, **MiniMax's**, **Z.AI's**,
 **Mistral's**, **Cohere's**, **Venice's** and **Ollama's**, with the conformance
-walk — **the extensions are complete**; only §12.3's three setter deletions are
-left in the phase. The `map_options` halves go with their wires (OpenAI's in
-Phase 8, Anthropic's and Cohere's and Ollama's in Phase 10, Gemini's in Phase
-9, the OpenAI-shaped read-through's in Phase 11).
+walk — **all twenty-one extensions are in**. §12.3's provider-setter deletions
+are **registered in the phases that can land them** (a setter may only go once
+its wire reads the typed option through `Merge.param`): Gemini's Interactions
+`previous_interaction_id`/`agent`/`agent_config` in Phase 9, the Responses
+`store`/`conversation` in Phase 8, Bedrock's `guardrail` and Candle's overrides
+in Phase 15. The `map_options` halves go with their wires (OpenAI's in Phase 8,
+Anthropic's/Cohere's/Ollama's in Phase 10, Gemini's in Phase 9, the
+OpenAI-shaped read-through's in Phase 11).
 See [Pick up here](#pick-up-here-next-session).
 
 The 937 `missing` rows are mostly *discovery renames* (v0.44 turned free
@@ -161,8 +165,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete**; **Phase 4 is live** with twenty-three slices (the provider-options vocabulary + merge, Guarantee 3's guard, and **all twenty-one extensions** — Groq's, llama.cpp's, OpenAI's, OpenRouter's, Anthropic's, Gemini's, Xiaomi MiMo's, DeepSeek's, Perplexity's, ChatGPT's, Copilot's, xAI's, Together AI's, Moonshot's, Azure OpenAI's, MiniMax's, Z.AI's, Mistral's, Cohere's, Venice's and Ollama's — the last nineteen with `spec/support/provider_extensions.cr` and the shared reply readers) and only §12.3's setters to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 complete, Phase 4 live with twenty-three slices in (extensions complete), phases 5–16 not started |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete**; **Phase 4 is complete** — its twenty-three slices (the provider-options vocabulary + merge, Guarantee 3's guard, and **all twenty-one extensions**, the last nineteen with `spec/support/provider_extensions.cr` and the shared reply readers) and §12.3's setter deletions registered in Phases 8, 9 and 15. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 and Phase 4 complete, phases 5–16 not started (Phase 5 is next) |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -181,7 +185,8 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 (**4,066 rows: 2,952 `ported`, 177 `intentional_divergence`, 937 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them),
-**Phase 3 is complete**, and **Phase 4 is live with twenty-three slices landed**: the
+**Phase 3 and Phase 4 are complete**: Phase 3's catalog and connect-by-reference,
+and Phase 4's twenty-three slices — the
 provider-options vocabulary (`ProviderOptions`, `ExtensionOptions`,
 `OptionsError`) with `Descriptor#api` and the provider layer in the merge, the
 `extras-off-decode-path` guard (Guarantee 3), and **all twenty-one provider
@@ -792,8 +797,12 @@ Cohere's, Venice's and Ollama's) with the conformance walk; the
 
 **The next work item, in order:**
 
-1. **Phase 4, the last item** — §12.3's three provider setters deleted (the
-   extensions are all in). Sizes and shapes were measured on 2026-11-24 (rows in
+1. **Phase 4 is closed and Phase 5 is next** — one raw shape: the reassembler and
+   the driver's one-step fold. **Twenty-nine registered rows already wait there**
+   (fifteen `ReplyExtras` door cells plus thirteen streamed/`raw` parity cells —
+   Ollama's `raw_beats_typed` among them, which needs that phase's
+   `RawAt::Split`), and landing it drains them together; every one has its
+   portable half ported already. Sizes and shapes were measured on 2026-11-24 (rows in
    `plans/inventory/rust_port_inventory.tsv` under each provider's
    `extension.rs`, lines from the pin); each is **one commit**:
 
@@ -867,8 +876,7 @@ make inventory
 
 - **Provider phases (7–14) are blocked until Phases 2–6 land.** The upstream
   `TYPED_OPTIONS` stack is cumulative; a wire ported early is ported twice.
-  Phases 1–3 are done and Phase 4 is live, so the stack is at Phase 4 (typed
-  provider options and extras) — and every wire's `map_options` still answers
+  Phases 1–4 are done, so the stack is at Phase 5 (the one raw shape) — and every wire's `map_options` still answers
   `Refuse` until its own provider phase replaces them, which is what the
   `option_matrix` golden records.
 - **Phase 4's extensions compose, so the order is not free.** Anthropic's
@@ -1134,7 +1142,7 @@ that work is done and is not a queue.
 | Ledger | 4,066 rows | 2,952 `ported`, 177 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | Phase 4 live with its extensions complete (only §12.3's setters left); Phases 5–6 not started |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 is next**, Phase 6 not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -1174,8 +1182,7 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 4's last item**: §12.3's three provider setters deleted, then the
-   phase closes.
+1. **Phase 5**: the one `raw` shape with the driver's fold, then Phase 6.
    The measured sizes, the sections each keys, the vocabulary each provider
    already carries and the slice recipe are in
    [Pick up here](#pick-up-here-next-session); `chiasmus_search` each provider's
