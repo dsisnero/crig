@@ -44,6 +44,28 @@ module Crig
         Crig::Completion::Options::Merge.check(wire, request)
       end
 
+      # Fold one `delta` into an item, the way a streamed block's fields grow
+      # (upstream `operation::completion::merge`): a string appends to a string,
+      # an array extends an array, any other value replaces its field, and the
+      # delta's own `type` is not a field of the item. An item that is no object
+      # becomes one.
+      def self.merge(item : JSON::Any, delta : Hash(String, JSON::Any)) : JSON::Any
+        fields = item.as_h?.try(&.dup) || {} of String => JSON::Any
+        delta.each do |key, value|
+          next if key == "type"
+
+          current = fields[key]?
+          if current && (text = current.as_s?) && (fragment = value.as_s?)
+            fields[key] = JSON::Any.new(text + fragment)
+          elsif current && (list = current.as_a?) && (more = value.as_a?)
+            fields[key] = JSON::Any.new(list + more)
+          else
+            fields[key] = value
+          end
+        end
+        JSON::Any.new(fields)
+      end
+
       # A completion re-emitted as the events a stream would have carried
       # (upstream's crate-private `operation::completion::events_of`, #2538): one
       # writer pass over the reply's parts, in the order they were assembled, so

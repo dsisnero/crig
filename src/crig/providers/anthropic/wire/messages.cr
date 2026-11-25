@@ -47,11 +47,10 @@ module Crig
           include Crig::Wire::Document::Reassembling(Frame)
 
           # The document this wire's frames rebuild (upstream
-          # `Wire::Reassembler`): it records none until this family's rebuild
-          # lands, so a streamed reply states `raw` as `null`
-          # (`plans/v44.md` Phase 5).
+          # `Wire::Reassembler`): the `Message` a unary reply is, reassembled
+          # from the stream that stated it (`plans/v44.md` Phase 5).
           def reassembler : Crig::Wire::Document::Reassemble(Frame)
-            Crig::Wire::Document::Unreassembled(Frame).new
+            MessagesDocument.new
           end
 
           alias Payload = Crig::Wire::Encoded

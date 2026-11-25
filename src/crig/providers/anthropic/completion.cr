@@ -507,6 +507,9 @@ module Crig
           ServerToolUse
           WebSearchToolResult
           CodeExecutionToolResult
+          # A leading `fallback` marker (upstream's opaque block): the model a
+          # refused turn was re-run on, carried verbatim.
+          Fallback
         end
 
         getter kind : Kind
@@ -636,6 +639,8 @@ module Crig
             server_tool_use(hash["id"].as_s, hash["name"].as_s, hash["input"]? || JSON.parse(%({})))
           when "web_search_tool_result"
             web_search_tool_result(hash["tool_use_id"].as_s, value)
+          when "fallback"
+            new(Kind::Fallback, raw_provider_content: value)
           when "code_execution_tool_result"
             raw_content = hash["content"]
             content = raw_content.as_a?.try(&.compact_map { |entry| ToolResultContent.from_json_value(entry) rescue nil }) || [] of ToolResultContent
@@ -647,7 +652,7 @@ module Crig
 
         # ameba:disable Metrics/CyclomaticComplexity
         def to_json(json : JSON::Builder) : Nil
-          if (@kind.code_execution_tool_result? || @kind.web_search_tool_result?) && (raw = @raw_provider_content)
+          if (@kind.code_execution_tool_result? || @kind.web_search_tool_result? || @kind.fallback?) && (raw = @raw_provider_content)
             raw.to_json(json)
             return
           end
@@ -720,6 +725,9 @@ module Crig
                 content = @tool_result_content || raise "Missing tool result content"
                 json.array { content.each(&.to_json(json)) }
               end
+            in .fallback?
+              # Written back as the provider stated it (the raw block returned
+              # above), so a fallback marker replays verbatim.
             end
           end
         end

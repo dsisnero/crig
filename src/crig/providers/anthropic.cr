@@ -1,5 +1,6 @@
 require "./anthropic/wire/dialects"
 require "./anthropic/wire/messages"
+require "./anthropic/wire/messages_document"
 require "./anthropic/wire/models"
 require "./anthropic/config"
 require "./anthropic/client"

@@ -30,10 +30,14 @@ module Crig
           getter document : JSON::Any?
           # The streamed event, for one `data:` payload of a stream.
           getter event : StreamingEvent?
+          # The frame as the provider sent it, for a streamed event: what a
+          # reply's document rebuilds from (upstream `MessagesEvent::fields`).
+          getter fields : JSON::Any?
 
           def initialize(
             @document : JSON::Any? = nil,
             @event : StreamingEvent? = nil,
+            @fields : JSON::Any? = nil,
           )
           end
 
@@ -41,8 +45,8 @@ module Crig
             new(document: document)
           end
 
-          def self.stream(event : StreamingEvent) : self
-            new(event: event)
+          def self.stream(event : StreamingEvent, fields : JSON::Any? = nil) : self
+            new(event: event, fields: fields)
           end
 
           # Whether this is the buffered whole-message shape.
@@ -123,7 +127,7 @@ module Crig
               )
             end
 
-            Crig::Wire::WireEvent(MessagesEvent).known(MessagesEvent.stream(event))
+            Crig::Wire::WireEvent(MessagesEvent).known(MessagesEvent.stream(event, document))
           end
 
           def decode(event : MessagesEvent, writer : Writer) : Crig::Wire::Flow
@@ -249,7 +253,7 @@ module Crig
                 writer.announce_pending(index, input) unless input.raw.nil?
               end
             in .image?, .tool_result?, .document?, .redacted_thinking?,
-               .web_search_tool_result?, .code_execution_tool_result?
+               .web_search_tool_result?, .code_execution_tool_result?, .fallback?
               block.raw_provider_content.try do |raw|
                 writer.unknown(Crig::Streaming::UnknownPayload.new(raw))
               end
@@ -373,7 +377,7 @@ module Crig
             in .tool_use?, .server_tool_use?
               write_call(writer, index, content.id, content.name, content.input)
             in .image?, .tool_result?, .document?, .redacted_thinking?, .web_search_tool_result?,
-               .code_execution_tool_result?
+               .code_execution_tool_result?, .fallback?
               # A reply the wire does not model is preserved, not invented.
               writer.unknown(Crig::Streaming::UnknownPayload.new(block))
             end

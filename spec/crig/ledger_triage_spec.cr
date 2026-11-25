@@ -317,7 +317,11 @@ require "../spec_helper"
 # fold, the three cells that rebuild a reply from a stream, and the event
 # vocabulary the document needed (`citation-start`, `citation-end`,
 # `tool-plan-delta`, `debug`) on upstream's list.
-private LEDGER_UNTRIAGED_LIMIT = 898
+# Then 898 -> 889 with Phase 5's sixth slice, Anthropic's Messages document: the
+# rebuild, its seven cells (every Messages dialect included), the shared
+# `Operation::Completion.merge` the deltas fold through, and the `fallback`
+# content block the document has to keep.
+private LEDGER_UNTRIAGED_LIMIT = 889
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
