@@ -4,6 +4,11 @@ module Crig
   module Providers
     module ChatGPT
       CHATGPT_API_BASE_URL = "https://chatgpt.com/backend-api/codex"
+
+      # The provider name its wire reports (upstream
+      # `providers/chatgpt/mod.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "chatgpt"
+
       DEFAULT_ORIGINATOR   = "rig"
       DEFAULT_INSTRUCTIONS = "You are ChatGPT, a helpful AI assistant."
 

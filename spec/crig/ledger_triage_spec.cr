@@ -234,7 +234,10 @@ require "../spec_helper"
 # in Phase 5 (the unary one reads off the response door and checks a foreign
 # marker, the streamed one is in the parity list), and the read is pinned by the
 # same recording's cell in `spec/crig/providers/perplexity/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1176
+# Then 1,176 -> 1,166 with Phase 4's eleventh, ChatGPT's: its seven extension
+# declarations, the provider name its marker reports (whose row used to cite a
+# directory) and both of its cells, which need no door.
+private LEDGER_UNTRIAGED_LIMIT = 1166
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
