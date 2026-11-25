@@ -130,6 +130,7 @@ EXTENSION_WALK = {
   "Crig::Providers::ZAI::Extension"        => "openai.chat",
   "Crig::Providers::Mistral::Extension"    => "openai.chat",
   "Crig::Providers::Cohere::Extension"     => "cohere.chat",
+  "Crig::Providers::Venice::Extension"     => "openai.chat",
 }
 
 # The provider keys this build serves **natively** where the release registers an
@@ -144,7 +145,7 @@ private EXTENSION_WALK_NATIVE_ONLY_KEYS = %w[cohere]
 describe "the provider extensions this build ships" do
   it "answers for its provider, its options and its extras" do
     {% begin %}
-      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages", "Crig::Providers::Gemini::Extension" => "gemini.generate_content", "Crig::Providers::XiaomiMimo::Extension" => "openai.chat", "Crig::Providers::DeepSeek::Extension" => "openai.chat", "Crig::Providers::Perplexity::Extension" => "openai.chat", "Crig::Providers::ChatGPT::Extension" => "openai.responses", "Crig::Providers::Copilot::Extension" => "openai.chat", "Crig::Providers::XAI::Extension" => "openai.chat", "Crig::Providers::Together::Extension" => "openai.chat", "Crig::Providers::Moonshot::Extension" => "openai.chat", "Crig::Providers::Azure::Extension" => "openai.chat", "Crig::Providers::MiniMax::Extension" => "openai.chat", "Crig::Providers::ZAI::Extension" => "openai.chat", "Crig::Providers::Mistral::Extension" => "openai.chat", "Crig::Providers::Cohere::Extension" => "cohere.chat"} %}
+      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages", "Crig::Providers::Gemini::Extension" => "gemini.generate_content", "Crig::Providers::XiaomiMimo::Extension" => "openai.chat", "Crig::Providers::DeepSeek::Extension" => "openai.chat", "Crig::Providers::Perplexity::Extension" => "openai.chat", "Crig::Providers::ChatGPT::Extension" => "openai.responses", "Crig::Providers::Copilot::Extension" => "openai.chat", "Crig::Providers::XAI::Extension" => "openai.chat", "Crig::Providers::Together::Extension" => "openai.chat", "Crig::Providers::Moonshot::Extension" => "openai.chat", "Crig::Providers::Azure::Extension" => "openai.chat", "Crig::Providers::MiniMax::Extension" => "openai.chat", "Crig::Providers::ZAI::Extension" => "openai.chat", "Crig::Providers::Mistral::Extension" => "openai.chat", "Crig::Providers::Cohere::Extension" => "cohere.chat", "Crig::Providers::Venice::Extension" => "openai.chat"} %}
         begin
           provider = {{ (path + "::PROVIDER").id }}
           # The key is the vendor the model catalog files the provider under, and

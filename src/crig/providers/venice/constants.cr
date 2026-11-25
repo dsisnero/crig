@@ -1,5 +1,10 @@
 module Crig::Providers::Venice
-  VENICE_API_BASE_URL                           = "https://api.venice.ai/api/v1"
+  VENICE_API_BASE_URL = "https://api.venice.ai/api/v1"
+
+  # The provider key its wire reports (upstream
+  # `providers/venice/mod.rs::PROVIDER_NAME`): the dialect name and the typed
+  # provider-options key.
+  PROVIDER_NAME                                 = "venice"
   GLM_4_7                                       = "zai-org-glm-4.7"
   GLM_5_2                                       = "zai-org-glm-5-2"
   QWEN3_5_9B                                    = "qwen3-5-9b"

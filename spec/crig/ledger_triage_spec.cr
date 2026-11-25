@@ -288,7 +288,14 @@ require "../spec_helper"
 # this provider's wire phase — because each needs the Compatibility API route
 # this build does not have yet; the shared and section-partitioning halves are
 # pinned in `spec/crig/providers/cohere/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1010
+# Then 1,010 -> 974 with Phase 4's twenty-first, Venice's: its twenty-three
+# extension declarations (nine of them **reused** from the family as it stood —
+# `WebSearchMode`, `VeniceParameters` and its setters — and the echo, citation and
+# cost types re-pointed the same way), the provider name its marker reports, and
+# twelve of its fourteen cells. `extras_from_a_unary_recording` stays in Phase 5
+# with its read pinned against the same recording, and its streamed twin was
+# already registered there.
+private LEDGER_UNTRIAGED_LIMIT = 974
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
