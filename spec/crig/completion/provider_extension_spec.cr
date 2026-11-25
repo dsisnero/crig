@@ -129,17 +129,29 @@ EXTENSION_WALK = {
   "Crig::Providers::MiniMax::Extension"    => "openai.chat",
   "Crig::Providers::ZAI::Extension"        => "openai.chat",
   "Crig::Providers::Mistral::Extension"    => "openai.chat",
+  "Crig::Providers::Cohere::Extension"     => "cohere.chat",
 }
+
+# The provider keys this build serves **natively** where the release registers an
+# OpenAI-shaped selection. Cohere is one: `ProviderId.catalog("cohere")` names
+# neither a selection nor a catalog-only id, so `Catalog.builtin` drops the
+# vendor's whole section (1,422 of the data's 1,492 rows). Phase 11's *Cohere and
+# Ollama join the registry as OpenAI-shaped selections* registers both, and this
+# list goes with it; the provider's own spec asserts that its key is the name its
+# wire reports, which is what the merge reads the entry by.
+private EXTENSION_WALK_NATIVE_ONLY_KEYS = %w[cohere]
 
 describe "the provider extensions this build ships" do
   it "answers for its provider, its options and its extras" do
     {% begin %}
-      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages", "Crig::Providers::Gemini::Extension" => "gemini.generate_content", "Crig::Providers::XiaomiMimo::Extension" => "openai.chat", "Crig::Providers::DeepSeek::Extension" => "openai.chat", "Crig::Providers::Perplexity::Extension" => "openai.chat", "Crig::Providers::ChatGPT::Extension" => "openai.responses", "Crig::Providers::Copilot::Extension" => "openai.chat", "Crig::Providers::XAI::Extension" => "openai.chat", "Crig::Providers::Together::Extension" => "openai.chat", "Crig::Providers::Moonshot::Extension" => "openai.chat", "Crig::Providers::Azure::Extension" => "openai.chat", "Crig::Providers::MiniMax::Extension" => "openai.chat", "Crig::Providers::ZAI::Extension" => "openai.chat", "Crig::Providers::Mistral::Extension" => "openai.chat"} %}
+      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages", "Crig::Providers::Gemini::Extension" => "gemini.generate_content", "Crig::Providers::XiaomiMimo::Extension" => "openai.chat", "Crig::Providers::DeepSeek::Extension" => "openai.chat", "Crig::Providers::Perplexity::Extension" => "openai.chat", "Crig::Providers::ChatGPT::Extension" => "openai.responses", "Crig::Providers::Copilot::Extension" => "openai.chat", "Crig::Providers::XAI::Extension" => "openai.chat", "Crig::Providers::Together::Extension" => "openai.chat", "Crig::Providers::Moonshot::Extension" => "openai.chat", "Crig::Providers::Azure::Extension" => "openai.chat", "Crig::Providers::MiniMax::Extension" => "openai.chat", "Crig::Providers::ZAI::Extension" => "openai.chat", "Crig::Providers::Mistral::Extension" => "openai.chat", "Crig::Providers::Cohere::Extension" => "cohere.chat"} %}
         begin
           provider = {{ (path + "::PROVIDER").id }}
           # The key is the vendor the model catalog files the provider under, and
           # the one a request's entries are keyed by.
-          Crig::Providers::Registry::ProviderId.catalog(provider).should_not be_nil
+          unless EXTENSION_WALK_NATIVE_ONLY_KEYS.includes?(provider)
+            Crig::Providers::Registry::ProviderId.catalog(provider).should_not be_nil
+          end
           {{ (path + "::Options").id }}.new.provider.should eq(provider)
           # The view reads an empty document without failing, so an extras type
           # cannot pass this walk by never reading.

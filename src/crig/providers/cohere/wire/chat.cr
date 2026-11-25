@@ -62,7 +62,15 @@ module Crig
           end
 
           def describe : Crig::Wire::Descriptor
-            Crig::Wire::Descriptor.new(Cohere::ISSUER).model(@model)
+            Crig::Wire::Descriptor.new(Cohere::ISSUER)
+              .model(@model)
+              # The typed-options route this wire reads beside the shared section:
+              # this wire speaks the native chat API (`/v2/chat`), which is the
+              # only route the port has until the Compatibility half lands with
+              # Cohere's provider phase. The extension's native section is keyed
+              # by the same name; the two are asserted together in
+              # `spec/crig/providers/cohere/extension_spec.cr`.
+              .api("cohere.chat")
           end
 
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload

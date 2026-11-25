@@ -16,6 +16,11 @@ module Crig
       # request here replays.
       ISSUER = "cohere"
 
+      # The provider key its wires report (upstream
+      # `providers/cohere/mod.rs::PROVIDER_NAME`): the descriptor name recorded on
+      # a normalized response and the typed provider-options key.
+      PROVIDER_NAME = "cohere"
+
       COMMAND                     = "command"
       COMMAND_LIGHT               = "command-light"
       COMMAND_LIGHT_NIGHTLY       = "command-light-nightly"

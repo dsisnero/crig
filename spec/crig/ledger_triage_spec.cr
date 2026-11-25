@@ -281,7 +281,14 @@ require "../spec_helper"
 # Phase 5's (the response door, and the streamed parity that needs this phase's
 # one `raw`), with the unary read pinned against the same recording in
 # `spec/crig/providers/mistral/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1037
+# Then 1,037 -> 1,010 with Phase 4's twentieth, Cohere's: its eighteen extension
+# declarations, the provider name its marker reports, and eight of its eleven
+# cells (the five native options, the reserved-leaf walk, the raw-above-typed law
+# and the extras read from a built reply). Three stay registered in Phase 10 —
+# this provider's wire phase — because each needs the Compatibility API route
+# this build does not have yet; the shared and section-partitioning halves are
+# pinned in `spec/crig/providers/cohere/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1010
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
