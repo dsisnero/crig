@@ -2,6 +2,11 @@ module Crig
   module Providers
     module Mistral
       MISTRAL_API_BASE_URL = "https://api.mistral.ai"
+
+      # The provider key its wires report (upstream
+      # `providers/mistral/mod.rs::PROVIDER_NAME`): the dialect name and the
+      # typed provider-options key.
+      PROVIDER_NAME = "mistral"
     end
   end
 end

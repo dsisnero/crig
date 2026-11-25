@@ -275,7 +275,13 @@ require "../spec_helper"
 # field-setter law). Three stay registered — two in Phase 5 (the response door)
 # and one in Phase 8 (the mapped `thinking` type this route's wire writes) — with
 # their reads pinned in `spec/crig/providers/zai/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1059
+# Then 1,059 -> 1,037 with Phase 4's nineteenth, Mistral's: its fourteen
+# extension declarations, the provider name its marker reports, and seven of its
+# nine cells (all six options plus the reserved-leaf walk). The two that stay are
+# Phase 5's (the response door, and the streamed parity that needs this phase's
+# one `raw`), with the unary read pinned against the same recording in
+# `spec/crig/providers/mistral/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1037
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

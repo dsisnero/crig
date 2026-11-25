@@ -1,9 +1,6 @@
 module Crig
   module Providers
     module Mistral
-      struct MistralExt
-      end
-
       struct MistralBuilder
       end
 
