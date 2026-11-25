@@ -12,6 +12,7 @@ require "../config"
 require "../completion"
 require "../thought_replay"
 require "./generate_content_decoder"
+require "./generate_content_document"
 
 module Crig
   module Providers
@@ -46,12 +47,11 @@ module Crig
 
           include Crig::Wire::Document::Reassembling(Frame)
 
-          # The document this wire's frames rebuild (upstream
-          # `Wire::Reassembler`): it records none until this family's rebuild
-          # lands, so a streamed reply states `raw` as `null`
-          # (`plans/v44.md` Phase 5).
+          # The `generateContent` body this wire's frames rebuild (upstream
+          # `Wire::Reassembler`), so a streamed reply's `raw` is the body a unary
+          # reply's bytes are.
           def reassembler : Crig::Wire::Document::Reassemble(Frame)
-            Crig::Wire::Document::Unreassembled(Frame).new
+            GenerateContentDocument.new
           end
 
           alias Payload = Crig::Wire::Encoded

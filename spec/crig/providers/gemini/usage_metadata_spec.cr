@@ -72,18 +72,23 @@ describe Crig::Providers::Gemini::UsageMetadata do
     usage.total_tokens.should eq(150)
   end
 
-  it "reports the usage a streamed reply accumulated, from its terminal record" do
+  # A streamed reply's document is the `generateContent` body a unary reply's
+  # bytes are: the usage rides at the top level and the finish reason inside its
+  # candidate, as the unary body states them.
+  it "reports the usage a streamed reply accumulated, from its rebuilt body" do
     response = gemini_stream([
       %({"candidates":[{"content":{"parts":[{"text":"hi"}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":5}}),
       %({"candidates":[{"content":{"parts":[],"role":"model"},"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":2,"totalTokenCount":7}}),
     ])
 
-    # The latest report wins, and it is the record the decoder kept.
+    # The latest report wins, and it is the one the streamed body states.
     response.usage.input_tokens.should eq(5)
     response.usage.output_tokens.should eq(2)
     response.usage.total_tokens.should eq(7)
     response.raw_response["usageMetadata"]["promptTokenCount"].as_i.should eq(5)
-    response.raw_response["finishReason"].as_s.should eq("STOP")
+    response.raw_response["candidates"][0]["finishReason"].as_s.should eq("STOP")
+    response.raw_response["candidates"][0]["content"]["parts"].as_a.first["text"].as_s
+      .should eq("hi")
   end
 end
 

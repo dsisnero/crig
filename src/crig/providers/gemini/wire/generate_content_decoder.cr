@@ -153,14 +153,14 @@ module Crig
             close_text(writer)
             @thoughts.close(writer, nil)
 
-            native = take_record
-            writer.raw(native.to_json_any)
+            # The reply's provider document is the wire's reassembler's
+            # (`GenerateContentDocument`), so the decoder writes none.
             writer.end(
               Crig::Operation::Finish.new(
-                usage: native.usage_metadata.token_usage,
-                reason: Gemini.normalize_finish_reason(native.finish_reason),
-                response_id: native.response_id,
-                model: native.model_version,
+                usage: (@final_usage || UsageMetadata.new(0)).token_usage,
+                reason: Gemini.normalize_finish_reason(@final_finish_reason),
+                response_id: @final_response_id,
+                model: @final_model_version,
               ),
             )
           end
@@ -177,24 +177,6 @@ module Crig
             if usage = data.usage_metadata
               @final_usage = usage
             end
-          end
-
-          # The native record the reply ends with, taken out of the decoder so a
-          # second end cannot duplicate it.
-          private def take_record : StreamingCompletionResponse
-            record = StreamingCompletionResponse.new(
-              usage_metadata: @final_usage || UsageMetadata.new(0),
-              finish_reason: @final_finish_reason,
-              finish_message: @final_finish_message,
-              model_version: @final_model_version,
-              response_id: @final_response_id,
-            )
-            @final_usage = nil
-            @final_finish_reason = nil
-            @final_finish_message = nil
-            @final_model_version = nil
-            @final_response_id = nil
-            record
           end
 
           # The service's in-band abort. GenerateContent codes are HTTP

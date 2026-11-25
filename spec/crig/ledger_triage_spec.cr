@@ -324,7 +324,11 @@ require "../spec_helper"
 # Then 889 -> 881 with Phase 5's seventh slice, Gemini's Interactions document:
 # the rebuild, its six cells, the shape-only route (`InteractionsFrame.route`)
 # its document reads, and the decoder's interim native record it retires.
-private LEDGER_UNTRIAGED_LIMIT = 881
+# Then 881 -> 868 with Phase 5's eighth slice, Gemini's GenerateContent document:
+# the rebuild, its three declarations, its eight cells, upstream's
+# `GenerateContentChunk` (which the document now reads verbatim) and the second
+# interim record it retires.
+private LEDGER_UNTRIAGED_LIMIT = 868
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

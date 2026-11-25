@@ -627,39 +627,6 @@ describe Crig::Providers::Gemini::GenerateContentResponse do
   end
 end
 
-describe Crig::Providers::Gemini::StreamingCompletionResponse do
-  it "converts the usage record into token usage" do
-    response = Crig::Providers::Gemini::StreamingCompletionResponse.new(
-      Crig::Providers::Gemini::UsageMetadata.new(
-        10,
-        candidates_token_count: 5,
-        total_token_count: 15,
-      )
-    )
-
-    token_usage = response.token_usage
-    token_usage.input_tokens.should eq(10)
-    token_usage.output_tokens.should eq(5)
-    token_usage.total_tokens.should eq(15)
-  end
-
-  it "writes the record with the fields the provider stated" do
-    record = Crig::Providers::Gemini::StreamingCompletionResponse.new(
-      Crig::Providers::Gemini::UsageMetadata.new(10, candidates_token_count: 5, total_token_count: 15),
-      finish_reason: Crig::Providers::Gemini::FinishReason::Stop,
-      model_version: "gemini-2.5-pro-preview-05-06",
-      response_id: "resp-1",
-    )
-    document = record.to_json_any
-
-    document["finishReason"].as_s.should eq("STOP")
-    document["modelVersion"].as_s.should eq("gemini-2.5-pro-preview-05-06")
-    document["responseId"].as_s.should eq("resp-1")
-    # An unstated field is omitted, never written as null.
-    document["finishMessage"]?.should be_nil
-  end
-end
-
 describe Crig::Providers::Together::ApiErrorResponse do
   it "formats provider errors with the upstream code prefix" do
     Crig::Providers::Together::ApiErrorResponse.new("bad request", "invalid_request_error").message

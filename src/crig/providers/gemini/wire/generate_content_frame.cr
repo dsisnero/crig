@@ -34,6 +34,27 @@ module Crig
           rescue JSON::ParseException
             false
           end
+
+          # The chunk a frame states, as the provider sent it, or `nil` when the
+          # frame is no chunk of this reply. The decoder additionally decodes the
+          # chunk into the typed body it folds; a reply's document needs the
+          # fields as stated, so a part the typed body does not model is still
+          # recorded. The shapes are the decoder's own: an id-only frame is
+          # metadata the document keeps, and a frame with none of the markers is
+          # unmodeled.
+          def self.route(body : String) : JSON::Any?
+            value =
+              begin
+                JSON.parse(body)
+              rescue JSON::ParseException
+                return
+              end
+            fields = value.as_h? || return
+            markers = analysis_only?(body) ? ["responseId"] : CHUNK_MARKERS
+            return unless markers.any? { |marker| fields.has_key?(marker) }
+
+            value
+          end
         end
       end
     end

@@ -33,27 +33,3 @@ describe "Gemini Tool Protocol Finish Reason Errors" do
     response.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
   end
 end
-
-describe "Gemini Streaming StreamingCompletionResponse fields" do
-  it "deserializes finish_reason, finish_message, and model_version" do
-    json = %({
-      "usageMetadata": {"promptTokenCount": 10, "totalTokenCount": 10},
-      "finishReason": "STOP",
-      "finishMessage": "DONE",
-      "modelVersion": "gemini-2.0-flash@001"
-    })
-
-    response = Crig::Providers::Gemini::StreamingCompletionResponse.from_json(json)
-    response.finish_reason.should_not be_nil
-    response.finish_message.should eq("DONE")
-    response.model_version.should eq("gemini-2.0-flash@001")
-  end
-
-  it "handles missing optional streaming response fields" do
-    json = %({"usageMetadata": {"promptTokenCount": 10, "totalTokenCount": 10}})
-    response = Crig::Providers::Gemini::StreamingCompletionResponse.from_json(json)
-    response.finish_reason.should be_nil
-    response.finish_message.should be_nil
-    response.model_version.should be_nil
-  end
-end

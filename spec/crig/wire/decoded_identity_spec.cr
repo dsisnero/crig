@@ -36,8 +36,8 @@ describe "a decoded reply at the transport boundary" do
   end
 
   it "keeps the transport's whole body as the reply's document" do
-    # The decoder also records its own native record; a whole body outranks it,
-    # and the record never replaces what the provider sent.
+    # The wire's reassembler rebuilds the same body from chunks; a whole body
+    # outranks it, so what the provider sent is never replaced.
     body = buffered_reply
     response = Crig::Driver::Model.new(
       Crig::Providers::Gemini::GeminiConfig.new("test-key").completion("gemini-2.5-flash"),
@@ -52,14 +52,15 @@ describe "a decoded reply at the transport boundary" do
     response.model.should eq("gemini-2.5-flash")
   end
 
-  it "uses the decoder's record when a stream states no whole body" do
+  it "rebuilds the body a stream states when it carries no whole body" do
     response = gemini_stream(streamed_reply)
 
-    # A stream has no single body, so `raw` is the record the decoder built,
-    # once, with the facts the chunks stated.
+    # A stream has no single body, so `raw` is the `generateContent` body the
+    # wire's reassembler folds out of the chunks: the same shape a unary
+    # reply's bytes are, its finish reason inside its candidate.
     response.raw_response["responseId"].as_s.should eq("resp-1")
     response.raw_response["modelVersion"].as_s.should eq("gemini-2.5-flash")
-    response.raw_response["finishReason"].as_s.should eq("STOP")
+    response.raw_response["candidates"][0]["finishReason"].as_s.should eq("STOP")
     response.raw_response["usageMetadata"]["totalTokenCount"].as_i.should eq(24)
   end
 
