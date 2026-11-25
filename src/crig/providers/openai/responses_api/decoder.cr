@@ -1,6 +1,7 @@
 require "json"
 require "./event"
 require "./frames"
+require "./classifier"
 require "./streaming"
 require "../../../http_client"
 require "../../../wire/decoder"
@@ -70,9 +71,6 @@ module Crig
         getter? repair_envelopes : Bool
 
         @upstream_reasoning_issuer : Bool
-        # The terminal event's response object: the provider's own document of
-        # the turn, and the response's `raw`.
-        @document : JSON::Any?
         # What the terminal event says about the turn, filled in as the stream
         # reports it.
         @status : ResponseStatus?
@@ -113,7 +111,6 @@ module Crig
           @repair_envelopes : Bool = false,
           @upstream_reasoning_issuer : Bool = false,
         )
-          @document = nil
           @status = nil
           @incomplete_details = nil
           @usage = nil
@@ -150,17 +147,18 @@ module Crig
         end
 
         # Recognize the sentinel and the bare error event, then try the frame,
-        # whole-body, and error-envelope classifiers in order. A frame whose
-        # type rig does not model is unmodeled, not corrupt.
+        # whole-body, and error-envelope classifiers in order, through the one
+        # classification the reply's reassembler also routes by (upstream
+        # `classify_responses_payload`).
         def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(ResponsesEvent)
           data = frame.as_str
-          return classify_payload(data) unless @repair_envelopes
+          return ResponsesClassifier.classify(data) unless @repair_envelopes
 
           # Replayed bodies omit envelope bookkeeping fields; salvage them
           # through the same classifier (upstream `Decoder::classify`).
           Crig::Providers::Internal::Wire.classify_with_repair(
             data,
-            ->(payload : String) { classify_payload(payload) },
+            ->(payload : String) { ResponsesClassifier.classify(payload) },
             ->(payload : String) { ResponsesFrames.repair_envelope(payload) },
             ->(error : JSON::ParseException) {
               JSON::ParseException.new(
@@ -188,61 +186,6 @@ module Crig
           end
         end
 
-        private def classify_payload(data : String) : Crig::Wire::WireEvent(ResponsesEvent)
-          return Crig::Wire::WireEvent(ResponsesEvent).known(ResponsesEvent.sentinel) if data.strip == "[DONE]"
-          # A bare `error` event carries no envelope and is this wire's own
-          # terminal failure.
-          if ResponsesFrames.error_event?(data)
-            return Crig::Wire::WireEvent(ResponsesEvent).known(ResponsesEvent.failure(data))
-          end
-
-          Crig::Providers::Internal::Wire.classify_or(
-            data,
-            ->(payload : String) { classify_frame(payload) },
-            ->(payload : String) {
-              Crig::Providers::Internal::Wire.classify_or(
-                payload,
-                ->(body : String) { classify_whole_body(body) },
-                ->(body : String) { classify_error_envelope(body) },
-              )
-            },
-          )
-        end
-
-        # A frame rig models by its `type` tag.
-        private def classify_frame(data : String) : Crig::Wire::WireEvent(ResponsesEvent)
-          Crig::Providers::Internal::Wire.classify_tagged_frame(
-            data,
-            "type",
-            ->(kind : String) { ResponsesFrames::KNOWN_TYPES.includes?(kind) },
-          ) do |payload|
-            ResponsesEvent.frame(payload, ResponsesFrames.parse_chunk(payload))
-          end
-        end
-
-        # The unary reply: the response object itself, which carries no `type`
-        # discriminator because it is not an event.
-        private def classify_whole_body(data : String) : Crig::Wire::WireEvent(ResponsesEvent)
-          Crig::Providers::Internal::Wire.classify_marker_keyed_frame(
-            data,
-            ["object", "output", "status", "error"],
-          ) do |payload|
-            ResponsesEvent.whole(CompletionResponsePayload.from_json(payload))
-          end
-        end
-
-        # A success whose body is the provider's error envelope instead of a
-        # response. The envelope's own `error` field is the proof of its shape;
-        # the error itself is built from the raw body the provider stated.
-        private def classify_error_envelope(data : String) : Crig::Wire::WireEvent(ResponsesEvent)
-          Crig::Providers::Internal::Wire.classify_marker_keyed_frame(
-            data,
-            ["error"],
-          ) do |payload|
-            ResponsesEvent.failure(payload)
-          end
-        end
-
         private def decode_frame(event : ResponsesEvent, writer : ResponsesWriter) : Crig::Wire::Flow
           case chunk = event.chunk
           when StreamingDeltaChunk
@@ -259,7 +202,7 @@ module Crig
               finish_reply(writer)
             in .response_failed?
               raise Crig::ProviderError.from_provider_body(event.raw || "")
-            in .response_created?, .response_in_progress?
+            in .response_created?, .response_queued?, .response_in_progress?
               Crig::Wire::Flow::More
             end
           else
@@ -732,9 +675,9 @@ module Crig
           response : CompletionResponsePayload,
           writer : ResponsesWriter,
         ) : Nil
-          @document = response.to_json_value
-          # The terminal restates the whole turn, so the message text no delta
-          # delivered is published here.
+          # The reply's document is its reassembler's, not the decoder's: the
+          # terminal restates the whole turn, so the text no delta delivered is
+          # published here.
           merge_terminal_body_text(response, writer)
           if message_id = response.output.compact_map(&.message_id).first?
             @message_id = message_id
@@ -757,9 +700,6 @@ module Crig
             writer.close_pending(index, Crig::Operation::IfMalformed::Drop)
           end
           attach_message_items(writer)
-          if document = @document
-            writer.raw(document)
-          end
           reason = @status.try { |status| OpenAI.finish_reason_for(status, @incomplete_details) }
           # A gateway's reasoning belongs to the upstream model that produced
           # it.

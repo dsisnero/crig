@@ -15,6 +15,7 @@ module Crig
 
       enum ResponseChunkKind
         ResponseCreated
+        ResponseQueued
         ResponseInProgress
         ResponseCompleted
         ResponseFailed
@@ -24,6 +25,8 @@ module Crig
           case value
           when "response.created"
             ResponseCreated
+          when "response.queued"
+            ResponseQueued
           when "response.in_progress"
             ResponseInProgress
           when "response.completed"
@@ -41,6 +44,8 @@ module Crig
           case self
           in .response_created?
             "response.created"
+          in .response_queued?
+            "response.queued"
           in .response_in_progress?
             "response.in_progress"
           in .response_completed?

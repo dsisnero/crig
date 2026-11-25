@@ -309,7 +309,11 @@ require "../spec_helper"
 # the two `extras_read_the_messages_stop_fields` pairs — in
 # `spec/crig/completion/reply_extras_door_spec.cr`. The streamed parity cells stay
 # until the reassembler lands.
-private LEDGER_UNTRIAGED_LIMIT = 918
+# Then 918 -> 902 with Phase 5's fourth slice, the OpenAI Responses document: the
+# first family rebuild, its eleven cells (`.../responses_api/document_spec.cr`),
+# the classifier the decoder and the document share, and the three `wire/document.rs`
+# rows the mechanism landed two slices earlier but had not yet drained.
+private LEDGER_UNTRIAGED_LIMIT = 902
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

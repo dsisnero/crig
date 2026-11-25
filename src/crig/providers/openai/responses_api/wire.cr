@@ -5,6 +5,7 @@ require "../responses_api"
 require "./request_builder"
 require "./projection"
 require "./decoder"
+require "./document"
 require "../wire"
 require "../../internal/log_target"
 require "../../../http_client"
@@ -47,11 +48,10 @@ module Crig
         include Crig::Wire::Document::Reassembling(Frame)
 
         # The document this wire's frames rebuild (upstream
-        # `Wire::Reassembler`): it records none until this family's rebuild
-        # lands, so a streamed reply states `raw` as `null`
-        # (`plans/v44.md` Phase 5).
+        # `Wire::Reassembler`): the `Response` object a unary reply's body is,
+        # reassembled from the stream that stated it (`plans/v44.md` Phase 5).
         def reassembler : Crig::Wire::Document::Reassemble(Frame)
-          Crig::Wire::Document::Unreassembled(Frame).new
+          ResponsesDocument.new
         end
 
         alias Payload = Crig::Wire::Encoded

@@ -15,6 +15,7 @@ module Crig
         # `is_known_responses_event_type`).
         KNOWN_TYPES = Set{
           "response.created",
+          "response.queued",
           "response.in_progress",
           "response.completed",
           "response.failed",
@@ -40,6 +41,24 @@ module Crig
         # The envelope fields a codex replay frame may omit (upstream
         # `repair_envelope_less_frame`).
         ENVELOPE_FIELDS = ["sequence_number", "output_index", "content_index", "summary_index"]
+
+        # The response lifecycle events, each of which carries the response
+        # object under `response` (upstream `is_lifecycle_event`). A reply's
+        # document is rebuilt from them.
+        LIFECYCLE_TYPES = Set{
+          "response.created",
+          "response.queued",
+          "response.in_progress",
+          "response.completed",
+          "response.failed",
+          "response.incomplete",
+        }
+
+        # Whether `kind` is a response lifecycle event, which states the response
+        # object under `response`.
+        def self.lifecycle_event?(kind : String) : Bool
+          LIFECYCLE_TYPES.includes?(kind)
+        end
 
         # Decode one known frame into its typed chunk. Any shape this client
         # cannot decode is a corrupt frame, never an unmodeled one: the
