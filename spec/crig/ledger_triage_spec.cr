@@ -253,7 +253,13 @@ require "../spec_helper"
 # seven cells (all five options at the top level plus the reserved-leaf walk).
 # The one that stays is Phase 5's — it reads off the response door — with its read
 # pinned by `spec/crig/providers/together/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1131
+# Then 1,131 -> 1,115 with Phase 4's fifteenth, Moonshot's: its twelve extension
+# declarations, the provider name its marker reports, and three of its six cells
+# (`prompt_cache_key`, the reserved-leaf walk and the field-setter law). Two of the
+# remaining three are Phase 5's response door and the third is Phase 11's mapped
+# thinking type, each with its portable half pinned in
+# `spec/crig/providers/moonshot/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1115
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -16,8 +16,9 @@ module Crig
       KIMI_K2_7_CODE_HIGHSPEED = "kimi-k2.7-code-highspeed"
       KIMI_K2_6                = "kimi-k2.6"
 
-      struct MoonshotExt
-      end
+      # The provider name both of its wires report (upstream
+      # `providers/moonshot.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "moonshot"
 
       struct MoonshotBuilder
       end
