@@ -27,13 +27,13 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 2,952 `ported`, 177
-`intentional_divergence` and **937 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 2,971 `ported`, 177
+`intentional_divergence` and **918 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
 cells that upstream now drives through `cache(Short/Long)`, and Phases 3–4's
-slices have taken it to **937** — every move, up or down, is recorded in the
+slices have taken it to **918** — every move, up or down, is recorded in the
 commit that made it. The generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
@@ -69,7 +69,8 @@ vendors); **its validation half plus Guarantee 4** (`ModelSpec#validate`, the tw
 `with_key` and the verify cell; the listing-warning cell; and the
 **catalog-priced cost path** (`Operation::Priced`).
 
-**Phase 4 is complete** (twenty-three slices) — the provider-options
+**Phase 4 is complete** (twenty-three slices) and **Phase 5 is live with its first
+slice landed** (the `ReplyExtras` door) — the provider-options
 vocabulary (`ProviderOptions`, `ExtensionOptions`, `OptionsError`) with
 `Descriptor#api` and the provider layer in the merge; Guarantee 3's
 `extras-off-decode-path` guard; and **all twenty-one provider extensions**,
@@ -88,7 +89,7 @@ Anthropic's/Cohere's/Ollama's in Phase 10, Gemini's in Phase 9, the
 OpenAI-shaped read-through's in Phase 11).
 See [Pick up here](#pick-up-here-next-session).
 
-The 937 `missing` rows are mostly *discovery renames* (v0.44 turned free
+The 918 `missing` rows are mostly *discovery renames* (v0.44 turned free
 functions into inherent methods, split modules and reorganized the provider
 suites), so each phase starts by re-pointing rows at the cells that already carry
 the behavior; what survives that is the real gap.
@@ -110,7 +111,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (2,952 ported / 937 missing)
+make inventory               # green: 4,066 rows (2,971 ported / 918 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -145,7 +146,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 593 files, 0 failures and `crystal spec` 4,538 examples, 0
+Expect `ameba` 593 files, 0 failures and `crystal spec` 4,558 examples, 0
 failures at the last code commit of the 2026-11-24 session. A full `crystal spec`
 takes 3–10 minutes on this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
 overwrites the first's runner binary and the first dies with `crystal-run-spec
@@ -182,11 +183,11 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 2,952 `ported`, 177 `intentional_divergence`, 937 `missing`**,
+(**4,066 rows: 2,971 `ported`, 177 `intentional_divergence`, 918 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them),
-**Phase 3 and Phase 4 are complete**: Phase 3's catalog and connect-by-reference,
-and Phase 4's twenty-three slices — the
+**Phase 3 and Phase 4 are complete** and **Phase 5 is live**: Phase 3's catalog
+and connect-by-reference, Phase 4's twenty-three slices — the
 provider-options vocabulary (`ProviderOptions`, `ExtensionOptions`,
 `OptionsError`) with `Descriptor#api` and the provider layer in the merge, the
 `extras-off-decode-path` guard (Guarantee 3), and **all twenty-one provider
@@ -869,7 +870,7 @@ Cohere's, Venice's and Ollama's) with the conformance walk; the
 ```bash
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
 make inventory
-# 593 files, 0 failures; 4,538 examples, 0 failures; 4,066 items, 0 stale
+# 593 files, 0 failures; 4,558 examples, 0 failures; 4,066 items, 0 stale
 ```
 
 **Four traps to keep in view.**
@@ -1120,8 +1121,8 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 behavior one.
 
 **Confirm the baseline first**: the gates must report **593 linted files, 0
-failures**, **4,538 examples, 0 failures**, and **4,066 ledger items, 0 stale**
-(the triage ceiling at 937) — run them with
+failures**, **4,558 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+(the triage ceiling at 918) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -1138,11 +1139,11 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 937 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 2,952 `ported`, 177 documented divergences | `make inventory` green |
+| Ledger | 918 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 2,971 `ported`, 177 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 is next**, Phase 6 not started |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 in progress** (its `ReplyExtras` door landed, the reassembler next); Phase 6 not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -1157,9 +1158,9 @@ twice.
 **The v0.43 drain stays closed; the v0.44 drain is new work.** v0.43's rows are
 `ported` or a documented `intentional_divergence`, with two ratchets holding the
 marker and `in_progress` buckets at zero. The v0.44 re-base carried 2,328 of them
-over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 937
-rows left in the new bucket are the re-base's own registration, less the 801 that
-Phases 1–4 have drained — not a reset of old work.
+over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 918
+rows left in the new bucket are the re-base's own registration, less the 820 that
+Phases 1–5 have drained — not a reset of old work.
 
 **The four ledger guards stay green as the floor, not as the goal:**
 `spec/crig/ledger_refs_spec.cr` fails on evidence pointed at another provider's
@@ -1182,7 +1183,11 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 5**: the one `raw` shape with the driver's fold, then Phase 6.
+1. **Phase 5's next slice**: the **reassembler** — `Wire::Reassemble`/`Serves`/
+   `Unreassembled`, the driver recording `finish()` as the turn's `raw` and the
+   one-step fold — which is what the thirteen streamed-parity cells and Ollama's
+   `raw_beats_typed` (`RawAt::Split`) wait for. Its `ReplyExtras` door landed
+   (2026-11-24, nineteen cells, ceiling 937 → 918); then Phase 6.
    The measured sizes, the sections each keys, the vocabulary each provider
    already carries and the slice recipe are in
    [Pick up here](#pick-up-here-next-session); `chiasmus_search` each provider's
@@ -1224,13 +1229,13 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 593 files, 0 failures (~3 min first compile)
-crystal spec                           # 4538 examples, 0 failures, 0 errors
+crystal spec                           # 4558 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
-2026-11-24 session (Ollama's extension): **593 linted files, 0 failures; 4,538
-examples, 0 failures, 0 errors** (2–10 minutes on the internal
+2026-11-24 session (Phase 5's `ReplyExtras` door): **593 linted files, 0 failures;
+4,558 examples, 0 failures, 0 errors** (2–10 minutes on the internal
 cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
@@ -1242,9 +1247,9 @@ Source parity check passed (2688 API items tracked).
 Test parity check passed (1378 tests tracked).
 ```
 
-The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,952
-`ported`, 177 `intentional_divergence` and 937 `missing` (the drain, registered
-by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 937),
+The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,971
+`ported`, 177 `intentional_divergence` and 918 `missing` (the drain, registered
+by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 918),
 `ledger_refs_spec.cr` and `ledger_boilerplate_spec.cr` — are green; re-measure
 the other gates rather than asserting them.
 
@@ -4599,8 +4604,8 @@ way and update the index in the same commit.
 
 - The curated ledger — `plans/inventory/rust_port_inventory.tsv`, **4,066 rows**
   against the pinned v0.44.0 tree — is the source of truth for each symbol's
-  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,952
-  `ported`, 177 `intentional_divergence` and **937 `missing`**; each missing row
+  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,971
+  `ported`, 177 `intentional_divergence` and **918 `missing`**; each missing row
   names the phase that owns it, and the marker ceiling in
   `spec/crig/ledger_triage_spec.cr` records the bucket. The two generated
   manifests beside it (`rust_source_parity.tsv`, 2,688 items;
@@ -4608,7 +4613,7 @@ way and update the index in the same commit.
   opinion: when they disagree, the curated row and its `crystal_refs` win.
 - The v0.43.0 baseline is fully reconciled and must not be re-drained. The v0.44
   work is the five new subsystems (`TYPED_OPTIONS` `P1…P6`), the provider
-  rewiring that consumes them, and the drain of the 937 registered rows (most
+  rewiring that consumes them, and the drain of the 918 registered rows (most
   are discovery renames awaiting a re-point, not new behavior).
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` since the pin (the adversarial harness exists:

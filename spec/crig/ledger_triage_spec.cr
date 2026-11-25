@@ -303,7 +303,13 @@ require "../spec_helper"
 # `raw_beats_typed` in Phase 5, because its raw `num_ctx` lands inside `options`
 # only once the wire states `RawAt::Split` — with their portable halves pinned in
 # `spec/crig/providers/ollama/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 937
+# Then 937 -> 918 with Phase 5's first slice, the `ReplyExtras` door
+# (`CompletionResponse#extras`/`extras_lossy` over a reply's own provider, api and
+# document): nineteen registered cells drained — every unary `extras_from_*` and
+# the two `extras_read_the_messages_stop_fields` pairs — in
+# `spec/crig/completion/reply_extras_door_spec.cr`. The streamed parity cells stay
+# until the reassembler lands.
+private LEDGER_UNTRIAGED_LIMIT = 918
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

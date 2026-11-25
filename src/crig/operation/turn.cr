@@ -608,6 +608,7 @@ module Crig
           finish_reason: end_value.reason,
           provider_request_id: reply.provider_request_id,
           provider: reply.provider,
+          api: reply.api,
         )
       end
 

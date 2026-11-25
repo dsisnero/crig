@@ -13,11 +13,16 @@ module Crig
       getter raw : JSON::Any
       # The provider's transport request id from the reply headers.
       getter provider_request_id : String?
+      # The API of the route that answered (`Wire::Descriptor#api`), which a
+      # reply's typed extras are read against: a route that carries no typed
+      # options states none.
+      getter api : String?
 
       def initialize(
         @provider : String,
         @raw : JSON::Any = JSON::Any.new(nil),
         @provider_request_id : String? = nil,
+        @api : String? = nil,
       )
       end
     end

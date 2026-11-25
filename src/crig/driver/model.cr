@@ -160,6 +160,7 @@ module Crig
             provider: descriptor.name,
             raw: raw,
             provider_request_id: shared.request_id,
+            api: descriptor.api,
           )
           answer = Driver.settle(shared, reply)
           observation.try(&.finish(Crig::Observe::AdapterEnding.decoded))

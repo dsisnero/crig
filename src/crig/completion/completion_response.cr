@@ -49,6 +49,10 @@ module Crig
       getter response_headers : HTTP::Headers?
       getter raw_body : String?
       getter normalized_raw : JSON::Any?
+      # The API of the route that answered (`Wire::Descriptor#api`): what a
+      # reply's typed extras are read against. The route states none for a
+      # transport that carries no typed options.
+      getter api : String?
 
       def initialize(
         @choice : Array(AssistantContent),
@@ -63,6 +67,7 @@ module Crig
         @response_headers : HTTP::Headers? = nil,
         @raw_body : String? = nil,
         @normalized_raw : JSON::Any? = nil,
+        @api : String? = nil,
       )
         if @finish_reason.try(&.kind.stop?) && @choice.any?(&.kind.tool_call?)
           @finish_reason = FinishReason.new(FinishReason::Kind::ToolCalls)
@@ -84,8 +89,9 @@ module Crig
         response_headers : HTTP::Headers? = nil,
         raw_body : String? = nil,
         normalized_raw : JSON::Any? = nil,
+        api : String? = nil,
       )
-        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw)
+        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw, api)
       end
 
       def identity : ResponseIdentity
@@ -128,6 +134,38 @@ module Crig
 
       def metadata : ResponseMetadata
         ResponseMetadata.new(@provider, wire_raw, identity, @usage, @model, @finish_reason, @response_headers, @raw_body)
+      end
+
+      # The provider's own document as JSON (upstream `CompletionResponse::raw`).
+      def raw : JSON::Any
+        wire_raw
+      end
+
+      # `reader`'s typed view of the reply's document — nil unless `provider`
+      # produced the reply (upstream `CompletionResponse::extras`, which is
+      # generic over the marker; Crystal has no associated types, so the caller
+      # names the marker's `PROVIDER` and its extras type, whose own
+      # `from_reply(api, raw)` is the read the conformance walk already
+      # exercises). A document that holds nothing reads nil; a document of
+      # another shape raises the extras' own decode error, as upstream's
+      # `Err(serde_json::Error)` does.
+      def extras(provider : String, reader : T.class) : T? forall T
+        return unless @provider == provider
+
+        document = wire_raw
+        return if document.raw.nil?
+
+        reader.from_reply(@api || "", document)
+      end
+
+      # The upstream `extras_lossy`: the typed view, or the empty one when it
+      # cannot be read (another provider produced the reply, or the document
+      # does not hold it). A decode failure reads empty too, which upstream logs
+      # at debug; `#extras` is the door that tells the cases apart.
+      def extras_lossy(provider : String, reader : T.class) : T forall T
+        extras(provider, reader) || reader.new
+      rescue JSON::ParseException
+        reader.new
       end
 
       # The provider's own document as JSON: what was normalized for the wire
@@ -193,6 +231,7 @@ module Crig
         json.field "provider", @provider
         json.field "model", @model
         json.field "raw" { wire_raw.to_json(json) }
+        json.field "api", @api unless @api.nil?
       end
 
       def to_json(json : JSON::Builder) : Nil
@@ -214,6 +253,7 @@ module Crig
           headers,
           raw_body,
           normalized_raw || @normalized_raw,
+          @api,
         )
       end
     end
@@ -254,6 +294,7 @@ module Crig
         reported(object["provider_request_id"]?.try(&.as_s?)),
         provider,
         normalized_raw: raw,
+        api: reported(object["api"]?.try(&.as_s?)),
       )
     end
   end
