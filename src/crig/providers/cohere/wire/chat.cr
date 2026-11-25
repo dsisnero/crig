@@ -14,6 +14,9 @@ require "../../../operation/turn"
 require "../config"
 require "../completion"
 require "../streaming"
+require "./chat_document"
+require "./routed_document"
+require "../../openai/wire/chat/document"
 require "../../internal/log_target"
 
 module Crig
@@ -55,10 +58,17 @@ module Crig
           include Crig::Wire::Document::Reassembling(Frame)
 
           # The document this wire's frames rebuild (upstream
-          # `Wire::Reassembler`): the chat response a unary call returns,
-          # reassembled from the stream that stated it (`plans/v44.md` Phase 5).
+          # `Wire::Reassembler`): each frame goes to the reassembler of the API
+          # whose shape it has — this wire's native `/v2/chat` reply, or the
+          # Compatibility API's `chat.completion` — and the reply's document is the
+          # native one once a native frame arrived.
           def reassembler : Crig::Wire::Document::Reassemble(Frame)
-            ChatDocument.new
+            RoutedDocument.new(
+              ChatDocument.new,
+              Crig::Providers::OpenAI::Wire::Chat::ChatDocument.new(
+                Crig::Providers::OpenAI::Wire::Chat::Quirks.openai,
+              ),
+            )
           end
 
           alias Payload = Crig::Wire::Encoded

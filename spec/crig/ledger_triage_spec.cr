@@ -331,7 +331,9 @@ require "../spec_helper"
 # Then 868 -> 853 with Phase 5's ninth slice, the OpenAI Chat document: the
 # rebuild and its fourteen cells, on every Chat dialect, plus the third interim
 # record it retires.
-private LEDGER_UNTRIAGED_LIMIT = 853
+# Then 853 -> 852 with Phase 5's tenth slice, Cohere's router: the one
+# reassembler that hands each frame to the API whose shape it has.
+private LEDGER_UNTRIAGED_LIMIT = 852
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
