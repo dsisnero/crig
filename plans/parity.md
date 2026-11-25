@@ -32,7 +32,7 @@ before trusting one).
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
-cells that upstream now drives through `cache(Short/Long)`, and Phases 3–4's
+cells that upstream now drives through `cache(Short/Long)`, and Phases 3–5's
 slices have taken it to **918** — every move, up or down, is recorded in the
 commit that made it. The generated manifests are 2,688 API items and 1,378 tests.
 
@@ -69,25 +69,31 @@ vendors); **its validation half plus Guarantee 4** (`ModelSpec#validate`, the tw
 `with_key` and the verify cell; the listing-warning cell; and the
 **catalog-priced cost path** (`Operation::Priced`).
 
-**Phase 4 is complete** (twenty-three slices) and **Phase 5 is live with its first
-slice landed** (the `ReplyExtras` door) — the provider-options
-vocabulary (`ProviderOptions`, `ExtensionOptions`, `OptionsError`) with
-`Descriptor#api` and the provider layer in the merge; Guarantee 3's
-`extras-off-decode-path` guard; and **all twenty-one provider extensions**,
-**Groq's**, **llama.cpp's**, **OpenAI's**, **OpenRouter's**, **Anthropic's**,
-**Gemini's**, **Xiaomi MiMo's**, **DeepSeek's**, **Perplexity's** (the last three
-extras-only), **ChatGPT's**, **Copilot's**, **xAI's**, **Together AI's**,
-**Moonshot's**, **Azure OpenAI's**, **MiniMax's**, **Z.AI's**,
-**Mistral's**, **Cohere's**, **Venice's** and **Ollama's**, with the conformance
-walk — **all twenty-one extensions are in**. §12.3's provider-setter deletions
-are **registered in the phases that can land them** (a setter may only go once
-its wire reads the typed option through `Merge.param`): Gemini's Interactions
-`previous_interaction_id`/`agent`/`agent_config` in Phase 9, the Responses
-`store`/`conversation` in Phase 8, Bedrock's `guardrail` and Candle's overrides
-in Phase 15. The `map_options` halves go with their wires (OpenAI's in Phase 8,
+**Phase 4 is complete** (twenty-three slices): the provider-options vocabulary
+(`ProviderOptions`, `ExtensionOptions`, `OptionsError`) with `Descriptor#api` and
+the provider layer in the merge; Guarantee 3's `extras-off-decode-path` guard;
+and **all twenty-one provider extensions** with the conformance walk. §12.3's
+provider-setter deletions are **registered in the phases that can land them** (a
+setter may only go once its wire reads the typed option through
+`Merge.param`): Gemini's Interactions `previous_interaction_id`/`agent`/
+`agent_config` in Phase 9, the Responses `store`/`conversation` in Phase 8,
+Bedrock's `guardrail` and Candle's overrides in Phase 15. The `map_options`
+halves go with their wires (OpenAI's in Phase 8,
 Anthropic's/Cohere's/Ollama's in Phase 10, Gemini's in Phase 9, the
 OpenAI-shaped read-through's in Phase 11).
-See [Pick up here](#pick-up-here-next-session).
+
+**Phase 5 is live with three of its slices landed.** The **`ReplyExtras` door**
+(a reply carries the route that answered and its own document, so
+`CompletionResponse#extras`/`#extras_lossy` read a provider's typed view only
+through its own marker) drained **nineteen** registered cells; the **document
+mechanism** (`Wire::Document::{Reassemble, Unreassembled, Reassembling}`, frame-
+typed, named by every wire, fed by both the unary and the streamed driver paths,
+which record `opened.document || reassembler.finish` as the reply's `raw`); and
+the first family rebuild, **Ollama's** `/api/chat` document, which deletes that
+wire's decoder-written interim record. **What is left in the phase** is measured
+in [Pick up here](#pick-up-here-next-session): the eight remaining family
+documents, the one `raw` shape, `test_utils/raw_parity`, the serde wall and the
+driver's one-step fold.
 
 The 918 `missing` rows are mostly *discovery renames* (v0.44 turned free
 functions into inherent methods, split modules and reorganized the provider
@@ -166,8 +172,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phase 0's delta and re-base, **Phase 1** (closed but for two registered deferrals) and **Phase 2** (closed but for two registered knob deletions) have landed; **Phase 3 is complete**; **Phase 4 is complete** — its twenty-three slices (the provider-options vocabulary + merge, Guarantee 3's guard, and **all twenty-one extensions**, the last nineteen with `spec/support/provider_extensions.cr` and the shared reply readers) and §12.3's setter deletions registered in Phases 8, 9 and 15. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–2 carried as landed (with their deferrals named), Phase 3 and Phase 4 complete, phases 5–16 not started (Phase 5 is next) |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phases 0–4 landed (Phase 1 closed but for two registered deferrals, Phase 2 but for two registered knob deletions, **Phase 4 complete** with all twenty-one extensions and §12.3's setter deletions registered in Phases 8/9/15); **Phase 5 is live** with three of its slices landed (the reply-extras door, the frame-typed document mechanism on both driver paths, Ollama's `/api/chat` document) and the eight remaining family documents, the one `raw` shape, `test_utils/raw_parity`, the serde wall and the driver's one-step fold to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–4 landed (Phase 4 complete: twenty-three slices), **Phase 5 live with three slices in**, phases 6–16 not started (Phase 6 is next after Phase 5) |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -194,9 +200,13 @@ provider-options vocabulary (`ProviderOptions`, `ExtensionOptions`,
 extensions** (Groq's, llama.cpp's, OpenAI's, OpenRouter's, Anthropic's,
 Gemini's, Xiaomi MiMo's, DeepSeek's, Perplexity's, ChatGPT's, Copilot's, xAI's,
 Together AI's, Moonshot's, Azure OpenAI's, MiniMax's, Z.AI's, Mistral's,
-Cohere's, Venice's and Ollama's) with the conformance walk; the
-`map_options` halves go with their wires (OpenAI's `options.rs`, 1,585 lines /
-34 rows, in Phase 8; Anthropic's in Phase 10; Gemini's in Phase 9).
+Cohere's, Venice's and Ollama's) with the conformance walk. **Phase 5 is live
+with three slices landed** — the reply-extras door (nineteen cells), the
+frame-typed reassembler mechanism on both driver paths, and Ollama's `/api/chat`
+document — and **the next slice is a family document**, smallest first; the nine
+OpenAI-shaped streamed-parity cells wait for the **Chat** one (upstream 394
+lines). The `map_options` halves go with their wires (OpenAI's `options.rs`,
+1,585 lines / 34 rows, in Phase 8; Anthropic's in Phase 10; Gemini's in Phase 9).
 
 **What the 2026-11-24 session did** (`git log --oneline` has the detail):
 
@@ -728,6 +738,20 @@ Cohere's, Venice's and Ollama's) with the conformance walk; the
   1,687 → 1,684 (three rows: `func::catalog`, `func::is_registered`,
   `test::a_catalog_only_id_describes_itself_and_round_trips`).
 
+- **Phase 5, slices 1–3** (2026-11-24) — the phase's mechanism, three commits:
+  the **reply-extras door** (`Wire::Reply#api` from the descriptor,
+  `CompletionResponse#api`/`#raw`, `#extras(provider, reader)` and
+  `#extras_lossy`; nineteen registered cells drained in
+  `spec/crig/completion/reply_extras_door_spec.cr`, ceiling 937 → 918); the
+  **document mechanism** (`src/crig/wire/document.cr`'s
+  `Reassemble`/`Unreassembled`/`Reassembling`, frame-typed and named by every
+  wire, with `Driver.feed` handing every frame to it before the decoder and
+  `Driver::Model` recording `opened.document || reassembler.finish`); and the
+  **streamed half plus the first family rebuild** (`WireStreamed#step` and
+  `Streamed#reply_document` feed and read it too, and
+  `src/crig/providers/ollama/wire/chat_document.cr` rebuilds the `/api/chat`
+  body, deleting that decoder's interim `native_record` — 7 cells).
+
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
 
 - re-pinned to v0.44.0 and opened [plans/v44.md](./v44.md) (17 phases), with the
@@ -1189,12 +1213,10 @@ files before trusting them.
    259, the route wire 273 and **Chat 394** (the one the nine OpenAI-shaped
    streamed-parity cells wait for). Each replaces that family's decoder write and
    then the interim `Driver.settle`/`reply_document` fallback to `shared.raw`; then
-   the one `raw` shape, the parity harness and the driver's one-step fold.
-   Phase 5's door and mechanism landed 2026-11-24; then Phase 6.
-   The measured sizes, the sections each keys, the vocabulary each provider
-   already carries and the slice recipe are in
-   [Pick up here](#pick-up-here-next-session); `chiasmus_search` each provider's
-   tree before writing a type.
+   the one `raw` shape, the parity harness and the driver's one-step fold. The
+   door and the mechanism landed 2026-11-24; **Ollama's document is the pattern
+   the rest follow** (`src/crig/providers/ollama/wire/chat_document.cr` plus its
+   seven cells), and the per-family detail is in `plans/v44.md`'s Phase 5.
 2. **Phases 5–6 in order**: the one `raw` shape with the driver's fold, then
    history replay/provenance/citations. **Nothing in Phases 7–14 starts before
    Phase 6 is green** — the `TYPED_OPTIONS` stack is cumulative, and a wire ported
