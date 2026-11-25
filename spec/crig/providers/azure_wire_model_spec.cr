@@ -125,7 +125,7 @@ SSE
     response.message_id.should eq("chatcmpl-azure-stream")
 
     final = response.stream_final.not_nil!
-    final.raw["finish_reason"].as_s.should eq("stop")
+    final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
     final.response_id.should eq("chatcmpl-azure-stream")
 

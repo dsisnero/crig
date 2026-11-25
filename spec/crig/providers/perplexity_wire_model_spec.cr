@@ -74,7 +74,8 @@ SSE
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
     response.message_id.should eq("pplx-stream")
     final = response.stream_final.not_nil!
-    final.raw["additional_params"]["object"].as_s.should eq("chat.completion.chunk")
+    # The stream's `raw` is the `chat.completion` body a unary reply is.
+    final.raw["object"].as_s.should eq("chat.completion")
     final.finish_reason.try(&.kind.stop?).should be_true
     final.usage.total_tokens.should eq(4)
     # Perplexity reports usage without a `stream_options` chunk request.

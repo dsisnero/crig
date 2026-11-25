@@ -154,8 +154,9 @@ describe Crig::Providers::HuggingFace::CompletionModel do
 
     final = response.stream_final.not_nil!
     final_raw = JSON.parse(final.raw.to_json)
-    final_raw["additional_params"]["object"].as_s.should eq("chat.completion.chunk")
-    final_raw["finish_reason"].as_s.should eq("stop")
+    # The stream's `raw` is the `chat.completion` body a unary reply is.
+    final_raw["object"].as_s.should eq("chat.completion")
+    final_raw["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
     final.response_id.should eq("chatcmpl-hf-stream")
 

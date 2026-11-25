@@ -4,6 +4,7 @@ require "./quirks"
 require "./output_cap"
 require "./event"
 require "./stream_decoder"
+require "./document"
 require "./mistral_body"
 require "./deepseek_body"
 require "./openrouter_body"
@@ -52,12 +53,11 @@ module Crig
 
             include Crig::Wire::Document::Reassembling(Frame)
 
-            # The document this wire's frames rebuild (upstream
-            # `Wire::Reassembler`): it records none until this family's rebuild
-            # lands, so a streamed reply states `raw` as `null`
-            # (`plans/v44.md` Phase 5).
+            # The `chat.completion` body this wire's frames rebuild (upstream
+            # `Wire::Reassembler`), so a streamed reply's `raw` is the body a
+            # unary reply's bytes are — on every Chat dialect.
             def reassembler : Crig::Wire::Document::Reassemble(Frame)
-              Crig::Wire::Document::Unreassembled(Frame).new
+              ChatDocument.new(quirks)
             end
 
             alias Payload = Crig::Wire::Encoded

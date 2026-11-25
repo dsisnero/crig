@@ -328,7 +328,10 @@ require "../spec_helper"
 # the rebuild, its three declarations, its eight cells, upstream's
 # `GenerateContentChunk` (which the document now reads verbatim) and the second
 # interim record it retires.
-private LEDGER_UNTRIAGED_LIMIT = 868
+# Then 868 -> 853 with Phase 5's ninth slice, the OpenAI Chat document: the
+# rebuild and its fourteen cells, on every Chat dialect, plus the third interim
+# record it retires.
+private LEDGER_UNTRIAGED_LIMIT = 853
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

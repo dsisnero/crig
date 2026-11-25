@@ -170,7 +170,7 @@ describe "Crig::Cassette recorded OpenAI Chat turns" do
     )
   end
 
-  it "reads the recorded streamed terminal back as the provider record" do
+  it "reads the recorded streamed reply back as the unary body" do
     folded = Crig::Cassette.replay("openai/raw_stream_capture_matrix/chat_stream_raw_round_trips_typed") do |_client, recording|
       stream = recorded_chat_model(recording).stream(recorded_prompt)
       while stream.next_item
@@ -180,18 +180,20 @@ describe "Crig::Cassette recorded OpenAI Chat turns" do
       response
     end
 
-    record = folded.raw_response
-    record["usage"]["prompt_tokens"].as_i.should eq(15)
-    record["usage"]["completion_tokens"].as_i.should eq(1)
-    record["usage"]["total_tokens"].as_i.should eq(16)
-    record["finish_reason"].as_s.should eq("stop")
-    record["response_id"].as_s.should eq("chatcmpl-ERDEjqR7jZwof3Z8rp9fSZLyzQ0qw")
-    record["model"].as_s.should eq("gpt-4.1-nano-2025-04-14")
+    document = folded.raw_response
+    # The `chat.completion` body a unary reply of the same turn states.
+    document["object"].as_s.should eq("chat.completion")
+    document["usage"]["prompt_tokens"].as_i.should eq(15)
+    document["usage"]["completion_tokens"].as_i.should eq(1)
+    document["usage"]["total_tokens"].as_i.should eq(16)
+    document["choices"][0]["finish_reason"].as_s.should eq("stop")
+    document["id"].as_s.should eq("chatcmpl-ERDEjqR7jZwof3Z8rp9fSZLyzQ0qw")
+    document["model"].as_s.should eq("gpt-4.1-nano-2025-04-14")
 
     # The provider-native fields the wire does not normalize reach the caller
-    # here, which is why `raw` is the record and not the parse.
-    record["additional_params"]["service_tier"].as_s.should eq("default")
-    record["additional_params"]["system_fingerprint"].as_s.should eq("fp_0b80e335b8")
+    # here, at the top level the unary body states them at.
+    document["service_tier"].as_s.should eq("default")
+    document["system_fingerprint"].as_s.should eq("fp_0b80e335b8")
 
     # And the normalized view agrees with it.
     folded.usage.input_tokens.should eq(15)
@@ -210,12 +212,12 @@ describe "Crig::Cassette recorded OpenAI Chat turns" do
       response
     end
 
-    # `object` is on every chunk of the fixture and must survive the record: a
-    # named field would have consumed the key and dropped it while its
+    # `object` is on every chunk of the fixture and must survive as the unary
+    # tag: a named field would have consumed the key and dropped it while its
     # neighbours kept.
-    additional = folded.raw_response["additional_params"]
-    additional["object"].as_s.should eq("chat.completion.chunk")
-    additional["service_tier"].as_s.should eq("default")
-    additional["system_fingerprint"].as_s.should eq("fp_0b80e335b8")
+    document = folded.raw_response
+    document["object"].as_s.should eq("chat.completion")
+    document["service_tier"].as_s.should eq("default")
+    document["system_fingerprint"].as_s.should eq("fp_0b80e335b8")
   end
 end

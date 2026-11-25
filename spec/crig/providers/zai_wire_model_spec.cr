@@ -159,8 +159,9 @@ SSE
     response.message_id.should eq("chatcmpl-zai-stream")
 
     final = response.stream_final.not_nil!
-    final.raw["additional_params"]["object"].as_s.should eq("chat.completion.chunk")
-    final.raw["finish_reason"].as_s.should eq("stop")
+    # The stream's `raw` is the `chat.completion` body a unary reply is.
+    final.raw["object"].as_s.should eq("chat.completion")
+    final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
     final.response_id.should eq("chatcmpl-zai-stream")
 

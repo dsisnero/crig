@@ -3,7 +3,6 @@ require "./frame"
 require "./event"
 require "./quirks"
 require "./reasoning_detail"
-require "./streaming_completion_response"
 require "../../wire"
 require "../../../internal/thoughts"
 require "../../../internal/wire"
@@ -52,8 +51,6 @@ module Crig
             @finish_reason : Crig::Completion::FinishReason?
             @response_id : String?
             @response_model : String?
-            @logprobs : JSON::Any?
-            @additional_params : JSON::Any?
             @saw_terminal : Bool
             @saw_any_valid_frame : Bool
 
@@ -64,8 +61,6 @@ module Crig
               @finish_reason = nil
               @response_id = nil
               @response_model = nil
-              @logprobs = nil
-              @additional_params = nil
               @saw_terminal = false
               @saw_any_valid_frame = false
             end
@@ -146,12 +141,6 @@ module Crig
               choice = frame.primary
               return unless choice
 
-              # A candidate other than the primary one is not this reply's
-              # token metadata.
-              if logprobs = choice.logprobs
-                @logprobs = Crig::Completion::AdditionalParams.merge(@logprobs, logprobs)
-              end
-
               reason = finish_reason(choice)
               if reason
                 @finish_reason = reason
@@ -224,7 +213,6 @@ module Crig
               end
 
               absorb_metadata(frame)
-              @logprobs = choice.logprobs
               @finish_reason = reason
               @saw_terminal = true
 
@@ -318,14 +306,15 @@ module Crig
                 raise Crig::ProviderError.truncated
               end
 
-              end_reply(writer, streamed: true)
+              end_reply(writer)
             end
 
-            # Write the provider's end of the reply. A stream's `raw` is the
-            # native terminal record the chunks built; a whole body's is the
-            # body itself, which the transport keeps (upstream
-            # `ChatDecoder::end`).
-            private def end_reply(writer : Writer, streamed : Bool = false) : Crig::Wire::Flow
+            # Write the provider's end of the reply (upstream
+            # `ChatDecoder::end`): the usage the dialect's normalization makes
+            # of the last report, the terminal reason, and the id and model the
+            # chunks stated. The reply's `raw` is the wire's `ChatDocument`, so
+            # the decoder writes none.
+            private def end_reply(writer : Writer) : Crig::Wire::Flow
               close_text(writer)
               @thoughts.close(writer, nil)
               # A gateway's reasoning belongs to the upstream model that
@@ -338,30 +327,23 @@ module Crig
                 )
               end
 
-              record = take_terminal_record
-              writer.raw(record.to_json_any) if streamed
-              writer.end(record.into_finish(@quirks.reliable_reasoning_count?))
+              writer.end(
+                Crig::Operation::Finish.new(
+                  usage: normalized_usage,
+                  reason: @finish_reason,
+                  response_id: @response_id,
+                  model: @response_model,
+                ),
+              )
             end
 
-            # The provider's terminal record, taken out of the decoder the way
-            # upstream `ChatDecoder::end` takes it: a second end cannot
-            # duplicate a record already written.
-            private def take_terminal_record : StreamingCompletionResponse
-              record = StreamingCompletionResponse.new(
-                usage: @usage,
-                finish_reason: @finish_reason,
-                response_id: @response_id,
-                model: @response_model,
-                logprobs: @logprobs,
-                additional_params: @additional_params,
-              )
-              @usage = nil
-              @finish_reason = nil
-              @response_id = nil
-              @response_model = nil
-              @logprobs = nil
-              @additional_params = nil
-              record
+            # The usage the reply last reported, normalized by the dialect's
+            # quirk (upstream `normalized_usage`).
+            private def normalized_usage : Crig::Completion::Usage
+              raw = @usage || return Crig::Completion::Usage.new
+
+              Crig::Providers::OpenAI::OpenAIUsage.from_json(raw.to_json)
+                .to_crig_usage(@quirks.reliable_reasoning_count?)
             end
 
             # Reasoning, then text. Reason fragments extend one part; output
@@ -411,7 +393,6 @@ module Crig
               if usage = frame.usage_raw
                 @usage = usage
               end
-              @additional_params = Crig::Completion::AdditionalParams.merge(@additional_params, frame.additional_params)
             end
 
             # The normalized finish reason a choice reported, `nil` when the

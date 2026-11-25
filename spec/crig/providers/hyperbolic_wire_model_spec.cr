@@ -88,7 +88,8 @@ SSE
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
     response.message_id.should eq("hyp-stream")
     final = response.stream_final.not_nil!
-    final.raw["additional_params"]["object"].as_s.should eq("chat.completion.chunk")
+    # The stream's `raw` is the `chat.completion` body a unary reply is.
+    final.raw["object"].as_s.should eq("chat.completion")
     final.usage.total_tokens.should eq(4)
     server.requests.first.as_h.has_key?("tools").should be_false
     http.close

@@ -12,10 +12,10 @@ class OpenAIChatStreamWire
 
   include Crig::Wire::Document::Reassembling(Frame)
 
-  # The spec wire's reply carries the transport's document and nothing
-  # rebuilt (a completion wire states its own reassembler).
+  # The dialect's own document, as the production wire names it, so a reply
+  # folded through this spec wire carries the body its frames rebuild.
   def reassembler : Crig::Wire::Document::Reassemble(Frame)
-    Crig::Wire::Document::Unreassembled(Frame).new
+    Crig::Providers::OpenAI::Wire::Chat::ChatDocument.new(@quirks)
   end
 
   alias Payload = Crig::Wire::Encoded
