@@ -269,7 +269,13 @@ require "../spec_helper"
 # six cells (both routes' option cells plus the reserved-leaf walk and the
 # field-setter law). The two that stay are Phase 5's response door, their reads
 # pinned in `spec/crig/providers/minimax/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1078
+# Then 1,078 -> 1,059 with Phase 4's eighteenth, Z.AI's: its thirteen extension
+# declarations, the provider name its marker reports, and five of its eight
+# cells (the three top-level options, the reserved-leaf walk and the
+# field-setter law). Three stay registered — two in Phase 5 (the response door)
+# and one in Phase 8 (the mapped `thinking` type this route's wire writes) — with
+# their reads pinned in `spec/crig/providers/zai/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1059
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

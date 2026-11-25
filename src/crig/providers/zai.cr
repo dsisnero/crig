@@ -10,6 +10,11 @@ module Crig
       CODING_API_BASE_URL    = "https://api.z.ai/api/coding/paas/v4"
       ANTHROPIC_API_BASE_URL = "https://api.z.ai/api/anthropic"
 
+      # The provider key both of its wires report (upstream
+      # `providers/zai.rs::PROVIDER_NAME`): the dialect name and the typed
+      # provider-options key.
+      PROVIDER_NAME = "zai"
+
       GLM_4_6      = "glm-4.6"
       GLM_4_6_AIR  = "glm-4.6-air"
       GLM_4_6_X    = "glm-4.6-x"
