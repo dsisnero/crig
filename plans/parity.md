@@ -674,42 +674,74 @@ smallest-first; the
   and Phase 3's four-slice order into [plans/v44.md](./v44.md).
 
 **The next work item, in order:**
-1. **Phase 4, slice 19 — `zai`'s extension** (21 rows), the smallest still
-   open, then the rest in that order: `mistral`
-   10, `xai` 13, `together` 18, `moonshot` 18, `azure` 19, `minimax` 19, `zai` 21,
-   `mistral` 23, `cohere` 29, `venice` 37, `ollama` 41 — and finally **§12.3's
-   three provider setters deleted**. Sizes were measured on 2026-11-24 (rows in
+
+1. **Phase 4, the last six items** — the five extensions left, then §12.3's three
+   setter deletions. Sizes and shapes were measured on 2026-11-24 (rows in
    `plans/inventory/rust_port_inventory.tsv` under each provider's
-   `extension.rs`). Each is one commit: an `extension.cr` file, cells through the
-   provider's own wire, one line in `EXTENSION_WALK` (with the API that provider's
-   extras read) and one in the walk's macro list — Groq's, llama.cpp's, OpenAI's,
-   OpenRouter's, Anthropic's, Gemini's and Xiaomi MiMo's (extras only) are the
-   templates.
-   **Sweep every name before writing it**: Gemini's slice re-pointed eleven
-   declarations at vocabulary the family already had, and OpenRouter's re-pointed
-   37 rows, so the first task of each slice is `chiasmus_search` over the
-   provider's tree plus `rg` of every ledger name. A provider whose wire format is
-   a Messages or OpenAI-chat dialect already has most of its request and reply
-   vocabulary.
-   **Judgement calls the last two slices made, so the next one can repeat them**:
-   a cell whose assertion is about what a *wire* does (a mapped option, a body
-   default, a resume) stays `missing` and is registered in that wire's phase,
-   while the half that is the provider layer's is ported under its own name; and
-   an API name is spelled where it is read (the extras' guard and the wire's
-   `Descriptor#api`), never hoisted into a constant that Guarantee 4's walk would
-   read as a model id.
+   `extension.rs`, lines from the pin); each is **one commit**:
+
+   | # | provider | rows (decls / cells) | `extension.rs` + `tests.rs` | sections it keys | what the port already has |
+   | --- | --- | --- | --- | --- | --- |
+   | 19 | `zai` | 21 (13 / 8) | 193 + 155 | `"openai.chat"`; extras read the Messages route too | nothing yet — retires nothing; its Messages route is the Anthropic dialect `zai` |
+   | 20 | `mistral` | 23 (14 / 9) | 158 + 134 | `"*"` only | a dead `MistralExt` (`mistral/client.cr`) to retire for the marker |
+   | 21 | `cohere` | 29 (18 / 11) | 262 + 275 | `"*"` and `"cohere.chat"` (native route only) | `BilledUnits`/`Tokens` (`cohere/completion.cr`) to reuse; a dead `CohereExt` (`cohere/client.cr`) to retire |
+   | 22 | `venice` | 37 (23 / 14) | 318 + 210 | `"*"` only | **`VeniceParameters`, `VeniceParametersEcho`, `WebSearchMode`, `WebSearchCitation`** already in `venice/` (v0.43 vocabulary) — expect the OpenRouter kind of reuse |
+   | 23 | `ollama` | 41 (25 / 16) | 265 + 264 | `"*"` and `"ollama.chat"` (native `/api/chat` only) | a dead `OllamaExt` (`ollama.cr`) to retire; `KeepAlive`/`ModelOptions`/`Logprob` are new |
+
+   Then **§12.3: delete the three provider setters a typed body option replaces**
+   (Phase 4's last checklist item, no rows of its own — it retires port surface).
+
+   **The slice recipe, proven over the last twelve** (OpenRouter's through
+   MiniMax's, each one commit):
+   - **sweep first** — `chiasmus_search` over the provider's tree, then `rg` every
+     ledger name. Eleven of Gemini's declarations and 37 of OpenRouter's were
+     already ported under another name; a hit means reuse (re-point the row) or
+     retire the stand-in, never a second implementation.
+   - **an `extension.cr` file** the guard exempts by path, types nested in its
+     `module Extension` when a name would collide with the family's own (Gemini,
+     and the raw reply views everywhere); `PROVIDER` read from the family's
+     `PROVIDER_NAME` or the dialect's `.name` — **never** a `NAME = "value"`
+     literal, which Guarantee 4's walk reads as a model id (add `PROVIDER_NAME`
+     to the family when it is missing; several were).
+   - **one API string per route, spelled where it is read** — in the extras'
+     guard and in each wire's `Descriptor#api` — with a cell pinning them
+     together. A cell then proves each route reads only its own section.
+   - **cells through the harness** (`spec/support/provider_extensions.cr`):
+     `extension_body` for what the provider layer writes, `extension_encoded_body`
+     for what the wire itself encodes, `extension_recorded_reply` for a recorded
+     reply, `extension_assert_no_reserved_leaf` for the reserved-leaf walk.
+   - **the judgement rule**: a cell whose assertion is about what a *wire* does (a
+     mapped option, a body default, `agent` replacing `model`, `continues_stored`,
+     a resume, the response's `ReplyExtras` door, a stream's `raw` parity) stays
+     `missing` and is registered in that wire's phase — **Phase 5 for the door and
+     the streamed parity, the provider's own wire phase for the rest** — while the
+     half that is the provider layer's is ported under its own name and named in
+     the plan as the cell that must stay green. Every deferral costs 2–3 rows;
+     budget for it rather than weakening an assertion.
+   - **one line in `EXTENSION_WALK`** (with the API its extras read) and one in
+     the walk's macro list; the ledger rows flip to `ported` with the cell named,
+     the marker ceiling in `spec/crig/ledger_triage_spec.cr` falls by exactly the
+     rows drained, and `plans/v44.md` + `plans/parity/v44-active.md` + this file's
+     **Where we are** block are refreshed in the same commit.
 2. **Then Phase 5** (one `raw` shape: the reassembler and the driver's one-step
-   fold), then Phase 6 (history replay, provenance, citations). **Nothing in
-   Phases 7–14 starts before Phase 6 is green** — the `TYPED_OPTIONS` stack is
-   cumulative.
+   fold) — **twenty-five registered rows already wait there**, and landing it
+   drains them all at once: fifteen `ReplyExtras` door cells (Anthropic, Azure,
+   Copilot ×2, DeepSeek, MiniMax ×2, Moonshot ×2, Perplexity, Together, xAI ×2,
+   Xiaomi MiMo ×2 — `reply.extras::<X>()` and the other-provider `None` checks) and
+   ten streamed/`raw` parity cells (the nine `extras_read_alike` ones plus
+   Copilot's recorded stream). Every one has its portable half ported already, so
+   this phase lands the door and flips rows rather than writing new views.
+   Then Phase 6 (history replay, provenance, citations). **Nothing in Phases 7–14
+   starts before Phase 6 is green** — the `TYPED_OPTIONS` stack is cumulative.
 3. **Registered elsewhere, do not start them here:** the agent half of #2723
    (Phase 7), §12.1's Chat/OpenRouter caching knobs (Phase 11), Anthropic's
    `top_level_cache_control` and the two extension cells Phase 4 could not pin —
    the history container and the mapped-effort merge (Phase 10), Gemini's six
-   wire-shaped cells (Phase 9), the rest of `ToolName` (Phase 12), Cohere/Ollama
-   registering as OpenAI-shaped selections so their catalog tables join
-   (Phase 11), #2691's Bedrock/Vertex halves (Phase 15), and the nine
-   streamed-extras parity cells plus Anthropic's `ReplyExtras` cell (Phase 5).
+   wire-shaped cells (Phase 9), Moonshot's mapped-thinking cell (Phase 11), the
+   rest of `ToolName` (Phase 12), Cohere/Ollama registering as OpenAI-shaped
+   selections so their catalog tables join (Phase 11), #2691's Bedrock/Vertex
+   halves (Phase 15), and the nine streamed-extras parity cells plus the ten
+   `ReplyExtras` door cells (Phase 5).
 
 **Before changing code after a reset**, confirm the baseline:
 
@@ -1029,23 +1061,22 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 4, slice 19 — `zai`'s extension** (21 rows), then the remaining
-   extensions smallest-first, then §12.3's three setters. Reuse whatever
-   vocabulary the provider's tree already carries (Gemini's slice re-pointed
-   eleven declarations at it) — `chiasmus_search` it first. Per-extension order,
-   sizes and the exact commit shape are in
-   [Pick up here](#pick-up-here-next-session) and
-   [plans/v44.md](./v44.md)'s Phase 4 section.
-3. **Phases 5–6 in order**: the one `raw` shape with the driver's fold, then
+1. **Phase 4's last six items**: `zai` (21 rows), `mistral` (23), `cohere` (29),
+   `venice` (37), `ollama` (41), then §12.3's three setter deletions — one commit
+   each. The measured sizes, the sections each keys, the vocabulary each provider
+   already carries and the slice recipe are in
+   [Pick up here](#pick-up-here-next-session); `chiasmus_search` each provider's
+   tree before writing a type.
+2. **Phases 5–6 in order**: the one `raw` shape with the driver's fold, then
    history replay/provenance/citations. **Nothing in Phases 7–14 starts before
    Phase 6 is green** — the `TYPED_OPTIONS` stack is cumulative, and a wire ported
    early is ported twice.
-4. **Phases 7–14 then consume the stack**, each phase replacing the baseline
+3. **Phases 7–14 then consume the stack**, each phase replacing the baseline
    `Refuse` answers in its wires (Phases 8–11) and flipping their rows in
    `spec/crig/completion/option_matrix_spec.cr`. That is also when the two
    `options-precedence` source guards can go green, because they need every
    completion wire on `request_params`.
-5. **Phase 15's non-core decisions and Phase 16's release gate close the
+4. **Phase 15's non-core decisions and Phase 16's release gate close the
    release**: `shard.yml` to `0.44.0`, the changelog entry and the tag, in that
    order, in the closing commit.
 
