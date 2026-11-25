@@ -1,6 +1,7 @@
 require "json"
 require "./classifier"
 require "./frames"
+require "../../../json_utils"
 require "../../../wire/document"
 
 module Crig
@@ -114,16 +115,7 @@ module Crig
         # The index an item event names, from a number or a numeric string
         # (upstream `Lenient::u64`).
         private def output_index(frame : JSON::Any) : Int64?
-          value = frame["output_index"]?
-          return unless value
-
-          if index = value.as_i?
-            index >= 0 ? index.to_i64 : nil
-          elsif number = value.as_f?
-            number >= 0.0 && number.trunc == number ? number.to_i64 : nil
-          elsif text = value.as_s?
-            text.strip.to_i64?.try { |digits| digits >= 0 ? digits : nil }
-          end
+          Crig::JSONUtils.lenient_u64(frame["output_index"]?)
         end
 
         # The index one past the last item the stream stated.

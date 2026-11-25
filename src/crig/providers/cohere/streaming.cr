@@ -59,16 +59,26 @@ module Crig
         end
 
         struct StreamingEvent
+          # The event types this client models (upstream `KNOWN_EVENT_TYPES`):
+          # the lifecycle of one reply, its parts, plan, calls and citations.
+          # `citation-start`/`citation-end`/`tool-plan-delta` are classified so
+          # a reply's document rebuilds what they state; turning a citation into
+          # a text block's `citations` and a plan into the call it describes is
+          # Phase 10's (`plans/v44.md`).
           KNOWN_EVENT_TYPES = [
             "message-start",
             "content-start",
             "content-delta",
             "content-end",
             "tool-plan",
+            "tool-plan-delta",
             "tool-call-start",
             "tool-call-delta",
             "tool-call-end",
+            "citation-start",
+            "citation-end",
             "message-end",
+            "debug",
           ]
 
           enum Kind
@@ -77,10 +87,14 @@ module Crig
             ContentDelta
             ContentEnd
             ToolPlan
+            ToolPlanDelta
             ToolCallStart
             ToolCallDelta
             ToolCallEnd
+            CitationStart
+            CitationEnd
             MessageEnd
+            Debug
           end
 
           getter kind : Kind
@@ -110,21 +124,27 @@ module Crig
             raise Crig::ProviderError.response("Invalid Cohere streaming event: #{ex.message}")
           end
 
+          # ameba:disable Metrics/CyclomaticComplexity
           def self.from_json_value(value : JSON::Any) : self
             hash = value.as_h
             case hash["type"].as_s
-            when "message-start" then new(Kind::MessageStart)
-            when "content-start" then new(Kind::ContentStart)
-            when "content-delta" then new(Kind::ContentDelta, hash["delta"]?.try { |entry| Delta.from_json(entry.to_json) })
-            when "content-end"   then new(Kind::ContentEnd)
-            when "tool-plan"     then new(Kind::ToolPlan)
+            when "message-start"   then new(Kind::MessageStart)
+            when "content-start"   then new(Kind::ContentStart)
+            when "content-delta"   then new(Kind::ContentDelta, hash["delta"]?.try { |entry| Delta.from_json(entry.to_json) })
+            when "content-end"     then new(Kind::ContentEnd)
+            when "tool-plan"       then new(Kind::ToolPlan)
+            when "tool-plan-delta" then new(Kind::ToolPlanDelta, hash["delta"]?.try { |entry| Delta.from_json(entry.to_json) })
             when "tool-call-start"
               new(Kind::ToolCallStart, hash["delta"]?.try { |entry| Delta.from_json(entry.to_json) })
             when "tool-call-delta"
               new(Kind::ToolCallDelta, hash["delta"]?.try { |entry| Delta.from_json(entry.to_json) })
             when "tool-call-end" then new(Kind::ToolCallEnd)
+            when "citation-start"
+              new(Kind::CitationStart, hash["delta"]?.try { |entry| Delta.from_json(entry.to_json) })
+            when "citation-end" then new(Kind::CitationEnd)
             when "message-end"
               new(Kind::MessageEnd, nil, hash["delta"]?.try { |entry| MessageEndDelta.from_json(entry.to_json) })
+            when "debug" then new(Kind::Debug)
             else
               raise Crig::ProviderError.response("Unknown Cohere streaming event type")
             end

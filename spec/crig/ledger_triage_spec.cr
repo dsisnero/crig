@@ -313,7 +313,11 @@ require "../spec_helper"
 # first family rebuild, its eleven cells (`.../responses_api/document_spec.cr`),
 # the classifier the decoder and the document share, and the three `wire/document.rs`
 # rows the mechanism landed two slices earlier but had not yet drained.
-private LEDGER_UNTRIAGED_LIMIT = 902
+# Then 902 -> 898 with Phase 5's fifth slice, Cohere's native chat document: its
+# fold, the three cells that rebuild a reply from a stream, and the event
+# vocabulary the document needed (`citation-start`, `citation-end`,
+# `tool-plan-delta`, `debug`) on upstream's list.
+private LEDGER_UNTRIAGED_LIMIT = 898
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

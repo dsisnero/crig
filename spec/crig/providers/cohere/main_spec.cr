@@ -444,7 +444,14 @@ describe Crig::Providers::Cohere::Streaming::StreamingEvent do
     event = Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"content-delta","delta":{"message":{"content":{"text":"hi"}}}}))
 
     event.not_nil!.kind.content_delta?.should be_true
-    Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"citation-start"})).should be_nil
+    # The vocabulary is upstream's `KNOWN_EVENT_TYPES`: a citation and a plan
+    # delta are known events (a reply's document rebuilds what they state),
+    # while a type introduced after this client version is skipped.
+    Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"citation-start"}))
+      .not_nil!.kind.citation_start?.should be_true
+    Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"tool-plan-delta"}))
+      .not_nil!.kind.tool_plan_delta?.should be_true
+    Crig::Providers::Cohere::Streaming::StreamingEvent.classify(%({"type":"an-invented-event"})).should be_nil
   end
 
   it "rejects malformed and schema-defective known streaming frames" do

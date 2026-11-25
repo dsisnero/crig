@@ -27,13 +27,13 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 2,986 `ported`, 178
-`intentional_divergence` and **902 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 2,990 `ported`, 178
+`intentional_divergence` and **898 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
 cells that upstream now drives through `cache(Short/Long)`, and Phases 3–5's
-slices have taken it to **902** — every move, up or down, is recorded in the
+slices have taken it to **898** — every move, up or down, is recorded in the
 commit that made it. The generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
@@ -82,7 +82,7 @@ halves go with their wires (OpenAI's in Phase 8,
 Anthropic's/Cohere's/Ollama's in Phase 10, Gemini's in Phase 9, the
 OpenAI-shaped read-through's in Phase 11).
 
-**Phase 5 is live with four of its slices landed.** The **`ReplyExtras` door**
+**Phase 5 is live with five of its slices landed.** The **`ReplyExtras` door**
 (a reply carries the route that answered and its own document, so
 `CompletionResponse#extras`/`#extras_lossy` read a provider's typed view only
 through its own marker) drained **nineteen** registered cells; the **document
@@ -90,16 +90,19 @@ mechanism** (`Wire::Document::{Reassemble, Unreassembled, Reassembling}`, frame-
 typed, named by every wire, fed by both the unary and the streamed driver paths,
 which record `opened.document || reassembler.finish` as the reply's `raw`); the
 first family rebuild, **Ollama's** `/api/chat` document, which deletes that
-wire's decoder-written interim record; and the second, **OpenAI Responses'**
-document, which rebuilds the `Response` a unary body is from the events a stream
-states — items filling an empty terminal `output`, fields beside a lifecycle
-`response` kept, the status its terminal names — behind `ResponsesClassifier`,
-the one shape door the decoder and the document now share. **What is left in the
-phase** is measured in [Pick up here](#pick-up-here-next-session): the seven
-remaining family documents, the one `raw` shape, `test_utils/raw_parity`, the
-serde wall and the driver's one-step fold.
+wire's decoder-written interim record; **OpenAI Responses'** document, which
+rebuilds the `Response` a unary body is from the events a stream states — items
+filling an empty terminal `output`, fields beside a lifecycle `response` kept,
+the status its terminal names — behind `ResponsesClassifier`, the one shape door
+the decoder and the document now share; and **Cohere's native chat document**,
+which rebuilds the `/v2/chat` body from a stream (parts, plan, calls and
+citations by index, log probabilities, the end's finish reason and usage) with
+the vocabulary upstream lists. **What is left in the phase** is measured in
+[Pick up here](#pick-up-here-next-session): the six remaining family documents,
+the one `raw` shape, `test_utils/raw_parity`, the serde wall and the driver's
+one-step fold.
 
-The 902 `missing` rows are mostly *discovery renames* (v0.44 turned free
+The 898 `missing` rows are mostly *discovery renames* (v0.44 turned free
 functions into inherent methods, split modules and reorganized the provider
 suites), so each phase starts by re-pointing rows at the cells that already carry
 the behavior; what survives that is the real gap.
@@ -121,7 +124,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (2,986 ported / 902 missing)
+make inventory               # green: 4,066 rows (2,990 ported / 898 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -176,7 +179,7 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phases 0–4 landed (Phase 1 closed but for two registered deferrals, Phase 2 but for two registered knob deletions, **Phase 4 complete** with all twenty-one extensions and §12.3's setter deletions registered in Phases 8/9/15); **Phase 5 is live** with four of its slices landed (the reply-extras door, the frame-typed document mechanism on both driver paths, Ollama's `/api/chat` document, OpenAI Responses' document) and the seven remaining family documents, the one `raw` shape, `test_utils/raw_parity`, the serde wall and the driver's one-step fold to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phases 0–4 landed (Phase 1 closed but for two registered deferrals, Phase 2 but for two registered knob deletions, **Phase 4 complete** with all twenty-one extensions and §12.3's setter deletions registered in Phases 8/9/15); **Phase 5 is live** with five of its slices landed (the reply-extras door, the frame-typed document mechanism on both driver paths, Ollama's `/api/chat` document, OpenAI Responses' document, Cohere's native chat document) and the six remaining family documents, the one `raw` shape, `test_utils/raw_parity`, the serde wall and the driver's one-step fold to go. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
 | [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–4 landed (Phase 4 complete: twenty-three slices), **Phase 5 live with three slices in**, phases 6–16 not started (Phase 6 is next after Phase 5) |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
@@ -193,7 +196,7 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 2,986 `ported`, 178 `intentional_divergence`, 902 `missing`**,
+(**4,066 rows: 2,990 `ported`, 178 `intentional_divergence`, 898 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them),
 **Phase 3 and Phase 4 are complete** and **Phase 5 is live**: Phase 3's catalog
@@ -205,13 +208,13 @@ extensions** (Groq's, llama.cpp's, OpenAI's, OpenRouter's, Anthropic's,
 Gemini's, Xiaomi MiMo's, DeepSeek's, Perplexity's, ChatGPT's, Copilot's, xAI's,
 Together AI's, Moonshot's, Azure OpenAI's, MiniMax's, Z.AI's, Mistral's,
 Cohere's, Venice's and Ollama's) with the conformance walk. **Phase 5 is live
-with four slices landed** — the reply-extras door (nineteen cells), the
+with five slices landed** — the reply-extras door (nineteen cells), the
 frame-typed reassembler mechanism on both driver paths, Ollama's `/api/chat`
-document, and OpenAI Responses' document behind the shared classifier — and **the
-next slice is a family document**, smallest first (Cohere's wire router, which
-follows the native and Compatibility reassemblers it routes between); the nine
-OpenAI-shaped streamed-parity cells wait for the **Chat** one (upstream 394
-lines). The `map_options` halves go with their wires (OpenAI's `options.rs`,
+document, OpenAI Responses' document behind the shared classifier, and Cohere's
+native chat document — and **the next slice is a family document**, smallest
+first (Anthropic's, 220 upstream lines; Cohere's wire router, 55, now waits only
+on the OpenAI **Chat** reassembler it routes to); the nine OpenAI-shaped
+streamed-parity cells wait for that **Chat** document (upstream 394 lines). The `map_options` halves go with their wires (OpenAI's `options.rs`,
 1,585 lines / 34 rows, in Phase 8; Anthropic's in Phase 10; Gemini's in Phase 9).
 
 **What the 2026-11-24 session did** (`git log --oneline` has the detail):
@@ -781,6 +784,27 @@ lines). The `map_options` halves go with their wires (OpenAI's `options.rs`,
   rows drained — the 12 Responses rows plus the three `wire/document.rs` rows the
   mechanism had left marked, ceiling 918 → 902.
 
+- **Phase 5, slice 5** (2026-11-24) — **Cohere's native chat document**:
+  `src/crig/providers/cohere/wire/chat_document.cr` is `ChatDocument`, the
+  `/v2/chat` body a stream of events adds up to (upstream
+  `cohere/streaming/document.rs`'s `ChatResponse`): `message-start` gives the id
+  and the message skeleton minus an empty `tool_plan`, content parts, calls and
+  citations land at their stated index and append their deltas (text joins,
+  objects fold, other non-null values replace, a `null` only fills an absent
+  key), `tool-plan-delta` appends to the plan, `message-end` states
+  `finish_reason`/`usage`, a frame's `logprobs` join the reply's, and a whole
+  reply is its document. The vocabulary the document needed is upstream's
+  `KNOWN_EVENT_TYPES`: `citation-start`, `citation-end`, `tool-plan-delta` and
+  `debug` joined the classifier's list (the wire already knew `tool-plan`), so a
+  citation frame is no longer reported as an unmodeled payload; turning a
+  citation into a text block's `citations` and a plan into the call it describes
+  stays Phase 10's. Upstream `json_utils::Lenient::as_u64_lenient`'s integer read
+  became `Crig::JSONUtils.lenient_u64` (used here and by the Responses document).
+  Cells: `spec/crig/providers/cohere/wire/chat_document_spec.cr` (7 — the three
+  upstream cells that rebuild a reply from a stream, the fold rule, the
+  treatment of `logprobs`, an empty stream, and the streamed reply's raw through
+  the wire). 4 ledger rows drained, ceiling 902 → 898.
+
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
 
 - re-pinned to v0.44.0 and opened [plans/v44.md](./v44.md) (17 phases), with the
@@ -1173,9 +1197,9 @@ detached call) and relaying is a completion's (`DynModel#relay`). Where upstream
 (`Reply#consume`, `Serve.answer`) — that is a mechanism difference, not a
 behavior one.
 
-**Confirm the baseline first**: the gates must report **597 linted files, 0
-failures**, **4,583 examples, 0 failures**, and **4,066 ledger items, 0 stale**
-(the triage ceiling at 902) — run them with
+**Confirm the baseline first**: the gates must report **598 linted files, 0
+failures**, **4,590 examples, 0 failures**, and **4,066 ledger items, 0 stale**
+(the triage ceiling at 898) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -1192,11 +1216,11 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 902 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 2,986 `ported`, 178 documented divergences | `make inventory` green |
+| Ledger | 898 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 2,990 `ported`, 178 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 in progress** (four slices: the `ReplyExtras` door, the reassembler mechanism, Ollama's document, OpenAI Responses' document); Phase 6 not started |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 in progress** (five slices: the `ReplyExtras` door, the reassembler mechanism, Ollama's, OpenAI Responses' and Cohere's documents); Phase 6 not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -1211,8 +1235,8 @@ twice.
 **The v0.43 drain stays closed; the v0.44 drain is new work.** v0.43's rows are
 `ported` or a documented `intentional_divergence`, with two ratchets holding the
 marker and `in_progress` buckets at zero. The v0.44 re-base carried 2,328 of them
-over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 902
-rows left in the new bucket are the re-base's own registration, less the 836 that
+over, moved 9, and dropped 1,754 (recorded in `v44_delta_symbols.tsv`); the 898
+rows left in the new bucket are the re-base's own registration, less the 840 that
 Phases 1–5 have drained — not a reset of old work.
 
 **The four ledger guards stay green as the floor, not as the goal:**
@@ -1301,9 +1325,9 @@ Source parity check passed (2688 API items tracked).
 Test parity check passed (1378 tests tracked).
 ```
 
-The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,986
-`ported`, 178 `intentional_divergence` and 902 `missing` (the drain, registered
-by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 902),
+The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,990
+`ported`, 178 `intentional_divergence` and 898 `missing` (the drain, registered
+by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 898),
 `ledger_refs_spec.cr` and `ledger_boilerplate_spec.cr` — are green; re-measure
 the other gates rather than asserting them.
 
@@ -4658,8 +4682,8 @@ way and update the index in the same commit.
 
 - The curated ledger — `plans/inventory/rust_port_inventory.tsv`, **4,066 rows**
   against the pinned v0.44.0 tree — is the source of truth for each symbol's
-  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,986
-  `ported`, 178 `intentional_divergence` and **902 `missing`**; each missing row
+  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 2,990
+  `ported`, 178 `intentional_divergence` and **898 `missing`**; each missing row
   names the phase that owns it, and the marker ceiling in
   `spec/crig/ledger_triage_spec.cr` records the bucket. The two generated
   manifests beside it (`rust_source_parity.tsv`, 2,688 items;
@@ -4667,7 +4691,7 @@ way and update the index in the same commit.
   opinion: when they disagree, the curated row and its `crystal_refs` win.
 - The v0.43.0 baseline is fully reconciled and must not be re-drained. The v0.44
   work is the five new subsystems (`TYPED_OPTIONS` `P1…P6`), the provider
-  rewiring that consumes them, and the drain of the 902 registered rows (most
+  rewiring that consumes them, and the drain of the 898 registered rows (most
   are discovery renames awaiting a re-point, not new behavior).
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` since the pin (the adversarial harness exists:

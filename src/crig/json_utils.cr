@@ -76,6 +76,21 @@ module Crig
       JSON.parse(arguments)
     end
 
+    # A non-negative integer read from `value`, which may be a number or a
+    # numeric string (upstream `json_utils::Lenient::as_u64_lenient`). Absent,
+    # negative, fractional and non-numeric values read as none.
+    def self.lenient_u64(value : JSON::Any?) : Int64?
+      return unless value
+
+      if index = value.as_i?
+        index >= 0 ? index.to_i64 : nil
+      elsif number = value.as_f?
+        number >= 0.0 && number.trunc == number ? number.to_i64 : nil
+      elsif text = value.as_s?
+        text.strip.to_i64?.try { |digits| digits >= 0 ? digits : nil }
+      end
+    end
+
     module StringifiedJSON
       def self.to_json(value : JSON::Any, json : JSON::Builder) : Nil
         json.string(value.to_json)
