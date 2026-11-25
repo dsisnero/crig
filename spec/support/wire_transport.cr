@@ -53,10 +53,16 @@ end
 # The wire that addresses `WireSpecDocOp` over a whole-document reply.
 class WireSpecDocWire
   include Crig::Wire::Wire
+  include Crig::Wire::Document::Reassembling
 
   alias Op = WireSpecDocOp
   alias Frame = Crig::HttpClient::WireFrame
   alias Payload = Crig::Wire::Encoded
+
+  def initialize(
+    @reassembler : Crig::Wire::Document::Reassemble = Crig::Wire::Document::Unreassembled.new,
+  )
+  end
 
   def describe : Crig::Wire::Descriptor
     Crig::Wire::Descriptor.new("echo").model("echo-1").capabilities(
@@ -71,8 +77,28 @@ class WireSpecDocWire
     )
   end
 
+  def reassembler : Crig::Wire::Document::Reassemble
+    @reassembler
+  end
+
   def decoder : Crig::Wire::Decoder(Op, Tuple(Op::End, JSON::Any), Frame, Crig::Wire::Out(Op, Op::Event, Op::End, Op::Fold))
     Crig::Wire::Json(Op, Op::End, Crig::Wire::Out(Op, Op::Event, Op::End, Op::Fold)).new
+  end
+end
+
+# A reassembler that records every frame it absorbs, so a cell can see what the
+# driver hands it and what it finishes with.
+class WireSpecRecordingReassembler
+  include Crig::Wire::Document::Reassemble
+
+  getter frames = [] of String
+
+  def absorb(frame) : Nil
+    @frames << frame.as_str
+  end
+
+  def finish : JSON::Any
+    JSON.parse(%({"rebuilt": true, "frames": #{@frames.size}}))
   end
 end
 

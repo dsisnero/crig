@@ -29,6 +29,7 @@ module Crig
           # `x-goog-api-key` header, not the query the rest of the provider uses.
           class Interactions
             include Crig::Wire::Wire
+            include Crig::Wire::Document::Reassembling
             include Crig::Completion::Options::Mapper
 
             # Every option is refused until this wire's provider phase maps it
@@ -42,6 +43,15 @@ module Crig
 
             alias Op = Crig::Operation::Completion
             alias Frame = Crig::HttpClient::WireFrame
+
+            # The document this wire's frames rebuild (upstream
+            # `Wire::Reassembler`): it records none until this family's rebuild
+            # lands, so a streamed reply states `raw` as `null`
+            # (`plans/v44.md` Phase 5).
+            def reassembler : Crig::Wire::Document::Reassemble
+              Crig::Wire::Document::Unreassembled.new
+            end
+
             alias Payload = Crig::Wire::Encoded
 
             # The key and the API root.
@@ -113,6 +123,7 @@ module Crig
           # request contributes nothing: what to read is this wire's own data.
           class InteractionResume
             include Crig::Wire::Wire
+            include Crig::Wire::Document::Reassembling
             include Crig::Completion::Options::Mapper
 
             # Every option is refused until this wire's provider phase maps it
@@ -126,6 +137,15 @@ module Crig
 
             alias Op = Crig::Operation::Completion
             alias Frame = Crig::HttpClient::WireFrame
+
+            # The document this wire's frames rebuild (upstream
+            # `Wire::Reassembler`): it records none until this family's rebuild
+            # lands, so a streamed reply states `raw` as `null`
+            # (`plans/v44.md` Phase 5).
+            def reassembler : Crig::Wire::Document::Reassemble
+              Crig::Wire::Document::Unreassembled.new
+            end
+
             alias Payload = Crig::Wire::Encoded
 
             # The key and the API root.

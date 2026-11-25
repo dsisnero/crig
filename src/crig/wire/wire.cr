@@ -16,6 +16,14 @@ module Crig
     # A wire never touches a socket. Include this marker to declare the
     # intent.
     module Wire
+      # The document this wire's frames rebuild (upstream `Wire::Reassembler`):
+      # a wire whose operation has one names it — every completion wire does
+      # (`Crig::Wire::Document::Reassembling`, and the walk in
+      # `spec/crig/wire/document_spec.cr`); every other operation's reply
+      # carries the transport's document and nothing is rebuilt.
+      def reassembler : Crig::Wire::Document::Reassemble
+        Crig::Wire::Document::Unreassembled.new
+      end
     end
   end
 end

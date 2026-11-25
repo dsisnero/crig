@@ -58,12 +58,19 @@ module Crig
     # Feed frames already in hand through `decoder` into `shared` as the
     # streaming reader does (upstream `driver::feed`): the reply ends at the
     # provider's end, or the decoder decides at EOF.
+    #
+    # `reassemble`, when the wire names one, sees every frame **before** the
+    # decoder reads it — including one the decoder classifies as unknown or
+    # corrupt — because the document a reply's frames add up to is the wire's
+    # reassembler's to build, not the decoder's.
     def self.feed(
       decoder : Wire::Decoder(Op, DE, Frame, OutT),
       shared : Wire::Shared(Op, E, EndT, F),
       frames : Enumerable(Frame),
+      reassemble = nil,
     ) : Nil forall Op, DE, Frame, OutT, E, EndT, F
       frames.each do |frame|
+        reassemble.try(&.absorb(frame))
         return if step(decoder, shared, frame).ended?
       end
       writer = Wire::Out(Op, E, EndT, F).new(shared)
@@ -73,7 +80,8 @@ module Crig
     # Fold a fed reply (upstream `driver::settle`): absorb its event items
     # into the fold, then finish it with the provider's end and the driver's
     # facts. The reply's `raw` stands unless it is null, when the decoder's
-    # record does.
+    # record does — an interim the family reassemblers in `plans/v44.md` Phase 5
+    # retire, one wire at a time.
     def self.settle(
       shared : Wire::Shared(Op, E, EndT, F),
       reply : Wire::Reply,
@@ -86,6 +94,7 @@ module Crig
         provider: reply.provider,
         raw: raw,
         provider_request_id: reply.provider_request_id,
+        api: reply.api,
       )
       end_value = shared.end_value || raise Crig::ProviderError.truncated
       shared.fold.finish(end_value, final)

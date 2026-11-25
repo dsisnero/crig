@@ -38,6 +38,7 @@ module Crig
         # framed as SSE; the decoder folds both shapes into the same turn.
         class Chat
           include Crig::Wire::Wire
+          include Crig::Wire::Document::Reassembling
           include Crig::Completion::Options::Mapper
 
           # Every option is refused until this wire's provider phase maps it
@@ -51,6 +52,15 @@ module Crig
 
           alias Op = Crig::Operation::Completion
           alias Frame = Crig::HttpClient::WireFrame
+
+          # The document this wire's frames rebuild (upstream
+          # `Wire::Reassembler`): it records none until this family's rebuild
+          # lands, so a streamed reply states `raw` as `null`
+          # (`plans/v44.md` Phase 5).
+          def reassembler : Crig::Wire::Document::Reassemble
+            Crig::Wire::Document::Unreassembled.new
+          end
+
           alias Payload = Crig::Wire::Encoded
 
           # The provider this wire speaks to.

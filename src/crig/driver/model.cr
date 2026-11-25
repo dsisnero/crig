@@ -145,8 +145,12 @@ module Crig
           status = opened.status
           request_id = opened.request_id
           headers = opened.headers
+          # Only a completion wire rebuilds a document (upstream's `Serves`
+          # bound keeps the reassembler to an operation whose frames add up to
+          # one); every other operation's reply carries the transport's.
+          reassemble = @wire.reassembler
           begin
-            Driver.feed(@wire.decoder, shared, opened.frames)
+            Driver.feed(@wire.decoder, shared, opened.frames, reassemble)
           rescue error : Crig::ProviderError
             raise error
               .with_provider_status(status)
@@ -154,8 +158,9 @@ module Crig
               .with_response_headers(headers)
           end
           # A whole body is the reply's document; a stream's is what its
-          # decoder recorded.
-          raw = shared.document || JSON::Any.new(nil)
+          # reassembler rebuilt from the frames (upstream `Reassemble::finish`,
+          # which records `null` for a wire that names none).
+          raw = opened.document || reassemble.finish
           reply = Wire::Reply.new(
             provider: descriptor.name,
             raw: raw,
