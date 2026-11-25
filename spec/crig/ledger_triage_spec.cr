@@ -335,7 +335,9 @@ require "../spec_helper"
 # reassembler that hands each frame to the API whose shape it has.
 # Then 852 -> 845 with Phase 5's eleventh slice, the one `raw` shape: the parity
 # harness, its two declarations and its four cells.
-private LEDGER_UNTRIAGED_LIMIT = 845
+# Then 845 -> 836 with Phase 5's twelfth slice, the nine streamed-extras parity
+# cells (each folds one turn both ways and compares the typed extras).
+private LEDGER_UNTRIAGED_LIMIT = 836
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

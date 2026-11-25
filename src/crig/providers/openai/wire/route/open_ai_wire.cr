@@ -43,12 +43,13 @@ module Crig
 
           include Crig::Wire::Document::Reassembling(Frame)
 
-          # The document this wire's frames rebuild (upstream
-          # `Wire::Reassembler`): it records none until this family's rebuild
-          # lands, so a streamed reply states `raw` as `null`
-          # (`plans/v44.md` Phase 5).
+          # The chosen route's reassembler (upstream `OpenAiReassembler`): the
+          # route that answers rebuilds its own document — the
+          # `chat.completion` body or the Responses `Response` — so a reply
+          # folded through this wire carries the same `raw` as one folded
+          # through the route directly.
           def reassembler : Crig::Wire::Document::Reassemble(Frame)
-            Crig::Wire::Document::Unreassembled(Frame).new
+            @wire.reassembler
           end
 
           alias Payload = Crig::Wire::Encoded

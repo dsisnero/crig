@@ -92,3 +92,64 @@ describe "xAI's provider extension" do
     end
   end
 end
+
+# No recording streams xAI's Chat route: a hand-built stream whose last chunk
+# carries the usage reads as the unary reply stating it (Phase 5's one `raw`
+# shape, on a turn built both ways).
+describe "xAI's extras on both transports" do
+  it "reads the same extras from a built stream and the unary reply stating it" do
+    usage = JSON.parse(<<-JSON)
+      {"prompt_tokens":1,"completion_tokens":1,"total_tokens":2,
+       "cost_in_usd_ticks":1200,"num_sources_used":3}
+      JSON
+    chunk = ->(choices : JSON::Any, chunk_usage : JSON::Any) do
+      JSON::Any.new({
+        "id"      => JSON::Any.new("reply-1"),
+        "object"  => JSON::Any.new("chat.completion.chunk"),
+        "created" => JSON::Any.new(0_i64),
+        "model"   => JSON::Any.new(XAI_MODEL),
+        "choices" => choices,
+        "usage"   => chunk_usage,
+      }).to_json
+    end
+    stream = extension_chat_stream([
+      chunk.call(JSON.parse(%([{"index":0,"delta":{"role":"assistant","content":"pong"}}])), JSON.parse("null")),
+      chunk.call(JSON.parse(%([{"index":0,"delta":{},"finish_reason":"stop"}])), JSON.parse("null")),
+      chunk.call(JSON.parse("[]"), usage),
+    ])
+    unary_body = JSON.build do |json|
+      json.object do
+        json.field "id", "reply-1"
+        json.field "object", "chat.completion"
+        json.field "created", 0
+        json.field "model", XAI_MODEL
+        json.field "choices" do
+          json.array do
+            json.object do
+              json.field "index", 0
+              json.field "message" do
+                json.object do
+                  json.field "role", "assistant"
+                  json.field "content", "pong"
+                end
+              end
+              json.field "finish_reason", "stop"
+            end
+          end
+        end
+        json.field "usage" do
+          usage.to_json(json)
+        end
+      end
+    end
+
+    streamed = extension_streamed_reply(xai_chat, stream)
+      .extras(XaiExtension::PROVIDER, XaiExtras).not_nil!
+    unary = extension_reply(xai_chat, unary_body)
+      .extras(XaiExtension::PROVIDER, XaiExtras).not_nil!
+
+    streamed.should eq(unary)
+    streamed.cost_in_usd_ticks.should eq(1200)
+    streamed.num_sources_used.should eq(3)
+  end
+end

@@ -66,3 +66,28 @@ describe "Perplexity's provider extension" do
     end
   end
 end
+
+private def perplexity_wire
+  Crig::Providers::OpenAI::OpenAIConfig.with_key(
+    Crig::Providers::OpenAI::Wire::Dialects::PERPLEXITY, "key",
+  ).chat(Crig::Providers::Perplexity::SONAR)
+end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so the
+# extras of the recorded stream equal those of the recorded unary answer of the
+# same turn, its citations included.
+describe "Perplexity's extras on both transports" do
+  it "reads the same extras from a recorded stream and its unary answer" do
+    streamed = extension_streamed_reply(
+      perplexity_wire,
+      extension_recorded_stream("perplexity/raw_stream_capture_matrix/stream_raw_exposes_terminal_usage_and_object"),
+    ).extras(PerplexityExtension::PROVIDER, PerplexityExtras).not_nil!
+    unary = extension_reply(
+      perplexity_wire,
+      extension_recorded_reply("perplexity/raw_capture_matrix/normalized_fields_match_raw_renormalized"),
+    ).extras(PerplexityExtension::PROVIDER, PerplexityExtras).not_nil!
+
+    streamed.should eq(unary)
+    streamed.citations.try(&.size).should eq(18)
+  end
+end

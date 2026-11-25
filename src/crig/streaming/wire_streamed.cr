@@ -21,8 +21,9 @@ module Crig
         provider : String,
         observation : Crig::Observe::AdapterContext? = nil,
         @reassemble : Crig::Wire::Document::Reassemble(Frame) = Crig::Wire::Document::Unreassembled(Frame).new,
+        api : String? = nil,
       )
-        super(shared, provider, observation)
+        super(shared, provider, observation, api)
         @frames = nil
       end
 

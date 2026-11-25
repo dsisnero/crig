@@ -68,3 +68,28 @@ describe "DeepSeek's provider extension" do
     end
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so the
+# extras of the recorded stream equal those of the recorded unary answer of the
+# same prompt — its cache counters included.
+describe "DeepSeek's extras on both transports" do
+  it "reads the same extras from a recorded stream and its unary answer" do
+    scenario = "followup_hunt_matrix/%s_stop_sequence_reaches_the_wire_and_stops_generation"
+    read = ->(reply : Crig::Completion::CompletionResponse(JSON::Any)) do
+      reply.extras(DeepSeekExtension::PROVIDER, DeepSeekExtras)
+    end
+
+    streamed = read.call(extension_streamed_reply(
+      deepseek_wire,
+      extension_recorded_stream("deepseek/followup_hunt_matrix/streaming_stop_sequence_reaches_the_wire_and_stops_generation"),
+    )).not_nil!
+    unary = read.call(extension_reply(
+      deepseek_wire,
+      extension_recorded_reply("deepseek/followup_hunt_matrix/blocking_stop_sequence_reaches_the_wire_and_stops_generation"),
+    )).not_nil!
+
+    streamed.should eq(unary)
+    streamed.prompt_cache_hit_tokens.should_not be_nil
+    streamed.prompt_cache_miss_tokens.should_not be_nil
+  end
+end

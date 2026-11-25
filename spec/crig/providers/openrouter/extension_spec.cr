@@ -304,3 +304,24 @@ describe "OpenRouter's reply extras" do
     empty.cost.should be_nil
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so the
+# extras of the recorded stream equal those of the recorded unary answer of the
+# same turn — the upstream provider, the cost and the native finish reason.
+describe "OpenRouter's extras on both transports" do
+  it "reads the same extras from a recorded stream and its unary answer" do
+    streamed = extension_streamed_reply(
+      or_chat_wire,
+      extension_recorded_stream("openrouter/raw_stream_capture_matrix/stream_raw_exposes_terminal_cost_and_provider"),
+    ).extras(OrExtension::PROVIDER, OrExtras).not_nil!
+    unary = extension_reply(
+      or_chat_wire,
+      extension_recorded_reply("openrouter/raw_capture_matrix/raw_round_trips_openrouter_type"),
+    ).extras(OrExtension::PROVIDER, OrExtras).not_nil!
+
+    streamed.should eq(unary)
+    streamed.provider.should eq("Azure")
+    streamed.cost.should eq(2.7e-6)
+    streamed.native_finish_reason.should eq("stop")
+  end
+end

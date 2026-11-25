@@ -112,3 +112,24 @@ describe "Mistral's provider extension" do
     set.frequency_penalty.should eq(0.5)
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so the
+# extras of the recorded stream equal those of the recorded unary answer of the
+# same turn.
+describe "Mistral's extras on both transports" do
+  it "reads the same extras from a recorded stream and its unary answer" do
+    streamed = extension_streamed_reply(
+      mistral_chat_wire,
+      extension_recorded_stream("mistral/history_survival_matrix/streaming"),
+    ).extras(MistralExtension::PROVIDER, MistralExtras).not_nil!
+    unary = extension_reply(
+      mistral_chat_wire,
+      extension_recorded_reply("mistral/history_survival_matrix/unary"),
+    ).extras(MistralExtension::PROVIDER, MistralExtras).not_nil!
+
+    streamed.service_tier.should eq(unary.service_tier)
+    streamed.prompt_audio_seconds.should eq(unary.prompt_audio_seconds)
+    streamed.num_cached_tokens.should eq(unary.num_cached_tokens)
+    streamed.prompt_tokens_details.should_not be_nil
+  end
+end

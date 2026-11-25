@@ -369,3 +369,21 @@ describe "OpenAI's provider extension" do
     responses["logprobs"].should be_nil
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so a
+# streamed reply's extras read as the unary reply of the same turn's do.
+describe "OpenAI's extras on both transports" do
+  it "reads the same extras from a recorded stream and its unary answer" do
+    streamed = extension_streamed_reply(
+      openai_chat_wire("gpt-4.1-nano"),
+      extension_recorded_stream("openai/raw_stream_capture_matrix/chat_stream_raw_round_trips_typed"),
+    ).extras(StubExt::PROVIDER, StubExtras).not_nil!
+    unary = extension_reply(
+      openai_chat_wire("gpt-4.1-nano"),
+      extension_recorded_reply("openai/raw_capture_matrix/chat_raw_round_trips_typed"),
+    ).extras(StubExt::PROVIDER, StubExtras).not_nil!
+
+    streamed.should eq(unary)
+    streamed.service_tier.should eq("default")
+  end
+end

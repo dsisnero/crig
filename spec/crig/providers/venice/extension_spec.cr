@@ -155,3 +155,24 @@ describe "Venice's provider extension" do
     echo.web_search_citations.should be_empty
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape): what the
+# turn cost reads the same both ways, and Venice's echoed parameters are its
+# unary body's alone.
+describe "Venice's extras on both transports" do
+  it "reads the same cost from a recorded stream and its unary answer" do
+    streamed = extension_streamed_reply(
+      venice_chat_wire,
+      extension_recorded_stream("venice/turn_termination_matrix/streaming_truncated_turn_reports_length_and_cap"),
+    ).extras(VeniceExtension::PROVIDER, VeniceExtras).not_nil!
+    unary = extension_reply(
+      venice_chat_wire,
+      extension_recorded_reply("venice/turn_termination_matrix/blocking_truncated_turn_reports_length_and_cap"),
+    ).extras(VeniceExtension::PROVIDER, VeniceExtras).not_nil!
+
+    streamed.cost.should_not be_nil
+    streamed.cost.should eq(unary.cost)
+    unary.venice_parameters.should_not be_nil
+    streamed.venice_parameters.should be_nil
+  end
+end

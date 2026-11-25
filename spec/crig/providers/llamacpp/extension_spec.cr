@@ -113,3 +113,24 @@ describe "llama.cpp's provider extension" do
     end
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so a
+# streamed reply's timings read as the unary answer of the same turn's do.
+describe "llama.cpp's extras on both transports" do
+  it "reads the same timings from a recorded stream and its unary answer" do
+    streamed = extension_streamed_reply(
+      llamacpp_wire,
+      extension_recorded_stream("llamacpp/truncation_matrix/streaming_tool_call_cut_mid_arguments"),
+    ).extras(Crig::Providers::LlamaCpp::Extension::PROVIDER, LlamaExtras).not_nil!.timings.not_nil!
+    unary = extension_reply(
+      llamacpp_wire,
+      extension_recorded_reply("llamacpp/truncation_matrix/tool_call_cut_mid_arguments"),
+    ).extras(Crig::Providers::LlamaCpp::Extension::PROVIDER, LlamaExtras).not_nil!.timings.not_nil!
+
+    streamed.prompt_ms.should_not be_nil
+    streamed.predicted_ms.should_not be_nil
+    streamed.cache_n.should eq(unary.cache_n)
+    streamed.prompt_n.should eq(unary.prompt_n)
+    streamed.predicted_n.should eq(unary.predicted_n)
+  end
+end

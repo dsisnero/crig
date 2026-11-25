@@ -119,3 +119,34 @@ describe "Groq's provider extension" do
     empty.system_fingerprint.should be_nil
   end
 end
+
+# A stream's `raw` is the unary document (Phase 5's one `raw` shape), so the
+# extras of the recorded stream equal those of the recorded unary answer of the
+# same prompt, its `x_groq` envelope and timings included.
+describe "Groq's extras on both transports" do
+  it "reads the same extras from a recorded stream and its unary answer" do
+    streamed_reply = extension_streamed_reply(
+      groq_wire,
+      extension_recorded_stream("groq/agent_tool_sessions/parallel_tool_calls_single_turn_streaming"),
+    )
+    unary_reply = extension_reply(
+      groq_wire,
+      extension_recorded_reply("groq/agent_tool_sessions/parallel_tool_calls_single_turn_nonstreaming"),
+    )
+    streamed = streamed_reply.extras(GroqExtension::PROVIDER, GroqExtras)
+    unary = unary_reply.extras(GroqExtension::PROVIDER, GroqExtras)
+
+    [streamed, unary].each do |extras|
+      extras.not_nil!.x_groq.should_not be_nil
+      extras.not_nil!.queue_time.should_not be_nil
+      extras.not_nil!.total_time.should_not be_nil
+    end
+    streamed.not_nil!.service_tier.should eq(unary.not_nil!.service_tier)
+    streamed.not_nil!.system_fingerprint.should eq(unary.not_nil!.system_fingerprint)
+    # Another provider's marker reads nothing off the same reply.
+    unary_reply.extras(
+      Crig::Providers::DeepSeek::Extension::PROVIDER,
+      Crig::Providers::DeepSeek::DeepSeekExtras,
+    ).should be_nil
+  end
+end

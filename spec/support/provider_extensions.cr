@@ -62,6 +62,55 @@ def extension_recorded_reply(scenario : String, index : Int32 = 0) : String
   Crig::Cassette.load(scenario).interactions[index].response.body
 end
 
+# The frames the recorded stream `scenario` states (upstream `recorded_stream`):
+# the body framed by the content type the recording carries.
+def extension_recorded_stream(scenario : String, index : Int32 = 0) : Array(Crig::HttpClient::WireFrame)
+  reply = Crig::Cassette.load(scenario).interactions[index].response
+  RawParity.framing(reply).split(reply.body.to_slice)
+end
+
+# The reply `body` folds to on `wire`, read as a unary answer: its bytes are the
+# reply's document (upstream `reply_of`).
+def extension_reply(
+  wire,
+  body : String,
+  request : Crig::Completion::Request::CompletionRequest = extension_reply_request,
+) : Crig::Completion::CompletionResponse(JSON::Any)
+  Crig::Driver::Model.new(
+    wire,
+    WireSpecLocalTransport.new(
+      [Crig::HttpClient::WireFrame.text(body)],
+      document: JSON.parse(body),
+    ),
+  ).call(request)
+end
+
+# The reply `frames` fold to on `wire` (upstream `streamed_reply_of`).
+def extension_streamed_reply(
+  wire,
+  frames : Array(Crig::HttpClient::WireFrame),
+  request : Crig::Completion::Request::CompletionRequest = extension_reply_request,
+) : Crig::Completion::CompletionResponse(JSON::Any)
+  stream = Crig::Driver::Model.new(wire, WireSpecStreamTransport.new(frames)).stream(request)
+  while stream.next_item
+  end
+  stream.finish
+end
+
+# The frames a hand-built chat stream states, one chunk per entry (upstream
+# `chat_stream`).
+def extension_chat_stream(chunks : Array(String)) : Array(Crig::HttpClient::WireFrame)
+  chunks.map { |chunk| Crig::HttpClient::WireFrame.text(chunk) }
+end
+
+# The request the reply cells send: the reply is what they read, so it only has
+# to be well formed.
+def extension_reply_request : Crig::Completion::Request::CompletionRequest
+  Crig::Completion::Request::CompletionRequest.new(
+    chat_history: [Crig::Completion::Message.user("hi")],
+  )
+end
+
 # The JSON pointer of every leaf of `value` under `at`: a scalar, an array or an
 # empty object.
 private def extension_leaves(value : JSON::Any, at : String, leaves : Set(String)) : Nil

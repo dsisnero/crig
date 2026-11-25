@@ -221,6 +221,7 @@ module Crig
           descriptor.name,
           observation,
           @wire.reassembler,
+          descriptor.api,
         )
       end
 

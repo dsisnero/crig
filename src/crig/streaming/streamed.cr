@@ -30,6 +30,7 @@ module Crig
         @shared : Crig::Wire::Shared(Op, E, EndT, F),
         @provider : String,
         @observation : Crig::Observe::AdapterContext? = nil,
+        @api : String? = nil,
       )
         @done = false
         @source_ended = false
@@ -167,6 +168,7 @@ module Crig
           provider: @provider,
           raw: reply_document,
           provider_request_id: @shared.request_id,
+          api: @api,
         )
       end
 
