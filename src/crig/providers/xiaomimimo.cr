@@ -8,14 +8,15 @@ module Crig
       XIAOMI_MIMO_API_BASE_URL = "https://api.xiaomimimo.com/v1"
       ANTHROPIC_API_BASE_URL   = "https://api.xiaomimimo.com/anthropic/v1"
 
+      # The provider name both of its wires report (upstream
+      # `providers/xiaomimimo.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "xiaomimimo"
+
       MIMO_V2_FLASH = "mimo-v2-flash"
       MIMO_V2_OMNI  = "mimo-v2-omni"
       MIMO_V2_PRO   = "mimo-v2-pro"
       MIMO_V2_5     = "mimo-v2.5"
       MIMO_V2_5_PRO = "mimo-v2.5-pro"
-
-      struct XiaomiMimoExt
-      end
 
       struct XiaomiMimoBuilder
       end
@@ -153,9 +154,6 @@ module Crig
 
       struct Client
         include Crig::CompletionClient(Crig::Providers::XiaomiMimo::CompletionModel)
-      end
-
-      struct XiaomiMimoAnthropicExt
       end
 
       struct XiaomiMimoAnthropicBuilder

@@ -219,7 +219,12 @@ require "../spec_helper"
 # whose wire owns the mapped reasoning, the request's temperature, the
 # `safetySettings` null, `agent` replacing `model`, `continues_stored` and the
 # resume wire's refusal.
-private LEDGER_UNTRIAGED_LIMIT = 1197
+# Then 1,197 -> 1,191 with Phase 4's eighth, Xiaomi MiMo's: its five extension
+# declarations and the provider name its marker reports, with both of its cells
+# registered in Phase 5 — they read their extras off a response's `ReplyExtras`
+# door, and the reads themselves are pinned by two cells in
+# `spec/crig/providers/xiaomimimo/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1191
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
