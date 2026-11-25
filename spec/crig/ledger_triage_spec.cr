@@ -208,7 +208,18 @@ require "../spec_helper"
 # lookup `spec` beside it. The three cells that stay are registered: the history
 # container (Phase 10, on Phase 6's opaque blocks), the mapped-effort merge into
 # `output_config` (Phase 10), and the response's `ReplyExtras` door (Phase 5).
-private LEDGER_UNTRIAGED_LIMIT = 1313
+# Then 1,313 -> 1,197 with Phase 4's seventh, Gemini's: all eighty-nine of its
+# declarations and twenty-seven of its thirty-three cells, with eleven
+# declarations pointed at the vocabulary the family already had
+# (`SafetySetting`, `ResponseModality`, `ImageConfig`,
+# `CitationMetadata`/`CitationSource`, `LogprobsResult`'s two candidate types and
+# `Interactions::AgentConfig`/`ThinkingSummaries`/`SpeechConfig`/
+# `InteractionStatus`), which the slice extended with the spellings and builders
+# upstream's types state. The six cells that stay are one registration: Phase 9,
+# whose wire owns the mapped reasoning, the request's temperature, the
+# `safetySettings` null, `agent` replacing `model`, `continues_stored` and the
+# resume wire's refusal.
+private LEDGER_UNTRIAGED_LIMIT = 1197
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -1436,6 +1436,9 @@ module Crig
           HarmCategorySexuallyExplicit
           HarmCategoryDangerousContent
           HarmCategoryCivicIntegrity
+          # Request-only: a category the API's safety filters take but its
+          # ratings do not report (upstream's extension names it for requests).
+          HarmCategoryJailbreak
           Unknown
         end
 
@@ -1454,6 +1457,7 @@ module Crig
         HarmCategorySexuallyExplicit = new(Kind::HarmCategorySexuallyExplicit)
         HarmCategoryDangerousContent = new(Kind::HarmCategoryDangerousContent)
         HarmCategoryCivicIntegrity   = new(Kind::HarmCategoryCivicIntegrity)
+        HarmCategoryJailbreak        = new(Kind::HarmCategoryJailbreak)
 
         def initialize(@kind : Kind, @raw : String? = nil)
         end
@@ -1473,6 +1477,7 @@ module Crig
           when "HARM_CATEGORY_SEXUALLY_EXPLICIT" then HarmCategorySexuallyExplicit
           when "HARM_CATEGORY_DANGEROUS_CONTENT" then HarmCategoryDangerousContent
           when "HARM_CATEGORY_CIVIC_INTEGRITY"   then HarmCategoryCivicIntegrity
+          when "HARM_CATEGORY_JAILBREAK"         then HarmCategoryJailbreak
           else                                        new(Kind::Unknown, value)
           end
         end
@@ -1501,7 +1506,29 @@ module Crig
           in .harm_category_sexually_explicit? then "HARM_CATEGORY_SEXUALLY_EXPLICIT"
           in .harm_category_dangerous_content? then "HARM_CATEGORY_DANGEROUS_CONTENT"
           in .harm_category_civic_integrity?   then "HARM_CATEGORY_CIVIC_INTEGRITY"
+          in .harm_category_jailbreak?         then "HARM_CATEGORY_JAILBREAK"
           in .unknown?                         then @raw || "UNKNOWN"
+          end
+        end
+
+        # The Interactions spelling of the category, such as `hate_speech`
+        # (upstream's `HarmCategory::interactions`). A category the Interactions
+        # API does not name has none, which the writer reports.
+        def to_interactions_wire : String
+          case @kind
+          in .harm_category_harassment?        then "harassment"
+          in .harm_category_hate_speech?       then "hate_speech"
+          in .harm_category_sexually_explicit? then "sexually_explicit"
+          in .harm_category_dangerous_content? then "dangerous_content"
+          in .harm_category_civic_integrity?   then "civic_integrity"
+          in .harm_category_jailbreak?         then "jailbreak"
+          in .harm_category_unspecified?, .harm_category_derogatory?, .harm_category_toxicity?,
+             .harm_category_violence?, .harm_category_sexually?, .harm_category_medical?,
+             .harm_category_dangerous?, .unknown?
+            raise Crig::EncodeError.request(
+              "Gemini interactions safety settings name only harassment, hate_speech, " \
+              "sexually_explicit, dangerous_content, civic_integrity and jailbreak; " \
+              "`#{to_wire}` has no Interactions spelling")
           end
         end
 
@@ -1802,6 +1829,16 @@ module Crig
 
         def initialize(@aspect_ratio : String? = nil, @image_size : String? = nil)
         end
+
+        # `aspectRatio`, such as `"16:9"`.
+        def aspect_ratio(aspect_ratio : String) : self
+          self.class.new(aspect_ratio, @image_size)
+        end
+
+        # `imageSize`, such as `"2K"`.
+        def image_size(image_size : String) : self
+          self.class.new(@aspect_ratio, image_size)
+        end
       end
 
       struct CodeExecution
@@ -1831,6 +1868,38 @@ module Crig
 
         def self.new(pull : JSON::PullParser)
           parse(pull.read_string)
+        end
+
+        # The GenerateContent spelling, such as `BLOCK_ONLY_HIGH`.
+        def to_wire : String
+          case self
+          in .harm_block_threshold_unspecified? then "HARM_BLOCK_THRESHOLD_UNSPECIFIED"
+          in .block_low_and_above?              then "BLOCK_LOW_AND_ABOVE"
+          in .block_medium_and_above?           then "BLOCK_MEDIUM_AND_ABOVE"
+          in .block_only_high?                  then "BLOCK_ONLY_HIGH"
+          in .block_none?                       then "BLOCK_NONE"
+          in .off?                              then "OFF"
+          end
+        end
+
+        def to_json(json : JSON::Builder) : Nil
+          json.string(to_wire)
+        end
+
+        # The Interactions spelling, such as `block_only_high` (upstream's
+        # `HarmBlockThreshold::interactions`). The unspecified default has none.
+        def to_interactions_wire : String
+          case self
+          in .block_low_and_above?    then "block_low_and_above"
+          in .block_medium_and_above? then "block_medium_and_above"
+          in .block_only_high?        then "block_only_high"
+          in .block_none?             then "block_none"
+          in .off?                    then "off"
+          in .harm_block_threshold_unspecified?
+            raise Crig::EncodeError.request(
+              "a Gemini interactions safety setting needs a threshold; " \
+              "`HARM_BLOCK_THRESHOLD_UNSPECIFIED` has no Interactions spelling")
+          end
         end
       end
 

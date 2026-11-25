@@ -63,12 +63,14 @@ module Crig
           )
           end
 
-          # The GenerateContent provider name and model, and the span names this
+          # The GenerateContent provider name and model, the API a typed provider
+          # option's GenerateContent section is keyed by, and the span names this
           # endpoint has always recorded per mode: `generate_content` unary,
           # `chat_streaming` streamed.
           def describe : Crig::Wire::Descriptor
             Crig::Wire::Descriptor.new(Gemini::PROVIDER_NAME)
               .model(@model)
+              .api("gemini.generate_content")
               .telemetry(
                 ->(mode : Crig::Wire::Mode) do
                   mode.streaming? ? Crig::Telemetry::GenAiOperation::ChatStreaming : Crig::Telemetry::GenAiOperation::GenerateContent

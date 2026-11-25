@@ -52,12 +52,14 @@ module Crig
             def initialize(@provider : GeminiConfig, @model : String)
             end
 
-            # The interactions provider name and model, with the span names this
+            # The interactions provider name and model, the API a typed provider
+            # option's Interactions section is keyed by, and the span names this
             # endpoint records per mode: `interactions` unary,
             # `interactions_streaming` streamed.
             def describe : Crig::Wire::Descriptor
               Crig::Wire::Descriptor.new(Gemini::PROVIDER_NAME)
                 .model(@model)
+                .api("gemini.interactions")
                 .telemetry(
                   ->(mode : Crig::Wire::Mode) do
                     if mode.streaming?

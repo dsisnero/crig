@@ -116,12 +116,13 @@ EXTENSION_WALK = {
   "Crig::Providers::OpenAI::Extension"     => "openai.chat",
   "Crig::Providers::OpenRouter::Extension" => "openai.chat",
   "Crig::Providers::Anthropic::Extension"  => "anthropic.messages",
+  "Crig::Providers::Gemini::Extension"     => "gemini.generate_content",
 }
 
 describe "the provider extensions this build ships" do
   it "answers for its provider, its options and its extras" do
     {% begin %}
-      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages"} %}
+      {% for path, api in {"Crig::Providers::Groq::Extension" => "openai.chat", "Crig::Providers::LlamaCpp::Extension" => "openai.chat", "Crig::Providers::OpenAI::Extension" => "openai.chat", "Crig::Providers::OpenRouter::Extension" => "openai.chat", "Crig::Providers::Anthropic::Extension" => "anthropic.messages", "Crig::Providers::Gemini::Extension" => "gemini.generate_content"} %}
         begin
           provider = {{ (path + "::PROVIDER").id }}
           # The key is the vendor the model catalog files the provider under, and
