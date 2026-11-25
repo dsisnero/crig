@@ -242,7 +242,13 @@ require "../spec_helper"
 # door — one on each route — and the third is the streamed parity) and their
 # reads pinned against the same recordings in
 # `spec/crig/providers/copilot/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1159
+# Then 1,159 -> 1,149 with Phase 4's thirteenth, xAI's: its seven extension
+# declarations and three of its six cells (both routes' `prompt_cache_key` and its
+# reserved-leaf walk). The other three stay in Phase 5 — two read off the response
+# door and the third folds a hand-built stream — with their reads pinned against
+# the same recordings and a built reply in
+# `spec/crig/providers/xai/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1149
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
