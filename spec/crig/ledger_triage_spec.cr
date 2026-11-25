@@ -248,7 +248,12 @@ require "../spec_helper"
 # door and the third folds a hand-built stream — with their reads pinned against
 # the same recordings and a built reply in
 # `spec/crig/providers/xai/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1149
+# Then 1,149 -> 1,131 with Phase 4's fourteenth, Together AI's: its eleven
+# extension declarations, the provider name its marker reports, and six of its
+# seven cells (all five options at the top level plus the reserved-leaf walk).
+# The one that stays is Phase 5's — it reads off the response door — with its read
+# pinned by `spec/crig/providers/together/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1131
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
