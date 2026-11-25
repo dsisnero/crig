@@ -7,6 +7,11 @@ module Crig
     module Azure
       DEFAULT_API_VERSION = "2024-10-21"
 
+      # The provider name its wire reports (upstream
+      # `providers/azure.rs::PROVIDER_NAME`); the catalog files its models under
+      # it too.
+      PROVIDER_NAME = "azure.openai"
+
       O1                      = "o1"
       O1_PREVIEW              = "o1-preview"
       O1_MINI                 = "o1-mini"

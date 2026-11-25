@@ -259,7 +259,12 @@ require "../spec_helper"
 # remaining three are Phase 5's response door and the third is Phase 11's mapped
 # thinking type, each with its portable half pinned in
 # `spec/crig/providers/moonshot/extension_spec.cr`.
-private LEDGER_UNTRIAGED_LIMIT = 1115
+# Then 1,115 -> 1,096 with Phase 4's sixteenth, Azure OpenAI's: its fourteen
+# extension declarations, the provider name its marker reports, and four of its
+# five cells. The one that stays is Phase 5's response door, with its read pinned
+# against the same Copilot recording in
+# `spec/crig/providers/azure/extension_spec.cr`.
+private LEDGER_UNTRIAGED_LIMIT = 1096
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
