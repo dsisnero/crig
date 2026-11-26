@@ -339,7 +339,10 @@ require "../spec_helper"
 # cells (each folds one turn both ways and compares the typed extras).
 # Then 836 -> 834 with Phase 5's thirteenth slice, the driver's one-step fold: the
 # interim decoder-record channel retired and the two document cells it makes true.
-private LEDGER_UNTRIAGED_LIMIT = 834
+# Then 834 -> 831 with Phase 5 slice 16: the out-of-tree document cell is
+# ported; runtime/replay guards are explicitly triaged into Phase 6, whose
+# Origin and replay APIs they require. Those two rows remain missing.
+private LEDGER_UNTRIAGED_LIMIT = 831
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

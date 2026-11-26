@@ -27,13 +27,13 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 3,062 `ported`, 170
-`intentional_divergence` and **834 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 3,063 `ported`, 170
+`intentional_divergence` and **833 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
 cells that upstream now drives through `cache(Short/Long)`, and Phases 3–5's
-slices have taken it to **834** — every move, up or down, is recorded in the
+slices have taken it to **831** — every move, up or down, is recorded in the
 commit that made it. The generated manifests are 2,688 API items and 1,378 tests.
 
 **Phase 0's triage and re-base are done** — only its fixture extraction and the
@@ -82,7 +82,7 @@ halves go with their wires (OpenAI's in Phase 8,
 Anthropic's/Cohere's/Ollama's in Phase 10, Gemini's in Phase 9, the
 OpenAI-shaped read-through's in Phase 11).
 
-**Phase 5 is live with fifteen of its slices landed.** The **`ReplyExtras` door**
+**Phase 5 is live with sixteen of its slices landed.** The **`ReplyExtras` door**
 (a reply carries the route that answered and its own document, so
 `CompletionResponse#extras`/`#extras_lossy` read a provider's typed view only
 through its own marker) drained **nineteen** registered cells; the **document
@@ -117,8 +117,9 @@ document upstream has is now rebuilt here; and **the one `raw` shape**, whose
 parity harness (`test_utils/raw_parity`'s `comparable`/`raw_pair`/
 `assert_parity`) now checks 92 recorded pairs one cell each and walks the corpus
 for a turn answered both ways with no row. **What is left in the phase** is
-measured in [Pick up here](#pick-up-here-next-session): the three
-adoption/out-of-tree cells, then Ollama split mapping. **The triage/WARN guards
+measured in [Pick up here](#pick-up-here-next-session): Ollama split mapping.
+The out-of-tree vendor decoder landed in slice 16; the runtime/replay adoption
+guards are registered in Phase 6 because they need its absent provenance APIs. **The triage/WARN guards
 landed in slice 15**, with nine specs over the shipped source and synthetic
 capture/scope cases. **The serde
 wall landed in slice 14**, with raw and typed JSON reads guarded by 128 justified
@@ -129,7 +130,7 @@ real bugs they caught: the route-dispatching wire named no reassembler (so every
 reply through `OpenAIConfig#completion` had no document) and a streamed reply lost
 its route (so route-keyed extras read the wrong half).
 
-The 834 `missing` rows are mostly *discovery renames* (v0.44 turned free
+The 833 `missing` rows are mostly *discovery renames* (v0.44 turned free
 functions into inherent methods, split modules and reorganized the provider
 suites), so each phase starts by re-pointing rows at the cells that already carry
 the behavior; what survives that is the real gap.
@@ -151,7 +152,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (3,062 ported / 834 missing)
+make inventory               # green: 4,066 rows (3,063 ported / 833 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -186,8 +187,8 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 603 files, 0 failures and `crystal spec` 4,751 examples, 0
-failures at the end of Phase 5 slice 15 (2026-11-25). A full `crystal spec`
+Expect `ameba` 603 files, 0 failures and `crystal spec` 4,753 examples, 0
+failures at the end of Phase 5 slice 16 (2026-11-25). A full `crystal spec`
 takes 3–10 minutes on this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
 overwrites the first's runner binary and the first dies with `crystal-run-spec
 .tmp: No such file or directory`, which is not a test failure). The disk matters
@@ -206,8 +207,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phases 0–4 landed (Phase 1 closed but for two registered deferrals, Phase 2 but for two registered knob deletions, **Phase 4 complete** with all twenty-one extensions and §12.3's setter deletions registered in Phases 8/9/15); **Phase 5 is live** with fifteen of its slices landed (the reply-extras door, the frame-typed document mechanism on both driver paths, Ollama's `/api/chat` document, OpenAI Responses' document, Cohere's native chat document, Anthropic's Messages document, Gemini Interactions' document behind the shape-only route, Gemini GenerateContent's document, OpenAI Chat's document, Cohere's router over two APIs, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold), with every family document upstream has now rebuilt and the serde wall landed in slice 14; the triage/WARN guards landed in slice 15; the adoption/out-of-tree cells and Ollama split mapping remain. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–4 landed (Phase 4 complete: twenty-three slices), **Phase 5 live with fifteen slices in**, phases 6–16 not started (Phase 6 is next after Phase 5) |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist, per item — the live plan** | **in progress** — Phases 0–4 landed (Phase 1 closed but for two registered deferrals, Phase 2 but for two registered knob deletions, **Phase 4 complete** with all twenty-one extensions and §12.3's setter deletions registered in Phases 8/9/15); **Phase 5 is live** with sixteen of its slices landed (the reply-extras door, the frame-typed document mechanism on both driver paths, Ollama's `/api/chat` document, OpenAI Responses' document, Cohere's native chat document, Anthropic's Messages document, Gemini Interactions' document behind the shape-only route, Gemini GenerateContent's document, OpenAI Chat's document, Cohere's router over two APIs, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold), with every family document upstream has now rebuilt and the serde wall landed in slice 14; the triage/WARN guards landed in slice 15; the out-of-tree decoder landed in slice 16 and the adoption guards moved to Phase 6 with their prerequisites; Ollama split mapping remains. Its stack order (`TYPED_OPTIONS` `P1…P6` = phases 1–6) is a hard prerequisite for every provider phase. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status roll-up + exit conditions | **in progress** — Phases 0–4 landed (Phase 4 complete: twenty-three slices), **Phase 5 live with sixteen slices in**, phases 6–16 not started (Phase 6 is next after Phase 5) |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -223,7 +224,7 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 3,062 `ported`, 170 `intentional_divergence`, 834 `missing`**,
+(**4,066 rows: 3,063 `ported`, 170 `intentional_divergence`, 833 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them),
 **Phase 3 and Phase 4 are complete** and **Phase 5 is live**: Phase 3's catalog
@@ -235,7 +236,7 @@ extensions** (Groq's, llama.cpp's, OpenAI's, OpenRouter's, Anthropic's,
 Gemini's, Xiaomi MiMo's, DeepSeek's, Perplexity's, ChatGPT's, Copilot's, xAI's,
 Together AI's, Moonshot's, Azure OpenAI's, MiniMax's, Z.AI's, Mistral's,
 Cohere's, Venice's and Ollama's) with the conformance walk. **Phase 5 is live
-with fifteen slices landed** — the reply-extras door (nineteen cells), the
+with sixteen slices landed** — the reply-extras door (nineteen cells), the
 frame-typed reassembler mechanism on both driver paths, Ollama's `/api/chat`
 document, OpenAI Responses' document behind the shared classifier, Cohere's
 native chat document, Anthropic's Messages document on all five dialects,
@@ -255,11 +256,18 @@ when the reply ends). **The serde wall landed in slice 14** (`spec/crig/serde_wa
 fail. **The triage/WARN guards landed in slice 15**
 (`spec/crig/driver_adoption_spec.cr`, `spec/support/driver_adoption.cr`): nine
 specs using Crystal's syntax parser plus a conservative macro-literal fallback.
-Five rows moved missing → ported; the marker ceiling stays 834. Four gates
-passed (603 linted files, 4,751 examples). **Pick up next
-with the two adoption cells** (`runtime_turns_come_from_folds` and
-`encoders_read_provider_items_only_through_replay`), then the out-of-tree wire's
-both-paths document cell (`plans/v44.md`, Phase 5). The `map_options` halves go with their wires (OpenAI's `options.rs`,
+**Slice 16 landed the out-of-tree vendor decoder's two original cells**
+(`spec/crig/driver/out_of_tree_decoder_spec.cr`, `spec/support/out_of_tree_wire.cr`):
+interleaved calls retain their late ids and close order; the vendor document is
+exact on unary and streamed paths when the transport reports none. The document
+assertion was red before attaching the reassembler. **The runtime/replay source
+guards moved to Phase 6**, with their current stand-ins and required specs: they
+need `Origin`, `ReplayTarget` and `AssistantContent.replay`, which do not exist
+here yet. Both rows remain `missing`; a scan of absent API names would be vacuous.
+The triage ceiling is 831 (one row ported, two explicitly deferred). All four
+gates passed (603 linted files, 4,753 examples). **Pick up
+next with Ollama's `raw_beats_typed` / `RawAt::Split`**, the last Phase 5 item
+(`plans/v44.md`, deferred list). The `map_options` halves go with their wires (OpenAI's `options.rs`,
 1,585 lines / 34 rows, in Phase 8; Anthropic's in Phase 10; Gemini's in Phase 9).
 
 **What the 2026-11-24 session did** (`git log --oneline` has the detail):
@@ -1068,6 +1076,23 @@ both-paths document cell (`plans/v44.md`, Phase 5). The `map_options` halves go 
   Four gates passed (603 linted files, 4,751 examples, 4,066 inventory rows);
   `crystal build --no-codegen src/crig.cr` passed too.
 
+- **Phase 5, slice 16** (2026-11-25) — **the out-of-tree decoder**:
+  the two original `tests/out_of_tree_decoder.rs` cells now live in
+  `spec/crig/driver/out_of_tree_decoder_spec.cr` with a vendor-owned frame,
+  public-writer-only decoder, independent reassembler and transport reporting no
+  document (`spec/support/out_of_tree_wire.cr`). Interleaved calls retain late
+  ids, names, parsed arguments and close order; the exact vendor document keeps
+  raw argument strings on unary and streamed paths. The document assertion was
+  red with `Unreassembled`, green after attaching `VendorDocument`; the existing
+  generic echo fixture was not duplicated. One row drained. Two adoption guards
+  were explicitly triaged into Phase 6, still `missing`: runtime history is
+  built by `AgentRun#assistant_msg` / streamed choice assembly without Origin,
+  and Responses' history reads `text.additional_params` without a replay door.
+  All stand-ins and required specs are registered in Phase 6. Ceiling 834 → 831,
+  missing 834 → 833. Four gates green (603 linted files, 4,753 examples,
+  4,066 inventory rows); `crystal build --no-codegen src/crig.cr` green.
+  **Next: Ollama split mapping**, then Phase 6.
+
 **What the 2026-11-23 session did** (`git log --oneline` has the detail):
 
 - re-pinned to v0.44.0 and opened [plans/v44.md](./v44.md) (17 phases), with the
@@ -1462,7 +1487,7 @@ behavior one.
 
 **Confirm the baseline first**: the gates must report **599 linted files, 0
 failures**, **4,742 examples, 0 failures**, and **4,066 ledger items, 0 stale**
-(the triage ceiling at 834) — run them with
+(the triage ceiling at 831) — run them with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache` (see
 [Gate baseline](#gate-baseline)). If `crystal spec <one file>` aborts with
 `BUG: ... has no type`, that is the toolchain bug in the porting notes, not a red
@@ -1479,11 +1504,11 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 834 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 3,062 `ported`, 170 documented divergences | `make inventory` green |
+| Ledger | 833 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 3,063 `ported`, 170 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 in progress** (fifteen slices: the `ReplyExtras` door, the reassembler mechanism, the eight family documents, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold); Phase 6 not started |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 in progress** (sixteen slices: the `ReplyExtras` door, the reassembler mechanism, the eight family documents, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold); Phase 6 not started |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -1523,20 +1548,19 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 5's next slice**: the **two runtime/replay adoption cells** and
-   **the out-of-tree wire's both-paths document cell**. Read
-   `vendor/rig/crates/rig-core/tests/driver_adoption.rs`'s
-   `runtime_turns_come_from_folds` / `encoders_read_provider_items_only_through_replay`
-   and `tests/out_of_tree_decoder.rs` first, then sweep the runtime and provider
-   encoders for their existing folds and native-content reads. Existing custom
-   wire/reassembler fixtures live in `spec/support/wire_stream.cr` and
-   `spec/support/wire_transport.cr`; avoid duplicating them. Keep the serde and
-   driver-adoption guards green. Ollama's `raw_beats_typed` split mapping is last
-   in this phase. The exact deferred cells are in `plans/v44.md`, Phase 5.
-2. **Phases 5–6 in order**: the one `raw` shape with the driver's fold, then
-   history replay/provenance/citations. **Nothing in Phases 7–14 starts before
-   Phase 6 is green** — the `TYPED_OPTIONS` stack is cumulative, and a wire ported
-   early is ported twice.
+1. **Phase 5's last slice: Ollama's `raw_beats_typed` / `RawAt::Split`.**
+   Start with `spec/crig/providers/ollama/extension_spec.cr` (the top-level
+   precedence cell is already green), `src/crig/providers/ollama/wire/chat.cr`,
+   `src/crig/completion/options/{raw_at,final_body,merge}.cr`, and upstream
+   `providers/ollama/wire.rs` / `providers/ollama/extension/tests.rs`.
+   Raw `num_ctx` belongs inside `options`; the wire must use the shared split
+   placement, whose top-level key list comes from the pin. Port the original
+   cell red before changing the wire; preserve existing option-precedence cells.
+2. **Phase 6 follows Phase 5**: history replay/provenance/citations, including
+   the two adoption guards re-registered there in slice 16 with their missing
+   `Origin`/`ReplayTarget`/`AssistantContent.replay` prerequisites, stand-ins and
+   specs. **Nothing in Phases 7–14 starts before Phase 6 is green** — the
+   `TYPED_OPTIONS` stack is cumulative.
 3. **Phases 7–14 then consume the stack**, each phase replacing the baseline
    `Refuse` answers in its wires (Phases 8–11) and flipping their rows in
    `spec/crig/completion/option_matrix_spec.cr`. That is also when the two
@@ -1570,13 +1594,13 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 ```bash
 crystal tool format --check src spec   # must be clean
 ameba src spec                         # 603 files, 0 failures (~3 min first compile)
-crystal spec                           # 4751 examples, 0 failures, 0 errors
+crystal spec                           # 4753 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
-2026-11-25 session (Phase 5's fifteenth slice, the triage/WARN guards):
-**603 linted files, 0 failures; 4,751 examples, 0 failures, 0 errors** (2–10
+2026-11-25 session (Phase 5's sixteenth slice, the out-of-tree decoder):
+**603 linted files, 0 failures; 4,753 examples, 0 failures, 0 errors** (2–10
 minutes on the internal cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
@@ -1588,9 +1612,9 @@ Source parity check passed (2688 API items tracked).
 Test parity check passed (1378 tests tracked).
 ```
 
-The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,062
-`ported`, 170 `intentional_divergence` and 834 `missing` (the drain, registered
-by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 834),
+The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,063
+`ported`, 170 `intentional_divergence` and 833 `missing` (the drain, registered
+by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 831),
 `ledger_refs_spec.cr` and `ledger_boilerplate_spec.cr` — are green; re-measure
 the other gates rather than asserting them.
 
@@ -1969,6 +1993,12 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | **complete (2026-11-21)** — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. The corpus is adopted: `pull_protocol`'s seven cells in `spec/crig/serve/pull_protocol_spec.cr` (which found and fixed the layer's missing stream truncation) and `websocket_off_runtime`'s cancelled-read cell as a recorded divergence. Every row is now `ported` (3,519) or a documented `intentional_divergence` (202) — **none `missing`** — and the four gates plus the adversarial parity script are green |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- **Phase 5 slice 16 — the out-of-tree decoder (2026-11-25)**: both original
+  vendor-decoder cells (late ids and exact unary/streamed documents). The two
+  adoption guards remain missing and are registered in Phase 6 with their
+  absent provenance prerequisites. Four gates green (4,753 examples).
+  Next: Ollama's `raw_beats_typed` split mapping.
 
 - **Phase 5 slice 15 — the triage/WARN guards (2026-11-25)**: nine specs
   guard the single policy driver, distinct classifier/serde scopes and complete
@@ -4957,8 +4987,8 @@ way and update the index in the same commit.
 
 - The curated ledger — `plans/inventory/rust_port_inventory.tsv`, **4,066 rows**
   against the pinned v0.44.0 tree — is the source of truth for each symbol's
-  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,062
-  `ported`, 170 `intentional_divergence` and **834 `missing`**; each missing row
+  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,063
+  `ported`, 170 `intentional_divergence` and **833 `missing`**; each missing row
   names the phase that owns it, and the marker ceiling in
   `spec/crig/ledger_triage_spec.cr` records the bucket. The two generated
   manifests beside it (`rust_source_parity.tsv`, 2,688 items;
@@ -4966,7 +4996,7 @@ way and update the index in the same commit.
   opinion: when they disagree, the curated row and its `crystal_refs` win.
 - The v0.43.0 baseline is fully reconciled and must not be re-drained. The v0.44
   work is the five new subsystems (`TYPED_OPTIONS` `P1…P6`), the provider
-  rewiring that consumes them, and the drain of the 834 registered rows (most
+  rewiring that consumes them, and the drain of the 833 registered rows (most
   are discovery renames awaiting a re-point, not new behavior).
 - Upstream `rig-core`'s test suite has not been re-run side by side with
   `crystal spec` since the pin (the adversarial harness exists:
