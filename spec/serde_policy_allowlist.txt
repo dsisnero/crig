@@ -1,0 +1,228 @@
+# Allowlist for the serde policy wall (see `spec/support/serde_wall.cr` and
+# `spec/crig/serde_wall_spec.cr`; upstream `tests/driver_adoption.rs`'s
+# `provider_streaming_modules_never_raw_parse_the_wire`, v0.44 #2680).
+#
+# Format: `path suffix | line snippet | one-line justification`.
+# Every entry says why the raw parse is NOT wire-frame triage: a frame's fate
+# belongs to the wire's classifier, and the driver alone decides what happens
+# to an unmodeled or corrupt one. A stale entry (matching no scanned line)
+# fails the wall, so delete it beside the code it covered.
+
+
+# --- crig/providers/anthropic/streaming.cr
+crig/providers/anthropic/streaming.cr | StreamingEvent.from_json_value(JSON.parse(payload)) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
+crig/providers/anthropic/streaming.cr | Usage.from_json(hash["usage"].to_json), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | JSON.parse(json_str) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
+crig/providers/anthropic/streaming.cr | Citation.from_json(hash["citation"].to_json) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | Content.from_json_value(hash["content_block"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | ContentDelta.from_json_value(hash["delta"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | Content.from_json_value(entry) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | JSON.parse("{}") : JSON.parse(tool_call.input_json) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
+crig/providers/anthropic/streaming.cr | MessageStart.from_json_value(entry) : nil }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | MessageDelta.from_json_value(hash["delta"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/anthropic/streaming.cr | JSON.parse(content_block.to_json) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
+crig/providers/anthropic/streaming.cr | JSON.parse(stream_payload.to_json).to_json) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
+crig/providers/anthropic/streaming.cr | PartialUsage.from_json(hash["usage"].to_json), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+
+# --- crig/providers/anthropic/wire/messages_decoder.cr
+crig/providers/anthropic/wire/messages_decoder.cr | JSON.parse(text) | The Messages classifier: the frame's text becomes a `MessagesEvent`, which is this file's one job.
+crig/providers/anthropic/wire/messages_decoder.cr | StreamingEvent.from_json_value(document) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/anthropic/wire/messages_decoder.cr | Content.from_json_value(block) | A classified reply subdocument (usage or content); no frame routing decision is made here.
+crig/providers/anthropic/wire/messages_decoder.cr | PartialUsage.from_json(value.to_json) } | A classified reply subdocument (usage or content); no frame routing decision is made here.
+
+# --- crig/providers/anthropic/wire/messages_projection.cr
+crig/providers/anthropic/wire/messages_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+crig/providers/anthropic/wire/messages_projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+
+# --- crig/providers/anthropic/wire/models.cr
+crig/providers/anthropic/wire/models.cr | ModelsPage.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/anthropic/wire/models.cr | AnthropicConfig.from_json_value(JSON.parse(string)["provider"])) | The listing wire's stored provider configuration, round-tripped, not a reply.
+
+# --- crig/providers/cohere/streaming.cr
+crig/providers/cohere/streaming.cr | Delta.from_json(entry.to_json) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/cohere/streaming.cr | MessageEndDelta.from_json(entry.to_json) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/cohere/streaming.cr | JSON.parse(data) | Cohere's classifier: a `data:` payload becomes a `StreamingEvent`, which is this file's one job.
+
+# --- crig/providers/cohere/wire/chat.cr
+crig/providers/cohere/wire/chat.cr | Usage.from_json(usage.to_json).completion_usage | A classified reply subdocument (usage or content); no frame routing decision is made here.
+crig/providers/cohere/wire/chat.cr | Crig::Providers::Cohere::Streaming::StreamingEvent.from_json_value(document) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/cohere/wire/chat.cr | JSON.parse(text) | The Cohere chat classifier: the frame's text becomes a `ChatEvent`, which is this file's one job.
+crig/providers/cohere/wire/chat.cr | CompletionResponse.from_json_value(document) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/cohere/wire/embeddings.cr
+crig/providers/cohere/wire/embeddings.cr | JSON.parse(json) } | The embedding wire's classifier hands a reply body to the shared marker classifier.
+crig/providers/cohere/wire/embeddings.cr | EmbeddingReply.from_json(event.to_json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/cohere/wire/frame_shape.cr
+crig/providers/cohere/wire/frame_shape.cr | JSON.parse(data) | The shared shape classifier reads the envelope; decoding and document rebuilding use this same shape door.
+
+# --- crig/providers/cohere/wire/image_embeddings.cr
+crig/providers/cohere/wire/image_embeddings.cr | JSON.parse(json) } | The image-embedding wire's classifier hands a reply body to the shared marker classifier.
+crig/providers/cohere/wire/image_embeddings.cr | ImageEmbeddingReply.from_json(event.to_json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/copilot/models.cr
+crig/providers/copilot/models.cr | ModelsReply.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/gemini/caching/caching_transport.cr
+crig/providers/gemini/caching/caching_transport.cr | FailedEnvelope.from_json(body).error.message | The cache transport decodes its HTTP resource or failure envelope, not completion-stream triage.
+crig/providers/gemini/caching/caching_transport.cr | FinalReply.from_json(frame.as_str) | The cache transport decodes its HTTP resource or failure envelope, not completion-stream triage.
+crig/providers/gemini/caching/caching_transport.cr | CreatedResource.from_json(body) | The cache transport decodes its HTTP resource or failure envelope, not completion-stream triage.
+
+# --- crig/providers/gemini/interactions_api/interactions_decoder.cr
+crig/providers/gemini/interactions_api/interactions_decoder.cr | JSON.parse( | The decoder re-encodes a content item it already decoded into the raw-content slot.
+
+# --- crig/providers/gemini/interactions_api/interactions_frame.cr
+crig/providers/gemini/interactions_api/interactions_frame.cr | InteractionSseEvent.from_json(json)) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/gemini/interactions_api/interactions_frame.cr | Interaction.from_json(json)) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/gemini/interactions_api/interactions_frame.cr | JSON.parse(data) | The Interactions shape door: what a frame *is*, which is this file's one job (it decodes nothing).
+
+# --- crig/providers/gemini/verify_decoder.cr
+crig/providers/gemini/verify_decoder.cr | VerifyKeyPage.from_json(data) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/gemini/wire/cached_contents_decoder.cr
+crig/providers/gemini/wire/cached_contents_decoder.cr | Crig::Providers::Gemini::CachedContent.from_json(json), | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/gemini/wire/cached_contents_decoder.cr | Crig::Providers::Gemini::CachedContentPage.from_json(json), | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/gemini/wire/cached_contents_decoder.cr | JSON.parse(json).as_h? | The cached-content document rebuilds from the fields the provider stated.
+
+# --- crig/providers/gemini/wire/embeddings.cr
+crig/providers/gemini/wire/embeddings.cr | Gemini::EmbeddingResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/gemini/wire/generate_content_decoder.cr
+crig/providers/gemini/wire/generate_content_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/gemini/wire/generate_content_decoder.cr | JSON.parse( | The decoder re-encodes a part it already decoded to attach it to a text part's metadata.
+
+# --- crig/providers/gemini/wire/generate_content_projection.cr
+crig/providers/gemini/wire/generate_content_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+crig/providers/gemini/wire/generate_content_projection.cr | JSON.parse(body).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+
+# --- crig/providers/gemini/wire/images_decoder.cr
+crig/providers/gemini/wire/images_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/gemini/wire/models.cr
+crig/providers/gemini/wire/models.cr | GeminiConfig.from_json(JSON.parse(string)["provider"].to_json)) | The listing wire's stored provider configuration, round-tripped, not a reply.
+crig/providers/gemini/wire/models.cr | ListModelsResponse.from_json(payload) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/gemini/wire/transcriptions_decoder.cr
+crig/providers/gemini/wire/transcriptions_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/internal/embedding_projection.cr
+crig/providers/internal/embedding_projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+
+# --- crig/providers/ollama/wire/chat_decoder.cr
+crig/providers/ollama/wire/chat_decoder.cr | Crig::Providers::Ollama::CompletionResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/ollama/wire/chat_document.cr
+crig/providers/ollama/wire/chat_document.cr | JSON.parse(frame.as_str) | The document rebuilds the native body from the frame's fields; it never decides what a frame is.
+
+# --- crig/providers/ollama/wire/embeddings.cr
+crig/providers/ollama/wire/embeddings.cr | OllamaEmbeddingResponse.from_json_value(JSON.parse(json)) | The embedding wire's classifier hands a reply body to its typed decode.
+
+# --- crig/providers/ollama/wire/models.cr
+crig/providers/ollama/wire/models.cr | ListModelEntry.from_json_value(entry) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/ollama/wire/models.cr | ListModelsResponse.from_json_value(JSON.parse(json)) | The listing wire's classifier hands a reply body to its typed decode.
+
+# --- crig/providers/openai/responses_api/classifier.cr
+crig/providers/openai/responses_api/classifier.cr | JSON.parse(data) | The Responses classifier's shape door: what a payload is, which is this file's one job.
+crig/providers/openai/responses_api/classifier.cr | CompletionResponsePayload.from_json(payload)) | The shared shape classifier reads the envelope; decoding and document rebuilding use this same shape door.
+
+# --- crig/providers/openai/responses_api/decoder.cr
+crig/providers/openai/responses_api/decoder.cr | JSON.parse(text) | The decoder attaches a payload the classifier already returned `Known` to a text part's extras.
+crig/providers/openai/responses_api/decoder.cr | JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => inner}.to_json) | The decoder attaches a payload the classifier already returned `Known` to a text part's extras.
+
+# --- crig/providers/openai/responses_api/projection.cr
+crig/providers/openai/responses_api/projection.cr | Crig::Observe::ObservedError.from_json_value(JSON::Any.new(nested)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+crig/providers/openai/responses_api/projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+crig/providers/openai/responses_api/projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+
+# --- crig/providers/openai/responses_api/streaming.cr
+crig/providers/openai/responses_api/streaming.cr | JSON.parse("{}") | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
+crig/providers/openai/responses_api/streaming.cr | ContentPartChunk.from_json_value(value)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | ContentPartChunkPart.from_json_value(value["part"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | DeltaTextChunkWithItemId.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | ArgsTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | JSON.parse({"type" => "output_text", "text" => @text}.to_json) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
+crig/providers/openai/responses_api/streaming.cr | JSON.parse({"type" => "summary_text", "text" => @text}.to_json) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
+crig/providers/openai/responses_api/streaming.cr | StreamingItemDoneOutput.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | DeltaTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | OutputTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | SummaryPartChunk.from_json_value(value)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | SummaryTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | SummaryTextDoneChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | RefusalTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | SummaryPartChunkPart.from_json_value(value["part"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openai/responses_api/streaming.cr | JSON.parse(text)) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
+
+# --- crig/providers/openai/responses_api/websocket.cr
+crig/providers/openai/responses_api/websocket.cr | CompletionResponsePayload.from_json(@response.to_json) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
+crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketDoneEvent.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
+crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketErrorEvent.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
+crig/providers/openai/responses_api/websocket.cr | ItemChunk.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
+crig/providers/openai/responses_api/websocket.cr | ResponseChunk.from_json(payload)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
+crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketErrorPayload.from_json(value["error"].to_json)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
+crig/providers/openai/responses_api/websocket.cr | JSON.parse(payload) | The websocket transport's own frame text, which its classifier then routes.
+
+# --- crig/providers/openai/wire/chat/frame_shape.cr
+crig/providers/openai/wire/chat/frame_shape.cr | JSON.parse(data) | The shared shape classifier reads the envelope; decoding and document rebuilding use this same shape door.
+crig/providers/openai/wire/chat/frame_shape.cr | JSON.parse(data).as_s? | The shared shape classifier reads the envelope; decoding and document rebuilding use this same shape door.
+
+# --- crig/providers/openai/wire/chat/projection.cr
+crig/providers/openai/wire/chat/projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+crig/providers/openai/wire/chat/projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
+
+# --- crig/providers/openai/wire/chat/stream_decoder.cr
+crig/providers/openai/wire/chat/stream_decoder.cr | Crig::Providers::OpenAI::OpenAIUsage.from_json(raw.to_json) | A classified reply subdocument (usage or content); no frame routing decision is made here.
+crig/providers/openai/wire/chat/stream_decoder.cr | JSON.parse(data).as_s? | The chat classifier's bare-string probe: a non-object frame the dialects are measured to send.
+
+# --- crig/providers/openai/wire/embeddings_wire.cr
+crig/providers/openai/wire/embeddings_wire.cr | ::Crig::Providers::OpenAI::CompatibleEmbeddingResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/openai/wire/embeddings_wire.cr | OpenAIConfig.from_json_value(value["provider"]), | Stored provider configuration read-back, not a reply frame.
+crig/providers/openai/wire/embeddings_wire.cr | JSON.parse(string) | The embedding wire's own stored form (`from_json` of the wire), not a reply.
+
+# --- crig/providers/openai/wire/image_wire.cr
+crig/providers/openai/wire/image_wire.cr | ImageDatum.from_json_value(entry) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/openai/wire/image_wire.cr | ImagesReply.from_json_value(JSON.parse(json)) | A payload this wire builds or a reply body its classifier handed to the typed decode.
+crig/providers/openai/wire/image_wire.cr | ImagesReplyImage.from_json_value(entry) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/openai/wire/image_wire.cr | JSON.parse(JSON.build do | A payload this wire builds or a reply body its classifier handed to the typed decode.
+crig/providers/openai/wire/image_wire.cr | JSON.parse( | A payload this wire builds or a reply body its classifier handed to the typed decode.
+
+# --- crig/providers/openai/wire/models_wire.cr
+crig/providers/openai/wire/models_wire.cr | ModelsReply.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/openai/wire/models_wire.cr | OpenAIConfig.from_json_value(JSON.parse(string)["provider"])) | The listing wire's stored provider configuration, round-tripped, not a reply.
+
+# --- crig/providers/openai/wire/rerank_wire.cr
+crig/providers/openai/wire/rerank_wire.cr | RerankReply.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/openai/wire/speech_decoder.cr
+crig/providers/openai/wire/speech_decoder.cr | SpeechReply.from_json_value(JSON.parse(String.new(event))) | The speech decoder's classify: the event's bytes become the reply, which is this file's one job.
+
+# --- crig/providers/openai/wire/transcription_wire.cr
+crig/providers/openai/wire/transcription_wire.cr | TranscriptionResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/openai/wire/transcription_wire.cr | OpenAIConfig.from_json_value(value["provider"]), value["model"].as_s) | Stored provider configuration read-back, not a reply frame.
+crig/providers/openai/wire/transcription_wire.cr | JSON.parse(string) | The transcription wire's own stored form (`from_json` of the wire), not a reply.
+
+# --- crig/providers/openrouter/streaming.cr
+crig/providers/openrouter/streaming.cr | JSON.parse(combined_args) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
+crig/providers/openrouter/streaming.cr | StreamingDelta.from_json_value(hash["delta"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openrouter/streaming.cr | JSON.parse(raw_arguments) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
+crig/providers/openrouter/streaming.cr | StreamingCompletionChunk.from_json_value(JSON.parse(data)) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
+crig/providers/openrouter/streaming.cr | StreamingChoice.from_json_value(entry) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openrouter/streaming.cr | ErrorResponse.from_json(error.to_json) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openrouter/streaming.cr | ReasoningDetails.from_json_value(entry) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openrouter/streaming.cr | StreamingToolCall.from_json(entry.to_json) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openrouter/streaming.cr | Usage.from_json(usage.to_json) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
+crig/providers/openrouter/streaming.cr | JSON.parse("null") | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
+crig/providers/openrouter/streaming.cr | JSON.parse(data) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
+
+# --- crig/providers/voyageai/wire/embeddings.cr
+crig/providers/voyageai/wire/embeddings.cr | EmbeddingReply.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/providers/voyageai/wire/rerank_decoder.cr
+crig/providers/voyageai/wire/rerank_decoder.cr | VoyageAI::RerankApiResponse.from_json(json)) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+
+# --- crig/streaming.cr
+crig/streaming.cr | JSON.parse("null")) | The stream vocabulary's own literal (or a typed param re-encoded): no provider bytes cross here.
+crig/streaming.cr | JSON.parse(additional_params.to_json)), | The stream vocabulary's own literal (or a typed param re-encoded): no provider bytes cross here.
+
+# --- crig/wire/json_decoder.cr
+crig/wire/json_decoder.cr | EndT.from_json(text) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/wire/json_decoder.cr | JSON.parse(text) | The generic JSON wire's classify: the document *is* the operation's end here, which is this decoder's one job.
