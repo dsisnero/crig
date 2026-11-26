@@ -30,7 +30,10 @@ module Crig
             if lower && (lower_object = lower.as_h?) && (upper_object = value.as_h?)
               deep_merge(lower_object, upper_object)
             else
-              body[key] = value
+              # Each layer owns its JSON tree, as serde_json's owned Values
+              # do upstream. Later layers must not rewrite the request's
+              # provider options through an aliased nested object.
+              body[key] = value.clone
             end
           end
         end
@@ -154,7 +157,10 @@ module Crig
           params = request.additional_params
           return Hash(String, JSON::Any).new if params.nil? || params.raw.nil?
 
-          params.as_h? || raise Crig::EncodeError.request("`additional_params` must be a JSON object")
+          object = params.as_h? || raise Crig::EncodeError.request("`additional_params` must be a JSON object")
+          # The merge takes tools out of its own layer, never the request's.
+          # Match upstream's cloned map so retries and repeated encodes agree.
+          object.dup
         end
 
         # `raw` placed in the body as `raw_at` says.

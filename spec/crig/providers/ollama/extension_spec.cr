@@ -110,20 +110,17 @@ describe "Ollama's provider extension" do
     ollama_body(OllamaOptions.new.top_logprobs(2_i64))["top_logprobs"].not_nil!.as_i.should eq(2)
   end
 
-  # Raw `additional_params` sit above the typed layer wherever they share a leaf
-  # at the top level. The `options` half of upstream's cell needs the wire's
-  # `RawAt::Split` (its `num_ctx` belongs inside `options`), which is Phase 5's
-  # one-raw-shape adoption, so it is registered there.
-  it "lets raw parameters beat the typed ones at the top level" do
+  # Upstream raw_beats_typed: exercise the real native wire, including the
+  # options half which the old empty-base merge characterization could not see.
+  it "lets raw parameters beat typed ones where the native daemon reads them" do
     request = extension_request(
       OllamaOptions.new.num_ctx(4096_i64).logprobs(true),
-      additional_params: JSON.parse(%({"logprobs": false})),
+      additional_params: JSON.parse(%({"num_ctx":2048,"logprobs":false})),
     )
-    body = Crig::Completion::Options::FinalBody.request_params(ollama_wire, request) do |_input|
-      {} of String => JSON::Any
-    end
-    body["logprobs"].not_nil!.as_bool.should be_false
-    body["options"].not_nil!.to_json.should eq(%({"num_ctx":4096}))
+    encoded = ollama_wire.encode(request, Crig::Wire::Mode::Unary)
+    body = JSON.parse(String.new(encoded.body.bytes.not_nil!))
+    body["logprobs"].as_bool.should be_false
+    body["options"].should eq(JSON.parse(%({"num_ctx":2048})))
   end
 
   # Every field set at once writes no leaf a mapped option or the request owns.

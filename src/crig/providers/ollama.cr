@@ -771,7 +771,17 @@ module Crig
           t.is_a?(Bool) && t
         end
 
-        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self # ameba:disable Metrics/CyclomaticComplexity
+        def self.from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
+          build(default_model, req, req.additional_params)
+        end
+
+        # The native wire reuses the message encoding, but the shared merge
+        # owns every upper layer. This legacy request retires in Phase 10.
+        def self.base_from_request(default_model : String, req : Crig::Completion::Request::CompletionRequest) : self
+          build(default_model, req, nil)
+        end
+
+        private def self.build(default_model : String, req : Crig::Completion::Request::CompletionRequest, additional_params : JSON::Any?) : self # ameba:disable Metrics/CyclomaticComplexity
           # Only reasoning this dialect issued is replayed here.
           req = req.replayable_to([Crig::Completion::Issuer.new(ISSUER)])
           model = req.model || default_model
@@ -802,7 +812,7 @@ module Crig
             options_hash["num_predict"] = JSON::Any.new(max_tokens.to_i64)
           end
 
-          if extra = req.additional_params
+          if extra = additional_params
             object = extra.as_h?.try(&.dup) || raise Crig::EncodeError.request("Ollama additional_params must be an object")
             if think_value = object.delete("think")
               case raw_think = think_value.raw

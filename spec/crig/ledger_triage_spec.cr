@@ -342,7 +342,9 @@ require "../spec_helper"
 # Then 834 -> 831 with Phase 5 slice 16: the out-of-tree document cell is
 # ported; runtime/replay guards are explicitly triaged into Phase 6, whose
 # Origin and replay APIs they require. Those two rows remain missing.
-private LEDGER_UNTRIAGED_LIMIT = 831
+# Then 831 -> 827 with Phase 5 slice 17: Ollama's raw-above-typed cell
+# and three native-body cells, with shared merge ownership fixed for retries.
+private LEDGER_UNTRIAGED_LIMIT = 827
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
