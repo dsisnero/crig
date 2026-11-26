@@ -15,9 +15,9 @@ the harness implementation itself.
 Rust compiler-specific cells in `vendor/rig/crates/rig-core/tests/` likewise
 need individual divergence rationales. This is not a blanket exemption for
 source guards: v0.44's serde wall is ported in `spec/crig/serde_wall_spec.cr`,
-and the remaining driver-adoption triage/WARN guards and runtime/replay cells
-are registered in `plans/v44.md`, Phase 5. Crystal's separate `src/` and `spec/`
-trees need no Rust `cfg(test)` item/module stripping; those four scanner
+and the triage/WARN guards in `spec/crig/driver_adoption_spec.cr`; the remaining
+runtime/replay cells are registered in `plans/v44.md`, Phase 5. Crystal's
+separate `src/` and `spec/` trees need no Rust `cfg(test)` item/module stripping; those four scanner
 self-tests retain that specific rationale in the ledger.
 
 `vendor/rig/crates/rig-core/src/wasm_compat.rs::Elapsed` is likewise a
