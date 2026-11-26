@@ -344,7 +344,11 @@ require "../spec_helper"
 # Origin and replay APIs they require. Those two rows remain missing.
 # Then 831 -> 827 with Phase 5 slice 17: Ollama's raw-above-typed cell
 # and three native-body cells, with shared merge ownership fixed for retries.
-private LEDGER_UNTRIAGED_LIMIT = 827
+# Then 827 -> 769 with Phase 5 slice 18: the original 57 rows plus one
+# Copilot stream-extras row with different registration wording. One existing
+# final-value test is proven and the Copilot sparse-usage regression is fixed;
+# 20 gaps go to Phase 6 and 36 to Phase 7. Those 56 remain missing.
+private LEDGER_UNTRIAGED_LIMIT = 769
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

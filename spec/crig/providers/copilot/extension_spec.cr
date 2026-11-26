@@ -2,10 +2,9 @@ require "../../../spec_helper"
 
 # Ported from `providers/copilot/extension/tests.rs` (upstream v0.44 #2750):
 # Copilot's extras read from recorded replies on both routes. All three upstream
-# cells reach their extras through a response's `ReplyExtras` door — one also
-# asserts a foreign marker reads `None`, the third folds a recorded stream — so
-# all three stay `missing` in **Phase 5**; what the port can pin today is the
-# read itself, against the same recordings.
+# cells now reach extras through the response door: the two unary cells live
+# in completion/reply_extras_door_spec.cr, and the recorded-stream cell below
+# closes the last separately-worded Phase 5 registration.
 
 private alias CopilotOptions = Crig::Providers::Copilot::CopilotOptions
 private alias CopilotExtras = Crig::Providers::Copilot::CopilotExtras
@@ -62,5 +61,19 @@ describe "Copilot's provider extension" do
     expect_raises(JSON::ParseException) do
       CopilotExtras.from_reply("openai.chat", JSON.parse(%({"copilot_usage": 3})))
     end
+  end
+
+  # Upstream chat_extras_from_a_recorded_stream: the stream rebuilds the unary
+  # document shape, including prompt filter verdicts, before extras reads it.
+  it "reads prompt filter results from the recorded chat stream" do
+    wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+      Crig::Providers::OpenAI::Wire::Dialects::COPILOT, "tid=copilot-session-token",
+    ).completion("gpt-4o")
+    reply = extension_streamed_reply(
+      wire,
+      extension_recorded_stream("copilot/streaming/example_streaming_prompt"),
+    )
+    extras = reply.extras(CopilotExtension::PROVIDER, CopilotExtras).not_nil!
+    extras.prompt_filter_results.not_nil!.first["prompt_index"].should eq(JSON.parse("0"))
   end
 end

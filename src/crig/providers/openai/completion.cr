@@ -156,7 +156,7 @@ module Crig
           include JSON::Serializable
 
           @[JSON::Field(key: "reasoning_tokens")]
-          getter reasoning_tokens : Int32
+          getter reasoning_tokens : Int32 = 0
 
           def initialize(@reasoning_tokens : Int32 = 0)
           end
