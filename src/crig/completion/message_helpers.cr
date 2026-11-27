@@ -39,6 +39,8 @@ module Crig
           in .text?      then text << part
           in .tool_call? then calls << part
           in .image?     then images << part
+          in .opaque?
+            images << part
           end
         end
 

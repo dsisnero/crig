@@ -1,3 +1,5 @@
+require "./json_utils/partial_object"
+
 module Crig
   module JSONUtils
     def self.empty_or_none(value : String?) : Bool

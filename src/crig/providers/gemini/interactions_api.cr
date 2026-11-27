@@ -972,6 +972,8 @@ module Crig
               thought(ThoughtContent.new(signature: signature, summary: summary.empty? ? nil : summary))
             in .image?
               image_content(content.image.as(Crig::Completion::Image))
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
 

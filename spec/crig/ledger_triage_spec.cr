@@ -351,7 +351,10 @@ require "../spec_helper"
 # Then 769 -> 756 with Phase 6 slice 1: thirteen native provenance value
 # declarations. Block/message lifecycle and the five upstream native tests
 # stay missing until integrated with AssistantContent.
-private LEDGER_UNTRIAGED_LIMIT = 756
+# Then 756 -> 724 with Phase 6 slice 2: integrated native block/message
+# lifecycle, StopReason/turn_failure, malformed ToolFunction arguments and ten
+# original native/message tests.
+private LEDGER_UNTRIAGED_LIMIT = 724
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

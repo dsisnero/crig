@@ -1058,6 +1058,8 @@ module Crig
                   next
                 end
                 raise Crig::EncodeError.request("OpenRouter does not support assistant image content in request history; pass images as user image inputs instead")
+              in .opaque?
+                raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
               end
             end
 

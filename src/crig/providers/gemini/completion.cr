@@ -430,6 +430,8 @@ module Crig
               thought: true,
               thought_signature: reasoning.first_signature,
             )
+          in .opaque?
+            raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
           end
         end
 

@@ -165,10 +165,11 @@ describe "streamed invalid tool call recovery" do
     context.reason.error.should eq(MALFORMED_DETAIL)
     context.args.should eq(RAW_MALFORMED_ARGS)
     context.is_streaming?.should be_true
-    # The rejected call enters the diagnostic turn with no parsed arguments.
+    # The diagnostic turn keeps the readable prefix and the exact invalid input.
     diagnosed = context.chat_history.last.content.last.as(Crig::Completion::AssistantContent)
     diagnosed.tool_call.not_nil!.function.name.should eq("add")
-    diagnosed.tool_call.not_nil!.function.arguments.raw.should be_nil
+    diagnosed.tool_call.not_nil!.function.arguments.should eq(JSON.parse(%({"x":2})))
+    diagnosed.tool_call.not_nil!.function.invalid_arguments.should eq(RAW_MALFORMED_ARGS)
   end
 
   it "retries malformed arguments with feedback when the budget allows" do

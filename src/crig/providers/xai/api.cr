@@ -371,6 +371,8 @@ module Crig
               end
             in .image?
               raise Crig::EncodeError.request("xAI does not support images in assistant content")
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
 

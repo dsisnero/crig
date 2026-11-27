@@ -569,6 +569,8 @@ module Crig
               thinking = display unless display.empty?
             in .image?
               raise Crig::Completion::MessageError.new("Ollama currently doesn't support images.")
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
 

@@ -71,6 +71,8 @@ module Crig
         # The dual identifier's call half, which a whole call the provider sent
         # carries and a re-emission must keep.
         property call_id : String?
+        property? local : Bool = false
+        property invalid_arguments : String? = nil
         # Whether the provider issued the call's id, so replay may echo it.
         getter? provider_issued : Bool
 
@@ -313,12 +315,15 @@ module Crig
         # The provider identity the reply stated: the draft's own correlator
         # when a frame named one, else the id it issued.
         provider_id = draft.call_id.presence || (draft.provider_issued? ? draft.id : nil)
+        function = Crig::Completion::ToolFunction.new(draft.name, parsed)
+        function.invalid_arguments = draft.invalid_arguments
         call = Crig::Completion::ToolCall.new(
           draft.id,
-          Crig::Completion::ToolFunction.new(draft.name, parsed),
+          function,
           signature: draft.signature,
           additional_params: draft.additional_params,
           provider: provider_id.try { |id| Crig::Completion::ProviderCallId.new(id, draft.item_id) },
+          local: draft.local?,
         )
         emit(
           items,
@@ -347,6 +352,8 @@ module Crig
           provider_issued: !provider.nil?,
         )
         if draft = @drafts[slot]?.as?(CallDraft)
+          draft.local = call.local?
+          draft.invalid_arguments = call.function.invalid_arguments
           draft.arguments.announced = call.function.arguments
           draft.signature = call.signature
           draft.additional_params = call.additional_params
@@ -514,6 +521,8 @@ module Crig
           if image = content.image
             write_image(items, image)
           end
+        in .opaque?
+          raise Crig::Completion::MessageError.new("Opaque blocks require the indexed writer protocol")
         end
       end
 

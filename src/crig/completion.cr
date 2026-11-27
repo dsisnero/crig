@@ -420,17 +420,7 @@ module Crig
     # is one; reasoning alone is scratch work (upstream
     # `message::turn_delivered_no_answer`).
     def self.turn_delivered_no_answer(choice : Enumerable(AssistantContent)) : Bool
-      choice.none? do |content|
-        case content.kind
-        when .text?
-          text = content.text
-          !(text.nil? || text.text.empty?)
-        when .tool_call?, .image?
-          true
-        else
-          false
-        end
-      end
+      choice.none?(&.answer?)
     end
 
     def self.validate_tool_call_name?(
@@ -487,6 +477,9 @@ require "./completion/native/origin"
 require "./completion/native/fingerprint"
 require "./completion/native/native"
 require "./completion/native/opaque"
+require "./completion/native/stop_reason"
+require "./completion/assistant_message"
+require "./completion/turn_failure"
 require "./completion/sealed_reasoning"
 require "./completion/request"
 require "./completion/cache_rates"

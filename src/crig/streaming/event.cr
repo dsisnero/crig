@@ -469,6 +469,8 @@ module Crig
         in .reasoning? then PartKind::Reasoning
         in .tool_call? then PartKind::ToolCall
         in .image?     then PartKind::Image
+        in .opaque?
+          raise SequenceError.shape("Opaque blocks require the indexed writer protocol")
         end
       end
     end

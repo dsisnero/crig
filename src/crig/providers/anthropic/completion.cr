@@ -1046,6 +1046,8 @@ module Crig
             end
             raise Crig::Completion::MessageError.new("Cannot convert empty reasoning content to Anthropic format") if converted.empty?
             converted
+          in .opaque?
+            raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
           end
         end
 

@@ -97,6 +97,7 @@ def gemini_interactions_shape(response : Crig::Completion::CompletionResponse(JS
     in .reasoning? then "reasoning"
     in .tool_call? then "tool_call"
     in .image?     then "image"
+    in .opaque?    then "opaque"
     end
   end
   signature = response.choice.compact_map(&.reasoning).first?

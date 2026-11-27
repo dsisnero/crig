@@ -27,9 +27,10 @@ describe "malformed streamed tool arguments" do
     invalid = events.first.invalid_tool_call.not_nil!
     invalid.tool_call.id.should eq("tool_call_1")
     invalid.tool_call.function.name.should eq("add")
-    # No object was ever parsed: fabricating one would misrepresent the wire.
-    invalid.tool_call.function.arguments.raw.should be_nil
-    # The raw text survives for diagnostics, never as parsed arguments.
+    # v0.44 keeps the readable prefix and the exact invalid source together.
+    invalid.tool_call.function.arguments.should eq(JSON.parse(%({"x":2})))
+    invalid.tool_call.function.invalid_arguments.should eq(RAW_MALFORMED)
+    # The raw text also survives on the typed recovery diagnostic.
     invalid.args.should eq(RAW_MALFORMED)
     # The provider identity survives so a recovery result can answer the call.
     invalid.tool_call.provider.not_nil!.call_id.should eq("tool_call_1")

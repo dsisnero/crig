@@ -869,6 +869,8 @@ module Crig
           end
         in .image?
           [] of RawStreamingChoice(R)
+        in .opaque?
+          [] of RawStreamingChoice(R)
         end
       end
     end

@@ -27,13 +27,13 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 3,082 `ported`, 170
-`intentional_divergence` and **814 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 3,114 `ported`, 170
+`intentional_divergence` and **782 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
 cells that upstream now drives through `cache(Short/Long)`, and Phases 3–5's
-slices took it to 769 and Phase 6 slice 1 to **756** — every move, up or down,
+slices took it to 769, Phase 6 slice 1 to 756 and slice 2 to **724** — every move, up or down,
 is recorded in the commit that made it. The generated manifests are 2,688 API
 items and 1,378 tests.
 
@@ -84,12 +84,14 @@ Anthropic's/Cohere's/Ollama's in Phase 10, Gemini's in Phase 9, the
 OpenAI-shaped read-through's in Phase 11).
 
 **Phase 5 is complete after eighteen slices; Phase 6 is live.** Its first
-slice landed the native provenance values (`Api`, `Origin`, `Fingerprint`,
-`Native`, `Opaque`) and eleven red-first JSON/hash specs. **Next: native
-block/message lifecycle**, then history adaptation. The five original native
-tests stay missing until attachment, stale-item invalidation, opaque behavior
-and flattened message serde are integrated. Thirteen declaration rows drained
-(missing 814; ceiling 756). Phase 5 landed the **`ReplyExtras` door**
+slice landed native provenance values; **slice 2 landed native block/message
+lifecycle**, the five original native tests, versioned projections and stale-item
+invalidation, opaque storage, flattened assistant origin/stop, `StopReason`/
+`turn_failure`, and malformed tool-argument normalization. Seventeen new examples;
+32 rows drained (missing 782; ceiling 724). **Next: target-aware history
+adaptation**, then citations and runtime adoption. Legacy metadata/serde readers
+and the opaque writer protocol remain explicitly registered in Phases 6/7.
+Phase 5 landed the **`ReplyExtras` door**
 (a reply carries the route that answered and its own document, so
 `CompletionResponse#extras`/`#extras_lossy` read a provider's typed view only
 through its own marker) drained **nineteen** registered cells; the **document
@@ -140,7 +142,7 @@ real bugs they caught: the route-dispatching wire named no reassembler (so every
 reply through `OpenAIConfig#completion` had no document) and a streamed reply lost
 its route (so route-keyed extras read the wrong half).
 
-The 814 `missing` rows include discovery renames and real gaps. Each phase
+The 782 `missing` rows include discovery renames and real gaps. Each phase
 starts by reading the pin, sweeping the port and checking its specs before
 re-pointing a row. The Phase 5 audit proved why similar names and partial
 final-value coverage cannot stand in for the whole upstream contract.
@@ -162,7 +164,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (3,082 ported / 814 missing)
+make inventory               # green: 4,066 rows (3,114 ported / 782 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -197,8 +199,8 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 608 files, 0 failures and `crystal spec` 4,771 examples, 0
-failures at the end of Phase 6 slice 1 (2026-11-27). A full `crystal spec`
+Expect `ameba` 621 files, 0 failures and `crystal spec` 4,788 examples, 0
+failures at the end of Phase 6 slice 2 (2026-11-27). A full `crystal spec`
 takes 3–10 minutes on this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
 overwrites the first's runner binary and the first dies with `crystal-run-spec
 .tmp: No such file or directory`, which is not a test failure). The disk matters
@@ -217,8 +219,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist — the live plan** | **in progress** — Phases 0–5 complete with their explicit deferrals registered; **Phase 6 is live**, native value foundations landed; block/message lifecycle next. Phase 5 closed in slice 18 after 58 rows were audited (the original 57 plus one Copilot registration): 2 ports, 20 gaps owned by Phase 6 and 36 by Phase 7. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status + exit conditions | **in progress** — Phases 0–5 complete; **Phase 6 live** (native values landed; block/message lifecycle next); Phases 7–16 not started |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist — the live plan** | **in progress** — Phases 0–5 complete with their explicit deferrals registered; **Phase 6 is live**, native values and block/message lifecycle landed; target-aware history adaptation next. Phase 5 closed in slice 18 after 58 rows were audited (the original 57 plus one Copilot registration): 2 ports, 20 gaps owned by Phase 6 and 36 by Phase 7. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status + exit conditions | **in progress** — Phases 0–5 complete; **Phase 6 live** (native lifecycle landed; target-aware history adaptation next); Phases 7–16 not started |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -232,43 +234,38 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Reset handoff — 2026-11-27.** Last feature commit: **`4614fd1`**, native
-provenance value foundations (P6 slice 1). **Next atomic feature: native
-block/message lifecycle (P6 slice 2).** This box is the working recipe; the
-release history below is context.
+**Handoff — 2026-11-27, Phase 6 slice 2.** Last completed feature: native
+block/message lifecycle (`port: native block/message lifecycle`). **Next atomic
+feature: target-aware history adaptation.**
 
-1. Confirm only the pre-existing `.env.enc.json` and `shard.lock` changes
-   remain; preserve them. Run `make format`, then
+1. Preserve the pre-existing `.env.enc.json` and `shard.lock` changes. Confirm
+   the pin, then run `make format` and
    `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test inventory`.
-   Last verified: **608 lint files, 4,771 examples, 4,066 inventory rows**, all
-   green. Give the full suite time: the last run took about ten minutes.
-2. Read pinned `vendor/rig/crates/rig-core/src/completion/message.rs` and
-   `completion/message/native/tests.rs`, plus Phase 6 in `plans/v44.md`.
-   Sweep with chiasmus before editing (fallback: `rg` + ledger refs).
-   **Reuse** `src/crig/completion/native/{api,origin,fingerprint,native,opaque}.cr`;
-   those values and their eleven specs are already implemented.
-3. Port the five original native tests **red first**: fingerprint serde round
-   trip; whole-number storage preserving a current item; unreadable native
-   metadata loading canonically; opaque attachment being a no-op; assistant
-   message serde flattened under its role. Keep their ledger rows `missing`
-   until the integrated assertions pass. Add the edited-block stale-item case
-   against the pin's versioned `projection`/`with_native`/`native_item` contract.
-4. Split/replace existing types in `src/crig/completion/message.cr`, preserving
-   the public content/Message doors. Read response/descriptor/turn stand-ins
-   named in Phase 6 before changing their metadata. Include the required
-   StopReason and malformed-argument/projection prerequisites; do not build a
-   second content hierarchy or start provider rewrites/history adaptation yet.
-5. Keep `spec/crig/completion/native/`, the message/round-trip/compatibility
-   specs, `spec/crig/operation/fragment_reconciliation_spec.cr` and provider
-   history specs green. Finish with all four gates, update the ledger/ratchet
-   and all three plans, then **one atomic `port:` commit**. Current ledger:
-   **3,082 ported / 170 divergences / 814 missing; marker ceiling 756**.
-   After lifecycle, proceed to Phase 6 history adaptation/citations and the
-   two adoption guards; Phases 7–14 still wait.
+   Last verified: **621 lint files, 4,788 examples, 4,066 inventory rows**.
+   Tests need local mock-server socket access; the sandbox-only run fails at
+   `127.0.0.1:0` and is not a code regression.
+2. Read Phase 6 in `plans/v44.md`, pinned `completion/history.rs` and its
+   `tests.rs`. Sweep with chiasmus and read the ledger refs before editing.
+   Reuse `completion/native/`, `assistant_content.cr`, `assistant_message.cr`,
+   `text.cr`, `tool_call.cr`, `tool_function.cr`, `reasoning.cr`, `image.cr` and
+   `message/message.cr`; no second content hierarchy.
+3. Port same/foreign-target replay, failed-turn omission, pairing and media
+   policies red first; implement `ReplayTarget`/policy vocabulary and `adapt`.
+   Replace `Request#replayable_to`, `Message#replays_to` and provider metadata
+   readers as their contracts become available. The legacy reasoning serde,
+   call identity/storage and non-null message id have explicit retirement
+   entries in Phase 6; opaque writer/stream support belongs to Phase 7.
+4. Keep native/message round-trip/compatibility, fragment reconciliation and
+   provider history specs green. Fold-owned origin/stop, runtime failure
+   adoption, citations and the two adoption guards remain owed; do not sign
+   them off based only on the new value APIs or a source scan.
+5. Finish with the four gates, ledger/ratchet and all three plan updates, then
+   one atomic `port:` commit. Ledger: **3,114 ported / 170 divergences /
+   782 missing; marker ceiling 724**. Phases 7–14 still wait.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 3,082 `ported`, 170 `intentional_divergence`, 814 `missing`**,
+(**4,066 rows: 3,114 `ported`, 170 `intentional_divergence`, 782 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them),
 **Phases 3–5 are complete** and **Phase 6 is live**: Phase 3's catalog
@@ -332,16 +329,15 @@ missing was 827 and the marker ceiling was 769. **Phase 6 slice 1 landed the nat
 lenient stored metadata and sorted-key/whole-number FNV. Fixed Rust vectors pin
 float digits, negative zero, exponent thresholds, subnormals, UInt64 and Unicode.
 Thirteen declaration rows ported (missing 827 → 814, ceiling 769 → 756).
-**Pick up next: native block/message lifecycle** from the pin's
-`completion/message.rs` and `completion/message/native/tests.rs`; split/replace
-existing content in `src/crig/completion/message.cr`, preserving its specs.
-Implement the versioned canonical projection, native attachment/current-item
-check and lenient canonical loading, opaque content and assistant origin/stop
-serialization before history adaptation. `StopReason` and malformed argument
-fields are prerequisites in this phase. All five original native test rows
-remain missing; the new value specs do not sign off their integrated assertions.
-`plans/v44.md` Phase 6 names current stand-ins and required green specs. Four
-gates passed (608 linted files, 4,771 examples, 4,066 inventory rows).
+**Slice 2 then landed native block/message lifecycle:** all five original
+native tests plus stale edits, local-id projection, concrete native slots and
+assistant turn helpers; `StopReason`/`turn_failure`; malformed tool arguments
+with raw text and readable partial objects. Seventeen new examples, 32 rows
+ported (missing 814 → 782, ceiling 756 → 724). Legacy storage/readers and opaque
+writer adoption are registered in Phases 6/7, not declared equivalent.
+**Pick up next: target-aware history adaptation** from pinned
+`completion/history.rs` and its tests, then citations and runtime adoption.
+Four gates green (621 lint files, 4,788 examples, 4,066 inventory rows).
 The `map_options` halves go with their wires (OpenAI's `options.rs`,
 1,585 lines / 34 rows, in Phase 8; Anthropic's in Phase 10; Gemini's in Phase 9).
 
@@ -1614,11 +1610,11 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 814 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 3,082 `ported`, 170 documented divergences | `make inventory` green |
+| Ledger | 782 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 3,114 `ported`, 170 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 complete** (eighteen slices: the `ReplyExtras` door, the reassembler mechanism, the eight family documents, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold); **Phase 6 in progress**, native values landed; block/message lifecycle next |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 complete** (eighteen slices: the `ReplyExtras` door, the reassembler mechanism, the eight family documents, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold); **Phase 6 in progress**, native lifecycle landed; target-aware history adaptation next |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -1658,24 +1654,17 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 6 native block/message lifecycle.** The five value types landed
-   in `src/crig/completion/native/`. Read pinned `completion/message.rs`
-   (`projection`, `with_native`, `native_item`) and all five
-   `completion/message/native/tests.rs` cells. Split/replace the existing
-   content types in `src/crig/completion/message.cr`; adopt the values there,
-   with exact versioned projections, stale-item invalidation, lenient loads,
-   opaque behavior and flattened assistant origin/stop serde. Keep the new
-   native specs and existing message/provider history specs green. Include
-   this phase's StopReason/malformed-arguments prerequisites; route metadata
-   still lives in response/descriptor/turn strings until actual adoption.
-2. **Then Phase 6 history adaptation/citations and their adoption guards.**
-   `plans/inventory/v44_phase5_reconciliation.tsv` is the dated review of all
-   58 former Phase 5 rows (the original 57 plus Copilot): two ports, 20 gaps in
-   Phase 6, 36 in Phase 7.
-   Cross-check its per-row findings against the current ledger as features land.
-   The target phases register the exact stand-ins/specs; never treat a similarly
-   named legacy helper or final-value-only assertion as the full streamed/native
-   contract. **Phases 7–14 wait for Phase 6's substrate.**
+1. **Phase 6 target-aware history adaptation.** Native values and lifecycle
+   are implemented; reuse them. Read `completion/history.rs` and its original
+   tests, then replace/sweep existing replay helpers and provider metadata
+   readers while implementing target policy and `adapt`. Phase 6 explicitly
+   registers legacy reasoning serde, call identity storage and message-id
+   retirement, response/runtime origin/stop adoption and unknown-finish policy.
+2. **Then Phase 6 citations and the two adoption guards.** The Phase 5 audit
+   still owns 20 gaps here and 36 in Phase 7. Lifecycle API tests do not prove
+   fold/runtime attachment or target-aware provider replay. Cross-check
+   `plans/inventory/v44_phase5_reconciliation.tsv` against the ledger before
+   signing off any cell. **Phases 7–14 wait for Phase 6's substrate.**
 3. **Phases 7–14 then consume the stack**, each phase replacing the baseline
    `Refuse` answers in its wires (Phases 8–11) and flipping their rows in
    `spec/crig/completion/option_matrix_spec.cr`. That is also when the two
@@ -1708,14 +1697,14 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 608 files, 0 failures (~3 min first compile)
-crystal spec                           # 4771 examples, 0 failures, 0 errors
+ameba src spec                         # 621 files, 0 failures (~3 min first compile)
+crystal spec                           # 4788 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were last measured green at the last code commit of the
-2026-11-27 session (Phase 6 slice 1, native provenance values):
-**608 linted files, 0 failures; 4,771 examples, 0 failures, 0 errors** (2–10
+2026-11-27 session (Phase 6 slice 2, native block/message lifecycle):
+**621 linted files, 0 failures; 4,788 examples, 0 failures, 0 errors** (2–10
 minutes on the internal cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
@@ -1727,9 +1716,9 @@ Source parity check passed (2688 API items tracked).
 Test parity check passed (1378 tests tracked).
 ```
 
-The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,082
-`ported`, 170 `intentional_divergence` and 814 `missing` (the drain, registered
-by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 756),
+The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,114
+`ported`, 170 `intentional_divergence` and 782 `missing` (the drain, registered
+by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 724),
 `ledger_refs_spec.cr` and `ledger_boilerplate_spec.cr` — are green; re-measure
 the other gates rather than asserting them.
 
@@ -2108,6 +2097,15 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | **complete (2026-11-21)** — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. The corpus is adopted: `pull_protocol`'s seven cells in `spec/crig/serve/pull_protocol_spec.cr` (which found and fixed the layer's missing stream truncation) and `websocket_off_runtime`'s cancelled-read cell as a recorded divergence. Every row is now `ported` (3,519) or a documented `intentional_divergence` (202) — **none `missing`** — and the four gates plus the adversarial parity script are green |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- **Phase 6 slice 2 — native block/message lifecycle (2026-11-27)**: native
+  slots, v1 projections/current/stale lookup, canonical/opaque laws, flattened
+  assistant origin/stop and turn helpers; StopReason/turn_failure and normalized
+  malformed ToolFunction arguments. Five original native and five message tests
+  signed off; 17 new examples, 32 rows drained (missing 782; ceiling 724).
+  Four gates green (621 lint files, 4,788 examples, 4,066 inventory rows).
+  Next: target-aware history adaptation; legacy storage/readers and opaque
+  writer adoption registered explicitly in Phases 6/7.
 
 - **Phase 6 slice 1 — native provenance values (2026-11-27)**: five value
   types, eleven red-first specs and pinned Rust fingerprint vectors. Thirteen
@@ -5121,8 +5119,8 @@ way and update the index in the same commit.
 
 - The curated ledger — `plans/inventory/rust_port_inventory.tsv`, **4,066 rows**
   against the pinned v0.44.0 tree — is the source of truth for each symbol's
-  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,082
-  `ported`, 170 `intentional_divergence` and **814 `missing`**; each missing row
+  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,114
+  `ported`, 170 `intentional_divergence` and **782 `missing`**; each missing row
   names the phase that owns it, and the marker ceiling in
   `spec/crig/ledger_triage_spec.cr` records the bucket. The two generated
   manifests beside it (`rust_source_parity.tsv`, 2,688 items;

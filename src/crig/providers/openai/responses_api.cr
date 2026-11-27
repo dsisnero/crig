@@ -2333,6 +2333,8 @@ module Crig
               end
             in .image?
               raise Crig::EncodeError.request("Assistant image content is not supported in OpenAI Responses API")
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
           items
@@ -2664,6 +2666,8 @@ module Crig
               end
             in .image?
               raise Crig::EncodeError.request("Assistant image content is not supported in OpenAI Responses API")
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
           items

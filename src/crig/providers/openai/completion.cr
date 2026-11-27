@@ -1185,6 +1185,8 @@ module Crig
                   reasoning_parts << display_text unless display_text.empty?
                 in .image?
                   raise Crig::EncodeError.request("The OpenAI Completions API doesn't support image content in assistant messages!")
+                in .opaque?
+                  raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
                 end
               end
 

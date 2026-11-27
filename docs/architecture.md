@@ -55,7 +55,13 @@ src/
 │   │
 │   ├── completion.cr               # Completion pipeline — types for chat messages, roles, request builders
 │   ├── completion/
-│   │   ├── message.cr              #   Message structs (system, user, assistant, tool)
+│   │   ├── message.cr              #   Shared message vocabulary and type imports
+│   │   ├── message/message.cr      #   Role-tagged Message and flattened assistant provenance
+│   │   ├── assistant_message.cr    #   Ordered assistant turn, origin and stop
+│   │   ├── assistant_content.cr    #   Canonical blocks, native lifecycle and v1 projection
+│   │   ├── native/                 #   API/origin/fingerprint/native/opaque/stop values
+│   │   ├── text.cr, tool_call.cr   #   Concrete blocks (also reasoning.cr and image.cr)
+│   │   ├── tool_function.cr        #   Object arguments with invalid raw-text retention
 │   │   └── request.cr              #   CompletionRequest builder
 │   │
 │   ├── streaming.cr                # Streaming types — StreamingCompletionResponse, choice aggregation,

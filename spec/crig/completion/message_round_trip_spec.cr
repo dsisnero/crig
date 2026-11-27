@@ -54,12 +54,12 @@ describe "a persisted Gemini-agnostic conversation" do
     stored[0]["content"].as_s.should eq("You are a support agent.")
     stored[1]["role"].as_s.should eq("user")
     stored[1]["content"].as_a.first["type"].as_s.should eq("text")
-    # An assistant message keeps its id beside its contents, null when it had
-    # none, and every part keeps its tag.
+    # A non-null legacy id still round-trips; v0.44 omits absent ids. Every
+    # part keeps its tag until its metadata readers migrate with replay.
     stored[2]["role"].as_s.should eq("assistant")
     stored[2]["id"].as_s.should eq("msg_1")
     stored[2]["content"].as_a.map(&.["type"].as_s).should eq(["reasoning", "toolcall"])
-    stored[4]["id"].raw.should be_nil
+    stored[4].as_h.has_key?("id").should be_false
   end
 
   it "restores without losing a call, a signature, or an issuer" do
@@ -174,7 +174,7 @@ describe "the v0.43 message document" do
     # The request boundary rejects it when it is sent, not when it is stored.
     [
       %({"role":"user","content":[]}),
-      %({"role":"assistant","id":null,"content":[]}),
+      %({"role":"assistant","content":[]}),
     ].each do |document|
       decoded = Crig::Completion::Message.from_json(document)
       decoded.content.should be_empty

@@ -93,6 +93,8 @@ module Crig
           reasoning_parts(json, part.reasoning)
         in .image?
           image_part(json, part.image)
+        in .opaque?
+          nil # Provider-only items have no semantic content.
         end
       end
 

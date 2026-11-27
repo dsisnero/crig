@@ -329,6 +329,8 @@ module Crig
             in .reasoning?
             in .image?
               raise Crig::Completion::MessageError.new("Image content is not currently supported on Mistral via Crig")
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
 
@@ -515,6 +517,8 @@ module Crig
           nil
         in .image?
           raise Crig::ProviderError.response("Image content is not supported on Mistral via Crig")
+        in .opaque?
+          raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
         end
       end
 

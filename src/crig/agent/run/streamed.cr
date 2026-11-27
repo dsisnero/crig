@@ -85,8 +85,8 @@ module Crig
   end
 
   # One invalid tool call surfaced mid-stream, awaiting resolution. For
-  # malformed arguments its `tool_call.function.arguments` is null: no object
-  # was ever parsed (upstream `StreamedInvalidToolCall`, #2447).
+  # malformed arguments its function retains the raw text and the readable
+  # object prefix (v0.44 ToolFunction); the typed recovery reason stays intact.
   struct StreamedInvalidToolCall
     getter tool_call : Completion::ToolCall
     getter internal_call_id : String
@@ -320,13 +320,13 @@ module Crig
     # Surface a call whose arguments were not JSON, the error that ended the
     # reply, for resolution (upstream
     # `StreamedTurnAssembler::surface_malformed_input`, #2447). Raw argument
-    # text and call identity are retained; the parsed arguments stay null.
+    # text and call identity are retained alongside the readable object prefix.
     def surface_malformed_input(detail : Crig::Operation::MalformedToolInput) : Array(StreamedTurnEvent)
       return [] of StreamedTurnEvent if detail.tool_name.empty?
 
       tool_call = Completion::ToolCall.new(
         detail.call_id,
-        Completion::ToolFunction.new(detail.tool_name, JSON::Any.new(nil)),
+        Completion::ToolFunction.parse(detail.tool_name, detail.raw),
         provider: detail.call_id.empty? ? nil : Completion::ProviderCallId.new(detail.call_id),
       )
       @pending_invalid = PendingInvalid.new(PendingInvalidKind::MalformedArgs, tool_call, "")

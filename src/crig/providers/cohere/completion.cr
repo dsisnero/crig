@@ -787,6 +787,8 @@ module Crig
               text_content << AssistantContent.thinking(reasoning.display_text)
             in .image?
               raise Crig::Completion::MessageError.new("Cohere currently doesn't support images.")
+            in .opaque?
+              raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
             end
           end
           Message.assistant(text_content, tool_calls: tool_calls)
