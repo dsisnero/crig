@@ -348,7 +348,10 @@ require "../spec_helper"
 # Copilot stream-extras row with different registration wording. One existing
 # final-value test is proven and the Copilot sparse-usage regression is fixed;
 # 20 gaps go to Phase 6 and 36 to Phase 7. Those 56 remain missing.
-private LEDGER_UNTRIAGED_LIMIT = 769
+# Then 769 -> 756 with Phase 6 slice 1: thirteen native provenance value
+# declarations. Block/message lifecycle and the five upstream native tests
+# stay missing until integrated with AssistantContent.
+private LEDGER_UNTRIAGED_LIMIT = 756
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
