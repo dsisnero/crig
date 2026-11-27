@@ -232,6 +232,40 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
+**Reset handoff — 2026-11-27.** Last feature commit: **`4614fd1`**, native
+provenance value foundations (P6 slice 1). **Next atomic feature: native
+block/message lifecycle (P6 slice 2).** This box is the working recipe; the
+release history below is context.
+
+1. Confirm only the pre-existing `.env.enc.json` and `shard.lock` changes
+   remain; preserve them. Run `make format`, then
+   `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test inventory`.
+   Last verified: **608 lint files, 4,771 examples, 4,066 inventory rows**, all
+   green. Give the full suite time: the last run took about ten minutes.
+2. Read pinned `vendor/rig/crates/rig-core/src/completion/message.rs` and
+   `completion/message/native/tests.rs`, plus Phase 6 in `plans/v44.md`.
+   Sweep with chiasmus before editing (fallback: `rg` + ledger refs).
+   **Reuse** `src/crig/completion/native/{api,origin,fingerprint,native,opaque}.cr`;
+   those values and their eleven specs are already implemented.
+3. Port the five original native tests **red first**: fingerprint serde round
+   trip; whole-number storage preserving a current item; unreadable native
+   metadata loading canonically; opaque attachment being a no-op; assistant
+   message serde flattened under its role. Keep their ledger rows `missing`
+   until the integrated assertions pass. Add the edited-block stale-item case
+   against the pin's versioned `projection`/`with_native`/`native_item` contract.
+4. Split/replace existing types in `src/crig/completion/message.cr`, preserving
+   the public content/Message doors. Read response/descriptor/turn stand-ins
+   named in Phase 6 before changing their metadata. Include the required
+   StopReason and malformed-argument/projection prerequisites; do not build a
+   second content hierarchy or start provider rewrites/history adaptation yet.
+5. Keep `spec/crig/completion/native/`, the message/round-trip/compatibility
+   specs, `spec/crig/operation/fragment_reconciliation_spec.cr` and provider
+   history specs green. Finish with all four gates, update the ledger/ratchet
+   and all three plans, then **one atomic `port:` commit**. Current ledger:
+   **3,082 ported / 170 divergences / 814 missing; marker ceiling 756**.
+   After lifecycle, proceed to Phase 6 history adaptation/citations and the
+   two adoption guards; Phases 7–14 still wait.
+
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
 (**4,066 rows: 3,082 `ported`, 170 `intentional_divergence`, 814 `missing`**,
@@ -272,8 +306,9 @@ interleaved calls retain their late ids and close order; the vendor document is
 exact on unary and streamed paths when the transport reports none. The document
 assertion was red before attaching the reassembler. **The runtime/replay source
 guards moved to Phase 6**, with their current stand-ins and required specs: they
-need `Origin`, `ReplayTarget` and `AssistantContent.replay`, which do not exist
-here yet. Both rows remain `missing`; a scan of absent API names would be vacuous.
+need integrated `Origin`, `ReplayTarget` and `AssistantContent.replay`. The
+Origin value landed in P6 slice 1; its runtime adoption and the replay APIs
+remain absent. Both rows remain `missing`; a scan of absent API names would be vacuous.
 **Slice 17 landed Ollama's split raw placement**:
 `Wire::Chat#encode` now uses `FinalBody.request_params` and the upstream seven
 `TOP_LEVEL` keys. Raw `num_ctx` beats typed options under `options`; endpoint
