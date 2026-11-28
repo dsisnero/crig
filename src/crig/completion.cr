@@ -484,3 +484,5 @@ require "./completion/sealed_reasoning"
 require "./completion/request"
 require "./completion/cache_rates"
 require "./completion/cache_cost"
+
+require "./completion/history"

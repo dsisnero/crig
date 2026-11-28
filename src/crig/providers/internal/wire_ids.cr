@@ -33,6 +33,7 @@ module Crig
       # local id, so `tool-<n>` answers the call it belongs to.
       struct WireIds
         @ids : Hash({Int32, Int32}, String)
+        @by_call = {} of {Bool, String} => String
 
         # The spelling of every call and result in `history`.
         def self.new(history : Array(Crig::Completion::Message)) : self
@@ -93,6 +94,74 @@ module Crig
             ids[{message, content}] = spelled
           end
           @ids = ids
+        end
+
+        # v0.44 identity-keyed planning. The positional planner remains for
+        # provider readers registered for retirement in Phase 6.
+        def self.for_target(history : Array(Crig::Completion::Message), target : Crig::Completion::History::ReplayTarget, model : String) : self
+          calls = [] of {String, Bool}
+          used = Set(String).new
+          history.each do |message|
+            message.content.each do |part|
+              case part
+              when Crig::Completion::AssistantContent
+                if call = part.tool_call
+                  calls << {call.id, call.local?}
+                elsif opaque = part.opaque
+                  if pair = target.hosted_pair(opaque.item)
+                    used << pair[1]
+                  end
+                end
+              when Crig::Completion::UserContent
+                if result = part.tool_result
+                  calls << {result.call, result.local?}
+                end
+              end
+            end
+          end
+          calls.each { |id, local| used << id unless local }
+          by_call = {} of {Bool, String} => String
+          next_index = 0
+          calls.each do |id, local|
+            next if by_call.has_key?({local, id})
+            spelled = id
+            if local
+              loop do
+                spelled = target.normalize_tool_call_id("tool-#{next_index}", model, nil)
+                next_index += 1
+                break if used.add?(spelled)
+              end
+            end
+            by_call[{local, id}] = spelled
+          end
+          new({} of {Int32, Int32} => String, by_call)
+        end
+
+        private def initialize(@ids : Hash({Int32, Int32}, String), @by_call : Hash({Bool, String}, String))
+        end
+
+        def of(call : String) : String?
+          @by_call[{false, call}]? || @by_call[{true, call}]?
+        end
+
+        def of(call : Crig::Completion::ToolCall) : String?
+          @by_call[{call.local?, call.id}]?
+        end
+
+        def of(result : Crig::Completion::ToolResult) : String?
+          @by_call[{result.local?, result.call}]?
+        end
+
+        def spell(call : Crig::Completion::ToolCall) : String
+          of(call) || call.id
+        end
+
+        def spell(result : Crig::Completion::ToolResult) : String
+          of(result) || result.call
+        end
+
+        def spell(call : String) : String
+          of(call) || call
         end
 
         # The spelling for the call or result at this position of the history,

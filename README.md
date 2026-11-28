@@ -64,6 +64,7 @@ Every workflow starts from a provider client and branches through ergonomic buil
 - Agent workflows: static context, dynamic (RAG) context, tools, tool
   servers, memory, multi-turn prompting with hooks
 - Streaming via Crystal channels instead of async futures
+- Target-aware history adaptation API with tool pairing and media fallbacks
 - Serializable assistant origins/stops and native blocks with stable fingerprints
   that invalidate provider items when canonical content changes
 - Structured extraction using the same submit-tool strategy as upstream Rig

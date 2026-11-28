@@ -49,7 +49,18 @@ module Crig
       # answers under the call's own identity and name, so a pair can never
       # drift apart.
       def result(content : Array(Crig::Completion::ToolResultContent)) : Crig::Completion::ToolResult
-        Crig::Completion::ToolResult.new(@id, @function.name, content, @provider)
+        Crig::Completion::ToolResult.new(@id, @function.name, content, @provider, local: @local)
+      end
+
+      def error_result(content : Array(Crig::Completion::ToolResultContent)) : Crig::Completion::ToolResult
+        Crig::Completion::ToolResult.new(@id, @function.name, content, @provider, error: true, local: @local)
+      end
+
+      def with_id(id : String) : self
+        provider = @provider.try { |identity| ProviderCallId.new(id, identity.item_id) }
+        call = self.class.new(id, @function, @signature, @additional_params, provider, local: @local)
+        call.native = @native
+        call
       end
 
       def wire_call_id : String

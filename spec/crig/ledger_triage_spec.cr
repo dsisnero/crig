@@ -354,7 +354,9 @@ require "../spec_helper"
 # Then 756 -> 724 with Phase 6 slice 2: integrated native block/message
 # lifecycle, StopReason/turn_failure, malformed ToolFunction arguments and ten
 # original native/message tests.
-private LEDGER_UNTRIAGED_LIMIT = 724
+# Then 724 -> 679 with Phase 6 slice 3: history adaptation and
+# original history tests, target-aware WireIds, and error_result.
+private LEDGER_UNTRIAGED_LIMIT = 679
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

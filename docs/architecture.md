@@ -59,6 +59,8 @@ src/
 │   │   ├── message/message.cr      #   Role-tagged Message and flattened assistant provenance
 │   │   ├── assistant_message.cr    #   Ordered assistant turn, origin and stop
 │   │   ├── assistant_content.cr    #   Canonical blocks, native lifecycle and v1 projection
+│   │   ├── history/                #   Shared target-aware adaptation, pairing/media/system policies
+│   │   ├── tool_result.cr          #   Result identity, content and failure status
 │   │   ├── native/                 #   API/origin/fingerprint/native/opaque/stop values
 │   │   ├── text.cr, tool_call.cr   #   Concrete blocks (also reasoning.cr and image.cr)
 │   │   ├── tool_function.cr        #   Object arguments with invalid raw-text retention
