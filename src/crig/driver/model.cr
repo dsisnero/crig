@@ -121,7 +121,7 @@ module Crig
           descriptor = @wire.describe
           op = W::Op.new
           op.validate(request)
-          op.prepare(request, @wire)
+          request = op.prepare(request, @wire)
           call = Wire::Call.new(descriptor, Wire::Mode::Unary)
           fold = op.fold(request, call)
           payload = @wire.encode(request, Wire::Mode::Unary)
@@ -208,7 +208,7 @@ module Crig
         descriptor = @wire.describe
         op = W::Op.new
         op.validate(request)
-        op.prepare(request, @wire)
+        request = op.prepare(request, @wire)
         call = Wire::Call.new(descriptor, Wire::Mode::Streaming)
         fold = op.fold(request, call)
         payload = @wire.encode(request, Wire::Mode::Streaming)

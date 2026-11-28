@@ -110,6 +110,7 @@ module Crig
       end
 
       struct CompletionRequest
+        property? accept_unknown_finish_reasons : Bool
         getter model : String?
         getter preamble : String?
         getter chat_history : Array(Crig::Completion::Message)
@@ -157,6 +158,7 @@ module Crig
           @record_telemetry_content : Bool = false,
           @options : Crig::Completion::Options::GenerationOptions = Crig::Completion::Options::GenerationOptions.new,
           @provider_options : Crig::Completion::Options::ProviderOptions = Crig::Completion::Options::ProviderOptions.new,
+          @accept_unknown_finish_reasons : Bool = false,
         )
         end
 
@@ -176,8 +178,15 @@ module Crig
           record_telemetry_content : Bool = false,
           options : Crig::Completion::Options::GenerationOptions = Crig::Completion::Options::GenerationOptions.new,
           provider_options : Crig::Completion::Options::ProviderOptions = Crig::Completion::Options::ProviderOptions.new,
+          accept_unknown_finish_reasons : Bool = false,
         )
-          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content, options, provider_options)
+          initialize(chat_history.to_a, model, preamble, documents, tools, provider_tools, temperature, max_tokens, tool_choice, additional_params, output_schema, record_telemetry_content, options, provider_options, accept_unknown_finish_reasons)
+        end
+
+        def accept_unknown_finish_reasons(accept : Bool) : self
+          request = self
+          request.accept_unknown_finish_reasons = accept
+          request
         end
 
         # This request with `value` as its generation options (upstream's
@@ -199,6 +208,7 @@ module Crig
             @record_telemetry_content,
             value,
             @provider_options,
+            @accept_unknown_finish_reasons,
           )
         end
 
@@ -221,6 +231,7 @@ module Crig
             @record_telemetry_content,
             @options,
             @provider_options.set(options),
+            @accept_unknown_finish_reasons,
           )
         end
 
@@ -232,6 +243,7 @@ module Crig
         # starts without them.
         def to_json(json : JSON::Builder) : Nil
           json.object do
+            json.field "accept_unknown_finish_reasons", true if @accept_unknown_finish_reasons
             json.field "model", @model
             json.field "chat_history" do
               json.array { @chat_history.each(&.to_json(json)) }
@@ -300,6 +312,7 @@ module Crig
             # Upstream's `#[serde(default)]` on `provider_options`, as for
             # `options`.
             provider_options: stored_provider_options(value),
+            accept_unknown_finish_reasons: value["accept_unknown_finish_reasons"]?.try(&.as_bool) || false,
           )
         end
 
@@ -373,6 +386,9 @@ module Crig
             @additional_params,
             @output_schema,
             enabled,
+            @options,
+            @provider_options,
+            @accept_unknown_finish_reasons,
           )
         end
 
@@ -431,6 +447,9 @@ module Crig
             @additional_params,
             @output_schema,
             @record_telemetry_content,
+            @options,
+            @provider_options,
+            @accept_unknown_finish_reasons,
           )
         end
 
@@ -514,6 +533,10 @@ module Crig
             tool_choice: @tool_choice,
             additional_params: with_provider_tools_in_params(@additional_params, @provider_tools + [tool]),
             output_schema: @output_schema,
+            record_telemetry_content: @record_telemetry_content,
+            options: @options,
+            provider_options: @provider_options,
+            accept_unknown_finish_reasons: @accept_unknown_finish_reasons,
           )
         end
 

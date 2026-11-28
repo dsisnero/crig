@@ -16,7 +16,7 @@ module Crig::Completion::Request
         adapted, @model, @preamble,
         target.takes_documents? ? @documents : [] of Document,
         @tools, @provider_tools, @temperature, @max_tokens, @tool_choice,
-        @additional_params, @output_schema, @record_telemetry_content, @options, @provider_options,
+        @additional_params, @output_schema, @record_telemetry_content, @options, @provider_options, @accept_unknown_finish_reasons,
       )
     end
   end

@@ -1,41 +1,10 @@
+require "./response_metadata"
+require "./response_identity"
 require "json"
 require "http/headers"
 
 module Crig
   module Completion
-    struct ResponseIdentity
-      getter message_id : String?
-      getter response_id : String?
-      getter provider_request_id : String?
-
-      def initialize(@message_id : String? = nil, @response_id : String? = nil, @provider_request_id : String? = nil)
-      end
-    end
-
-    # Provider-neutral metadata retained when an agent erases a concrete model.
-    struct ResponseMetadata
-      getter provider : String
-      getter raw : JSON::Any
-      getter identity : ResponseIdentity
-      getter usage : Usage
-      getter model : String?
-      getter finish_reason : FinishReason?
-      getter headers : HTTP::Headers?
-      getter raw_body : String?
-
-      def initialize(
-        @provider : String,
-        @raw : JSON::Any,
-        @identity : ResponseIdentity = ResponseIdentity.new,
-        @usage : Usage = Usage.new,
-        @model : String? = nil,
-        @finish_reason : FinishReason? = nil,
-        @headers : HTTP::Headers? = nil,
-        @raw_body : String? = nil,
-      )
-      end
-    end
-
     struct CompletionResponse(T)
       getter choice : Array(AssistantContent)
       getter usage : Usage
@@ -53,6 +22,10 @@ module Crig
       # reply's typed extras are read against. The route states none for a
       # transport that carries no typed options.
       getter api : String?
+      getter origin : Origin
+      property error : String?
+      property aborted : String?
+      property? accepts_unknown_finish_reasons : Bool
 
       def initialize(
         @choice : Array(AssistantContent),
@@ -68,7 +41,21 @@ module Crig
         @raw_body : String? = nil,
         @normalized_raw : JSON::Any? = nil,
         @api : String? = nil,
+        origin : Origin? = nil,
+        @error : String? = nil,
+        @aborted : String? = nil,
+        @accepts_unknown_finish_reasons : Bool = false,
       )
+        @origin = origin || Origin.new(@api || @provider, @provider, @model || "")
+        if origin
+          @provider = origin.provider
+          @model = origin.response_model
+          @response_id = origin.response_id
+        else
+          @origin.response_model = @model
+          @origin.response_id = @response_id
+        end
+        @api = @origin.api.as_str
         if @finish_reason.try(&.kind.stop?) && @choice.any?(&.kind.tool_call?)
           @finish_reason = FinishReason.new(FinishReason::Kind::ToolCalls)
         end
@@ -90,8 +77,12 @@ module Crig
         raw_body : String? = nil,
         normalized_raw : JSON::Any? = nil,
         api : String? = nil,
+        origin : Origin? = nil,
+        error : String? = nil,
+        aborted : String? = nil,
+        accepts_unknown_finish_reasons : Bool = false,
       )
-        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw, api)
+        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw, api, origin, error, aborted, accepts_unknown_finish_reasons)
       end
 
       def identity : ResponseIdentity
@@ -119,21 +110,49 @@ module Crig
         @choice.compact_map { |part| part.tool_call if part.kind.tool_call? }
       end
 
-      # The assistant turn to append to the conversation: [`#choice`] in order
-      # under the provider's message id, or nil for an empty choice — an empty
-      # choice is no turn (upstream `CompletionResponse::message`).
+      # The stop and origin are fold-owned; a runtime reads this one verdict.
+      def stop : StopReason
+        if error = @error
+          return StopReason.error(error)
+        end
+        if reason = @aborted
+          return StopReason.aborted(reason)
+        end
+        if finish = @finish_reason
+          case finish.kind
+          in .length?         then return StopReason.length
+          in .tool_calls?     then return StopReason.tool_use
+          in .content_filter? then return StopReason.error("Provider finish_reason: content_filter")
+          in .other?
+            return StopReason.error("Provider finish_reason: #{finish.other}") unless @accepts_unknown_finish_reasons
+          in .stop?
+          end
+        end
+        tool_calls.empty? ? StopReason.stop : StopReason.tool_use
+      end
+
+      def accept_unknown_finish_reasons(accept : Bool) : self
+        response = self
+        response.accepts_unknown_finish_reasons = accept
+        response
+      end
+
+      def head : AssistantMessage
+        AssistantMessage.new(origin: @origin, stop: stop)
+      end
+
+      def continued(content : Array(AssistantContent)) : AssistantMessage
+        kept = content.map { |block| @choice.includes?(block) ? block : block.canonical }
+        AssistantMessage.rolled_back(@origin, kept)
+      end
+
       def message : Crig::Completion::Message?
         return if @choice.empty?
-
-        Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          @choice.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
-          @message_id,
-        )
+        Crig::Completion::Message.assistant(head.with_content(@choice))
       end
 
       def metadata : ResponseMetadata
-        ResponseMetadata.new(@provider, wire_raw, identity, @usage, @model, @finish_reason, @response_headers, @raw_body)
+        ResponseMetadata.new(@provider, wire_raw, identity, @usage, @model, @finish_reason, @response_headers, @raw_body, erased)
       end
 
       # The provider's own document as JSON (upstream `CompletionResponse::raw`).
@@ -202,6 +221,11 @@ module Crig
           @response_headers,
           @raw_body,
           raw,
+          @api,
+          @origin,
+          @error,
+          @aborted,
+          @accepts_unknown_finish_reasons,
         )
       end
 
@@ -228,6 +252,10 @@ module Crig
             json.null
           end
         end
+        json.field "origin", @origin
+        json.field "error", @error if @error
+        json.field "aborted", @aborted if @aborted
+        json.field "accepts_unknown_finish_reasons", true if @accepts_unknown_finish_reasons
         json.field "provider", @provider
         json.field "model", @model
         json.field "raw" { wire_raw.to_json(json) }
@@ -254,6 +282,10 @@ module Crig
           raw_body,
           normalized_raw || @normalized_raw,
           @api,
+          @origin,
+          @error,
+          @aborted,
+          @accepts_unknown_finish_reasons,
         )
       end
     end
@@ -274,7 +306,8 @@ module Crig
         Crig::Completion::AssistantContent.from_json(part.to_json)
       end
       usage = object["usage"]?.try { |raw| Crig::Completion::Usage.from_json(raw.to_json) } || Crig::Completion::Usage.new
-      provider = object["provider"]?.try(&.as_s?)
+      origin = object["origin"]?.try { |stored| Origin.from_json(stored.to_json) }
+      provider = origin.try(&.provider) || object["provider"]?.try(&.as_s?)
       raise "A completion response requires its provider" if provider.nil?
 
       raw = object["raw"]?
@@ -295,6 +328,10 @@ module Crig
         provider,
         normalized_raw: raw,
         api: reported(object["api"]?.try(&.as_s?)),
+        origin: origin,
+        error: object["error"]?.try(&.as_s?),
+        aborted: object["aborted"]?.try(&.as_s?),
+        accepts_unknown_finish_reasons: object["accepts_unknown_finish_reasons"]?.try(&.as_bool) || false,
       )
     end
   end

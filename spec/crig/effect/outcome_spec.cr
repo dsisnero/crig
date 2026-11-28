@@ -45,8 +45,9 @@ describe "an outcome's wire form" do
     # struct variants nest theirs under the declared field name.
     Outcome.completion(answered_completion).to_json.should eq(
       %({"outcome":"completion","choice":[{"type":"text","text":"hi"}],"usage":{},) +
-      %("message_id":null,"response_id":null,"finish_reason":null,"provider":"mock",) +
-      %("model":null,"raw":{}}),
+      %("message_id":null,"response_id":null,"finish_reason":null,) +
+      %("origin":{"api":"mock","provider":"mock","model":""},"provider":"mock",) +
+      %("model":null,"raw":{},"api":"mock"}),
     )
 
     Outcome.tool_result(

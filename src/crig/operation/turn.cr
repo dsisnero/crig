@@ -96,6 +96,9 @@ module Crig
       # The provider the reply is from, and the default issuer of its
       # reasoning.
       getter provider : String
+      getter origin : Crig::Completion::Origin
+      @wire : Bool
+      @accept_unknown_finish : Bool
 
       @drafts : Array(Draft)
       @next_part : Int32
@@ -120,6 +123,9 @@ module Crig
       @model : String
 
       def initialize(@provider : String, @span : Tracing::Span? = nil, @model : String = "")
+        @origin = Crig::Completion::Origin.new(@provider, @provider, @model)
+        @wire = false
+        @accept_unknown_finish = false
         @drafts = [] of Draft
         @next_part = 0
         @issuer = nil
@@ -128,6 +134,13 @@ module Crig
         @open_text = {} of Int32 => String
         @pending = {} of Int32 => Pending
         @provider_ids = Set(String).new
+      end
+
+      def initialize(origin : Crig::Completion::Origin, span : Tracing::Span? = nil, *, wire : Bool = false, accept_unknown_finish : Bool = false)
+        initialize(origin.provider, span, origin.model)
+        @origin = origin
+        @wire = wire
+        @accept_unknown_finish = accept_unknown_finish
       end
 
       # The issuer this reply's reasoning is sealed to: the one the decoder
@@ -572,7 +585,7 @@ module Crig
       # Fold: the response, from every part that ended, the text the consumer
       # already took of a text part still open, and the provider's end when it
       # arrived.
-      def partial(end_value : Finish?, reply : Crig::Wire::Reply) : Crig::Completion::CompletionResponse(JSON::Any)
+      def partial(end_value : Finish?, reply : Crig::Wire::Reply, failure : Exception? = nil) : Crig::Completion::CompletionResponse(JSON::Any)
         choice = [] of Crig::Completion::AssistantContent
         @choice.each_with_index do |part, index|
           if part
@@ -581,7 +594,15 @@ module Crig
             choice << Crig::Completion::AssistantContent.text(text)
           end
         end
-        response(choice, end_value || Finish.new, reply)
+        partial = response(choice, end_value || Finish.new, reply)
+        unless end_value
+          if failure
+            partial.error ||= failure.message || failure.to_s
+          else
+            partial.aborted = "the caller stopped reading before the provider ended the reply"
+          end
+        end
+        partial
       end
 
       # Fold: the response, from the parts absorbed and the provider's end.
@@ -607,9 +628,19 @@ module Crig
         # fallback).
         model = @model
         model = end_value.model || "" if model.empty?
+        # Legacy bus writers name their provider only when they finish.
+        # Their origin-taking writer door is registered in Phase 7.
+        provider = @origin.provider.presence || reply.provider
+        api = @origin.api.as_str.presence || reply.api || provider
+        origin = Crig::Completion::Origin.new(api, provider, model)
+        origin.context = @origin.context
+        origin.response_model = end_value.model.presence
+        origin.response_id = end_value.response_id.presence
+        error = end_value.error
+        error ||= "the provider ended the reply without a finish reason" if @wire && end_value.reason.nil?
         Crig::Completion::CompletionResponse(JSON::Any).new(
           choice,
-          Priced.usage(end_value.usage, @provider, model),
+          Priced.usage(end_value.usage, provider, model),
           reply.raw,
           message_id: @recorded_message_id || end_value.message_id,
           response_id: end_value.response_id,
@@ -618,6 +649,9 @@ module Crig
           provider_request_id: reply.provider_request_id,
           provider: reply.provider,
           api: reply.api,
+          origin: origin,
+          error: error,
+          accepts_unknown_finish_reasons: @accept_unknown_finish,
         )
       end
 

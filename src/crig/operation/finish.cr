@@ -19,6 +19,7 @@ module Crig
       getter response_id : String?
       # The model the provider reports.
       getter model : String?
+      getter error : String?
 
       def initialize(
         @usage : Crig::Completion::Usage = Crig::Completion::Usage.new,
@@ -26,6 +27,7 @@ module Crig
         @message_id : String? = nil,
         @response_id : String? = nil,
         @model : String? = nil,
+        @error : String? = nil,
       )
       end
     end

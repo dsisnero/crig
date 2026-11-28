@@ -128,7 +128,11 @@ module Crig
           return response.as(Op::Response)
         end
         end_value = @shared.end_value
-        @shared.fold.partial(end_value, current_reply)
+        {% if Op == Crig::Operation::Completion %}
+          @shared.fold.partial(end_value, current_reply, @failed)
+        {% else %}
+          @shared.fold.partial(end_value, current_reply)
+        {% end %}
       end
 
       # The assistant message id the reply recorded so far (upstream

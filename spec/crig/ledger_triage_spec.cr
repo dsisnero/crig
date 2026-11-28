@@ -356,7 +356,9 @@ require "../spec_helper"
 # original native/message tests.
 # Then 724 -> 679 with Phase 6 slice 3: history adaptation and
 # original history tests, target-aware WireIds, and error_result.
-private LEDGER_UNTRIAGED_LIMIT = 679
+# Then 679 -> 669 with Phase 6 slice 4: the response history/stop doors
+# and five original unknown-finish policy cells.
+private LEDGER_UNTRIAGED_LIMIT = 669
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -37,6 +37,7 @@ private class BufferedRecoveredModel
         Crig::Completion::Usage.new(total_tokens: 1),
         "raw-1",
         message_id: "msg_1",
+        provider: "mock",
       )
     end
 
@@ -46,6 +47,7 @@ private class BufferedRecoveredModel
       Crig::Completion::Usage.new(total_tokens: 2),
       "raw-2",
       message_id: "msg_2",
+      provider: "mock",
     )
   end
 

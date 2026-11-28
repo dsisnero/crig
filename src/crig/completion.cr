@@ -486,3 +486,4 @@ require "./completion/cache_rates"
 require "./completion/cache_cost"
 
 require "./completion/history"
+require "./completion/preparation"

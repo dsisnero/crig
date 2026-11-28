@@ -27,13 +27,11 @@ module Crig
       def validate(request : Object) : Nil
       end
 
-      # Report anything about `request` the wire cannot honour, before it is
-      # encoded (upstream `Operation::prepare`, which validates, resolves and
-      # adapts in one place; the port states the check alone here, because a
-      # wire's own encoding and its history adaptation are already its own).
-      # Accepts every request by default; an operation that reports a refusal
-      # raises the unified request failure.
-      def prepare(request : Object, wire : Object) : Nil
+      # Validate, resolve and adapt a request before encoding. The driver uses
+      # the returned value for both the encoder and the fold. Operations with
+      # no preparation return the original request.
+      def prepare(request, wire)
+        request
       end
     end
 

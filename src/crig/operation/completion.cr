@@ -26,22 +26,45 @@ module Crig
       # system instructions are recorded only when the request opted in.
       def fold(request : Request, call : Crig::Wire::Call) : Fold
         telemetry = call.wire.telemetry.try(&.call(call.mode)) || default_telemetry(call.mode)
-        model = request.model || call.wire.model || ""
+        target = call.wire.replay
+        target = target.route(request) || target if target
+        model = request.model || call.wire.model || target.try(&.model) || ""
         span = Crig::Telemetry::SpanBuilder.new(call.wire.name, model, telemetry)
           .system_instructions(request.system_instructions, request.record_telemetry_content)
           .build
         call.instrument(span)
-        Fold.new(call.wire.name, span, model)
+        api = target.try(&.api) || Crig::Completion::Api.new(call.wire.api || call.wire.name)
+        origin = Crig::Completion::Origin.new(api, call.wire.name, model)
+        if target && target.binds_context?(model)
+          origin.context = Crig::Completion::History.context_of(request, target, model)
+        end
+        Fold.new(origin, span, wire: target.try(&.states_finish_reason?) || false, accept_unknown_finish: request.accept_unknown_finish_reasons?)
       end
 
-      # Report every generation option this wire cannot honour, and fail a wire
-      # whose answers break the mapping contract, before anything is encoded
-      # (upstream `Completion::prepare` calling `options::check`, v0.44 #2750).
-      # A completion wire that maps no options has nothing to report.
-      def prepare(request : Object, wire : Object) : Nil
-        return unless request.is_a?(Request) && wire.is_a?(Crig::Completion::Options::Mapper)
+      # A prepared value is the request both encoding and folding must use.
+      def prepare(request : Request, descriptor : Crig::Wire::Descriptor) : Request
+        target = descriptor.replay || raise Crig::ProviderError.request("completion wire `#{descriptor.name}` names no replay target")
+        request.validate_message_content
+        model = request.model.presence || target.model.presence
+        request = Crig::Completion::Preparation.resolve(request, model)
+        target = target.route(request) || target
+        Crig::Completion::Options::Merge.check(target, request)
+        request = Crig::Completion::Preparation.overlay(request, target)
+        request = request.replayable_to(target)
+        request.validate_message_content
+        request
+      end
 
-        Crig::Completion::Options::Merge.check(wire, request)
+      # Legacy wires still name their mapper rather than a replay target.
+      # Their retirement and the descriptor-only driver door are owned by P6
+      # provider adoption (plans/v44.md); native targets use the contract above.
+      def prepare(request : Request, wire) : Request
+        descriptor = wire.describe
+        return prepare(request, descriptor) if descriptor.replay
+        if wire.is_a?(Crig::Completion::Options::Mapper)
+          Crig::Completion::Options::Merge.check(wire, request)
+        end
+        request
       end
 
       # Fold one `delta` into an item, the way a streamed block's fields grow

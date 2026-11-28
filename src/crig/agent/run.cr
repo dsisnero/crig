@@ -629,6 +629,9 @@ module Crig
     end
 
     private def assistant_msg(id, choice : OneOrMany(Completion::AssistantContent))
+      if response = @response_metadata.try(&.folded_response)
+        return Completion::Message.assistant(response.head.with_content(choice.to_a))
+      end
       items = choice.to_a.map(&.as(Completion::UserContent | Completion::AssistantContent))
       mixed = OneOrMany(Completion::UserContent | Completion::AssistantContent).many(items)
       Completion::Message.new(Completion::Message::Role::Assistant, mixed, id)
@@ -645,6 +648,12 @@ module Crig
 
     # ameba:disable Metrics/CyclomaticComplexity
     private def finalize_turn
+      if response = @response_metadata.try(&.folded_response)
+        if failure = Completion.turn_failure(@items, response.stop, response.finish_reason)
+          @state = State::Failed
+          raise Completion::PromptError.completion_error(Crig::ProviderError.response(failure))
+        end
+      end
       # The accepted turn is the *resolved* one: a repaired call carries its
       # replacement name into history (upstream's `TurnState.items`, while
       # `original_choice` is kept for diagnostics only).

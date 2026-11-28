@@ -68,7 +68,7 @@ describe "a completion response's plain values (v0.43)" do
     response.tool_calls.map(&.function.name).should eq(["a", "b"])
   end
 
-  it "is the assistant turn, under the provider's message id" do
+  it "is the assistant turn with the response's origin and stop" do
     choice = [
       Crig::Completion::AssistantContent.reasoning("hmm"),
       Crig::Completion::AssistantContent.text("hi"),
@@ -80,7 +80,8 @@ describe "a completion response's plain values (v0.43)" do
     message.should_not be_nil
     message = message.not_nil!
     message.role.assistant?.should be_true
-    message.id.should eq("msg_1")
+    message.origin.should eq(response.origin)
+    message.stop.should eq(response.stop)
     # The turn carries the choice verbatim, in the same order.
     message.content.map(&.as(Crig::Completion::AssistantContent).kind).should eq(
       choice.map(&.kind)

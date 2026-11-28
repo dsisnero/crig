@@ -23,6 +23,7 @@ module Crig
       # `ReplayTarget::api`, v0.44 #2750). A wire that states none reads only the
       # provider's shared section.
       getter api : String?
+      getter replay : Crig::Completion::History::ReplayTarget?
 
       def initialize(
         @name : String,
@@ -30,27 +31,33 @@ module Crig
         @capabilities : Capabilities = Capabilities.new,
         @telemetry : Proc(Mode, Crig::Telemetry::GenAiOperation)? = nil,
         @api : String? = nil,
+        @replay : Crig::Completion::History::ReplayTarget? = nil,
       )
+      end
+
+      # The completion history contract this endpoint serves.
+      def replay(target : Crig::Completion::History::ReplayTarget) : self
+        Descriptor.new(@name, @model, @capabilities, @telemetry, @api, target)
       end
 
       # The model id the wire addresses, when it addresses one.
       def model(model : String?) : self
-        Descriptor.new(@name, model, @capabilities, @telemetry, @api)
+        Descriptor.new(@name, model, @capabilities, @telemetry, @api, @replay)
       end
 
       # What a runtime accounts for.
       def capabilities(capabilities : Capabilities) : self
-        Descriptor.new(@name, @model, capabilities, @telemetry, @api)
+        Descriptor.new(@name, @model, capabilities, @telemetry, @api, @replay)
       end
 
       # The endpoint's own telemetry operation for each mode.
       def telemetry(telemetry : Proc(Mode, Crig::Telemetry::GenAiOperation)) : self
-        Descriptor.new(@name, @model, @capabilities, telemetry, @api)
+        Descriptor.new(@name, @model, @capabilities, telemetry, @api, @replay)
       end
 
       # The API this wire encodes, for the provider-options layer.
       def api(api : String) : self
-        Descriptor.new(@name, @model, @capabilities, @telemetry, api)
+        Descriptor.new(@name, @model, @capabilities, @telemetry, api, @replay)
       end
     end
   end
