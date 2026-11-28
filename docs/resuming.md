@@ -128,17 +128,19 @@ For each feature:
 
 ## If the plan is split
 
-`plans/parity.md` is already split: its **Plan files** table links every
-per-area plan and marks each one complete/in-progress, naming the file being
-worked on plus the next phase to start. Today those files are
-`plans/parity/v44-active.md` (in progress, Phase 0),
-`plans/parity/v42-historical.md` (complete), and
-`plans/parity/v41-and-earlier.md` (complete), with the per-item v0.44 checklist
-in `plans/v44.md` and the Phase 0 triage in `plans/v44_phase_0_triage.md`.
+`plans/parity.md` is the small live entrypoint: current state, next feature,
+gate counts and links. Read it first, then open only the current phase item and
+references relevant to the work. Its **Plan files** table links the live
+`plans/v44.md` checklist and `plans/parity/v44-active.md` roll-up. Detailed
+reference material lives under `plans/parity/reference/`; prior session and
+feature records are indexed by `plans/parity/history/README.md`. Archived
+counts and next steps are snapshots, never the current queue.
 
-Any further split follows the same rule: put the detail in
-`plans/parity/<area>.md`, link it from `plans/parity.md`, and mark its status and
-the file being worked on there.
+Keep the entrypoint under **200 lines / 16 KB**. Check
+`wc -l -c plans/parity.md` after updating it; split details before crossing either
+limit. Link new pages directly or through a topic index, mark their status, and
+name the file/feature being worked on next. Do not read every archive when
+resuming or append completed-feature narratives back into the entrypoint.
 
 ## Environment notes
 

@@ -8,7 +8,8 @@
 > **Status: in progress (opened 2026-11-23).** Split out of
 > [`plans/parity.md`](../parity.md), which keeps the **Where we are** block
 > (last landed, current focus, next up, porting gotchas, gate baseline) and the
-> plan-file index. The per-item checklist is [`plans/v44.md`](../v44.md); the
+> plan-file index. Its reference/history detail is now linked for selective
+> reading; keep the entrypoint below 200 lines / 16 KB. The per-item checklist is [`plans/v44.md`](../v44.md); the
 > delta record is [`plans/v44_phase_0_triage.md`](../v44_phase_0_triage.md)
 > with its 369-row inventory
 > [`plans/inventory/v44_delta_triage.tsv`](../inventory/v44_delta_triage.tsv).

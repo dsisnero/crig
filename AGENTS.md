@@ -122,9 +122,14 @@ See [docs/resuming.md](docs/resuming.md) for the full resume checklist.
   every feature.
 - Work items are feature-sized (roughly one branch/commit). Per-symbol state
   lives in `plans/inventory/`, not in the plan.
-- If `plans/parity.md` grows too large, split it into `plans/parity/<area>.md`
-  files, link each from `plans/parity.md`, and mark each split file
-  complete/in-progress plus the file being worked on next.
+- Keep `plans/parity.md` under **200 lines / 16 KB**; check with
+  `wc -l -c plans/parity.md` after updates. Keep only the live state, next
+  feature, gate counts and links in that entrypoint.
+- Before it crosses either limit, move details into linked files under
+  `plans/parity/` (topic references or bounded history pages). Mark each split
+  file's status and name the file/feature being worked on next. Resume by
+  following only relevant links; do not load every archive or append long
+  completed-feature narratives back into the entrypoint.
 
 ### Definition of done for every feature (required)
 
