@@ -1377,7 +1377,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
     http_server.close
   end
 
-  it "skips assistant reasoning while preserving assistant text and tool calls" do
+  it "replays foreign reasoning as text while preserving assistant text and tool calls" do
     server = FakeOpenAIChatServer.new do |_request|
       {
         content_type: "application/json",
@@ -1420,31 +1420,29 @@ describe Crig::Providers::OpenAI::CompletionsClient do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: Crig::OneOrMany(Crig::Completion::Message).one(assistant_message),
       model: Crig::Providers::OpenAI::GPT_4O,
+      tools: [Crig::Completion::ToolDefinition.new("subtract", "subtract", JSON.parse(%({"type":"object","properties":{}})))],
     )
 
     client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
 
     posted = server.requests.first["messages"].as_a.first
     posted["role"].as_s.should eq("assistant")
-    posted["content"].as_a.map { |entry| entry["text"].as_s }.should eq(["visible text"])
+    posted["content"].as_s.should eq("thinkvisible text")
+    posted["reasoning_content"]?.should be_nil
     posted["tool_calls"].as_a.size.should eq(1)
     posted["tool_calls"].as_a.first["function"]["name"].as_s.should eq("subtract")
 
     http_server.close
   end
 
-  it "errors when all chat completion messages are filtered out during conversion" do
+  it "rejects same-model reasoning-only history when target adaptation leaves no message" do
     reasoning = Crig::Completion::Reasoning.new("think").with_id("rs_1")
-    assistant_message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-          reasoning_issuer: Crig::Completion::Issuer.new("openai"),
-        )
+    assistant_message = Crig::Completion::Message.assistant(
+      Crig::Completion::AssistantMessage.new(
+        [Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)],
+        Crig::Completion::Origin.new("openai.chat", "openai", Crig::Providers::OpenAI::GPT_4O),
+        Crig::Completion::StopReason.stop,
       ),
-      "assistant_message_id",
     )
     client = Crig::Providers::OpenAI::CompletionsClient.new("test-key")
     request = Crig::Completion::Request::CompletionRequest.new(
@@ -1452,7 +1450,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
       model: Crig::Providers::OpenAI::GPT_4O,
     )
 
-    expect_raises(Crig::ProviderError, /no provider-compatible messages after conversion/) do
+    expect_raises(Crig::ProviderError, /empty chat history/) do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
   end

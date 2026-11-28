@@ -1813,6 +1813,12 @@ module Crig
 
             raise Crig::EncodeError.request("OpenAI Chat Completions request has no provider-compatible messages after conversion") if full_history.empty?
 
+            from_converted_history(params, request, full_history, full_history.any?(&.kind.tool_result?))
+          end
+
+          # Shared tool/schema body construction after history has one encoder.
+          # The native Chat path supplies its JSON history directly to to_body.
+          def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool) : self
             OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
 
             tools = if params.supports_tools?
@@ -1840,7 +1846,6 @@ module Crig
 
             # Defer `response_format` until a tool result exists unless the
             # dialect supports both at once (upstream #2613).
-            history_has_tool_result = full_history.any?(&.kind.tool_result?)
             additional_params = response_format_params(
               additional_params,
               request.output_schema,
@@ -1867,13 +1872,17 @@ module Crig
           # The wire's request body. The dialect, not the model alone, decides
           # whether the cap takes the modern spelling (upstream
           # `OpenAI::Chat::request_body(&typed, modern_output_cap)`).
-          def to_body(modern_output_cap : Bool) : JSON::Any
+          def to_body(modern_output_cap : Bool, messages : JSON::Any? = nil) : JSON::Any
             payload = OpenAI.build_json_any do |json|
               json.object do
                 json.field "model", @model
                 json.field "messages" do
                   json.array do
-                    @messages.each(&.to_json_value.to_json(json))
+                    if messages
+                      messages.as_a.each(&.to_json(json))
+                    else
+                      @messages.each(&.to_json_value.to_json(json))
+                    end
                   end
                 end
                 unless @tools.empty?

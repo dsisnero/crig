@@ -53,13 +53,13 @@ describe "OpenAI Chat request-local tool ids (v0.43)" do
     body = tool_ids_body([
       tool_ids_assistant([generated, real]),
       tool_ids_user([
-        Crig::Completion::UserContent.tool_result_with_call_id(real.id, "tool-0", blank),
+        Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: real.result(blank.to_a)),
         Crig::Completion::UserContent.text("between results"),
-        Crig::Completion::UserContent.tool_result(generated.id, blank),
+        Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: generated.result(blank.to_a)),
       ]),
       tool_ids_assistant([later]),
       tool_ids_user([
-        Crig::Completion::UserContent.tool_result(later.id, blank),
+        Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: later.result(blank.to_a)),
       ]),
     ])
 

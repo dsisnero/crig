@@ -164,6 +164,26 @@ module Crig
           of(call) || call
         end
 
+        # The alphabet the upstream Chat normalizer uses before combining ids.
+        def self.legal_call_id(id : String, max : Int32) : String
+          id.chars.first(max).map { |char| char.ascii_alphanumeric? || char == '_' || char == '-' ? char : '_' }.join
+        end
+
+        # pi's two multiplicative UInt32 hashes over UTF-16 code units.
+        def self.short_hash(text : String) : String
+          first = 0xdead_beef_u32
+          second = 0x41c6_ce57_u32
+          bytes = text.encode("UTF-16LE")
+          bytes.each_slice(2) do |pair|
+            unit = pair[0].to_u32 | (pair[1].to_u32 << 8)
+            first = (first ^ unit) &* 2_654_435_761_u32
+            second = (second ^ unit) &* 1_597_334_677_u32
+          end
+          first = ((first ^ (first >> 16)) &* 2_246_822_507_u32) ^ ((second ^ (second >> 13)) &* 3_266_489_909_u32)
+          second = ((second ^ (second >> 16)) &* 2_246_822_507_u32) ^ ((first ^ (first >> 13)) &* 3_266_489_909_u32)
+          second.to_s(36) + first.to_s(36)
+        end
+
         # The spelling for the call or result at this position of the history,
         # `nil` for other content.
         def get(message : Int32, content : Int32) : String?

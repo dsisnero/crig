@@ -65,22 +65,19 @@ describe "OpenAI Chat structured reasoning replay (v0.43)" do
     details[2]["data"].as_s.should eq("enc_blob")
   end
 
-  it "keeps a details-only turn, and folds it to reasoning_content elsewhere" do
+  it "keeps a legacy OpenRouter details-only turn while OpenAI drops foreign redacted reasoning" do
     details_only = details_body([details_assistant(signed_reasoning)])
     turn = details_only["messages"].as_a[0]
     turn["reasoning_details"].as_a.size.should eq(3)
 
-    plain = chat_wire_config.chat("gpt-4.1-nano")
-      .encode(
-        Crig::Completion::Request::CompletionRequest.new(
-          chat_history: [
-            details_assistant(Crig::Completion::AssistantContent.text("answered"), signed_reasoning("openai")),
-          ],
-        ),
-        Crig::Wire::Mode::Unary,
-      )
+    wire = chat_wire_config.chat("gpt-4.1-nano")
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [details_assistant(Crig::Completion::AssistantContent.text("answered"), signed_reasoning("openai"))],
+    )
+    request = Crig::Operation::Completion.new.prepare(request, wire.describe)
+    plain = wire.encode(request, Crig::Wire::Mode::Unary)
     folded = JSON.parse(String.new(plain.body.bytes.not_nil!))["messages"].as_a[0]
-    folded["reasoning_content"].as_s.should eq("considered\na summary")
+    folded.should eq(JSON.parse(%({"role":"assistant","content":"answered"})))
     folded.as_h.has_key?("reasoning_details").should be_false
   end
 end

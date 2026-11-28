@@ -27,13 +27,13 @@ before trusting one).
 `vendor/rig` is at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650` (`v0.44.0`, tagged
 2026-10-07); [plans/v44.md](./v44.md) opened with the 369-row path delta and the
 6,097-row per-declaration drift, and Phase 0's re-base has landed:
-`make inventory` is **green at 4,066 rows** — 3,171 `ported`, 170
-`intentional_divergence` and **725 `missing`**, each registered with the phase
+`make inventory` is **green at 4,066 rows** — 3,172 `ported`, 170
+`intentional_divergence` and **724 `missing`**, each registered with the phase
 that owns its file. The marker ceiling in `spec/crig/ledger_triage_spec.cr` moved
 0 → 1,738 in the re-base and fell to 1,682 across Phases 1–2's drains; it rose
 once, **1,682 → 1,687**, when §12.1's deletion re-pointed five Anthropic caching
 cells that upstream now drives through `cache(Short/Long)`, and Phases 3–5's
-slices took it to 769, Phase 6 slice 1 to 756, slice 2 to 724, slice 3 to 679 and slice 4 to **669** — every move, up or down,
+slices took it to 769, Phase 6 slice 1 to 756, slice 2 to 724, slice 3 to 679, slice 4 to 669, and slice 5 to **668** — every move, up or down,
 is recorded in the commit that made it. The generated manifests are 2,688 API
 items and 1,378 tests.
 
@@ -92,7 +92,9 @@ invalidation, opaque storage, flattened assistant origin/stop, `StopReason`/
 adapter**, all 17 original history tests, replay policies, identity-keyed wire
 ids and error results: 28 new examples, 45 rows drained (missing 737; ceiling
 679). **Slice 4 adds completion preparation and fold-owned origin/stop** (21 new
-examples, 12 rows drained; missing 725, ceiling 669). **Next: provider replay
+examples, 12 rows drained; missing 725, ceiling 669). **Slice 5 adds OpenAI
+Chat replay-target/encoder adoption** (12 characterization examples, one row
+drained; missing 724, ceiling 668). **Next: other dialect replay adoption
 and legacy-reader retirement**, then citations and adoption guards. Legacy issuer/positional planning,
 metadata/serde readers and the opaque writer remain registered in Phases 6/7.
 Phase 5 landed the **`ReplyExtras` door**
@@ -146,7 +148,7 @@ real bugs they caught: the route-dispatching wire named no reassembler (so every
 reply through `OpenAIConfig#completion` had no document) and a streamed reply lost
 its route (so route-keyed extras read the wrong half).
 
-The 725 `missing` rows include discovery renames and real gaps. Each phase
+The 724 `missing` rows include discovery renames and real gaps. Each phase
 starts by reading the pin, sweeping the port and checking its specs before
 re-pointing a row. The Phase 5 audit proved why similar names and partial
 final-value coverage cannot stand in for the whole upstream contract.
@@ -168,7 +170,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (3,171 ported / 725 missing)
+make inventory               # green: 4,066 rows (3,172 ported / 724 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -203,7 +205,7 @@ finishes: a full `crystal spec` took 37 minutes at the end of a session that had
 already dropped the drive three times. Check `ps -o etime,%cpu` before deciding
 a run is hung, and let it run — killing it wastes the whole compile.
 
-Expect `ameba` 642 files and `crystal spec` 4,837 examples after Phase 6 slice 4
+Expect `ameba` 644 files and `crystal spec` 4,849 examples after Phase 6 slice 5
 (2026-11-28), with zero failures/errors. A full `crystal spec`
 takes 3–10 minutes on this volume; two compiles must never share a `CRYSTAL_CACHE_DIR` (the second
 overwrites the first's runner binary and the first dies with `crystal-run-spec
@@ -223,8 +225,8 @@ either.
 
 | File | Area | Status |
 | --- | --- | --- |
-| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist — the live plan** | **in progress** — Phases 0–5 complete with their explicit deferrals registered; **Phase 6 is live**, native lifecycle and shared history adaptation landed; completion preparation/fold-owned provenance implemented; provider replay adoption next. Phase 5 closed in slice 18 after 58 rows were audited (the original 57 plus one Copilot registration): 2 ports, 20 gaps owned by Phase 6 and 36 by Phase 7. |
-| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status + exit conditions | **in progress** — Phases 0–5 complete; **Phase 6 live** (shared history adapter landed; completion preparation/fold-owned provenance implemented; provider replay adoption next); Phases 7–16 not started |
+| [`plans/v44.md`](./v44.md) | **v0.44.0 checklist — the live plan** | **in progress** — Phases 0–5 complete with their explicit deferrals registered; **Phase 6 is live**, native lifecycle and shared history adaptation landed; completion preparation/fold-owned provenance implemented; Azure Chat replay adoption next. Phase 5 closed in slice 18 after 58 rows were audited (the original 57 plus one Copilot registration): 2 ports, 20 gaps owned by Phase 6 and 36 by Phase 7. |
+| [`plans/parity/v44-active.md`](./parity/v44-active.md) | v0.44.0 phase status + exit conditions | **in progress** — Phases 0–5 complete; **Phase 6 live** (shared history adapter landed; completion preparation/fold-owned provenance implemented; Azure Chat replay adoption next); Phases 7–16 not started |
 | [`plans/v44_phase_0_triage.md`](./v44_phase_0_triage.md) | v0.44.0 delta triage detail (Phase 0) | **in progress** — path delta, drift report and re-base recorded; deletion triage open |
 | [`plans/v43.md`](./v43.md) | v0.43.0 checklist, per item | **complete — Phase 13 closed it on 2026-11-21**, and `0.43.0` is released. Its ledger closed at 3,880 `ported` / 0 `missing` / 0 `partial` / 202 divergences, and the four gates plus `scripts/verify_parity_adversarial.sh` were green against `rig-core` v0.43.0. Do not re-open any landed phase's work. |
 | [`plans/parity/v43-active.md`](./parity/v43-active.md) | v0.43.0 phase status roll-up + exit conditions | complete (every phase it rolls up has landed) |
@@ -238,41 +240,45 @@ plus the `plans/parity/v44-active.md` phase row when the item or phase lands.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-28, Phase 6 slice 4: completion preparation and fold-owned provenance.**
-This completed slice adds replay targets to descriptors and uses the returned prepared
-request on both actual driver paths. Preparation resolves the requested model,
-legacy preamble/provider tools and merged upper layers, then calls the shared
-history adapter with validation before and after. `Operation::Turn` records
-requested origin separately from the provider's reported model/id and carries
-context, finish errors and unknown-finish policy into responses and agent history.
+**Last landed — 2026-11-28, Phase 6 slice 5: OpenAI Chat replay adoption.**
+OpenAI's own Chat dialect now attaches `Chat::ReplayTarget` to direct and routed
+descriptors. Actual driver preparation uses it; `Chat::HistoryEncoder` reads
+assistant provider items only through `AssistantContent#replay`, with
+identity-keyed WireIds and canonical call arguments. Shared tool/schema/body
+construction is reused rather than a second request builder. Twelve
+characterization examples cover native/current/stale/foreign turns, failure
+omission, custom calls, paired normalized ids, UTF-16 hash vectors, model/media
+fallbacks and both actual routed driver paths. All four gates pass (644 lint files, 4,849 examples, 4,066 inventory rows).
 
-**Pick up next: Phase 6 provider replay and legacy-reader retirement.** Start
-with OpenAI Chat: read pinned `providers/openai/wire/chat.rs` and its replay
-implementation/history tests, sweep `src/crig/providers/openai/wire/chat/` and
-`src/crig/providers/openai/completion.cr`, and read their ledger `crystal_refs`.
-Add that wire's `ReplayTarget` policy to its descriptor and replace its issuer
-filter/positional id planner and direct metadata readers through the shared
-prepared-request/replay contract. Keep OpenAI reasoning/tool-id/history specs,
-`spec/crig/driver/prepared_completion_spec.cr`, all shared history/native specs
-and `spec/crig/agent/folded_history_spec.cr` green. Continue the remaining provider
-adopters, then citations and the adoption guards; Phases 7–14 still wait.
+**Pick up next: Azure OpenAI Chat target adoption.** Read pinned
+`providers/openai/wire/chat.rs::ReplayTarget` and `wire/dialects.rs`'s Azure
+policy. Sweep `src/crig/providers/openai/wire/chat/` and
+`src/crig/providers/azure.cr` / `src/crig/providers/azure/`, and read the
+ledger's refs. Extend the existing target policy to Azure rather than creating
+a second encoder: Azure shares OpenAI's image rule and video refusal, but
+non-composite provider call ids stay whole (only OpenAI's truncate to 40).
+Attach the target to Azure's descriptor and characterize the actual configured
+wire, per-request model override, normalized call/result ids and media fallback.
+Keep `spec/crig/providers/openai/wire/chat_replay_spec.cr`, Azure specs and the
+shared history/native/preparation suites green. Other Chat dialects, customized
+rewrites and Responses then adopt their policies; citations and the adoption guards remain.
 
-Built-in wires still use the explicitly registered legacy prepare overload until
-their target adopters land. Legacy response serde fields, manually built metadata,
-streamed rollback/continuation and the native writer remain registered debt;
-`continued` and the public unknown-finish builder still have no production
-consumers in the scoped dead-code graph. Neither runtime/replay source guard is
-signed off. The original writer-origin row stays missing: `Turn#origin` alone
-is not upstream's `Out#origin` door and its id-slot/native integration.
+**Not claimed by this slice:** the original 14 Chat `history_tests.rs` tests
+remain missing until their full decoder/dialect assertions pass.
+The v0.43 Chat decoder still writes legacy typed metadata. Native decoder/
+writer adoption and exact end-to-end history tests are registered in Phases 6–8;
+neither source adoption guard is signed off. Legacy `from_openai_request_params`
+and its issuer/positional readers serve the remaining dialects and public typed
+compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: **642 lint files; 4,837 examples; 4,066 inventory rows**
-(3,171 ported / 170 divergences / 725 missing; marker ceiling 669).
-Full-suite log: `/private/tmp/crig-prepare-final-test.log`. Preserve unrelated `.env.enc.json`
-and `shard.lock`; never stage either. Cache: `/private/tmp/crig-gate-cache`.
+Four gates pass: 644 lint files, 4,849 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-chat-replay-test-final.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory now: 3,172 ported / 170 divergences / 724 missing; ceiling 668.
+Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 **State, in one sentence.** `vendor/rig` is pinned to `rig-core` **v0.44.0**
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`); the ledger is re-based onto it
-(**4,066 rows: 3,171 `ported`, 170 `intentional_divergence`, 725 `missing`**,
+(**4,066 rows: 3,172 `ported`, 170 `intentional_divergence`, 724 `missing`**,
 every missing row naming the phase that owns it); **Phases 0, 1 and 2 are
 landed** (their deferrals are registered in the phases that own them),
 **Phases 3–5 are complete** and **Phase 6 is live**: Phase 3's catalog
@@ -351,11 +357,13 @@ replay descriptors, routed/returned prepared requests on both driver paths,
 resolved model and upper-layer context, origin/stop/errors in responses and
 agent history, preserved copies/JSON and the original unknown-finish cells.
 Twenty-one new examples; 12 rows drained (missing 725; ceiling 669).
-**Pick up next: provider replay adoption and legacy-reader retirement.**
-The public target-aware request/replay doors have no built-in wire adopters yet;
-legacy issuer/positional planning, response serde and native writer adoption are
-explicitly registered in Phases 6/7. Four gates pass (642 lint files, 4,837
-examples, 4,066 inventory rows).
+**Slice 5 adds OpenAI Chat target/encoder adoption (2026-11-28):** direct and
+routed descriptors use shared preparation, identity-keyed ids and the native
+replay door. Twelve characterization examples; missing 724, ceiling 668.
+**Pick up next: Azure Chat target, then remaining provider replay adopters.**
+Other built-in wires and the public legacy typed history surface remain on their
+registered issuer/positional path. Native decoder/writer integration and exact
+provider history cells stay owed in Phases 6–8. All four gates pass (644 lint files, 4,849 examples, 4,066 inventory rows).
 The `map_options` halves go with their wires (OpenAI's `options.rs`,
 1,585 lines / 34 rows, in Phase 8; Anthropic's in Phase 10; Gemini's in Phase 9).
 
@@ -1628,11 +1636,11 @@ that work is done and is not a queue.
 
 | Where | Size | What it is | Standing |
 | --- | ---: | --- | --- |
-| Ledger | 725 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
-| Ledger | 4,066 rows | 3,171 `ported`, 170 documented divergences | `make inventory` green |
+| Ledger | 724 rows | `missing` ids carrying the phase that owns them | registered by the Phase 0 re-base; drained phase by phase |
+| Ledger | 4,066 rows | 3,172 `ported`, 170 documented divergences | `make inventory` green |
 | Phases 1–2 | — | Make room (`Usage.cost`, constructors, the non-exhaustive guard) and the typed generation options | **landed** 2026-11-23, with four deferrals registered in the phases that own them |
 | Phase 3 | 117 paths | The model catalog and connect-by-reference (the `P3` stack step) | **complete** — every slice, checklist item and Phase 1's catalog-priced deferral landed |
-| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 complete** (eighteen slices: the `ReplyExtras` door, the reassembler mechanism, the eight family documents, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold); **Phase 6 in progress**, shared history adapter landed; completion preparation/fold-owned provenance implemented; provider replay adoption next |
+| Phases 4–6 | — | Provider options, the one raw shape, history replay (the rest of `P1…P6`) | **Phase 4 complete** (§12.3's setters registered in Phases 8/9/15); **Phase 5 complete** (eighteen slices: the `ReplyExtras` door, the reassembler mechanism, the eight family documents, the one `raw` shape with its parity harness, the nine streamed-extras parity cells, and the driver's one-step fold); **Phase 6 in progress**, shared history adapter landed; completion preparation/fold-owned provenance implemented; Azure Chat replay adoption next |
 | Phases 7–14 | 232 paths | The provider wires and the shared layers that consume 2–6 | not started |
 | Phases 15–16 | — | Non-core crate decisions, corpus, reconciliation, release gate | mostly not started (Phase 0's triage landed) |
 
@@ -1672,10 +1680,11 @@ files before trusting them.
 
 ### Next up (ordered candidates)
 
-1. **Phase 6 provider replay and legacy-reader retirement.** Preparation and
-   fold-owned provenance are implemented. Start OpenAI Chat's target policy and
-   descriptor, then retire issuer-only preparation, positional ids and direct
-   metadata readers with each provider adopter. Use the shared adapter.
+1. **Phase 6 Azure Chat target adoption, then remaining provider replay and
+   legacy-reader retirement.** OpenAI's own Chat descriptor/encoder now uses the
+   shared preparation/replay path. Extend its target for Azure's call-id/media
+   policy, then replace each remaining issuer/positional reader with its adopter.
+   Native decoder/indexed-writer adoption remains explicitly owed.
 2. **Then Phase 6 citations and adoption guards.** Eighteen audited Phase 5
    runtime/citation gaps and both source guards remain missing; replay descriptor
    and no-finish verdict landed in slice 4. Cross-check the dated reconciliation
@@ -1712,14 +1721,14 @@ wall and `StopReason`/`turn_failure` are each registered in their phase's
 
 ```bash
 crystal tool format --check src spec   # must be clean
-ameba src spec                         # 642 files, 0 failures (~3 min first compile)
-crystal spec                           # 4837 examples, 0 failures, 0 errors
+ameba src spec                         # 644 files, 0 failures (~3 min first compile)
+crystal spec                           # 4849 examples, 0 failures, 0 errors
 make inventory                         # 4,066 items tracked, 0 stale
 ```
 
 The Crystal-side numbers were measured green in the
-2026-11-28 session (Phase 6 slice 4, completion preparation):
-**642 linted files, 0 failures; 4,837 examples, 0 failures, 0 errors** (2–10
+2026-11-28 session (Phase 6 slice 5, OpenAI Chat replay):
+**644 linted files, 0 failures; 4,849 examples, 0 failures, 0 errors** (2–10
 minutes on the internal cache, depending on machine load). `ameba` inspects `src` **and** `spec`, so its
 file count grows with every new source and spec file.
 
@@ -1731,9 +1740,9 @@ Source parity check passed (2688 API items tracked).
 Test parity check passed (1378 tests tracked).
 ```
 
-The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,171
-`ported`, 170 `intentional_divergence` and 725 `missing` (the drain, registered
-by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 669),
+The ledger's header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,172
+`ported`, 170 `intentional_divergence` and 724 `missing` (the drain, registered
+by phase). The three ledger specs — `ledger_triage_spec.cr` (ceiling 668),
 `ledger_refs_spec.cr` and `ledger_boilerplate_spec.cr` — are green; re-measure
 the other gates rather than asserting them.
 
@@ -2112,6 +2121,13 @@ override them with `JevConfig#with_endpoint` / `#model`.
 | 13 | Corpus, inventory, release gate | **complete (2026-11-21)** — the ledger is re-based on the pinned tree and gated (`make inventory` in the Definition of Done), its mis-pointed evidence is caught by `ledger_refs_spec.cr`, its v0.42 deferred-test boilerplate is drained to zero behind a ratchet, the re-base's own triage markers are **1,293 → 0**, and the `in_progress` bucket the re-base demoted is **375 → 0**, both behind ratchets in `spec/crig/ledger_triage_spec.cr`. The corpus is adopted: `pull_protocol`'s seven cells in `spec/crig/serve/pull_protocol_spec.cr` (which found and fixed the layer's missing stream truncation) and `websocket_off_runtime`'s cancelled-read cell as a recorded divergence. Every row is now `ported` (3,519) or a documented `intentional_divergence` (202) — **none `missing`** — and the four gates plus the adversarial parity script are green |
 
 ### Last landed (recent; the full history is `git log --oneline`)
+
+- **Phase 6 slice 5 — OpenAI Chat replay adoption (2026-11-28)**:
+  own-dialect target on direct/routed descriptors, shared preparation and native
+  replay encoder, identity-keyed ids, media policy and pinned hash vectors.
+  Twelve new characterization examples; one row drained (missing 724; ceiling
+  668). All four gates pass (644 lint files, 4,849 examples). Next: Azure Chat target, other provider adopters,
+  native decoder/writer integration, citations and adoption guards.
 
 - **Phase 6 slice 4 — completion preparation and fold-owned provenance (2026-11-28)**:
   routed replay descriptors and returned prepared requests on both driver paths;
@@ -5150,8 +5166,8 @@ way and update the index in the same commit.
 
 - The curated ledger — `plans/inventory/rust_port_inventory.tsv`, **4,066 rows**
   against the pinned v0.44.0 tree — is the source of truth for each symbol's
-  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,171
-  `ported`, 170 `intentional_divergence` and **725 `missing`**; each missing row
+  state. Its header says `# baseline=v0.44.0 (2d1071e0…)` and its rows are 3,172
+  `ported`, 170 `intentional_divergence` and **724 `missing`**; each missing row
   names the phase that owns it, and the marker ceiling in
   `spec/crig/ledger_triage_spec.cr` records the bucket. The two generated
   manifests beside it (`rust_source_parity.tsv`, 2,688 items;

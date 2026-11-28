@@ -9,6 +9,8 @@ require "./mistral_body"
 require "./deepseek_body"
 require "./openrouter_body"
 require "./projection"
+require "./replay_target"
+require "./history_encoder"
 require "../sub_route"
 require "../../completion"
 require "../../../internal/log_target"
@@ -133,7 +135,7 @@ module Crig
             # output composes with tools exactly where the dialect maps an
             # `output_schema` to `response_format`.
             def describe : Crig::Wire::Descriptor
-              Crig::Wire::Descriptor.new(provider_name)
+              descriptor = Crig::Wire::Descriptor.new(provider_name)
                 .model(@model)
                 .capabilities(
                   Crig::Wire::Capabilities.completion(
@@ -147,6 +149,14 @@ module Crig
                 # by the same name; the two are asserted together in
                 # `spec/crig/providers/openai/extension_spec.cr`.
                 .api("openai.chat")
+              target = replay_target
+              target ? descriptor.replay(target) : descriptor
+            end
+
+            # The OpenAI adopter; other dialects retain their registered legacy
+            # history path until their P6 target policies land.
+            def replay_target : ReplayTarget?
+              ReplayTarget.new(self) if provider_name == "openai" && quirks.rewrite.none?
             end
 
             # The request to send for `request` in `mode`.
@@ -176,9 +186,16 @@ module Crig
                 supports_tools: quirks.supports_tools?,
                 reasoning_details: quirks.reasoning_details?,
               )
-              typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
-              typed = prepare(typed)
-              body = typed.to_body(modern_output_cap?(typed.model))
+              if target = replay_target
+                messages = HistoryEncoder.new(target).messages(request)
+                has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
+                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result)
+                body = typed.to_body(modern_output_cap?(typed.model), messages)
+              else
+                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
+                typed = prepare(typed)
+                body = typed.to_body(modern_output_cap?(typed.model))
+              end
               body = stream_body(body) if mode.streaming?
               body = finalize_body(body)
               Crig::Providers::Internal.trace_json(

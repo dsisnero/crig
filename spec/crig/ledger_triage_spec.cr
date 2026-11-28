@@ -358,7 +358,8 @@ require "../spec_helper"
 # original history tests, target-aware WireIds, and error_result.
 # Then 679 -> 669 with Phase 6 slice 4: the response history/stop doors
 # and five original unknown-finish policy cells.
-private LEDGER_UNTRIAGED_LIMIT = 669
+# Then 669 -> 668 with Phase 6 slice 5: legal_call_id for the OpenAI Chat adopter.
+private LEDGER_UNTRIAGED_LIMIT = 668
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
