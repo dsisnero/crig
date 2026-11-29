@@ -1,6 +1,8 @@
 module Crig::Providers::OpenAI::Wire::Chat
-  # OpenAI's Chat history policy. Other dialects adopt their policies separately.
-  # The wrapper keeps ChatWire#provider as the existing configuration door.
+  # The Chat history policy of an adopted dialect. Upstream implements one
+  # `ReplayTarget` for every `Chat`, and the rules it states differ by dialect:
+  # Azure shares OpenAI's image/video rule but keeps whole call ids. The wrapper
+  # keeps ChatWire#provider as the existing configuration door.
   class ReplayTarget
     include Crig::Completion::History::ReplayTarget
     alias C = Crig::Completion
@@ -25,6 +27,9 @@ module Crig::Providers::OpenAI::Wire::Chat
       @wire.map_options(request, fields)
     end
 
+    # OpenAI's documented model rule (upstream `openai::reads_images`), which
+    # Azure reads too: upstream's `image_rule` maps `azure.openai` to the same
+    # vendor and rule.
     def accepts(model : String) : H::Accepts
       images = Crig::Catalog::Catalog.reads_images_or("openai", model) { |name| reads_images?(name) }
       H::Accepts.new(images, false, images && @wire.quirks.supports_image_tool_results?, @wire.quirks.supports_tools?)
@@ -64,7 +69,14 @@ module Crig::Providers::OpenAI::Wire::Chat
         hash = Crig::Providers::Internal::WireIds.short_hash(id).chars.first(8).join
         return "#{call.chars.first(Math.max(40 - hash.size - 1, 1)).join}_#{hash}"
       end
-      id.chars.first(40).join
+      # Only OpenAI's own dialect cuts a whole id to 40; Azure (and every other
+      # dialect that adopts this policy) keeps it.
+      truncates_call_ids? ? id.chars.first(40).join : id
+    end
+
+    # Whether this dialect cuts a non-composite call id to 40 characters.
+    private def truncates_call_ids? : Bool
+      provider == Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
     end
 
     def identity(item : JSON::Any) : Hash(String, JSON::Any)

@@ -5,12 +5,14 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** `47a3116` — OpenAI Chat replay-target adoption
-  (2026-11-28, Phase 6 slice 5).
+- **Last landed:** Azure OpenAI Chat target adoption
+  (2026-11-28, Phase 6 slice 6).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
-  fold-owned origin/stop and OpenAI's own Chat target/encoder have landed.
-- **Next up:** Azure OpenAI Chat target adoption; see **Pick up here** below.
+  fold-owned origin/stop and the Chat target/encoder for OpenAI and Azure have
+  landed.
+- **Next up:** the pinned `image_rule` vendor table and the remaining Chat
+  adopters; see **Pick up here** below.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -39,46 +41,59 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-28, Phase 6 slice 5: OpenAI Chat replay adoption.**
-OpenAI's own Chat dialect now attaches `Chat::ReplayTarget` to direct and routed
-descriptors. Actual driver preparation uses it; `Chat::HistoryEncoder` reads
-assistant provider items only through `AssistantContent#replay`, with
-identity-keyed WireIds and canonical call arguments. Shared tool/schema/body
-construction is reused rather than a second request builder. Twelve
-characterization examples cover native/current/stale/foreign turns, failure
-omission, custom calls, paired normalized ids, UTF-16 hash vectors, model/media
-fallbacks and both actual routed driver paths. All four gates pass (644 lint files, 4,849 examples, 4,066 inventory rows).
+**Last landed — 2026-11-28, Phase 6 slice 6: Azure OpenAI Chat adoption.**
+Azure's registered `azure.openai` dialect now attaches `Chat::ReplayTarget` to
+its direct and routed descriptors, so its actual drivers use shared preparation,
+identity-keyed WireIds and `AssistantContent#replay` — one policy class and one
+native encoder, parameterized by dialect as upstream's single
+`impl ReplayTarget for Chat` is. Azure keeps a whole non-composite call id where
+OpenAI cuts it to 40 (composite `call|item` ids hash identically on both);
+`accepts` reads OpenAI's documented model rule, which the pinned `image_rule`
+maps `azure.openai` onto, and video stays refused. Nine characterization
+examples cover the configured deployment wire (`/openai/deployments/<deployment>`
+plus `api-version`), whole/hashed ids, foreign-result pairing, native/stale/
+foreign turns, failure omission, model/media downgrade, the per-request model
+override (body changes, deployment does not) and both actual routed driver
+paths. All four gates pass (644 lint files, 4,858 examples, 4,066 rows).
 
-**Pick up next: Azure OpenAI Chat target adoption.** Read pinned
-`providers/openai/wire/chat.rs::ReplayTarget` and `wire/dialects.rs`'s Azure
-policy. Sweep `src/crig/providers/openai/wire/chat/` and
-`src/crig/providers/azure.cr` / `src/crig/providers/azure/`, and read the
-ledger's refs. Extend the existing target policy to Azure rather than creating
-a second encoder: Azure shares OpenAI's image rule and video refusal, but
-non-composite provider call ids stay whole (only OpenAI's truncate to 40).
-Attach the target to Azure's descriptor and characterize the actual configured
-wire, per-request model override, normalized call/result ids and media fallback.
-Keep `spec/crig/providers/openai/wire/chat_replay_spec.cr`, Azure specs and the
-shared history/native/preparation suites green. Other Chat dialects, customized
-rewrites and Responses then adopt their policies; citations and the adoption guards remain.
+**Pick up next: `image_rule`'s vendor table and the remaining Chat adopters.**
+`ReplayTarget#accepts` hardcodes OpenAI's model rule, which is correct only for
+the two adopted dialects; pinned `providers/openai/wire/chat.rs::image_rule`
+names a vendor row per dialect (`xai`, `cohere`, `zai`, `moonshot`, `minimax`,
+`xiaomimimo`, the OpenAI row Azure shares, `None` for DeepSeek and Mira, and a
+"reads them" default). Port that table into
+`src/crig/providers/openai/wire/chat/replay_target.cr` and add each vendor's own
+`reads_images` from `providers/<vendor>.rs`, then adopt the dialects whose quirks
+set no body rewrite (`together`, `venice`, `doubleword`, `copilot`) by adding
+them to `ChatWire::ADOPTED_DIALECTS` and characterizing each configured wire.
+The rewrite dialects (Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic,
+Mira, Groq, llama.cpp, Moonshot, Hugging Face) adopt only after the typed
+`prepare` seam also runs on the target path — `ChatWire#encode`'s target branch
+currently skips it, so their body rewrites would be lost. Keep
+`spec/crig/providers/openai/wire/chat_replay_spec.cr`, the new
+`chat_azure_replay_spec.cr`, each dialect's body/history specs and the shared
+history/native/preparation suites green. Responses and citations, the native
+decoder/writer integration and both source adoption guards still wait.
 
 **Not claimed by this slice:** the original 14 Chat `history_tests.rs` tests
-remain missing until their full decoder/dialect assertions pass.
-The v0.43 Chat decoder still writes legacy typed metadata. Native decoder/
-writer adoption and exact end-to-end history tests are registered in Phases 6–8;
-neither source adoption guard is signed off. Legacy `from_openai_request_params`
-and its issuer/positional readers serve the remaining dialects and public typed
+remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
+decoder still writes legacy typed metadata. Native decoder/writer adoption and
+exact end-to-end history tests are registered in Phases 6–8; neither source
+adoption guard is signed off. Legacy `from_openai_request_params` and its
+issuer/positional readers serve the remaining dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 644 lint files, 4,849 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-chat-replay-test-final.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 644 lint files, 4,858 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-azure-test.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory now: 3,172 ported / 170 divergences / 724 missing; ceiling 668.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Azure OpenAI Chat policy, then the remaining provider replay adopters and
-   legacy-reader retirement. Reuse the shared adapter and native history encoder.
+1. The `image_rule` vendor table, then the no-rewrite Chat adopters (Together,
+   Venice, Doubleword, Copilot) and the rewrite dialects once the typed
+   `prepare` seam runs on the target path. Reuse the shared adapter and native
+   history encoder.
 2. Finish native decoder/writer integration, citations and source adoption
    guards. Synthetic stored-native characterization does not sign off original
    decoder/dialect history tests.
@@ -87,7 +102,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **644 lint files; 4,849 examples; 4,066 inventory rows**.
+Last measured green: **644 lint files; 4,858 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -120,8 +135,9 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-`47a3116` — OpenAI Chat target/encoder adoption: 12 characterization examples,
-identity-keyed IDs, native replay and model/media policy; all four gates green.
+Azure OpenAI Chat adoption: nine characterization examples, one dialect-driven
+policy, whole Azure ids and OpenAI's media rule; all four gates green. Before it,
+OpenAI's own Chat adoption (12 examples, identity-keyed IDs, native replay).
 For earlier feature evidence, use the [history index](parity/history/README.md).
 
 ## Session continuity

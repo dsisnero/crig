@@ -12,6 +12,7 @@ require "./projection"
 require "./replay_target"
 require "./history_encoder"
 require "../sub_route"
+require "../dialects"
 require "../../completion"
 require "../../../internal/log_target"
 require "../../../../wire/wire"
@@ -153,10 +154,18 @@ module Crig
               target ? descriptor.replay(target) : descriptor
             end
 
-            # The OpenAI adopter; other dialects retain their registered legacy
-            # history path until their P6 target policies land.
+            # The dialects whose P6 target policy has landed. Upstream implements
+            # `ReplayTarget` for every `Chat`; the port adopts one dialect per
+            # slice, so the rest keep their registered legacy history path until
+            # their own adopter lands.
+            ADOPTED_DIALECTS = {Dialects::OPENAI.name, Dialects::AZURE.name}
+
+            # The adopted dialect's policy: OpenAI's own, and Azure's, which
+            # shares its image/video rule but keeps whole call ids. A dialect
+            # with a body rewrite answers `nil`, as do the dialects still on the
+            # legacy path.
             def replay_target : ReplayTarget?
-              ReplayTarget.new(self) if provider_name == "openai" && quirks.rewrite.none?
+              ReplayTarget.new(self) if quirks.rewrite.none? && ADOPTED_DIALECTS.includes?(provider_name)
             end
 
             # The request to send for `request` in `mode`.
