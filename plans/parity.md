@@ -5,14 +5,14 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Chat image rule and media policy
-  (2026-11-28, Phase 6 slice 7).
+- **Last landed:** xAI Chat target adoption
+  (2026-11-28, Phase 6 slice 8).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
-  fold-owned origin/stop, the Chat target/encoder for OpenAI and Azure, and the
-  shared Chat image/media policy have landed.
-- **Next up:** adopt the remaining no-rewrite Chat dialects, starting with xAI;
-  see **Pick up here** below.
+  fold-owned origin/stop, the Chat target/encoder for OpenAI, Azure and xAI, and
+  the shared Chat image/media policy have landed.
+- **Next up:** the remaining no-rewrite Chat dialects (Together, Venice,
+  Doubleword, Copilot, Z.AI, MiniMax, Xiaomi MiMo); see **Pick up here** below.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -41,41 +41,35 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-28, Phase 6 slice 7: Chat image rule and media policy.**
-The pinned `image_rule` table now lives in one place,
-`Wire::Chat::ImagePolicy`: every dialect maps onto the vendor whose catalog
-entry and naming rule decide whether its models read images (OpenAI's documented
-rule on OpenAI and Azure, each vendor's own `reads_images` beside its provider,
-text-only for DeepSeek and Mira, and a "reads them" default otherwise), with
-OpenRouter's `vendor/model` split reading the gateway's own row first. The
-pinned `ReplayTarget::encodes` media matrix replaced the port's four-line
-approximation: video now travels as a URL or typed data except to OpenAI, Azure
-and Mistral, a PDF travels as data or as a URL OpenRouter and Mistral fetch, a
-file id only where the dialect takes one, and Cohere/Ollama's images-only
-exception is stated. Eight characterization examples cover the table, each
-vendor's pinned naming rule, the gateway split, image/audio/video/document
-carriage and the assistant-turn refusal; Moonshot's own unlisted-id test drained
-one ledger row (missing 724 → 723, ceiling 668 → 667). The policy is
-behavior-neutral for the adopted dialects — OpenAI and Azure answer identically
-under it — and no dialect was adopted by this slice.
+**Last landed — 2026-11-28, Phase 6 slice 8: xAI Chat target adoption.**
+`Dialects::XAI` joins `ChatWire::ADOPTED_DIALECTS`, so the configured xAI Chat
+wire attaches the same `Chat::ReplayTarget` and encodes through the same
+`HistoryEncoder`. Five characterization examples pin the policy: the descriptor
+door, whole non-composite call ids with their result pairing (xAI is not OpenAI's
+40-character rule), native/foreign turns, the Grok image rule (vision ids keep
+the image, `grok-3` omits it) with video carried rather than refused, and both
+actual unary and streamed driver paths — the media half exercises the previous
+slice's `encodes` matrix through a real wire for the first time. All four gates
+pass (651 lint files, 4,871 examples, 4,066 rows). No ledger row moved.
 
-**Pick up next: adopt the remaining no-rewrite Chat dialects, starting with xAI.**
-`Dialects::XAI` has `BodyRewrite::None`, a catalog vendor and a pinned rule, and
-its Chat wire is reachable through `OpenAIConfig#chat`; add it to
-`ChatWire::ADOPTED_DIALECTS` and characterize the configured wire: image policy
-per Grok line, video carriage, whole non-composite call ids (xAI is not OpenAI),
-native/foreign turns and both actual routed driver paths. Then Together, Venice,
-Doubleword, Copilot, Z.AI, MiniMax and Xiaomi MiMo (the last also needs the
-dialect's own `reasoning_field` quirk read before the catalog lookup), each with
-its own characterization. The rewrite dialects (Mistral, DeepSeek, OpenRouter,
-Perplexity, Hyperbolic, Mira, Groq, llama.cpp, Moonshot, Hugging Face) still
-wait for the typed `prepare` seam to run on the target path. Keep
-`spec/crig/providers/openai/wire/{chat_replay,chat_azure_replay,chat_media_policy}_spec.cr`,
-the vendor rule specs and the shared history/native/preparation suites green.
-Responses and citations, the native decoder/writer integration and both source
-adoption guards still wait.
+**Pick up next: the remaining no-rewrite Chat dialects.** Together, Venice,
+Doubleword and Copilot set `BodyRewrite::None` and need no per-dialect rule
+(all fall to the "reads them" default); Z.AI, MiniMax and Xiaomi MiMo have their
+own `reads_images` already ported, and Xiaomi MiMo also needs its dialect's
+`quirks.reasoning_field` read before the catalog lookup (pinned
+`chat.rs::reasoning_field`), which is the one policy gap left in that method —
+DeepSeek's base-URL rule is a stand-in for its quirk. Adopt them the way xAI
+landed, one at a time, each with its configured wire, media and driver
+characterization in `spec/crig/providers/openai/wire/`. The rewrite dialects
+(Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Mira, Groq, llama.cpp,
+Moonshot, Hugging Face) adopt only after the typed `prepare` seam also runs on
+the target path: `ChatWire#encode`'s target branch skips it today, so their body
+rewrites would be lost. Then adopt Responses, finish native fold/decoder
+integration, citations and adoption guards. Keep the four Chat replay/media
+specs, each vendor's rule spec and the shared history/native/preparation suites
+green.
 
-**Not claimed by this slice:** the original 14 Chat `history_tests.rs` tests
+**Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
 decoder still writes legacy typed metadata. Native decoder/writer adoption and
 exact end-to-end history tests are registered in Phases 6–8; neither source
@@ -83,16 +77,16 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 644 lint files, 4,866 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-media-test.log`; cache `/private/tmp/crig-gate-cache`.
-Inventory now: 3,173 ported / 170 divergences / 723 missing; ceiling 667.
+Four gates pass: 651 lint files, 4,871 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-xai-test.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory: 3,173 ported / 170 divergences / 723 missing; ceiling 667.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Adopt the no-rewrite Chat dialects one at a time (xAI first, then Together,
-   Venice, Doubleword, Copilot, Z.AI, MiniMax, Xiaomi MiMo), reusing the shared
-   adapter, the native history encoder and the image/media policy now in place.
+1. Adopt the remaining no-rewrite Chat dialects one at a time (Together, Venice,
+   Doubleword, Copilot, Z.AI, MiniMax, Xiaomi MiMo), reusing the shared adapter,
+   the native history encoder and the image/media policy now in place.
 2. The rewrite dialects once the typed `prepare` seam runs on the target path.
 3. Finish native decoder/writer integration, citations and source adoption
    guards. Synthetic stored-native characterization does not sign off original
@@ -102,7 +96,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **644 lint files; 4,866 examples; 4,066 inventory rows**.
+Last measured green: **651 lint files; 4,871 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -135,10 +129,10 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-Chat image rule and media policy: the pinned `image_rule` table, each vendor's
-`reads_images` and the full `encodes` matrix, with eight characterization
-examples; all four gates green. Before it, Azure's and OpenAI's Chat adoption.
-For earlier feature evidence, use the [history index](parity/history/README.md).
+xAI Chat target adoption: five characterization examples over the shared policy
+and the media matrix; all four gates green. Before it, the Chat image rule and
+media policy, then Azure's and OpenAI's own Chat adoption. For earlier feature
+evidence, use the [history index](parity/history/README.md).
 
 ## Session continuity
 

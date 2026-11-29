@@ -158,7 +158,7 @@ module Crig
             # `ReplayTarget` for every `Chat`; the port adopts one dialect per
             # slice, so the rest keep their registered legacy history path until
             # their own adopter lands.
-            ADOPTED_DIALECTS = {Dialects::OPENAI.name, Dialects::AZURE.name}
+            ADOPTED_DIALECTS = {Dialects::OPENAI.name, Dialects::AZURE.name, Dialects::XAI.name}
 
             # The adopted dialect's policy: OpenAI's own, and Azure's, which
             # shares its image/video rule but keeps whole call ids. A dialect
