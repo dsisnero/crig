@@ -1,8 +1,11 @@
-# Next feature: DeepSeek Chat replay-target adoption
+# Completed feature recipe: DeepSeek Chat replay-target adoption
 
-**Status: not started.** This is the next atomic feature after Phase 6 slice 11
-(Mistral). Resume through [the live roadmap](../../parity.md); this page is a
-bounded recipe, not a second status ledger. Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 12).** This recipe is retained
+for evidence; its instructions describe the pre-adoption work. The finalizer
+needed an in-place replacement after the red-first tests exposed its older
+contract. See Phase 6 of [v44.md](../../v44.md) for landed evidence and
+[the live roadmap](../../parity.md) for current counts. Next:
+[OpenRouter Chat](openrouter-chat.md).
 
 ## Start here
 

@@ -29,10 +29,8 @@ module Crig
             # `auto` beside a structured response format, its own content
             # chunks, `prefix` on assistant turns, and no `reasoning_content`.
             Mistral
-            # DeepSeek: string-flattened content, `content: ""` on a
-            # tool-call-only assistant turn, an `index` on echoed tool calls,
-            # and forced tool choices suppressed unless thinking is explicitly
-            # disabled.
+            # DeepSeek: remove a forced tool choice while thinking is enabled.
+            # Without an explicit mode, only `deepseek-chat` defaults it off.
             DeepSeek
             # OpenRouter: ephemeral `cache_control` on the system prompt when
             # prompt caching is on, the shared `reasoning_content` respelled

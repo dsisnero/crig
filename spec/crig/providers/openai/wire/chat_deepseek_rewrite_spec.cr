@@ -4,10 +4,10 @@ require "../../../../spec_helper"
 # `providers::openai::wire::chat::finalize_deepseek`, #2538; upstream
 # exercises it through provider cassettes rather than a dedicated cell, apart
 # from the reasoning contrast in
-# `groq_replays_reasoning_turns_without_reasoning_content`): string-flattened
-# content, `content: ""` on a tool-call-only assistant turn, an `index` on
-# echoed tool calls, and forced tool choices suppressed unless thinking is
-# explicitly disabled.
+# `groq_replays_reasoning_turns_without_reasoning_content`). Content and
+# tool-call fields now follow the shared native encoder. The pinned
+# finalizer only drops forced choices while the merged model/thinking mode
+# enables thinking; the public typed builder retains its separate old contract.
 private def deepseek_wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire
   chat_wire_config(provider: "deepseek", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek)
     .chat("deepseek-v4-flash")
@@ -35,7 +35,7 @@ private def deepseek_tool : Crig::Completion::ToolDefinition
   Crig::Completion::ToolDefinition.new("lookup", "a tool", JSON.parse(%({"type":"object","properties":{}})))
 end
 
-describe "OpenAI Chat wire DeepSeek rewrite (v0.43)" do
+describe "OpenAI Chat wire DeepSeek rewrite" do
   it "flattens assistant content parts without a separator" do
     request = deepseek_history(
       Crig::Completion::Message.user("hello"),
@@ -49,7 +49,7 @@ describe "OpenAI Chat wire DeepSeek rewrite (v0.43)" do
     body["messages"].as_a[1]["content"].as_s.should eq("Hello world")
   end
 
-  it "joins user content parts with newlines" do
+  it "keeps user text parts as the pinned encoder produced them" do
     request = deepseek_history(
       Crig::Completion::Message.new(
         Crig::Completion::Message::Role::User,
@@ -63,7 +63,7 @@ describe "OpenAI Chat wire DeepSeek rewrite (v0.43)" do
     )
 
     body = deepseek_body(deepseek_wire.encode(request, Crig::Wire::Mode::Unary))
-    body["messages"].as_a[0]["content"].as_s.should eq("first\nsecond")
+    body["messages"].as_a[0]["content"].should eq(JSON.parse(%([{"type":"text","text":"first"},{"type":"text","text":"second"}])))
   end
 
   it "leaves a mixed user content array alone so an unsupported part is rejected" do
@@ -83,7 +83,7 @@ describe "OpenAI Chat wire DeepSeek rewrite (v0.43)" do
     body["messages"].as_a[0]["content"].as_a.map { |part| part["type"].as_s }.should eq(["text", "image_url"])
   end
 
-  it "gives a tool-call-only assistant turn an empty content string and an indexed call" do
+  it "keeps a tool-call-only assistant turn without injecting content or indexes" do
     request = deepseek_history(
       Crig::Completion::Message.user("use a tool"),
       deepseek_assistant(
@@ -93,8 +93,7 @@ describe "OpenAI Chat wire DeepSeek rewrite (v0.43)" do
 
     body = deepseek_body(deepseek_wire.encode(request, Crig::Wire::Mode::Unary))
     assistant = body["messages"].as_a[1]
-    assistant["content"].as_s.should eq("")
-    assistant["tool_calls"].as_a[0]["index"].as_i.should eq(0)
+    assistant.should eq(JSON.parse(%({"role":"assistant","reasoning_content":"","tool_calls":[{"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{\\"q\\":1}"}}]})))
   end
 
   it "suppresses a forced tool choice while thinking is on" do
@@ -106,8 +105,7 @@ describe "OpenAI Chat wire DeepSeek rewrite (v0.43)" do
     )
 
     body = deepseek_body(deepseek_wire.encode(request, Crig::Wire::Mode::Unary))
-    body.as_h.has_key?("tool_choice").should be_true
-    body["tool_choice"].raw.should be_nil
+    body.as_h.has_key?("tool_choice").should be_false
   end
 
   it "keeps a forced tool choice when thinking is explicitly disabled" do

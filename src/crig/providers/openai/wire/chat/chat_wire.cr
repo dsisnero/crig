@@ -170,6 +170,7 @@ module Crig
               Dialects::MINIMAX.name,
               Dialects::XIAOMIMIMO.name,
               Dialects::MISTRAL.name,
+              Dialects::DEEPSEEK.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
