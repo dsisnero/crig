@@ -38,8 +38,7 @@ describe Crig::Providers::Together do
 
   it "refuses a turn whose messages all filter out before sending" do
     # Unsealed reasoning belongs to no issuer, so replay drops the only message
-    # in the history — upstream's `replayable_to` refuses the turn before it is
-    # converted or sent.
+    # in the history; the pinned encoder refuses the turn before it is sent.
     assistant = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
@@ -50,7 +49,7 @@ describe Crig::Providers::Together do
       Crig::OneOrMany(Crig::Completion::Message).one(assistant),
     )
 
-    expect_raises(Crig::ProviderError, /no message is left once reasoning another service issued is left out/) do
+    expect_raises(Crig::EncodeError, /no provider-compatible messages after conversion/) do
       together_wire_body(request)
     end
   end

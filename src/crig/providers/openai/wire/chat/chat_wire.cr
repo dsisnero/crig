@@ -158,12 +158,23 @@ module Crig
             # `ReplayTarget` for every `Chat`; the port adopts one dialect per
             # slice, so the rest keep their registered legacy history path until
             # their own adopter lands.
-            ADOPTED_DIALECTS = {Dialects::OPENAI.name, Dialects::AZURE.name, Dialects::XAI.name}
+            ADOPTED_DIALECTS = {
+              Dialects::OPENAI.name,
+              Dialects::AZURE.name,
+              Dialects::XAI.name,
+              Dialects::TOGETHER.name,
+              Dialects::VENICE.name,
+              Dialects::DOUBLEWORD.name,
+              Dialects::COPILOT.name,
+              Dialects::ZAI.name,
+              Dialects::MINIMAX.name,
+              Dialects::XIAOMIMIMO.name,
+            }
 
-            # The adopted dialect's policy: OpenAI's own, and Azure's, which
-            # shares its image/video rule but keeps whole call ids. A dialect
-            # with a body rewrite answers `nil`, as do the dialects still on the
-            # legacy path.
+            # The adopted dialect's policy. Upstream implements it for every
+            # `Chat`; a dialect with a body rewrite stays on its registered
+            # legacy path until that rewrite runs ahead of the native history,
+            # and so does any dialect not yet listed here.
             def replay_target : ReplayTarget?
               ReplayTarget.new(self) if quirks.rewrite.none? && ADOPTED_DIALECTS.includes?(provider_name)
             end

@@ -31,13 +31,18 @@ private def xiaomimimo_wire_unary_body : String
   })
 end
 
-private def xiaomimimo_wire_reasoning_message(text : String, issuer : String, content : String) : Crig::Completion::Message
-  Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::Assistant,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-      Crig::Completion::AssistantContent.reasoning(text, Crig::Completion::Issuer.new(issuer)).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-      Crig::Completion::AssistantContent.text(content).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-    ])
+# An assistant turn as the decoder states it: a reasoning block carrying the
+# provider item it arrived in, under the requested route and model. A turn
+# another model produced replays its canonical text instead.
+private def xiaomimimo_wire_reasoning_message(text : String, provider : String, content : String) : Crig::Completion::Message
+  Crig::Completion::Message.assistant(
+    Crig::Completion::AssistantMessage.new(
+      [
+        Crig::Completion::AssistantContent.reasoning(text).with_native(JSON.parse(%({"reasoning_content":#{text.to_json}}))),
+        Crig::Completion::AssistantContent.text(content),
+      ],
+      Crig::Completion::Origin.new("openai.chat", provider, Crig::Providers::XiaomiMimo::MIMO_V2_PRO),
+    )
   )
 end
 
@@ -107,7 +112,7 @@ describe Crig::Providers::XiaomiMimo::CompletionModel do
     http.close
   end
 
-  it "replays the reasoning Xiaomi MiMo issued and drops any other issuer's" do
+  it "replays the reasoning this wire issued and rebuilds a foreign turn canonically" do
     server, http, client = xiaomimimo_wire_chat do |_request|
       {content_type: "application/json", body: xiaomimimo_wire_unary_body}
     end
@@ -130,7 +135,11 @@ describe Crig::Providers::XiaomiMimo::CompletionModel do
       ],
     )
     client.completion_model(Crig::Providers::XiaomiMimo::MIMO_V2_PRO).completion(foreign)
-    server.requests.last["messages"].as_a[1].as_h.has_key?("reasoning_content").should be_false
+    # The dialect quotes its reasoning field on every assistant message, and a
+    # foreign turn replays its canonical text.
+    foreign_message = server.requests.last["messages"].as_a[1]
+    foreign_message["content"].should eq(JSON::Any.new("openai thoughtdone"))
+    foreign_message["reasoning_content"].should eq(JSON::Any.new(""))
     http.close
   end
 
