@@ -5,15 +5,15 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Perplexity Chat replay-target adoption
-  (2026-11-29, Phase 6 slice 14).
+- **Last landed:** Hyperbolic Chat replay-target adoption
+  (2026-11-29, Phase 6 slice 15).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
-  Mistral, DeepSeek, OpenRouter and Perplexity have landed.
-- **Next up:** Hyperbolic Chat replay adoption;
-  typed rewrites, Responses, the native decoder and citations follow.
+  Mistral, DeepSeek, OpenRouter, Perplexity and Hyperbolic have landed.
+- **Next up:** Groq Chat replay adoption and legacy-policy reconciliation;
+  the other legacy branches, Responses, native decoder and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -29,7 +29,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Hyperbolic Chat](parity/next/hyperbolic-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: Groq Chat](parity/next/groq-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -43,24 +43,24 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-29, Phase 6 slice 14: Perplexity Chat replay adoption.**
-Direct/routed configured wires use the shared target/native encoder and a
-content-only `PerplexityBody` finalizer. Only all-`type: text` arrays flatten;
-missing/non-string text is skipped, while mixed arrays, raw fields, empty turns
-and message roles stay intact. The existing text helper supplies the join with
-a native text-only field mode; its refusal-as-text default remains compatible.
-Eight red-first examples cover current/foreign/stale/failed turns, role order,
-raw precedence, tool-to-text pairing, media and both encoded driver paths.
-The old role-merging/tool-removal assertions remain on Perplexity's public typed
-builder, whose retirement is registered in Phase 11.
+**Last landed — 2026-11-29, Phase 6 slice 15: Hyperbolic Chat replay adoption.**
+Configured direct/routed wires now use the shared target/native encoder and
+inherit the pinned `None` body policy. Native reasoning, opaque parts, raw
+fields, empty turns and content arrays survive. The explicit old `Hyperbolic`
+rewrite tag stays outside native adoption as a registered compatibility door;
+its existing array/tool-removal assertions remain unchanged. Eight red-first
+examples cover current/foreign/stale/failed turns, exact tool-to-text history,
+model/media policy, route/auth and both encoded driver paths. The HTTP wrapper
+now asserts exact native tool-history projection instead of deleting the exchange.
 
-**Pick up next: Hyperbolic Chat replay-target adoption.** Follow the
-[bounded handoff](parity/next/hyperbolic-chat.md). Its pinned dialect inherits
-no native Chat body rewrite; the local `Hyperbolic` sanitizer is legacy behavior
-to reconcile before adoption. Reuse the shared target/encoder and media policy.
-Then move Groq, Mira, llama.cpp, Moonshot and Hugging Face's nontrivial typed
-rewrites onto the native path. Responses, native decoder/writer integration,
-citations and adoption guards follow; Phases 7–14 still wait.
+**Pick up next: Groq Chat replay-target adoption.** Follow the
+[bounded handoff](parity/next/groq-chat.md). Its pinned dialect also inherits the
+Chat defaults; compare the old `GroqCompoundTools` preparation and decoder
+quirks before carrying any legacy behavior forward. Reuse the shared encoder,
+and retire obsolete transforms or register remaining compatibility explicitly.
+Mira, llama.cpp, Moonshot and Hugging Face follow, one reconciled adopter per
+feature; then Responses, native decoder/writer integration, citations and guards.
+Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -70,16 +70,16 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 652 lint files, 4,917 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-perplexity-replay-final.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 652 lint files, 4,925 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-hyperbolic-replay-final.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,173 ported / 170 divergences / 723 missing; ceiling 667.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Hyperbolic: reconcile its legacy sanitizer with the pinned no-op body path.
-   Then move the five nontrivial typed rewrites onto the native path and adopt
-   them, one atomic feature at a time.
+1. Groq, then Mira, llama.cpp, Moonshot and Hugging Face: reconcile each legacy
+   preparation/body policy with the pinned source and adopt it, one atomic
+   feature at a time. Do not re-port an obsolete transformation by assumption.
 2. Adopt the Responses wire's policy and finish the native decoder/writer
    integration, citations and the source adoption guards. Synthetic stored-native
    characterization does not sign off the original decoder/dialect history tests.
@@ -88,7 +88,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **652 lint files; 4,917 examples; 4,066 inventory rows**.
+Last measured green: **652 lint files; 4,925 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -121,11 +121,11 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-Perplexity Chat replay adoption: eight characterization examples, selective
-native text flattening and both encoded routed-driver paths; all four gates
-green. Slices 5–13 adopted OpenAI, Azure, every no-rewrite dialect, Mistral,
-DeepSeek and OpenRouter. Completed-slice evidence is in Phase 6 of [v44.md](v44.md);
-older evidence is in the [history index](parity/history/README.md).
+Hyperbolic Chat replay adoption: eight characterization examples, the inherited
+no-op body policy and both encoded routed-driver paths; all four gates green.
+Slices 5–14 adopted the earlier Chat targets/finalizers. Completed-slice evidence
+is in Phase 6 of [v44.md](v44.md); older evidence is in the
+[history index](parity/history/README.md).
 
 ## Session continuity
 

@@ -1,8 +1,10 @@
-# Next feature: Hyperbolic Chat replay-target adoption
+# Completed feature recipe: Hyperbolic Chat replay-target adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 14 (Perplexity).
-Read [the live roadmap](../../parity.md), then only Phase 6's current item and
-deferrals in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 15).** Retained pre-adoption
+recipe/evidence. The configured dialect now inherits the pinned no-op rewrite;
+its explicit old rewrite tag remains registered compatibility. Read Phase 6 of
+[v44.md](../../v44.md) for landed evidence and [the live roadmap](../../parity.md)
+for current counts/order. Next: [Groq Chat](groq-chat.md).
 
 ## Resume and source
 

@@ -1,10 +1,8 @@
 require "../../spec_helper"
 
-# The Hyperbolic completion model on the v0.43 wire (upstream #2538): both
-# modes drive `ChatWire` with Hyperbolic's dialect quirks — no tools, no
-# structured output, and the plain-text history rewrite that strips the
-# tool-exchange remnants a shared history may carry — so a tool turn never
-# reaches the endpoint, and a stream ends with the folded terminal record.
+# Both Hyperbolic modes use the shared native-history wire. Unsupported tool
+# exchanges become display text during preparation, the pinned body rewrite is
+# a no-op, and a stream ends with the folded terminal record.
 private def hyperbolic_wire_chat(&handler : JSON::Any -> NamedTuple(content_type: String, body: String))
   server = FakeOpenAIChatServer.new(&handler)
   http_server = server.http_server
@@ -39,7 +37,7 @@ private def hyperbolic_wire_tool_history : Crig::Completion::Request::Completion
 end
 
 describe Crig::Providers::Hyperbolic::CompletionModel do
-  it "strips the tool exchange and advertises no tools" do
+  it "projects the tool exchange as exact text and advertises no tools" do
     server, http, client = hyperbolic_wire_chat do |_request|
       {
         content_type: "application/json",
@@ -57,7 +55,12 @@ describe Crig::Providers::Hyperbolic::CompletionModel do
     posted = server.requests.first
     roles = posted["messages"].as_a.map { |message| message["role"].as_s }
     roles.should_not contain("tool")
-    roles.should eq(["user", "user"])
+    roles.should eq(["user", "assistant", "user"])
+    posted["messages"].should eq(JSON.parse(%([
+      {"role":"user","content":"look it up"},
+      {"role":"assistant","content":"[called tool lookup with {\\"q\\":1}]"},
+      {"role":"user","content":[{"type":"text","text":"[tool call_1 result] the answer"},{"type":"text","text":"thanks"}]}
+    ])))
     posted.as_h.has_key?("tools").should be_false
     response.choice.first.text.not_nil!.text.should eq("plain answer")
     response.provider.should eq("hyperbolic")

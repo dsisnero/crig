@@ -236,10 +236,9 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
-        # Both modes go through the v0.43 wire with Hyperbolic's dialect quirks
-        # (upstream #2538): no tools or structured output, and the plain-text
-        # history rewrite that strips tool-exchange remnants, so one decoder
-        # folds both reply shapes and a stream carries the folded turn.
+        # Both modes use the shared native-history Chat wire with Hyperbolic's
+        # no-op body policy. Unsupported tools become display text during
+        # preparation; one decoder folds both reply shapes.
         def completion(request : Crig::Completion::Request::CompletionRequest)
           span = Crig::Span.chat_span("hyperbolic", @model, request.preamble, nil)
           response = wire_model.call(request)

@@ -213,13 +213,12 @@ module Crig
             end
 
             # Hyperbolic has no tool calling, its structured-output support is
-            # unverified, and its vision models need content arrays.
+            # unverified, and native Chat inherits the no-op body rewrite.
             def self.hyperbolic : self
               new(
                 supports_tools: false,
                 supports_response_format: false,
                 completion_path: "/v1/chat/completions",
-                rewrite: BodyRewrite::Hyperbolic,
               )
             end
 

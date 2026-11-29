@@ -117,7 +117,7 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
     body["messages"].as_a[0]["content"].as_a.map { |part| part["type"].as_s }.should eq(["text", "image_url"])
   end
 
-  it "keeps every content array for Hyperbolic" do
+  it "keeps the explicit legacy Hyperbolic rewrite's arrays and tool removal" do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         plain_text_user(
@@ -129,9 +129,17 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
       ],
     )
 
+    # Native Hyperbolic now inherits None. The old explicit rewrite tag is a
+    # compatibility door, registered for Phase 11 retirement.
+    wire = plain_text_wire("hyperbolic", Crig::Providers::OpenAI::Wire::Chat::Quirks.new(
+      supports_tools: false,
+      supports_response_format: false,
+      completion_path: "/v1/chat/completions",
+      rewrite: Crig::Providers::OpenAI::Wire::Chat::BodyRewrite::Hyperbolic,
+    ))
+    wire.describe.replay.should be_nil
     body = plain_text_body(
-      plain_text_wire("hyperbolic", Crig::Providers::OpenAI::Wire::Chat::Quirks.hyperbolic)
-        .encode(request, Crig::Wire::Mode::Unary)
+      wire.encode(request, Crig::Wire::Mode::Unary)
     )
 
     messages = body["messages"].as_a

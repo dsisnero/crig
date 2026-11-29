@@ -43,8 +43,8 @@ module Crig
             # Perplexity: flatten only arrays whose parts all have type `text`.
             # Native finalization leaves roles and every other field unchanged.
             Perplexity
-            # Hyperbolic: tool-exchange remnants stripped, content-part arrays
-            # kept (its vision models need them).
+            # Legacy Hyperbolic compatibility: strip tool-exchange remnants and
+            # keep content arrays. The configured native dialect uses None.
             Hyperbolic
             # llama.cpp: refuse a specific-function tool choice, which
             # `llama-server` silently treats as `auto`.

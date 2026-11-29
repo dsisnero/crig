@@ -174,25 +174,25 @@ module Crig
               Dialects::DEEPSEEK.name,
               Dialects::OPENROUTER.name,
               Dialects::PERPLEXITY.name,
+              Dialects::HYPERBOLIC.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
-            # `Chat` and applies each dialect's rewrite to the finished body, so a
-            # dialect whose typed `prepare` step is a no-op can take the native
-            # history; one whose rewrite would be lost there (Groq, Mira,
-            # llama.cpp, Moonshot, Hugging Face) stays on its registered legacy
-            # path until that step moves into the body pass.
+            # `Chat`. A dialect adopts once both its preparation and native body
+            # policy are ready. Nontrivial typed branches and the explicit old
+            # Hyperbolic rewrite tag keep their registered compatibility path;
+            # Hyperbolic's configured dialect now inherits the pinned no-op.
             def replay_target : ReplayTarget?
-              ReplayTarget.new(self) if body_rewrite_only? && ADOPTED_DIALECTS.includes?(provider_name)
+              ReplayTarget.new(self) if native_history_ready? && ADOPTED_DIALECTS.includes?(provider_name)
             end
 
-            # Whether this dialect's rewrite needs nothing from the typed request
-            # that the native history encoder would bypass.
-            private def body_rewrite_only? : Bool
+            # Whether preparation and the selected body policy support native
+            # history instead of a retained typed compatibility contract.
+            private def native_history_ready? : Bool
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?
                 true
-              in .groq_compound_tools?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?
+              in .groq_compound_tools?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?, .hyperbolic?
                 false
               end
             end
