@@ -1,11 +1,7 @@
 require "../../spec_helper"
 
-# The Groq completion model's unary path on the v0.43 wire (upstream #2538):
-# `completion` drives `ChatWire` with Groq's dialect quirks, so one turn
-# normalizes the way a stream of the same turn does — including the hidden
-# reasoning the legacy unary conversion dropped — while the dialect's rules
-# (legacy output cap, compound-tool rewrite, reasoning stripped from replayed
-# assistant turns) stay in the wire's `BodyRewrite`.
+# Groq's public model uses the configured v0.44 Chat wire, including native
+# replay and shared passthrough tools. Legacy output caps remain supported.
 private def groq_wire_chat(&handler : JSON::Any -> NamedTuple(content_type: String, body: String))
   server = FakeOpenAIChatServer.new(&handler)
   http_server = server.http_server

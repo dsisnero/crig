@@ -290,10 +290,9 @@ module Crig
           Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
         end
 
-        # A unary turn goes through the v0.43 wire with Groq's dialect quirks
-        # (upstream #2538): one decoder for both reply shapes, the legacy
-        # output cap, the compound-tool/reasoning body rewrite, and the
-        # transport's status/headers/request id on a refusal.
+        # A unary turn goes through the configured v0.44 Chat wire: native
+        # replay, the legacy output cap and the shared passthrough tool array,
+        # with transport status/headers/request id on a refusal.
         def completion(request : Crig::Completion::Request::CompletionRequest)
           # Pass-through parameters are validated before they travel.
           if params = request.additional_params

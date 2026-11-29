@@ -329,7 +329,9 @@ module Crig
         # when a frame named one, else the id it issued.
         provider_id = draft.call_id.presence || (draft.provider_issued? ? draft.id : nil)
         function = Crig::Completion::ToolFunction.new(draft.name, parsed)
-        function.invalid_arguments = draft.invalid_arguments
+        if invalid = draft.invalid_arguments
+          function.invalid_arguments = invalid
+        end
         call = Crig::Completion::ToolCall.new(
           draft.id,
           function,

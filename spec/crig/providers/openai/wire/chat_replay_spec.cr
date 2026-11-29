@@ -117,8 +117,10 @@ describe "OpenAI Chat target-aware replay" do
     body["tools"][0]["function"]["name"].as_s.should eq("lookup")
   end
 
-  it "leaves other dialects on their explicitly registered adoption path" do
-    chat_wire_config(provider: "groq").chat("model").describe.replay.should be_nil
+  it "adopts Groq while retaining explicit legacy policies outside native replay" do
+    chat_wire_config(provider: "groq").chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
+    legacy = RW::Chat::Quirks.new(rewrite: RW::Chat::BodyRewrite::GroqCompoundTools)
+    chat_wire_config(provider: "groq", quirks: legacy).chat("model").describe.replay.should be_nil
     chat_wire_config(quirks: RW::Chat::Quirks.moonshot).chat("model").describe.replay.should be_nil
   end
 

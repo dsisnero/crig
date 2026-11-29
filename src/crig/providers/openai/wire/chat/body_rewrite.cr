@@ -20,10 +20,8 @@ module Crig
           enum BodyRewrite
             # Send the OpenAI-compatible body unchanged.
             None
-            # Groq: fold `additional_params.tools` (its compound-system native
-            # tools) into `compound_custom.enabled_tools` so they do not
-            # clobber the function-tool array on serialization, and replay
-            # assistant turns without `reasoning_content`, which Groq rejects.
+            # Legacy Groq compatibility: compound-tool folding and reasoning
+            # stripping. Configured v0.44 Groq uses None; Phase 11 retires this.
             GroqCompoundTools
             # Mistral: `any` for a forced tool choice, the choice relaxed to
             # `auto` beside a structured response format, its own content

@@ -143,14 +143,10 @@ module Crig
               )
             end
 
-            # Groq states a whole tool call in one chunk, was never observed
-            # to reject the legacy cap, and rewrites native tools and
-            # reasoning turns the way its compound system expects.
+            # v0.44 GROQ inherits the shared Chat policy. The explicit old
+            # GroqCompoundTools tag remains a Phase 11 compatibility surface.
             def self.groq : self
-              new(
-                emits_complete_single_chunk_tool_calls: true,
-                rewrite: BodyRewrite::GroqCompoundTools,
-              )
+              new
             end
 
             # DeepSeek states a whole tool call in one chunk, rejects the

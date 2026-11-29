@@ -360,7 +360,8 @@ require "../spec_helper"
 # and five original unknown-finish policy cells.
 # Then 669 -> 668 with Phase 6 slice 5: legal_call_id for the OpenAI Chat adopter.
 # Then 668 -> 667 with Phase 6 slice 7: Moonshot's unlisted-id image rule.
-private LEDGER_UNTRIAGED_LIMIT = 667
+# Then 667 -> 666 with Phase 6 slice 16: the original shared Chat raw-tools test.
+private LEDGER_UNTRIAGED_LIMIT = 666
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

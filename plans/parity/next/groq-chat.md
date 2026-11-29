@@ -1,8 +1,12 @@
-# Next feature: Groq Chat replay-target adoption
+# Completed feature recipe: Groq Chat replay-target adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 15 (Hyperbolic).
-Read [the live roadmap](../../parity.md) and only Phase 6's current item/deferrals
-in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 16).** Retained recipe/evidence.
+Configured Groq inherits pinned defaults and uses the shared target/encoder;
+raw tools append unchanged on adopted Chat wires. The explicit old rewrite and
+public typed surface have registered retirement. Twelve replay cases, four
+shared tool cases and one streamed-argument case pass; the original two-wire
+passthrough-tools test is ported. Follow [the live roadmap](../../parity.md) for
+counts/order. Next: [Mira Chat](mira-chat.md).
 
 ## Resume and source
 

@@ -175,6 +175,7 @@ module Crig
               Dialects::OPENROUTER.name,
               Dialects::PERPLEXITY.name,
               Dialects::HYPERBOLIC.name,
+              Dialects::GROQ.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -227,7 +228,7 @@ module Crig
               if target = replay_target
                 messages = HistoryEncoder.new(target).messages(request)
                 has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
-                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result)
+                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true)
                 body = typed.to_body(modern_output_cap?(typed.model), messages)
               else
                 typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
@@ -390,7 +391,8 @@ module Crig
               end
             end
 
-            # Groq rejects `reasoning_content` on an assistant message.
+            # Legacy Groq custom policy; configured v0.44 Groq replays native
+            # reasoning unchanged. Phase 11 retires this compatibility helper.
             private def strip_assistant_reasoning(
               typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
             ) : Crig::Providers::OpenAI::Chat::CompletionRequest
@@ -483,7 +485,8 @@ module Crig
               )
             end
 
-            # Groq's compound-system native tools arrive through
+            # Legacy Groq custom policy (not the configured v0.44 default).
+            # Compound-system native tools arrive through
             # `additional_params.tools`; left there they would clobber the
             # function-tool array on serialization, so they are folded into
             # `compound_custom.enabled_tools`, a set keyed by tool type.

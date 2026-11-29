@@ -1,3 +1,4 @@
+require "./wire/chat/passthrough_tools"
 require "http/client"
 require "./wire/chat/reasoning_detail"
 
@@ -1663,8 +1664,8 @@ module Crig
 
           # The Chat `tool_choice`, or nil when no tool is advertised: the wire
           # refuses a choice beside an empty `tools` (upstream #2613).
-          private def self.tool_choice_from(request_choice : Crig::Completion::ToolChoice?, tools : Array(ToolDefinition)) : ToolChoice?
-            return if tools.empty?
+          private def self.tool_choice_from(request_choice : Crig::Completion::ToolChoice?, tools : Array(ToolDefinition), raw_tools_present : Bool = false) : ToolChoice?
+            return if tools.empty? && !raw_tools_present
 
             request_choice.try do |choice|
               case choice.kind
@@ -1747,12 +1748,12 @@ module Crig
             additional_params : JSON::Any?,
             output_schema : JSON::Any?,
             params : OpenAIRequestParams,
-            tools : Array(ToolDefinition),
+            has_tools : Bool,
             history_has_tool_result : Bool,
           ) : JSON::Any?
             return additional_params unless output_schema
             return additional_params unless params.supports_response_format?
-            return additional_params unless params.response_format_with_tools? || tools.empty? || history_has_tool_result
+            return additional_params if has_tools && !params.response_format_with_tools? && !history_has_tool_result
 
             schema = OpenAI.sanitize_schema(output_schema)
             response_format = OpenAI.build_json_any do |json|
@@ -1822,7 +1823,7 @@ module Crig
 
           # Shared tool/schema body construction after history has one encoder.
           # The native Chat path supplies its JSON history directly to to_body.
-          def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool) : self
+          def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool, *, native_tools : Bool = false) : self
             OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
 
             tools = if params.supports_tools?
@@ -1834,19 +1835,15 @@ module Crig
                       [] of ToolDefinition
                     end
 
-            # A mixed `additional_params.tools` array splits by shape:
-            # function tools merge into the typed array (left in the
-            # flattened params they would replace it at serialization), while
-            # native entries stay behind for the dialect's own rewrite
-            # (upstream #1890).
-            additional_params = merge_function_tools(
-              request.additional_params,
-              tools,
-              params.supports_tools?,
-            )
-
-            # The wire refuses a `tool_choice` beside an empty `tools`.
-            tool_choice = tool_choice_from(request.tool_choice, tools)
+            # Native wires append every passthrough tool unchanged. The typed
+            # compatibility path retains its older split-by-shape conversion.
+            additional_params = if native_tools
+                                  Wire::Chat::PassthroughTools.merge(request.additional_params, tools)
+                                else
+                                  merge_function_tools(request.additional_params, tools, params.supports_tools?)
+                                end
+            raw_tools_present = native_tools && !!additional_params.try(&.["tools"]?).try(&.as_a?).try { |entries| !entries.empty? }
+            tool_choice = params.supports_tools? ? tool_choice_from(request.tool_choice, tools, raw_tools_present) : nil
 
             # Defer `response_format` until a tool result exists unless the
             # dialect supports both at once (upstream #2613).
@@ -1854,7 +1851,7 @@ module Crig
               additional_params,
               request.output_schema,
               params,
-              tools,
+              !tools.empty? || raw_tools_present,
               history_has_tool_result,
             )
 

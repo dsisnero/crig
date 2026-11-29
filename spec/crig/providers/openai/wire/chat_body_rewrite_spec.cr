@@ -40,6 +40,14 @@ private def body_rewrite_history(issuer : String) : Crig::Completion::Request::C
   )
 end
 
+# Retained v0.43 custom entrypoint; configured v0.44 Groq inherits None.
+private def body_rewrite_legacy_groq
+  Crig::Providers::OpenAI::Wire::Chat::Quirks.new(
+    emits_complete_single_chunk_tool_calls: true,
+    rewrite: Crig::Providers::OpenAI::Wire::Chat::BodyRewrite::GroqCompoundTools,
+  )
+end
+
 private def body_rewrite_tool(name : String, description : String) : Crig::Completion::ToolDefinition
   Crig::Completion::ToolDefinition.new(
     name,
@@ -71,7 +79,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
 
   it "replays a reasoning turn without reasoning_content where the dialect rejects it" do
     groq = body_rewrite_body(
-      body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
+      body_rewrite_wire("groq", body_rewrite_legacy_groq)
         .encode(body_rewrite_history("groq"), Crig::Wire::Mode::Unary)
     )
     assistant = groq["messages"].as_a[1]
@@ -97,7 +105,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
     )
 
     body = body_rewrite_body(
-      body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
+      body_rewrite_wire("groq", body_rewrite_legacy_groq)
         .encode(request, Crig::Wire::Mode::Unary)
     )
 
@@ -115,7 +123,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
     )
 
     error = expect_raises(Crig::EncodeError) do
-      body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
+      body_rewrite_wire("groq", body_rewrite_legacy_groq)
         .encode(request, Crig::Wire::Mode::Unary)
     end
     error.message.to_s.should contain("Invalid OpenAI Chat Completions `additional_params.tools` payload")

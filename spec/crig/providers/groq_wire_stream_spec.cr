@@ -1,7 +1,6 @@
 require "../../spec_helper"
 
-# The Groq completion model's streaming path on the v0.43 wire (upstream
-# #2538): `stream` drives `ChatWire` with Groq's dialect quirks, and
+# The Groq completion model's streaming path on the configured v0.44 wire: `stream` drives `ChatWire` with Groq's dialect quirks, and
 # `WireChoices` presents the wire's events in the legacy choice vocabulary.
 # Groq spells streamed thinking `reasoning`, which the shared delta reads; the
 # folded turn supplies a terminal record the legacy parser never produced.
