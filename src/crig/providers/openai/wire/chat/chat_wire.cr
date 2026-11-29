@@ -8,6 +8,7 @@ require "./document"
 require "./mistral_body"
 require "./deepseek_body"
 require "./openrouter_body"
+require "./perplexity_body"
 require "./projection"
 require "./replay_target"
 require "./history_encoder"
@@ -172,6 +173,7 @@ module Crig
               Dialects::MISTRAL.name,
               Dialects::DEEPSEEK.name,
               Dialects::OPENROUTER.name,
+              Dialects::PERPLEXITY.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -378,7 +380,11 @@ module Crig
               in .mira?
                 sanitize_plain_text_history(body, {"\n", false}, strip_names: true, merge_same_role: false)
               in .perplexity?
-                sanitize_plain_text_history(body, {"\n", true}, strip_names: false, merge_same_role: true)
+                if replay_target
+                  PerplexityBody.apply(body)
+                else
+                  sanitize_plain_text_history(body, {"\n", true}, strip_names: false, merge_same_role: true)
+                end
               in .hyperbolic?
                 sanitize_plain_text_history(body, nil, strip_names: false, merge_same_role: false)
               end

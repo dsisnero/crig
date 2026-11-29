@@ -40,8 +40,8 @@ module Crig
             # content-part arrays flattened, and pass-through parameters
             # dropped.
             Mira
-            # Perplexity: plain text history with strict user/assistant
-            # alternation (same-role turns merge), text-only arrays flattened.
+            # Perplexity: flatten only arrays whose parts all have type `text`.
+            # Native finalization leaves roles and every other field unchanged.
             Perplexity
             # Hyperbolic: tool-exchange remnants stripped, content-part arrays
             # kept (its vision models need them).

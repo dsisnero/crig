@@ -1,8 +1,10 @@
-# Next feature: Perplexity Chat replay-target adoption
+# Completed feature recipe: Perplexity Chat replay-target adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 13 (OpenRouter).
-Start at [the live roadmap](../../parity.md), then only Phase 6's current item and
-deferrals in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 14).** Retained pre-adoption
+recipe/evidence. Native finalization now only joins tagged text arrays; role
+merging/tool removal remain on registered typed compatibility paths. Read Phase
+6 of [v44.md](../../v44.md) for landed evidence and [the live roadmap](../../parity.md)
+for current counts/order. Next: [Hyperbolic Chat](hyperbolic-chat.md).
 
 ## Resume and source
 

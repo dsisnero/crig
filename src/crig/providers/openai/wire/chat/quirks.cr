@@ -200,8 +200,9 @@ module Crig
               )
             end
 
-            # Perplexity takes only system/user/assistant text with strict
-            # alternation, and reports usage without a stream options chunk.
+            # Perplexity has no tool/structured-output support and reports usage
+            # without a stream options chunk. Native replay shapes history before
+            # its selective text-array finalizer runs.
             def self.perplexity : self
               new(
                 supports_tools: false,

@@ -6,9 +6,13 @@ module Crig
         # one string, joining with `separator`. With `only_if_all_text`, a
         # content array holding any non-textual part is left as-is. Refusals
         # are textual content too (upstream #2613).
-        def self.flatten_text_content_parts(content : JSON::Any, separator : String, only_if_all_text : Bool) : JSON::Any
+        # Native wire rewrites read only `text`; the default retains the public
+        # typed helper's refusal-as-text compatibility contract.
+        def self.flatten_text_content_parts(content : JSON::Any, separator : String, only_if_all_text : Bool, text_field_only : Bool = false) : JSON::Any
           parts = content.as_a? || return content
-          texts = parts.map { |part| part_text(part) }
+          texts = parts.map do |part|
+            text_field_only ? part.as_h?.try(&.["text"]?).try(&.as_s?) : part_text(part)
+          end
           return content if only_if_all_text && texts.any?(Nil)
 
           JSON::Any.new(texts.compact.join(separator))

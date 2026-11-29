@@ -7,6 +7,8 @@ require "../../../../spec_helper"
 # `sanitize_plain_text_history`): a gateway that takes only text turns loses
 # the tool exchange, and the three dialects differ in whether content arrays
 # flatten, whether names are stripped, and whether same-role turns merge.
+# Perplexity now uses its pinned native finalizer; the old role-merging cell
+# below belongs to the retained public typed builder (Phase 11 retirement).
 private def plain_text_wire(provider : String, quirks : Crig::Providers::OpenAI::Wire::Chat::Quirks) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
   chat_wire_config(provider: provider, quirks: quirks).chat("m")
 end
@@ -35,7 +37,7 @@ private def plain_text_user(*parts : Crig::Completion::UserContent) : Crig::Comp
   )
 end
 
-describe "OpenAI Chat wire plain-text history rewrites (v0.43)" do
+describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
   it "drops the tool exchange and pass-through parameters for Mira" do
     request = Crig::Completion::Request::CompletionRequest.new(
       preamble: "rules",
@@ -80,7 +82,7 @@ describe "OpenAI Chat wire plain-text history rewrites (v0.43)" do
     body["messages"].as_a[0]["content"].as_s.should eq("first\nsecond")
   end
 
-  it "merges same-role turns and flattens text-only arrays for Perplexity" do
+  it "keeps the legacy Perplexity typed builder's role merging and tool removal" do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         plain_text_user(Crig::Completion::UserContent.text("first")),
@@ -90,10 +92,7 @@ describe "OpenAI Chat wire plain-text history rewrites (v0.43)" do
       ],
     )
 
-    body = plain_text_body(
-      plain_text_wire("perplexity", Crig::Providers::OpenAI::Wire::Chat::Quirks.perplexity)
-        .encode(request, Crig::Wire::Mode::Unary)
-    )
+    body = Crig::Providers::Perplexity::PerplexityCompletionRequest.from_request("m", request).to_json_value
 
     messages = body["messages"].as_a
     messages.size.should eq(1)
