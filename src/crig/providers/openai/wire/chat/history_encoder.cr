@@ -42,7 +42,9 @@ module Crig::Providers::OpenAI::Wire::Chat
 
     private def flush_user(messages : Array(JSON::Any), pending : Array(C::UserContent)) : Nil
       return if pending.empty?
-      Message.from_core_message(C::Message.user(pending)).each { |entry| messages << entry.to_json_value }
+      # The native user-part contract includes linked PDFs on fetching dialects;
+      # the adapter has already applied the target's encodes/media policy.
+      Message.from_core_message(C::Message.user(pending), allow_linked_pdfs: true).each { |entry| messages << entry.to_json_value }
       pending.clear
     end
 

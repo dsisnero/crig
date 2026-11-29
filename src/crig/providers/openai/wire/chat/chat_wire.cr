@@ -171,6 +171,7 @@ module Crig
               Dialects::XIAOMIMIMO.name,
               Dialects::MISTRAL.name,
               Dialects::DEEPSEEK.name,
+              Dialects::OPENROUTER.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -367,7 +368,13 @@ module Crig
               in .deep_seek?
                 DeepSeekBody.apply(body)
               in .open_router?
-                OpenRouterBody.apply(body, @prompt_caching)
+                if replay_target
+                  # The pinned native rewrite is a no-op. Keep only the legacy
+                  # cache knob's marker until its Phase 11 mapping/retirement.
+                  @prompt_caching ? OpenRouterBody.cache(body) : body
+                else
+                  OpenRouterBody.apply(body, @prompt_caching)
+                end
               in .mira?
                 sanitize_plain_text_history(body, {"\n", false}, strip_names: true, merge_same_role: false)
               in .perplexity?

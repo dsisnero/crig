@@ -1016,12 +1016,15 @@ module Crig
 
           # The `file` part a PDF or provider file-id document becomes, or a
           # literal text part for a non-PDF document (upstream #2613).
-          private def self.document_user_content(document : Crig::Completion::Document) : UserContent
+          private def self.document_user_content(document : Crig::Completion::Document, allow_linked_pdfs : Bool) : UserContent
             data = document.data
             if data.kind.file_id?
               return UserContent.file(FileData.new(file_id: data.string_value))
             end
             if document.media_type == Crig::Completion::DocumentMediaType::PDF
+              if allow_linked_pdfs && data.kind.url?
+                return UserContent.file(FileData.new(file_data: data.string_value, filename: "document.pdf"))
+              end
               unless data.kind.base64?
                 raise Crig::EncodeError.request("A PDF document must be base64 or a provider file id")
               end
@@ -1047,6 +1050,7 @@ module Crig
             supports_image_tool_results : Bool = false,
             issuers : Array(String) = [Crig::Providers::OpenAI::ISSUER],
             reasoning_details : Bool = false,
+            allow_linked_pdfs : Bool = false,
           ) : Array(self)
             case message.role
             in .user?
@@ -1076,7 +1080,7 @@ module Crig
                   end
                 in .document?
                   document = user_content.document || raise Crig::EncodeError.request("Missing document content")
-                  pending_user_content << document_user_content(document)
+                  pending_user_content << document_user_content(document, allow_linked_pdfs)
                 in .audio?
                   audio = user_content.audio || raise Crig::EncodeError.request("Missing audio content")
                   case audio.data.kind

@@ -5,14 +5,14 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** DeepSeek Chat replay-target adoption
-  (2026-11-29, Phase 6 slice 12).
+- **Last landed:** OpenRouter Chat replay-target adoption
+  (2026-11-29, Phase 6 slice 13).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
-  Mistral and DeepSeek have landed.
-- **Next up:** OpenRouter Chat replay adoption, then Perplexity and Hyperbolic;
+  Mistral, DeepSeek and OpenRouter have landed.
+- **Next up:** Perplexity Chat replay adoption, then Hyperbolic;
   typed rewrites, Responses, the native decoder and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
@@ -29,7 +29,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: OpenRouter Chat](parity/next/openrouter-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: Perplexity Chat](parity/next/perplexity-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -43,25 +43,23 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-29, Phase 6 slice 12: DeepSeek Chat replay adoption.**
-The configured direct/routed DeepSeek wire now uses the shared target and native
-history encoder. Native reasoning and signatures replay only for a current own
-turn; foreign/stale turns rebuild canonically and failed turns are omitted.
-The existing finalizer now matches the pin: it removes forced choices only when
-the merged model/thinking mode enables thinking, without mutating messages or
-injecting empty content/call indexes. Eight new characterization examples cover
-those rules, call/result identity, media downgrades and encoded requests through
-both driver paths. The old public typed builder still has its compatibility
-contract; retirement is registered in Phase 11.
+**Last landed — 2026-11-29, Phase 6 slice 13: OpenRouter Chat replay adoption.**
+Direct/routed wires, including the legacy cache flag, use the shared target and
+native history encoder. Native finalization preserves reasoning/details,
+model-specific fields, opaque parts, image hints and raw messages. The old
+cache marker is reused without the old message rewrites; its mapped replacement
+and knob retirement remain registered in Phase 11. Nine replay examples cover
+own/foreign/stale/failed turns, paired ids, media, raw preferences and both driver
+paths with model/cache overrides. A tenth example verifies the shared linked-PDF
+fix on OpenRouter and Mistral; the legacy typed converter's default stays strict.
 
-**Pick up next: OpenRouter Chat replay-target adoption.** Follow the
-[bounded handoff](parity/next/openrouter-chat.md) for exact files and red-first
-cases. Compare its legacy body rewrite with the pinned native path before
-adoption; the table toggle alone does not establish correct finalization.
-Perplexity and Hyperbolic follow. Groq, Mira, llama.cpp, Moonshot and Hugging Face
-still need their nontrivial typed rewrites moved onto the native path before
-adoption. Responses, native decoder/writer integration, citations and adoption
-guards follow; Phases 7–14 still wait.
+**Pick up next: Perplexity Chat replay-target adoption.** Follow the
+[bounded handoff](parity/next/perplexity-chat.md). Compare pinned selective text
+flattening with the old `sanitize_plain_text_history` role/tool transformations;
+reuse the shared adapter/encoder and reconcile finalization before adopting.
+Hyperbolic follows. Groq, Mira, llama.cpp, Moonshot and Hugging Face still need
+their nontrivial typed rewrites moved onto the native path. Responses, native
+decoder/writer integration, citations and adoption guards follow; Phases 7–14 wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -71,14 +69,14 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 651 lint files, 4,899 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-deepseek-replay-final.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 651 lint files, 4,909 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-openrouter-replay-final.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,173 ported / 170 divergences / 723 missing; ceiling 667.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. OpenRouter, then Perplexity and Hyperbolic: reconcile each body-only rewrite
+1. Perplexity, then Hyperbolic: reconcile each body-only rewrite
    with the pinned native path. Adopt one dialect per atomic feature. Then
    move the five nontrivial typed rewrites onto the native path and adopt them.
 2. Adopt the Responses wire's policy and finish the native decoder/writer
@@ -89,7 +87,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **651 lint files; 4,899 examples; 4,066 inventory rows**.
+Last measured green: **651 lint files; 4,909 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -122,11 +120,11 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-DeepSeek Chat replay adoption: eight characterization examples, the pinned
-finalizer and both encoded routed-driver paths; all four gates green. Slices
-5–11 adopted OpenAI, Azure, every no-rewrite dialect and Mistral. Detailed
-completed-slice evidence is in Phase 6 of [v44.md](v44.md); older evidence is in
-the [history index](parity/history/README.md).
+OpenRouter Chat replay adoption: nine replay examples plus one shared linked-PDF
+example, native finalization and both encoded routed-driver paths; all four gates
+green. Slices 5–12 adopted OpenAI, Azure, every no-rewrite dialect, Mistral and
+DeepSeek. Completed-slice evidence is in Phase 6 of [v44.md](v44.md); older
+evidence is in the [history index](parity/history/README.md).
 
 ## Session continuity
 

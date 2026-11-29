@@ -2,21 +2,20 @@ require "../../../../spec_helper"
 
 # Ported from `providers/openai/completion/mod.rs`'s
 # `assistant_content_to_messages` (upstream #2538) behind the OPENROUTER
-# dialect's `reasoning_details` quirk: a dialect that takes structured
+# dialect's legacy `reasoning_details` quirk: a typed compatibility builder
 # reasoning replays a signed turn as `reasoning_details` entries — id, index,
 # signature and the encrypted blob — and folds it into `reasoning_content`
-# only where the dialect does not.
-private def details_wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire
-  chat_wire_config(
-    provider: "openrouter",
-    quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
-  ).chat("openai/gpt-5.2")
-end
+# only where the dialect does not. These v0.43 assertions belong to the public
+# typed builder, whose retirement is registered in Phases 8/11; the configured
+# native wire replays provider items instead of manufacturing them from issuers.
 
 private def details_body(history : Array(Crig::Completion::Message)) : JSON::Any
   request = Crig::Completion::Request::CompletionRequest.new(chat_history: history)
-  encoded = details_wire.encode(request, Crig::Wire::Mode::Unary)
-  JSON.parse(String.new(encoded.body.bytes.not_nil!))
+  params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
+    "openai/gpt-5.2", request, gateway: "openrouter",
+    upstream_reasoning_issuer: true, reasoning_details: true,
+  )
+  Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).to_json_value
 end
 
 private def details_assistant(*parts : Crig::Completion::AssistantContent) : Crig::Completion::Message
@@ -42,7 +41,7 @@ private def signed_reasoning(issuer : String = "openrouter") : Crig::Completion:
   )
 end
 
-describe "OpenAI Chat structured reasoning replay (v0.43)" do
+describe "OpenAI Chat typed compatibility structured reasoning replay (v0.43)" do
   it "replays signed reasoning as indexed details instead of display text" do
     body = details_body([
       Crig::Completion::Message.user("probe"),

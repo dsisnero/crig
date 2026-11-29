@@ -32,9 +32,9 @@ module Crig
             # DeepSeek: remove a forced tool choice while thinking is enabled.
             # Without an explicit mode, only `deepseek-chat` defaults it off.
             DeepSeek
-            # OpenRouter: ephemeral `cache_control` on the system prompt when
-            # prompt caching is on, the shared `reasoning_content` respelled
-            # `reasoning`, and the image fidelity hint dropped.
+            # OpenRouter's native body is unchanged. The legacy prompt-caching
+            # knob still adds its system marker pending Phase 11 retirement;
+            # old typed compatibility paths retain their message rewrites.
             OpenRouter
             # Mira's gateway: plain `{role, content}` history, names stripped,
             # content-part arrays flattened, and pass-through parameters

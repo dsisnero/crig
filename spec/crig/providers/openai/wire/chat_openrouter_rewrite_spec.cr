@@ -1,11 +1,8 @@
 require "../../../../spec_helper"
 
-# OpenRouter's Chat Completions body rewrite (characterization of upstream
-# `providers::openai::wire::chat::finalize_openrouter` and
-# `apply_openrouter_prompt_caching`, #2538; upstream pins the routes' caching
-# difference in `wire/route/tests.rs`): hidden reasoning is respelled
-# `reasoning`, image parts lose the shared fidelity hint, and prompt caching
-# marks the first system message with an ephemeral `cache_control`.
+# OpenRouter's native wire keeps the pinned history shape. The old raw helper
+# and prompt-caching knob are compatibility surfaces registered for Phase 11;
+# the knob must still mark the first system message without rewriting history.
 private def openrouter_wire(prompt_caching : Bool = false) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
   wire = chat_wire_config(
     provider: "openrouter",
@@ -20,33 +17,31 @@ private def openrouter_body(encoded : Crig::Wire::Encoded) : JSON::Any
   JSON.parse(String.new(bytes))
 end
 
-describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
-  it "replays hidden reasoning as structured details, not as a reasoning string" do
+private def openrouter_encode(wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire, request : Crig::Completion::Request::CompletionRequest)
+  prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+  wire.encode(prepared, Crig::Wire::Mode::Unary)
+end
+
+describe "OpenAI Chat wire OpenRouter finalization and compatibility" do
+  it "replays native reasoning details without inventing a reasoning string" do
+    reasoning = Crig::Completion::AssistantContent.reasoning("private chain")
+      .with_native(JSON.parse(%({"reasoning_details":[{"type":"reasoning.text","text":"private chain"}]})))
     history = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.user("think first"),
-        Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-            Crig::Completion::AssistantContent.reasoning("private chain", Crig::Completion::Issuer.new("openrouter"))
-              .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-            Crig::Completion::AssistantContent.text("visible")
-              .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          ]),
-        ),
+        Crig::Completion::Message.assistant(Crig::Completion::AssistantMessage.new(
+          [reasoning, Crig::Completion::AssistantContent.text("visible")],
+          Crig::Completion::Origin.new("openai.chat", "openrouter", "openai/gpt-5.2"),
+        )),
       ],
     )
 
-    body = openrouter_body(openrouter_wire.encode(history, Crig::Wire::Mode::Unary))
+    body = openrouter_body(openrouter_encode(openrouter_wire, history))
     assistant = body["messages"].as_a[1]
-    # The dialect takes structured reasoning, so the turn replays as details
-    # and neither reasoning key is written.
-    assistant["reasoning_details"].as_a.first["text"].as_s.should eq("private chain")
-    assistant.as_h.has_key?("reasoning").should be_false
-    assistant.as_h.has_key?("reasoning_content").should be_false
+    assistant.should eq(JSON.parse(%({"role":"assistant","content":"visible","reasoning_details":[{"type":"reasoning.text","text":"private chain"}]})))
   end
 
-  it "respells a reasoning_content key the shared message still carries" do
+  it "keeps the old raw helper's reasoning rename pending its registered retirement" do
     rewritten = Crig::Providers::OpenAI::Wire::Chat::OpenRouterBody.apply(JSON.parse(%({
       "messages": [{"role": "assistant", "content": "visible", "reasoning_content": "private chain"}]
     })), false)
@@ -56,7 +51,7 @@ describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
     assistant.as_h.has_key?("reasoning_content").should be_false
   end
 
-  it "drops the shared image fidelity hint" do
+  it "preserves the pinned native image fidelity hint" do
     history = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.new(
@@ -74,7 +69,7 @@ describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
     body = openrouter_body(openrouter_wire.encode(history, Crig::Wire::Mode::Unary))
     image = body["messages"].as_a[0]["content"].as_a[0]["image_url"]
     image["url"].as_s.should eq("https://x.invalid/a.png")
-    image.as_h.has_key?("detail").should be_false
+    image["detail"].as_s.should eq("high")
   end
 
   it "leaves the image hint alone for the OpenAI dialect" do
@@ -105,15 +100,15 @@ describe "OpenAI Chat wire OpenRouter rewrite (v0.43)" do
       chat_history: [Crig::Completion::Message.user("probe")],
     )
 
-    cached = openrouter_body(openrouter_wire(prompt_caching: true).encode(request, Crig::Wire::Mode::Unary))
+    cached = openrouter_body(openrouter_encode(openrouter_wire(prompt_caching: true), request))
     blocks = cached["messages"].as_a[0]["content"].as_a
     blocks.size.should eq(1)
     blocks[0]["type"].as_s.should eq("text")
     blocks[0]["text"].as_s.should eq("be brief")
     blocks[0]["cache_control"]["type"].as_s.should eq("ephemeral")
 
-    plain = openrouter_body(openrouter_wire.encode(request, Crig::Wire::Mode::Unary))
-    uncached = plain["messages"].as_a[0]["content"]
+    plain = openrouter_body(openrouter_encode(openrouter_wire, request))
+    uncached = plain["messages"].as_a[0]["content"].as_a.first
     uncached["text"].as_s.should eq("be brief")
     uncached.as_h.has_key?("cache_control").should be_false
   end

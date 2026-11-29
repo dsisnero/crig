@@ -5,9 +5,10 @@ module Crig
     module OpenAI
       module Wire
         module Chat
-          # OpenRouter's Chat Completions body rewrite (upstream
-          # `providers::openai::wire::chat::finalize_openrouter` and
-          # `apply_openrouter_prompt_caching`, #2538).
+          # OpenRouter's legacy typed-body compatibility rewrite (#2538).
+          # Pinned native `chat.rs::rewrite_body` leaves OpenRouter unchanged;
+          # only the cache marker below remains on that path until Phase 11
+          # maps the replacement and retires the old prompt-caching knob.
           #
           # The shared assistant message carries hidden reasoning under the
           # llama.cpp/DeepSeek key `reasoning_content`, while OpenRouter's
@@ -15,6 +16,13 @@ module Crig
           # omit the shared fidelity hint. Prompt caching marks the first
           # system message's last block with an ephemeral `cache_control`.
           module OpenRouterBody
+            # Preserve the old cache knob without rewriting native messages.
+            def self.cache(body : JSON::Any) : JSON::Any
+              map = body.as_h? || return body
+              apply_prompt_caching(map)
+              body
+            end
+
             # Rewrite one body in place. Routing preferences need no rewrite:
             # they reach the body through `additional_params.provider`.
             def self.apply(body : JSON::Any, prompt_caching : Bool) : JSON::Any

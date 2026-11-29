@@ -1,8 +1,11 @@
-# Next feature: OpenRouter Chat replay-target adoption
+# Completed feature recipe: OpenRouter Chat replay-target adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 12 (DeepSeek).
-Resume through [the live roadmap](../../parity.md), then Phase 6's current item
-and deferrals in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 13).** Retained recipe/evidence;
+its instructions describe pre-adoption work. Native message rewrites were
+bypassed, the cache marker was reused with Phase 11 retirement registered, and
+the linked-PDF gap was fixed through the shared converter. Landed evidence is
+in Phase 6 of [v44.md](../../v44.md); current counts/order are in
+[the live roadmap](../../parity.md). Next: [Perplexity Chat](perplexity-chat.md).
 
 ## Resume and existing seams
 
