@@ -31,7 +31,7 @@ private def mistral_prompt(*content : Crig::Completion::UserContent) : Crig::Com
   )
 end
 
-describe "OpenAI Chat wire Mistral rewrite (v0.43)" do
+describe "OpenAI Chat wire Mistral rewrite" do
   it "keeps text-only content as a plain string" do
     body = mistral_body(
       mistral_wire.encode(mistral_prompt(Crig::Completion::UserContent.text("just words")), Crig::Wire::Mode::Unary)
@@ -86,7 +86,7 @@ describe "OpenAI Chat wire Mistral rewrite (v0.43)" do
     error.message.to_s.should contain("Mistral cannot carry")
   end
 
-  it "gives an assistant turn its schema fields and drops hidden reasoning" do
+  it "keeps canonical text without injecting legacy assistant schema fields" do
     history = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.user("think first"),
@@ -104,12 +104,10 @@ describe "OpenAI Chat wire Mistral rewrite (v0.43)" do
 
     body = mistral_body(mistral_wire.encode(history, Crig::Wire::Mode::Unary))
     assistant = body["messages"].as_a[1]
-    assistant["content"].as_s.should eq("visible")
-    assistant["prefix"].as_bool.should be_false
-    assistant.as_h.has_key?("reasoning_content").should be_false
+    assistant.should eq(JSON.parse(%({"role":"assistant","content":"visible"})))
   end
 
-  it "spells a forced tool choice the way Mistral does" do
+  it "keeps the pinned Chat wire spelling of a forced tool choice" do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("use a tool")],
       tools: [
@@ -119,7 +117,7 @@ describe "OpenAI Chat wire Mistral rewrite (v0.43)" do
     )
 
     body = mistral_body(mistral_wire.encode(request, Crig::Wire::Mode::Unary))
-    body["tool_choice"].as_s.should eq("any")
+    body["tool_choice"].as_s.should eq("required")
   end
 
   it "relaxes a forced tool choice that rides beside a structured format" do

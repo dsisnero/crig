@@ -1,5 +1,6 @@
 require "./body_rewrite"
 require "./routing"
+require "../../../../completion/history/later_system"
 
 module Crig
   module Providers
@@ -31,6 +32,10 @@ module Crig
             # Xiaomi MiMo's thinking models take `reasoning_content` back on
             # every assistant message (pi).
             getter reasoning_field : String?
+            # Where a system message that arrives after the conversation's own
+            # leading ones goes: in place, folded into the leading one (pi's
+            # default on Mistral), or as a user turn.
+            getter later_system : Crig::Completion::History::LaterSystem
             # The dialect can answer a completion request with a bare JSON
             # string instead of a completion envelope (Mira).
             getter? accepts_bare_string_reply : Bool
@@ -73,6 +78,7 @@ module Crig
               @reliable_reasoning_count : Bool = true,
               @stream_include_usage : Bool = true,
               @reasoning_field : String? = nil,
+              @later_system : Crig::Completion::History::LaterSystem = Crig::Completion::History::LaterSystem::InPlace,
               @output_cap : OutputCap = OutputCap::Legacy,
               @supports_tools : Bool = true,
               @supports_response_format : Bool = true,
@@ -167,13 +173,15 @@ module Crig
             end
 
             # Mistral reports usage on its final chunk and rejects
-            # `stream_options`, states a whole tool call in one chunk, and
+            # `stream_options`, states a whole tool call in one chunk, folds a
+            # later system message into the leading one (pi's default), and
             # rewrites its body for its own content and assistant schema.
             def self.mistral : self
               new(
                 emits_complete_single_chunk_tool_calls: true,
                 stream_include_usage: false,
                 completion_path: "/v1/chat/completions",
+                later_system: Crig::Completion::History::LaterSystem::Leading,
                 rewrite: BodyRewrite::Mistral,
               )
             end

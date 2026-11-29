@@ -9,7 +9,8 @@ module Crig
           # Mistral's Chat Completions body rewrite (upstream
           # `providers::openai::wire::chat::finalize_mistral`, #2538).
           #
-          # Mistral takes text-only message content as a plain string and
+          # The native `finalize` door preserves the pinned provider parts.
+          # The legacy `apply` door takes text-only content as a plain string and
           # carries images, audio, documents and files as its own chunk array.
           # Content it has no chunk for fails here rather than reaching the API
           # with the part removed — the failure that used to drop an attached
@@ -21,6 +22,41 @@ module Crig
             DOCUMENT = "document_url"
             FILE     = "file"
             REFUSAL  = "refusal"
+
+            # The pinned native wire's finalizer. Unknown provider parts (including
+            # thinking) stay intact; only the shared media envelopes are rebuilt.
+            # `apply` below retains the public v0.43 typed compatibility contract.
+            def self.finalize(body : JSON::Any) : JSON::Any
+              map = body.as_h? || return body
+              relax_tool_choice(map)
+              map["messages"]?.try(&.as_a?).try &.each do |message|
+                parts = message.as_h?.try(&.["content"]?).try(&.as_a?)
+                parts.try &.map! { |part| native_chunk(part) }
+              end
+              body
+            end
+
+            private def self.native_chunk(part : JSON::Any) : JSON::Any
+              object = part.as_h? || return part
+              case object["type"]?.try(&.as_s?)
+              when IMAGE
+                JSON::Any.new({"type" => JSON::Any.new(IMAGE), IMAGE => object[IMAGE]? || JSON::Any.new(nil)})
+              when AUDIO
+                data = object[AUDIO]?.try(&.as_h?).try(&.["data"]?).try(&.as_s?)
+                JSON::Any.new({"type" => JSON::Any.new(AUDIO), AUDIO => JSON::Any.new(data)})
+              when FILE
+                file = object[FILE]?.try(&.as_h?)
+                if data = file.try(&.["file_data"]?).try(&.as_s?)
+                  name = file.try(&.["filename"]?).try(&.as_s?)
+                  JSON::Any.new({"type" => JSON::Any.new(DOCUMENT), DOCUMENT => JSON::Any.new(data), "document_name" => JSON::Any.new(name)})
+                else
+                  id = file.try(&.["file_id"]?).try(&.as_s?)
+                  JSON::Any.new({"type" => JSON::Any.new(FILE), "file_id" => JSON::Any.new(id)})
+                end
+              else
+                part
+              end
+            end
 
             # Rewrite one body in place: the forced tool-choice spelling and
             # relaxation, then every message's content and the assistant

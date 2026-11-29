@@ -172,6 +172,11 @@ module Crig::Providers::OpenAI::Wire::Chat
       "/id"
     end
 
+    # The dialect's own later-system policy (pinned `Chat::later_system`).
+    def later_system(_model : String) : H::LaterSystem
+      @wire.quirks.later_system
+    end
+
     def result_parts?(model : String) : Bool
       @wire.tool_result_array_content?
     end

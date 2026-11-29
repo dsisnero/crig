@@ -109,12 +109,14 @@ class WireSpecStreamTransport
   include Crig::Wire::Transport
 
   getter opened_count : Int32
+  getter payloads = [] of Crig::Wire::Encoded
 
   def initialize(@frames : Array(Crig::HttpClient::WireFrame), @request_id : String? = nil)
     @opened_count = 0
   end
 
   def send(payload : Crig::Wire::Encoded, exchange : Crig::Wire::Exchange) : Crig::Wire::Opening(Crig::HttpClient::WireFrame)
+    @payloads << payload
     Crig::Wire::Opening(Crig::HttpClient::WireFrame).new(-> {
       @opened_count += 1
       Crig::Wire::Opened(Crig::HttpClient::WireFrame).new(@frames).with_request_id(@request_id)

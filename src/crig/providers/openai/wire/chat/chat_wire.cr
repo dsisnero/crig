@@ -169,14 +169,28 @@ module Crig
               Dialects::ZAI.name,
               Dialects::MINIMAX.name,
               Dialects::XIAOMIMIMO.name,
+              Dialects::MISTRAL.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
-            # `Chat`; a dialect with a body rewrite stays on its registered
-            # legacy path until that rewrite runs ahead of the native history,
-            # and so does any dialect not yet listed here.
+            # `Chat` and applies each dialect's rewrite to the finished body, so a
+            # dialect whose typed `prepare` step is a no-op can take the native
+            # history; one whose rewrite would be lost there (Groq, Mira,
+            # llama.cpp, Moonshot, Hugging Face) stays on its registered legacy
+            # path until that step moves into the body pass.
             def replay_target : ReplayTarget?
-              ReplayTarget.new(self) if quirks.rewrite.none? && ADOPTED_DIALECTS.includes?(provider_name)
+              ReplayTarget.new(self) if body_rewrite_only? && ADOPTED_DIALECTS.includes?(provider_name)
+            end
+
+            # Whether this dialect's rewrite needs nothing from the typed request
+            # that the native history encoder would bypass.
+            private def body_rewrite_only? : Bool
+              case quirks.rewrite
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?
+                true
+              in .groq_compound_tools?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?
+                false
+              end
             end
 
             # The request to send for `request` in `mode`.
@@ -348,7 +362,7 @@ module Crig
               in .none?, .groq_compound_tools?, .llama_cpp?, .moonshot?, .hugging_face_router?
                 body
               in .mistral?
-                MistralBody.apply(body)
+                replay_target ? MistralBody.finalize(body) : MistralBody.apply(body)
               in .deep_seek?
                 DeepSeekBody.apply(body)
               in .open_router?

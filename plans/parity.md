@@ -5,15 +5,15 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** the remaining no-rewrite Chat adopters
-  (2026-11-28, Phase 6 slice 10).
+- **Last landed:** Mistral Chat replay-target adoption
+  (2026-11-29, Phase 6 slice 11).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
-  reasoning field and the Chat target/encoder for every no-rewrite dialect have
-  landed.
-- **Next up:** the rewrite dialects need the typed `prepare` seam on the target
-  path; then Responses, the native decoder and citations. See **Pick up here**.
+  reasoning field and the Chat target/encoder for every no-rewrite dialect plus
+  Mistral have landed.
+- **Next up:** DeepSeek Chat replay adoption, then the other body-only rewrites;
+  typed rewrites, Responses, the native decoder and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -29,6 +29,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
+| [Next: DeepSeek Chat](parity/next/deepseek-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -42,36 +43,23 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-28, Phase 6 slice 10: the remaining no-rewrite Chat
-adopters.** Together, Venice, Doubleword, Copilot, Z.AI, MiniMax and Xiaomi MiMo
-join `ChatWire::ADOPTED_DIALECTS`, so every dialect whose quirks set no body
-rewrite now runs the one `ReplayTarget`/`HistoryEncoder` through its configured
-wire; only the rewrite dialects stay on the registered legacy path. Six
-characterization examples cover the whole table at once: the descriptor door per
-dialect, each vendor's image rule (`glm-4.6` no, `glm-4.5v` yes; `minimax-m2` no,
-`minimax-m1` yes; `mimo-v2-flash` no, `mimo-v2-omni` yes; the rest read them),
-whole foreign call ids with result pairing, own-vs-foreign turns, Xiaomi MiMo's
-`reasoning_content` on every assistant message, and Copilot's actual unary and
-streamed drivers. Four provider fixtures moved to the pinned model — a same-model
-turn replays the provider item it arrived in, a foreign turn replays canonical
-text — and Together's empty-history cell now expects the pinned
-`EncodeError`/`no provider-compatible messages` refusal instead of the retired
-issuer filter's `ProviderError`. All four gates pass (651 lint files, 4,881
-examples, 4,066 rows). No ledger row moved.
+**Last landed — 2026-11-29, Phase 6 slice 11: Mistral Chat replay adoption.**
+The configured Mistral wire uses the shared target/native history encoder and
+its later-system `Leading` policy. Native finalization preserves thinking and
+unknown provider parts, rebuilds media chunks, keeps `required` unless a
+structured format relaxes it, and adds no legacy assistant fields. Ten new
+characterization examples cover policy, native/foreign turns, ids/media and
+encoded requests on both driver paths. The public typed compatibility builders
+keep their old contract; retirement is registered in Phase 11.
 
-**Pick up next: the rewrite dialects, which need the typed `prepare` seam first.**
-`ChatWire#encode`'s target branch builds the body from `HistoryEncoder` and skips
-`prepare(typed)` — the step that folds Groq's native tools, refuses llama.cpp's
-specific tool choice, steers Moonshot's `required`, qualifies Hugging Face's
-model and rebuilds Mira's parameters. Adopting Mistral, DeepSeek, OpenRouter,
-Perplexity, Hyperbolic, Mira, Groq, llama.cpp, Moonshot or Hugging Face therefore
-means running that typed rewrite on the native path (or folding it into body
-finalization) before the dialect can leave its legacy encoder; upstream's
-`messages`/`assistant` and its `finalize` both run for every dialect, so this is
-a port of the seam, not a divergence. After that, adopt Responses, finish the
-native fold/decoder integration, citations and the adoption guards. Keep the six
-Chat replay/media/field specs, each vendor's rule spec and the shared
-history/native/preparation suites green.
+**Pick up next: DeepSeek Chat replay-target adoption.** Follow the
+[bounded handoff](parity/next/deepseek-chat.md) for exact files and red-first
+cases. Its typed `prepare` is already a no-op and `DeepSeekBody.apply` already
+runs in `finalize_body`; extend the adopted-dialect table and reuse those seams.
+Then adopt OpenRouter, Perplexity and Hyperbolic. Groq, Mira, llama.cpp, Moonshot
+and Hugging Face still need their nontrivial typed rewrites moved onto the
+native path before adoption. Responses, native decoder/writer integration,
+citations and adoption guards follow; Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -81,16 +69,16 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 651 lint files, 4,881 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-adopters-test.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 651 lint files, 4,891 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-mistral-replay-final.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,173 ported / 170 divergences / 723 missing; ceiling 667.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. The rewrite dialects: run the typed `prepare` seam on the target path, then
-   adopt them one at a time, reusing the shared adapter, encoder, media policy and
-   dialect-owned reasoning field.
+1. DeepSeek, then OpenRouter, Perplexity and Hyperbolic: body-only rewrites
+   already have a finalization seam. Adopt one dialect per atomic feature. Then
+   move the five nontrivial typed rewrites onto the native path and adopt them.
 2. Adopt the Responses wire's policy and finish the native decoder/writer
    integration, citations and the source adoption guards. Synthetic stored-native
    characterization does not sign off the original decoder/dialect history tests.
@@ -99,7 +87,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **651 lint files; 4,881 examples; 4,066 inventory rows**.
+Last measured green: **651 lint files; 4,891 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -132,11 +120,10 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-The remaining no-rewrite Chat adopters: seven configured wires on the one policy,
-six table-driven characterization examples and four provider fixtures moved to the
-pinned native model; all four gates green. Before it, the dialect-owned reasoning
-field, xAI's adoption, the shared image rule and media policy, then Azure's and
-OpenAI's adoption. For earlier feature evidence, use the
+Mistral Chat replay adoption: ten characterization examples, native finalization
+and both encoded driver paths; all four gates green. Slices 5–10 already adopted
+OpenAI, Azure and every no-rewrite Chat dialect. Detailed completed-slice evidence
+is in Phase 6 of [v44.md](v44.md); older evidence is in the
 [history index](parity/history/README.md).
 
 ## Session continuity
