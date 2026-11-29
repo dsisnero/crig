@@ -356,7 +356,7 @@ module Crig
             base_url: "https://api.xiaomimimo.com/v1",
             api_key_env: "XIAOMI_MIMO_API_KEY",
             base_url_env: "XIAOMI_MIMO_API_BASE",
-            quirks: Quirks.new(chat: Chat::Quirks.compatible),
+            quirks: Quirks.new(chat: Chat::Quirks.xiaomimimo),
           )
 
           # xAI: the Responses endpoint by default, with its own

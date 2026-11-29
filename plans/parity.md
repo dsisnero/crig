@@ -5,13 +5,14 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** xAI Chat target adoption
-  (2026-11-28, Phase 6 slice 8).
+- **Last landed:** dialect-owned Chat reasoning field
+  (2026-11-28, Phase 6 slice 9).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
-  fold-owned origin/stop, the Chat target/encoder for OpenAI, Azure and xAI, and
-  the shared Chat image/media policy have landed.
-- **Next up:** the remaining no-rewrite Chat dialects (Together, Venice,
+  fold-owned origin/stop, the Chat target/encoder for OpenAI, Azure and xAI, the
+  shared Chat image/media policy and the dialect-owned reasoning field have
+  landed.
+- **Next up:** adopt the remaining no-rewrite Chat dialects (Together, Venice,
   Doubleword, Copilot, Z.AI, MiniMax, Xiaomi MiMo); see **Pick up here** below.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
@@ -41,33 +42,33 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Last landed — 2026-11-28, Phase 6 slice 8: xAI Chat target adoption.**
-`Dialects::XAI` joins `ChatWire::ADOPTED_DIALECTS`, so the configured xAI Chat
-wire attaches the same `Chat::ReplayTarget` and encodes through the same
-`HistoryEncoder`. Five characterization examples pin the policy: the descriptor
-door, whole non-composite call ids with their result pairing (xAI is not OpenAI's
-40-character rule), native/foreign turns, the Grok image rule (vision ids keep
-the image, `grok-3` omits it) with video carried rather than refused, and both
-actual unary and streamed driver paths — the media half exercises the previous
-slice's `encodes` matrix through a real wire for the first time. All four gates
-pass (651 lint files, 4,871 examples, 4,066 rows). No ledger row moved.
+**Last landed — 2026-11-28, Phase 6 slice 9: the dialect-owned reasoning field.**
+`Chat::Quirks` now carries `reasoning_field`, as the pin's quirks do: DeepSeek's
+and Xiaomi MiMo's thinking models take `reasoning_content` back on every
+assistant message (pi). `ReplayTarget#reasoning_field` reads it first, then the
+compatible-configuration DeepSeek-host rule, then the catalog lookups — the
+pinned order, where the quirk used to be missing and the host check stood in for
+it. Xiaomi MiMo's registered dialect now states its own quirks instead of the
+baseline. Four characterization examples pin the order and prove the shared
+encoder writes the empty field onto an assistant message; three failed against the
+old lookup before it landed. All four gates pass (651 lint files, 4,875 examples,
+4,066 rows). No row moved.
 
-**Pick up next: the remaining no-rewrite Chat dialects.** Together, Venice,
-Doubleword and Copilot set `BodyRewrite::None` and need no per-dialect rule
-(all fall to the "reads them" default); Z.AI, MiniMax and Xiaomi MiMo have their
-own `reads_images` already ported, and Xiaomi MiMo also needs its dialect's
-`quirks.reasoning_field` read before the catalog lookup (pinned
-`chat.rs::reasoning_field`), which is the one policy gap left in that method —
-DeepSeek's base-URL rule is a stand-in for its quirk. Adopt them the way xAI
-landed, one at a time, each with its configured wire, media and driver
-characterization in `spec/crig/providers/openai/wire/`. The rewrite dialects
-(Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Mira, Groq, llama.cpp,
-Moonshot, Hugging Face) adopt only after the typed `prepare` seam also runs on
-the target path: `ChatWire#encode`'s target branch skips it today, so their body
-rewrites would be lost. Then adopt Responses, finish native fold/decoder
-integration, citations and adoption guards. Keep the four Chat replay/media
-specs, each vendor's rule spec and the shared history/native/preparation suites
-green.
+**Pick up next: adopt the remaining no-rewrite Chat dialects.** Together, Venice,
+Doubleword and Copilot set `BodyRewrite::None` and need no per-dialect rule (all
+fall to the "reads them" default); Z.AI, MiniMax and Xiaomi MiMo have their
+`reads_images` and (for MiMo) their reasoning field in place. Add each to
+`ChatWire::ADOPTED_DIALECTS` with its configured wire, image/media, reasoning-field
+and driver characterization in `spec/crig/providers/openai/wire/`. Copilot builds
+its wire from `OpenAIConfig.with_key(Dialects::COPILOT, token)` (a token without
+`proxy-ep` keeps the default host) and its non-codex models answer on Chat. The
+rewrite dialects (Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Mira,
+Groq, llama.cpp, Moonshot, Hugging Face) adopt only after the typed `prepare`
+seam also runs on the target path: `ChatWire#encode`'s target branch skips it
+today, so their body rewrites would be lost. Then adopt Responses, finish native
+fold/decoder integration, citations and adoption guards. Keep the five Chat
+replay/media/field specs, each vendor's rule spec and the shared
+history/native/preparation suites green.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -77,8 +78,8 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 651 lint files, 4,871 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-xai-test.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 651 lint files, 4,875 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-field-test.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,173 ported / 170 divergences / 723 missing; ceiling 667.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
@@ -86,7 +87,8 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 1. Adopt the remaining no-rewrite Chat dialects one at a time (Together, Venice,
    Doubleword, Copilot, Z.AI, MiniMax, Xiaomi MiMo), reusing the shared adapter,
-   the native history encoder and the image/media policy now in place.
+   the native history encoder, the image/media policy and the dialect-owned
+   reasoning field now in place.
 2. The rewrite dialects once the typed `prepare` seam runs on the target path.
 3. Finish native decoder/writer integration, citations and source adoption
    guards. Synthetic stored-native characterization does not sign off original
@@ -129,9 +131,10 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-xAI Chat target adoption: five characterization examples over the shared policy
-and the media matrix; all four gates green. Before it, the Chat image rule and
-media policy, then Azure's and OpenAI's own Chat adoption. For earlier feature
+Dialect-owned Chat reasoning field: the pinned lookup order, DeepSeek's and Xiaomi
+MiMo's quirk, and the encoder's empty field, with four characterization examples;
+all four gates green. Before it, xAI's Chat adoption, then the shared image rule
+and media policy, then Azure's and OpenAI's adoption. For earlier feature
 evidence, use the [history index](parity/history/README.md).
 
 ## Session continuity

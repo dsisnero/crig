@@ -25,6 +25,12 @@ module Crig
             # The gateway forwards structured reasoning details (signatures,
             # encrypted blobs), not just plaintext reasoning.
             getter? reasoning_details : Bool
+            # The field every assistant message carries its reasoning under,
+            # empty when the turn has none (pi's
+            # `requiresReasoningContentOnAssistantMessages`): DeepSeek's and
+            # Xiaomi MiMo's thinking models take `reasoning_content` back on
+            # every assistant message (pi).
+            getter reasoning_field : String?
             # The dialect can answer a completion request with a bare JSON
             # string instead of a completion envelope (Mira).
             getter? accepts_bare_string_reply : Bool
@@ -66,6 +72,7 @@ module Crig
               @accepts_bare_string_reply : Bool = false,
               @reliable_reasoning_count : Bool = true,
               @stream_include_usage : Bool = true,
+              @reasoning_field : String? = nil,
               @output_cap : OutputCap = OutputCap::Legacy,
               @supports_tools : Bool = true,
               @supports_response_format : Bool = true,
@@ -141,14 +148,22 @@ module Crig
             end
 
             # DeepSeek states a whole tool call in one chunk, rejects the
-            # `json_schema` response format, and rewrites its body for its own
-            # content and tool-choice rules.
+            # `json_schema` response format, rewrites its body for its own
+            # content and tool-choice rules, and its thinking models take
+            # `reasoning_content` back on every assistant message (pi).
             def self.deepseek : self
               new(
                 emits_complete_single_chunk_tool_calls: true,
                 supports_response_format: false,
+                reasoning_field: "reasoning_content",
                 rewrite: BodyRewrite::DeepSeek,
               )
+            end
+
+            # Xiaomi MiMo: every model takes `reasoning_content` back on every
+            # assistant message (pi), and the rest is the baseline.
+            def self.xiaomimimo : self
+              new(reasoning_field: "reasoning_content")
             end
 
             # Mistral reports usage on its final chunk and rejects

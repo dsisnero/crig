@@ -147,14 +147,25 @@ module Crig::Providers::OpenAI::Wire::Chat
       {} of String => JSON::Any
     end
 
-    # The same model lookup as the pinned Chat wire, including a compatible
-    # OpenAI configuration pointing at DeepSeek's host.
+    # The field every assistant message carries its reasoning under, empty when
+    # the turn has none (upstream `Chat::reasoning_field`): the dialect's own,
+    # `reasoning_content` for a compatible configuration pointing at DeepSeek's
+    # host, and the field a catalog entry names for the model on this dialect, on
+    # Moonshot's own API under its last path segment, or on OpenRouter under its
+    # full id. Each lookup is asked for the field, not just the entry, so a
+    # gateway's own row without one does not hide the vendor's.
     def reasoning_field(model : String) : String?
-      return "reasoning_content" if @wire.base_url.downcase.includes?("deepseek.com")
       catalog = Crig::Catalog::Catalog
-      catalog.lookup(provider, model).try(&.compat.reasoning_field) ||
-        catalog.lookup("moonshot", model.split('/').last).try(&.compat.reasoning_field) ||
-        catalog.lookup("openrouter", model).try(&.compat.reasoning_field)
+      listed = catalog.lookup(provider, model).try(&.compat.reasoning_field) ||
+               catalog.lookup("moonshot", model.split('/').last).try(&.compat.reasoning_field) ||
+               catalog.lookup("openrouter", model).try(&.compat.reasoning_field)
+      @wire.quirks.reasoning_field || (deepseek_host? ? "reasoning_content" : nil) || listed
+    end
+
+    # A compatible configuration pointing at DeepSeek's host carries its
+    # reasoning the way the dialect does, even though it names no quirk.
+    private def deepseek_host? : Bool
+      @wire.base_url.downcase.includes?("deepseek.com")
     end
 
     def call_id_slot : String?
