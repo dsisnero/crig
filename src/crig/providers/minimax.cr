@@ -310,3 +310,5 @@ module Crig
     end
   end
 end
+
+require "./minimax/reads_images"

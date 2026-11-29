@@ -55,3 +55,5 @@ module Crig
     end
   end
 end
+
+require "./cohere/reads_images"

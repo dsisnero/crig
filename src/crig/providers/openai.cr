@@ -11,6 +11,17 @@ module Crig
       # not threaded yet (documented divergence).
       ISSUER = "openai"
 
+      # Whether the OpenAI `model` reads images (upstream
+      # `providers/openai/mod.rs::reads_images`, #2713): every model but
+      # GPT-3.5, the text-only GPT-4 snapshots, o1-mini, o1-preview, o3-mini
+      # and GPT-5.3 Codex Spark. Chat's image rule and Responses read this one
+      # list for an id the catalog does not list.
+      def self.reads_images?(model : String) : Bool
+        name = model.downcase
+        text_only = %w[gpt-3.5 gpt-4-32k gpt-4-0125-preview gpt-4-1106-preview gpt-4-turbo-preview o1-mini o1-preview o3-mini gpt-5.3-codex-spark]
+        !%w[gpt-4 gpt-4-0613 gpt-4-0314].includes?(name) && text_only.none? { |prefix| name.starts_with?(prefix) }
+      end
+
       def self.sanitize_schema(schema : JSON::Any) : JSON::Any
         sanitize_schema_value(schema)
       end

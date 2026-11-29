@@ -286,3 +286,5 @@ module Crig
     end
   end
 end
+
+require "./moonshot/reads_images"

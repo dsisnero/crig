@@ -312,3 +312,5 @@ module Crig
     end
   end
 end
+
+require "./zai/reads_images"

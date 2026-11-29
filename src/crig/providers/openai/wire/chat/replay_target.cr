@@ -1,3 +1,6 @@
+require "./body_rewrite"
+require "./image_policy"
+
 module Crig::Providers::OpenAI::Wire::Chat
   # The Chat history policy of an adopted dialect. Upstream implements one
   # `ReplayTarget` for every `Chat`, and the rules it states differ by dialect:
@@ -27,35 +30,89 @@ module Crig::Providers::OpenAI::Wire::Chat
       @wire.map_options(request, fields)
     end
 
-    # OpenAI's documented model rule (upstream `openai::reads_images`), which
-    # Azure reads too: upstream's `image_rule` maps `azure.openai` to the same
-    # vendor and rule.
+    # Whether the requested `model` reads user images, through the pinned
+    # `image_rule`: OpenAI's documented model rule on OpenAI and Azure alike, each
+    # other vendor's own rule, and text content only on DeepSeek and Mira.
+    # Assistant images are never read on this wire, images in tool results only on
+    # a dialect that says so, and tools where the dialect takes them.
     def accepts(model : String) : H::Accepts
-      images = Crig::Catalog::Catalog.reads_images_or("openai", model) { |name| reads_images?(name) }
+      images = ImagePolicy.reads?(provider, @wire.quirks.rewrite, model)
       H::Accepts.new(images, false, images && @wire.quirks.supports_image_tool_results?, @wire.quirks.supports_tools?)
     end
 
-    private def reads_images?(model : String) : Bool
-      name = model.downcase
-      text_only = %w[gpt-3.5 gpt-4-32k gpt-4-0125-preview gpt-4-1106-preview gpt-4-turbo-preview o1-mini o1-preview o3-mini gpt-5.3-codex-spark]
-      !%w[gpt-4 gpt-4-0613 gpt-4-0314].includes?(name) && text_only.none? { |prefix| name.starts_with?(prefix) }
+    # What the Chat encoder carries, by dialect (upstream
+    # `ReplayTarget::encodes`): an image as a URL or typed data; audio as data;
+    # video as a URL or typed data, except to OpenAI, Azure and Mistral; a PDF as
+    # data, or as a URL OpenRouter or Mistral fetches; a file id where the dialect
+    # takes one; and a string document as text. DeepSeek and Mira take text only;
+    # Cohere and Ollama take no media but images, and Ollama only images as data.
+    def encodes(_model : String, media : H::Media) : Bool
+      case value = media.value
+      in C::Image    then encodes_image?(media, value)
+      in C::Audio    then files? && value.data.kind.base64?
+      in C::Video    then encodes_video?(value)
+      in C::Document then encodes_document?(value)
+      end
     end
 
-    def encodes(model : String, media : H::Media) : Bool
-      case value = media.value
-      in C::Image
-        media.place != H::Place::Assistant && (value.data.kind.url? || (value.data.kind.base64? && !value.media_type.nil?))
-      in C::Audio
-        value.data.kind.base64?
-      in C::Video
-        false
-      in C::Document
-        case value.data.kind
-        in .string?                then value.media_type != C::DocumentMediaType::PDF
-        in .file_id?               then @wire.quirks.accepts_file_ids?
-        in .base64?                then value.media_type == C::DocumentMediaType::PDF
-        in .url?, .raw?, .unknown? then false
-        end
+    # Whether this dialect sends content-part media at all (DeepSeek and Mira
+    # take text content only).
+    private def parts? : Bool
+      rewrite = @wire.quirks.rewrite
+      !(rewrite.deep_seek? || rewrite.mira?)
+    end
+
+    # Whether this dialect sends media beyond images. Cohere and Ollama read
+    # images and text, and no other media; Perplexity reads no files. This build
+    # serves Cohere and Ollama through their own wires, and Ollama's `/v1` route
+    # is registered in Phase 10, so those two names are stated here for parity
+    # with the pin, which registers both on this wire.
+    private def files? : Bool
+      parts? && !@wire.quirks.rewrite.perplexity? && !{"cohere", "ollama"}.includes?(provider)
+    end
+
+    # An image as a URL or typed data, never in an assistant turn, and never as
+    # a URL to Ollama, which reads it as data.
+    private def encodes_image?(media : H::Media, image : C::Image) : Bool
+      parts? &&
+        media.place != H::Place::Assistant &&
+        linked?(image.data, !image.media_type.nil?) &&
+        !(provider == "ollama" && image.data.kind.url?)
+    end
+
+    # Video as a URL or typed data, except to OpenAI, Azure and Mistral.
+    private def encodes_video?(video : C::Video) : Bool
+      files? &&
+        !@wire.quirks.rewrite.mistral? &&
+        !{Wire::Dialects::OPENAI.name, Wire::Dialects::AZURE.name}.includes?(provider) &&
+        linked?(video.data, !video.media_type.nil?)
+    end
+
+    # A document as text, data, a fetchable URL or a file id, by source.
+    private def encodes_document?(document : C::Document) : Bool
+      pdf = document.media_type == C::DocumentMediaType::PDF
+      case document.data.kind
+      in .string?         then !pdf
+      in .file_id?        then files? && @wire.quirks.accepts_file_ids?
+      in .base64?         then files? && pdf
+      in .url?            then pdf && fetchable_url?
+      in .raw?, .unknown? then false
+      end
+    end
+
+    # Whether this dialect fetches a linked document itself (OpenRouter and
+    # Mistral).
+    private def fetchable_url? : Bool
+      rewrite = @wire.quirks.rewrite
+      rewrite.open_router? || rewrite.mistral?
+    end
+
+    # A source the wire carries as it is (a URL), or as typed data.
+    private def linked?(source : C::DocumentSourceKind, typed : Bool) : Bool
+      case source.kind
+      in .url?                                 then true
+      in .base64?                              then typed
+      in .raw?, .file_id?, .string?, .unknown? then false
       end
     end
 

@@ -274,3 +274,5 @@ module Crig
     end
   end
 end
+
+require "./xiaomimimo/reads_images"
