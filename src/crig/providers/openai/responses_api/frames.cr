@@ -5,9 +5,9 @@ module Crig
     module OpenAI
       # The frame vocabulary of the Responses wire (upstream
       # `responses_api/streaming.rs`): which event types rig decodes, how one
-      # frame decodes into its typed chunk, and how a replayed frame is
-      # repaired. The model-level fold and the wire's decoder both read frames
-      # through here, so the two cannot drift.
+      # frame decodes into its legacy typed chunk, and how a replayed frame is
+      # repaired. The wire shares the vocabulary and classifies raw JSON;
+      # typed chunk/repair consumers retire with the public WebSocket API in P8.
       module ResponsesFrames
         # The frame types rig decodes: the reply's lifecycle events and the
         # item events the decoder assembles the turn from. An invented type is
@@ -30,6 +30,8 @@ module Crig
           "response.refusal.done",
           "response.function_call_arguments.delta",
           "response.function_call_arguments.done",
+          "response.custom_tool_call_input.delta",
+          "response.custom_tool_call_input.done",
           "response.reasoning_summary_part.added",
           "response.reasoning_summary_part.done",
           "response.reasoning_summary_text.delta",

@@ -5,8 +5,8 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** indexed completion writer protocol
-  (2026-11-30, Phase 6 slice 28).
+- **Last landed:** Responses native decoder adoption
+  (2026-11-30, Phase 6 slice 29).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
@@ -14,15 +14,15 @@ current feature; historical notes are not part of the resume checklist.
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
   Every configured Responses dialect now uses the shared native target/input
   through direct and routed driver paths; the private typed fallback is gone.
-- **Next up:** Responses native decoder adoption of the indexed writer;
-  citations and original history/adoption guards follow.
+- **Next up:** canonical citations and indexed writer citation projection;
+  other decoders, legacy stream retirement and adoption guards follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,205 ported / 168 intentional divergences /
-  693 missing; triage ceiling 651. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,218 ported / 168 intentional divergences /
+  680 missing; triage ceiling 638. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Responses decoder/writer](parity/next/responses-decoder.md) | **in progress** — indexed writer landed; migrate both decoder modes next |
+| [Next: native citations](parity/next/native-citations.md) | **not started** — canonical sources/ranges, writer cite/backfill and Responses projection |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,24 +49,22 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-30, Phase 6 slice 28: indexed completion writer.**
-The public Out protocol now opens/pushes/edits/finishes indexed native items,
-closes incomplete items canonically, orders final blocks by wire index/lead,
-streams first-named calls and argument deltas, and supports shared boundaryless
-runs. Whole-content writing preserves natives and opaque blocks. Partial turns
-strip natives; queued or consumed ends accept backfill. Fifteen characterization
-cases cover lifecycle, ordering, restatement, ID reuse, malformed arguments,
-images/redacted reasoning, local IDs and named/opaque transcript round trips.
-Seventeen declarations and three exact stream-start tests drain; original writer
-sequence cells remain owed.
+**Last landed — 2026-11-30, Phase 6 slice 29: Responses native decoding.**
+Every Responses contract now uses one raw indexed decoder in unary and streaming
+modes. Typed chunks, Codex envelope repair, issuer flags and positional metadata
+are removed from the wire decode path. Completed native items, held reasoning,
+terminal restatement/ciphertext backfill, opaque hosted items, partial rollback,
+canonical reasoning and lenient status/usage/cost follow the pin. All nine
+original history cells and four exact argument-stream cells pass; consumers and
+assertions migrate to native fields instead of sidecar metadata.
 
-**Pick up next: Responses native decoder adoption (both modes).** Follow the
-[bounded handoff](parity/next/responses-decoder.md). The indexed writer is now
-available; migrate unary and streamed decode together so their blocks agree.
-Port the nine real decode-and-replay tests before claiming decoder/history guards.
-Citation methods, other decoder slot retirement and original writer sequences
-remain registered in Phases 6/7. Public typed/WebSocket retirement stays Phase 8.
-Phases 7–14 still wait.
+**Pick up next: canonical citations and indexed writer citation projection.**
+Follow [the bounded handoff](parity/next/native-citations.md). Annotations remain
+complete in native items; normalized Citation/Source and cite/set_citations are
+still owed. Retire other decoder slot writers and the legacy RawStreamingChoice
+adapter with their actual consumers; the latter cannot preserve native blocks in
+old public model streams. This debt is explicit in Phases 7/8, with typed
+Responses/WebSocket retirement. Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -76,24 +74,24 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 660 lint files, 5,130 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-indexed-writer-gates.log`; cache `/private/tmp/crig-gate-cache`.
-Inventory: 3,205 ported / 168 divergences / 693 missing; ceiling 651.
+Four gates pass: 662 lint files, 5,143 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-native-decoder-gates.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory: 3,218 ported / 168 divergences / 680 missing; ceiling 638.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Responses native decoder adoption using the indexed writer and real replay
-   tests, preserving completion ordering, identity and dependency rules.
-2. Finish other decoder migrations, citations and source adoption guards.
-   Synthetic stored-native characterization does not sign off original decoder/
-   dialect history tests. Retire remaining typed readers with their real consumers.
+1. Canonical Citation/Source types, range resolution and indexed writer citation
+   projection for Responses; native annotations must remain unchanged.
+2. Other native decoders, original writer sequences and source adoption guards.
+   Retire legacy stream/typed readers with actual consumers; synthetic native
+   attachments do not sign off original decoder or runtime history tests.
 3. Phases 7–14 consume the shared substrate and wire the remaining provider
    options. Phases 15–16 close non-core scope, corpus reconciliation and release.
 
 ### Gate baseline
 
-Last measured green: **660 lint files; 5,130 examples; 4,066 inventory rows**.
+Last measured green: **662 lint files; 5,143 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

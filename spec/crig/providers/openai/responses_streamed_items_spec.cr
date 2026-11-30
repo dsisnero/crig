@@ -1,11 +1,8 @@
 require "../../../spec_helper"
 require "../../../support/responses_wire_fold"
 
-# Upstream `responses_api/streaming/tests.rs`'s
-# `several_messages_each_keep_their_phase_and_id`: a reply with several message
-# items ends one text block per item, each carrying its own item's `phase` and
-# `message_id` — streamed and unary alike. A single-message reply records no id
-# (the assistant message's own id names it).
+# Pinned Responses output owns one native block per message, including its id
+# and phase. Unary and streamed driver folds retain identical provider items.
 module Crig::Providers::OpenAI
   module StreamedItemsFixtures
     def self.body(events : Array(JSON::Any)) : String
@@ -84,8 +81,7 @@ module Crig::Providers::OpenAI
 
     # Every text block the unary decode of the same output ends with.
     def self.unary_texts(output : Array(JSON::Any)) : Array(Crig::Completion::Text)
-      payload = CompletionResponsePayload.from_json(completed_body(output))
-      payload.to_completion_response.choice.select(&.kind.text?).compact_map(&.text)
+      ResponsesNativeHistory.raw_body(completed_body(output)).choice.select(&.kind.text?).compact_map(&.text)
     end
 
     def self.completed_body(output : Array(JSON::Any)) : String
@@ -101,8 +97,8 @@ module Crig::Providers::OpenAI
       }.to_json).to_json
     end
 
-    def self.own_extras(text : Crig::Completion::Text) : JSON::Any?
-      text.additional_params.try { |params| params["openai_responses"]? }
+    def self.native_item(text : Crig::Completion::Text) : JSON::Any?
+      text.native.try(&.item)
     end
   end
 
@@ -123,19 +119,19 @@ module Crig::Providers::OpenAI
 
         texts = StreamedItemsFixtures.streamed_texts(events)
         texts.map(&.text).should eq(["Let me think.", "Apple."])
-        texts.map { |text| StreamedItemsFixtures.own_extras(text) }.should eq([
-          JSON.parse(%({"phase": "commentary", "message_id": "msg_1"})),
-          JSON.parse(%({"phase": "final_answer", "message_id": "msg_2"})),
+        texts.map { |text| StreamedItemsFixtures.native_item(text) }.should eq([
+          commentary,
+          answer,
         ])
 
         # The unary decode of the same output carries the same facts.
         unary = StreamedItemsFixtures.unary_texts([commentary, answer])
         unary.map(&.text).should eq(texts.map(&.text))
-        unary.map { |text| StreamedItemsFixtures.own_extras(text) }
-          .should eq(texts.map { |text| StreamedItemsFixtures.own_extras(text) })
+        unary.map { |text| StreamedItemsFixtures.native_item(text) }
+          .should eq(texts.map { |text| StreamedItemsFixtures.native_item(text) })
       end
 
-      it "records no message id for a single message item" do
+      it "retains the native id for a single message item" do
         only = StreamedItemsFixtures.message("msg_1", "Apple.", "final_answer")
         texts = StreamedItemsFixtures.streamed_texts([
           StreamedItemsFixtures.item_added(0, 1, only),
@@ -145,7 +141,7 @@ module Crig::Providers::OpenAI
         ])
 
         texts.size.should eq(1)
-        StreamedItemsFixtures.own_extras(texts.first).should eq(JSON.parse(%({"phase": "final_answer"})))
+        StreamedItemsFixtures.native_item(texts.first).should eq(only)
       end
     end
   end

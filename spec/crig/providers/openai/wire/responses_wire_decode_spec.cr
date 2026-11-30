@@ -227,21 +227,21 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
           .stream(responses_request)
       end
 
-      unknowns = [] of Crig::Streaming::UnknownPayload
+      opaque_items = [] of JSON::Any
       while streamed = stream.next_item
-        if unknown = streamed.unknown
-          unknowns << unknown
+        if opaque = streamed.event.try(&.content).try(&.opaque)
+          opaque_items << opaque.item
         end
       end
 
-      unknowns.map(&.value).should eq([item])
+      opaque_items.should eq([item])
     end
   end
 
   describe "reasoning (upstream #2580, #2636)" do
-    it "repairs an envelope-less replay frame and keeps one reasoning part" do
+    it "reads an envelope-less frame leniently and keeps one native reasoning part" do
       # The codex gateway's replayed frames omit their envelope bookkeeping;
-      # the contract repairs them rather than failing the reply.
+      # the raw decoder reads them without inventing envelope indices.
       events = [
         JSON.parse(%({"type":"response.reasoning_summary_text.delta","summary_index":0,"sequence_number":1,"delta":"thinking"})),
         JSON.parse(%({"type":"response.output_item.done","sequence_number":2,"item":{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"thinking, complete"}],"status":"completed"}})),
@@ -253,8 +253,8 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
 
       reasoning = response.choice.first.reasoning
       reasoning.should_not be_nil
-      reasoning.try(&.id).should eq("rs_1")
-      reasoning.try(&.content.map(&.summary)).should eq(["thinking, complete"])
+      reasoning.try(&.native).try(&.item["id"].as_s).should eq("rs_1")
+      reasoning.try(&.text).should eq("thinking, complete")
     end
 
     it "streams raw reasoning text fragments into the reasoning part" do
@@ -281,7 +281,7 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
       response = responses_wire_stream(events)
 
       reasoning = response.choice.first.reasoning
-      reasoning.try(&.id).should eq("rs_1")
+      reasoning.try(&.native).try(&.item["id"].as_s).should eq("rs_1")
       reasoning.try(&.content.compact_map(&.text)).should eq(["thinking"])
     end
   end
@@ -350,8 +350,9 @@ describe "the Responses stream's restatements (upstream #2639)" do
     # The item's content parts publish into its one text part, and each part's
     # annotation list grows rather than replacing the one before it.
     response.choice.count(&.kind.text?).should eq(1)
-    annotations = response.choice.compact_map(&.text).first.additional_params
-      .try(&.["openai_responses"]?).try(&.["annotations"]?).try(&.as_a?).not_nil!
+    native = response.choice.first.native_item || raise "missing native message"
+    native.should eq(message)
+    annotations = native["content"].as_a.flat_map { |part| part["annotations"].as_a }
     annotations.size.should eq(2)
     annotations.map { |item| item["url"].as_s }.should eq(["https://a.example", "https://b.example"])
   end
@@ -399,6 +400,6 @@ describe "the Responses stream's restatements (upstream #2639)" do
     # A closed reasoning part reaches the legacy surface as its whole block.
     blocks = choices.compact_map(&.reasoning_contents)
     blocks.size.should eq(1)
-    blocks.first.first.summary.should eq("step 1")
+    blocks.first.first.text.should eq("step 1")
   end
 end

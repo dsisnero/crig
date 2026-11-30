@@ -1,10 +1,8 @@
 require "../../../../spec_helper"
 
-# Ported from `providers/openai/responses_api/streaming/tests.rs`
-# (upstream #2639 and the terminal-restatement cells): the terminal body states
-# a turn the stream may have already delivered, an unusable restatement never
-# becomes a tool call, item ids are the only identity a replayed message has,
-# and a repaired stream still ties each message's text to its own phase.
+# Migrated Responses restatement regressions under pinned streaming.rs: raw done
+# items own their native fields, malformed calls stay observable, terminal text
+# is not repeated and gateway provenance comes from the actual driver origin.
 module Crig::Providers::OpenAI
   module ResponsesRestatementFixtures
     def self.body(events : Array(JSON::Any)) : String
@@ -87,26 +85,16 @@ module Crig::Providers::OpenAI
       ResponsesCompletionModel.new(Client.new("test-key"), "gpt-5.3-codex")
     end
 
-    def self.folded(
-      events : Array(JSON::Any),
-      repair_envelopes : Bool = false,
-    ) : Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-      choices, _final = responses_wire_choices(events, codex: repair_envelopes)
-      Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-        .from_raw_choices(choices)
+    def self.folded(events : Array(JSON::Any)) : Crig::Completion::CompletionResponse(JSON::Any)
+      wire_folded(events)
     end
 
-    def self.texts(response : Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)) : Array(String)
-      response.choice.to_a.compact_map(&.text).map(&.text)
+    def self.texts(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(String)
+      response.choice.compact_map(&.text).map(&.text)
     end
 
-    def self.replayed(response : Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)) : Array(JSON::Any)
-      message = response.to_completion_response.message.not_nil!
-      InputItem.from_completion_message(message).map(&.to_json_value)
-    end
-
-    def self.own_extras(text : Crig::Completion::Text?) : JSON::Any?
-      text.try(&.additional_params).try { |params| params[OPENAI_RESPONSES_EXTRAS_KEY]? }
+    def self.native_item(text : Crig::Completion::Text?) : JSON::Any?
+      text.try(&.native).try(&.item)
     end
 
     # The same two cells through the Responses wire, which is where upstream's
@@ -141,7 +129,9 @@ module Crig::Providers::OpenAI
       message = response.message
       return [] of JSON::Any unless message
 
-      InputItem.from_completion_message(message).map(&.to_json_value)
+      request = Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q"), message, Crig::Completion::Message.user("next")])
+      prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+      wire.responses_request(prepared, false)["input"].as_a.reject { |item| item["role"]?.try(&.as_s?) == "user" }
     end
   end
 
@@ -172,7 +162,7 @@ module Crig::Providers::OpenAI
         ])
 
         ResponsesRestatementFixtures.texts(response).should eq(["from body"])
-        response.message_id.should eq("msg_body_1")
+        response.choice.first.native_item.try(&.["id"].as_s).should eq("msg_body_1")
       end
 
       it "does not duplicate a terminal restating text the deltas delivered" do
@@ -185,7 +175,7 @@ module Crig::Providers::OpenAI
         ResponsesRestatementFixtures.texts(response).should eq(["from body"])
       end
 
-      it "never turns an unparseable restatement into a call" do
+      it "keeps an unparseable call and its invalid argument bytes observable" do
         truncated = %({"x":481)
         delta = JSON.parse({
           "type"            => "response.function_call_arguments.delta",
@@ -206,7 +196,9 @@ module Crig::Providers::OpenAI
         [[delta, done], [done]].each do |variation|
           events = variation + [ResponsesRestatementFixtures.completed_with(3, [] of JSON::Any)]
           response = ResponsesRestatementFixtures.folded(events)
-          response.choice.to_a.none?(&.kind.tool_call?).should be_true
+          calls = response.choice.compact_map(&.tool_call)
+          calls.size.should eq(1)
+          calls.first.function.invalid_arguments.should eq(truncated)
         end
       end
 
@@ -252,10 +244,10 @@ module Crig::Providers::OpenAI
 
         text = response.choice.to_a.find(&.kind.text?)
         text.not_nil!.text.not_nil!.text.should eq("Let me think.")
-        ResponsesRestatementFixtures.own_extras(text.try(&.text)).should eq(
-          JSON.parse(%({"phase":"commentary","message_id":"msg_1"}))
+        ResponsesRestatementFixtures.native_item(text.try(&.text)).should eq(
+          commentary
         )
-        response.message_id.should eq("msg_2")
+        response.choice.last.native_item.try(&.["id"].as_s).should eq("msg_2")
       end
 
       it "replays each message once when a gateway renames every event's item" do
@@ -296,7 +288,7 @@ module Crig::Providers::OpenAI
         ])
       end
 
-      it "attributes a relayed reply's reasoning to the upstream model's family" do
+      it "attributes native reasoning to its actual gateway origin" do
         reasoning = JSON.parse(%({
           "type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"thought"}],
           "status":"completed"
@@ -315,7 +307,9 @@ module Crig::Providers::OpenAI
         )
 
         reasoning_part = response.choice.to_a.find(&.kind.reasoning?)
-        reasoning_part.not_nil!.reasoning_issuer.not_nil!.name.should eq("anthropic")
+        reasoning_part.try(&.native_item).should eq(reasoning)
+        response.origin.provider.should eq("openrouter")
+        response.origin.model.should eq("anthropic/claude-4")
       end
 
       it "carries equal extras for text the stream, a snapshot and the unary body state" do
@@ -335,15 +329,13 @@ module Crig::Providers::OpenAI
         ])
         unary = ResponsesFoldFixtures.model_folded_unary(body)
 
-        expected = ResponsesRestatementFixtures.own_extras(
+        expected = ResponsesRestatementFixtures.native_item(
           unary.choice.to_a.find(&.kind.text?).try(&.text)
         )
-        expected.should eq(JSON.parse(
-          %({"annotations":[{"type":"url_citation","start_index":0,"end_index":4,"url":"https://a.example"}],"phase":"final_answer"})
-        ))
+        expected.should eq(message)
 
         {"streamed" => streamed, "snapshot only" => snapshot}.each do |label, response|
-          ResponsesRestatementFixtures.own_extras(
+          ResponsesRestatementFixtures.native_item(
             response.choice.to_a.find(&.kind.text?).try(&.text)
           ).should eq(expected), label
         end

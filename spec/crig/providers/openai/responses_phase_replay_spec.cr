@@ -106,14 +106,14 @@ module Crig::Providers::OpenAI
       text_items.first.text
     end
 
-    def self.own_extras(text : Crig::Completion::Text?) : JSON::Any?
-      text.try(&.additional_params).try { |params| params["openai_responses"]? }
+    def self.native_item(text : Crig::Completion::Text?) : JSON::Any?
+      text.try(&.native).try(&.item)
     end
   end
 
   describe ResponsesCompletionModel do
     describe "streamed message phase (upstream #2639)" do
-      it "carries a message's phase whichever restatement states it" do
+      it "keeps the phase exactly as its done item states it" do
         phased = PhaseStreamFixtures.message("msg_1", "Hello.", "commentary")
         bare = PhaseStreamFixtures.message("msg_1", "Hello.")
 
@@ -132,7 +132,7 @@ module Crig::Providers::OpenAI
           ])
 
           text.try(&.text).should eq("Hello."), label
-          PhaseStreamFixtures.own_extras(text).should eq(JSON.parse(%({"phase":"commentary"}))), label
+          PhaseStreamFixtures.native_item(text).should eq(done), label
         end
       end
 
@@ -171,7 +171,7 @@ module Crig::Providers::OpenAI
         ])
 
         text.try(&.text).should eq("Checking the weather.")
-        PhaseStreamFixtures.own_extras(text).should eq(JSON.parse(%({"phase":"commentary"})))
+        PhaseStreamFixtures.native_item(text).should eq(message)
       end
     end
   end

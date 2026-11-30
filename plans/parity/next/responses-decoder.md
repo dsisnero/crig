@@ -1,7 +1,11 @@
 # Next feature: Responses native decoder and indexed completion writer
 
-**Status: in progress.** Phase 6 slice 28 landed the indexed writer prerequisite
-on 2026-11-30. Next atomic slice 29 adopts it in both Responses decoder modes.
+**Status: complete — Phase 6 slices 28–29, 2026-11-30.**
+The indexed writer and both raw Responses decoder modes landed; nine original
+history cells and four exact argument-stream cells pass. Next:
+[canonical citations and writer projection](native-citations.md).
+Original scope follows for reference; indexed citations and legacy public stream
+adapter/typed WebSocket retirement remain registered in Phases 6–8.
 Read `plans/parity.md` first and run four baseline gates. Cache stays at
 `/private/tmp/crig-gate-cache`; HTTP specs need localhost, not live keys.
 Preserve unrelated `.env.enc.json` and `shard.lock`.

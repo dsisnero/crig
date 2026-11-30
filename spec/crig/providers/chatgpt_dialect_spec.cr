@@ -194,28 +194,30 @@ describe Crig::Providers::ChatGPT do
       response.usage.total_tokens.should eq(2)
       # The terminal event's response object is the turn the reply states.
       response.response_id.should eq("resp_1")
-      response.message_id.should eq("msg_1")
+      response.choice.first.native_item.try(&.["id"].as_s).should eq("msg_1")
       response.raw_response["id"]?.try(&.as_s?).should eq("resp_1")
     end
 
-    it "folds the same turn from a streamed call" do
+    it "folds the same native turn from unary and streamed driver calls" do
       unary = chatgpt_folded
-      stream = chatgpt_replayed([] of Crig::Completion::Message) do |model, request|
-        model.stream(request)
+      final, events = chatgpt_replayed([] of Crig::Completion::Message) do |model, request|
+        wire = model.client.config.responses(model.model)
+        transport = Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(model.client.base_url)))
+        stream = Crig::Driver::Model.new(wire, transport).stream(request)
+        delivered = [] of Crig::Streaming::StreamEvent
+        while item = stream.next_item
+          if event = item.event
+            delivered << event
+          end
+        end
+        {stream.finish, delivered}
       end
-      items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
-      stream.each_item { |item| items << item }
-
-      items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hi"])
-      stream.message_id.should eq("msg_1")
-
-      final = stream.stream_final.not_nil!
+      events.select(&.event.text?).map(&.text).should eq(["hi"])
+      final.choice.first.native_item.try(&.["id"].as_s).should eq("msg_1")
       final.provider.should eq("chatgpt")
       final.usage.total_tokens.should eq(2)
       final.response_id.should eq("resp_1")
-      # The replayed body folds the same turn either way (upstream
-      # `a_chatgpt_replayed_body_folds_the_same_unary_and_streamed`).
-      stream.choice.to_a.should eq(unary.choice)
+      final.choice.should eq(unary.choice)
       final.usage.should eq(unary.usage)
       final.finish_reason.should eq(unary.finish_reason)
     end

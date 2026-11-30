@@ -1,26 +1,23 @@
 require "../../../../spec_helper"
 
-# Ported from `providers/openai/responses_api/streaming/tests.rs`'s
-# `classify_responses_frame` cells (upstream #2258): a tag this client models
-# decodes to its typed chunk, a tag it does not model stays unknown so the
-# stream can keep going, invalid JSON is corrupt, and a known tag whose payload
-# is defective is corrupt rather than silently dropped.
+# Pinned streaming.rs classifies known types as raw JSON and reads fields
+# leniently; unknown types pass through, while invalid JSON remains corrupt.
 private def responses_classify(data : String) : Crig::Wire::WireEvent(Crig::Providers::OpenAI::ResponsesEvent)
   Crig::Providers::OpenAI::ResponsesDecoder.new.classify(Crig::HttpClient::WireFrame.text(data))
 end
 
 describe Crig::Providers::OpenAI::ResponsesDecoder do
   describe "frame classification (upstream #2258)" do
-    it "decodes a known event into its typed chunk" do
+    it "retains a known event as its raw JSON frame" do
       event = responses_classify(<<-JSON)
         {"type":"response.output_text.delta","item_id":"msg_1","output_index":0,
          "content_index":0,"sequence_number":1,"delta":"hi"}
         JSON
 
       event.kind.known?.should be_true
-      chunk = event.known.not_nil!.chunk.not_nil!
-      delta = chunk.as(Crig::Providers::OpenAI::StreamingDeltaChunk).chunk
-      delta.data.as(Crig::Providers::OpenAI::OutputTextDelta).chunk.delta.should eq("hi")
+      frame = event.known.try(&.frame) || raise "missing raw frame"
+      frame["type"].as_s.should eq("response.output_text.delta")
+      frame["delta"].as_s.should eq("hi")
     end
 
     it "leaves an unmodeled event type unknown, with its tag" do
@@ -36,13 +33,14 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
       responses_classify("{not json").kind.corrupt?.should be_true
     end
 
-    it "classifies a known event with a defective payload as corrupt" do
+    it "classifies known types leniently while preserving retyped fields" do
       event = responses_classify(<<-JSON)
         {"type":"response.output_text.delta","item_id":"msg_1","output_index":0,
          "content_index":0,"sequence_number":1,"delta":42}
         JSON
 
-      event.kind.corrupt?.should be_true
+      event.kind.known?.should be_true
+      event.known.try(&.frame).try(&.["delta"].as_i).should eq(42)
     end
   end
 end

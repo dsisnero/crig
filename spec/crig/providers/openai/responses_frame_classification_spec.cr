@@ -47,16 +47,15 @@ module Crig::Providers::OpenAI
 
   describe ResponsesCompletionModel do
     describe "stream frame classification (upstream #2258 F8)" do
-      it "ends the reply on a known terminal with a malformed usage" do
+      it "keeps a terminal with retyped usage while leaving its counters unreported" do
         corrupt = FrameClassificationFixtures.completed(1, JSON.parse(%("banana")))
 
-        error = expect_raises(Crig::ProviderError) do
-          responses_wire_fold([corrupt])
-        end
-
-        # A data-level defect, not silent truncation: the frame is JSON-shaped
-        # but its payload is wrong.
-        error.kind.json?.should be_true
+        response = responses_wire_fold([corrupt])
+        response.finish_reason.try(&.kind.stop?).should be_true
+        response.usage.input_tokens.should be_nil
+        response.usage.output_tokens.should be_nil
+        response.usage.total_tokens.should be_nil
+        response.raw_response["usage"].as_s.should eq("banana")
       end
 
       it "skips an invented event type and finishes on the genuine terminal" do

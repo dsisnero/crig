@@ -1,10 +1,9 @@
 require "json"
-require "./streaming"
 
 module Crig
   module Providers
     module OpenAI
-      # A classified Responses frame (upstream `ResponsesEvent`): one decoded
+      # A classified Responses frame (upstream `ResponsesEvent`): one raw
       # stream frame (its raw bytes kept for the provider error a failure
       # states), the unary reply body, a success whose body is the provider's
       # error envelope, or the wire's terminal sentinel.
@@ -17,29 +16,29 @@ module Crig
         end
 
         getter kind : Kind
-        # The decoded stream frame, when this is one.
-        getter chunk : StreamingCompletionChunk?
+        # The provider's raw stream frame, when this is one.
+        getter frame : JSON::Any?
         # The frame's payload verbatim, for the error a failure preserves.
         getter raw : String?
         # The unary reply body, which is the same turn stated at once.
-        getter response : CompletionResponsePayload?
+        getter response : JSON::Any?
 
         private def initialize(
           @kind : Kind,
-          @chunk : StreamingCompletionChunk? = nil,
+          @frame : JSON::Any? = nil,
           @raw : String? = nil,
-          @response : CompletionResponsePayload? = nil,
+          @response : JSON::Any? = nil,
         )
         end
 
-        # One stream frame: its type is modeled and its payload decoded.
-        def self.frame(raw : String, chunk : StreamingCompletionChunk) : self
-          new(Kind::Frame, chunk: chunk, raw: raw)
+        # One stream frame: its type is modeled and its fields remain raw.
+        def self.frame(raw : String, frame : JSON::Any) : self
+          new(Kind::Frame, frame: frame, raw: raw)
         end
 
         # The whole reply body, which carries no `type` discriminator because
         # it is not an event.
-        def self.whole(response : CompletionResponsePayload) : self
+        def self.whole(response : JSON::Any) : self
           new(Kind::Whole, response: response)
         end
 

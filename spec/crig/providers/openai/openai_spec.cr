@@ -199,22 +199,25 @@ SSE
     spawn { http_server.listen }
 
     client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    response = client.completion_model(Crig::Providers::OpenAI::GPT_4O).stream(
-      Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What is 2+5?").build
-    )
-
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
-    response.each_item { |item| items << item }
-
-    # The v0.43 writer holds a call's fragments and states them once, when the
-    # part closes: one argument delta, then the whole call.
-    items.count(&.kind.tool_call_delta?).should eq(1)
-    items.any? { |item| item.kind.reasoning_delta? && item.reasoning_delta == "thinking" }.should be_true
-    items.any? { |item| item.kind.reasoning? && item.reasoning.not_nil!.content.first.summary == "step 1" }.should be_true
-    items.any? { |item| item.kind.reasoning? && item.reasoning.not_nil!.encrypted_content == "enc_blob" }.should be_true
-    items.any? { |item| item.kind.tool_call? && item.tool_call.not_nil!.function.name == "sum" }.should be_true
-    items.any? { |item| item.kind.text? && item.text.not_nil!.text == "7" }.should be_true
-    items.last.final.not_nil!.usage.not_nil!.total_tokens.should eq(7)
+    config = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "test-key")
+      .with_base_url("http://127.0.0.1:#{address.port}/v1")
+    stream = Crig::Driver::Model.new(config.responses(Crig::Providers::OpenAI::GPT_4O), Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))))
+      .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What is 2+5?").build)
+    events = [] of Crig::Streaming::StreamEvent
+    while item = stream.next_item
+      if event = item.event
+        events << event
+      end
+    end
+    response = stream.finish
+    events.count(&.event.arguments?).should eq(2)
+    events.any? { |event| event.event.reasoning? && event.text == "thinking" }.should be_true
+    reasoning = response.choice.find(&.kind.reasoning?) || raise "reasoning"
+    reasoning.reasoning.try(&.text).should eq("step 1")
+    reasoning.native_item.try(&.["encrypted_content"].as_s).should eq("enc_blob")
+    response.choice.any? { |block| block.tool_call.try(&.function.name) == "sum" }.should be_true
+    response.choice.any? { |block| block.text.try(&.text) == "7" }.should be_true
+    response.usage.total_tokens.should eq(7)
 
     http_server.close
   end

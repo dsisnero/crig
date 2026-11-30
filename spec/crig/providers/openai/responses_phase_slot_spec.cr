@@ -1,11 +1,8 @@
 require "../../../spec_helper"
 require "../../../support/responses_wire_fold"
 
-# Upstream `responses_api/streaming/tests.rs`'s
-# `phase_follows_the_output_slot_when_delta_ids_differ`: a gateway may name a
-# message's deltas with ids its item events do not use, so the item's `phase`
-# is tied to its text by the output slot they share. A single-message reply
-# records no `message_id` on the text (`streamed_and_unary_text_carry_equal_phase`).
+# Migrated phase regressions: pinned streaming.rs ties a message to its output
+# slot, and the complete native item retains its own id and phase.
 module Crig::Providers::OpenAI
   module PhaseSlotFixtures
     def self.body(events : Array(JSON::Any)) : String
@@ -79,8 +76,8 @@ module Crig::Providers::OpenAI
       text_items.first.text
     end
 
-    def self.own_extras(text : Crig::Completion::Text?) : JSON::Any?
-      text.try(&.additional_params).try { |params| params["openai_responses"]? }
+    def self.native_item(text : Crig::Completion::Text?) : JSON::Any?
+      text.try(&.native).try(&.item)
     end
   end
 
@@ -97,8 +94,8 @@ module Crig::Providers::OpenAI
 
         text.try(&.text).should eq("Hello.")
         # The slot ties the text to its item, so the phase still lands — and a
-        # single-message reply records no id.
-        PhaseSlotFixtures.own_extras(text).should eq(JSON.parse(%({"phase": "final_answer"})))
+        # the complete native message retains its own identity.
+        PhaseSlotFixtures.native_item(text).should eq(message)
       end
 
       it "keeps the phase when only the terminal restates the item" do
@@ -113,7 +110,7 @@ module Crig::Providers::OpenAI
         ])
 
         text.try(&.text).should eq("Bye.")
-        PhaseSlotFixtures.own_extras(text).should eq(JSON.parse(%({"phase": "commentary"})))
+        PhaseSlotFixtures.native_item(text).should eq(message)
       end
     end
   end

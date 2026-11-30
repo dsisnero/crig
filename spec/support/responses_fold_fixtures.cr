@@ -68,7 +68,7 @@ module Crig::Providers::OpenAI::ResponsesFoldFixtures
 
   # The unary fold of a turn's body, as the model's `completion` does.
   def self.model_folded_unary(body : String) : Crig::Completion::CompletionResponse(JSON::Any)
-    Crig::Providers::OpenAI::CompletionResponsePayload.from_json(body).to_completion_response
+    ResponsesNativeHistory.raw_body(body)
   end
 
   # The streamed fold of a turn, through the Responses wire as the model's

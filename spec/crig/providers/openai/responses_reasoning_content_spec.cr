@@ -1,12 +1,7 @@
 require "../../../spec_helper"
 
-# Upstream `providers/openai/responses_api/streaming/tests.rs`'s
-# `reasoning_output_item_done_emits_reasoning_text_content` and the fold's
-# `reasoning_content_blocks` order: a reasoning item states its visible text in
-# `content` (`reasoning_text` blocks), not only in `summary`, and the upstream's
-# `signature` signs that text — the last block, or an empty one when the item
-# carries no text. Both folds build the same blocks, in summary, text,
-# signature, encrypted order.
+# Pinned streaming.rs projects reasoning summary text, falling back to content.
+# Native items retain raw text, signatures and ciphertext without flattening.
 module Crig::Providers::OpenAI
   module ReasoningContentFixtures
     def self.sse(events : Array(JSON::Any)) : String
@@ -69,8 +64,7 @@ module Crig::Providers::OpenAI
 
     # The reasoning parts the unary decode of the same output ends with.
     def self.unary_reasoning(output : Array(JSON::Any)) : Array(Crig::Completion::Reasoning)
-      payload = CompletionResponsePayload.from_json(completed(output)["response"].to_json)
-      payload.to_completion_response.choice.compact_map(&.reasoning)
+      ResponsesNativeHistory.raw_body(completed(output)["response"].to_json).choice.compact_map(&.reasoning)
     end
   end
 
@@ -81,36 +75,33 @@ module Crig::Providers::OpenAI
         streamed = ReasoningContentFixtures.streamed_reasoning(output)
 
         streamed.size.should eq(1)
-        streamed.first.id.should eq("rs_text_1")
+        streamed.first.native.try(&.item["id"].as_s).should eq("rs_text_1")
         streamed.first.content.should eq([Crig::Completion::ReasoningContent.text("visible reasoning")])
 
         # The unary decode of the same item agrees.
         ReasoningContentFixtures.unary_reasoning(output).should eq(streamed)
       end
 
-      it "signs the last text block" do
+      it "joins canonical reasoning paragraphs and preserves the native signature" do
         output = [ReasoningContentFixtures.reasoning_item("rs_1", [] of String, ["a", "b"], signature: "sig")]
         streamed = ReasoningContentFixtures.streamed_reasoning(output).first
 
-        streamed.content.should eq([
-          Crig::Completion::ReasoningContent.text("a"),
-          Crig::Completion::ReasoningContent.text("b", "sig"),
-        ])
+        streamed.text.should eq("a\n\nb")
+        streamed.native.try(&.item).should eq(output.first)
+        streamed.native.try(&.item["signature"].as_s).should eq("sig")
         ReasoningContentFixtures.unary_reasoning(output).first.should eq(streamed)
       end
 
-      it "keeps summary, text and encrypted content in that order" do
+      it "projects the summary and preserves raw text and ciphertext in its native item" do
         output = [
           ReasoningContentFixtures.reasoning_item(
             "rs_1", ["a summary"], ["the text"], encrypted: "opaque"),
         ]
         streamed = ReasoningContentFixtures.streamed_reasoning(output).first
 
-        streamed.content.should eq([
-          Crig::Completion::ReasoningContent.summary("a summary"),
-          Crig::Completion::ReasoningContent.text("the text"),
-          Crig::Completion::ReasoningContent.encrypted("opaque"),
-        ])
+        streamed.text.should eq("a summary")
+        streamed.native.try(&.item).should eq(output.first)
+        streamed.native.try(&.item["encrypted_content"].as_s).should eq("opaque")
         ReasoningContentFixtures.unary_reasoning(output).first.should eq(streamed)
       end
     end

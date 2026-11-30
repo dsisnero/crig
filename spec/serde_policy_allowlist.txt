@@ -123,11 +123,9 @@ crig/providers/ollama/wire/models.cr | ListModelsResponse.from_json_value(JSON.p
 
 # --- crig/providers/openai/responses_api/classifier.cr
 crig/providers/openai/responses_api/classifier.cr | JSON.parse(data) | The Responses classifier's shape door: what a payload is, which is this file's one job.
-crig/providers/openai/responses_api/classifier.cr | CompletionResponsePayload.from_json(payload)) | The shared shape classifier reads the envelope; decoding and document rebuilding use this same shape door.
+crig/providers/openai/responses_api/classifier.cr | frame = JSON.parse(payload) | Pinned responses_api/streaming.rs classifies Tagged(Value): retain every raw frame field for lenient indexed native decoding; native_history_spec.cr exercises real decode/replay.
+crig/providers/openai/responses_api/classifier.cr | body = JSON.parse(payload) | Pinned ResponsesEvent::Whole(Value) is the native response object, not a typed DTO; preserve unknown nested items, omitted fields and exact provider data through the shared classifier.
 
-# --- crig/providers/openai/responses_api/decoder.cr
-crig/providers/openai/responses_api/decoder.cr | JSON.parse(text) | The decoder attaches a payload the classifier already returned `Known` to a text part's extras.
-crig/providers/openai/responses_api/decoder.cr | JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => inner}.to_json) | The decoder attaches a payload the classifier already returned `Known` to a text part's extras.
 
 # --- crig/providers/openai/responses_api/projection.cr
 crig/providers/openai/responses_api/projection.cr | Crig::Observe::ObservedError.from_json_value(JSON::Any.new(nested)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.

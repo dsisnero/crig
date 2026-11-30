@@ -83,8 +83,8 @@ module Crig::Providers::OpenAI
     end
 
     def self.annotations_of(text : Crig::Completion::Text?) : Array(JSON::Any)?
-      text.try(&.additional_params).try do |params|
-        params["openai_responses"]?.try(&.["annotations"]?).try(&.as_a?)
+      text.try(&.native).try do |native|
+        native.item["content"].as_a.flat_map { |part| part["annotations"]?.try(&.as_a?) || [] of JSON::Any }
       end
     end
   end

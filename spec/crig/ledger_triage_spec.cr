@@ -369,7 +369,8 @@ require "../spec_helper"
 # Then 659 -> 658 with Phase 6 slice 22: xAI provider-name API.
 # Then 658 -> 654 with Phase 6 slice 26: four exact ChatGPT Responses option cells.
 # Then 654 -> 651 with Phase 6 slice 28: exact sparse/named stream-start cells.
-private LEDGER_UNTRIAGED_LIMIT = 651
+# Then 651 -> 638 with Phase 6 slice 29: nine Responses history and four argument-stream cells.
+private LEDGER_UNTRIAGED_LIMIT = 638
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

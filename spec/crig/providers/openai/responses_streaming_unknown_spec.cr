@@ -37,7 +37,7 @@ module Crig::Providers::OpenAI
     end
 
     # The reply's unmodeled items, as the wire hands them to the consumer.
-    def self.unknown_payloads(events : Array(JSON::Any)) : Array(JSON::Any)
+    def self.opaque_items(events : Array(JSON::Any)) : Array(JSON::Any)
       frames = events.map { |event| Crig::HttpClient::WireFrame.text(event.to_json) }
       wire = Crig::Providers::OpenAI::OpenAIConfig
         .with_key(Crig::Providers::OpenAI::Wire::Dialects::CHATGPT, "test-key")
@@ -46,20 +46,21 @@ module Crig::Providers::OpenAI
         .stream(responses_wire_request)
       payloads = [] of JSON::Any
       while item = stream.next_item
-        next unless item.kind.unknown?
-        payloads << item.unknown.not_nil!.value
+        if opaque = item.event.try(&.content).try(&.opaque)
+          payloads << opaque.item
+        end
       end
       payloads
     end
 
-    def self.unknown_payload(events : Array(JSON::Any)) : JSON::Any?
-      unknown_payloads(events).first?
+    def self.opaque_item(events : Array(JSON::Any)) : JSON::Any?
+      opaque_items(events).first?
     end
   end
 
   describe ResponsesCompletionModel do
     describe "streamed unknown output items (upstream #2532)" do
-      it "surfaces an unmodeled output item as a raw unknown choice" do
+      it "surfaces an unmodeled output item as an opaque native block" do
         item = JSON.parse(%({
           "type":"web_search_call",
           "id":"ws_001",
@@ -67,7 +68,7 @@ module Crig::Providers::OpenAI
           "action":{"type":"search","queries":["rig framework"]}
         }))
 
-        payload = ResponsesUnknownFixtures.unknown_payload([
+        payload = ResponsesUnknownFixtures.opaque_item([
           ResponsesUnknownFixtures.item_done(0, 1, item),
           ResponsesUnknownFixtures.completed_with(2, [item]),
         ])
@@ -75,10 +76,10 @@ module Crig::Providers::OpenAI
         payload.should eq(item)
       end
 
-      it "surfaces a compaction output item as a raw unknown choice with its tag restored" do
+      it "surfaces a compaction output item as an opaque native block with its tag restored" do
         item = JSON.parse(%({"type":"compaction","id":"cmp_1","encrypted_content":"opaque"}))
 
-        payload = ResponsesUnknownFixtures.unknown_payload([
+        payload = ResponsesUnknownFixtures.opaque_item([
           ResponsesUnknownFixtures.item_done(0, 1, item),
           ResponsesUnknownFixtures.completed_with(2, [item]),
         ])

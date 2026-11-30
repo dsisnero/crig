@@ -119,13 +119,6 @@ module Crig
           @provider.dialect.quirks.responses.path
         end
 
-        # Whether the endpoint relays another vendor's reasoning state, so the
-        # reply's reasoning is issued by the upstream model rather than this
-        # gateway.
-        def upstream_reasoning_issuer? : Bool
-          @provider.dialect.quirks.chat.upstream_reasoning_issuer?
-        end
-
         # What a runtime accounts for about this endpoint. The xAI contract
         # does not compose native structured output with tools.
         def describe : Crig::Wire::Descriptor
@@ -192,16 +185,9 @@ module Crig
           end
         end
 
-        # The decoder for one reply from this contract. The codex gateway's
-        # replayed frames may omit their envelope bookkeeping, which no other
-        # endpoint does; a gateway that relays another vendor's reasoning
-        # scopes its replay to that upstream.
+        # One lenient raw-item decoder for every configured Responses contract.
         def decoder : Crig::Wire::Decoder(Op, ResponsesEvent, Frame, ResponsesWriter)
-          ResponsesDecoder.new(
-            provider_name,
-            repair_envelopes: contract.codex?,
-            upstream_reasoning_issuer: upstream_reasoning_issuer?,
-          )
+          ResponsesDecoder.new
         end
 
         # The Responses request this wire sends, before serialization: the

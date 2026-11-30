@@ -16,7 +16,7 @@ module Crig
       # shape alone (upstream's shape-only `ResponsesEvent`), which is what a
       # reply's document needs — a frame whose envelope the decoder must repair
       # before it decodes is still part of the document — and `classify`
-      # additionally decodes each frame into the chunk the decoder folds.
+      # additionally classifies the same raw JSON into the event the decoder folds.
       module ResponsesClassifier
         # The shape of one payload, decided without decoding it (upstream's
         # `ResponsesEvent`).
@@ -83,10 +83,9 @@ module Crig
           end
         end
 
-        # Recognize the sentinel and the bare error event, then try the frame,
-        # whole-body and error-envelope classifiers in order, decoding each into
-        # the event the decoder folds. A frame whose type rig does not model is
-        # unmodeled, not corrupt.
+        # Classify by type alone, retaining raw fields. Only an untagged payload
+        # falls back to a whole body. Unknown types pass through; invalid JSON
+        # is corrupt, while omitted or retyped event fields stay lenient.
         def self.classify(data : String) : Crig::Wire::WireEvent(ResponsesEvent)
           return Crig::Wire::WireEvent(ResponsesEvent).known(ResponsesEvent.sentinel) if data.strip == "[DONE]"
           # A bare `error` event carries no envelope and is this wire's own
@@ -95,16 +94,10 @@ module Crig
             return Crig::Wire::WireEvent(ResponsesEvent).known(ResponsesEvent.failure(data))
           end
 
-          Crig::Providers::Internal::Wire.classify_or(
-            data,
+          Crig::Providers::Internal::Wire.classify_or_untagged(
+            data, "type",
             ->(payload : String) { classify_frame(payload) },
-            ->(payload : String) {
-              Crig::Providers::Internal::Wire.classify_or(
-                payload,
-                ->(body : String) { classify_whole_body(body) },
-                ->(body : String) { classify_error_envelope(body) },
-              )
-            },
+            ->(payload : String) { classify_whole_body(payload) },
           )
         end
 
@@ -115,7 +108,11 @@ module Crig
             "type",
             ->(kind : String) { ResponsesFrames::KNOWN_TYPES.includes?(kind) },
           ) do |payload|
-            ResponsesEvent.frame(payload, ResponsesFrames.parse_chunk(payload))
+            frame = JSON.parse(payload)
+            unless frame.as_h?.try(&.["type"]?).try(&.as_s?)
+              raise JSON::ParseException.new("the payload names no `type`", 0, 0)
+            end
+            ResponsesEvent.frame(payload, frame)
           end
         end
 
@@ -126,19 +123,13 @@ module Crig
             data,
             WHOLE_BODY_MARKERS,
           ) do |payload|
-            ResponsesEvent.whole(CompletionResponsePayload.from_json(payload))
-          end
-        end
-
-        # A success whose body is the provider's error envelope instead of a
-        # response. The envelope's own `error` field is the proof of its shape;
-        # the error itself is built from the raw body the provider stated.
-        private def self.classify_error_envelope(data : String) : Crig::Wire::WireEvent(ResponsesEvent)
-          Crig::Providers::Internal::Wire.classify_marker_keyed_frame(
-            data,
-            ["error"],
-          ) do |payload|
-            ResponsesEvent.failure(payload)
+            body = JSON.parse(payload)
+            fields = body.as_h
+            if (error = fields["error"]?) && !error.raw.nil? && !fields.has_key?("output") && !fields.has_key?("status")
+              ResponsesEvent.failure(payload)
+            else
+              ResponsesEvent.whole(body)
+            end
           end
         end
       end

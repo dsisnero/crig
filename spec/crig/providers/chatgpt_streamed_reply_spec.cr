@@ -71,7 +71,12 @@ describe Crig::Providers::ChatGPT do
         typed = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(raw.to_json)
         typed.id.should eq("resp_chatgpt_raw")
 
-        response.choice.should eq([Crig::Completion::AssistantContent.text("hi")])
+        response.choice.compact_map(&.text).map(&.text).should eq(["hi"])
+        if raw["output"].as_a.empty?
+          response.choice.first.native_item.should be_nil
+        else
+          response.choice.first.native_item.should eq(raw["output"][0])
+        end
         response.usage.total_tokens.should eq(2)
         response.response_id.should eq("resp_chatgpt_raw")
         response.provider.should eq("chatgpt")
