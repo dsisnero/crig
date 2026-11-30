@@ -3,11 +3,11 @@ require "./agent_with_huggingface"
 
 module Crig::Examples::HuggingFaceSubproviders
   MODELS = [
-    {"deepseek-ai/DeepSeek-V3", Crig::Providers::HuggingFace::SubProvider.together},
-    {"meta-llama/Llama-3.1-8B-Instruct", Crig::Providers::HuggingFace::SubProvider.hf_inference},
-    {"Meta-Llama-3.1-8B-Instruct", Crig::Providers::HuggingFace::SubProvider.sambanova},
-    {"deepseek-v3", Crig::Providers::HuggingFace::SubProvider.fireworks},
-    {"Qwen/Qwen2.5-32B-Instruct", Crig::Providers::HuggingFace::SubProvider.nebius},
+    {"deepseek-ai/DeepSeek-V3", Crig::Providers::OpenAI::Wire::SubRoute.together},
+    {"meta-llama/Llama-3.1-8B-Instruct", Crig::Providers::OpenAI::Wire::SubRoute.hf_inference},
+    {"Meta-Llama-3.1-8B-Instruct", Crig::Providers::OpenAI::Wire::SubRoute.sambanova},
+    {"deepseek-v3", Crig::Providers::OpenAI::Wire::SubRoute.fireworks},
+    {"Qwen/Qwen2.5-32B-Instruct", Crig::Providers::OpenAI::Wire::SubRoute.nebius},
   ]
 
   PREAMBLE = "You are a calculator here to help the user perform arithmetic operations. Use the tools provided to answer the user's question."
@@ -21,25 +21,22 @@ module Crig::Examples::HuggingFaceSubproviders
 
   def self.build_client(
     api_key : String,
-    subprovider : Crig::Providers::HuggingFace::SubProvider,
-  ) : Crig::Providers::HuggingFace::Client
-    Crig::Providers::HuggingFace::Client.builder
-      .api_key(api_key)
-      .subprovider(subprovider)
-      .build
+    subprovider : Crig::Providers::OpenAI::Wire::SubRoute,
+  ) : Crig::Providers::OpenAI::CompletionsClient
+    Crig::Providers::HuggingFace.new(api_key).config.with_sub_route(subprovider).client
   end
 
   def self.build_partial_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String,
-  ) : Crig::AgentBuilder(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::AgentBuilder(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
   end
 
   def self.build_tools_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String,
-  ) : Crig::Agent(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     build_partial_agent(client, model)
       .preamble(PREAMBLE)
       .max_tokens(1024)

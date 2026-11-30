@@ -1,8 +1,14 @@
-# Next feature: Hugging Face native Chat and vendor API
+# Completed feature recipe: Hugging Face native Chat and vendor API
 
-**Status: not started.** Next atomic feature after Phase 6 slice 19 (Moonshot).
-Read [the live roadmap](../../parity.md) and only Phase 6's current item/deferrals
-in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 20).** Retained pre-adoption recipe.
+All named Chat adopters now have their target/encoder. Hugging Face qualification
+runs before native history/base construction; raw model precedence is unchanged.
+Shared constructors/media factories replace its old wrappers/builders/aliases.
+Sixteen replay cases and migrated native HTTP/media/agent/env cases pass. The
+old model-name tool guard no longer affects native Chat; its typed API retirement
+remains Phase 8 debt. Deleted wrapper paths below are historical, not resume inputs.
+Follow [the live roadmap](../../parity.md) for counts/order.
+Next: [OpenAI Responses](openai-responses.md).
 
 ## Resume
 

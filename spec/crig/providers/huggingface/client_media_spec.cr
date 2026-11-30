@@ -9,7 +9,7 @@ private def with_huggingface_media_reply(
   body : String,
   content_type : String = "application/json",
   status : Int32 = 200,
-  subprovider : Crig::Providers::HuggingFace::SubProvider = Crig::Providers::HuggingFace::SubProvider.hf_inference,
+  subprovider : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.hf_inference,
   &
 )
   requests = [] of HTTP::Request
@@ -24,7 +24,7 @@ private def with_huggingface_media_reply(
   address = server.bind_tcp("127.0.0.1", 0)
   spawn { server.listen }
   Fiber.yield
-  client = Crig::Providers::HuggingFace::Client.new("hf-key", "http://127.0.0.1:#{address.port}", subprovider)
+  client = Crig::Providers::HuggingFace.new("hf-key").config.with_base_url("http://127.0.0.1:#{address.port}").with_sub_route(subprovider).client
   begin
     yield client, requests, bodies
   ensure
@@ -80,7 +80,7 @@ describe "Hugging Face client media factories" do
   it "refuses both media endpoints on a sub-provider that does not serve them" do
     # Upstream `OpenAIConfig#modality_uri`: only the router's own inference
     # backend serves endpoints that address the model through the URL.
-    with_huggingface_media_reply(%({}), subprovider: Crig::Providers::HuggingFace::SubProvider.together) do |client, requests, _bodies|
+    with_huggingface_media_reply(%({}), subprovider: Crig::Providers::OpenAI::Wire::SubRoute.together) do |client, requests, _bodies|
       transcription_error = expect_raises(Crig::Client::ProviderClientError) do
         client.transcription(Crig::Providers::HuggingFace::WHISPER_LARGE_V3)
           .call(Crig::TranscriptionRequest.new("audio".to_slice, "speech.wav"))

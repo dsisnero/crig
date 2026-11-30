@@ -364,7 +364,8 @@ require "../spec_helper"
 # Then 666 -> 665 with Phase 6 slice 17: Mira's pinned provider-name API.
 # Then 665 -> 664 with Phase 6 slice 18: llama.cpp's pinned provider-name API.
 # Then 664 -> 663 with Phase 6 slice 19: concrete unsigned-thinking triage into Phase 10.
-private LEDGER_UNTRIAGED_LIMIT = 663
+# Then 663 -> 662 with Phase 6 slice 20: Hugging Face's pinned provider-name API.
+private LEDGER_UNTRIAGED_LIMIT = 662
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

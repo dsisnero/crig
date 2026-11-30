@@ -1825,7 +1825,9 @@ module Crig
           # The native Chat path supplies its JSON history directly to to_body.
           def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool, *, native_tools : Bool = false, ignore_additional_params : Bool = false) : self
             raw_params = ignore_additional_params ? nil : request.additional_params
-            OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, raw_params)
+            # Pinned native Chat::base takes tools from the dialect capability.
+            # The model-name guard belongs only to the old typed request API.
+            OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, raw_params) unless native_tools
 
             tools = if params.supports_tools?
                       request.tools.map do |tool|

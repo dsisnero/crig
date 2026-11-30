@@ -11,34 +11,57 @@ require "../../spec_helper"
 private def huggingface_wire_body(
   request : Crig::Completion::Request::CompletionRequest,
   model : String = Crig::Providers::HuggingFace::META_LLAMA_3_1,
-  subprovider : Crig::Providers::HuggingFace::SubProvider = Crig::Providers::HuggingFace::SubProvider.hf_inference,
+  subprovider : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.hf_inference,
 ) : JSON::Any
   wire = chat_wire_config(
     provider: "huggingface",
-    base_url: Crig::Providers::HuggingFace::HUGGINGFACE_API_BASE_URL,
+    base_url: Crig::Providers::OpenAI::Wire::Dialects::HUGGINGFACE.base_url,
     quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.huggingface,
     sub_route: subprovider,
   ).chat(model)
-  encoded = wire.encode(request, Crig::Wire::Mode::Unary)
+  prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+  encoded = wire.encode(prepared, Crig::Wire::Mode::Unary)
   bytes = encoded.body.bytes || raise "a chat request body is bytes"
   JSON.parse(String.new(bytes))
 end
 
 describe Crig::Providers::HuggingFace do
-  it "names the whisper transcription models" do
+  it "names the pinned transcription and image models" do
     Crig::Providers::HuggingFace::WHISPER_LARGE_V3.should eq("openai/whisper-large-v3")
     Crig::Providers::HuggingFace::WHISPER_LARGE_V3_TURBO.should eq("openai/whisper-large-v3-turbo")
     Crig::Providers::HuggingFace::WHISPER_SMALL.should eq("openai/whisper-small")
+    Crig::Providers::HuggingFace::ImageGenerationModels::Flux1.should eq("black-forest-labs/FLUX.1-dev")
+    Crig::Providers::HuggingFace::ImageGenerationModels::Kolors.should eq("Kwai-Kolors/Kolors")
+    Crig::Providers::HuggingFace::ImageGenerationModels::StableDiffusion3.should eq("stabilityai/stable-diffusion-3-medium-diffusers")
+    Crig::Providers::HuggingFace::Flux1.should eq(Crig::Providers::HuggingFace::ImageGenerationModels::Flux1)
+    Crig::Providers::HuggingFace::Kolors.should eq(Crig::Providers::HuggingFace::ImageGenerationModels::Kolors)
+    Crig::Providers::HuggingFace::StableDiffusion3.should eq(Crig::Providers::HuggingFace::ImageGenerationModels::StableDiffusion3)
   end
 
-  it "supports client initialization" do
-    client = Crig::Providers::HuggingFace::Client.new("dummy-key")
-    client_from_builder = Crig::Providers::HuggingFace::Client.builder.api_key("dummy-key").build
-
+  it "uses the shared client on the pinned router dialect" do
+    client = Crig::Providers::HuggingFace.new("dummy-key")
+    client.should be_a(Crig::Providers::OpenAI::CompletionsClient)
     client.api_key.token.should eq("dummy-key")
-    client_from_builder.api_key.token.should eq("dummy-key")
-    client.base_url.should eq(Crig::Providers::HuggingFace::HUGGINGFACE_API_BASE_URL)
-    client.subprovider.kind.hf_inference?.should be_true
+    client.base_url.should eq("https://router.huggingface.co")
+    client.config.dialect.should eq(Crig::Providers::OpenAI::Wire::Dialects::HUGGINGFACE)
+    client.config.sub_route.should be_nil
+    Crig::Providers::HuggingFace::PROVIDER_NAME.should eq("huggingface")
+  end
+
+  it "constructs the shared router client from its credential environment" do
+    previous = ENV["HUGGINGFACE_API_KEY"]?
+    begin
+      ENV["HUGGINGFACE_API_KEY"] = "hf-env-key"
+      client = Crig::Providers::HuggingFace.from_env
+      client.config.dialect.name.should eq("huggingface")
+      client.api_key.token.should eq("hf-env-key")
+    ensure
+      if previous
+        ENV["HUGGINGFACE_API_KEY"] = previous
+      else
+        ENV.delete("HUGGINGFACE_API_KEY")
+      end
+    end
   end
 
   it "uses the request model override when present" do
@@ -69,26 +92,21 @@ describe Crig::Providers::HuggingFace do
 
     payload = huggingface_wire_body(
       request,
-      subprovider: Crig::Providers::HuggingFace::SubProvider.fireworks,
+      subprovider: Crig::Providers::OpenAI::Wire::SubRoute.fireworks,
     )
     payload["model"].as_s.should eq("accounts/fireworks/models/deepseek-v3")
   end
 
-  it "errors when all request messages are filtered out" do
-    # Unsealed reasoning belongs to no issuer, so replay drops the only message
-    # in the history; the shared conversion refuses the turn before sending.
-    request = Crig::Completion::Request::CompletionRequest.new(
-      Crig::OneOrMany(Crig::Completion::Message).one(
-        Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-            Crig::Completion::AssistantContent.reasoning("hidden").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-          ),
-        )
-      ),
-    )
+  it "rejects a history consisting only of failed turns" do
+    # Failed turns are omitted by the pinned history adapter.
+    turn = Crig::Completion::Message.assistant(Crig::Completion::AssistantMessage.new(
+      [Crig::Completion::AssistantContent.text("failed")],
+      Crig::Completion::Origin.new("openai.chat", "huggingface", "model"),
+      Crig::Completion::StopReason.error("refused"),
+    ))
+    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [turn])
 
-    expect_raises(Crig::ProviderError, /no message is left once reasoning another service issued is left out/) do
+    expect_raises(Crig::ProviderError, "request has an empty chat history; providers require at least one message") do
       huggingface_wire_body(request, model: "meta/test-model")
     end
   end

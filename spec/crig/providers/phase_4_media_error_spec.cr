@@ -25,7 +25,7 @@ describe "Phase 4 media transport error fidelity" do
   it "preserves HuggingFace completion and streaming HTTP failures" do
     body = %({"error":{"message":"transport failed"}})
     http_server, base_url = phase_4_error_server(body)
-    client = Crig::Providers::HuggingFace::Client.new("hf-key", base_url)
+    client = Crig::Providers::HuggingFace.new("hf-key").config.with_base_url(base_url).client
 
     error = expect_raises(Crig::ProviderError) do
       client.completion_model("meta-llama/Meta-Llama-3.1-8B-Instruct")
@@ -73,7 +73,7 @@ describe "Phase 4 media transport error fidelity" do
   it "preserves HuggingFace image and transcription HTTP failures" do
     body = %({"error":{"message":"transport failed"}})
     http_server, base_url = phase_4_error_server(body)
-    client = Crig::Providers::HuggingFace::Client.new("hf-key", base_url)
+    client = Crig::Providers::HuggingFace.new("hf-key").config.with_base_url(base_url).client
 
     image_error = expect_raises(Crig::ProviderError) do
       client.image_generation("black-forest-labs/FLUX.1-schnell")

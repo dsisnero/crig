@@ -179,6 +179,7 @@ module Crig
               Dialects::MIRA.name,
               Dialects::LLAMACPP.name,
               Dialects::MOONSHOT.name,
+              Dialects::HUGGINGFACE.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -194,9 +195,9 @@ module Crig
             # history instead of a retained typed compatibility contract.
             private def native_history_ready? : Bool
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?, .moonshot?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?
                 true
-              in .groq_compound_tools?, .hugging_face_router?, .hyperbolic?
+              in .groq_compound_tools?, .hyperbolic?
                 false
               end
             end
@@ -229,9 +230,10 @@ module Crig
                 reasoning_details: quirks.reasoning_details?,
               )
               if target = replay_target
-                messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?)
                 has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
                 typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true, ignore_additional_params: quirks.rewrite.mira?)
+                typed = qualify_huggingface_model(typed) if quirks.rewrite.hugging_face_router?
+                messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?, encoded_model: typed.model)
                 body = typed.to_body(modern_output_cap?(typed.model), messages)
               else
                 typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)

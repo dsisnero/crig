@@ -3,7 +3,7 @@ require "../../../examples/agent_with_huggingface"
 
 describe Crig::Examples::AgentWithHuggingFace, tags: %w[examples agent_with_huggingface] do
   it "builds the upstream huggingface partial and basic agent helpers" do
-    client = Crig::Providers::HuggingFace::Client.new("test-key")
+    client = Crig::Providers::HuggingFace.new("test-key")
     builder = Crig::Examples::AgentWithHuggingFace.build_partial_agent(client)
     agent = Crig::Examples::AgentWithHuggingFace.build_basic_agent(client)
 
@@ -13,7 +13,7 @@ describe Crig::Examples::AgentWithHuggingFace, tags: %w[examples agent_with_hugg
   end
 
   it "builds the upstream huggingface tools agent helper" do
-    client = Crig::Providers::HuggingFace::Client.new("test-key")
+    client = Crig::Providers::HuggingFace.new("test-key")
     agent = Crig::Examples::AgentWithHuggingFace.build_tools_agent(client)
 
     agent.preamble.should eq(Crig::Examples::AgentWithHuggingFace::TOOLS_PREAMBLE)
@@ -30,7 +30,7 @@ describe Crig::Examples::AgentWithHuggingFace, tags: %w[examples agent_with_hugg
   end
 
   it "builds the upstream huggingface context agent helper and prompts through a provided agent" do
-    client = Crig::Providers::HuggingFace::Client.new("test-key")
+    client = Crig::Providers::HuggingFace.new("test-key")
     context_agent = Crig::Examples::AgentWithHuggingFace.build_context_agent(client)
     prompt_agent = Crig::AgentBuilder(FakeCompletionClientModel).new(FakeCompletionClientModel.new("deepseek-r1")).build
 

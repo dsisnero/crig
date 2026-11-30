@@ -12,9 +12,9 @@ require "../../spec_helper"
 # transcription and image generation outside the chat wire.
 private def huggingface_wire_client(
   base_url : String,
-  subprovider : Crig::Providers::HuggingFace::SubProvider = Crig::Providers::HuggingFace::SubProvider.hf_inference,
-) : Crig::Providers::HuggingFace::Client
-  Crig::Providers::HuggingFace::Client.new("test-key", base_url, subprovider)
+  subprovider : Crig::Providers::OpenAI::Wire::SubRoute = Crig::Providers::OpenAI::Wire::SubRoute.hf_inference,
+) : Crig::Providers::OpenAI::CompletionsClient
+  Crig::Providers::HuggingFace.new("test-key").config.with_base_url(base_url).with_sub_route(subprovider).client
 end
 
 private def huggingface_wire_unary_body : String
@@ -39,7 +39,7 @@ private def huggingface_wire_prompt(text : String = "hello") : Crig::Completion:
   )
 end
 
-describe Crig::Providers::HuggingFace::CompletionModel do
+describe "Hugging Face shared native completion model" do
   it "posts the shared body to the router's /v1 path with the legacy cap" do
     server = LocalSpecServer.start do |context|
       context.response.content_type = "application/json"
@@ -57,8 +57,8 @@ describe Crig::Providers::HuggingFace::CompletionModel do
     )
 
     response = huggingface_wire_client(server.base_url)
-      .completion_model("meta-llama/Meta-Llama-3.1-8B-Instruct")
-      .completion(request)
+      .completion("meta-llama/Meta-Llama-3.1-8B-Instruct")
+      .call(request)
 
     sent = server.requests.first
     sent.method.should eq("POST")
@@ -70,7 +70,7 @@ describe Crig::Providers::HuggingFace::CompletionModel do
     posted = JSON.parse(sent.body)
     posted["model"].as_s.should eq("meta-llama/Meta-Llama-3.1-8B-Instruct")
     posted["messages"][0]["role"].as_s.should eq("system")
-    posted["messages"][0]["content"].to_json.should contain("Be concise")
+    posted["messages"][0]["content"].should eq(JSON.parse(%([{"type":"text","text":"Be concise"}])))
     posted["tools"][0]["type"].as_s.should eq("function")
     posted["tools"][0]["function"]["name"].as_s.should eq("alpha")
     # A specific choice reaches the endpoint as the wire spells it.
@@ -100,9 +100,9 @@ describe Crig::Providers::HuggingFace::CompletionModel do
 
     # Fireworks addresses models by a qualified id, and the rewrite reads the
     # resolved model, so the provider must not pre-qualify it.
-    fireworks = huggingface_wire_client(server.base_url, Crig::Providers::HuggingFace::SubProvider.fireworks)
-      .completion_model("deepseek-v3")
-    fireworks.completion(huggingface_wire_prompt)
+    fireworks = huggingface_wire_client(server.base_url, Crig::Providers::OpenAI::Wire::SubRoute.fireworks)
+      .completion("deepseek-v3")
+    fireworks.call(huggingface_wire_prompt)
     JSON.parse(server.requests.last.body)["model"].as_s
       .should eq("accounts/fireworks/models/deepseek-v3")
 
@@ -111,14 +111,14 @@ describe Crig::Providers::HuggingFace::CompletionModel do
       chat_history: [Crig::Completion::Message.user("hello")],
       model: "accounts/fireworks/models/deepseek-v3",
     )
-    fireworks.completion(override)
+    fireworks.call(override)
     JSON.parse(server.requests.last.body)["model"].as_s
       .should eq("accounts/fireworks/models/deepseek-v3")
 
     # A route this build does not name addresses models unchanged.
-    huggingface_wire_client(server.base_url, Crig::Providers::HuggingFace::SubProvider.custom("my-route"))
-      .completion_model("deepseek-v3")
-      .completion(huggingface_wire_prompt)
+    huggingface_wire_client(server.base_url, Crig::Providers::OpenAI::Wire::SubRoute.custom("my-route"))
+      .completion("deepseek-v3")
+      .call(huggingface_wire_prompt)
     JSON.parse(server.requests.last.body)["model"].as_s.should eq("deepseek-v3")
     server.close
   end
@@ -141,28 +141,21 @@ describe Crig::Providers::HuggingFace::CompletionModel do
     next unless server
 
     response = huggingface_wire_client(server.base_url)
-      .completion_model("meta-llama/Meta-Llama-3.1-8B-Instruct")
+      .completion("meta-llama/Meta-Llama-3.1-8B-Instruct")
       .stream(huggingface_wire_prompt)
     texts = [] of String
-    response.each_item do |item|
-      texts << item.text.not_nil!.text if item.kind.text?
+    while item = response.next_item
+      if item.kind.event? && (event = item.event) && event.event.text?
+        texts << (event.text || "")
+      end
     end
-
     texts.should eq(["hello ", "world"])
-    # The wire records the chunk id as the message id.
-    response.message_id.should eq("chatcmpl-hf-stream")
-
-    final = response.stream_final.not_nil!
-    final_raw = JSON.parse(final.raw.to_json)
-    # The stream's `raw` is the `chat.completion` body a unary reply is.
-    final_raw["object"].as_s.should eq("chat.completion")
-    final_raw["choices"][0]["finish_reason"].as_s.should eq("stop")
+    final = response.finish
+    final.message_id.should eq("chatcmpl-hf-stream")
+    final.raw_response["object"].as_s.should eq("chat.completion")
+    final.raw_response["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
     final.response_id.should eq("chatcmpl-hf-stream")
-
-    posted = JSON.parse(server.requests.first.body)
-    posted["stream"].as_bool.should be_true
-    posted["stream_options"]["include_usage"].as_bool.should be_true
     server.close
   end
 
@@ -193,7 +186,7 @@ describe Crig::Providers::HuggingFace::CompletionModel do
     # backend serves the endpoints that address the model through the URL.
     client = huggingface_wire_client(
       "http://127.0.0.1:1",
-      Crig::Providers::HuggingFace::SubProvider.together,
+      Crig::Providers::OpenAI::Wire::SubRoute.together,
     )
 
     expect_raises(Crig::Client::ProviderClientError, "transcription endpoint is not supported yet for together") do

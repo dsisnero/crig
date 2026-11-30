@@ -7,7 +7,7 @@ module Crig::Examples::HuggingFaceStreaming
   TOGETHER_MODEL = "deepseek-ai/DeepSeek-R1"
 
   def self.build_hf_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = HF_MODEL,
   )
     client.agent(model)
@@ -16,15 +16,12 @@ module Crig::Examples::HuggingFaceStreaming
       .build
   end
 
-  def self.build_together_client(api_key : String) : Crig::Providers::HuggingFace::Client
-    Crig::Providers::HuggingFace::Client.builder
-      .api_key(api_key)
-      .subprovider(Crig::Providers::HuggingFace::SubProvider.together)
-      .build
+  def self.build_together_client(api_key : String) : Crig::Providers::OpenAI::CompletionsClient
+    Crig::Providers::HuggingFace.new(api_key).config.with_sub_route(Crig::Providers::OpenAI::Wire::SubRoute.together).client
   end
 
   def self.build_together_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = TOGETHER_MODEL,
   )
     client.agent(model)

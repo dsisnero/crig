@@ -22,6 +22,14 @@ module Crig::Providers::OpenAI
       Crig::Driver::Model.new(config.responses(model), native_transport)
     end
 
+    def transcription(model : String)
+      Crig::Driver::Model.new(config.transcription(model), native_transport)
+    end
+
+    def image_generation(model : String)
+      Crig::Driver::Model.new(config.image_generation(model), native_transport)
+    end
+
     def embedding(model : String, ndims : Int32? = nil)
       Crig::Driver::Model.new(config.embedding(model, ndims), native_transport)
     end

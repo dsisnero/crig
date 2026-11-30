@@ -1794,7 +1794,7 @@ end
 
 describe Crig::Examples::HuggingFaceImageGeneration, tags: %w[examples huggingface_image_generation] do
   it "builds the upstream huggingface image generation model helper" do
-    client = Crig::Providers::HuggingFace::Client.new("test-key")
+    client = Crig::Providers::HuggingFace.new("test-key")
     model = Crig::Examples::HuggingFaceImageGeneration.build_model(client)
 
     model.id.should eq(Crig::Examples::HuggingFaceImageGeneration::MODEL)
@@ -1807,7 +1807,7 @@ describe Crig::Examples::HuggingFaceImageGeneration, tags: %w[examples huggingfa
     request.width.should eq(1024)
     request.height.should eq(1024)
 
-    client = Crig::Providers::HuggingFace::Client.new("hf-key", "http://127.0.0.1:1")
+    client = Crig::Providers::HuggingFace.new("hf-key").config.with_base_url("http://127.0.0.1:1").client
     model = Crig::Driver::Model.new(
       client.config.image_generation(Crig::Examples::HuggingFaceImageGeneration::MODEL),
       WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.bytes(Bytes[9_u8, 10_u8])]),
@@ -1827,7 +1827,7 @@ end
 
 describe Crig::Examples::HuggingFaceStreaming, tags: %w[examples huggingface_streaming] do
   it "builds the upstream huggingface inference streaming agent helper" do
-    client = Crig::Providers::HuggingFace::Client.new("test-key")
+    client = Crig::Providers::HuggingFace.new("test-key")
     agent = Crig::Examples::HuggingFaceStreaming.build_hf_agent(client)
 
     agent.model.model.should eq(Crig::Examples::HuggingFaceStreaming::HF_MODEL)
@@ -1839,11 +1839,11 @@ describe Crig::Examples::HuggingFaceStreaming, tags: %w[examples huggingface_str
     client = Crig::Examples::HuggingFaceStreaming.build_together_client("test-key")
 
     client.api_key.token.should eq("test-key")
-    client.subprovider.kind.together?.should be_true
+    client.config.sub_route.try(&.kind.together?).should be_true
   end
 
   it "builds the upstream huggingface together streaming agent helper" do
-    client = Crig::Providers::HuggingFace::Client.new("test-key", subprovider: Crig::Providers::HuggingFace::SubProvider.together)
+    client = Crig::Providers::HuggingFace.new("test-key").config.with_sub_route(Crig::Providers::OpenAI::Wire::SubRoute.together).client
     agent = Crig::Examples::HuggingFaceStreaming.build_together_agent(client)
 
     agent.model.model.should eq(Crig::Examples::HuggingFaceStreaming::TOGETHER_MODEL)
@@ -1871,7 +1871,7 @@ describe Crig::Examples::HuggingFaceSubproviders, tags: %w[examples huggingface_
       {model, Crig::Examples::HuggingFaceSubproviders.build_client("test-key", subprovider)}
     end
 
-    clients.map(&.[1].subprovider.to_s).should eq(
+    clients.map { |entry| (entry[1].config.sub_route || raise "backend").to_s }.should eq(
       ["together", "hf-inference/models", "sambanova", "fireworks-ai", "nebius"]
     )
   end
@@ -2264,7 +2264,7 @@ describe Crig::Examples::Transcription, tags: %w[examples transcription] do
       )
     )
     groq = Crig::Examples::Transcription.groq_model(Crig::Providers::Groq::Client.new("test-key"))
-    huggingface = Crig::Examples::Transcription.huggingface_model(Crig::Providers::HuggingFace::Client.new("test-key"))
+    huggingface = Crig::Examples::Transcription.huggingface_model(Crig::Providers::HuggingFace.new("test-key"))
     mistral = Crig::Examples::Transcription.mistral_model(Crig::Providers::Mistral::Client.new("test-key"))
 
     openai.id.should eq(Crig::Providers::OpenAI::WHISPER_1)
@@ -2279,7 +2279,7 @@ describe Crig::Examples::Transcription, tags: %w[examples transcription] do
     path = "#{Dir.current}/tmp_transcription_fixture.txt"
     File.write(path, "audio-bytes")
     begin
-      client = Crig::Providers::HuggingFace::Client.new("hf-key", "http://127.0.0.1:1")
+      client = Crig::Providers::HuggingFace.new("hf-key").config.with_base_url("http://127.0.0.1:1").client
       model = Crig::Driver::Model.new(
         client.config.transcription("whisper-large-v3"),
         WireSpecLocalTransport.new(

@@ -33,7 +33,7 @@ module Crig::Examples::Transcription
   end
 
   def self.huggingface_model(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = "whisper-large-v3",
   )
     client.transcription(model)

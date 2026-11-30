@@ -82,7 +82,7 @@ module Crig
                   in .gemini?
                     -> { AnyClient.new(Crig::Providers::Gemini::Client.from_env) }
                   in .hugging_face?
-                    -> { AnyClient.new(Crig::Providers::HuggingFace::Client.from_env) }
+                    -> { AnyClient.new(Crig::Providers::HuggingFace.from_env) }
                   in .open_ai?
                     -> { AnyClient.new(Crig::Providers::OpenAI::Client.from_env) }
                   in .open_router?

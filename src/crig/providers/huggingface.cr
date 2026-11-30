@@ -1,24 +1,20 @@
-module Crig
-  module Providers
-    module HuggingFace
-    end
-  end
-end
-
-require "./huggingface/client"
 require "./huggingface/completion"
-require "./huggingface/image_generation"
+require "./huggingface/image_generation_models"
 
-module Crig
-  module Providers
-    module HuggingFace
-      # The completion half; the media half is added in
-      # `huggingface/client_media.cr`, where its models are defined first.
-      struct Client
-        include Crig::CompletionClient(Crig::Providers::HuggingFace::CompletionModel)
-      end
-    end
+module Crig::Providers::HuggingFace
+  # The pin re-exports these model-card names at the provider root too.
+  Flux1            = ImageGenerationModels::Flux1
+  Kolors           = ImageGenerationModels::Kolors
+  StableDiffusion3 = ImageGenerationModels::StableDiffusion3
+
+  # Pinned providers/huggingface.rs: constructors on the shared router client.
+  PROVIDER_NAME = Crig::Providers::OpenAI::Wire::Dialects::HUGGINGFACE.name
+
+  def self.new(api_key : String | Crig::Wire::Secret) : Crig::Providers::OpenAI::CompletionsClient
+    Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::HUGGINGFACE, api_key).client
+  end
+
+  def self.from_env : Crig::Providers::OpenAI::CompletionsClient
+    Crig::Providers::OpenAI::OpenAIConfig.from_env_with(Crig::Providers::OpenAI::Wire::Dialects::HUGGINGFACE).client
   end
 end
-
-require "./huggingface/client_media"

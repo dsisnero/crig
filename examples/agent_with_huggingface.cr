@@ -59,25 +59,25 @@ module Crig::Examples::AgentWithHuggingFace
   TOOLS = [Adder.new.as(Crig::ToolDyn), Subtract.new.as(Crig::ToolDyn)]
 
   def self.build_partial_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = MODEL,
-  ) : Crig::AgentBuilder(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::AgentBuilder(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
   end
 
   def self.build_basic_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = MODEL,
-  ) : Crig::Agent(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     build_partial_agent(client, model)
       .preamble(BASIC_PREAMBLE)
       .build
   end
 
   def self.build_tools_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = MODEL,
-  ) : Crig::Agent(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     build_partial_agent(client, model)
       .preamble(TOOLS_PREAMBLE)
       .max_tokens(1024)
@@ -94,10 +94,10 @@ module Crig::Examples::AgentWithHuggingFace
   end
 
   def self.build_loader_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     glob : String,
     model : String = MODEL,
-  ) : Crig::Agent(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     load_examples(glob)
       .reduce(build_partial_agent(client, model)) do |builder, (path, content)|
         builder.context("Rust Example #{path.inspect}:\n#{content}")
@@ -106,9 +106,9 @@ module Crig::Examples::AgentWithHuggingFace
   end
 
   def self.build_context_agent(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = MODEL,
-  ) : Crig::Agent(Crig::Providers::HuggingFace::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     build_partial_agent(client, model)
       .context("Definition of a *flurbo*: A flurbo is a green alien that lives on cold planets")
       .context("Definition of a *glarb-glarb*: A glarb-glarb is an ancient tool used by the ancestors of the inhabitants of planet Jiro to farm the land.")

@@ -8,7 +8,7 @@ module Crig::Examples::HuggingFaceImageGeneration
   # The driver model the client's factory returns (upstream
   # `Client::image_generation`); there is no provider-specific model type.
   def self.build_model(
-    client : Crig::Providers::HuggingFace::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = MODEL,
   )
     client.image_generation(model)
