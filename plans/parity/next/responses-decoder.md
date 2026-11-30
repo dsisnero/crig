@@ -1,6 +1,7 @@
 # Next feature: Responses native decoder and indexed completion writer
 
-**Status: not started.** Phase 6 slice 28, after custom Responses slice 27.
+**Status: in progress.** Phase 6 slice 28 landed the indexed writer prerequisite
+on 2026-11-30. Next atomic slice 29 adopts it in both Responses decoder modes.
 Read `plans/parity.md` first and run four baseline gates. Cache stays at
 `/private/tmp/crig-gate-cache`; HTTP specs need localhost, not live keys.
 Preserve unrelated `.env.enc.json` and `shard.lock`.
@@ -17,12 +18,19 @@ terminal-only hosted items, shifted terminal ordering and reasoning dependencies
 Sweep existing behavior before writing types with chiasmus scoped to
 `src/crig/operation/**/*.cr` and `src/crig/providers/openai/**/*.cr`; then read
 hits and all ledger refs. Existing `operation/completion.cr` has native merge and
-preparation, while `operation/turn.cr` still owns the legacy slot/draft writer.
+preparation. `operation/turn/indexed.cr`, `operation/{block,indexed_draft}.cr`
+and `wire/out/indexed.cr` now implement the public indexed writer; reuse them.
+`operation/turn.cr` still owns the legacy slot/draft consumers queued for retirement.
 `providers/openai/responses_api/decoder.cr` emits typed positional metadata;
 `streaming.cr`, classifier/event/frame/document files and `wire/out.cr` are its
 actual seams. Replace those consumers in place; split new types/specs into their
 own files rather than appending to monoliths. Check all other decoder consumers
-before changing the shared writer. Keep the nine missing Responses history cells
+before changing the shared writer. Its new public protocol has 15 characterization
+cells in `spec/crig/operation/indexed_writer_spec.cr`; keep them green. The 17
+declaration rows and three exact stream-start cells are ported, while the
+original writer sequence tests remain owed. Transcript validation now accepts
+sparse/out-of-order starts and requires tool names exactly on call starts.
+Keep the nine missing Responses history cells
 as the end-to-end contract: port them red first and replay real decoded unary and
 streamed replies through configured wires. The ledger identifies the exact tests.
 Do not substitute manually attached native values for decoder assertions.

@@ -35,6 +35,18 @@ module Crig
         end
       end
 
+      # Replace argument bytes on a provider's final restatement.
+      def restate(text : String) : Nil
+        @text = text
+      end
+
+      # Whether the accumulated bytes already form a complete object.
+      def complete? : Bool
+        !@overflowed && !Crig::JSONUtils.parse_tool_arguments(@text).as_h?.nil?
+      rescue JSON::ParseException
+        false
+      end
+
       # The arguments as JSON: the announced ones when no fragment arrived.
       def parse : JSON::Any
         if @text.empty? && (announced = @announced)

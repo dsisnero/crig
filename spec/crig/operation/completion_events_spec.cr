@@ -70,10 +70,10 @@ describe Crig::Operation::Completion do
     items.concat(Crig::Operation::Completion.events_of(response))
 
     items.any?(&.kind.unknown?).should be_true
-    # The walk covers the variants re-emission emits; a stored reasoning block
-    # travels as one item rather than as fragments.
+    # The pinned whole-content writer emits each block's text before its end,
+    # including a reasoning fragment for a stored reasoning block.
     items.compact_map(&.event).map(&.name).to_set.should eq(
-      Set{"Start", "Text", "Arguments", "End"},
+      Set{"Start", "Text", "Reasoning", "Arguments", "End"},
     )
 
     items.each do |item|

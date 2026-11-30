@@ -106,6 +106,7 @@ module Crig
       @recorded_message_id : String?
       @choice : Array(Crig::Completion::AssistantContent?)
       @open_text : Hash(Int32, String)
+      @open_reasoning = Set(Int32).new
       # The calls a wire streams under an index, before they open. Keyed by
       # the wire's index; `pending_calls` reports them in index order.
       @pending : Hash(Int32, Pending)
@@ -136,10 +137,11 @@ module Crig
         @provider_ids = Set(String).new
       end
 
-      def initialize(origin : Crig::Completion::Origin, span : Tracing::Span? = nil, *, wire : Bool = false, accept_unknown_finish : Bool = false)
+      def initialize(origin : Crig::Completion::Origin, span : Tracing::Span? = nil, *, wire : Bool = false, accept_unknown_finish : Bool = false, call_id_slot : String? = nil)
         initialize(origin.provider, span, origin.model)
         @origin = origin
         @wire = wire
+        @call_id_slot = call_id_slot
         @accept_unknown_finish = accept_unknown_finish
       end
 
@@ -167,7 +169,7 @@ module Crig
       # The parts taken so far, in their position; a part that has not ended
       # is not among them.
       def snapshot : Array(Crig::Completion::AssistantContent)
-        @choice.compact
+        indexed_ordered(@choice.each_with_index.compact_map { |content, position| content ? {position, content} : nil }.to_a, @indexed_first_incomplete)
       end
 
       # Writer: open a text part. Nothing is emitted until its first
@@ -323,7 +325,7 @@ module Crig
 
         @drafts[slot] = ClosedDraft.new
         json = draft.arguments.text.empty? ? parsed.to_json : draft.arguments.text
-        part = start(items, Crig::Streaming::PartKind::ToolCall)
+        part = start(items, Crig::Streaming::PartKind::ToolCall, draft.name)
         emit(items, Crig::Streaming::StreamEvent.arguments(part, json))
         # The provider identity the reply stated: the draft's own correlator
         # when a frame named one, else the id it issued.
@@ -510,37 +512,6 @@ module Crig
         )
       end
 
-      # Writer: a whole part of an already assembled response.
-      def write_content(items : Items, content : Crig::Completion::AssistantContent) : Nil
-        case content.kind
-        in .text?
-          text = content.text || return
-          slot = open_text
-          write_text(items, slot, text.text)
-          if params = text.additional_params
-            text_params(items, slot, params)
-          end
-          end_text(items, slot)
-        in .reasoning?
-          if issuer = content.reasoning_issuer
-            issued_by(issuer)
-          end
-          if reasoning = content.reasoning
-            reasoning_block(items, reasoning)
-          end
-        in .tool_call?
-          if call = content.tool_call
-            write_call(items, call)
-          end
-        in .image?
-          if image = content.image
-            write_image(items, image)
-          end
-        in .opaque?
-          raise Crig::Completion::MessageError.new("Opaque blocks require the indexed writer protocol")
-        end
-      end
-
       # Writer: close every part still open, in the order it opened. A call
       # closes when its arguments parse; one whose input never completed is
       # dropped.
@@ -558,6 +529,7 @@ module Crig
 
       # Fold: close every part the writer left open when the reply ends.
       def close(items : Items) : Nil
+        finish_items(items, false)
         close_open(items)
       end
 
@@ -569,7 +541,10 @@ module Crig
           grow_choice(index)
         in .text?
           @open_text[index] = (@open_text[index]? || "") + (event.text || "")
-        in .reasoning?, .arguments?
+        in .reasoning?
+          @open_reasoning << index
+          @open_text[index] = (@open_text[index]? || "") + (event.text || "")
+        in .arguments?
         in .end?
           grow_choice(index)
           if content = event.content
@@ -581,6 +556,7 @@ module Crig
             end
           end
           @open_text.delete(index)
+          @open_reasoning.delete(index)
         end
       end
 
@@ -588,14 +564,12 @@ module Crig
       # already took of a text part still open, and the provider's end when it
       # arrived.
       def partial(end_value : Finish?, reply : Crig::Wire::Reply, failure : Exception? = nil) : Crig::Completion::CompletionResponse(JSON::Any)
-        choice = [] of Crig::Completion::AssistantContent
-        @choice.each_with_index do |part, index|
-          if part
-            choice << reseal(part)
-          elsif text = @open_text[index]?
-            choice << Crig::Completion::AssistantContent.text(text)
-          end
+        parts = @choice.each_with_index.compact_map do |part, index|
+          content = part.try { |block| reseal(block) } || @open_text[index]?.try { |text| @open_reasoning.includes?(index) ? Crig::Completion::AssistantContent.reasoning(text) : Crig::Completion::AssistantContent.text(text) }
+          content ? {index, content} : nil
         end
+        unfinished = end_value.nil? || !@indexed_open.empty? || @choice.any?(Nil) || @choice.size < @next_part
+        choice = indexed_ordered(parts.to_a, unfinished ? 0 : @indexed_first_incomplete)
         partial = response(choice, end_value || Finish.new, reply)
         unless end_value
           if failure
@@ -640,6 +614,9 @@ module Crig
         origin.response_id = end_value.response_id.presence
         error = end_value.error
         error ||= "the provider ended the reply without a finish reason" if @wire && end_value.reason.nil?
+        if @wire && @indexed_unfinished_call && !end_value.reason.try(&.kind.length?)
+          error ||= "the provider ended the reply with a tool call it never finished"
+        end
         Crig::Completion::CompletionResponse(JSON::Any).new(
           choice,
           Priced.usage(end_value.usage, provider, model),
@@ -844,9 +821,9 @@ module Crig
         part
       end
 
-      private def start(items : Items, kind : Crig::Streaming::PartKind) : Crig::Streaming::Part
+      private def start(items : Items, kind : Crig::Streaming::PartKind, name : String? = nil) : Crig::Streaming::Part
         part = next_part
-        emit(items, Crig::Streaming::StreamEvent.start(part, kind))
+        emit(items, Crig::Streaming::StreamEvent.start(part, kind, name))
         part
       end
 
@@ -856,3 +833,5 @@ module Crig
     end
   end
 end
+
+require "./turn/indexed"

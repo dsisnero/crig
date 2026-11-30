@@ -25,7 +25,7 @@ private def transcript_round_trip_items : Array(Crig::Streaming::Item(Crig::Stre
       ),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-      Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.new(1), Crig::Streaming::PartKind::ToolCall),
+      Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.new(1), Crig::Streaming::PartKind::ToolCall, "lookup_order"),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
       Crig::Streaming::StreamEvent.arguments(Crig::Streaming::Part.new(1), %({"order_id":"A-1"})),

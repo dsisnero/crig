@@ -36,10 +36,13 @@ describe "Streaming::Transcript (v0.43)" do
     error.index.should eq(0)
   end
 
-  it "refuses a start that skips a position" do
-    error = parse_error(%([{"item":"event","value":{"event":"start","part":1,"kind":"text"}}]))
+  it "refuses a start that reuses a position" do
+    error = parse_error(%([
+      {"item":"event","value":{"event":"start","part":1,"kind":"text"}},
+      {"item":"event","value":{"event":"start","part":1,"kind":"text"}}
+    ]))
     error.kind.should eq(Crig::Streaming::SequenceError::Kind::UnknownPart)
-    error.index.should eq(0)
+    error.index.should eq(1)
   end
 
   it "refuses a part that grows after its end" do
@@ -150,7 +153,7 @@ describe "Streaming::StreamEvent read back on its own (v0.44 #2723)" do
       Crig::Streaming::StreamEvent.from_json(%({"event":"compaction","part":0}))
     end
     expect_raises(Crig::Streaming::SequenceError) do
-      Crig::Streaming::StreamEvent.from_json(%({"event":"start","part":0,"kind":"opaque"}))
+      Crig::Streaming::StreamEvent.from_json(%({"event":"start","part":0,"kind":"future_kind"}))
     end
   end
 
@@ -175,5 +178,30 @@ describe "Streaming::StreamEvent read back on its own (v0.44 #2723)" do
     # The items it hands back write the value they were read from.
     items = transcript.into_items
     JSON.parse(items.to_json).should eq(value)
+  end
+
+  it "requires a name only on a tool call start" do
+    valid = JSON.parse(%([{"item":"event","value":{"event":"start","part":0,"kind":"tool_call","name":"add"}}]))
+    Crig::Streaming::Transcript.parse_prefix(valid).size.should eq(1)
+    [
+      %([{"item":"event","value":{"event":"start","part":0,"kind":"tool_call"}}]),
+      %([{"item":"event","value":{"event":"start","part":0,"kind":"text","name":"add"}}]),
+    ].each do |value|
+      error = expect_raises(Crig::Streaming::SequenceError) { Crig::Streaming::Transcript.parse_prefix(JSON.parse(value)) }
+      error.kind.should eq(Crig::Streaming::SequenceError::Kind::WrongKind)
+      error.index.should eq(0)
+    end
+  end
+
+  it "round-trips the tool name on a call start and omits it from a text start" do
+    call = JSON.parse(%({"event":"start","part":0,"kind":"tool_call","name":"add"}))
+    event = Crig::Streaming::StreamEvent.from_json(call.to_json)
+    event.part_kind.should eq(Crig::Streaming::PartKind::ToolCall)
+    event.tool_name.should eq("add")
+    JSON.parse(event.to_json).should eq(call)
+    text = JSON.parse(%({"event":"start","part":1,"kind":"text"}))
+    event = Crig::Streaming::StreamEvent.from_json(text.to_json)
+    event.tool_name.should be_nil
+    JSON.parse(event.to_json).should eq(text)
   end
 end

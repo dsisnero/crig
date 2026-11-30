@@ -173,3 +173,5 @@ module Crig
     end
   end
 end
+
+require "./out/indexed"

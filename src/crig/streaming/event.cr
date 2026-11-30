@@ -74,6 +74,7 @@ module Crig
       Reasoning
       ToolCall
       Image
+      Opaque
     end
 
     # One event of a completion stream: a part starts, grows, or ends with
@@ -91,6 +92,8 @@ module Crig
       getter part : Part
       # The kind a `Start` opened.
       getter part_kind : PartKind?
+      # The first tool name the writer learned, carried on its start.
+      getter tool_name : String?
       getter text : String?
       getter json : String?
       getter content : Completion::AssistantContent?
@@ -102,11 +105,13 @@ module Crig
         @text : String? = nil,
         @json : String? = nil,
         @content : Completion::AssistantContent? = nil,
+        @tool_name : String? = nil,
       )
       end
 
-      def self.start(part : Part, kind : PartKind) : self
-        new(Kind::Start, part, part_kind: kind)
+      def self.start(part : Part, kind : PartKind, name : String? = nil) : self
+        name = Completion::ToolName.new(name).to_s if name
+        new(Kind::Start, part, part_kind: kind, tool_name: name)
       end
 
       def self.text(part : Part, text : String) : self
@@ -125,7 +130,8 @@ module Crig
         new(Kind::End, part, content: content)
       end
 
-      # A stable variant name that exposes no payload to logs.
+      # The event variant name. Rust also calls the start's tool field `name`;
+      # Crystal uses tool_name for that field because both are getter methods.
       def name : String
         @event.to_s
       end
@@ -149,7 +155,7 @@ module Crig
         part = Part.new(raw_part.to_i)
         case event
         when "start"
-          start(part, part_kind(object["kind"]?.try(&.as_s?)))
+          start(part, part_kind(object["kind"]?.try(&.as_s?)), object["name"]?.try(&.as_s?))
         when "text"
           text(part, required_string(object, "text"))
         when "reasoning"
@@ -174,6 +180,7 @@ module Crig
         when "reasoning" then PartKind::Reasoning
         when "tool_call" then PartKind::ToolCall
         when "image"     then PartKind::Image
+        when "opaque"    then PartKind::Opaque
         else
           raise SequenceError.shape("unknown part kind: #{value.inspect}")
         end
@@ -187,6 +194,7 @@ module Crig
           in .start?
             kind = @part_kind || raise SequenceError.shape("start event is missing its part kind")
             json.field "kind", kind.to_s.underscore
+            json.field "name", @tool_name if @tool_name
           in .text?, .reasoning?
             json.field "text", @text
           in .arguments?
@@ -201,13 +209,14 @@ module Crig
       end
 
       def ==(other : self) : Bool
-        @event == other.@event && @part == other.@part &&
+        @event == other.@event && @part == other.@part && @tool_name == other.@tool_name &&
           @part_kind == other.@part_kind && @text == other.@text &&
           @json == other.@json && @content == other.@content
       end
 
       def hash(hasher)
         @event.hash(hasher)
+        @tool_name.hash(hasher)
         @part.hash(hasher)
         @part_kind.hash(hasher)
         @text.hash(hasher)
@@ -344,7 +353,7 @@ module Crig
       getter items : Array(Item(StreamEvent))
 
       def initialize(@items : Array(Item(StreamEvent)) = [] of Item(StreamEvent))
-        @parts = [] of {PartKind, Bool}
+        @parts = {} of Int32 => {PartKind, Bool}
       end
 
       # Read a serialized item sequence, refusing one the writer could not
@@ -422,7 +431,7 @@ module Crig
       end
 
       protected def check_closed : Nil
-        if part = @parts.index { |(_, ended)| !ended }
+        if part = @parts.keys.sort!.find { |index| !@parts[index][1] }
           raise SequenceError.unclosed(part)
         end
       end
@@ -432,7 +441,7 @@ module Crig
         index = event.part.index
         kind = opened_kind(event, position, index)
         return if kind.nil?
-        entry = (0 <= index && index < @parts.size) ? @parts[index] : nil
+        entry = @parts[index]?
         raise SequenceError.unknown_part(position) if entry.nil?
         open, ended = entry
         if ended
@@ -449,11 +458,12 @@ module Crig
       private def opened_kind(event : StreamEvent, position : Int32, index : Int32) : PartKind?
         case event.event
         in .start?
-          if index != @parts.size
-            raise SequenceError.unknown_part(position)
-          end
+          raise SequenceError.unknown_part(position) if @parts.has_key?(index)
           kind = event.part_kind || raise SequenceError.shape("start event is missing its part kind")
-          @parts << {kind, false}
+          if kind.tool_call? != !event.tool_name.nil?
+            raise SequenceError.wrong_kind(position)
+          end
+          @parts[index] = {kind, false}
           nil
         in .text?      then PartKind::Text
         in .reasoning? then PartKind::Reasoning
@@ -469,8 +479,7 @@ module Crig
         in .reasoning? then PartKind::Reasoning
         in .tool_call? then PartKind::ToolCall
         in .image?     then PartKind::Image
-        in .opaque?
-          raise SequenceError.shape("Opaque blocks require the indexed writer protocol")
+        in .opaque?    then PartKind::Opaque
         end
       end
     end

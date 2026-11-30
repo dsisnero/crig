@@ -38,7 +38,7 @@ module Crig
         if target && target.binds_context?(model)
           origin.context = Crig::Completion::History.context_of(request, target, model)
         end
-        Fold.new(origin, span, wire: target.try(&.states_finish_reason?) || false, accept_unknown_finish: request.accept_unknown_finish_reasons?)
+        Fold.new(origin, span, wire: target.try(&.states_finish_reason?) || false, accept_unknown_finish: request.accept_unknown_finish_reasons?, call_id_slot: target.try(&.call_id_slot))
       end
 
       # A prepared value is the request both encoding and folding must use.
