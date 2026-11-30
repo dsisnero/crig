@@ -5,16 +5,16 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Copilot Responses and public model native-driver adoption
-  (2026-11-29, Phase 6 slice 24).
+- **Last landed:** Azure Responses target/native-input adoption
+  (2026-11-29, Phase 6 slice 25).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
-  OpenAI, xAI, OpenRouter and Copilot Responses now use the shared native
+  OpenAI, xAI, OpenRouter, Copilot and Azure Responses now use the shared native
   target/input through configured direct and routed driver paths.
-- **Next up:** Azure Responses target/native-input adoption;
+- **Next up:** Codex Responses target/native-input adoption;
   the remaining Responses dialects, native decoder/writer and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Azure Responses](parity/next/azure-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: Codex Responses](parity/next/codex-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,21 +49,22 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-29, Phase 6 slice 24: Copilot native Responses/public driver.**
-Copilot direct/Codex-routed Responses use the shared native target/input/body,
-strict tools and no file IDs. The public model now drives both routes through
-one shared driver; its separate typed Responses serializer and SSE parser are
-deleted. Host envelopes see prepared history once, preserving panel/edits intent,
-vision/initiator and transport provenance. Fourteen replay cases plus public
-HTTP/envelope/session-key tests cover the path. Session keys and explicit base
-precedence match the pin. One invalid stored-wrapper divergence is corrected to
-missing and concretely registered in Phase 8; native decoder/history guards stay open.
+**Last landed — 2026-11-29, Phase 6 slice 25: Azure Responses native input.**
+Azure direct/explicit routed Responses share the native target/input/body. Sixteen
+cases cover native/stale/foreign/failed history, identity/context/model, reasoning
+and stored continuation, calls/results, wire tools, media/file IDs, system/document
+placement, strict tools and raw precedence. Captures prove both driver modes under
+API-key and Entra auth. Responses URI construction now uses `OpenAIConfig.uri`
+with no deployment, preserving the configured base/path without adding Chat's
+API-version query. Chat-only typed Azure options stay out of Responses. No ledger
+status moved; native decoder/history/adoption guards remain owed.
 
-**Pick up next: Azure Responses target and native input.** Follow the
-[bounded handoff](parity/next/azure-responses.md). Verify the pinned Responses URL
-and auth behavior before reusing Chat's deployment assumptions. Capture direct/
-routed native requests in both modes. Codex Responses and native decoder/writer,
-citations and guards follow. Phases 7–14 still wait.
+**Pick up next: Codex Responses target and native input.** Follow the
+[bounded handoff](parity/next/codex-responses.md). Adopt ChatGPT's Codex contract:
+stateless reasoning, forced store/ciphertext, parameter subset and identity/
+instruction envelope, capturing actual direct/routed/public driver requests.
+Generic/custom fallback, native decoder/writer, citations and guards follow.
+Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -73,14 +74,14 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 656 lint files, 5,069 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-copilot-responses-final.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 656 lint files, 5,085 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-azure-responses-gates.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,181 ported / 168 divergences / 717 missing; ceiling 658.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Azure Responses target/native input, then Codex: reuse the
+1. Codex Responses target/native input, then remaining adoption seams: reuse the
    shared history adapter and pinned identity/context policies, one atomic slice.
 2. Finish native decoder/writer integration, citations and source adoption guards.
    Synthetic stored-native characterization does not sign off original decoder/
@@ -90,7 +91,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **656 lint files; 5,069 examples; 4,066 inventory rows**.
+Last measured green: **656 lint files; 5,085 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -123,8 +124,8 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-Copilot Responses/public-driver adoption landed in slice 24. OpenRouter
-Responses landed in slice 23; OpenAI Responses started the queue in slice 21.
+Azure Responses landed in slice 25. Copilot Responses/public-driver adoption
+landed in slice 24; OpenAI Responses started the queue in slice 21.
 Completed-slice evidence is in Phase 6 of [v44.md](v44.md); older evidence is in
 the [history index](parity/history/README.md).
 

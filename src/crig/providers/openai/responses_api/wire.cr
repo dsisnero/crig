@@ -151,7 +151,7 @@ module Crig
         # Adopted dialects share native input; the remaining typed branches
         # retire with their own policy slices (plans/v44.md Phase 6).
         def replay_target : ResponsesReplayTarget?
-          ResponsesReplayTarget.new(self) if {Wire::Dialects::OPENAI.name, Wire::Dialects::XAI.name, Wire::Dialects::OPENROUTER.name, Wire::Dialects::COPILOT.name}.includes?(provider_name)
+          ResponsesReplayTarget.new(self) if {Wire::Dialects::OPENAI.name, Wire::Dialects::XAI.name, Wire::Dialects::OPENROUTER.name, Wire::Dialects::COPILOT.name, Wire::Dialects::AZURE.name}.includes?(provider_name)
         end
 
         # The request to send for `request` in `mode`.
@@ -327,7 +327,7 @@ module Crig
         end
 
         private def uri : String
-          "#{base_url.rstrip('/')}/#{path.lstrip('/')}"
+          @provider.uri(path)
         end
 
         private def copy(
