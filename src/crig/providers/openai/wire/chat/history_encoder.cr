@@ -28,7 +28,7 @@ module Crig::Providers::OpenAI::Wire::Chat
             content = part.as(C::UserContent)
             if tool = content.tool_result
               flush_user(result, pending)
-              converted = Message.from_core_message(C::Message.user([content]), @target.result_parts?(model))
+              converted = Message.from_core_message(C::Message.user([content]), @target.result_parts?(model), @target.accepts(model).tool_result_images?)
               converted.each { |entry| result << entry.with_tool_ids([ids.spell(tool)]).to_json_value }
             else
               pending << content

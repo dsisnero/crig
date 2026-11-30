@@ -1,127 +1,14 @@
 require "./llamacpp/completion"
 
-module Crig
-  module Providers
-    module Llamacpp
-      LLAMACPP_API_BASE_URL = "http://localhost:8080"
-      LLAMA_CPP             = "LLaMA_CPP"
+module Crig::Providers::LlamaCpp
+  # Pinned providers/llamacpp/mod.rs: constructors for the shared client.
+  PROVIDER_NAME = Crig::Providers::OpenAI::Wire::Dialects::LLAMACPP.name
 
-      struct LlamacppExt
-      end
+  def self.new(api_key : String | Crig::Wire::Secret) : Crig::Providers::OpenAI::CompletionsClient
+    Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::LLAMACPP, api_key).client
+  end
 
-      struct LlamacppBuilder
-      end
-
-      struct Client
-        getter completions_client : Crig::Providers::OpenAI::CompletionsClient
-        getter responses_client : Crig::Providers::OpenAI::Client
-
-        def initialize(@completions_client : Crig::Providers::OpenAI::CompletionsClient, @responses_client : Crig::Providers::OpenAI::Client)
-        end
-
-        def self.from_url(base_url : String) : self
-          builder.base_url(base_url).build
-        end
-
-        def self.builder : ClientBuilder
-          ClientBuilder.new
-        end
-
-        def self.from_env : self
-          from_url(Crig::Client.env_optional("LLAMACPP_API_BASE_URL") || LLAMACPP_API_BASE_URL)
-        end
-
-        def completion_model(model : String) : CompletionModel
-          CompletionModel.new(self, model)
-        end
-
-        def embedding_model(model : String) : EmbeddingModel
-          EmbeddingModel.new(self, model)
-        end
-
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
-        end
-      end
-
-      struct ClientBuilder
-        getter base_url : String
-
-        def initialize(@base_url : String = LLAMACPP_API_BASE_URL)
-        end
-
-        def base_url(base_url : String) : self
-          self.class.new(base_url)
-        end
-
-        def build : Client
-          completions = Crig::Providers::OpenAI::CompletionsClient.new("llamacpp", "#{@base_url.rstrip('/')}/v1")
-          responses = Crig::Providers::OpenAI::Client.new("llamacpp", "#{@base_url.rstrip('/')}/v1")
-          Client.new(completions, responses)
-        end
-      end
-
-      struct CompletionModel
-        include Crig::Completion::CompletionModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String)
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
-          Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
-        end
-
-        def completion(request : Crig::Completion::Request::CompletionRequest)
-          span = Crig::Span.chat_span("llamacpp", @model, request.preamble, nil)
-
-          result = @client.completions_client.completion_model(@model).completion(request)
-          if response = result.raw_response
-            span.record_response_metadata(response) if response.responds_to?(:get_response_id)
-            span.record_token_usage(result.usage) if result.usage.responds_to?(:token_usage)
-          end
-          span.end_span
-          result
-        end
-
-        def stream(request : Crig::Completion::Request::CompletionRequest)
-          @client.completions_client.completion_model(@model).stream(request)
-        end
-      end
-
-      struct EmbeddingModel
-        include Crig::Embeddings::EmbeddingModel
-
-        getter client : Client
-        getter model : String
-        getter ndims : Int32
-
-        def initialize(@client : Client, @model : String, @ndims : Int32 = 0)
-        end
-
-        def self.make(client : Client, model : String, ndims : Int32?) : self
-          new(client, model, ndims || 0)
-        end
-
-        def max_documents : Int32
-          1024
-        end
-
-        def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          model = if @ndims > 0
-                    @client.responses_client.embedding_model_with_ndims(@model, @ndims)
-                  else
-                    @client.responses_client.embedding_model(@model)
-                  end
-          model.embed_texts(texts)
-        end
-      end
-    end
+  def self.from_env : Crig::Providers::OpenAI::CompletionsClient
+    Crig::Providers::OpenAI::OpenAIConfig.from_env_with(Crig::Providers::OpenAI::Wire::Dialects::LLAMACPP).client
   end
 end

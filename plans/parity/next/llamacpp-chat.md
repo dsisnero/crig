@@ -1,8 +1,12 @@
-# Next feature: llama.cpp Chat replay and vendor API alignment
+# Completed feature recipe: llama.cpp native Chat and vendor API
 
-**Status: not started.** Next atomic feature after Phase 6 slice 17 (Mira).
-Read [the live roadmap](../../parity.md) and the current Phase 6 item in
-[v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 18).** Retained recipe/evidence.
+Native replay, final merged tool-choice refusal and pinned buffered defaults
+landed. The old wrapper/parser/dummy key were removed; LlamaCpp.new/from_env
+return the shared client. Native HTTP checks cover listing, root verification,
+embedding and rerank; raw timings use the existing extension. Sixteen replay
+cases pass. Follow [the live roadmap](../../parity.md) for counts/order.
+Next: [Moonshot Chat](moonshot-chat.md).
 
 ## Resume
 
@@ -27,7 +31,7 @@ Paths below are relative to vendor/rig/crates/rig-core/src, pinned to v0.44.0
 | --- | --- |
 | `providers/openai/wire/dialects.rs::LLAMACPP` | Optional bearer auth, root management routes, tools/results, rerank and endpoint policy |
 | `providers/openai/wire/chat.rs::{base,rewrite_body,ReplayTarget}` | LlamaCpp finalizer rejects a forced function, inspecting the final merged tool_choice; native replay and shared model/media policy |
-| `providers/llamacpp.rs` and its children | Exact public constructors/configuration, extensions and management operations; avoid carrying obsolete v0.43 types forward |
+| `providers/llamacpp/mod.rs` and its children | Exact public constructors/configuration, extensions and management operations; avoid carrying obsolete v0.43 types forward |
 | `providers/openai/wire/chat/{tests,request_tests,history_tests}.rs` | Exact tool-choice and replay assertions; original native decoder/history work stays separate |
 | `src/crig/providers/openai/wire/chat/chat_wire.cr` | Adopted table/readiness guard, old LlamaCpp typed preparation and finalization |
 | `src/crig/providers/openai/wire/chat/{replay_target,history_encoder,quirks,body_rewrite,image_policy}.cr` | Shared policies and existing decoder flag; compare the actual pin before retaining single-chunk behavior |

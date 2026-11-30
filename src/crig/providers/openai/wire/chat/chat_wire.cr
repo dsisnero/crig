@@ -177,6 +177,7 @@ module Crig
               Dialects::HYPERBOLIC.name,
               Dialects::GROQ.name,
               Dialects::MIRA.name,
+              Dialects::LLAMACPP.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -192,9 +193,9 @@ module Crig
             # history instead of a retained typed compatibility contract.
             private def native_history_ready? : Bool
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?
                 true
-              in .groq_compound_tools?, .llama_cpp?, .moonshot?, .hugging_face_router?, .hyperbolic?
+              in .groq_compound_tools?, .moonshot?, .hugging_face_router?, .hyperbolic?
                 false
               end
             end
@@ -335,14 +336,11 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?, .llama_cpp?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
                 strip_assistant_reasoning(typed)
-              in .llama_cpp?
-                refuse_llamacpp_tool_choice(typed)
-                typed
               in .moonshot?
                 steer_moonshot_tool_choice(typed)
               in .hugging_face_router?
@@ -354,7 +352,7 @@ module Crig
             # are merged (upstream `Chat::finalize`).
             private def finalize_body(body : JSON::Any) : JSON::Any
               case quirks.rewrite
-              in .none?, .groq_compound_tools?, .llama_cpp?, .moonshot?, .hugging_face_router?
+              in .none?, .groq_compound_tools?, .moonshot?, .hugging_face_router?
                 body
               in .mistral?
                 replay_target ? MistralBody.finalize(body) : MistralBody.apply(body)
@@ -368,6 +366,9 @@ module Crig
                 else
                   OpenRouterBody.apply(body, @prompt_caching)
                 end
+              in .llama_cpp?
+                refuse_llamacpp_tool_choice(body)
+                body
               in .mira?
                 ContentArrayBody.apply(body, all_parts: true)
               in .perplexity?
@@ -403,12 +404,10 @@ module Crig
             # request forcing one function would answer with whichever tool the
             # model picked. Refuse it rather than send a choice that is ignored.
             private def refuse_llamacpp_tool_choice(
-              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
+              body : JSON::Any,
             ) : Nil
-              choice = typed.tool_choice
-              return unless choice && choice.function?
-
-              name = choice.name || ""
+              name = body.as_h?.try(&.["tool_choice"]?).try(&.as_h?).try(&.["function"]?).try(&.as_h?).try(&.["name"]?).try(&.as_s?)
+              return unless name
               raise Crig::EncodeError.request(
                 "llama.cpp cannot force a specific tool: `llama-server` accepts only " \
                 "`auto`, `none` or `required` for tool_choice and silently treats " \

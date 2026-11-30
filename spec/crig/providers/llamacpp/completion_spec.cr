@@ -18,38 +18,38 @@ BODY = %({
                "predicted_per_second": 118.3 }
 })
 
-describe Crig::Providers::Llamacpp::CompletionResponse do
-  it "keeps llama.cpp timings beside the OpenAI-shaped half" do
-    response = Crig::Providers::Llamacpp::CompletionResponse.from_json(BODY)
+private def llama_raw_reply(body : String)
+  wire = Crig::Providers::LlamaCpp.new("").config.chat(Crig::Providers::LlamaCpp::LLAMA_CPP)
+  Crig::Driver::Model.new(wire, WireSpecStreamTransport.new(stream_frames(body))).call(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("q").build)
+end
 
-    timings = response.timings.not_nil!
+describe "llama.cpp shared raw replies" do
+  it "keeps timings beside the OpenAI-shaped raw half" do
+    response = llama_raw_reply(BODY)
+    raw = response.raw_response
+    timings = Crig::Providers::LlamaCpp::LlamaCppExtras.from_reply("openai.chat", raw).timings || raise "timings"
     timings.cache_n.should eq(8)
     timings.predicted_n.should eq(2)
     timings.predicted_per_second.should eq(118.3)
-
-    response.id.should eq("chatcmpl-abc")
-    response.system_fingerprint.should eq("b10499-6d05498")
-    response.usage.not_nil!.prompt_tokens_details.not_nil!.cached_tokens.should eq(8)
+    raw["id"].as_s.should eq("chatcmpl-abc")
+    raw["system_fingerprint"].as_s.should eq("b10499-6d05498")
+    raw["usage"]["prompt_tokens_details"]["cached_tokens"].as_i.should eq(8)
   end
 
-  it "decodes a response without timings" do
+  it "answers without timings when the server reported none" do
     body = JSON.parse(BODY)
     body.as_h.delete("timings")
-
-    response = Crig::Providers::Llamacpp::CompletionResponse.from_json(body.to_json)
-
-    response.timings.should be_nil
-    response.text_response.should eq("ok")
+    response = llama_raw_reply(body.to_json)
+    Crig::Providers::LlamaCpp::LlamaCppExtras.from_reply("openai.chat", response.raw_response).timings.should be_nil
+    response.choice.first.text.try(&.text).should eq("ok")
   end
 
-  it "round-trips the flattened fields and timings" do
-    response = Crig::Providers::Llamacpp::CompletionResponse.from_json(BODY)
-
-    value = JSON.parse(response.to_json)
-    value["timings"]["cache_n"].should eq(8)
-    value["system_fingerprint"].should eq("b10499-6d05498")
-
-    round_tripped = Crig::Providers::Llamacpp::CompletionResponse.from_json(value.to_json)
-    round_tripped.timings.should eq(response.timings)
+  it "preserves every unmodeled raw field without a provider-specific parser" do
+    value = JSON.parse(BODY)
+    value.as_h["future"] = JSON.parse(%({"nested":[1,2,3]}))
+    response = llama_raw_reply(value.to_json)
+    response.raw_response.should eq(value)
+    decoded = Crig::Providers::LlamaCpp::LlamaCppExtras.from_reply("openai.chat", response.raw_response)
+    decoded.timings.try(&.cache_n).should eq(8)
   end
 end

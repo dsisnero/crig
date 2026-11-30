@@ -5,22 +5,22 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Mira Chat replay-target adoption
-  (2026-11-29, Phase 6 slice 17).
+- **Last landed:** llama.cpp Chat replay-target adoption
+  (2026-11-29, Phase 6 slice 18).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
-  Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq and Mira have landed.
-- **Next up:** llama.cpp Chat replay adoption and vendor API alignment;
+  Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira and llama.cpp have landed.
+- **Next up:** Moonshot Chat replay adoption and vendor API alignment;
   the other legacy branches, Responses, native decoder and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,175 ported / 170 intentional divergences /
-  721 missing; triage ceiling 665. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,176 ported / 170 intentional divergences /
+  720 missing; triage ceiling 664. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -29,7 +29,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: llama.cpp Chat](parity/next/llamacpp-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: Moonshot Chat](parity/next/moonshot-chat.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -47,19 +47,19 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-29, Phase 6 slice 17: Mira Chat replay adoption.**
-Direct/routed wires use the shared target and encoder, ignore raw params before
-assembly and flatten content arrays only. Native fields and exact tool/media
-projection survive. Bare strings finish with Stop. Mira's separate client,
-request/reply parsers and stream profile are removed: `Mira.new`/`from_env`
-return the shared dialect-configured OpenAI client. Native call/stream/listing,
-examples and failure assertions use that API. No Mira compatibility branch remains.
+**Last landed — 2026-11-29, Phase 6 slice 18: llama.cpp native Chat/API.**
+Direct/routed wires use the shared target/encoder and buffered defaults. Forced
+functions are refused from the final merged body, so raw overrides work exactly
+as pinned. Supported tool-result images now pass the native conversion bridge.
+`LlamaCpp.new`/`from_env` replace the old wrapper, dummy key, model adapters and
+reply parser. Timings stay raw with the existing extension view. Native HTTP
+checks cover listing, root verification, embeddings and rerank on the shared client.
 
-**Pick up next: llama.cpp Chat replay-target adoption.** Follow the
-[bounded handoff](parity/next/llamacpp-chat.md). Match pinned tool-choice refusal,
-optional auth and native history, and migrate the public surface/callers directly.
-Then Moonshot and Hugging Face, one adopter per feature; Responses, native
-writer/decoder integration, citations and guards follow. Phases 7–14 still wait.
+**Pick up next: Moonshot Chat replay-target adoption.** Follow the
+[bounded handoff](parity/next/moonshot-chat.md). Match final merged tool-choice
+steering, both regions and the pinned OpenAI/Anthropic constructors; migrate
+callers directly. Then Hugging Face; Responses, native writer/decoder integration,
+citations and guards follow. Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -69,14 +69,14 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 654 lint files, 4,952 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-mira-final.log`; cache `/private/tmp/crig-gate-cache`.
-Inventory: 3,175 ported / 170 divergences / 721 missing; ceiling 665.
+Four gates pass: 654 lint files, 4,970 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-llamacpp-final.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory: 3,176 ported / 170 divergences / 720 missing; ceiling 664.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. llama.cpp, then Moonshot and Hugging Face: reconcile each legacy
+1. Moonshot, then Hugging Face: reconcile each remaining
    preparation/body policy with the pinned source and adopt it, one atomic
    feature at a time. Follow the vendor API and remove old interfaces.
 2. Adopt the Responses wire's policy and finish the native decoder/writer
@@ -87,7 +87,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **654 lint files; 4,952 examples; 4,066 inventory rows**.
+Last measured green: **654 lint files; 4,970 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -120,10 +120,10 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-Mira native replay, early raw exclusion, content-only finalization and vendor
-constructors replace its independent parser/client stack. Groq and Hyperbolic
-landed in slices 16/15. Completed-slice evidence is in Phase 6 of
-[v44.md](v44.md); older evidence is in the [history index](parity/history/README.md).
+llama.cpp native replay, merged choice refusal and shared vendor client replaced
+its wrapper/parser stack. Mira and Groq landed in slices 17/16. Completed-slice
+evidence is in Phase 6 of [v44.md](v44.md); older evidence is in the
+[history index](parity/history/README.md).
 
 ## Session continuity
 

@@ -22,6 +22,18 @@ module Crig::Providers::OpenAI
       Crig::Driver::Model.new(config.responses(model), native_transport)
     end
 
+    def embedding(model : String, ndims : Int32? = nil)
+      Crig::Driver::Model.new(config.embedding(model, ndims), native_transport)
+    end
+
+    def rerank(model : String)
+      Crig::Driver::Model.new(config.rerank(model), native_transport)
+    end
+
+    def verify : Nil
+      Crig::Driver::Model.new(config.verify, native_transport).verify
+    end
+
     def list_models : Crig::ModelList
       Crig::Driver::Model.new(config.models, native_transport).list
     end

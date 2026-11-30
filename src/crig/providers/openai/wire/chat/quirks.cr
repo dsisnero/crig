@@ -16,8 +16,8 @@ module Crig
           # on. The OpenAI *dialect* is the one exception: it is the endpoint
           # the modern output cap was observed on.
           struct Quirks
-            # A chunk whose tool call already carries a name and non-empty
-            # arguments states the whole call (llama.cpp).
+            # Whether a named call with complete JSON arguments closes eagerly.
+            # Configured llama.cpp inherits the pinned buffered default.
             getter? emits_complete_single_chunk_tool_calls : Bool
             # The gateway forwards its upstream's own finish reason and
             # reasoning family (OpenRouter).
@@ -106,7 +106,6 @@ module Crig
 
             def self.llamacpp : self
               new(
-                emits_complete_single_chunk_tool_calls: true,
                 supports_image_tool_results: true,
                 rewrite: BodyRewrite::LlamaCpp,
               )

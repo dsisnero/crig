@@ -362,7 +362,8 @@ require "../spec_helper"
 # Then 668 -> 667 with Phase 6 slice 7: Moonshot's unlisted-id image rule.
 # Then 667 -> 666 with Phase 6 slice 16: the original shared Chat raw-tools test.
 # Then 666 -> 665 with Phase 6 slice 17: Mira's pinned provider-name API.
-private LEDGER_UNTRIAGED_LIMIT = 665
+# Then 665 -> 664 with Phase 6 slice 18: llama.cpp's pinned provider-name API.
+private LEDGER_UNTRIAGED_LIMIT = 664
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
