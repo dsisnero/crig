@@ -45,7 +45,7 @@ describe "Ollama's provider extension" do
     # serves it natively (Phase 11 registers the OpenAI-shaped one, and the
     # catalog's section joins with it).
     ollama_wire.describe.name.should eq(OllamaExtension::PROVIDER)
-    Crig::Providers::Registry::ProviderId.catalog(OllamaExtension::PROVIDER).should be_nil
+    Crig::Providers::Registry::ProviderId.catalog(OllamaExtension::PROVIDER).try(&.vendor).should eq("ollama")
 
     # The native section's key is the API the port's chat wire states.
     ollama_wire.describe.api.should eq("ollama.chat")

@@ -20,7 +20,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     calls = chat_calls(stream.finish)
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("call_late")
+    calls[0].id.should eq("call_late")
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1,"b":2})))
   end
@@ -37,8 +37,8 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     calls = chat_calls(stream.finish)
     calls.size.should eq(2)
-    calls[0].provider.should be_nil
-    calls[1].provider.should be_nil
+    calls[0].local?.should be_true
+    calls[1].local?.should be_true
     calls[0].id.should_not eq(calls[1].id)
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     calls[1].function.arguments.should eq(JSON.parse(%({"a":2})))
@@ -54,7 +54,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     while stream.next_item
     end
 
-    chat_provider_ids(stream.finish).should eq(["call_1", "call_2"])
+    chat_call_ids(stream.finish).should eq(["call_1", "call_2"])
   end
 
   it "assembles the arguments of interleaved indices" do
@@ -70,7 +70,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     end
 
     assembled = chat_calls(stream.finish).map do |call|
-      {call.provider.try(&.call_id), call.function.arguments}
+      {call.id, call.function.arguments}
     end
     assembled.should eq([
       {"call_a", JSON.parse(%({"a":1}))},
@@ -93,7 +93,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     calls = chat_calls(stream.finish)
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("call_whole")
+    calls[0].id.should eq("call_whole")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1,"b":2})))
   end
 
@@ -116,7 +116,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
   end
 
-  it "drops only the call a length cut interrupted" do
+  it "keeps a length-cut call canonical and a completed call native" do
     stream = chat_stream([
       chat_text("noting"),
       chat_call(0, "call_whole", "record", %({"note":"first"})),
@@ -128,30 +128,31 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     end
 
     response = stream.finish
-    chat_provider_ids(response).should eq(["call_whole"])
+    chat_call_ids(response).should eq(["call_whole", "call_cut"])
+    chat_calls(response)[1].function.invalid_arguments.should eq(%({"note":"The))
+    response.choice.select(&.kind.tool_call?).map(&.native_item.nil?).should eq([false, true])
     response.choice.any? { |part| part.kind.text? && part.text.try(&.text) == "noting" }.should be_true
     response.finish_reason.try(&.kind.length?).should be_true
   end
 
-  it "refuses a provider id the reply already used" do
+  it "renames a provider id the reply already used without dropping either call" do
     stream = chat_stream([
       chat_call(0, "call_same", "add", %({"a":1})),
       chat_call(1, "call_same", "add", %({"a":2})),
-      chat_finish("tool_calls"),
-      CHAT_DONE,
+      chat_finish("tool_calls"), CHAT_DONE,
     ])
-
-    error = expect_raises(Crig::ProviderError) do
-      while stream.next_item
-      end
-    end
-    error.duplicate_id.should eq("call_same")
-    expect_raises(Crig::ProviderError) do
-      stream.finish
-    end
+    response = stream.finish
+    calls = chat_calls(response)
+    calls.size.should eq(2)
+    calls[0].id.should eq("call_same")
+    calls[0].local?.should be_false
+    calls[1].local?.should be_true
+    calls[1].id.should_not eq(calls[0].id)
+    calls.map(&.function.arguments).should eq([JSON.parse(%({"a":1})), JSON.parse(%({"a":2}))])
+    response.choice[1].native_item.should be_nil
   end
 
-  it "streams text while a call waits in the buffer for its id" do
+  it "starts a named call before its id arrives and keeps text in arrival order" do
     stream = chat_stream([
       chat_text("first "),
       chat_call(0, nil, "add", %({"a":1})),
@@ -163,7 +164,9 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     events = [] of Crig::Streaming::StreamEvent
     while item = stream.next_item
-      events << item.event.not_nil! if item.kind.event?
+      if incoming = item.event
+        events << incoming
+      end
     end
     stream.finish
 
@@ -175,7 +178,8 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
       {at, event.text} if event.event.text?
     end.to_a
     texts.map { |(_, fragment)| fragment }.should eq(["first ", "second"])
-    texts.each { |(at, _)| at.should be < call_start.as(Int32) }
+    texts[0][0].should be < call_start.as(Int32)
+    texts[1][0].should be > call_start.as(Int32)
   end
 
   it "consults a gateway's native finish reason when the normalized one is absent" do
@@ -193,7 +197,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     response = stream.finish
     response.finish_reason.try(&.kind.tool_calls?).should be_true
-    chat_provider_ids(response).should eq(["call_1"])
+    chat_call_ids(response).should eq(["call_1"])
   end
 end
 
@@ -214,11 +218,14 @@ describe "Crig::Providers::OpenAI::Wire::Chat::StreamDecoder reasoning details" 
     end
 
     response = stream.finish
-    chat_reasoning_texts(response).should eq([{"thinking", "sig-late"}])
+    reasoning = chat_reasoning(response)
+    reasoning.size.should eq(1)
+    reasoning[0].text.should eq("thinking")
+    reasoning[0].native.try(&.item["reasoning_details"]).should eq(JSON.parse(%({"details":[{"type":"reasoning.text","text":"","signature":"sig-late","index":0}]}))["details"])
     response.choice.any? { |part| part.kind.text? && part.text.try(&.text) == "answer" }.should be_true
   end
 
-  it "writes a second signature as a part of its own" do
+  it "keeps the first signature when a detail is signed twice" do
     stream = chat_stream(
       [
         chat_chunk(%({"reasoning":"thinking"})),
@@ -234,7 +241,10 @@ describe "Crig::Providers::OpenAI::Wire::Chat::StreamDecoder reasoning details" 
     while stream.next_item
     end
 
-    chat_reasoning_texts(stream.finish).should eq([{"thinking", "sig-1"}, {"", "sig-2"}])
+    reasoning = chat_reasoning(stream.finish)
+    reasoning.size.should eq(1)
+    reasoning[0].text.should eq("thinking")
+    reasoning[0].native.try(&.item["reasoning_details"]).should eq(JSON.parse(%({"details":[{"type":"reasoning.text","text":"","signature":"sig-1","index":0}]}))["details"])
   end
 
   it "writes a whole encrypted reasoning block before the text" do
@@ -254,8 +264,8 @@ describe "Crig::Providers::OpenAI::Wire::Chat::StreamDecoder reasoning details" 
     response = stream.finish
     blocks = chat_reasoning(response)
     blocks.size.should eq(1)
-    blocks[0].content.first?.try(&.kind).should eq(Crig::Completion::ReasoningContent::Kind::Encrypted)
-    blocks[0].content.first?.try(&.data).should eq("cipher-blob")
+    blocks[0].text.should eq("")
+    blocks[0].native.try(&.item["reasoning_details"]).should eq(JSON.parse(%({"details":[{"type":"reasoning.encrypted","data":"cipher-blob","index":0}]}))["details"])
     # The turn's own reasoning is written before the text it accompanies.
     response.choice.first.kind.reasoning?.should be_true
     response.choice.any? { |part| part.kind.text? && part.text.try(&.text) == "answer" }.should be_true

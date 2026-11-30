@@ -127,15 +127,14 @@ describe "Crig::Cassette recorded OpenAI Chat turns" do
     streamed_call = streamed_calls.first
 
     call.function.should eq(streamed_call.function)
-    call.signature.should eq(streamed_call.signature)
-    call.provider.try(&.item_id).should eq(streamed_call.provider.try(&.item_id))
-    call.additional_params.should eq(streamed_call.additional_params)
 
     {
       {call, "openai/raw_capture_matrix/chat_tool_call_raw_round_trips_typed"},
       {streamed_call, "openai/raw_stream_capture_matrix/chat_tool_call_stream_raw_round_trips_typed"},
     }.each do |recorded_call, cassette|
-      call_id = recorded_call.provider.try(&.call_id) || fail("the call keeps the provider's id")
+      recorded_call.local?.should be_false
+      call_id = recorded_call.id
+      recorded_call.native.try(&.item["id"]).should eq(call_id)
       recorded_reply_body(cassette).should contain(%("id":"#{call_id}"))
       recorded_call.wire_call_id.should eq(call_id)
     end

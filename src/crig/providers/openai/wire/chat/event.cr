@@ -1,5 +1,5 @@
 require "../../../../completion"
-require "./frame"
+require "json"
 
 module Crig
   module Providers
@@ -20,27 +20,27 @@ module Crig
             end
 
             getter kind : Kind
-            getter chunk : ChatFrame?
-            getter whole : ChatFrame?
+            getter chunk : JSON::Any?
+            getter whole : JSON::Any?
             getter text : String?
             getter failure : Crig::ProviderError?
 
             private def initialize(
               @kind : Kind,
-              @chunk : ChatFrame? = nil,
-              @whole : ChatFrame? = nil,
+              @chunk : JSON::Any? = nil,
+              @whole : JSON::Any? = nil,
               @text : String? = nil,
               @failure : Crig::ProviderError? = nil,
             )
             end
 
-            def self.chunk(frame : ChatFrame) : self
+            def self.chunk(frame : JSON::Any) : self
               new(Kind::Chunk, chunk: frame)
             end
 
             # The whole `chat.completion` body: the same parts a stream of the
             # turn would have written, in one frame.
-            def self.whole(frame : ChatFrame) : self
+            def self.whole(frame : JSON::Any) : self
               new(Kind::Whole, whole: frame)
             end
 

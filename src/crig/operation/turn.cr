@@ -565,7 +565,7 @@ module Crig
       # arrived.
       def partial(end_value : Finish?, reply : Crig::Wire::Reply, failure : Exception? = nil) : Crig::Completion::CompletionResponse(JSON::Any)
         parts = @choice.each_with_index.compact_map do |part, index|
-          content = part.try { |block| reseal(block) } || @open_text[index]?.try { |text| @open_reasoning.includes?(index) ? Crig::Completion::AssistantContent.reasoning(text) : Crig::Completion::AssistantContent.text(text) }
+          content = part.try { |block| reseal(block) } || @open_text[index]?.try { |text| partial_text(index, text) }
           content ? {index, content} : nil
         end
         unfinished = end_value.nil? || !@indexed_open.empty? || @choice.any?(Nil) || @choice.size < @next_part
@@ -634,10 +634,18 @@ module Crig
         )
       end
 
+      # Indexed blocks carry provenance on the turn; only the legacy slot
+      # writers still seal reasoning locally until their registered retirement.
+      private def partial_text(index : Int32, text : String) : Crig::Completion::AssistantContent
+        return Crig::Completion::AssistantContent.text(text) unless @open_reasoning.includes?(index)
+        indexed = @indexed_open.values.any? { |draft| draft.part.index == index }
+        Crig::Completion::AssistantContent.reasoning(text, indexed ? nil : reasoning_issuer)
+      end
+
       # A reasoning part is sealed to the issuer of the reply it is folded
       # into, not to whichever surface built the event.
       private def reseal(part : Crig::Completion::AssistantContent) : Crig::Completion::AssistantContent
-        return part unless part.kind.reasoning?
+        return part unless part.kind.reasoning? && part.reasoning_issuer
 
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,

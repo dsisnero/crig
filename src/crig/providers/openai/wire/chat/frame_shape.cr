@@ -13,10 +13,9 @@ module Crig
           # reply, the `[DONE]` sentinel, the wire's in-band error envelope, or
           # valid JSON of no shape this wire knows.
           #
-          # The decoder additionally decodes a frame into the typed shape it
-          # folds, which is where a recognized frame that does not decode is
-          # reported corrupt; a reply's document needs only the shape, because it
-          # rebuilds the body from the fields the provider stated.
+          # Both decoder and document retain raw fields. Classification owns
+          # syntax/discriminator failures; canonical projections read malformed
+          # or missing fields leniently as the pin does.
           module ChatFrameShape
             enum Shape
               Chunk
@@ -74,7 +73,7 @@ module Crig
               return object == "chat.completion" if object
 
               choices = fields["choices"]?.try(&.as_a?) || [] of JSON::Any
-              choices.any? { |choice| choice.as_h?.try(&.has_key?("message")) || false }
+              choices.any? { |choice| choice.as_h?.try(&.["message"]?).try(&.as_h?) != nil }
             end
 
             # The text of a frame that is a bare JSON string, when it is one.

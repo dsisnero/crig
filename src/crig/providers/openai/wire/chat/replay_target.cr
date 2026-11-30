@@ -64,9 +64,8 @@ module Crig::Providers::OpenAI::Wire::Chat
 
     # Whether this dialect sends media beyond images. Cohere and Ollama read
     # images and text, and no other media; Perplexity reads no files. This build
-    # serves Cohere and Ollama through their own wires, and Ollama's `/v1` route
-    # is registered in Phase 10, so those two names are stated here for parity
-    # with the pin, which registers both on this wire.
+    # serves Cohere through its own wire; Ollama also has the pinned `/v1` Chat
+    # dialect alongside its native daemon wire.
     private def files? : Bool
       parts? && !@wire.quirks.rewrite.perplexity? && !{"cohere", "ollama"}.includes?(provider)
     end

@@ -43,7 +43,6 @@ describe "llama.cpp Chat target-aware replay" do
     end
     wire = config.chat(LLAMACPP_REPLAY_MODEL)
     wire.quirks.rewrite.llama_cpp?.should be_true
-    wire.quirks.emits_complete_single_chunk_tool_calls?.should be_false
     request = LcRC::Request::CompletionRequest.new(chat_history: [LcRC::Message.user("q")])
     prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
     payload = wire.encode(prepared, Crig::Wire::Mode::Unary)
@@ -202,7 +201,7 @@ describe "llama.cpp Chat target-aware replay" do
     response = Crig::Driver::Model.new(wire, transport).stream(LcRC::Request::CompletionRequest.new(chat_history: [LcRC::Message.user("q")])).finish
     calls = response.tool_calls
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("call_1")
+    calls[0].id.should eq("call_1")
     calls[0].function.arguments.should eq(JSON.parse("{}"))
     calls[0].function.invalid_arguments.should eq("12")
   end

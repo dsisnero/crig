@@ -83,7 +83,7 @@ describe "OpenAI chat refusal normalization" do
         body:         <<-SSE,
 data: {"id":"chatcmpl-refusal-stream","choices":[{"delta":{"content":null,"refusal":""}}]}
 
-data: {"id":"chatcmpl-refusal-stream","choices":[{"delta":{"content":null,"refusal":"blocked"}}]}
+data: {"id":"chatcmpl-refusal-stream","choices":[{"delta":{"content":null,"refusal":"blocked"},"finish_reason":"stop"}]}
 
 data: [DONE]
 
@@ -103,7 +103,7 @@ SSE
     response.each_item { |item| items << item }
 
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["blocked"])
-    response.message_id.should eq("chatcmpl-refusal-stream")
+    response.stream_final.try(&.response_id).should eq("chatcmpl-refusal-stream")
 
     http_server.close
   end

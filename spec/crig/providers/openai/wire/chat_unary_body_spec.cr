@@ -79,7 +79,7 @@ describe "OpenAI Chat wire unary replies" do
     calls.size.should eq(1)
     calls.first.function.name.should eq("ping")
     calls.first.function.arguments.should eq(JSON.parse("{}"))
-    calls.first.provider.try(&.call_id).should eq("call_1")
+    calls.first.id.should eq("call_1")
     chat_calls(streamed).first.function.name.should eq("ping")
     buffered.finish_reason.should eq(Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls))
   end
@@ -120,14 +120,11 @@ describe "OpenAI Chat wire unary replies" do
     end
   end
 
-  it "rejects an empty turn that ran to completion" do
+  it "keeps an answerless whole turn and its stated finish facts" do
     ["stop", "tool_calls", "bespoke_reason", nil].each do |reason|
-      error = expect_raises(Crig::ProviderError) do
-        chat_unary(chat_empty_turn_body(reason))
-      end
-
-      error.kind.response?.should be_true
-      error.message.should eq("ResponseError: #{Crig::Completion::EMPTY_RESPONSE_ERROR}")
+      response = chat_unary(chat_empty_turn_body(reason))
+      response.choice.should be_empty
+      response.finish_reason.should eq(reason.try { |reason| Crig::Completion::FinishReason.from_wire(reason) })
     end
   end
 

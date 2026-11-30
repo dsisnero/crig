@@ -195,7 +195,7 @@ describe Crig::Providers::Copilot::CompletionModel do
 
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
     # The wire records the chunk id as the message id.
-    response.message_id.should eq("chatcmpl-copilot-stream")
+    response.stream_final.try(&.response_id).should eq("chatcmpl-copilot-stream")
 
     final = response.stream_final.not_nil!
     # The stream's `raw` is the `chat.completion` body a unary reply is.

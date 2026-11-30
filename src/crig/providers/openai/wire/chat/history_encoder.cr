@@ -12,7 +12,7 @@ module Crig::Providers::OpenAI::Wire::Chat
       ids = Crig::Providers::Internal::WireIds.for_target(request.chat_history, @target, model)
       raw_tools = ignore_raw_tools ? [] of JSON::Any : C::History.raw_tools(request)
       custom = raw_tools.compact_map do |tool|
-        tool["name"]?.try(&.as_s?) if tool["type"]?.try(&.as_s?) == "custom"
+        tool["custom"]?.try(&.as_h?).try(&.["name"]?).try(&.as_s?) if tool["type"]?.try(&.as_s?) == "custom"
       end
       result = [] of JSON::Any
       request.chat_history.each do |message|

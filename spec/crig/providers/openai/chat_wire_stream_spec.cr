@@ -4,7 +4,7 @@ require "../../../spec_helper"
 # #2538): `stream` drives `ChatWire` + `Driver::Model`, and the wire's
 # `StreamEvent` sequence is bridged into the `RawStreamingChoice` vocabulary
 # the agent consumes. The terminal record the chunks built is what the stream
-# final carries, and the chunk's id still reaches the caller as the message id.
+# final carries, including the fold-owned response id.
 private def wire_stream_chat(&handler : JSON::Any -> NamedTuple(content_type: String, body: String))
   server = FakeOpenAIChatServer.new(&handler)
   http_server = server.http_server
@@ -45,7 +45,6 @@ SSE
     response.each_item { |item| items << item }
 
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["po", "ng"])
-    response.message_id.should eq("chatcmpl-stream")
 
     final = response.stream_final.not_nil!
     # The stream's `raw` is the `chat.completion` body a unary reply is.

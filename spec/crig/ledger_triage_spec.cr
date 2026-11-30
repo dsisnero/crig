@@ -371,7 +371,8 @@ require "../spec_helper"
 # Then 654 -> 651 with Phase 6 slice 28: exact sparse/named stream-start cells.
 # Then 651 -> 638 with Phase 6 slice 29: nine Responses history and four argument-stream cells.
 # Then 638 -> 606 with Phase 6 slice 30: canonical citation vocabulary and exact citation cells.
-private LEDGER_UNTRIAGED_LIMIT = 606
+# Then 606 -> 587 with Phase 6 slice 31: all Chat history/hard cells and the Ollama dialect.
+private LEDGER_UNTRIAGED_LIMIT = 587
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -65,16 +65,10 @@ private GUARANTEE4_REGISTERED = {
     count:  90,
     reason: "retired by #2656; plans/v44.md Phase 11 retires them",
   },
-  # Cohere and Ollama are native families here, so `ProviderId.catalog` names
-  # neither and the catalog files no models under them; upstream reads both
-  # through OpenAI's chat types. Their constants land in the catalog when
-  # `plans/v44.md` Phase 11's read-through registers the two selections.
+  # Cohere's OpenAI-shaped selection remains Phase 11 work. Ollama's
+  # dialect prerequisite landed in P6 slice 31, cataloguing all 24 constants.
   "cohere.cr" => {
     count:  19,
-    reason: "no catalog table until plans/v44.md Phase 11's read-through",
-  },
-  "ollama.cr" => {
-    count:  24,
     reason: "no catalog table until plans/v44.md Phase 11's read-through",
   },
   # Upstream v0.44 keeps only current model ids; these are the port's legacy

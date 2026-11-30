@@ -43,7 +43,6 @@ describe "Groq Chat target-aware replay" do
     end
     wire = config.chat(GROQ_REPLAY_MODEL)
     wire.quirks.rewrite.none?.should be_true
-    wire.quirks.emits_complete_single_chunk_tool_calls?.should be_false
     request = GqRC::Request::CompletionRequest.new(chat_history: [GqRC::Message.user("q")])
     prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
     payload = wire.encode(prepared, Crig::Wire::Mode::Unary)
@@ -172,7 +171,7 @@ describe "Groq Chat target-aware replay" do
     response = Crig::Driver::Model.new(wire, transport).stream(GqRC::Request::CompletionRequest.new(chat_history: [GqRC::Message.user("q")])).finish
     calls = response.tool_calls
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("call_1")
+    calls[0].id.should eq("call_1")
     calls[0].function.arguments.should eq(JSON.parse("{}"))
     calls[0].function.invalid_arguments.should eq("12")
   end

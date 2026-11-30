@@ -52,6 +52,8 @@ module Crig
             # Hugging Face's router: qualify the model for the Fireworks
             # sub-provider, which addresses models by a prefixed id.
             HuggingFaceRouter
+            # Ollama /v1 rejects options that only the native daemon route reads.
+            Ollama
           end
         end
       end

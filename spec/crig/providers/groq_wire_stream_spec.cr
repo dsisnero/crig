@@ -46,7 +46,7 @@ SSE
 
     items.select(&.kind.reasoning_delta?).map(&.reasoning_delta).should eq(["thinking"])
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["pong"])
-    response.message_id.should eq("gen-stream")
+    response.stream_final.try(&.response_id).should eq("gen-stream")
 
     final = response.stream_final.not_nil!
     # The stream's `raw` is the `chat.completion` body a unary reply is.

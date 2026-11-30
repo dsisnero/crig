@@ -50,6 +50,7 @@ describe "the non-exhaustive guard (v0.44 #2735)" do
       "Mistral",
       "Moonshot",
       "None",
+      "Ollama",
       "OpenRouter",
       "Perplexity",
     ])

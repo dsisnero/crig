@@ -91,11 +91,9 @@ describe "a completion's catalog-priced cost" do
   it "prices no subscription or local provider at the catalog's API rates" do
     # The catalog prices Copilot's API rate; the reply is still not billed at it.
     Crig::Catalog::Catalog.lookup("copilot", "gpt-5.3-codex").not_nil!.pricing.should_not be_nil
-    # OLLAMA: the catalog has no table under this vendor until Phase 11's
-    # read-through, so its replies are unpriced twice over. Upstream's cell also
-    # asserts the catalog prices `ollama/gpt-oss:20b`; that half flips with
-    # `spec/crig/catalog/models_json_spec.cr`.
-    Crig::Catalog::Catalog.lookup("ollama", "gpt-oss:20b").should be_nil
+    # Ollama /v1 registration exposes the catalog rate, but local replies still
+    # remain unpriced unless the provider reports its own cost.
+    Crig::Catalog::Catalog.lookup("ollama", "gpt-oss:20b").try(&.pricing).should_not be_nil
 
     {"copilot" => "gpt-5.3-codex", "ollama" => "gpt-oss:20b", "chatgpt" => "gpt-5.3-codex"}.each do |provider, model|
       response = priced_response(provider, model, priced_tokens(1_000_000, 100_000))

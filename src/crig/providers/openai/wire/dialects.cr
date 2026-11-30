@@ -320,7 +320,10 @@ module Crig
             base_url: "https://api.z.ai/api/paas/v4",
             api_key_env: "ZAI_API_KEY",
             base_url_env: "ZAI_API_BASE",
-            quirks: Quirks.new(chat: Chat::Quirks.compatible),
+            quirks: Quirks.new(chat: Chat::Quirks.new(finishes: {
+              "model_context_window_exceeded" => Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length),
+              "sensitive"                     => Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ContentFilter),
+            })),
           )
 
           # Z.AI's coding endpoint: the same dialect at a different base URL.
@@ -466,6 +469,15 @@ module Crig
             ),
           )
 
+          # An Ollama daemon's OpenAI-compatible API; native endpoints stay on
+          # their own wires, as in pinned wire/dialects.rs::OLLAMA.
+          OLLAMA = Dialect.new(
+            name: "ollama",
+            base_url: "http://localhost:11434/v1",
+            api_key_env: "OLLAMA_API_KEY",
+            quirks: Quirks.new(auth: Auth::OptionalBearer, chat: Chat::Quirks.new(rewrite: Chat::BodyRewrite::Ollama)),
+          )
+
           # The dialect named `name`, or nil when this build has no such
           # provider.
           def self.by_name(name : String) : Dialect?
@@ -499,6 +511,7 @@ module Crig
               XAI,
               CHATGPT,
               COPILOT,
+              OLLAMA,
             ]
           end
         end

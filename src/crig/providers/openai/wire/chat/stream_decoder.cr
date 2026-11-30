@@ -1,441 +1,270 @@
 require "json"
-require "./frame"
 require "./event"
 require "./quirks"
-require "./reasoning_detail"
-require "../../wire"
-require "../../../internal/thoughts"
+require "./native_fields"
+require "./fragments"
+require "./reasoning_details"
+require "./reported"
+require "./open_call"
 require "../../../internal/wire"
 require "../../../internal/openai_chat_completions_compatible"
 require "../../../../wire/decoder"
 require "../../../../wire/out"
-require "../../../../wire/flow"
 require "../../../../operation/completion"
 require "../../../../operation/call_fragment"
-require "../../../../operation/if_malformed"
 
-module Crig
-  module Providers
-    module OpenAI
-      module Wire
-        module Chat
-          # The writer a chat decoder fills (upstream
-          # `Out<'id, Completion>` for the chat wire).
-          alias Writer = Crig::Wire::Out(
-            Crig::Operation::Completion,
-            Crig::Streaming::StreamEvent,
-            Crig::Operation::Finish,
-            Crig::Operation::Turn,
-          )
+module Crig::Providers::OpenAI::Wire::Chat
+  alias Writer = Crig::Wire::Out(Crig::Operation::Completion, Crig::Streaming::StreamEvent, Crig::Operation::Finish, Crig::Operation::Turn)
 
-          # The Chat Completions stream decoder (upstream
-          # `providers::openai::wire::chat::ChatDecoder`, #2538, #2617): one
-          # state machine that turns chunks into a reply's parts — reasoning,
-          # text, then buffered tool calls — and ends it with the provider's
-          # finish reason, usage, and ids.
-          #
-          # The unary `chat.completion` body keeps the existing unary decode
-          # path for now, so a frame carrying one classifies as unmodeled.
-          class StreamDecoder < Crig::Wire::Decoder(
-            Crig::Operation::Completion,
-            ChatEvent,
-            Crig::HttpClient::WireFrame,
-            Writer,
-          )
-            getter quirks : Quirks
+  # One native indexed state machine for unary and streamed Chat (pinned chat.rs).
+  class StreamDecoder < Crig::Wire::Decoder(Crig::Operation::Completion, ChatEvent, Crig::HttpClient::WireFrame, Writer)
+    alias N = NativeFields
+    alias C = Crig::Completion
+    alias Block = Crig::Operation::Block
+    getter quirks : Quirks
+    @writing : {Bool, UInt64}? = nil
+    @thinking_text = ""
+    @reasoning : UInt64? = nil
+    @reasoning_field : String? = nil
+    @reasoning_text = ""
+    @reasoning_details = {} of String => JSON::Any
+    @audio_id : JSON::Any? = nil
+    @calls = [] of OpenCall
+    @usage : JSON::Any? = nil
+    @reply_fields = {} of String => JSON::Any
+    @first_text : UInt64? = nil
+    @last_text : UInt64? = nil
+    @turn_citations = [] of Crig::Wire::WireCitation
+    @finish : C::FinishReason? = nil
+    @response_id : String? = nil
+    @response_model : String? = nil
+    @ended = false
+    @chunked = false
 
-            @provider : String
-            @text : Int32?
-            @thoughts : Crig::Providers::Internal::Thoughts
-            @usage : JSON::Any?
-            @finish_reason : Crig::Completion::FinishReason?
-            @response_id : String?
-            @response_model : String?
-            @saw_terminal : Bool
-            @saw_any_valid_frame : Bool
+    def initialize(@quirks : Quirks = Quirks.openai)
+    end
 
-            def initialize(@provider : String = "openai", @quirks : Quirks = Quirks.openai)
-              @text = nil
-              @thoughts = Crig::Providers::Internal::Thoughts.new
-              @usage = nil
-              @finish_reason = nil
-              @response_id = nil
-              @response_model = nil
-              @saw_terminal = false
-              @saw_any_valid_frame = false
-            end
-
-            def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(ChatEvent)
-              data = frame.as_str
-              # `[DONE]` is the wire's terminal sentinel, not JSON.
-              if data == "[DONE]"
-                return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.done)
-              end
-              # The wire's in-band error envelope arrives with a 200 status and
-              # is this wire's own terminal failure.
-              if error = Crig::Providers::Internal::OpenAICompatible.provider_response_from_compatible_sse_data(data)
-                return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.failure(error))
-              end
-
-              # Supported bare-string replies must be recognized before object
-              # classification: a non-object frame is otherwise unmodeled.
-              if @quirks.accepts_bare_string_reply? && (text = bare_string(data))
-                return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.bare_text(text))
-              end
-
-              classified = Crig::Providers::Internal::Wire.classify_chat_completions_frame(data) do |json|
-                ChatFrame.decode(json)
-              end
-              classified.map do |typed|
-                typed.whole? ? ChatEvent.whole(typed) : ChatEvent.chunk(typed)
-              end
-            end
-
-            # The text of a frame that is a bare JSON string, when it is one.
-            private def bare_string(data : String) : String?
-              JSON.parse(data).as_s?
-            rescue JSON::ParseException
-              nil
-            end
-
-            def decode(event : ChatEvent, writer : Writer) : Crig::Wire::Flow
-              case event.kind
-              in .chunk?
-                interpret_chunk(event.chunk.as(ChatFrame), writer)
-                Crig::Wire::Flow::More
-              in .whole?
-                interpret_whole(event.whole.as(ChatFrame), writer)
-              in .bare_text?
-                interpret_bare_text(event.text || "", writer)
-              in .done?
-                # `[DONE]` without a finish reason still ends the turn.
-                @saw_terminal = true
-                finish(writer)
-              in .failure?
-                raise event.failure.as(Crig::ProviderError)
-              end
-            end
-
-            # A stream that stops after a finish reason without `[DONE]` still
-            # ended: some dialects never send the sentinel. A stream that
-            # stops without a terminal signal is truncated.
-            def eof(writer : Writer) : Crig::Wire::Flow
-              raise Crig::ProviderError.truncated unless @saw_terminal
-
-              finish(writer)
-            end
-
-            # One `chat.completion.chunk`: metadata, its reasoning, its text,
-            # then its tool calls, in the order the wire implies.
-            private def interpret_chunk(
-              frame : ChatFrame,
-              writer : Writer,
-            ) : Nil
-              @saw_any_valid_frame = true
-              absorb_metadata(frame)
-              # The chunk's id is the message id the streamed surface exposes;
-              # it is not replayed as a message id, only reported.
-              if id = frame.id
-                writer.message_id(id)
-              end
-              choice = frame.primary
-              return unless choice
-
-              reason = finish_reason(choice)
-              if reason
-                @finish_reason = reason
-                @saw_terminal = true
-              end
-
-              delta = choice.delta
-              calls = delta.tool_calls
-              details = @quirks.reasoning_details? ? delta.reasoning_details : [] of ReasoningDetail
-
-              # Replayable reasoning must precede the tool calls it
-              # accompanies.
-              details.each do |detail|
-                if reasoning = detail.whole_reasoning
-                  close_text(writer)
-                  writer.reasoning_block(reasoning)
-                end
-              end
-              signature = details.compact_map(&.text_signature).first?
-              emit_parts(writer, delta.reasoning_content, signature, delta.visible_text, !calls.empty?)
-
-              calls.each do |incoming|
-                close_text(writer)
-                if existing = writer.pending_id(incoming.index)
-                  if incoming.evicts?(existing, writer.pending_name(incoming.index))
-                    # The wire reused this call's index: the call it held is
-                    # delivered even when its arguments never parse.
-                    writer.close_pending(incoming.index, Crig::Operation::IfMalformed::EmptyObject)
-                  end
-                end
-                writer.call_fragment(
-                  incoming.index,
-                  Crig::Operation::CallFragment.new(
-                    id: incoming.id,
-                    name: incoming.function.name,
-                    arguments: incoming.function.arguments,
-                  ),
-                )
-                if @quirks.emits_complete_single_chunk_tool_calls? && complete_single_chunk?(incoming)
-                  # A probe: the call closes if its input parses, and stays
-                  # open for more fragments otherwise.
-                  writer.close_pending(incoming.index, Crig::Operation::IfMalformed::KeepOpen)
-                end
-              end
-
-              if reason.try(&.kind.tool_calls?)
-                writer.pending_calls.each do |index|
-                  # Completed calls with malformed arguments must fail, not
-                  # disappear. Empty arguments remain valid for zero-argument
-                  # tools.
-                  writer.close_pending(index, Crig::Operation::IfMalformed::Fail)
-                end
-              end
-            end
-
-            # The `chat.completion` body: the parts a stream of the same turn
-            # would have written, then the end (upstream
-            # `ChatDecoder::interpret_whole`). One emitter for both shapes, so
-            # a turn normalizes the same way whichever the provider sends.
-            # ameba:disable Metrics/CyclomaticComplexity
-            private def interpret_whole(frame : ChatFrame, writer : Writer) : Crig::Wire::Flow
-              @saw_any_valid_frame = true
-              choice = frame.primary || raise Crig::ProviderError.response(
-                "Response contained no choices")
-              reason = finish_reason(choice)
-              message = choice.message
-              unless message && message.kind.assistant?
-                raise Crig::ProviderError.response(
-                  "Response did not contain a valid message or tool call")
-              end
-
-              absorb_metadata(frame)
-              @finish_reason = reason
-              @saw_terminal = true
-
-              # The streamed path concatenates a turn's text fragments into one
-              # part, so the unary body's parts join the same way rather than
-              # producing a different number of parts for the same turn.
-              text = message.assistant_content.map(&.text).join
-              # This wire spells a refusal as a *sibling* of `content`
-              # (`{"content": null, "refusal": "…"}`), so a path reading
-              # `content` alone would drop it entirely.
-              if refusal = Crig::Providers::OpenAI::Chat::Message.assistant_refusal_fallback(
-                   message.assistant_content, message.refusal)
-                text += refusal
-              end
-
-              reasoning = message.reasoning_content
-              reasoning = nil if reasoning.try(&.empty?)
-              details = @quirks.reasoning_details? ? message.reasoning_details : [] of ReasoningDetail
-              blocks = details.compact_map(&.whole_reasoning)
-              # Prefer replayable structured blocks to avoid duplicating their
-              # plaintext display; without them, keep plaintext and any
-              # signature-only detail.
-              signature = details.compact_map(&.text_signature).first?
-              unless blocks.empty?
-                reasoning = nil
-                signature = nil
-              end
-
-              # Truncation or filtering can leave no visible content; retain
-              # its reason and usage. Empty replies without such a reason are
-              # response errors.
-              cut_short = @finish_reason.try(&.truncated_output?) || false
-              if text.empty? && message.tool_calls.empty? && reasoning.nil? && blocks.empty? && !cut_short
-                raise Crig::ProviderError.response(
-                  Crig::Completion::EMPTY_RESPONSE_ERROR)
-              end
-
-              # Reasoning details are the turn's own output, so they are
-              # written before the text and tool calls, exactly as the
-              # streamed path orders them.
-              blocks.each { |block| writer.reasoning_block(block) }
-              emit_parts(writer, reasoning, signature, text.empty? ? nil : text, !message.tool_calls.empty?)
-              close_text(writer)
-
-              # Each call is buffered at its own position, so separate id-less
-              # calls stay distinct.
-              message.tool_calls.each_with_index do |call, index|
-                writer.call_fragment(
-                  index,
-                  Crig::Operation::CallFragment.new(id: call.id, name: call.function.name),
-                )
-                writer.announce_pending(index, call.function.arguments)
-                writer.close_pending(index, Crig::Operation::IfMalformed::Fail)
-              end
-
-              end_reply(writer)
-            end
-
-            # A bare string is the whole answer: no metadata and no terminal
-            # reason, because that is what the gateway sent (upstream
-            # `ChatEvent::BareText`).
-            private def interpret_bare_text(text : String, writer : Writer) : Crig::Wire::Flow
-              @finish_reason = Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
-              @saw_any_valid_frame = true
-              @saw_terminal = true
-              unless text.empty?
-                slot = writer.open_text
-                writer.write_text(slot, text)
-                writer.end_text(slot)
-              end
-              end_reply(writer)
-            end
-
-            # The stream ended: flush the calls the provider delivered, then
-            # end the reply. Tool calls the provider fully delivered are
-            # content, so a length cut still flushes them.
-            private def finish(writer : Writer) : Crig::Wire::Flow
-              truncation = @finish_reason.try(&.kind.length?) || false
-              writer.pending_calls.each do |index|
-                if truncation && !writer.pending_has_arguments(index)
-                  writer.drop_pending(index)
-                  next
-                end
-                writer.close_pending(
-                  index,
-                  truncation ? Crig::Operation::IfMalformed::Drop : Crig::Operation::IfMalformed::Fail,
-                )
-              end
-              # A bare terminator without valid content cannot establish
-              # success.
-              unless @saw_any_valid_frame
-                raise Crig::ProviderError.truncated
-              end
-
-              end_reply(writer)
-            end
-
-            # Write the provider's end of the reply (upstream
-            # `ChatDecoder::end`): the usage the dialect's normalization makes
-            # of the last report, the terminal reason, and the id and model the
-            # chunks stated. The reply's `raw` is the wire's `ChatDocument`, so
-            # the decoder writes none.
-            private def end_reply(writer : Writer) : Crig::Wire::Flow
-              close_text(writer)
-              @thoughts.close(writer, nil)
-              # A gateway's reasoning belongs to the upstream model that
-              # produced it.
-              if @quirks.upstream_reasoning_issuer? && (model = @response_model)
-                writer.issued_by(
-                  Crig::Completion::Issuer.new(
-                    Crig::Providers::OpenAI::Wire.upstream_reasoning_issuer(@provider, model),
-                  ),
-                )
-              end
-
-              writer.end(
-                Crig::Operation::Finish.new(
-                  usage: normalized_usage,
-                  reason: @finish_reason,
-                  response_id: @response_id,
-                  model: @response_model,
-                ),
-              )
-            end
-
-            # The usage the reply last reported, normalized by the dialect's
-            # quirk (upstream `normalized_usage`).
-            private def normalized_usage : Crig::Completion::Usage
-              raw = @usage || return Crig::Completion::Usage.new
-
-              Crig::Providers::OpenAI::OpenAIUsage.from_json(raw.to_json)
-                .to_crig_usage(@quirks.reliable_reasoning_count?)
-            end
-
-            # Reasoning, then text. Reason fragments extend one part; output
-            # interleaving it stops its fragments (a later signature still
-            # closes it).
-            private def emit_parts(
-              writer : Writer,
-              reasoning : String?,
-              signature : String?,
-              text : String?,
-              calls : Bool,
-            ) : Nil
-              if reasoning && !reasoning.empty?
-                close_text(writer)
-                @thoughts.fragment(writer, reasoning)
-              end
-              if signature
-                @thoughts.signature(writer, signature)
-              end
-              text = nil if text.nil? || text.empty?
-              if text || calls
-                # These wires omit the boundary before interleaving output.
-                @thoughts.boundary
-              end
-              if text
-                @text ||= writer.open_text
-                if slot = @text
-                  writer.write_text(slot, text)
-                end
-              end
-            end
-
-            private def close_text(writer : Writer) : Nil
-              if slot = @text
-                @text = nil
-                writer.end_text(slot)
-              end
-            end
-
-            private def absorb_metadata(frame : ChatFrame) : Nil
-              if id = frame.id
-                @response_id = id
-              end
-              if model = frame.model
-                @response_model = model
-              end
-              if usage = frame.usage_raw
-                @usage = usage
-              end
-            end
-
-            # The normalized finish reason a choice reported, `nil` when the
-            # chunk carried none. A gateway's upstream-native reason is
-            # consulted only when the normalized field is absent or empty.
-            private def finish_reason(choice : ChatChoice) : Crig::Completion::FinishReason?
-              if reason = choice.finish_reason
-                return Crig::Completion::FinishReason.from_wire(reason)
-              end
-              if @quirks.native_finish_reason? && (native = choice.native_finish_reason)
-                native_finish_reason(native)
-              end
-            end
-
-            # A gateway's upstream-native reason, normalized case-insensitively
-            # (upstream `map_native_finish_reason`). Unknown values survive
-            # lowercased.
-            private def native_finish_reason(reason : String) : Crig::Completion::FinishReason
-              case reason.downcase
-              when "stop", "end_turn", "stop_sequence", "complete", "completed"
-                Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
-              when "length", "max_tokens", "max_output_tokens", "model_length"
-                Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Length)
-              when "tool_calls", "function_call", "tool_use"
-                Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls)
-              when "content_filter", "safety", "blocklist", "prohibited_content", "spii"
-                Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ContentFilter)
-              else
-                Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Other, reason.downcase)
-              end
-            end
-
-            # A chunk whose call already names its tool and carries
-            # non-empty arguments states the whole call.
-            private def complete_single_chunk?(
-              call : Crig::Providers::OpenAI::Chat::Streaming::ToolCall,
-            ) : Bool
-              call.has_nonempty_name? && !!call.function.arguments.try { |arguments| !arguments.empty? }
-            end
-          end
-        end
+    def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(ChatEvent)
+      data = frame.as_str
+      return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.done) if data == "[DONE]"
+      if error = Crig::Providers::Internal::OpenAICompatible.provider_response_from_compatible_sse_data(data)
+        return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.failure(error))
       end
+      if @quirks.accepts_bare_string_reply? && (text = bare_string(data))
+        return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.bare_text(text))
+      end
+      Crig::Providers::Internal::Wire.classify_chat_completions_frame(data) { |payload| JSON.parse(payload) }.map do |raw|
+        object = N.str(raw, "object")
+        whole = object ? object == "chat.completion" : N.array(raw, "choices").any? { |choice| N.value(choice, "message").try(&.as_h?) }
+        whole ? ChatEvent.whole(raw) : ChatEvent.chunk(raw)
+      end
+    end
+
+    private def bare_string(data : String) : String?
+      JSON.parse(data).as_s?
+    rescue JSON::ParseException
+      nil
+    end
+
+    def decode(event : ChatEvent, writer : Writer) : Crig::Wire::Flow
+      case event.kind
+      in .chunk?
+        @chunked = true
+        chunk((event.chunk || raise("missing chunk")), writer)
+        Crig::Wire::Flow::More
+      in .whole? then whole((event.whole || raise("missing whole")), writer)
+      in .done?
+        if !@ended && @chunked && @quirks.done_without_finish_reason?
+          @finish = C::FinishReason.new(@calls.empty? ? C::FinishReason::Kind::Stop : C::FinishReason::Kind::ToolCalls)
+          @ended = true
+        end
+        finish(writer)
+      in .bare_text?
+        @ended = true
+        @finish = C::FinishReason.new(C::FinishReason::Kind::Stop)
+        write(false, event.text || "", writer)
+        end_reply(writer)
+      in .failure? then raise(event.failure || Crig::ProviderError.response("missing failure"))
+      end
+    end
+
+    def eof(writer : Writer) : Crig::Wire::Flow
+      finish(writer)
+    end
+
+    private def absorb(frame : JSON::Any) : JSON::Any?
+      @response_id = N.str(frame, "id") || @response_id
+      @response_model = N.str(frame, "model") || @response_model
+      choice = N.array(frame, "choices").find { |choice| (index = N.count(choice, "index")).nil? || index == 0 }
+      @usage = N.value(frame, "usage") || N.value(choice, "usage") || @usage
+      Reported::REPLY_FIELDS.each do |key|
+        value = N.value(frame, key)
+        @reply_fields[key] = value if value && !value.raw.nil?
+      end
+      return unless choice
+      absorb_finish(choice)
+      choice
+    end
+
+    private def absorb_finish(choice : JSON::Any) : Nil
+      reason = N.str(choice, "finish_reason").presence
+      mapped = reason ? finish_reason(reason) : nil
+      if !mapped && @quirks.native_finish_reason? && (native = N.str(choice, "native_finish_reason").presence)
+        mapped = native_finish_reason(native)
+      end
+      if mapped
+        @finish = mapped
+        @ended = true
+      end
+    end
+
+    private def chunk(frame : JSON::Any, writer : Writer) : Nil
+      choice = absorb(frame) || return
+      if delta = N.value(choice, "delta").try(&.as_h?)
+        delta(JSON::Any.new(delta), writer)
+      end
+      close_calls(writer, false) if @finish.try(&.kind.tool_calls?)
+    end
+
+    private def whole(frame : JSON::Any, writer : Writer) : Crig::Wire::Flow
+      choice = absorb(frame) || raise Crig::ProviderError.response("Response contained no choices")
+      message = N.value(choice, "message").try(&.as_h?) || raise Crig::ProviderError.response("Response did not contain a valid message or tool call")
+      @ended = true
+      N.array(JSON::Any.new(message), "tool_calls").each_with_index do |call, index|
+        call.as_h?.try { |fields| fields["index"] = JSON::Any.new(index.to_i64) }
+      end
+      delta(JSON::Any.new(message), writer)
+      close_calls(writer, true)
+      end_reply(writer)
+    end
+
+    private def delta(delta : JSON::Any, writer : Writer) : Nil
+      if key = %w[reasoning_content reasoning reasoning_text].find { |key| N.str(delta, key).presence }
+        reason(N.str(delta, key) || "", writer)
+        @reasoning_field ||= key
+      end
+      details = N.array(delta, "reasoning_details")
+      unless details.empty?
+        reason("", writer)
+        ReasoningDetails.merge(@reasoning_details, details)
+      end
+      audio = N.value(delta, "audio")
+      @audio_id = N.value(audio, "id") || @audio_id
+      content = N.value(delta, "content")
+      if parts = content.try(&.as_a?)
+        parts.each { |part| part(part, writer) }
+      elsif content.try(&.as_h?)
+        part((content || raise("missing content")), writer)
+      else
+        text = N.str(delta, "content").presence || N.str(delta, "refusal").presence || N.str(audio, "transcript")
+        write(false, text, writer) if text && !text.empty?
+      end
+      N.array(delta, "images").each { |image| image(image, writer) }
+      N.array(delta, "tool_calls").each { |call| call(call, writer) }
+      @turn_citations.concat(N.array(delta, "annotations").compact_map { |entry| Reported.annotation_source(entry) })
+      cite_turn(writer)
+    end
+
+    private def cite_turn(writer : Writer) : Nil
+      if at = @first_text
+        @turn_citations.each { |citation| writer.cite(at, citation) }
+        @turn_citations.clear
+      end
+    end
+
+    private def reason(text : String, writer : Writer) : Nil
+      at = @reasoning
+      unless at
+        at = writer.fresh_index
+        writer.open(at, Block.reasoning, JSON::Any.new(nil))
+        writer.lead(at)
+        @reasoning = at
+      end
+      @reasoning_text += text
+      writer.push(at, text)
+    end
+
+    private def close_reasoning(writer : Writer) : Nil
+      at = @reasoning || return
+      @reasoning = nil
+      item = @reasoning_details
+      @reasoning_details = {} of String => JSON::Any
+      if field = @reasoning_field
+        item[field] = JSON::Any.new(@reasoning_text)
+      end
+      @reasoning_field = nil
+      @reasoning_text = ""
+      writer.edit(at) { |_| JSON::Any.new(item) }
+      writer.finish(at)
+    end
+
+    private def write(thinking : Bool, text : String, writer : Writer) : Nil
+      writing = @writing
+      unless writing && writing[0] == thinking
+        close_writing(writer)
+        at = writer.fresh_index
+        unless thinking
+          @first_text ||= at
+          @last_text = at
+        end
+        writer.open(at, thinking ? Block.reasoning : Block.text, JSON::Any.new(nil))
+        writing = {thinking, at}
+        @writing = writing
+      end
+      @thinking_text += text if thinking
+      writer.push(writing[1], text)
+    end
+
+    private def close_writing(writer : Writer) : Nil
+      thinking, at = @writing || return
+      @writing = nil
+      if thinking
+        text = @thinking_text
+        @thinking_text = ""
+        item = JSON::Any.new({"type" => JSON::Any.new("thinking"), "thinking" => JSON::Any.new([JSON::Any.new({"type" => JSON::Any.new("text"), "text" => JSON::Any.new(text)})])})
+        writer.edit(at) { |_| item }
+      elsif audio = @audio_id
+        @audio_id = nil
+        writer.edit(at) { |_| JSON::Any.new({"audio" => JSON::Any.new({"id" => audio})}) }
+      end
+      writer.finish(at)
+    end
+
+    private def end_reply(writer : Writer) : Crig::Wire::Flow
+      close_writing(writer)
+      close_reasoning(writer)
+      cite_turn(writer)
+      if at = @first_text
+        Reported.listed(@reply_fields).each { |citation| writer.cite(at, citation) }
+      end
+      writer.end(Crig::Operation::Finish.new(usage: N.usage(@usage, @quirks, Reported.cost(@usage, @reply_fields)), reason: @finish, response_id: @response_id, model: @response_model))
+    end
+
+    private def finish(writer : Writer) : Crig::Wire::Flow
+      raise Crig::ProviderError.truncated unless @ended
+      close_calls(writer, true)
+      end_reply(writer)
+    end
+
+    private def finish_reason(reason : String) : C::FinishReason
+      @quirks.finishes[reason]? || case reason
+      when "end", "eos", "stop_sequence" then C::FinishReason.new(C::FinishReason::Kind::Stop)
+      else                                    C::FinishReason.from_wire(reason)
+      end
+    end
+
+    private def native_finish_reason(reason : String) : C::FinishReason
+      kind = case reason.downcase
+             when "stop", "end_turn", "stop_sequence", "complete", "completed"          then C::FinishReason::Kind::Stop
+             when "length", "max_tokens", "max_output_tokens", "model_length"           then C::FinishReason::Kind::Length
+             when "tool_calls", "function_call", "tool_use"                             then C::FinishReason::Kind::ToolCalls
+             when "content_filter", "safety", "blocklist", "prohibited_content", "spii" then C::FinishReason::Kind::ContentFilter
+             else                                                                            C::FinishReason::Kind::Other
+             end
+      C::FinishReason.new(kind, kind.other? ? reason.downcase : nil)
     end
   end
 end
+
+require "./stream_decoder/parts"
+require "./stream_decoder/calls"

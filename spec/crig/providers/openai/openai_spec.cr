@@ -1468,7 +1468,7 @@ data: {"id":"chatcmpl-stream","choices":[{"delta":{"tool_calls":[{"index":0,"id"
 
 data: {"id":"chatcmpl-stream","choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"1}"}}]}}],"usage":{"prompt_tokens":3,"total_tokens":7}}
 
-data: {"id":"chatcmpl-stream","choices":[{"delta":{"content":"7"}}]}
+data: {"id":"chatcmpl-stream","choices":[{"delta":{"content":"7"},"finish_reason":"tool_calls"}]}
 
 data: [DONE]
 
@@ -1497,7 +1497,6 @@ SSE
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     items.any? { |item| item.kind.text? && item.text.not_nil!.text == "7" }.should be_true
     items.last.kind.final?.should be_true
-    response.message_id.should eq("chatcmpl-stream")
     normalized = response.to_completion_response
     normalized.provider.should eq("openai")
     normalized.response_id.should eq("chatcmpl-stream")

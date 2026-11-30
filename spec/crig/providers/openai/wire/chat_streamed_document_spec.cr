@@ -54,7 +54,7 @@ describe "OpenAI Chat wire streamed document" do
     # every neighbour keeps the value its last chunk gave it.
     stream = chat_stream([
       %({"id":"chatcmpl-2","object":"chat.completion.chunk","model":"m",) +
-      %("system_fingerprint":"fp_first","choices":[{"index":0,"delta":{"content":"hi"}}]}),
+      %("system_fingerprint":"fp_first","choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}]}),
       %({"id":"chatcmpl-2","object":"chat.completion.done","model":"m",) +
       %("service_tier":"flex","choices":[],) +
       %("usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}),
@@ -151,7 +151,7 @@ describe "OpenAI Chat wire streamed document" do
     ], quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.doubleword)
 
     folded = stream.finish
-    folded.usage.reasoning_tokens.should eq(0)
+    folded.usage.reasoning_tokens.should be_nil
     # Normalization drops the untrusted count from the view; the provider's own
     # accounting is still what the document states.
     folded.raw_response["usage"]["completion_tokens_details"]["reasoning_tokens"].as_i.should eq(50)

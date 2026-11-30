@@ -255,7 +255,7 @@ describe Crig::Providers::Perplexity::Client do
         body:         <<-SSE,
 data: {"id":"pplx-stream","model":"sonar","choices":[{"index":0,"delta":{"role":"assistant","content":"hello "}}]}
 
-data: {"id":"pplx-stream","model":"sonar","choices":[{"index":0,"delta":{"role":"assistant","content":"world"}}],"usage":{"prompt_tokens":2,"completion_tokens":2,"total_tokens":4}}
+data: {"id":"pplx-stream","model":"sonar","choices":[{"index":0,"delta":{"role":"assistant","content":"world"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":2,"total_tokens":4}}
 
 data: [DONE]
 
@@ -276,7 +276,7 @@ SSE
 
     items.select(&.kind.text?).map { |item| item.text.not_nil!.text }.should eq(["hello ", "world"])
     items.last.kind.final?.should be_true
-    response.message_id.should eq("pplx-stream")
+    response.stream_final.try(&.response_id).should eq("pplx-stream")
 
     http_server.close
   end

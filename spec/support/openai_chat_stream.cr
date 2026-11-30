@@ -39,7 +39,7 @@ class OpenAIChatStreamWire
   end
 
   def decoder : Crig::Wire::Decoder(Op, Crig::Providers::OpenAI::Wire::Chat::ChatEvent, Frame, Crig::Providers::OpenAI::Wire::Chat::Writer)
-    Crig::Providers::OpenAI::Wire::Chat::StreamDecoder.new(@name, @quirks)
+    Crig::Providers::OpenAI::Wire::Chat::StreamDecoder.new(@quirks)
   end
 end
 
@@ -136,20 +136,11 @@ def chat_calls(response : Crig::Completion::CompletionResponse(JSON::Any)) : Arr
   response.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
 end
 
-def chat_provider_ids(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(String?)
-  chat_calls(response).map { |call| call.provider.try(&.call_id) }
+def chat_call_ids(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(String)
+  chat_calls(response).map(&.id)
 end
 
 # The reasoning parts a folded reply carries, as `{kind, text}` entries.
 def chat_reasoning(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(Crig::Completion::Reasoning)
   response.choice.compact_map { |part| part.kind.reasoning? ? part.reasoning : nil }
-end
-
-# The `{text, signature}` of every reasoning text entry the reply carries.
-def chat_reasoning_texts(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(Tuple(String, String?))
-  chat_reasoning(response).flat_map do |reasoning|
-    reasoning.content.compact_map do |entry|
-      {entry.text || "", entry.signature} if entry.kind.text?
-    end
-  end
 end

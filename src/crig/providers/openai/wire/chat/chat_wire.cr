@@ -180,6 +180,7 @@ module Crig
               Dialects::LLAMACPP.name,
               Dialects::MOONSHOT.name,
               Dialects::HUGGINGFACE.name,
+              Dialects::OLLAMA.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -195,7 +196,7 @@ module Crig
             # history instead of a retained typed compatibility contract.
             private def native_history_ready? : Bool
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?, .ollama?
                 true
               in .groq_compound_tools?, .hyperbolic?
                 false
@@ -271,7 +272,7 @@ module Crig
 
             # The decoder for one reply from this dialect.
             def decoder : Crig::Wire::Decoder(Op, ChatEvent, Frame, Writer)
-              StreamDecoder.new(provider_name, quirks)
+              StreamDecoder.new(quirks)
             end
 
             # Refuse a document or image that is only a provider file id
@@ -344,7 +345,7 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?, .llama_cpp?, .moonshot?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?, .llama_cpp?, .moonshot?, .ollama?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
@@ -359,6 +360,11 @@ module Crig
             private def finalize_body(body : JSON::Any) : JSON::Any
               case quirks.rewrite
               in .none?, .groq_compound_tools?, .hugging_face_router?
+                body
+              in .ollama?
+                if key = %w[num_ctx options].find { |key| body.as_h.has_key?(key) }
+                  raise Crig::EncodeError.request("Ollama's OpenAI-compatible API ignores `#{key}`; send it through the native route (`Ollama::native_completion`)")
+                end
                 body
               in .mistral?
                 replay_target ? MistralBody.finalize(body) : MistralBody.apply(body)

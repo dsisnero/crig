@@ -21,7 +21,7 @@ module Crig::Catalog
       catalog = Catalog.from_json(BUILTIN)
       specs = catalog.to_a
 
-      specs.size.should eq(1422)
+      specs.size.should eq(1470)
       # `builtin` is the same data, built once.
       Catalog.builtin.to_a.size.should eq(specs.size)
       Catalog.builtin.to_a.should eq(specs)
@@ -37,21 +37,18 @@ module Crig::Catalog
       data.size.should eq(28), "provider tables in the data"
 
       vendors = Catalog.builtin.map(&.provider.vendor).uniq.sort
-      vendors.size.should eq(26)
-      # Two of the data's tables are skipped: `cohere` and `ollama` are not
-      # `ProviderId` selections in this build. Upstream reads both through
-      # OpenAI's chat types (v0.44.0's OpenAI-compatible read-through), which is
-      # `plans/v44.md` Phase 11's; when it lands they register and their 70 rows
-      # join the catalog without touching this slice.
+      vendors.size.should eq(27)
+      # Ollama's /v1 prerequisite registers its 48 rows in P6 slice 31.
+      # Cohere's OpenAI-shaped selection remains Phase 11 work (22 rows).
       skipped = data.keys.reject do |key|
         Crig::Providers::Registry::ProviderId.catalog(Catalog.vendor_of(key))
       end
-      skipped.sort.should eq(%w[cohere ollama])
+      skipped.sort.should eq(%w[cohere])
 
       # Every kept table's rows are in the catalog: none is dropped silently.
       kept = data.keys.reject { |key| skipped.includes?(key) }
       rows = kept.sum { |key| data[key]["models"].as_h.size }
-      rows.should eq(1422)
+      rows.should eq(1470)
     end
 
     it "spells a section key as a rig vendor name, renaming models.dev's own" do

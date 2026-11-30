@@ -30,6 +30,6 @@ describe "Doubleword usage reasoning quirk" do
     usage.input_tokens.should eq(10)
     usage.output_tokens.should eq(5)
     usage.total_tokens.should eq(15)
-    usage.reasoning_tokens.should eq(0)
+    usage.reasoning_tokens.should be_nil
   end
 end

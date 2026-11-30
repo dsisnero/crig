@@ -168,7 +168,7 @@ crig/providers/openai/wire/chat/projection.cr | Crig::Observe::ObservedError.fro
 crig/providers/openai/wire/chat/projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/openai/wire/chat/stream_decoder.cr
-crig/providers/openai/wire/chat/stream_decoder.cr | Crig::Providers::OpenAI::OpenAIUsage.from_json(raw.to_json) | A classified reply subdocument (usage or content); no frame routing decision is made here.
+crig/providers/openai/wire/chat/stream_decoder.cr | JSON.parse(payload) | The pinned Chat classifier returns a raw frame through the shared recognizability/duplicate-key door; interpretation is lenient over this value.
 crig/providers/openai/wire/chat/stream_decoder.cr | JSON.parse(data).as_s? | The chat classifier's bare-string probe: a non-object frame the dialects are measured to send.
 
 # --- crig/providers/openai/wire/embeddings_wire.cr

@@ -16,13 +16,12 @@ module Crig
           # on. The OpenAI *dialect* is the one exception: it is the endpoint
           # the modern output cap was observed on.
           struct Quirks
-            # Whether a named call with complete JSON arguments closes eagerly.
-            # Configured llama.cpp inherits the pinned buffered default.
-            getter? emits_complete_single_chunk_tool_calls : Bool
             # The gateway forwards its upstream's own finish reason and
             # reasoning family (OpenRouter).
             getter? upstream_reasoning_issuer : Bool
             getter? native_finish_reason : Bool
+            getter? done_without_finish_reason : Bool
+            getter finishes : Hash(String, Crig::Completion::FinishReason)
             # The gateway forwards structured reasoning details (signatures,
             # encrypted blobs), not just plaintext reasoning.
             getter? reasoning_details : Bool
@@ -70,9 +69,10 @@ module Crig
             getter rewrite : BodyRewrite
 
             def initialize(
-              @emits_complete_single_chunk_tool_calls : Bool = false,
               @upstream_reasoning_issuer : Bool = false,
               @native_finish_reason : Bool = false,
+              @done_without_finish_reason : Bool = false,
+              @finishes : Hash(String, Crig::Completion::FinishReason) = {} of String => Crig::Completion::FinishReason,
               @reasoning_details : Bool = false,
               @accepts_bare_string_reply : Bool = false,
               @reliable_reasoning_count : Bool = true,
@@ -148,13 +148,12 @@ module Crig
               new
             end
 
-            # DeepSeek states a whole tool call in one chunk, rejects the
+            # DeepSeek rejects the
             # `json_schema` response format, rewrites its body for its own
             # content and tool-choice rules, and its thinking models take
             # `reasoning_content` back on every assistant message (pi).
             def self.deepseek : self
               new(
-                emits_complete_single_chunk_tool_calls: true,
                 supports_response_format: false,
                 reasoning_field: "reasoning_content",
                 rewrite: BodyRewrite::DeepSeek,
@@ -168,12 +167,11 @@ module Crig
             end
 
             # Mistral reports usage on its final chunk and rejects
-            # `stream_options`, states a whole tool call in one chunk, folds a
+            # `stream_options`, folds a
             # later system message into the leading one (pi's default), and
             # rewrites its body for its own content and assistant schema.
             def self.mistral : self
               new(
-                emits_complete_single_chunk_tool_calls: true,
                 stream_include_usage: false,
                 completion_path: "/v1/chat/completions",
                 later_system: Crig::Completion::History::LaterSystem::Leading,

@@ -90,7 +90,7 @@ describe Crig::Providers::Doubleword::CompletionModel do
 
     response.usage.input_tokens.should eq(10)
     response.usage.output_tokens.should eq(5)
-    response.usage.reasoning_tokens.should eq(0)
+    response.usage.reasoning_tokens.should be_nil
     http.close
   end
 
@@ -116,14 +116,14 @@ SSE
     response.each_item { |item| items << item }
 
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
-    response.message_id.should eq("dw-stream")
+    response.stream_final.try(&.response_id).should eq("dw-stream")
 
     final = response.stream_final.not_nil!
     # The stream's `raw` is the `chat.completion` body a unary reply is.
     final.raw["object"].as_s.should eq("chat.completion")
     final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
-    final.usage.reasoning_tokens.should eq(0)
+    final.usage.reasoning_tokens.should be_nil
     final.response_id.should eq("dw-stream")
     server.requests.first["stream"].as_bool.should be_true
     http.close

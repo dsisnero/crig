@@ -1,6 +1,9 @@
 # Next feature: Chat native decoder adoption and original history cells
 
-**Status: not started.** Phase 6 slice 31, after canonical citations slice 30.
+**Status: complete (2026-11-30).** Phase 6 slice 31. The native decoder,
+all 14 original history cells and four hard cases landed together. Resume from
+[stored-history readers](stored-history-readers.md). The scope below is retained
+as evidence.
 Read `plans/parity.md` first. Run the four baseline gates with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`; HTTP specs need localhost.
 Preserve unrelated `.env.enc.json` and `shard.lock`.

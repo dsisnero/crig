@@ -53,13 +53,16 @@ end
 describe "Phase 4 compatible adapter failures" do
   it "classifies Mira replies without content through the shared wire" do
     {
-      %({"id":"resp_1","object":"chat.completion","choices":[]})                                                                   => "Response contained no choices",
-      %({"object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}]}) => Crig::Completion::EMPTY_RESPONSE_ERROR,
+      %({"id":"resp_1","object":"chat.completion","choices":[]}) => "Response contained no choices",
     }.each do |body, message|
       error = expect_raises(Crig::ProviderError, message) { chat_unary(body, quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.mira, name: "mira") }
       error.kind.response?.should be_true
       error.retryable?.should be_false
     end
+    empty = %({"object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}]})
+    response = chat_unary(empty, quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.mira, name: "mira")
+    response.choice.should be_empty
+    response.finish_reason.try(&.kind.stop?).should be_true
   end
 
   it "preserves a Mira listing reply the provider refused" do

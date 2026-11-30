@@ -41,7 +41,7 @@ describe Crig::Providers::Mira do
         context.response.print <<-SSE
 data: {"id":"chatcmpl-stream","model":"mira-1","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"}}]}
 
-data: {"id":"chatcmpl-stream","model":"mira-1","choices":[{"index":0,"delta":{"content":" world"}}],"usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9}}
+data: {"id":"chatcmpl-stream","model":"mira-1","choices":[{"index":0,"delta":{"content":" world"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9}}
 
 data: [DONE]
 
@@ -572,7 +572,7 @@ describe Crig::Providers::Copilot do
     http_server = HTTP::Server.new do |context|
       context.response.headers["x-request-id"] = "req-copilot"
       context.response.content_type = "text/event-stream"
-      context.response.print("data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n\n")
+      context.response.print("data: {\"choices\":[{\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
     end
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }

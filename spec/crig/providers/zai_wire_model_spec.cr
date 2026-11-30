@@ -165,7 +165,7 @@ SSE
     response.each_item { |item| items << item }
 
     items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
-    response.message_id.should eq("chatcmpl-zai-stream")
+    response.stream_final.try(&.response_id).should eq("chatcmpl-zai-stream")
 
     final = response.stream_final.not_nil!
     # The stream's `raw` is the `chat.completion` body a unary reply is.

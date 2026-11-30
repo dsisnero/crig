@@ -43,7 +43,6 @@ end
 # Retained v0.43 custom entrypoint; configured v0.44 Groq inherits None.
 private def body_rewrite_legacy_groq
   Crig::Providers::OpenAI::Wire::Chat::Quirks.new(
-    emits_complete_single_chunk_tool_calls: true,
     rewrite: Crig::Providers::OpenAI::Wire::Chat::BodyRewrite::GroqCompoundTools,
   )
 end

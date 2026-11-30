@@ -1,3 +1,4 @@
+require "./reasoning_details"
 require "json"
 require "../../../../json_utils"
 require "../../../../wire/document"
@@ -171,7 +172,7 @@ module Crig
                 elsif key == "tool_calls" && (calls = value.as_a?)
                   calls.each { |call| merge_call(message, call) }
                 elsif key == "reasoning_details" && (details = value.as_a?)
-                  merge_details(message, details)
+                  ReasoningDetails.merge(message, details)
                 elsif APPENDED_LISTS.includes?(key) && (entries = value.as_a?)
                   if existing = message[key]?.try(&.as_a?)
                     existing.concat(entries)
@@ -333,41 +334,6 @@ module Crig
               end
             end
 
-            # Fold streamed reasoning details into the message's list: a text or
-            # summary detail continues the one before it when it states the same
-            # type and index (its text appends, and a field it states where the
-            # held one is absent or empty fills it); any other detail appends.
-            # ameba:disable Metrics/CyclomaticComplexity
-            private def merge_details(message : Hash(String, JSON::Any), details : Array(JSON::Any)) : Nil
-              merged = list_slot(message, "reasoning_details") || return
-              details.each do |detail|
-                fields = detail.as_h?
-                kind = fields.try(&.["type"]?).try(&.as_s?)
-                last = merged.last?
-                last_fields = last.try(&.as_h?)
-                continues = last_fields && fields &&
-                            (kind == "reasoning.text" || kind == "reasoning.summary") &&
-                            last_fields["type"]?.try(&.as_s?) == kind &&
-                            last_fields["index"]? == fields["index"]?
-                unless continues && last_fields && fields
-                  merged << detail
-                  next
-                end
-
-                fields.each do |key, value|
-                  existing = last_fields[key]?
-                  if (key == "text" || key == "summary") &&
-                     (text = existing.try(&.as_s?)) && (more = value.as_s?)
-                    last_fields[key] = JSON::Any.new(text + more)
-                  elsif existing.nil? || existing.raw.nil? || existing.as_s? == ""
-                    last_fields[key] = value
-                  end
-                end
-              end
-            end
-
-            # ameba:enable Metrics/CyclomaticComplexity
-
             # Close a rebuilt message as the unary body states it: calls without
             # their stream `index`, and an empty `content` beside calls or a
             # refusal is `null`.
@@ -423,18 +389,6 @@ module Crig
               end
 
               opened = {} of String => JSON::Any
-              map[key] = JSON::Any.new(opened)
-              opened
-            end
-
-            # The list at `key`, opened when it is absent; nil when it holds
-            # another type.
-            private def list_slot(map : Hash(String, JSON::Any), key : String) : Array(JSON::Any)?
-              if existing = map[key]?
-                return existing.as_a?
-              end
-
-              opened = [] of JSON::Any
               map[key] = JSON::Any.new(opened)
               opened
             end

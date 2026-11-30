@@ -149,7 +149,6 @@ SSE
     end
     chunks.should eq(["hello ", "world"])
     final = response.finish
-    final.message_id.should eq("chatcmpl-moonshot-stream")
     final.raw_response["object"].as_s.should eq("chat.completion")
     final.raw_response["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
