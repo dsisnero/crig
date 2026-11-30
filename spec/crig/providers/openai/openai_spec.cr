@@ -266,12 +266,12 @@ SSE
       .additional_params(JSON.parse("true"))
       .build
 
-    expect_raises(Crig::ProviderError, /Invalid OpenAI Responses additional_params payload/) do
+    expect_raises(Crig::ProviderError, "`additional_params` must be a JSON object") do
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
   end
 
-  it "returns an error without panicking when request reasoning content is missing an OpenAI id" do
+  it "rebuilds foreign reasoning as canonical text without an OpenAI id" do
     client = Crig::Providers::OpenAI::Client.new("test-key")
     assistant_message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
@@ -287,11 +287,12 @@ SSE
       chat_history: Crig::OneOrMany(Crig::Completion::Message).one(assistant_message),
     )
 
-    # Reasoning without ID is skipped (matches upstream behavior), so no input
-    # items remain and v0.42 reports the generic empty-input error.
-    expect_raises(Crig::ProviderError, /must contain at least one item/) do
-      client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
-    end
+    # Pinned history.rs rebuilds foreign reasoning from its canonical text.
+    wire = client.config.responses(Crig::Providers::OpenAI::GPT_4O)
+    prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+    body = wire.responses_request(prepared, false)
+    body["input"].as_a.size.should eq(1)
+    body["input"][0].should eq(JSON.parse(%({"type":"message","role":"assistant","id":"msg_rig_0","status":"completed","content":[{"type":"output_text","text":"thought","annotations":[]}]})))
   end
 end
 

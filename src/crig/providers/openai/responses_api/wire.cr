@@ -3,6 +3,9 @@ require "json"
 require "uri"
 require "../responses_api"
 require "./request_builder"
+require "./responses_replay_target"
+require "./responses_media"
+require "./responses_body"
 require "./projection"
 require "./decoder"
 require "./document"
@@ -24,9 +27,9 @@ module Crig
       # route is `/responses`. It touches no socket, so a host can store one in
       # config and hand it to a driver.
       #
-      # The body is built through the ported Responses request types, so the
-      # wire and the legacy provider model emit the same request for the same
-      # turn. The contract decides the request's parameter subset, the framing
+      # OpenAI encodes prepared native history through the shared replay
+      # contract. Remaining dialects use the registered typed builder until
+      # their adoption slices. The contract decides the parameter subset, framing
       # and the reply's content-type tolerance; the mode decides whether the
       # request asks for a stream.
       struct Responses
@@ -128,7 +131,7 @@ module Crig
         # What a runtime accounts for about this endpoint. The xAI contract
         # does not compose native structured output with tools.
         def describe : Crig::Wire::Descriptor
-          Crig::Wire::Descriptor.new(provider_name)
+          descriptor = Crig::Wire::Descriptor.new(provider_name)
             .model(@model)
             .capabilities(
               Crig::Wire::Capabilities.completion(
@@ -141,6 +144,14 @@ module Crig
             # keyed by the same name; the two are asserted together in
             # `spec/crig/providers/openai/extension_spec.cr`.
             .api("openai.responses")
+          target = replay_target
+          target ? descriptor.replay(target) : descriptor
+        end
+
+        # Only OpenAI has adopted native input in this slice; other dialects
+        # retain the registered typed path until their own policy lands.
+        def replay_target : ResponsesReplayTarget?
+          ResponsesReplayTarget.new(self) if provider_name == Wire::Dialects::OPENAI.name
         end
 
         # The request to send for `request` in `mode`.
@@ -156,8 +167,7 @@ module Crig
           apply_envelope(request, http_request.headers)
           http_request.headers["Content-Type"] = "application/json"
 
-          typed = responses_request(request, streaming)
-          body = typed.to_json_value
+          body = responses_request(request, streaming)
           Crig::Providers::Internal.trace_json(
             Crig::Providers::Internal::LogTarget::Completions,
             "Responses completion request",
@@ -204,7 +214,16 @@ module Crig
         def responses_request(
           request : Op::Request,
           streaming : Bool,
-        ) : Crig::Providers::OpenAI::CompletionRequest
+        ) : JSON::Any
+          if target = replay_target
+            ResponsesBody.new(self, target).build(request, streaming)
+          else
+            typed_responses_request(request, streaming).to_json_value
+          end
+        end
+
+        # Remaining dialects' typed builder; retirement is registered in P6/P8.
+        private def typed_responses_request(request : Op::Request, streaming : Bool) : Crig::Providers::OpenAI::CompletionRequest
           typed = ResponsesRequestBuilder.new(
             @model,
             @system_instructions,

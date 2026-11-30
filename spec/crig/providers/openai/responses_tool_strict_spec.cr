@@ -156,7 +156,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
         ))
         .build
 
-      payload = wire.responses_request(request, false).to_json_value
+      payload = wire.responses_request(request, false)
       tools = payload["tools"].as_a
 
       tools.size.should eq(2)
@@ -231,13 +231,13 @@ describe Crig::Providers::OpenAI::OpenAIConfig do
         ))
         .build
 
-      strict = wire.responses_request(request, false).to_json_value["tools"].as_a[0]
+      strict = wire.responses_request(request, false)["tools"].as_a[0]
       strict["strict"].should eq(JSON::Any.new(true))
       strict["parameters"]["additionalProperties"].should eq(JSON::Any.new(false))
 
       ordinary = Crig::Providers::OpenAI::OpenAIConfig.with_key(
         Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "test"
-      ).responses("gpt-4o-mini").responses_request(request, false).to_json_value["tools"].as_a[0]
+      ).responses("gpt-4o-mini").responses_request(request, false)["tools"].as_a[0]
       ordinary["strict"].should_not eq(JSON::Any.new(true))
     end
   end

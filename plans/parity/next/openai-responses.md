@@ -1,6 +1,8 @@
 # Next feature: OpenAI Responses target and native input adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 20 (Hugging Face).
+**Status: completed in Phase 6 slice 21 (2026-11-29).** Historical bounded
+handoff; its reset snapshot below describes the pre-feature state. Resume with
+[the xAI Responses handoff](xai-responses.md) and the live roadmap.
 Read [the live roadmap](../../parity.md) and only Phase 6's current item/deferrals
 in [v44.md](../../v44.md). Updated 2026-11-29.
 

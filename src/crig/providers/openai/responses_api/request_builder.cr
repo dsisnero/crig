@@ -1,3 +1,5 @@
+require "./responses_tool_choice"
+
 module Crig
   module Providers
     module OpenAI
@@ -91,7 +93,7 @@ module Crig
             instructions: instructions.empty? ? nil : instructions.join("\n\n"),
             max_output_tokens: request.max_tokens,
             temperature: request.temperature,
-            tool_choice: convert_tool_choice(request.tool_choice),
+            tool_choice: ResponsesToolChoice.encode(request.tool_choice),
             tools: request.tools.map do |tool|
               definition = ResponsesToolDefinition.from_tool_definition(tool)
               @strict_tools ? definition.with_strict : definition
@@ -117,32 +119,6 @@ module Crig
           end
 
           AdditionalParameters.from_json_value(value)
-        end
-
-        private def convert_tool_choice(tool_choice : Crig::Completion::ToolChoice?) : JSON::Any?
-          return unless tool_choice
-
-          case tool_choice.kind
-          in .auto?
-            JSON::Any.new("auto")
-          in .none?
-            JSON::Any.new("none")
-          in .required?
-            JSON::Any.new("required")
-          in .specific?
-            names = tool_choice.function_names
-            raise Crig::EncodeError.request("OpenAI Responses specific tool choice requires at least one function name") if names.empty?
-
-            if names.size == 1
-              JSON.parse(%({"type":"function","name":#{names.first.to_json}}))
-            else
-              JSON.parse({
-                "type"  => "allowed_tools",
-                "mode"  => "required",
-                "tools" => names.map { |name| {"type" => "function", "name" => name} },
-              }.to_json)
-            end
-          end
         end
       end
     end
