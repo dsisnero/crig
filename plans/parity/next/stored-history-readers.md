@@ -1,6 +1,9 @@
 # Next feature: preserve full-width offsets through stored history
 
-**Status: not started.** Phase 6 slice 32, the explicit slice 30 follow-up.
+**Status: complete (2026-11-30).** Phase 6 slice 32. Core nested history and
+request readers preserve full-width source offsets. Resume from
+[Anthropic native history](anthropic-native-history.md). The bounded scope below
+is retained as evidence; effect envelopes are separately registered in Phase 14.
 Read `plans/parity.md` first. Run all four baseline gates with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`; tests need localhost.
 Preserve unrelated `.env.enc.json` and `shard.lock`.

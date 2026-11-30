@@ -1,3 +1,5 @@
+require "./stored_object"
+
 module Crig
   module Completion
     struct ToolResult
@@ -53,17 +55,13 @@ module Crig
       end
 
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull)
-        object = value.as_h? || raise MessageError.new("Tool result must be a JSON object")
-        call = object["call"]?.try(&.as_s?) || raise MessageError.new("Tool result requires call")
-        name = object["name"]?.try(&.as_s?) || raise MessageError.new("Tool result requires name")
-        content = object["content"]?.try(&.as_a?).try { |items| items.map { |item| ToolResultContent.from_json(item.to_json) } } || raise MessageError.new("Tool result requires content")
-        provider = object["provider"]?.try { |provider_value| ProviderCallId.from_json(provider_value.to_json) }
-        error = object["is_error"]?.try(&.as_bool?)
-        if object.has_key?("is_error") && error.nil?
-          raise MessageError.new("Tool result is_error must be a boolean")
-        end
-        new(call, name, content, provider, error || false, object["local"]?.try(&.as_bool?))
+        object = StoredObject.new(pull, "Tool result must be a JSON object")
+        call = object.required("call", String, "Tool result requires call")
+        name = object.required("name", String, "Tool result requires name")
+        content = object.required("content", Array(ToolResultContent), "Tool result requires content")
+        provider = object.optional("provider", ProviderCallId)
+        error = object.has_key?("is_error") ? object.required("is_error", Bool, "Tool result is_error must be a boolean") : false
+        new(call, name, content, provider, error, object.optional("local", Bool))
       end
     end
   end

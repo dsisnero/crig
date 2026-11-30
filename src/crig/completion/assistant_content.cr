@@ -1,3 +1,5 @@
+require "./stored_object"
+
 module Crig
   module Completion
     struct AssistantContent
@@ -205,33 +207,30 @@ module Crig
       end
 
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull)
-        object = value.as_h? || raise MessageError.new("Assistant content must be a JSON object")
-        type = object["type"]?.try(&.as_s?) || raise MessageError.new("Assistant content requires a type tag")
+        object = StoredObject.new(pull, "Assistant content must be a JSON object")
+        type = object.string?("type") || raise MessageError.new("Assistant content requires a type tag")
 
         block = case type
                 when "opaque"
-                  new(Kind::Opaque, opaque: Opaque.from_json(value.to_json))
+                  new(Kind::Opaque, opaque: object.decode(Opaque))
                 when "text"
-                  object["text"]?.try(&.as_s?) || raise MessageError.new("Tagged assistant text content requires text")
-                  new(Kind::Text, text: Text.from_json(value.to_json))
+                  object.required("text", String, "Tagged assistant text content requires text")
+                  new(Kind::Text, text: object.decode(Text))
                 when "toolcall"
-                  new(Kind::ToolCall, tool_call: ToolCall.from_json(value.to_json))
+                  new(Kind::ToolCall, tool_call: object.decode(ToolCall))
                 when "reasoning"
-                  contents = object["content"]?.try(&.as_a?).try do |items|
-                    items.map { |item| ReasoningContent.from_json(item.to_json) }
-                  end || raise MessageError.new("Tagged assistant reasoning content requires content")
-                  issuer = object["issuer"]?.try(&.as_s?).try { |name| Issuer.new(name) }
-                  new(Kind::Reasoning, reasoning: Reasoning.new(contents, object["id"]?.try(&.as_s?)), reasoning_issuer: issuer)
+                  contents = object.required("content", Array(ReasoningContent), "Tagged assistant reasoning content requires content")
+                  issuer = object.optional("issuer", String).try { |name| Issuer.new(name) }
+                  new(Kind::Reasoning, reasoning: Reasoning.new(contents, object.optional("id", String)), reasoning_issuer: issuer)
                 when "image"
-                  data = object["data"]? || raise MessageError.new("Tagged assistant image content requires data")
-                  media_type = object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(ImageMediaType, name) }
-                  detail = object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) }
-                  new(Kind::Image, image: Image.new(DocumentSourceKind.from_json(data.to_json), media_type, detail, object["additional_params"]?))
+                  data = object.required("data", DocumentSourceKind, "Tagged assistant image content requires data")
+                  media_type = object.optional("media_type", String).try { |name| StoredMedia.parse(ImageMediaType, name) }
+                  detail = object.optional("detail", String).try { |name| ImageDetail.parse(name.capitalize) }
+                  new(Kind::Image, image: Image.new(data, media_type, detail, object.optional("additional_params", JSON::Any)))
                 else
                   raise MessageError.new("Unknown assistant content type: #{type}")
                 end
-        block.native = object["native"]?.try { |metadata| Native.lenient(metadata) }
+        block.native = object.raw("native").try { |metadata| Native.lenient(metadata) }
         block
       end
     end

@@ -286,82 +286,29 @@ module Crig
         # does: the writer always writes them, so a document missing one is not a
         # request this build wrote.
         def self.new(pull : JSON::PullParser) : self
-          value = JSON::Any.new(pull).as_h
-
+          value = Crig::Completion::StoredObject.new(pull)
           new(
-            required(value, "chat_history").as_a.map do |message|
-              Crig::Completion::Message.from_json(message.to_json)
-            end,
-            model: optional_string(value, "model"),
-            documents: required(value, "documents").as_a.map do |document|
-              Document.from_json(document.to_json)
-            end,
-            tools: required(value, "tools").as_a.map do |tool|
-              Crig::Completion::ToolDefinition.from_json(tool.to_json)
-            end,
-            temperature: optional_number(value, "temperature"),
-            max_tokens: required(value, "max_tokens").as_i64?,
-            tool_choice: optional_field(value, "tool_choice").try do |choice|
-              Crig::Completion::ToolChoice.from_json(choice.to_json)
-            end,
-            additional_params: optional_field(value, "additional_params"),
-            output_schema: optional_field(value, "output_schema"),
-            # Upstream's `#[serde(default)]` on `options`: a document that states
-            # none reads back with the default, and one that states `null` too.
-            options: stored_options(value),
-            # Upstream's `#[serde(default)]` on `provider_options`, as for
-            # `options`.
-            provider_options: stored_provider_options(value),
-            accept_unknown_finish_reasons: value["accept_unknown_finish_reasons"]?.try(&.as_bool) || false,
+            value.required("chat_history", Array(Crig::Completion::Message), "A completion request requires chat_history"),
+            model: stored_optional(value, "model", String),
+            documents: value.required("documents", Array(Document), "A completion request requires documents"),
+            tools: value.required("tools", Array(Crig::Completion::ToolDefinition), "A completion request requires tools"),
+            temperature: stored_optional(value, "temperature", Float64),
+            max_tokens: stored_optional(value, "max_tokens", Int64),
+            tool_choice: stored_optional(value, "tool_choice", Crig::Completion::ToolChoice),
+            additional_params: stored_optional(value, "additional_params", JSON::Any),
+            output_schema: stored_optional(value, "output_schema", JSON::Any),
+            options: value.optional("options", Crig::Completion::Options::GenerationOptions) || Crig::Completion::Options::GenerationOptions.new,
+            provider_options: value.optional("provider_options", JSON::Any).try { |options| Crig::Completion::Options::ProviderOptions.from_json_value(options) } || Crig::Completion::Options::ProviderOptions.new,
+            accept_unknown_finish_reasons: value.optional("accept_unknown_finish_reasons", Bool) || false,
           )
         end
 
-        private def self.required(value : Hash(String, JSON::Any), key : String) : JSON::Any
-          required = value[key]?
-          raise Crig::Completion::MessageError.new("A completion request requires #{key}") if required.nil?
-
-          required
-        end
-
-        # A field the document carries as `null` is absent, as an `Option` reads
-        # it.
-        private def self.optional_field(value : Hash(String, JSON::Any), key : String) : JSON::Any?
-          raw = required(value, key)
-          return if raw.raw.nil?
-
-          raw
-        end
-
-        # The options a stored request states, or the default when it states none.
-        private def self.stored_options(value : Hash(String, JSON::Any)) : Crig::Completion::Options::GenerationOptions
-          stored = value["options"]?
-          return Crig::Completion::Options::GenerationOptions.new if stored.nil? || stored.raw.nil?
-
-          Crig::Completion::Options::GenerationOptions.from_json(stored.to_json)
-        end
-
-        # The per-provider options a stored request states, or none.
-        private def self.stored_provider_options(value : Hash(String, JSON::Any)) : Crig::Completion::Options::ProviderOptions
-          stored = value["provider_options"]?
-          return Crig::Completion::Options::ProviderOptions.new if stored.nil? || stored.raw.nil?
-
-          Crig::Completion::Options::ProviderOptions.from_json_value(stored)
-        end
-
-        private def self.optional_string(value : Hash(String, JSON::Any), key : String) : String?
-          optional_field(value, key).try(&.as_s?)
-        end
-
-        private def self.optional_number(value : Hash(String, JSON::Any), key : String) : Float64?
-          field = optional_field(value, key)
-          return unless field
-
-          case raw = field.raw
-          when Float64 then raw
-          when Int64   then raw.to_f64
-          else
-            raise Crig::Completion::MessageError.new("A completion request's #{key} must be a number")
+        # These Option fields must exist in the stored request even when null.
+        private def self.stored_optional(value : Crig::Completion::StoredObject, key : String, type : T.class) : T? forall T
+          unless value.has_key?(key)
+            raise Crig::Completion::MessageError.new("A completion request requires #{key}")
           end
+          value.optional(key, type)
         end
 
         def output_schema_name : String?

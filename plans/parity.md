@@ -5,8 +5,8 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Chat native decoder and original history cells
-  (2026-11-30, Phase 6 slice 31).
+- **Last landed:** Full-width citation offsets through stored history
+  (2026-11-30, Phase 6 slice 32).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
@@ -14,8 +14,8 @@ current feature; historical notes are not part of the resume checklist.
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
   Every configured Responses dialect now uses the shared native target/input
   through direct and routed driver paths; the private typed fallback is gone.
-- **Next up:** stored-history UInt64 reader boundary; other native decoders,
-  legacy stream retirement and adoption guards follow.
+- **Next up:** Anthropic Messages native history target and request encoding;
+  native decoders, legacy stream retirement and adoption guards follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: stored-history readers](parity/next/stored-history-readers.md) | **not started** — preserve full-width citation offsets through outer stored messages/results |
+| [Next: Anthropic native history](parity/next/anthropic-native-history.md) | **not started** — adopt target-aware Messages preparation and request encoding |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,32 +49,32 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-30, Phase 6 slice 31: Chat native decoding.**
-Unary and streamed Chat now share one raw indexed decoder. Message reasoning is
-one leading native block; thinking/text runs, images, custom/function/opaque
-calls, audio transcript/id, citations, costs and lenient finish/usage follow the
-pin. Typed ChatFrame and decoder issuer/provider flags are removed. The original
-14 history cells and four hard cases pass on configured drivers. Ollama's `/v1`
-dialect lands as their prerequisite; native-only ignored parameters are refused.
-The custom-tool declaration lookup and native reasoning resealing are corrected.
+**Last landed — 2026-11-30, Phase 6 slice 32: stored-history UInt64 readers.**
+Message, tagged content, tool results and completion requests now dispatch raw
+field tokens into typed nested readers, preserving UInt64::MAX source offsets.
+The source-location reader shares the same helper. Text's lenient citation/native
+loaders, stale fingerprints, invalid-span drops, late tags, unknown fields and
+normal stored shapes stay intact. UserContent and ToolResultContent move to
+primary-type files; ten red-first characterizations cover nested typed sessions.
+The inventory refreshes 20 existing evidence rows; no missing row is claimed.
 
-**Pick up next: stored-history UInt64 reader boundary.**
-Follow [the bounded handoff](parity/next/stored-history-readers.md). Direct Text
-storage already preserves full-width citation offsets; the outer Message and
-content readers must stop materializing them through JSON::Any's Int64 slot.
-Other providers, legacy stream/typed API retirement and original writer sequences
-remain registered in Phases 6–8. Both global adoption guards stay open; the Chat
-history work alone does not sign them off. Phases 7–14 still wait.
+**Pick up next: Anthropic Messages native history target and request encoding.**
+Follow [the bounded handoff](parity/next/anthropic-native-history.md). Adopt the
+shared target/history adapter on actual configured Messages wires, replacing the
+legacy request conversion. Native decoding/citations and broader typed API
+retirement follow with their consumers; both global adoption guards stay open.
+A separate effect-memory envelope UInt64 reader gap is registered in Phase 14.
+Phases 7–14 still wait.
 
-Four gates pass: 680 lint files, 5,190 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-chat-native-gates.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 683 lint files, 5,200 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-stored-history-gates.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,281 ported / 168 divergences / 617 missing; ceiling 587.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Preserve full UInt64 citation/document offsets through stored Message and
-   tagged content/result readers, using typed/raw-token dispatch.
+1. Anthropic Messages native history target and request encoding, through the
+   shared adapter; keep existing Messages folds and provider captures green.
 2. Other native decoders, original writer sequences and source adoption guards.
    Retire legacy stream/typed readers with actual consumers; synthetic native
    attachments do not sign off original decoder or runtime history tests.
@@ -83,7 +83,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **680 lint files; 5,190 examples; 4,066 inventory rows**.
+Last measured green: **683 lint files; 5,200 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

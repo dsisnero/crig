@@ -27,7 +27,7 @@ module Crig
         pull.read_object do |key|
           case key
           when "citations"         then citations = Citations.lenient(pull.read_raw)
-          when "native"            then native = Native.lenient(JSON::Any.new(pull))
+          when "native"            then native = Native.lenient(pull.read_raw)
           when "text"              then text = pull.read_string
           when "additional_params" then add_params = JSON::Any.new(pull)
           else                          pull.skip

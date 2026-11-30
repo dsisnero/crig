@@ -1,4 +1,5 @@
 require "./document_range"
+require "./stored_object"
 
 module Crig::Completion
   # Tagged source locations follow the pinned stored-history representation.
@@ -80,32 +81,21 @@ module Crig::Completion
       end
     end
 
-    private def self.optional(fields : Hash(String, String), key : String, type : T.class) : T? forall T
-      raw = fields[key]?
-      return unless raw && raw != "null"
-      T.from_json(raw)
-    end
-
-    private def self.required(fields : Hash(String, String), key : String, type : T.class) : T forall T
-      optional(fields, key, type) || raise JSON::ParseException.new("missing source #{key}", 0, 0)
-    end
-
     def self.new(pull : JSON::PullParser) : self
       # Capture tokens before dispatch so unrelated variant fields are ignored,
       # and UInt64 document offsets never pass through JSON::Any's Int64 slot.
-      fields = {} of String => String
-      pull.read_object { |key| fields[key] = pull.read_raw }
-      case required(fields, "type", String)
+      fields = StoredObject.new(pull)
+      case fields.required("type", String)
       when "document"
-        document(optional(fields, "index", UInt32), optional(fields, "id", String), optional(fields, "within", DocumentRange))
-      when "url" then url(required(fields, "url", String))
+        document(fields.optional("index", UInt32), fields.optional("id", String), fields.optional("within", DocumentRange))
+      when "url" then url(fields.required("url", String))
       when "file"
-        file(required(fields, "file_id", String), optional(fields, "filename", String), optional(fields, "container_id", String))
+        file(fields.required("file_id", String), fields.optional("filename", String), fields.optional("container_id", String))
       when "search_result"
-        bounds = optional(fields, "blocks", Hash(String, UInt32))
+        bounds = fields.optional("blocks", Hash(String, UInt32))
         blocks = bounds.try { |range| range["start"]...range["end"] }
-        search_result(required(fields, "index", UInt32), required(fields, "source", String), blocks)
-      when "tool_output" then tool_output(required(fields, "id", String))
+        search_result(fields.required("index", UInt32), fields.required("source", String), blocks)
+      when "tool_output" then tool_output(fields.required("id", String))
       else                    raise JSON::ParseException.new("unknown source location", 0, 0)
       end
     end

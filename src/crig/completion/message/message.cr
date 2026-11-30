@@ -1,3 +1,5 @@
+require "../stored_object"
+
 module Crig
   module Completion
     struct Message
@@ -186,30 +188,24 @@ module Crig
 
       # A message a host stored, in the shape `to_json` writes.
       def self.new(pull : JSON::PullParser)
-        value = JSON::Any.new(pull)
-        object = value.as_h? || raise MessageError.new("Message must be a JSON object")
-        role = object["role"]?.try(&.as_s?) || raise MessageError.new("Message requires a role")
+        object = StoredObject.new(pull, "Message must be a JSON object")
+        role = object.string?("role") || raise MessageError.new("Message requires a role")
 
         case role
         when "system"
-          system(object["content"]?.try(&.as_s?) ||
-                 raise MessageError.new("System message requires content text"))
+          system(object.required("content", String, "System message requires content text"))
         when "user"
           new(
             Role::User,
-            message_content(object, role).map do |item|
-              UserContent.from_json(item.to_json).as(UserContent | AssistantContent)
-            end,
+            object.required("content", Array(UserContent), "A user message requires an array of content").map(&.as(UserContent | AssistantContent)),
           )
         when "assistant"
           new(
             Role::Assistant,
-            message_content(object, role).map do |item|
-              AssistantContent.from_json(item.to_json).as(UserContent | AssistantContent)
-            end,
-            object["id"]?.try(&.as_s?),
-            object["origin"]?.try { |origin| Origin.from_json(origin.to_json) },
-            object["stop"]?.try { |stop| StopReason.from_json(stop.to_json) },
+            object.required("content", Array(AssistantContent), "An assistant message requires an array of content").map(&.as(UserContent | AssistantContent)),
+            object.optional("id", String),
+            object.optional("origin", Origin),
+            object.optional("stop", StopReason),
           )
         else
           raise MessageError.new("Unknown message role: #{role}")
@@ -238,11 +234,6 @@ module Crig
         else
           raise MessageError.new("A system message stores exactly one text")
         end
-      end
-
-      private def self.message_content(object : Hash(String, JSON::Any), role : String) : Array(JSON::Any)
-        object["content"]?.try(&.as_a?) ||
-          raise MessageError.new("A #{role} message requires an array of content")
       end
     end
   end

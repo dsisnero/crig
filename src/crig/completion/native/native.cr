@@ -14,8 +14,12 @@ module Crig::Completion
     # Unreadable stored metadata falls back to the canonical block, as in the
     # pin's native::lenient. Concrete block slots use this when loading history.
     def self.lenient(value : JSON::Any) : self?
-      return if value.raw.nil?
-      from_json(value.to_json)
+      lenient(value.to_json)
+    end
+
+    def self.lenient(raw : String) : self?
+      return if raw == "null"
+      from_json(raw)
     rescue JSON::ParseException
       nil
     end
