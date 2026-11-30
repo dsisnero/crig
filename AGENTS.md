@@ -58,6 +58,14 @@ mid-run under machine load before treating it as a failure.
 4. Track parity in `plans/parity.md` and `plans/inventory/`.
 5. Commit one completed feature at a time, as one atomic commit.
 
+## Public API direction
+
+Follow the pinned vendor API directly. Do not retain old provider interfaces,
+parser stacks or compatibility branches to keep existing callers working.
+Migrate callers and behavior assertions in the same feature. Historical plan
+entries that say to retain compatibility describe remaining migration debt;
+remove those surfaces when their owning feature lands, rather than extending them.
+
 ## Source of truth
 
 - Upstream repository: `https://github.com/0xPlaygrounds/rig.git`.

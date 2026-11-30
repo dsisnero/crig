@@ -334,6 +334,11 @@ module Crig
           @route_override || @dialect.quirks.completion_route
         end
 
+        # Connect this dialect to the shared native HTTP client.
+        def client : CompletionsClient
+          CompletionsClient.new(self)
+        end
+
         # The completion wire for `model` on this configuration's route: the
         # configuration's own `route` override, else the dialect's
         # `model_route` hook, else its static

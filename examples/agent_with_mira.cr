@@ -5,14 +5,14 @@ module Crig::Examples::AgentWithMira
   BASIC_PREAMBLE      = "You are a helpful AI assistant."
   CALCULATOR_PREAMBLE = "You are a calculator here to help the user perform arithmetic operations. Use the tools provided to answer the user's question."
 
-  def self.list_models(client : Crig::Providers::Mira::Client) : Array(String)
-    client.list_models
+  def self.list_models(client : Crig::Providers::OpenAI::CompletionsClient) : Array(String)
+    client.list_models.data.map(&.id)
   end
 
   def self.build_basic_agent(
-    client : Crig::Providers::Mira::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::OpenAI::GPT_4O,
-  ) : Crig::Agent(Crig::Providers::Mira::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
       .preamble(BASIC_PREAMBLE)
       .temperature(0.7)
@@ -20,9 +20,9 @@ module Crig::Examples::AgentWithMira
   end
 
   def self.build_calculator_agent(
-    client : Crig::Providers::Mira::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::Anthropic::CLAUDE_3_5_SONNET,
-  ) : Crig::Agent(Crig::Providers::Mira::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
       .preamble(CALCULATOR_PREAMBLE)
       .max_tokens(1024)

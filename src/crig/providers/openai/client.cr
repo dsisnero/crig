@@ -193,7 +193,7 @@ module Crig
         # builds reads its provider facts from here, as the dialect-based
         # clients do with their own configs.
         def config : Crig::Providers::OpenAI::OpenAIConfig
-          Crig::Providers::OpenAI::OpenAIConfig
+          @vendor_config || Crig::Providers::OpenAI::OpenAIConfig
             .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, @api_key.token)
             .with_base_url(@base_url)
         end
@@ -227,3 +227,5 @@ module Crig
     end
   end
 end
+
+require "./completions_client"

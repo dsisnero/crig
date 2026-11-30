@@ -51,31 +51,20 @@ private class Phase4StubClient
 end
 
 describe "Phase 4 compatible adapter failures" do
-  it "classifies a Mira reply that does not answer the request as a response failure" do
-    no_choices = expect_raises(Crig::ProviderError, /Response contained no choices/) do
-      Crig::Providers::Mira::CompletionResponse.from_json_value(JSON.parse(%({
-        "id":"resp_1","object":"chat.completion","created":1,"model":"mira-1","choices":[]
-      }))).to_crig_response
+  it "classifies Mira replies without content through the shared wire" do
+    {
+      %({"id":"resp_1","object":"chat.completion","choices":[]})                                                                   => "Response contained no choices",
+      %({"object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":null},"finish_reason":"stop"}]}) => Crig::Completion::EMPTY_RESPONSE_ERROR,
+    }.each do |body, message|
+      error = expect_raises(Crig::ProviderError, message) { chat_unary(body, quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.mira, name: "mira") }
+      error.kind.response?.should be_true
+      error.retryable?.should be_false
     end
-    no_choices.kind.response?.should be_true
-    no_choices.retryable?.should be_false
-
-    no_text = expect_raises(Crig::ProviderError, /Response contained no text/) do
-      Crig::Providers::Mira::CompletionResponse
-        .new(Crig::Providers::Mira::CompletionResponse::Kind::Simple)
-        .to_crig_response
-    end
-    no_text.kind.response?.should be_true
-
-    role = expect_raises(Crig::ProviderError, /Unsupported message role: tool/) do
-      Crig::Providers::Mira::RawMessage.new("tool", "result").to_core_message
-    end
-    role.kind.response?.should be_true
   end
 
   it "preserves a Mira listing reply the provider refused" do
     http_server, base_url = phase_4_failed_reply_server
-    client = Crig::Providers::Mira::Client.new("key", base_url)
+    client = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::MIRA, "key").with_base_url(base_url).client
 
     error = expect_raises(Crig::ProviderError) { client.list_models }
 
@@ -85,10 +74,10 @@ describe "Phase 4 compatible adapter failures" do
 
   it "preserves a Mira streamed reply the provider refused" do
     http_server, base_url = phase_4_failed_reply_server
-    client = Crig::Providers::Mira::Client.new("key", base_url)
+    client = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::MIRA, "key").with_base_url(base_url).client
 
     error = expect_raises(Crig::ProviderError) do
-      client.completion_model("mira-1").stream(phase_4_prompt)
+      client.completion("mira-1").stream(phase_4_prompt).finish
     end
 
     expect_phase_4_preserved_reply(error)

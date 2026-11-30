@@ -361,7 +361,8 @@ require "../spec_helper"
 # Then 669 -> 668 with Phase 6 slice 5: legal_call_id for the OpenAI Chat adopter.
 # Then 668 -> 667 with Phase 6 slice 7: Moonshot's unlisted-id image rule.
 # Then 667 -> 666 with Phase 6 slice 16: the original shared Chat raw-tools test.
-private LEDGER_UNTRIAGED_LIMIT = 666
+# Then 666 -> 665 with Phase 6 slice 17: Mira's pinned provider-name API.
+private LEDGER_UNTRIAGED_LIMIT = 665
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

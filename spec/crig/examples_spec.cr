@@ -2770,7 +2770,7 @@ end
 
 describe Crig::Examples::AgentWithMira, tags: %w[examples agent_with_mira] do
   it "builds the upstream mira basic agent helper" do
-    client = Crig::Providers::Mira::Client.new("test-key")
+    client = Crig::Providers::Mira.new("test-key")
     agent = Crig::Examples::AgentWithMira.build_basic_agent(client)
 
     agent.model.model.should eq(Crig::Providers::OpenAI::GPT_4O)
@@ -2779,7 +2779,7 @@ describe Crig::Examples::AgentWithMira, tags: %w[examples agent_with_mira] do
   end
 
   it "builds the upstream mira calculator agent helper" do
-    client = Crig::Providers::Mira::Client.new("test-key")
+    client = Crig::Providers::Mira.new("test-key")
     agent = Crig::Examples::AgentWithMira.build_calculator_agent(client)
 
     agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
@@ -2801,7 +2801,7 @@ describe Crig::Examples::AgentWithMira, tags: %w[examples agent_with_mira] do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::Mira::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::MIRA, "test-key").with_base_url("http://127.0.0.1:#{address.port}").client
     Crig::Examples::AgentWithMira.list_models(client).should eq(["gpt-4o", "claude-3-5-sonnet-latest"])
 
     http_server.close

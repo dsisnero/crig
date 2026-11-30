@@ -1823,8 +1823,9 @@ module Crig
 
           # Shared tool/schema body construction after history has one encoder.
           # The native Chat path supplies its JSON history directly to to_body.
-          def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool, *, native_tools : Bool = false) : self
-            OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, request.additional_params)
+          def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool, *, native_tools : Bool = false, ignore_additional_params : Bool = false) : self
+            raw_params = ignore_additional_params ? nil : request.additional_params
+            OpenAI.refuse_tools_on_reasoning_chat!(params.model, request.tools, raw_params)
 
             tools = if params.supports_tools?
                       request.tools.map do |tool|
@@ -1838,9 +1839,9 @@ module Crig
             # Native wires append every passthrough tool unchanged. The typed
             # compatibility path retains its older split-by-shape conversion.
             additional_params = if native_tools
-                                  Wire::Chat::PassthroughTools.merge(request.additional_params, tools)
+                                  Wire::Chat::PassthroughTools.merge(raw_params, tools)
                                 else
-                                  merge_function_tools(request.additional_params, tools, params.supports_tools?)
+                                  merge_function_tools(raw_params, tools, params.supports_tools?)
                                 end
             raw_tools_present = native_tools && !!additional_params.try(&.["tools"]?).try(&.as_a?).try { |entries| !entries.empty? }
             tool_choice = params.supports_tools? ? tool_choice_from(request.tool_choice, tools, raw_tools_present) : nil
@@ -2163,7 +2164,7 @@ module Crig
         # way whichever shape the provider sends. The transport keeps a
         # refused reply's status, body and request id on the error.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          span = Crig::Span.chat_span("openai", @model, request.preamble, nil)
+          span = Crig::Span.chat_span(@client.config.dialect.name, @model, request.preamble, nil)
 
           response = wire_model.call(request)
 

@@ -102,7 +102,7 @@ module Crig
                   in .moonshot?
                     -> { AnyClient.new(Crig::Providers::Moonshot::Client.from_env) }
                   in .mira?
-                    -> { AnyClient.new(Crig::Providers::Mira::Client.from_env) }
+                    -> { AnyClient.new(Crig::Providers::Mira.from_env) }
                   in .mistral?
                     -> { AnyClient.new(Crig::Providers::Mistral::Client.from_env) }
                   in .ollama?

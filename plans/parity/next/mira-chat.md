@@ -1,8 +1,11 @@
-# Next feature: Mira Chat replay-target adoption
+# Completed feature recipe: Mira Chat replay-target adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 16 (Groq).
-Read [the live roadmap](../../parity.md) and only Phase 6's current item/deferrals
-in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 17).** Retained recipe/evidence.
+Native replay, early raw exclusion and content-only finalization landed. Mira's
+separate parser/client stack was removed; new/from_env return the shared OpenAI
+client on the Mira dialect. Callers/tests migrated directly to the vendor API.
+No compatibility branch remains. Follow [the live roadmap](../../parity.md) for
+counts. Next: [llama.cpp Chat](llamacpp-chat.md).
 
 ## Resume and source
 
@@ -46,10 +49,9 @@ v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`). Crystal paths are repo-rel
    from synthetic native inputs alone.
 
 Keep `spec/crig/providers/openai/wire/chat_plain_text_rewrite_spec.cr`, shared
-replay/media/field and history/native/preparation suites, all `mira*` provider
-specs and `spec/crig/providers/mira/extension_spec.cr` green. Preserve explicit
-compatibility assertions where necessary and register retirement in the owning
-phase with upstream source, standing file and specs.
+replay/media/field and history/native/preparation suites, all `mira*` provider specs and example/error/native HTTP cases green. The pin
+has no Mira extension module. User direction supersedes the original recipe:
+remove old interfaces and migrate callers directly to the vendor API.
 
 ## Finish
 

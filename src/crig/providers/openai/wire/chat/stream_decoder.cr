@@ -275,6 +275,7 @@ module Crig
             # reason, because that is what the gateway sent (upstream
             # `ChatEvent::BareText`).
             private def interpret_bare_text(text : String, writer : Writer) : Crig::Wire::Flow
+              @finish_reason = Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop)
               @saw_any_valid_frame = true
               @saw_terminal = true
               unless text.empty?

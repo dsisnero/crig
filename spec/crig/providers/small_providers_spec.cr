@@ -1,50 +1,32 @@
 require "../../spec_helper"
+
 describe Crig::Providers::Mira do
-  it "deserializes raw messages into core messages" do
-    assistant = Crig::Providers::Mira::RawMessage.from_json(%({"role":"assistant","content":"Hello there, how may I assist you today?"}))
-    user = Crig::Providers::Mira::RawMessage.from_json(%({"role":"user","content":"What can you help me with?"}))
-
-    assistant.to_core_message.should eq(Crig::Completion::Message.assistant("Hello there, how may I assist you today?"))
-    user.to_core_message.should eq(Crig::Completion::Message.user("What can you help me with?"))
-  end
-
-  it "converts core message history into mira request messages" do
-    request = Crig::Completion::Request::CompletionRequestBuilder
-      .from_prompt("Hello")
-      .model("mira-default")
-      .preamble("System as user")
-      .build
-
-    payload = Crig::Providers::Mira::MiraCompletionRequest.from_request("fallback-model", request).to_json_value
-
-    payload["model"].as_s.should eq("mira-default")
-    payload["messages"].as_a.map { |entry| {entry["role"].as_s, entry["content"].as_s} }.should eq(
-      [{"user", "System as user"}, {"user", "Hello"}]
-    )
-  end
-
-  it "converts structured completion responses into crig responses" do
-    mira_response = Crig::Providers::Mira::CompletionResponse.from_json_value(JSON.parse(%({
-      "id":"resp_123",
-      "object":"chat.completion",
-      "created":1234567890,
-      "model":"deepseek-r1",
-      "choices":[{"message":{"role":"assistant","content":"Test response"},"finish_reason":"stop","index":0}],
-      "usage":{"prompt_tokens":10,"total_tokens":20}
-    })))
-
-    completion_response = mira_response.to_crig_response
-    completion_response.choice.first.should eq(Crig::Completion::AssistantContent.text("Test response"))
-    completion_response.usage.input_tokens.should eq(10)
-    completion_response.usage.output_tokens.should eq(10)
-  end
-
-  it "supports client initialization and builders" do
-    client = Crig::Providers::Mira::Client.new("dummy-key")
-    built = Crig::Providers::Mira::Client.builder.api_key("dummy-key").build
-
+  it "constructs the shared client on the pinned Mira dialect" do
+    client = Crig::Providers::Mira.new("dummy-key")
+    client.should be_a(Crig::Providers::OpenAI::CompletionsClient)
+    client.config.dialect.should eq(Crig::Providers::OpenAI::Wire::Dialects::MIRA)
     client.api_key.token.should eq("dummy-key")
-    built.api_key.token.should eq("dummy-key")
+    client.base_url.should eq("https://api.mira.network")
+    Crig::Providers::Mira::PROVIDER_NAME.should eq("mira")
+    client.completion("model").wire.describe.name.should eq("mira")
+    client.chat("model").wire.describe.name.should eq("mira")
+    client.responses("model").wire.describe.name.should eq("mira")
+  end
+
+  it "constructs the shared client from Mira's credential environment" do
+    previous = ENV["MIRA_API_KEY"]?
+    begin
+      ENV["MIRA_API_KEY"] = "mira-env-key"
+      client = Crig::Providers::Mira.from_env
+      client.config.dialect.name.should eq("mira")
+      client.api_key.token.should eq("mira-env-key")
+    ensure
+      if previous
+        ENV["MIRA_API_KEY"] = previous
+      else
+        ENV.delete("MIRA_API_KEY")
+      end
+    end
   end
 
   it "executes sync and streaming mira completions" do
@@ -59,33 +41,31 @@ describe Crig::Providers::Mira do
         context.response.print <<-SSE
 data: {"id":"chatcmpl-stream","model":"mira-1","choices":[{"index":0,"delta":{"role":"assistant","content":"Hello"}}]}
 
-data: {"id":"chatcmpl-stream","model":"mira-1","choices":[{"index":0,"delta":{"content":" world"}}],"usage":{"prompt_tokens":4,"total_tokens":9}}
+data: {"id":"chatcmpl-stream","model":"mira-1","choices":[{"index":0,"delta":{"content":" world"}}],"usage":{"prompt_tokens":4,"completion_tokens":5,"total_tokens":9}}
 
 data: [DONE]
+
+
 SSE
       else
         context.response.content_type = "application/json"
-        context.response.print %({"id":"resp_1","object":"chat.completion","created":1,"model":"mira-1","choices":[{"message":{"role":"assistant","content":"Hello sync"},"finish_reason":"stop","index":0}],"usage":{"prompt_tokens":3,"total_tokens":7}})
+        context.response.print %({"id":"resp_1","object":"chat.completion","created":1,"model":"mira-1","choices":[{"message":{"role":"assistant","content":"Hello sync"},"finish_reason":"stop","index":0}],"usage":{"prompt_tokens":3,"completion_tokens":4,"total_tokens":7}})
       end
     end
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::Mira::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    model = client.completion_model("mira-1")
+    client = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::MIRA, "test-key").with_base_url("http://127.0.0.1:#{address.port}").client
+    model = client.completion("mira-1")
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hello").build
 
-    sync_response = model.completion(request)
-    stream_response = model.stream(request)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
-    stream_response.each_item { |item| items << item }
-    text_chunks = items.select(&.kind.text?).map { |item| item.text.not_nil!.text }
-
+    sync_response = model.call(request)
+    stream_response = model.stream(request).finish
     sync_response.choice.first.should eq(Crig::Completion::AssistantContent.text("Hello sync"))
-    text_chunks.should eq(["Hello", " world"])
-    items.last.final.not_nil!.usage.not_nil!.output_tokens.should eq(5)
+    stream_response.choice.first.text.try(&.text).should eq("Hello world")
+    stream_response.usage.output_tokens.should eq(5)
     seen[0][0].should eq("/v1/chat/completions")
-    seen[0][1]["stream"].as_bool.should be_false
+    seen[0][1].as_h.has_key?("stream").should be_false
     seen[1][2].should eq("text/event-stream")
     seen[1][1]["stream"].as_bool.should be_true
 

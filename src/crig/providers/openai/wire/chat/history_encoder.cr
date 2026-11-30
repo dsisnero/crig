@@ -7,10 +7,11 @@ module Crig::Providers::OpenAI::Wire::Chat
     def initialize(@target : ReplayTarget)
     end
 
-    def messages(request : C::Request::CompletionRequest) : JSON::Any
+    def messages(request : C::Request::CompletionRequest, *, ignore_raw_tools : Bool = false) : JSON::Any
       model = request.model || @target.model
       ids = Crig::Providers::Internal::WireIds.for_target(request.chat_history, @target, model)
-      custom = C::History.raw_tools(request).compact_map do |tool|
+      raw_tools = ignore_raw_tools ? [] of JSON::Any : C::History.raw_tools(request)
+      custom = raw_tools.compact_map do |tool|
         tool["name"]?.try(&.as_s?) if tool["type"]?.try(&.as_s?) == "custom"
       end
       result = [] of JSON::Any

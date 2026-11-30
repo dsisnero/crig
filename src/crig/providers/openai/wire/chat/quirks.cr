@@ -184,7 +184,7 @@ module Crig
 
             # Mira's gateway: rejects tools, structured output and
             # pass-through parameters, sends no usage chunk, can answer with a
-            # bare JSON string, and takes plain `{role, content}` history.
+            # bare JSON string, and flattens content arrays without stripping fields.
             def self.mira : self
               new(
                 accepts_bare_string_reply: true,

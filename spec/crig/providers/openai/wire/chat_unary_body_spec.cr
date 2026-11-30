@@ -94,8 +94,8 @@ describe "OpenAI Chat wire unary replies" do
     )
 
     response.choice.first.text.try(&.text).should eq("the whole answer")
-    # No metadata and no terminal reason: that is what the gateway sent.
-    response.finish_reason.should be_nil
+    # No metadata; a bare-string reply is a normal stop on the pinned wire.
+    response.finish_reason.should eq(Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop))
     response.usage.should eq(Crig::Completion::Usage.new)
 
     # Only the dialects measured to do it are tolerant; elsewhere a bare

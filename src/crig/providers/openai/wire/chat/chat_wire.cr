@@ -8,7 +8,7 @@ require "./document"
 require "./mistral_body"
 require "./deepseek_body"
 require "./openrouter_body"
-require "./perplexity_body"
+require "./content_array_body"
 require "./projection"
 require "./replay_target"
 require "./history_encoder"
@@ -176,6 +176,7 @@ module Crig
               Dialects::PERPLEXITY.name,
               Dialects::HYPERBOLIC.name,
               Dialects::GROQ.name,
+              Dialects::MIRA.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -191,9 +192,9 @@ module Crig
             # history instead of a retained typed compatibility contract.
             private def native_history_ready? : Bool
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?
                 true
-              in .groq_compound_tools?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?, .hyperbolic?
+              in .groq_compound_tools?, .llama_cpp?, .moonshot?, .hugging_face_router?, .hyperbolic?
                 false
               end
             end
@@ -226,9 +227,9 @@ module Crig
                 reasoning_details: quirks.reasoning_details?,
               )
               if target = replay_target
-                messages = HistoryEncoder.new(target).messages(request)
+                messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?)
                 has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
-                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true)
+                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true, ignore_additional_params: quirks.rewrite.mira?)
                 body = typed.to_body(modern_output_cap?(typed.model), messages)
               else
                 typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
@@ -334,22 +335,11 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
                 strip_assistant_reasoning(typed)
-              in .mira?
-                # The gateway rejects pass-through parameters.
-                Crig::Providers::OpenAI::Chat::CompletionRequest.new(
-                  typed.model,
-                  typed.messages,
-                  typed.tools,
-                  typed.tool_choice,
-                  typed.temperature,
-                  typed.max_tokens,
-                  nil,
-                )
               in .llama_cpp?
                 refuse_llamacpp_tool_choice(typed)
                 typed
@@ -379,10 +369,10 @@ module Crig
                   OpenRouterBody.apply(body, @prompt_caching)
                 end
               in .mira?
-                sanitize_plain_text_history(body, {"\n", false}, strip_names: true, merge_same_role: false)
+                ContentArrayBody.apply(body, all_parts: true)
               in .perplexity?
                 if replay_target
-                  PerplexityBody.apply(body)
+                  ContentArrayBody.apply(body)
                 else
                   sanitize_plain_text_history(body, {"\n", true}, strip_names: false, merge_same_role: true)
                 end

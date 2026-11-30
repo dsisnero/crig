@@ -13,6 +13,11 @@ private def plain_text_wire(provider : String, quirks : Crig::Providers::OpenAI:
   chat_wire_config(provider: provider, quirks: quirks).chat("m")
 end
 
+private def plain_text_mira_encode(request : Crig::Completion::Request::CompletionRequest)
+  wire = plain_text_wire("mira", Crig::Providers::OpenAI::Wire::Chat::Quirks.mira)
+  wire.encode(Crig::Operation::Completion.new.prepare(request, wire.describe), Crig::Wire::Mode::Unary)
+end
+
 private def plain_text_body(encoded : Crig::Wire::Encoded) : JSON::Any
   bytes = encoded.body.bytes || raise "a chat request body is bytes"
   JSON.parse(String.new(bytes))
@@ -38,7 +43,7 @@ private def plain_text_user(*parts : Crig::Completion::UserContent) : Crig::Comp
 end
 
 describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
-  it "drops the tool exchange and pass-through parameters for Mira" do
+  it "projects Mira tool history as text and ignores pass-through parameters" do
     request = Crig::Completion::Request::CompletionRequest.new(
       preamble: "rules",
       chat_history: [
@@ -51,15 +56,15 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
     )
 
     body = plain_text_body(
-      plain_text_wire("mira", Crig::Providers::OpenAI::Wire::Chat::Quirks.mira)
-        .encode(request, Crig::Wire::Mode::Unary)
+      plain_text_mira_encode(request)
     )
 
     body.as_h.has_key?("top_k").should be_false
     roles = body["messages"].as_a.map { |message| message["role"].as_s }
-    roles.should eq(["system", "user", "user"])
-    # The assistant turn held only a tool call, so it is dropped rather than
-    # sent empty.
+    roles.should eq(["system", "user", "assistant", "user"])
+    body["messages"][2]["content"].as_s.should eq(%([called tool lookup with {"q":1}]))
+    body["messages"][3]["content"].as_s.should eq("[tool call_1 result] answer\nagain")
+    # The exchange is retained as display text, without wire tool fields.
     body["messages"].as_a[1..].each do |message|
       message.as_h.has_key?("tool_calls").should be_false
     end
@@ -76,8 +81,7 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
     )
 
     body = plain_text_body(
-      plain_text_wire("mira", Crig::Providers::OpenAI::Wire::Chat::Quirks.mira)
-        .encode(request, Crig::Wire::Mode::Unary)
+      plain_text_mira_encode(request)
     )
     body["messages"].as_a[0]["content"].as_s.should eq("first\nsecond")
   end

@@ -34,9 +34,8 @@ module Crig
             # knob still adds its system marker pending Phase 11 retirement;
             # old typed compatibility paths retain their message rewrites.
             OpenRouter
-            # Mira's gateway: plain `{role, content}` history, names stripped,
-            # content-part arrays flattened, and pass-through parameters
-            # dropped.
+            # Mira: ignore raw params before assembly, then flatten content
+            # arrays by joining their string text fields. Keep other fields.
             Mira
             # Perplexity: flatten only arrays whose parts all have type `text`.
             # Native finalization leaves roles and every other field unchanged.
