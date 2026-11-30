@@ -3,7 +3,7 @@ require "./responses_tool_choice"
 
 module Crig::Providers::OpenAI
   # Responses' native base and layered request body (pinned mod.rs::base and
-  # responses_request). Only the adopted dialect uses it until other contracts
+  # responses_request). The adopted dialects use it until other contracts
   # migrate; the typed request builder's remaining consumers are tracked in P8.
   class ResponsesBody
     alias C = Crig::Completion

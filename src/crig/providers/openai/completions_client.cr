@@ -10,6 +10,12 @@ module Crig::Providers::OpenAI
       @base_url = config.base_url
     end
 
+    # Agent/model handles honor a stored vendor route. A plain
+    # CompletionsClient names the Chat API; configured clients name their wire.
+    def completion_wire(model : String) : Wire::OpenAiWire
+      @vendor_config.try(&.completion(model)) || Wire::OpenAiWire.of(config.chat(model))
+    end
+
     def completion(model : String)
       Crig::Driver::Model.new(config.completion(model), native_transport)
     end
@@ -28,6 +34,10 @@ module Crig::Providers::OpenAI
 
     def image_generation(model : String)
       Crig::Driver::Model.new(config.image_generation(model), native_transport)
+    end
+
+    def audio_generation(model : String)
+      Crig::Driver::Model.new(config.audio_generation(model), native_transport)
     end
 
     def embedding(model : String, ndims : Int32? = nil)

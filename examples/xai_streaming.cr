@@ -5,7 +5,7 @@ module Crig::Examples::XAIStreaming
   PROMPT   = "When and where and what type is the next solar eclipse?"
 
   def self.build_agent(
-    client : Crig::Providers::XAI::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::XAI::GROK_3_MINI,
   )
     client.agent(model)

@@ -1,16 +1,14 @@
 require "../../../spec_helper"
 
-describe Crig::Providers::XAI::Client do
-  it "supports xai client initialization from the builder" do
-    client = Crig::Providers::XAI::Client.builder
-      .api_key("dummy-key")
-      .build
+describe "xAI vendor client" do
+  it "constructs the shared client on the xAI dialect" do
+    client = Crig::Providers::XAI.new("dummy-key")
 
-    client.base_url.should eq(Crig::Providers::XAI::XAI_BASE_URL)
+    client.base_url.should eq("https://api.x.ai")
   end
 
-  it "supports xai helper constructors and agent builders" do
-    auth_client = Crig::Providers::XAI::Client.from_val(Crig::BearerAuth.new("dummy-key"))
+  it "supports shared secret constructors and agent builders" do
+    auth_client = Crig::Providers::XAI.new(Crig::Wire::Secret.new("dummy-key"))
     auth_client.api_key.token.should eq("dummy-key")
 
     agent = auth_client.agent(Crig::Providers::XAI::GROK_3_MINI)
@@ -25,9 +23,9 @@ describe Crig::Providers::XAI::Client do
   end
 
   it "supports xai completion-model with_model helpers" do
-    client = Crig::Providers::XAI::Client.new("dummy-key")
+    client = Crig::Providers::XAI.new("dummy-key")
 
-    class_level = Crig::Providers::XAI::CompletionModel.with_model(client, Crig::Providers::XAI::GROK_3)
+    class_level = Crig::Providers::OpenAI::CompletionModel.with_model(client, Crig::Providers::XAI::GROK_3)
     class_level.client.should eq(client)
     class_level.model.should eq(Crig::Providers::XAI::GROK_3)
 
@@ -38,14 +36,14 @@ describe Crig::Providers::XAI::Client do
   end
 
   it "keeps structured output separate from tool composition" do
-    client = Crig::Providers::XAI::Client.new("dummy-key")
+    client = Crig::Providers::XAI.new("dummy-key")
 
     client.completion_model(Crig::Providers::XAI::GROK_4)
       .composes_native_output_with_tools?.should be_false
   end
 
   it "exposes xai audio and image generation model helpers" do
-    client = Crig::Providers::XAI::Client.new("dummy-key")
+    client = Crig::Providers::XAI.new("dummy-key")
 
     client.audio_generation(Crig::Providers::XAI::TTS_1).id.should eq(Crig::Providers::XAI::TTS_1)
     client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE).id.should eq(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
@@ -80,7 +78,7 @@ describe Crig::Providers::XAI::Client do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::XAI.new("test-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
     response = client.completion_model(Crig::Providers::XAI::GROK_3)
       .completion(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
 
@@ -108,7 +106,7 @@ describe Crig::Providers::XAI::Client do
     end
     spawn { http_server.listen }
 
-    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::XAI.new("test-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
     # The request states `stream: true` with no `additional_params`; the reply
     # ends without a terminal record, which the wire reports as truncation.
     expect_raises(Crig::ProviderError) do
@@ -132,7 +130,7 @@ describe Crig::Providers::XAI::Client do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::XAI.new("test-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
     response = client.audio_generation(Crig::Providers::XAI::TTS_1)
       .call(Crig::AudioGenerationRequest.new("hello", "", 1.0_f32, JSON.parse(%({"speaker":"narrator"}))))
 
@@ -159,7 +157,7 @@ describe Crig::Providers::XAI::Client do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::XAI.new("test-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
     error = expect_raises(Crig::ProviderError) do
       client.audio_generation(Crig::Providers::XAI::TTS_1)
         .call(Crig::AudioGenerationRequest.new("hello", "eve", 1.0_f32))
@@ -185,7 +183,7 @@ describe Crig::Providers::XAI::Client do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::XAI.new("test-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
     response = client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
       .call(Crig::ImageGenerationRequest.new("A cat", 1024, 1024, JSON.parse(%({"style":"comic"}))))
 
@@ -212,7 +210,7 @@ describe Crig::Providers::XAI::Client do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::XAI::Client.new("test-key", "http://127.0.0.1:#{address.port}")
+    client = Crig::Providers::XAI.new("test-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
     error = expect_raises(Crig::ProviderError) do
       client.image_generation(Crig::Providers::XAI::GROK_IMAGINE_IMAGE)
         .call(Crig::ImageGenerationRequest.new("draw", 256, 256))

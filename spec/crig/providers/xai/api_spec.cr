@@ -1,233 +1,145 @@
 require "../../../spec_helper"
 
-describe Crig::Providers::XAI::Message do
-  it "serializes redacted reasoning as encrypted content without leaking it into summary text" do
-    reasoning = Crig::Completion::Reasoning.new(
-      [
-        Crig::Completion::ReasoningContent.text("explain"),
-        Crig::Completion::ReasoningContent.redacted("opaque-redacted"),
-      ],
-      "rs_2"
-    )
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)
-      ),
-      "assistant_2"
-    )
+private alias XAC = Crig::Completion
 
-    items = Crig::Providers::XAI::Message.from_completion_message(message)
-    items.size.should eq(1)
-    item = items.first
-    item.kind.should eq(Crig::Providers::XAI::Message::Kind::Reasoning)
-    item.summary.not_nil!.map(&.text).should eq(["explain"])
-    item.encrypted_content.should eq("opaque-redacted")
-  end
-
-  it "roundtrips empty reasoning content without error" do
-    reasoning = Crig::Completion::Reasoning.new([] of Crig::Completion::ReasoningContent, "rs_empty")
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)
-      ),
-      "assistant_2b"
-    )
-
-    items = Crig::Providers::XAI::Message.from_completion_message(message)
-    items.size.should eq(1)
-    items.first.id.should eq("rs_empty")
-    items.first.summary.not_nil!.should be_empty
-    items.first.encrypted_content.should be_nil
-  end
-
-  it "drops assistant reasoning with no provider id from request input" do
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.reasoning("thinking")
-      ),
-      "assistant_no_reasoning_id"
-    )
-
-    items = Crig::Providers::XAI::Message.from_completion_message(message)
-
-    items.any?(&.kind.reasoning?).should be_false
-  end
-
-  it "uses snake_case message type tags" do
-    function_call = Crig::Providers::XAI::Message.function_call("call_1", "tool_name", %({"arg":1}))
-    user_message = Crig::Providers::XAI::Message.user("hello")
-
-    function_call.to_json_value["type"].as_s.should eq("function_call")
-    user_message.to_json_value["type"].as_s.should eq("message")
-  end
-
-  it "replays minted handles for user tool results with no provider call id" do
-    message = Crig::Completion::Message.tool_result("tool_1", "result payload")
-
-    items = Crig::Providers::XAI::Message.from_completion_message(message)
-
-    items.first.kind.function_call_output?.should be_true
-    items.first.call_id.not_nil!.should_not be_empty
-    items.first.output.should eq("result payload")
-  end
-
-  it "replays minted handles for assistant tool calls with no provider call id" do
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.tool_call("tool_1", "my_tool", JSON.parse(%({"arg":"value"})))
-      ),
-      "assistant_3"
-    )
-
-    items = Crig::Providers::XAI::Message.from_completion_message(message)
-
-    items.first.kind.function_call?.should be_true
-    items.first.call_id.not_nil!.should_not be_empty
-    items.first.name.should eq("my_tool")
-  end
-
-  it "preserves mixed user content order around JSON tool results" do
-    tool_result = Crig::Completion::ToolResult.new(
-      "result-id",
-      "tool",
-      [Crig::Completion::ToolResultContent.json(JSON.parse(%({"ok":true})))],
-      Crig::Completion::ProviderCallId.new("call-id"),
-    )
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      [
-        Crig::Completion::UserContent.text("before").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: tool_result).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::UserContent.text("after").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-      ],
-    )
-
-    items = Crig::Providers::XAI::Message.from_completion_message(message)
-
-    items.map(&.kind).should eq([
-      Crig::Providers::XAI::Message::Kind::Message,
-      Crig::Providers::XAI::Message::Kind::FunctionCallOutput,
-      Crig::Providers::XAI::Message::Kind::Message,
-    ])
-    items[0].content.not_nil!.to_json_value.as_s.should eq("before")
-    items[1].call_id.should eq("call-id")
-    items[1].output.should eq(%({"ok":true}))
-    items[2].content.not_nil!.to_json_value.as_s.should eq("after")
-  end
+private def xai_api_turn(blocks : Array(XAC::AssistantContent))
+  XAC::Message.assistant(XAC::AssistantMessage.new(blocks, XAC::Origin.new("openai.responses", "xai", "grok-4"), XAC::StopReason.stop))
 end
 
-describe Crig::Providers::XAI::ApiResponse do
-  it "wraps success and error payloads with the typed helper" do
-    ok = Crig::Providers::XAI::ApiResponse(String).from_json_value(JSON.parse(%({"value":"ok"}))) do |value|
-      value["value"].as_s
+private def xai_api_body(request : XAC::Request::CompletionRequest, strict : Bool = false)
+  wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::XAI, "key").responses("grok-4")
+  wire = wire.with_strict_tools if strict
+  prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+  wire.responses_request(prepared, false)
+end
+
+private def xai_api_tool
+  XAC::ToolDefinition.new("my_tool", "tool", JSON.parse(%({"type":"object"})))
+end
+
+describe "xAI native Responses API" do
+  it "preserves native encrypted reasoning without leaking it into summary text" do
+    item = JSON.parse(%({"type":"reasoning","id":"rs_2","summary":[{"type":"summary_text","text":"explain"}],"encrypted_content":"opaque-redacted"}))
+    reasoning = XAC::AssistantContent.reasoning("explain").with_native(item)
+    text = XAC::AssistantContent.text("answer").with_native(JSON.parse(%({"type":"message","id":"msg_2"})))
+    input = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.user("q"), xai_api_turn([reasoning, text])]))["input"]
+    input[1].should eq(item)
+    input[1]["summary"].as_a.map { |entry| entry["text"].as_s }.should eq(["explain"])
+    input[1]["encrypted_content"].as_s.should eq("opaque-redacted")
+  end
+
+  it "replays native empty reasoning without error" do
+    item = JSON.parse(%({"type":"reasoning","id":"rs_empty","summary":[]}))
+    reasoning = XAC::AssistantContent.reasoning("").with_native(item)
+    text = XAC::AssistantContent.text("answer").with_native(JSON.parse(%({"type":"message","id":"msg_2"})))
+    input = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.user("q"), xai_api_turn([reasoning, text])]))["input"]
+    input[1].should eq(item)
+    input[1]["summary"].as_a.should be_empty
+    input[1]["encrypted_content"]?.should be_nil
+  end
+
+  it "rebuilds foreign reasoning from canonical text without inventing an item id" do
+    request = XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.user("q"), XAC::Message.assistant(XAC::AssistantMessage.new([XAC::AssistantContent.reasoning("thinking")]))])
+    input = xai_api_body(request)["input"].as_a
+    input.any? { |item| item["type"].as_s == "reasoning" }.should be_false
+    input[1]["content"][0]["text"].as_s.should eq("thinking")
+    input[1]["id"].as_s.should eq("msg_rig_1")
+  end
+
+  it "uses snake_case call and message type tags" do
+    block = XAC::AssistantContent.tool_call("call_1", "my_tool", JSON.parse(%({"arg":1})))
+    body = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.user("hello"), xai_api_turn([block])], tools: [xai_api_tool]))
+    body["input"][0]["type"].as_s.should eq("message")
+    body["input"][1]["type"].as_s.should eq("function_call")
+    body["input"][1]["arguments"].as_s.should eq(%({"arg":1}))
+  end
+
+  it "replays call handles for stored user tool results" do
+    request = XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.tool_result("tool_1", "result payload")], additional_params: JSON.parse(%({"previous_response_id":"resp_1"})))
+    item = xai_api_body(request)["input"][0]
+    item["type"].as_s.should eq("function_call_output")
+    item["call_id"].as_s.should_not be_empty
+    item["output"].as_s.should eq("result payload")
+  end
+
+  it "spells assistant calls from canonical fields when no provider item exists" do
+    block = XAC::AssistantContent.tool_call("tool_1", "my_tool", JSON.parse(%({"arg":"value"})))
+    item = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.user("q"), xai_api_turn([block])], tools: [xai_api_tool]))["input"][1]
+    item["type"].as_s.should eq("function_call")
+    item["call_id"].as_s.should_not be_empty
+    item["name"].as_s.should eq("my_tool")
+    item["arguments"].as_s.should eq(%({"arg":"value"}))
+    item["id"]?.should be_nil
+  end
+
+  it "sends results before user text while preserving the user text order" do
+    result = XAC::ToolResult.new("call-id", "tool", [XAC::ToolResultContent.json(JSON.parse(%({"ok":true})))])
+    user = XAC::Message.user([XAC::UserContent.text("before"), XAC::UserContent.new(XAC::UserContent::Kind::ToolResult, tool_result: result), XAC::UserContent.text("after")])
+    input = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [user], additional_params: JSON.parse(%({"conversation":"conv_1"}))))["input"].as_a
+    # Pinned history.rs::close sends results first, before the user text.
+    input.map { |item| item["type"].as_s }.should eq(%w[function_call_output message message])
+    input[0]["call_id"].as_s.should eq("call-id")
+    input[0]["output"].as_s.should eq(%({"ok":true}))
+    input[1]["content"][0]["text"].as_s.should eq("before")
+    input[2]["content"][0]["text"].as_s.should eq("after")
+  end
+
+  it "reports a success carrying an error envelope as the provider's failure" do
+    wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::XAI, "key").responses("grok-4")
+    transport = WireSpecStreamTransport.new([Crig::HttpClient::WireFrame.text(%({"error":{"message":"no capacity","code":"overloaded"}}))])
+    error = expect_raises(Crig::ProviderError, "no capacity") do
+      Crig::Driver::Model.new(wire, transport).call(XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.user("q")]))
     end
-    err = Crig::Providers::XAI::ApiResponse(String).from_json_value(
-      JSON.parse(%({"error":"bad request","code":"invalid_request"}))
-    ) do |_value|
-      raise "should not be called"
-    end
-
-    ok.ok.should eq("ok")
-    ok.error.should be_nil
-    err.ok.should be_nil
-    err.error.not_nil!.message.should eq("Code `invalid_request`: bad request")
+    error.to_s.should contain("overloaded")
   end
-end
 
-describe Crig::Providers::XAI::ContentItem do
-  it "serializes text, image, and file payloads" do
-    text = Crig::Providers::XAI::ContentItem.text("hello").to_json_value
-    image = Crig::Providers::XAI::ContentItem.image("https://example.com/cat.png", "high").to_json_value
-    file = Crig::Providers::XAI::ContentItem.file(file_url: "https://example.com/doc.pdf").to_json_value
-
-    text["type"].as_s.should eq("input_text")
-    text["text"].as_s.should eq("hello")
-    image["type"].as_s.should eq("input_image")
-    image["image_url"].as_s.should eq("https://example.com/cat.png")
-    image["detail"].as_s.should eq("high")
-    file["type"].as_s.should eq("input_file")
-    file["file_url"].as_s.should eq("https://example.com/doc.pdf")
+  it "serializes text, image, and file parts in input" do
+    document = XAC::UserContent.new(XAC::UserContent::Kind::Document, document: XAC::Document.new(XAC::DocumentSourceKind.url("https://example.com/doc.pdf")))
+    image = XAC::Image.new(XAC::DocumentSourceKind.url("https://example.com/cat.png"), detail: XAC::ImageDetail::High)
+    user = XAC::Message.user([XAC::UserContent.text("hello"), XAC::UserContent.new(XAC::UserContent::Kind::Image, image: image), document])
+    input = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [user]))["input"]
+    input[0]["content"][0].should eq(JSON.parse(%({"type":"input_text","text":"hello"})))
+    input[1]["content"][0].should eq(JSON.parse(%({"type":"input_image","image_url":"https://example.com/cat.png","detail":"high"})))
+    input[2]["content"][0].should eq(JSON.parse(%({"type":"input_file","file_url":"https://example.com/doc.pdf"})))
   end
-end
 
-describe Crig::Providers::XAI::Content do
-  it "serializes text and array multimodal content" do
-    text = Crig::Providers::XAI::Content.text("hello").to_json_value
-    array = Crig::Providers::XAI::Content.array([
-      Crig::Providers::XAI::ContentItem.text("hello"),
-      Crig::Providers::XAI::ContentItem.image("https://example.com/cat.png"),
-    ]).to_json_value
-
-    text.as_s.should eq("hello")
-    array.as_a.map { |entry| entry["type"].as_s }.should eq(["input_text", "input_image"])
+  it "keeps text and multimodal parts in their canonical order" do
+    user = XAC::Message.user([XAC::UserContent.text("hello"), XAC::UserContent.image_url("https://example.com/cat.png")])
+    input = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [user]))["input"].as_a
+    input.map { |item| item["content"][0]["type"].as_s }.should eq(%w[input_text input_image])
   end
-end
 
-describe Crig::Providers::XAI::XAICompletionRequest do
-  it "serializes a specific tool choice in Responses format" do
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Use a tool.")
-      .tool(Crig::Completion::ToolDefinition.new("alpha", "Alpha", JSON.parse(%({"type":"object"}))))
-      .tool_choice(Crig::Completion::ToolChoice.specific(["alpha"]))
-      .build
-
-    payload = Crig::Providers::XAI::XAICompletionRequest.from_request(Crig::Providers::XAI::GROK_4, request).to_json_value
-    payload["tool_choice"].should eq(JSON.parse(%({"type":"function","name":"alpha"})))
+  it "serializes specific tool choices as Responses selectors" do
+    request = XAC::Request::CompletionRequestBuilder.from_prompt("Use a tool.").tool(xai_api_tool).tool_choice(XAC::ToolChoice.specific(["my_tool"])).build
+    xai_api_body(request)["tool_choice"].should eq(JSON.parse(%({"type":"function","name":"my_tool"})))
   end
 
   it "includes normalized documents in request input" do
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What does glarb-glarb mean?")
-      .document(Crig::Completion::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool."))
-      .build
-
-    input = Crig::Providers::XAI::XAICompletionRequest
-      .from_request(Crig::Providers::XAI::GROK_4, request)
-      .to_json_value["input"].as_a
-
-    input.any? { |message| message.to_json.includes?("glarb-glarb") }.should be_true
+    request = XAC::Request::CompletionRequestBuilder.from_prompt("What does glarb-glarb mean?").document(XAC::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool.")).build
+    xai_api_body(request)["input"].as_a.any? { |item| item.to_json.includes?("glarb-glarb") }.should be_true
   end
 
-  it "places normalized documents after leading system messages" do
-    document = Crig::Completion::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool.")
-    request = Crig::Completion::Request::CompletionRequest.new(
-      [
-        Crig::Completion::Message.system("System prompt"),
-        Crig::Completion::Message.assistant("Earlier assistant turn"),
-        Crig::Completion::Message.system("Mid-conversation instruction"),
-        Crig::Completion::Message.user("What is glarb-glarb?"),
-      ],
-      documents: [document],
-    )
-
-    input = Crig::Providers::XAI::XAICompletionRequest
-      .from_request(Crig::Providers::XAI::GROK_4, request)
-      .to_json_value["input"].as_a
-
+  # Pinned wire/tests.rs::the_xai_dialect_keeps_every_system_message_in_input.
+  it "keeps all system messages in input and places documents after the leading system run" do
+    document = XAC::Request::Document.new("doc_1", "Definition of glarb-glarb: an ancient tool.")
+    request = XAC::Request::CompletionRequest.new([XAC::Message.system("System prompt"), XAC::Message.assistant("Earlier assistant turn"), XAC::Message.system("Mid-conversation instruction"), XAC::Message.user("What is glarb-glarb?")], documents: [document])
+    body = xai_api_body(request)
+    body["instructions"]?.should be_nil
+    input = body["input"].as_a
     input.size.should eq(5)
-    input.map { |message| message["role"].as_s }.should eq(["system", "user", "assistant", "system", "user"])
+    input.map { |item| item["role"].as_s }.should eq(%w[system user assistant system user])
     input[1].to_json.should contain("<file id: doc_1>")
-    input.count { |message| message.to_json.includes?("<file id: doc_1>") }.should eq(1)
+    input.count { |item| item.to_json.includes?("<file id: doc_1>") }.should eq(1)
   end
 
-  it "normalizes strict function tools from request and additional parameters" do
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Use one of the tools.")
-      .tool(Crig::Completion::ToolDefinition.new("request_tool", "Request tool", JSON.parse(%({"type":"object","properties":{"request":{"type":"string"}}}))))
-      .additional_params(JSON.parse(%({"tools":[{"type":"function","name":"additional_tool","description":"Additional tool","parameters":{"type":"object","properties":{"additional":{"type":"string"}}}},{"type":"web_search"}]})))
-      .build
-
-    tools = Crig::Providers::XAI::XAICompletionRequest
-      .from_request(Crig::Providers::XAI::GROK_4, request, strict_tools: true)
-      .to_json_value["tools"].as_a
-
+  it "normalizes strict request and raw function tools while preserving hosted tools" do
+    request = XAC::Request::CompletionRequestBuilder.from_prompt("Use one of the tools.").tool(XAC::ToolDefinition.new("request_tool", "Request tool", JSON.parse(%({"type":"object","properties":{"request":{"type":"string"}}})))).additional_params(JSON.parse(%({"tools":[{"type":"function","name":"additional_tool","description":"Additional tool","parameters":{"type":"object","properties":{"additional":{"type":"string"}}}},{"type":"web_search"}]}))).build
+    tools = xai_api_body(request, strict: true)["tools"].as_a
     tools.size.should eq(3)
     tools.select { |tool| tool["type"].as_s == "function" }.each do |tool|
       tool["strict"].as_bool.should be_true
-      parameters = tool["parameters"]
-      parameters["additionalProperties"].as_bool.should be_false
-      parameters["required"].as_a.size.should eq(1)
+      tool["parameters"]["additionalProperties"].as_bool.should be_false
+      tool["parameters"]["required"].as_a.size.should eq(1)
     end
     tools[2].should eq(JSON.parse(%({"type":"web_search"})))
   end

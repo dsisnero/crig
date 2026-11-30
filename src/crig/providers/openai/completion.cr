@@ -2150,7 +2150,7 @@ module Crig
         end
 
         def composes_native_output_with_tools? : Bool
-          true
+          @client.completion_wire(@model).describe.capabilities.completion.composes_native_output_with_tools?
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)
@@ -2175,17 +2175,17 @@ module Crig
           response
         end
 
-        # This model as the Chat wire and its transport. The wire is the
+        # This model as its configured route and transport. The wire is the
         # client's configuration's (upstream `wire::Chat`, whose every endpoint
         # fact comes from `provider.dialect`), with this handle's two options
         # on top. The wire names the endpoint path; the client owns the host, so
         # the transport resolves the request's target against the base URL's
         # origin (the base may carry a `/v1` prefix the path already repeats).
         private def wire_model : Crig::Driver::Model(
-          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
+          Crig::Providers::OpenAI::Wire::OpenAiWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = @client.config.chat(@model)
+          wire = @client.completion_wire(@model)
           wire = wire.with_strict_tools if @strict_tools
           wire = wire.with_tool_result_array_content if @tool_result_array_content
           Crig::Driver::Model.new(

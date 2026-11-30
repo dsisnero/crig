@@ -366,7 +366,8 @@ require "../spec_helper"
 # Then 664 -> 663 with Phase 6 slice 19: concrete unsigned-thinking triage into Phase 10.
 # Then 663 -> 662 with Phase 6 slice 20: Hugging Face's pinned provider-name API.
 # Then 662 -> 659 with Phase 6 slice 21: Responses normalization and stored continuations.
-private LEDGER_UNTRIAGED_LIMIT = 659
+# Then 659 -> 658 with Phase 6 slice 22: xAI provider-name API.
+private LEDGER_UNTRIAGED_LIMIT = 658
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

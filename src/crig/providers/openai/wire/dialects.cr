@@ -363,7 +363,7 @@ module Crig
           # system-message placement and contract.
           XAI = Dialect.new(
             name: "xai",
-            base_url: Crig::Providers::XAI::XAI_BASE_URL,
+            base_url: "https://api.x.ai",
             api_key_env: "XAI_API_KEY",
             request_id_header: "x-request-id",
             quirks: Quirks.new(

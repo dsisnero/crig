@@ -5,24 +5,24 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** OpenAI Responses target/native-input adoption
-  (2026-11-29, Phase 6 slice 21).
+- **Last landed:** xAI Responses native replay and shared vendor API
+  (2026-11-29, Phase 6 slice 22).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
-  OpenAI Responses now uses its native
+  OpenAI and xAI Responses now use the shared native
   target/input through configured direct and routed driver paths.
-- **Next up:** xAI Responses target/native-input adoption;
+- **Next up:** OpenRouter Responses target/native-input adoption;
   the remaining Responses dialects, native decoder/writer and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,180 ported / 169 intentional divergences /
-  717 missing; triage ceiling 659. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,181 ported / 169 intentional divergences /
+  716 missing; triage ceiling 658. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: xAI Responses](parity/next/xai-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: OpenRouter Responses](parity/next/openrouter-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,21 +49,22 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-29, Phase 6 slice 21: OpenAI Responses native input.**
-Configured OpenAI direct/routed descriptors attach `ResponsesReplayTarget` and
-encode through `ResponsesInput`/`ResponsesBody` with the shared preparation
-adapter. Native items, edited identities, reasoning dependencies/stateless
-ciphertext, custom/function calls, media and stored continuations match the pin.
-Sixteen replay cases cover both driver modes; obsolete Client error/reasoning
-assertions migrate. Three original encoding-only test rows drain; the obsolete
-wire-tool divergence is corrected. Native decoder-dependent cells remain owed.
+**Last landed — 2026-11-29, Phase 6 slice 22: xAI Responses/native vendor API.**
+The configured xAI direct/routed Responses wires share native input, identity,
+reasoning dependency and stored-continuation behavior with OpenAI. The contract
+uses xAI's vision lookup and refuses image file IDs while retaining document
+IDs and system messages in input. Twelve replay cases capture both driver modes.
+The shared vendor client replaces xAI wrappers, typed serializer/parser and
+media factories; API/HTTP/media/agent/env assertions migrate. Shared agent model
+handles honor a stored vendor route and its composition capability. One provider
+name row drains; native decoder/history/adoption guards remain owed.
 
-**Pick up next: xAI Responses target and native input.** Follow the
-[bounded handoff](parity/next/xai-responses.md). Extend the existing Responses
-policy/input/body for xAI's vision fallback, image-file-ID refusal, system
-placement and contract; capture configured direct/routed unary/streaming
-requests. Other Responses dialects and native decoder/writer integration,
-citations and guards follow. Phases 7–14 still wait.
+**Pick up next: OpenRouter Responses target and native input.** Follow the
+[bounded handoff](parity/next/openrouter-responses.md). Extend the shared
+Responses target/input/body using its OpenAI contract and configured system/media
+rules. Capture direct Responses and explicitly routed Responses requests in both
+modes; OpenRouter defaults to Chat. Copilot/Azure/Codex Responses and native
+decoder/writer integration, citations and guards follow. Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -73,14 +74,14 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 658 lint files, 5,019 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-responses-final-gates.log`; cache `/private/tmp/crig-gate-cache`.
-Inventory: 3,180 ported / 169 divergences / 717 missing; ceiling 659.
+Four gates pass: 655 lint files, 5,033 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-xai-responses-gates.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory: 3,181 ported / 169 divergences / 716 missing; ceiling 658.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. xAI Responses target/native input, then the other Responses dialects: reuse the
+1. OpenRouter Responses target/native input, then the other dialects: reuse the
    shared history adapter and pinned identity/context policies, one atomic slice.
 2. Finish native decoder/writer integration, citations and source adoption guards.
    Synthetic stored-native characterization does not sign off original decoder/
@@ -90,7 +91,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **658 lint files; 5,019 examples; 4,066 inventory rows**.
+Last measured green: **655 lint files; 5,033 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -123,8 +124,8 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-OpenAI Responses starts the native Responses adopter queue in slice 21.
-Hugging Face completed the named Chat queue in slice 20.
+xAI Responses and its shared vendor API landed in slice 22. OpenAI Responses
+started the native Responses queue in slice 21; Chat adopters finished in slice 20.
 Completed-slice evidence is in Phase 6 of [v44.md](v44.md); older evidence is in
 the [history index](parity/history/README.md).
 

@@ -25,7 +25,7 @@ private def with_xai_media_reply(
   address = server.bind_tcp("127.0.0.1", 0)
   spawn { server.listen }
   Fiber.yield
-  client = Crig::Providers::XAI::Client.new("xai-key", "http://127.0.0.1:#{address.port}")
+  client = Crig::Providers::XAI.new("xai-key").config.with_base_url("http://127.0.0.1:#{address.port}").client
   begin
     yield client, requests, bodies
   ensure

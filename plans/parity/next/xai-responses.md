@@ -1,7 +1,8 @@
 # Next feature: xAI Responses target and native input adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 21 (OpenAI
-Responses). Updated 2026-11-29. Read the live roadmap first, then this handoff
+**Status: completed in Phase 6 slice 22 (2026-11-29).** Historical handoff;
+resume with [OpenRouter Responses](openrouter-responses.md) and the live roadmap.
+The snapshot below describes the pre-feature state. Updated 2026-11-29. Read the live roadmap first, then this handoff
 and only the relevant Phase 6 deferrals in `plans/v44.md`.
 
 ## Start here

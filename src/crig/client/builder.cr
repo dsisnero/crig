@@ -90,7 +90,7 @@ module Crig
                   in .together?
                     -> { AnyClient.new(Crig::Providers::Together::Client.from_env) }
                   in .xai?
-                    -> { AnyClient.new(Crig::Providers::XAI::Client.from_env) }
+                    -> { AnyClient.new(Crig::Providers::XAI.from_env) }
                   in .azure?
                     -> { AnyClient.new(Crig::Providers::Azure::Client.from_env) }
                   in .deep_seek?

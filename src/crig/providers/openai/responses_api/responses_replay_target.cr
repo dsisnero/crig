@@ -53,7 +53,11 @@ module Crig::Providers::OpenAI
 
     def accepts(model : String) : H::Accepts
       name = model.split('/').last
-      images = Crig::Catalog::Catalog.reads_images_or("openai", name) { |value| OpenAI.reads_images?(value) }
+      images = if @wire.contract.xai?
+                 Crig::Catalog::Catalog.reads_images_or("xai", name) { |value| Crig::Providers::XAI.reads_images?(value) }
+               else
+                 Crig::Catalog::Catalog.reads_images_or("openai", name) { |value| OpenAI.reads_images?(value) }
+               end
       lower = model.downcase
       H::Accepts.new(images, false, images, !(lower.starts_with?("o1-mini") || lower.starts_with?("o1-preview")))
     end
@@ -62,7 +66,7 @@ module Crig::Providers::OpenAI
       file_ids = @wire.provider.dialect.quirks.chat.accepts_file_ids?
       case value = media.value
       in C::Image
-        media.place != H::Place::Assistant && !ResponsesMedia.image(value).nil? && (file_ids || !value.data.kind.file_id?)
+        media.place != H::Place::Assistant && !ResponsesMedia.image(value).nil? && (!value.data.kind.file_id? || (file_ids && !@wire.contract.xai?))
       in C::Document
         !ResponsesMedia.document(value).nil? && (file_ids || !value.data.kind.file_id?)
       in C::Audio, C::Video

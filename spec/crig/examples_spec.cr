@@ -1772,7 +1772,7 @@ end
 
 describe Crig::Examples::XAIStreaming, tags: %w[examples xai_streaming] do
   it "builds the upstream xai streaming agent helper" do
-    client = Crig::Providers::XAI::Client.new("test-key")
+    client = Crig::Providers::XAI.new("test-key")
     agent = Crig::Examples::XAIStreaming.build_agent(client)
 
     agent.model.model.should eq(Crig::Providers::XAI::GROK_3_MINI)

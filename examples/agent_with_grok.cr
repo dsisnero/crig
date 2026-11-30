@@ -8,16 +8,16 @@ module Crig::Examples::AgentWithGrok
   TOOLS_PREAMBLE = "You are a calculator here to help the user perform arithmetic operations. Use the tools provided to answer the user's question."
 
   def self.partial_agent(
-    client : Crig::Providers::XAI::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::XAI::GROK_3_MINI,
-  ) : Crig::AgentBuilder(Crig::Providers::XAI::CompletionModel)
+  ) : Crig::AgentBuilder(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
   end
 
   def self.build_basic_agent(
-    client : Crig::Providers::XAI::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::XAI::GROK_3_MINI,
-  ) : Crig::Agent(Crig::Providers::XAI::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     partial_agent(client, model)
       .default_max_turns(32)
       .preamble(BASIC_PREAMBLE)
@@ -25,9 +25,9 @@ module Crig::Examples::AgentWithGrok
   end
 
   def self.build_tools_agent(
-    client : Crig::Providers::XAI::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::XAI::GROK_3_MINI,
-  ) : Crig::Agent(Crig::Providers::XAI::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     partial_agent(client, model)
       .preamble(TOOLS_PREAMBLE)
       .max_tokens(1024)
@@ -38,11 +38,11 @@ module Crig::Examples::AgentWithGrok
   end
 
   def self.build_loaders_agent(
-    client : Crig::Providers::XAI::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::XAI::GROK_3_MINI,
     glob : String = "vendor/rig/rig/rig-core/examples/*.rs",
-  ) : Crig::Agent(Crig::Providers::XAI::CompletionModel)
-    builder = Crig::AgentBuilder(Crig::Providers::XAI::CompletionModel).new(client.completion_model(model))
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
+    builder = Crig::AgentBuilder(Crig::Providers::OpenAI::CompletionModel).new(client.completion_model(model))
     Crig::Examples::AgentWithLoaders.load_examples(glob).each do |path, content|
       builder = builder.context(%(Rust Example #{path.inspect}:\n#{content}))
     end
@@ -50,10 +50,10 @@ module Crig::Examples::AgentWithGrok
   end
 
   def self.build_context_agent(
-    client : Crig::Providers::XAI::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::XAI::GROK_3_MINI,
-  ) : Crig::Agent(Crig::Providers::XAI::CompletionModel)
-    builder = Crig::AgentBuilder(Crig::Providers::XAI::CompletionModel).new(client.completion_model(model))
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
+    builder = Crig::AgentBuilder(Crig::Providers::OpenAI::CompletionModel).new(client.completion_model(model))
     Crig::Examples::AgentWithContext::CONTEXTS.each do |context|
       builder = builder.context(context)
     end

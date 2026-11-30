@@ -27,7 +27,7 @@ module Crig
       # route is `/responses`. It touches no socket, so a host can store one in
       # config and hand it to a driver.
       #
-      # OpenAI encodes prepared native history through the shared replay
+      # OpenAI and xAI encode prepared native history through the shared replay
       # contract. Remaining dialects use the registered typed builder until
       # their adoption slices. The contract decides the parameter subset, framing
       # and the reply's content-type tolerance; the mode decides whether the
@@ -148,10 +148,10 @@ module Crig
           target ? descriptor.replay(target) : descriptor
         end
 
-        # Only OpenAI has adopted native input in this slice; other dialects
-        # retain the registered typed path until their own policy lands.
+        # Adopted dialects share native input; the remaining typed branches
+        # retire with their own policy slices (plans/v44.md Phase 6).
         def replay_target : ResponsesReplayTarget?
-          ResponsesReplayTarget.new(self) if provider_name == Wire::Dialects::OPENAI.name
+          ResponsesReplayTarget.new(self) if {Wire::Dialects::OPENAI.name, Wire::Dialects::XAI.name}.includes?(provider_name)
         end
 
         # The request to send for `request` in `mode`.
