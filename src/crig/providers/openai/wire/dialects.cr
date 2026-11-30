@@ -394,7 +394,7 @@ module Crig
             base_url_env: "CHATGPT_API_BASE",
             request_id_header: "x-request-id",
             quirks: Quirks.new(
-              chat: Chat::Quirks.openai,
+              chat: Chat::Quirks.new(output_cap: Chat::OutputCap::OpenAiReasoningFamilies, accepts_file_ids: false),
               completion_route: Route::Responses,
               base_url_env_alias: "OPENAI_CHATGPT_API_BASE",
               account_id_env: "CHATGPT_ACCOUNT_ID",

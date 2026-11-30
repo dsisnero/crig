@@ -367,7 +367,8 @@ require "../spec_helper"
 # Then 663 -> 662 with Phase 6 slice 20: Hugging Face's pinned provider-name API.
 # Then 662 -> 659 with Phase 6 slice 21: Responses normalization and stored continuations.
 # Then 659 -> 658 with Phase 6 slice 22: xAI provider-name API.
-private LEDGER_UNTRIAGED_LIMIT = 658
+# Then 658 -> 654 with Phase 6 slice 26: four exact ChatGPT Responses option cells.
+private LEDGER_UNTRIAGED_LIMIT = 654
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

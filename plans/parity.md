@@ -5,24 +5,24 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Azure Responses target/native-input adoption
-  (2026-11-29, Phase 6 slice 25).
+- **Last landed:** Codex Responses target/native-input adoption
+  (2026-11-30, Phase 6 slice 26).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
-  OpenAI, xAI, OpenRouter, Copilot and Azure Responses now use the shared native
+  OpenAI, xAI, OpenRouter, Copilot, Azure and Codex Responses now use the shared native
   target/input through configured direct and routed driver paths.
-- **Next up:** Codex Responses target/native-input adoption;
-  the remaining Responses dialects, native decoder/writer and citations follow.
+- **Next up:** generic/custom Responses fallback retirement;
+  native decoder/writer and citations follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,181 ported / 168 intentional divergences /
-  717 missing; triage ceiling 658. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,185 ported / 168 intentional divergences /
+  713 missing; triage ceiling 654. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Codex Responses](parity/next/codex-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: custom Responses](parity/next/custom-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,22 +49,22 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-29, Phase 6 slice 25: Azure Responses native input.**
-Azure direct/explicit routed Responses share the native target/input/body. Sixteen
-cases cover native/stale/foreign/failed history, identity/context/model, reasoning
-and stored continuation, calls/results, wire tools, media/file IDs, system/document
-placement, strict tools and raw precedence. Captures prove both driver modes under
-API-key and Entra auth. Responses URI construction now uses `OpenAIConfig.uri`
-with no deployment, preserving the configured base/path without adding Chat's
-API-version query. Chat-only typed Azure options stay out of Responses. No ledger
-status moved; native decoder/history/adoption guards remain owed.
+**Last landed — 2026-11-30, Phase 6 slice 26: Codex Responses native input.**
+ChatGPT direct/routed/public requests use the shared native target/input/body.
+Fifteen cases cover native/stale/foreign/failed history, stateless reasoning,
+identity/model changes, calls/results, strict-tool opt-ins, file-ID downgrade,
+all-system lifting, raw precedence and actual unary/streamed requests with account
+and session headers. Codex forces store:false and ciphertext inclusion, omits
+unsupported base sampling/token/schema fields and preserves raw overrides.
+Four exact ChatGPT provider-option tests drain; native decoder/history guards
+remain owed.
 
-**Pick up next: Codex Responses target and native input.** Follow the
-[bounded handoff](parity/next/codex-responses.md). Adopt ChatGPT's Codex contract:
-stateless reasoning, forced store/ciphertext, parameter subset and identity/
-instruction envelope, capturing actual direct/routed/public driver requests.
-Generic/custom fallback, native decoder/writer, citations and guards follow.
-Phases 7–14 still wait.
+**Pick up next: generic/custom Responses fallback retirement.** Follow the
+[bounded handoff](parity/next/custom-responses.md). Remove the named-provider
+allowlist and replace the remaining private typed path through the shared target,
+checking custom contracts and actual consumers before deleting helpers.
+Public typed/WebSocket API retirement stays registered in Phase 8.
+Native decoder/writer, citations and guards follow. Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -74,15 +74,15 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 656 lint files, 5,085 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-azure-responses-gates.log`; cache `/private/tmp/crig-gate-cache`.
-Inventory: 3,181 ported / 168 divergences / 717 missing; ceiling 658.
+Four gates pass: 656 lint files, 5,100 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-codex-responses-gates.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory: 3,185 ported / 168 divergences / 713 missing; ceiling 654.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Codex Responses target/native input, then remaining adoption seams: reuse the
-   shared history adapter and pinned identity/context policies, one atomic slice.
+1. Generic/custom Responses native adoption: retire the private typed fallback
+   and allowlist, preserving configured contracts through the shared target/body.
 2. Finish native decoder/writer integration, citations and source adoption guards.
    Synthetic stored-native characterization does not sign off original decoder/
    dialect history tests. Retire remaining typed readers with their real consumers.
@@ -91,7 +91,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **656 lint files; 5,085 examples; 4,066 inventory rows**.
+Last measured green: **656 lint files; 5,100 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

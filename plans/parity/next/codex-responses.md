@@ -1,7 +1,9 @@
 # Next feature: Codex Responses target and native input adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 25 (Azure
-Responses). Updated 2026-11-29. Read the live roadmap, this handoff and only
+**Status: complete — Phase 6 slice 26, 2026-11-30.**
+Implemented by `responses_codex_replay_spec.cr` and the shared target/body.
+The live next feature is [custom Responses fallback retirement](custom-responses.md).
+Original scope follows for reference. Read the live roadmap, this handoff and only
 relevant Phase 6/8 deferrals in `plans/v44.md`.
 
 Run the four baseline gates with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`.

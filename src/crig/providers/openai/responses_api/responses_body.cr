@@ -16,14 +16,15 @@ module Crig::Providers::OpenAI
         base(request, layers)
       end
       # Upstream's post-merge rewrites. Raw input remains untouched; the mode
-      # owns stream and ciphertext is unioned only when reasoning needs it.
+      # owns stream; Codex owns storage and always requests ciphertext.
       body = JSON.parse(final.into_body).as_h
       if streaming
         body["stream"] = JSON::Any.new(true)
       else
         body.delete("stream")
       end
-      if body.has_key?("reasoning") || body["store"]? == JSON::Any.new(false)
+      body["store"] = JSON::Any.new(false) if @wire.contract.codex?
+      if @wire.contract.codex? || body.has_key?("reasoning") || body["store"]? == JSON::Any.new(false)
         included = body["include"]?.try(&.as_a?).try(&.dup) || [] of JSON::Any
         cipher = JSON::Any.new("reasoning.encrypted_content")
         included << cipher unless included.includes?(cipher)
@@ -38,26 +39,32 @@ module Crig::Providers::OpenAI
       if preamble = request.preamble.presence
         history = [C::Message.system(preamble)] + history
       end
-      items = ResponsesInput.new(@target, tools, layers.param("store") == JSON::Any.new(false)).items(history, request.model || @wire.model)
+      items = ResponsesInput.new(@target, tools, @wire.contract.codex? || layers.param("store") == JSON::Any.new(false)).items(history, request.model || @wire.model)
       instructions = lift_instructions(items)
       body = {"model" => JSON::Any.new(request.model || @wire.model), "input" => JSON::Any.new(items)}
       body["instructions"] = JSON::Any.new(instructions) if instructions
+      if choice = ResponsesToolChoice.encode(request.tool_choice)
+        body["tool_choice"] = choice
+      end
+      body["tools"] = JSON::Any.new(tools.map(&.to_json_value)) unless tools.empty?
+      body.merge!(generation_fields(request)) unless @wire.contract.codex?
+      body
+    rescue error : JSON::ParseException
+      raise Crig::EncodeError.request("Invalid OpenAI Responses tools payload in additional_params: #{error.message}")
+    end
+
+    private def generation_fields(request : C::Request::CompletionRequest) : Hash(String, JSON::Any)
+      body = {} of String => JSON::Any
       if max_tokens = request.max_tokens
         body["max_output_tokens"] = JSON::Any.new(max_tokens)
       end
       if temperature = request.temperature
         body["temperature"] = JSON::Any.new(temperature)
       end
-      if choice = ResponsesToolChoice.encode(request.tool_choice)
-        body["tool_choice"] = choice
-      end
-      body["tools"] = JSON::Any.new(tools.map(&.to_json_value)) unless tools.empty?
       if schema = request.output_schema
         body["text"] = TextConfig.structured_output(request.output_schema_name || "response_schema", OpenAI.sanitize_schema(schema)).to_json_value
       end
       body
-    rescue error : JSON::ParseException
-      raise Crig::EncodeError.request("Invalid OpenAI Responses tools payload in additional_params: #{error.message}")
     end
 
     private def request_tools(request : C::Request::CompletionRequest, layers : C::Options::BaseInput) : Array(ResponsesToolDefinition)
