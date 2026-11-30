@@ -2,7 +2,6 @@ require "http/client"
 require "json"
 require "uri"
 require "../responses_api"
-require "./request_builder"
 require "./responses_replay_target"
 require "./responses_media"
 require "./responses_body"
@@ -27,9 +26,8 @@ module Crig
       # route is `/responses`. It touches no socket, so a host can store one in
       # config and hand it to a driver.
       #
-      # Adopted dialects encode prepared native history through the shared replay
-      # contract. Remaining dialects use the registered typed builder until
-      # their adoption slices. The contract decides the parameter subset, framing
+      # Every configured dialect encodes prepared native history through the
+      # shared replay contract. The contract decides the parameter subset, framing
       # and the reply's content-type tolerance; the mode decides whether the
       # request asks for a stream.
       struct Responses
@@ -144,14 +142,12 @@ module Crig
             # keyed by the same name; the two are asserted together in
             # `spec/crig/providers/openai/extension_spec.cr`.
             .api("openai.responses")
-          target = replay_target
-          target ? descriptor.replay(target) : descriptor
+          descriptor.replay(replay_target)
         end
 
-        # Adopted dialects share native input; the remaining typed branches
-        # retire with their own policy slices (plans/v44.md Phase 6).
-        def replay_target : ResponsesReplayTarget?
-          ResponsesReplayTarget.new(self) if {Wire::Dialects::OPENAI.name, Wire::Dialects::XAI.name, Wire::Dialects::OPENROUTER.name, Wire::Dialects::COPILOT.name, Wire::Dialects::AZURE.name, Wire::Dialects::CHATGPT.name}.includes?(provider_name)
+        # Every configured Responses dialect speaks the shared replay contract.
+        def replay_target : ResponsesReplayTarget
+          ResponsesReplayTarget.new(self)
         end
 
         # The request to send for `request` in `mode`.
@@ -215,32 +211,7 @@ module Crig
           request : Op::Request,
           streaming : Bool,
         ) : JSON::Any
-          if target = replay_target
-            ResponsesBody.new(self, target).build(request, streaming)
-          else
-            typed_responses_request(request, streaming).to_json_value
-          end
-        end
-
-        # Remaining dialects' typed builder; retirement is registered in P6/P8.
-        private def typed_responses_request(request : Op::Request, streaming : Bool) : Crig::Providers::OpenAI::CompletionRequest
-          typed = ResponsesRequestBuilder.new(
-            @model,
-            @system_instructions,
-            @strict_tools,
-          ).build(request)
-
-          unless @tools.empty?
-            tools = @strict_tools ? @tools.map(&.with_strict) : @tools
-            typed = typed.with_tools(tools)
-          end
-
-          if gateway = instructions
-            typed = typed.with_instructions(merge_instructions(gateway, typed.instructions))
-          end
-
-          typed = apply_contract(typed) if contract.codex?
-          streaming ? typed.with_stream(true) : typed
+          ResponsesBody.new(self, replay_target).build(request, streaming)
         end
 
         # Sanitize every function schema for strict mode and send
@@ -288,42 +259,6 @@ module Crig
         # Upstream's encode_with_headers envelope, evaluated after preparation.
         def with_headers(&envelope : OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers -> Nil) : self
           copy(envelope: envelope)
-        end
-
-        # The codex gateway takes the turn and the tools; sampling, storage,
-        # metadata and structured output are not its to accept, and `store:
-        # false` is the one value it wants stated. Reasoning items replay across
-        # turns only with their encrypted payload, and this gateway stores
-        # nothing.
-        private def apply_contract(typed : Crig::Providers::OpenAI::CompletionRequest) : Crig::Providers::OpenAI::CompletionRequest
-          params = typed.additional_parameters
-          typed
-            .with_temperature(nil)
-            .with_max_output_tokens(nil)
-            .with_additional_parameters(
-              AdditionalParameters.new(
-                include: params.include,
-                truncation: params.truncation,
-                prompt_cache_key: params.prompt_cache_key,
-                prompt_cache_retention: params.prompt_cache_retention,
-                previous_response_id: params.previous_response_id,
-                reasoning: params.reasoning,
-                store: false,
-              ).ensure_encrypted_reasoning_include
-            )
-        end
-
-        # Merge a gateway's own instructions ahead of the caller's preamble,
-        # without repeating them when the preamble already carries them.
-        private def merge_instructions(instructions : String, existing : String?) : String
-          case existing.try(&.strip)
-          when nil, ""
-            instructions
-          when .includes?(instructions)
-            existing.as(String)
-          else
-            "#{instructions}\n\n#{existing}"
-          end
         end
 
         private def uri : String

@@ -1,6 +1,9 @@
 # Next feature: generic/custom Responses native adoption and fallback retirement
 
-**Status: not started.** Phase 6 slice 27, after Codex slice 26.
+**Status: complete — Phase 6 slice 27, 2026-11-30.**
+Thirteen custom-contract cases prove the shared native path; the private typed
+fallback and provider allowlist are deleted. Next: [native decoder/writer](responses-decoder.md).
+Original scope follows for reference.
 Read `plans/parity.md` first; preserve unrelated `.env.enc.json` / `shard.lock`.
 Run four baseline gates with cache `/private/tmp/crig-gate-cache`; HTTP specs need
 loopback sockets. No live keys or OAuth are needed.

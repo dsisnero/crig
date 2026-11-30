@@ -5,17 +5,17 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Codex Responses target/native-input adoption
-  (2026-11-30, Phase 6 slice 26).
+- **Last landed:** custom Responses native adoption/fallback retirement
+  (2026-11-30, Phase 6 slice 27).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
-  OpenAI, xAI, OpenRouter, Copilot, Azure and Codex Responses now use the shared native
-  target/input through configured direct and routed driver paths.
-- **Next up:** generic/custom Responses fallback retirement;
-  native decoder/writer and citations follow.
+  Every configured Responses dialect now uses the shared native target/input
+  through direct and routed driver paths; the private typed fallback is gone.
+- **Next up:** Responses native decoder/indexed writer integration;
+  citations and original history/adoption guards follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: custom Responses](parity/next/custom-responses.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
+| [Next: Responses decoder/writer](parity/next/responses-decoder.md) | **not started** — exact source/spec files, red-first cases and completion criteria |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,22 +49,22 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-30, Phase 6 slice 26: Codex Responses native input.**
-ChatGPT direct/routed/public requests use the shared native target/input/body.
-Fifteen cases cover native/stale/foreign/failed history, stateless reasoning,
-identity/model changes, calls/results, strict-tool opt-ins, file-ID downgrade,
-all-system lifting, raw precedence and actual unary/streamed requests with account
-and session headers. Codex forces store:false and ciphertext inclusion, omits
-unsupported base sampling/token/schema fields and preserves raw overrides.
-Four exact ChatGPT provider-option tests drain; native decoder/history guards
-remain owed.
+**Last landed — 2026-11-30, Phase 6 slice 27: custom Responses native input.**
+Every configured Responses wire now attaches the shared replay target and uses
+native input/body encoding. The provider allowlist, private typed serializer,
+Codex filter and instruction-merge helper are deleted. Thirteen custom OpenAI/
+Codex/xAI cases capture both doors and modes, native/foreign/stale/failed history,
+media/file-ID policy, instruction placement, raw precedence, stateless reasoning,
+strict wire tools, normalized calls/results and prepared host envelopes.
+No inventory status moved; public typed/WebSocket APIs and native decoder/history
+work remain registered with their actual consumers.
 
-**Pick up next: generic/custom Responses fallback retirement.** Follow the
-[bounded handoff](parity/next/custom-responses.md). Remove the named-provider
-allowlist and replace the remaining private typed path through the shared target,
-checking custom contracts and actual consumers before deleting helpers.
-Public typed/WebSocket API retirement stays registered in Phase 8.
-Native decoder/writer, citations and guards follow. Phases 7–14 still wait.
+**Pick up next: Responses native decoder and indexed writer.** Follow the
+[bounded handoff](parity/next/responses-decoder.md). Replace the decoder's typed
+metadata projection with completed native items and the pinned indexed writer;
+port the real decode-and-replay tests before claiming decoder/history guards.
+Public typed/WebSocket retirement stays registered in Phase 8.
+Citations and remaining guards follow. Phases 7–14 still wait.
 
 **Not claimed by these slices:** the original 14 Chat `history_tests.rs` tests
 remain missing until their full decoder/dialect assertions pass. The v0.43 Chat
@@ -74,15 +74,15 @@ adoption guard is signed off. Legacy `from_openai_request_params` and its
 issuer/positional readers serve the unadopted dialects and public typed
 compatibility surface; their retirement stays registered in Phase 6/8.
 
-Four gates pass: 656 lint files, 5,100 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-codex-responses-gates.log`; cache `/private/tmp/crig-gate-cache`.
+Four gates pass: 656 lint files, 5,113 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-custom-responses-gates.log`; cache `/private/tmp/crig-gate-cache`.
 Inventory: 3,185 ported / 168 divergences / 713 missing; ceiling 654.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Generic/custom Responses native adoption: retire the private typed fallback
-   and allowlist, preserving configured contracts through the shared target/body.
+1. Responses native decoder/indexed writer adoption with real decode-and-replay
+   tests, preserving completion ordering, identity and dependency rules.
 2. Finish native decoder/writer integration, citations and source adoption guards.
    Synthetic stored-native characterization does not sign off original decoder/
    dialect history tests. Retire remaining typed readers with their real consumers.
@@ -91,7 +91,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **656 lint files; 5,100 examples; 4,066 inventory rows**.
+Last measured green: **656 lint files; 5,113 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -124,8 +124,9 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 
 ### Last landed (recent; the full history is `git log --oneline`)
 
-Azure Responses landed in slice 25. Copilot Responses/public-driver adoption
-landed in slice 24; OpenAI Responses started the queue in slice 21.
+Codex Responses landed in slice 26; Azure Responses in slice 25.
+Copilot Responses/public-driver adoption landed in slice 24; OpenAI Responses
+started the queue in slice 21.
 Completed-slice evidence is in Phase 6 of [v44.md](v44.md); older evidence is in
 the [history index](parity/history/README.md).
 
