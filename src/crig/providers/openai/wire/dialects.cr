@@ -450,7 +450,7 @@ module Crig
             base_url_env: "GITHUB_COPILOT_API_BASE",
             request_id_header: "x-request-id",
             quirks: Quirks.new(
-              chat: Chat::Quirks.compatible,
+              chat: Chat::Quirks.new(accepts_file_ids: false),
               hooks: COPILOT_HOOKS,
               # Verification uses token exchange rather than a dedicated
               # endpoint.

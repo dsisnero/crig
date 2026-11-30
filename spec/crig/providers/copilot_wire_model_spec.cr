@@ -307,9 +307,9 @@ describe Crig::Providers::Copilot::CompletionModel do
   it "reads COPILOT_BASE_URL as an alias of GITHUB_COPILOT_API_BASE" do
     previous_primary = ENV["GITHUB_COPILOT_API_BASE"]?
     previous_alias = ENV["COPILOT_BASE_URL"]?
-    previous_token = ENV["GITHUB_COPILOT_TOKEN"]?
+    previous_token = ENV["GITHUB_COPILOT_API_KEY"]?
 
-    ENV["GITHUB_COPILOT_TOKEN"] = "env-token"
+    ENV["GITHUB_COPILOT_API_KEY"] = "env-token"
     ENV.delete("GITHUB_COPILOT_API_BASE")
 
     ENV["COPILOT_BASE_URL"] = "http://127.0.0.1:9998"
@@ -332,9 +332,9 @@ describe Crig::Providers::Copilot::CompletionModel do
     end
 
     if previous_token
-      ENV["GITHUB_COPILOT_TOKEN"] = previous_token
+      ENV["GITHUB_COPILOT_API_KEY"] = previous_token
     else
-      ENV.delete("GITHUB_COPILOT_TOKEN")
+      ENV.delete("GITHUB_COPILOT_API_KEY")
     end
   end
 end

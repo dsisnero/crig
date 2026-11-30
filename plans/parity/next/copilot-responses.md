@@ -1,7 +1,8 @@
 # Next feature: Copilot Responses target and native input adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 23 (OpenRouter
-Responses). Updated 2026-11-29. Read the live roadmap, this handoff and only
+**Status: completed in Phase 6 slice 24 (2026-11-29).** Historical handoff;
+resume with [Azure Responses](azure-responses.md) and the live roadmap.
+The snapshot below describes the pre-feature state. Updated 2026-11-29. Read the live roadmap, this handoff and only
 relevant Phase 6/8 deferrals in `plans/v44.md`.
 
 Run all four baseline gates with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`;

@@ -334,6 +334,11 @@ module Crig
               )
             end
 
+            # Upstream's encode_with_headers envelope, evaluated after preparation.
+            def with_headers(&envelope : OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers -> Nil) : self
+              copy(envelope: envelope)
+            end
+
             # Apply the dialect's typed rewrite before the body is built
             # (upstream `Chat::prepare`): a field the dialect renames or
             # rejects is changed here, while the request is still typed.

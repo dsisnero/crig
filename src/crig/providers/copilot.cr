@@ -1,3 +1,4 @@
+require "./copilot/completion_model"
 require "http/client"
 require "./copilot/oauth"
 require "./copilot/models"
@@ -127,13 +128,13 @@ module Crig
         # The session token, a `Wire::Secret?` so no rendering of the builder
         # states it.
         getter secret : Crig::Wire::Secret?
-        getter base_url : String
+        getter base_url : String?
         property device_code_handler : Proc(OAuth::DeviceCodePrompt, Nil)?
         property api_key_file : String?
 
         def initialize(
           access_token : (String | Crig::Wire::Secret)? = nil,
-          @base_url : String = GITHUB_COPILOT_API_BASE_URL,
+          @base_url : String? = nil,
           @device_code_handler : Proc(OAuth::DeviceCodePrompt, Nil)? = nil,
           @api_key_file : String? = nil,
         )
@@ -183,10 +184,10 @@ module Crig
 
         def initialize(
           access_token : String | Crig::Wire::Secret,
-          base_url : String = GITHUB_COPILOT_API_BASE_URL,
+          base_url : String? = nil,
         )
           secret = access_token.is_a?(Crig::Wire::Secret) ? access_token : Crig::Wire::Secret.from(access_token)
-          resolved = base_url == GITHUB_COPILOT_API_BASE_URL ? self.class.base_url_from_token(secret.expose) || base_url : base_url
+          resolved = base_url || self.class.base_url_from_token(secret.expose) || GITHUB_COPILOT_API_BASE_URL
           @secret = secret
           @base_url = resolved
         end
@@ -204,14 +205,19 @@ module Crig
           CopilotBuilder.new
         end
 
+        # The pin reads exchanged session keys; this does not perform OAuth.
         def self.from_env : self
-          token = Crig::Client.env_optional("GITHUB_TOKEN") || Crig::Client.env_optional("GITHUB_COPILOT_ACCESS_TOKEN") ||
-                  Crig::Client.env_required("GITHUB_COPILOT_TOKEN")
-          # Upstream's dialect names `COPILOT_BASE_URL` as an alias of the
-          # primary variable (`base_url_env_alias`); the first nonblank wins.
-          base_url = Crig::Client.env_optional("GITHUB_COPILOT_API_BASE") || Crig::Client.env_optional("COPILOT_BASE_URL") ||
-                     GITHUB_COPILOT_API_BASE_URL
+          token = first_env(%w[GITHUB_COPILOT_API_KEY COPILOT_API_KEY]) || raise Crig::Client::ProviderClientError.environment_variable("GITHUB_COPILOT_API_KEY", "not set")
+          base_url = first_env(%w[GITHUB_COPILOT_API_BASE COPILOT_BASE_URL])
           new(token, base_url)
+        end
+
+        private def self.first_env(names : Array(String)) : String?
+          names.each do |name|
+            value = Crig::Client.env_optional(name)
+            return value if value && !value.strip.empty?
+          end
+          nil
         end
 
         def self.from_val(token : String) : self
@@ -279,241 +285,6 @@ module Crig
 
         def build_uri(path : String) : String
           "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
-        end
-      end
-
-      struct CompletionModel
-        include Crig::Completion::CompletionModel
-
-        getter client : Client
-        getter model : String
-        getter intent : Intent
-        # Whether tool schemas are sanitized for strict mode on the Chat route
-        # (upstream `CopilotWire::with_strict_tools`; the Responses route's
-        # dialect already asks for it).
-        getter? strict_tools : Bool
-        # Whether tool-result content serializes as arrays on the Chat route
-        # (upstream `CopilotWire::with_tool_result_array_content`).
-        getter? tool_result_array_content : Bool
-
-        def initialize(
-          @client : Client,
-          @model : String,
-          @intent : Intent = Intent::Panel,
-          @strict_tools : Bool = false,
-          @tool_result_array_content : Bool = false,
-        )
-        end
-
-        def self.make(client : Client, model : String) : self
-          new(client, model)
-        end
-
-        def with_intent(intent : Intent) : self
-          self.class.new(@client, @model, intent, @strict_tools, @tool_result_array_content)
-        end
-
-        def with_panel_intent : self
-          with_intent(Intent::Panel)
-        end
-
-        def with_edits_intent : self
-          with_intent(Intent::Edits)
-        end
-
-        # Sanitize tool schemas for strict mode on the Chat route (upstream
-        # `CopilotWire::with_strict_tools`).
-        def with_strict_tools : self
-          self.class.new(@client, @model, @intent, true, @tool_result_array_content)
-        end
-
-        # Serialize tool-result content as arrays on the Chat route (upstream
-        # `CopilotWire::with_tool_result_array_content`); the Responses route
-        # has one content encoding, so the flag does not reach it.
-        def with_tool_result_array_content : self
-          self.class.new(@client, @model, @intent, @strict_tools, true)
-        end
-
-        def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
-          Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
-        end
-
-        def completion(request : Crig::Completion::Request::CompletionRequest)
-          span = Crig::Span.chat_span("copilot", @model, request.preamble, nil)
-
-          result = if codex_model?
-                     completion_responses(request)
-                   else
-                     completion_chat(request)
-                   end
-          span.record_response_metadata(Crig::Completion::WireResponseMetadata.new(result))
-          span.record_token_usage(result.usage)
-          span.end_span
-          result
-        end
-
-        def stream(request : Crig::Completion::Request::CompletionRequest)
-          if codex_model?
-            stream_responses(request)
-          else
-            stream_chat(request)
-          end
-        end
-
-        def into_agent_builder : Crig::AgentBuilder(self)
-          Crig::AgentBuilder(self).new(self)
-        end
-
-        # Whether this model answers on `/responses` (upstream
-        # `wire::routes_through_responses`): a codex-named model does, whether or
-        # not this build lists it.
-        private def codex_model? : Bool
-          Crig::Providers::Copilot.routes_through_responses(@model)
-        end
-
-        # Copilot's Chat half drives the v0.43 wire (upstream #2538). Upstream's
-        # `providers::copilot::wire::DIALECT` is a `Dialect::gateway` whose chat
-        # rules are the baseline `Quirks::openai()` — its `hooks`, empty
-        # `verify_path`, embedding quirks and Responses quirks are not chat
-        # rules — so the wire takes `Quirks.compatible`. The one provider
-        # difference is the editor-identity envelope, built per request because
-        # `x-request-id` is minted there, and the reply's `x-request-id` is the
-        # transport request id a refusal keeps.
-        private def completion_chat(request : Crig::Completion::Request::CompletionRequest)
-          wire_model(request).call(request)
-        end
-
-        private def completion_responses(request : Crig::Completion::Request::CompletionRequest)
-          payload = Crig::Providers::OpenAI::CompletionRequest.new(
-            model: @model,
-            input: Crig::OneOrMany(Crig::Providers::OpenAI::InputItem).many(build_responses_input(request)),
-            tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool) },
-          )
-          response = @client.post_json(
-            "/responses",
-            payload.to_json_value.to_json,
-            intent: @intent,
-            initiator: Copilot.request_initiator(request),
-            has_vision: Copilot.request_has_vision(request),
-          )
-          text = response.body
-          unless response.success?
-            # The reply is preserved as the unified failure (upstream
-            # `ProviderError::ProviderResponse`): the editor envelope's
-            # `x-request-id` is the transport request id a refusal keeps.
-            raise Crig::ProviderError
-              .from_http_response(response.status_code, text)
-              .with_provider_request_id(response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
-
-          Crig::Providers::OpenAI::CompletionResponsePayload.from_json(text).to_completion_response("copilot")
-        end
-
-        private def stream_chat(request : Crig::Completion::Request::CompletionRequest)
-          choices, final = Crig::Streaming::WireChoices.from(wire_model(request).stream(request))
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-            .stream_raw_choices(choices, final)
-        end
-
-        # The wire this model's Chat half drives: the configuration the client
-        # states (its dialect and endpoint), with the editor-identity envelope
-        # stamped on top. The headers are built per request because
-        # `x-request-id` is minted there, and the reply's own `x-request-id` is
-        # the transport request id a refusal keeps. Upstream hands the same
-        # envelope through `encode_with_headers`'s closure, which keeps it out
-        # of the stored wire.
-        private def wire_model(request : Crig::Completion::Request::CompletionRequest) : Crig::Driver::Model(
-          Crig::Providers::OpenAI::Wire::Chat::ChatWire,
-          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
-        )
-          wire = @client.config.chat(@model)
-          wire = wire.with_strict_tools if @strict_tools
-          wire = wire.with_tool_result_array_content if @tool_result_array_content
-          wire = wire.with_headers(
-            Copilot.default_headers(
-              @client.access_token,
-              Copilot.request_initiator(request),
-              Copilot.request_has_vision(request),
-              @intent,
-            )
-          )
-          Crig::Driver::Model.new(
-            wire,
-            Crig::Driver::HttpTransport.new(
-              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
-            ),
-          )
-        end
-
-        private def stream_responses(request : Crig::Completion::Request::CompletionRequest)
-          payload = Crig::Providers::OpenAI::CompletionRequest.new(
-            model: @model,
-            input: Crig::OneOrMany(Crig::Providers::OpenAI::InputItem).many(build_responses_input(request)),
-            tools: request.tools.map { |tool| Crig::Providers::OpenAI::ResponsesToolDefinition.from_tool_definition(tool) },
-            stream: true,
-          )
-          response = @client.post_json(
-            "/responses",
-            payload.to_json_value.to_json,
-            intent: @intent,
-            initiator: Copilot.request_initiator(request),
-            has_vision: Copilot.request_has_vision(request),
-            accept: "text/event-stream",
-          )
-          text = response.body
-          unless response.success?
-            # The streamed half preserves the same reply: a failed SSE request
-            # keeps its status, body, headers and request id.
-            raise Crig::ProviderError
-              .from_http_response(response.status_code, text)
-              .with_provider_request_id(response.headers["x-request-id"]?)
-              .with_response_headers(response.headers)
-          end
-
-          raw_choices = parse_responses_stream(text, response.headers["x-request-id"]?)
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
-        end
-
-        private def build_responses_input(request : Crig::Completion::Request::CompletionRequest) : Array(Crig::Providers::OpenAI::InputItem)
-          items = [] of Crig::Providers::OpenAI::InputItem
-          if preamble = request.preamble
-            items << Crig::Providers::OpenAI::InputItem.system_message(preamble)
-          end
-          request.chat_history.each do |msg|
-            items.concat(Crig::Providers::OpenAI::InputItem.from_completion_message(msg))
-          end
-          items
-        end
-
-        private def parse_responses_stream(text : String, provider_request_id : String? = nil) : Array(Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse))
-          raw_choices = [] of Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse)
-          usage = Crig::Completion::Usage.new
-
-          text.each_line do |line|
-            next unless line.starts_with?("data: ")
-            data = line.lchop("data: ").strip
-            next if data.empty? || data == "[DONE]"
-
-            chunk = JSON.parse(data)
-            if chunk["type"]?.try(&.as_s) == "response.output_text.delta"
-              delta = chunk["delta"]?.try(&.as_s) || ""
-              raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(delta)
-            elsif response = chunk["response"]?
-              if u = response["usage"]?
-                usage = Crig::Completion::Usage.new(
-                  input_tokens: u["input_tokens"]?.try(&.as_i64) || 0_i64,
-                  output_tokens: u["output_tokens"]?.try(&.as_i64) || 0_i64,
-                  total_tokens: u["total_tokens"]?.try(&.as_i64) || 0_i64,
-                )
-              end
-            end
-          end
-
-          raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-            Crig::Client::FinalCompletionResponse.new(usage, provider_request_id),
-          )
-          raw_choices
         end
       end
 

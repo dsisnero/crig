@@ -109,6 +109,11 @@ module Crig
             @wire.encode(request, mode)
           end
 
+          # A host envelope replaces the dialect hook on either selected route.
+          def with_headers(&envelope : OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers -> Nil) : self
+            self.class.of(@wire.with_headers(&envelope))
+          end
+
           # The chosen route's decoder, behind the union event.
           def decoder : OpenAiDecoder
             case wire = @wire
