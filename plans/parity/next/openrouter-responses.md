@@ -1,7 +1,8 @@
 # Next feature: OpenRouter Responses target and native input adoption
 
-**Status: not started.** Next atomic feature after Phase 6 slice 22 (xAI
-Responses/shared vendor API). Updated 2026-11-29. Read the live roadmap, this
+**Status: completed in Phase 6 slice 23 (2026-11-29).** Historical handoff;
+resume with [Copilot Responses](copilot-responses.md) and the live roadmap.
+The snapshot below describes the pre-feature state. Updated 2026-11-29. Read the live roadmap, this
 handoff and only the relevant Phase 6/8/11 deferrals in `plans/v44.md`.
 
 Run the four gates with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`.
