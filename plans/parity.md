@@ -6,7 +6,7 @@ current feature; historical notes are not part of the resume checklist.
 ## Where we are
 
 - **Last landed:** Hugging Face Chat replay-target adoption
-  (2026-11-29, Phase 6 slice 20).
+  (`a0f0042`, 2026-11-29, Phase 6 slice 20).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
@@ -56,7 +56,8 @@ uses dialect tool capability instead of the old GPT model-name ban. Sixteen
 replay cases plus migrated HTTP/media/agent/env cases pass; one ledger row drained.
 
 **Pick up next: OpenAI Responses target and native input.** Follow the
-[bounded handoff](parity/next/openai-responses.md). Port its identity, dependency,
+[bounded reset handoff](parity/next/openai-responses.md), which contains the
+verified snapshot, read order and first red case. Port its identity, dependency,
 context/stored-continuation and input-item rules through the existing Responses
 wire; sweep the legacy paths first. Other Responses dialects, native writer/
 decoder integration, citations and guards follow. Phases 7–14 still wait.

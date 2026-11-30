@@ -4,10 +4,52 @@
 Read [the live roadmap](../../parity.md) and only Phase 6's current item/deferrals
 in [v44.md](../../v44.md). Updated 2026-11-29.
 
+## Reset snapshot — no prior chat needed
+
+- **Last feature:** `a0f0042` — Hugging Face native Chat/vendor API, Phase 6
+  slice 20. The named Chat adopter queue is complete; Phase 6 is still open.
+- **Next feature:** OpenAI's Responses target and native input, starting only
+  with the OpenAI dialect. Other Responses contracts come in later bounded slices.
+- **Last verified baseline:** format, lint, specs, inventory and no-codegen
+  build all green; 653 lint files / 5,003 examples / 4,066 inventory rows.
+  Log: `/private/tmp/crig-huggingface-final.log`. Re-run gates after resetting;
+  the log/cache may be gone and are not prerequisites for resuming.
+- **Inventory:** 3,176 ported / 170 intentional divergences / 720 missing;
+  untriaged ceiling 662. A `ported` API row does not prove its native decoder tests.
+- **Working tree:** no unfinished feature changes. Only unrelated pre-existing
+  `.env.enc.json` and `shard.lock` changes remain; never stage or discard them.
+- **Read order:** `plans/parity.md`, this handoff, then only the current
+  **Pick up next** / relevant deferrals in `plans/v44.md`. Use the ledger for
+  the specific symbols being changed. Do not reload completed feature archives.
+
+After the baseline, sweep Responses replay/input/context behavior, open the
+hits and their ledger refs, then write the first red case: configured direct
+and routed OpenAI Responses descriptors must expose a Responses implementation
+of the shared `History::ReplayTarget` contract.
+A focused proposed spec is
+`spec/crig/providers/openai/wire/responses_native_replay_spec.cr` (not present
+yet); reuse existing coverage if the sweep finds it. Follow that with exact
+captured native input on both driver paths so the feature does not stop at a
+detached policy object.
+
+**Known work that must not be accidentally signed off:** the original 14 Chat
+history tests and native writer/decoder/source guards remain owed in Phases 6–8.
+Moonshot unsigned Anthropic thinking remains missing in Phase 10. The old typed
+Chat request/issuer/positional-id APIs and model-name tool guard remain Phase 8
+retirement work; native Chat already bypasses that guard. These are registered
+in `plans/v44.md`, not reasons to preserve compatibility interfaces.
+
 ## Resume
 
-Run all four gates first with `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`
-off the external volume. Never compile concurrently against it. Mock HTTP specs
+Run the baseline with the cache off the external volume:
+
+```bash
+make format
+CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
+make inventory
+```
+
+Never compile concurrently against that cache. Mock HTTP specs
 need localhost sockets, not credentials. Preserve unrelated `.env.enc.json` and
 `shard.lock`. Do the scoped semantic sweep, name/endpoint grep and ledger-ref
 reads before planning types: Responses already has typed replay/serialization

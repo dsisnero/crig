@@ -46,9 +46,10 @@ code: remount with `diskutil mount /dev/diskN sM` (retry; First Aid if it
 refuses), then re-run the gate. `make clean` removes cache/temp artifacts an
 interrupted run leaves.
 
-The last commit should be the roadmap pointer for the previous feature
-(`docs: ...`), whose parent is the feature itself (`port: ...`), committed
-atomically. The tree should be clean apart from the two unrelated pre-existing
+A completed feature is one atomic `port:` commit containing its source, tests,
+inventory and plan updates. A later docs-only reset checkpoint may follow it;
+read the feature hash and next item from `plans/parity.md` rather than assuming
+a fixed pair of commits. The tree should be clean apart from the two unrelated pre-existing
 modifications — `.env.enc.json` and `shard.lock` — never stage or commit them;
 stage explicit paths. Finish or stash anything else before starting.
 
