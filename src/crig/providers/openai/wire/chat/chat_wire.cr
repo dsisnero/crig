@@ -178,6 +178,7 @@ module Crig
               Dialects::GROQ.name,
               Dialects::MIRA.name,
               Dialects::LLAMACPP.name,
+              Dialects::MOONSHOT.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -193,9 +194,9 @@ module Crig
             # history instead of a retained typed compatibility contract.
             private def native_history_ready? : Bool
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?, .moonshot?
                 true
-              in .groq_compound_tools?, .moonshot?, .hugging_face_router?, .hyperbolic?
+              in .groq_compound_tools?, .hugging_face_router?, .hyperbolic?
                 false
               end
             end
@@ -336,13 +337,11 @@ module Crig
             # rejects is changed here, while the request is still typed.
             private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
               case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?, .llama_cpp?
+              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?, .llama_cpp?, .moonshot?
                 typed
               in .groq_compound_tools?
                 fold_groq_native_tools(typed)
                 strip_assistant_reasoning(typed)
-              in .moonshot?
-                steer_moonshot_tool_choice(typed)
               in .hugging_face_router?
                 qualify_huggingface_model(typed)
               end
@@ -352,7 +351,7 @@ module Crig
             # are merged (upstream `Chat::finalize`).
             private def finalize_body(body : JSON::Any) : JSON::Any
               case quirks.rewrite
-              in .none?, .groq_compound_tools?, .moonshot?, .hugging_face_router?
+              in .none?, .groq_compound_tools?, .hugging_face_router?
                 body
               in .mistral?
                 replay_target ? MistralBody.finalize(body) : MistralBody.apply(body)
@@ -369,6 +368,8 @@ module Crig
               in .llama_cpp?
                 refuse_llamacpp_tool_choice(body)
                 body
+              in .moonshot?
+                steer_moonshot_tool_choice(body)
               in .mira?
                 ContentArrayBody.apply(body, all_parts: true)
               in .perplexity?
@@ -421,36 +422,20 @@ module Crig
             # no workaround, and `required` is steered with an extra user turn,
             # so it reaches the model as a request rather than a rule it
             # ignores.
-            private def steer_moonshot_tool_choice(
-              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
-            ) : Crig::Providers::OpenAI::Chat::CompletionRequest
-              choice = typed.tool_choice
-              return typed unless choice
-
-              if choice.function?
-                raise Crig::EncodeError.request(
-                  "Moonshot does not support forcing a specific tool"
-                )
+            private def steer_moonshot_tool_choice(body : JSON::Any) : JSON::Any
+              map = body.as_h? || return body
+              choice = map["tool_choice"]?
+              name = choice.try(&.as_h?).try(&.["function"]?).try(&.as_h?).try(&.["name"]?).try(&.as_s?)
+              if name
+                raise Crig::EncodeError.request("Moonshot does not support forcing a specific tool")
               end
-              return typed unless choice.required?
+              return body unless choice.try(&.as_s?) == "required"
 
-              messages = typed.messages.dup
-              messages << Crig::Providers::OpenAI::Chat::Message.user(
-                Crig::OneOrMany(Crig::Providers::OpenAI::Chat::UserContent).one(
-                  Crig::Providers::OpenAI::Chat::UserContent.text(
-                    "Please select a tool to handle the current issue."
-                  )
-                )
-              )
-              Crig::Providers::OpenAI::Chat::CompletionRequest.new(
-                typed.model,
-                messages,
-                typed.tools,
-                Crig::Providers::OpenAI::Chat::ToolChoice.auto,
-                typed.temperature,
-                typed.max_tokens,
-                typed.additional_params,
-              )
+              map["tool_choice"] = JSON::Any.new("auto")
+              if messages = map["messages"]?.try(&.as_a?)
+                messages << JSON::Any.new({"role" => JSON::Any.new("user"), "content" => JSON::Any.new("Please select a tool to handle the current issue.")})
+              end
+              body
             end
 
             # Some sub-providers behind the Hugging Face router (Fireworks)

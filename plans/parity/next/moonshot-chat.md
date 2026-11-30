@@ -1,8 +1,13 @@
-# Next feature: Moonshot native Chat and vendor API
+# Completed feature recipe: Moonshot native Chat and vendor API
 
-**Status: not started.** Next atomic feature after Phase 6 slice 18 (llama.cpp).
-Read [the live roadmap](../../parity.md) and only Phase 6's current item/deferrals
-in [v44.md](../../v44.md). Updated 2026-11-29.
+**Status: complete (2026-11-29, Phase 6 slice 19).** Retained recipe/evidence.
+Native Chat and post-merge tool-choice policy landed on both regions. Vendor
+constructors return shared clients for both formats; old wrappers/builders and
+URL-fallback helpers are removed, with callers migrated. The shared Anthropic
+connection preserves its dialect; unsigned native thinking is separately owed
+in Phase 10 and its overstated ledger claim is corrected. Sixteen replay cases
+pass. Follow [the live roadmap](../../parity.md) for counts/order.
+Next: [Hugging Face Chat](huggingface-chat.md).
 
 ## Resume
 

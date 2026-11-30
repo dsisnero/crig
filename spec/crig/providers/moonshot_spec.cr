@@ -1,53 +1,32 @@
 require "../../spec_helper"
 
-# Moonshot's replay through the v0.43 wire: Moonshot replays only the reasoning
-# it issued (upstream #2580), joined across blocks the way the shared assistant
-# encoder spells it. The tool-choice rules its legacy builder carried
-# (a `required` choice steered with an extra user turn, a specific one refused)
-# now live on the wire and are characterized in
-# `spec/crig/providers/openai/wire/chat_dialect_rewrite_spec.cr`; the provider's
-# own requests are covered by `moonshot_wire_model_spec.cr`.
 private def moonshot_wire_body(model : String, request : Crig::Completion::Request::CompletionRequest) : JSON::Any
-  wire = chat_wire_config(provider: "moonshot", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.moonshot)
-    .chat(model)
-  encoded = wire.encode(request, Crig::Wire::Mode::Unary)
-  bytes = encoded.body.bytes || raise "a chat request body is bytes"
-  JSON.parse(String.new(bytes))
+  wire = Crig::Providers::Moonshot.new("key").config.chat(model)
+  prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+  JSON.parse(String.new(wire.encode(prepared, Crig::Wire::Mode::Unary).body.bytes || raise "body"))
+end
+
+private def moonshot_native_reasoning(text : String)
+  Crig::Completion::AssistantContent.reasoning(text).with_native(JSON.parse(%({"reasoning_content":#{text.to_json}})))
+end
+
+private def moonshot_native_turn(model : String, parts : Array(Crig::Completion::AssistantContent))
+  Crig::Completion::Message.assistant(Crig::Completion::AssistantMessage.new(parts, Crig::Completion::Origin.new("openai.chat", "moonshot", model), Crig::Completion::StopReason.stop))
 end
 
 describe Crig::Providers::Moonshot do
   it "preserves assistant reasoning alongside a replayed tool call" do
-    assistant = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("tool planning", Crig::Completion::Issuer.new("moonshot")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({}))).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-      ])
-    )
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Continue.")
-      .message(assistant)
-      .build
-
-    payload = moonshot_wire_body("kimi-k2-thinking", request)
-
-    payload["messages"].as_a.first["reasoning_content"].as_s.should eq("tool planning")
+    model = "kimi-k2-thinking"
+    assistant = moonshot_native_turn(model, [moonshot_native_reasoning("tool planning"), Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({})))])
+    tool = Crig::Completion::ToolDefinition.new("lookup", "lookup", JSON.parse(%({"type":"object","properties":{}})))
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Continue.").message(assistant).tools([tool]).build
+    moonshot_wire_body(model, request)["messages"][0]["reasoning_content"].as_s.should eq("tool planning")
   end
 
   it "joins replayed reasoning blocks with newlines" do
-    assistant = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("first thought", Crig::Completion::Issuer.new("moonshot")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::AssistantContent.reasoning("second thought", Crig::Completion::Issuer.new("moonshot")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::AssistantContent.text("done").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-      ])
-    )
-    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Continue.")
-      .message(assistant)
-      .build
-
-    payload = moonshot_wire_body("kimi-k2-thinking", request)
-
-    payload["messages"].as_a.first["reasoning_content"].as_s.should eq("first thought\nsecond thought")
+    model = "kimi-k2.5"
+    assistant = moonshot_native_turn(model, [moonshot_native_reasoning("first thought"), moonshot_native_reasoning("second thought"), Crig::Completion::AssistantContent.text("done")])
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Continue.").message(assistant).build
+    moonshot_wire_body(model, request)["messages"][0]["reasoning_content"].as_s.should eq("first thought\nsecond thought")
   end
 end

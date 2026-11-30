@@ -74,58 +74,103 @@ SSE
 end
 
 describe Crig::Providers::Moonshot do
-  it "supports client initialization and builders" do
-    client = Crig::Providers::Moonshot::Client.new("dummy-key")
-    built = Crig::Providers::Moonshot::Client.builder.api_key("dummy-key").build
-
-    client.api_key.token.should eq("dummy-key")
-    built.api_key.token.should eq("dummy-key")
-
-    # Anthropic-compatible client
-    anthropic = Crig::Providers::Moonshot::AnthropicClientBuilder.new("dummy-key").build
-    anthropic.inner.api_key.token.should eq("dummy-key")
-    anthropic.inner.base_url.should eq(Crig::Providers::Anthropic.normalize_anthropic_base_url(Crig::Providers::Moonshot::MOONSHOT_ANTHROPIC_BASE_URL))
+  it "constructs shared OpenAI and Anthropic clients with pinned defaults" do
+    client = Crig::Providers::Moonshot.new("key")
+    messages = Crig::Providers::Moonshot.anthropic_new("key")
+    client.should be_a(Crig::Providers::OpenAI::CompletionsClient)
+    messages.should be_a(Crig::Providers::Anthropic::Client)
+    client.base_url.should eq("https://api.moonshot.ai/v1")
+    messages.base_url.should eq("https://api.moonshot.ai/anthropic")
+    client.api_key.token.should eq("key")
+    messages.api_key.token.should eq("key")
+    messages.config.dialect.name.should eq("moonshot")
   end
 
-  it "supports global and china entrypoints" do
-    global = Crig::Providers::Moonshot::Client.builder.api_key("key").global.build
-    china = Crig::Providers::Moonshot::Client.builder.api_key("key").china.build
-
-    global.base_url.should eq(Crig::Providers::Moonshot::MOONSHOT_GLOBAL_API_BASE_URL)
-    china.base_url.should eq(Crig::Providers::Moonshot::MOONSHOT_API_BASE_URL)
-
-    # Anthropic entrypoints
-    anthropic_global = Crig::Providers::Moonshot::AnthropicClientBuilder.new("key").global.build
-    anthropic_china = Crig::Providers::Moonshot::AnthropicClientBuilder.new("key").china.build
-
-    anthropic_global.inner.base_url.should eq(Crig::Providers::Anthropic.normalize_anthropic_base_url(Crig::Providers::Moonshot::MOONSHOT_ANTHROPIC_BASE_URL))
-    anthropic_china.inner.base_url.should eq(Crig::Providers::Anthropic.normalize_anthropic_base_url(Crig::Providers::Moonshot::MOONSHOT_CHINA_ANTHROPIC_BASE_URL))
+  it "selects regions through configuration and exports the vendor constants" do
+    provider = Crig::Providers::Moonshot
+    Crig::Providers::Moonshot::GLOBAL_API_BASE_URL.should eq("https://api.moonshot.ai/v1")
+    Crig::Providers::Moonshot::CHINA_API_BASE_URL.should eq("https://api.moonshot.cn/v1")
+    Crig::Providers::Moonshot::ANTHROPIC_API_BASE_URL.should eq("https://api.moonshot.ai/anthropic")
+    Crig::Providers::Moonshot::CHINA_ANTHROPIC_API_BASE_URL.should eq("https://api.moonshot.cn/anthropic")
+    global = provider.new("key")
+    china = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::MOONSHOT_CHINA, "key").client
+    china.base_url.should eq(Crig::Providers::Moonshot::CHINA_API_BASE_URL)
+    global.config.dialect.name.should eq(china.config.dialect.name)
+    messages = provider.anthropic_new("key").config.with_base_url(Crig::Providers::Moonshot::CHINA_ANTHROPIC_API_BASE_URL).client
+    messages.base_url.should eq("https://api.moonshot.cn/anthropic")
+    messages.config.dialect.name.should eq("moonshot")
   end
 
-  it "normalizes openai bases to anthropic bases" do
-    Crig::Providers::Moonshot.normalize_anthropic_base_url(Crig::Providers::Moonshot::MOONSHOT_GLOBAL_API_BASE_URL)
-      .should eq("https://api.moonshot.ai/anthropic")
-    Crig::Providers::Moonshot.normalize_anthropic_base_url(Crig::Providers::Moonshot::MOONSHOT_API_BASE_URL)
-      .should eq("https://api.moonshot.cn/anthropic")
-    Crig::Providers::Moonshot.normalize_anthropic_base_url("https://proxy.example.com/v1")
-      .should eq("https://proxy.example.com/anthropic")
+  it "reads each format's own environment override without cross-format fallback" do
+    previous = {} of String => String?
+    %w[MOONSHOT_API_KEY MOONSHOT_API_BASE MOONSHOT_ANTHROPIC_API_BASE].each { |key| previous[key] = ENV[key]? }
+    begin
+      ENV["MOONSHOT_API_KEY"] = "env-key"
+      ENV["MOONSHOT_API_BASE"] = "https://china-proxy.invalid/v1"
+      ENV.delete("MOONSHOT_ANTHROPIC_API_BASE")
+      Crig::Providers::Moonshot.from_env.base_url.should eq("https://china-proxy.invalid/v1")
+      Crig::Providers::Moonshot.anthropic_from_env.base_url.should eq("https://api.moonshot.ai/anthropic")
+      ENV["MOONSHOT_ANTHROPIC_API_BASE"] = "https://messages-proxy.invalid/anthropic/v1/messages"
+      client = Crig::Providers::Moonshot.anthropic_from_env
+      client.base_url.should eq("https://messages-proxy.invalid/anthropic")
+      client.config.dialect.name.should eq("moonshot")
+      client.api_key.token.should eq("env-key")
+    ensure
+      previous.each do |key, value|
+        if value
+          ENV[key] = value
+        else
+          ENV.delete(key)
+        end
+      end
+    end
   end
 
-  it "normalize preserves existing anthropic base" do
-    Crig::Providers::Moonshot.normalize_anthropic_base_url("https://proxy.example.com/anthropic")
-      .should eq("https://proxy.example.com/anthropic")
+  it "preserves configured Anthropic dialect version and betas through the shared client" do
+    config = Crig::Providers::Moonshot.anthropic_new("key").config.with_version("2023-06-01").with_beta("configured-beta")
+    client = Crig::Providers::Anthropic::Client.from_config(config)
+    client.config.dialect.should eq(Crig::Providers::Anthropic::Wire::Dialects::MOONSHOT)
+    client.config.betas.should eq(["configured-beta"])
+    wire = client.completion(Crig::Providers::Moonshot::KIMI_K3).wire
+    wire.describe.name.should eq("moonshot")
+    wire.describe.api.should eq("anthropic.messages")
   end
 
-  it "anthropic primary override wins" do
-    result = Crig::Providers::Moonshot.resolve_anthropic_base_override(
-      "https://primary.example.com/anthropic",
-      "https://api.moonshot.cn/v1",
-    )
-    result.should eq("https://primary.example.com/anthropic")
+  it "sends both native formats with their own routes credentials and origins" do
+    seen = [] of {String, String?, String?, JSON::Any}
+    http = HTTP::Server.new do |context|
+      body = JSON.parse(context.request.body.try(&.gets_to_end) || "{}")
+      seen << {context.request.path, context.request.headers["Authorization"]?, context.request.headers["x-api-key"]?, body}
+      context.response.content_type = "application/json"
+      if context.request.path == "/v1/chat/completions"
+        context.response.print(%({"id":"chat-1","object":"chat.completion","model":"reported","choices":[{"index":0,"message":{"role":"assistant","content":"chat"},"finish_reason":"stop"}]}))
+      else
+        context.response.print(%({"id":"msg-1","type":"message","role":"assistant","model":"reported","content":[{"type":"text","text":"messages"}],"stop_reason":"end_turn","usage":{"input_tokens":2,"output_tokens":1}}))
+      end
+    end
+    address = http.bind_tcp("127.0.0.1", 0)
+    spawn { http.listen }
+    root = "http://127.0.0.1:#{address.port}"
+    chat = Crig::Providers::Moonshot.new("chat-key").config.with_base_url(root + "/v1").client
+    messages = Crig::Providers::Moonshot.anthropic_new("messages-key").config.with_base_url(root + "/anthropic").client
+    request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("q").build
+    answer = chat.completion("effective").call(request)
+    reply = messages.completion("effective").call(request)
+    answer.choice.first.text.try(&.text).should eq("chat")
+    reply.choice.first.text.try(&.text).should eq("messages")
+    [answer, reply].each do |response|
+      response.origin.provider.should eq("moonshot")
+      response.origin.model.should eq("effective")
+      response.origin.response_model.should eq("reported")
+    end
+    seen.map(&.[0]).should eq(["/v1/chat/completions", "/anthropic/v1/messages"])
+    seen[0][1].should eq("Bearer chat-key")
+    seen[0][2].should be_nil
+    seen[1][1].should be_nil
+    seen[1][2].should eq("messages-key")
+    seen[1][3]["max_tokens"].as_i.should eq(4096)
+    http.close
   end
-
-  # The typed request's cells (steering, refusal, sync/stream bodies) moved to
-  # `moonshot_wire_model_spec.cr` when the model switched onto the v0.43 wire.
 end
 
 describe Crig::Providers::XiaomiMimo do

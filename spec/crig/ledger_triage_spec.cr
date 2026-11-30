@@ -363,7 +363,8 @@ require "../spec_helper"
 # Then 667 -> 666 with Phase 6 slice 16: the original shared Chat raw-tools test.
 # Then 666 -> 665 with Phase 6 slice 17: Mira's pinned provider-name API.
 # Then 665 -> 664 with Phase 6 slice 18: llama.cpp's pinned provider-name API.
-private LEDGER_UNTRIAGED_LIMIT = 664
+# Then 664 -> 663 with Phase 6 slice 19: concrete unsigned-thinking triage into Phase 10.
+private LEDGER_UNTRIAGED_LIMIT = 663
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

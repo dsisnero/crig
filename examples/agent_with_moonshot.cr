@@ -5,16 +5,16 @@ module Crig::Examples::AgentWithMoonshot
   CONTEXT_PREAMBLE = "Definition of a *glarb-glarb*: A glarb-glarb is an ancient tool used by the ancestors of the inhabitants of planet Jiro to farm the land."
 
   def self.partial_agent(
-    client : Crig::Providers::Moonshot::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::Moonshot::KIMI_K3,
-  ) : Crig::AgentBuilder(Crig::Providers::Moonshot::CompletionModel)
+  ) : Crig::AgentBuilder(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
   end
 
   def self.build_basic_agent(
-    client : Crig::Providers::Moonshot::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::Moonshot::KIMI_K3,
-  ) : Crig::Agent(Crig::Providers::Moonshot::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     partial_agent(client, model)
       .preamble(BASIC_PREAMBLE)
       .temperature(0.5)
@@ -23,9 +23,9 @@ module Crig::Examples::AgentWithMoonshot
   end
 
   def self.build_context_agent(
-    client : Crig::Providers::Moonshot::Client,
+    client : Crig::Providers::OpenAI::CompletionsClient,
     model : String = Crig::Providers::Moonshot::KIMI_K3,
-  ) : Crig::Agent(Crig::Providers::Moonshot::CompletionModel)
+  ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
       .preamble(CONTEXT_PREAMBLE)
       .build

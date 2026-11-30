@@ -977,7 +977,7 @@ end
 
 describe Crig::Examples::AgentWithMoonshot, tags: %w[examples agent_with_moonshot] do
   it "builds the upstream basic moonshot agent helper" do
-    client = Crig::Providers::Moonshot::Client.new("test-key")
+    client = Crig::Providers::Moonshot.new("test-key")
     agent = Crig::Examples::AgentWithMoonshot.build_basic_agent(client)
 
     agent.model.model.should eq(Crig::Providers::Moonshot::KIMI_K3)
@@ -987,7 +987,7 @@ describe Crig::Examples::AgentWithMoonshot, tags: %w[examples agent_with_moonsho
   end
 
   it "builds the upstream moonshot context agent helper" do
-    client = Crig::Providers::Moonshot::Client.new("test-key")
+    client = Crig::Providers::Moonshot.new("test-key")
     agent = Crig::Examples::AgentWithMoonshot.build_context_agent(client)
 
     agent.model.model.should eq(Crig::Providers::Moonshot::KIMI_K3)

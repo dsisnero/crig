@@ -94,6 +94,11 @@ module Crig
           Wire::Messages.new(self, model)
         end
 
+        # Connect this dialect to the shared native Messages client.
+        def client : Client
+          Client.new(self)
+        end
+
         # The credential-check wire (upstream `AnthropicConfig::verify`),
         # rebuilt from this configuration rather than a live client.
         def verify : Wire::Verify

@@ -177,7 +177,7 @@ module Crig
         # Anthropic dialect. It is data a host may store, and the credential is
         # never written out.
         def config : AnthropicConfig
-          AnthropicConfig.new(
+          @vendor_config || AnthropicConfig.new(
             @api_key.secret,
             @base_url,
             @anthropic_version,
@@ -189,7 +189,7 @@ module Crig
         # A client from a stored configuration. A reloaded configuration carries
         # no credential, so the client sends none until one is supplied again.
         def self.from_config(config : AnthropicConfig) : self
-          new(AnthropicKey.new(config.api_key), config.base_url, config.version, config.betas.dup)
+          new(config)
         end
 
         # The request headers every Messages-format endpoint takes (upstream
@@ -267,3 +267,5 @@ module Crig
     end
   end
 end
+
+require "./client/native"

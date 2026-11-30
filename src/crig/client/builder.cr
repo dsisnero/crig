@@ -100,7 +100,7 @@ module Crig
                   in .hyperbolic?
                     -> { AnyClient.new(Crig::Providers::Hyperbolic::Client.from_env) }
                   in .moonshot?
-                    -> { AnyClient.new(Crig::Providers::Moonshot::Client.from_env) }
+                    -> { AnyClient.new(Crig::Providers::Moonshot.from_env) }
                   in .mira?
                     -> { AnyClient.new(Crig::Providers::Mira.from_env) }
                   in .mistral?
