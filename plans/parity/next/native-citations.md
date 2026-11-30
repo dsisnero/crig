@@ -1,6 +1,9 @@
 # Next feature: canonical citations and indexed writer projection
 
-**Status: not started.** Phase 6 slice 30, after native Responses decoder slice 29.
+**Status: complete (2026-11-30).** Phase 6 slice 30. Canonical types,
+writer backfill and Responses projection are committed together. Resume from
+[Chat native decoder adoption](chat-native-decoder.md). The text below is the
+completed slice's bounded scope, retained as evidence.
 Read `plans/parity.md` first. Run the four baseline gates using
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`; HTTP specs need localhost, not
 live credentials. Preserve unrelated `.env.enc.json` and `shard.lock`.

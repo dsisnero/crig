@@ -16,6 +16,14 @@ module Crig::Wire
       @shared.fold.edit_item(@shared.items, index, &edit)
     end
 
+    def cite(index : UInt64, citation : WireCitation) : Nil
+      @shared.fold.cite_item(@shared.items, index, [citation], false)
+    end
+
+    def set_citations(index : UInt64, citations : Array(WireCitation)) : Nil
+      @shared.fold.cite_item(@shared.items, index, citations, true)
+    end
+
     def close(index : UInt64) : Nil
       @shared.fold.close_item(@shared.items, index, false)
     end

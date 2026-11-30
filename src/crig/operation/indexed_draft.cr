@@ -15,6 +15,7 @@ module Crig::Operation
     property? started : Bool = false
     getter arguments : Arguments = Arguments.new
     property streamed : Int32 = 0
+    property citations : Array(Crig::Wire::WireCitation) = [] of Crig::Wire::WireCitation
 
     def initialize(@part : Crig::Streaming::Part, @block : Block, @item : JSON::Any)
       @id = @block.id

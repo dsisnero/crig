@@ -663,8 +663,8 @@ module Crig
         type = object["type"]?.try(&.as_s?) || raise MessageError.new("Tool-result content requires a type tag")
         case type
         when "text"
-          content_text = object["text"]?.try(&.as_s?) || raise MessageError.new("Tool-result text content requires text")
-          text(content_text, object["additional_params"]?)
+          object["text"]?.try(&.as_s?) || raise MessageError.new("Tool-result text content requires text")
+          new(Kind::Text, text: Text.from_json(value.to_json))
         when "json"
           json(object["value"]? || raise MessageError.new("Tool-result JSON content requires value"))
         when "image"

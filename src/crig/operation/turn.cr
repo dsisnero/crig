@@ -835,3 +835,5 @@ module Crig
 end
 
 require "./turn/indexed"
+
+require "./turn/indexed_citations"

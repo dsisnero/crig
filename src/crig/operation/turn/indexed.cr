@@ -226,7 +226,8 @@ module Crig::Operation
       content = case draft.block.kind
                 in .text?
                   return if draft.text.empty? && item.raw.nil?
-                  Crig::Completion::AssistantContent.text(draft.text)
+                  text = Crig::Completion::Text.new(draft.text).attach_citations([] of Crig::Completion::Citation, draft.citations)
+                  Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Text, text: text)
                 in .reasoning?
                   return if draft.text.empty? && !draft.block.redacted? && item.raw.nil?
                   Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: indexed_reasoning(draft))

@@ -370,7 +370,8 @@ require "../spec_helper"
 # Then 658 -> 654 with Phase 6 slice 26: four exact ChatGPT Responses option cells.
 # Then 654 -> 651 with Phase 6 slice 28: exact sparse/named stream-start cells.
 # Then 651 -> 638 with Phase 6 slice 29: nine Responses history and four argument-stream cells.
-private LEDGER_UNTRIAGED_LIMIT = 638
+# Then 638 -> 606 with Phase 6 slice 30: canonical citation vocabulary and exact citation cells.
+private LEDGER_UNTRIAGED_LIMIT = 606
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

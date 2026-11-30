@@ -1,3 +1,4 @@
+require "./responses_citations"
 require "json"
 require "./event"
 require "./classifier"
@@ -175,15 +176,15 @@ module Crig::Providers::OpenAI
       text = N.text(item)
       if text.empty?
         if !slot.text.empty? && slot.field != "reasoning"
-          return N.stating(item, slot.kind, slot.text)
+          item = N.stating(item, slot.kind, slot.text)
         end
       elsif text.starts_with?(slot.text)
         writer.push(slot.at, text.byte_slice(slot.text.bytesize, text.bytesize - slot.text.bytesize))
       else
         writer.restate(slot.at, text)
       end
-      # Canonical citation projection is registered in Phase 6; the native
-      # item retains every annotation until cite/set_citations are adopted.
+      citations = N.citations(item)
+      writer.set_citations(slot.at, citations) if slot.kind.message? && !citations.empty?
       item
     end
 

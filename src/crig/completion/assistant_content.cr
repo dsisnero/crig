@@ -213,8 +213,8 @@ module Crig
                 when "opaque"
                   new(Kind::Opaque, opaque: Opaque.from_json(value.to_json))
                 when "text"
-                  text = object["text"]?.try(&.as_s?) || raise MessageError.new("Tagged assistant text content requires text")
-                  self.text(text, object["additional_params"]?)
+                  object["text"]?.try(&.as_s?) || raise MessageError.new("Tagged assistant text content requires text")
+                  new(Kind::Text, text: Text.from_json(value.to_json))
                 when "toolcall"
                   new(Kind::ToolCall, tool_call: ToolCall.from_json(value.to_json))
                 when "reasoning"

@@ -1,8 +1,13 @@
+require "./citations"
+
 module Crig
   module Completion
     struct Text
       @[JSON::Field(emit_null: false)]
       property native : Native? = nil
+
+      @[JSON::Field(key: "citations", emit_null: false)]
+      @stored_citations : Citations? = nil
 
       include JSON::Serializable
 
@@ -17,9 +22,11 @@ module Crig
         text = ""
         add_params = nil.as(JSON::Any?)
         native = nil.as(Native?)
+        citations = nil.as(Citations?)
 
         pull.read_object do |key|
           case key
+          when "citations"         then citations = Citations.lenient(pull.read_raw)
           when "native"            then native = Native.lenient(JSON::Any.new(pull))
           when "text"              then text = pull.read_string
           when "additional_params" then add_params = JSON::Any.new(pull)
@@ -30,9 +37,13 @@ module Crig
         value = new(text, add_params)
 
         value.native = native
+        value.stored_citations = citations
+        value.check_citations
 
         value
       end
+
+      protected setter stored_citations
 
       def self.from(text : String) : self
         new(text)
@@ -45,6 +56,7 @@ module Crig
           json.field "native", native
         end
         json.field "text", @text
+        json.field "citations", @stored_citations if @stored_citations
         if params = @additional_params
           json.field "additional_params", params
         end
@@ -52,3 +64,5 @@ module Crig
     end
   end
 end
+
+require "./text_citations"
