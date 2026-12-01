@@ -1,7 +1,8 @@
 # crig Parity Roadmap
 
-Read this file at the start of a session. Follow only the links needed for the
-current feature; historical notes are not part of the resume checklist.
+Read this file at the start of a session. Execute a whole feature chunk, including
+its consumers, original tests and retirement. Historical slices are evidence;
+small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
@@ -10,8 +11,10 @@ current feature; historical notes are not part of the resume checklist.
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Named Chat/Responses/Messages adopters and Gemini REST now use native history
   and decoding. Remaining public typed/provider consumers stay explicitly owned.
-- **Next up:** original opaque/restatement writer cells, followed by
-  remaining provider-native adoption, legacy streams and source guards.
+- **Next up:** **6A — native completion streams and history**: finish writer
+  restatement/read-back, public native streams, malformed tool feedback, agent
+  continuation/rollback and the runtime adoption guard together. Then 6B provider
+  round trips and 6C canonical storage/Phase 6 signoff.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -27,7 +30,8 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: opaque/restatement writer cells](parity/next/indexed-writer-restatement.md) | **not started** — reconcile original opaque restatement and item read-back assertions |
+| [Next: native completion streams and history](parity/next/native-completion-streams.md) | **not started** — complete feature chunk 6A across writer, public streams, agent recovery and runtime guard |
+| [Feature chunks](parity/feature-chunks.md) | **active execution plan** — substantial capabilities and exit conditions for remaining Phases 6–16 |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -58,27 +62,47 @@ prefixes. A shared decoder runs writer programs through the driver and validates
 the resulting transcripts. All pass on the existing implementation; no production
 change was needed. The prior changed-ID original now uses the indexed path too.
 
-**Pick up next: original opaque/restatement writer cells.**
-Follow [the bounded handoff](parity/next/indexed-writer-restatement.md). Reconcile
-three original opaque/restatement/item read-back cells against the shared writer.
-This verifies the Phase 6 substrate; Phase 7 keeps wider agent/retirement ownership.
-Remaining provider adopters, stream retirement and adoption guards follow.
-Full UInt64 provider JSON/Usage remains Phase 9; effect-memory reading stays Phase 14.
+**Plan revision — 2026-12-01:** future work uses feature-sized chunks. The
+completed code checkpoint remains slice 38 (`4dfee4f`); no additional parity rows
+are claimed by this regrouping. Phase numbers and per-phase ownership stay intact.
 
-Four gates pass: 703 lint files, 5,322 examples and 4,066 rows;
+**Pick up next: 6A — native completion streams and history.**
+Follow [the feature handoff](parity/next/native-completion-streams.md). Finish the
+three remaining writer originals **and** public native streaming, malformed tool
+feedback, folded agent continuation/rollback and the runtime adoption guard as
+one capability. A green batch of writer tests is an internal checkpoint. Continue
+through the integration and retirement criteria before calling the feature done.
+
+Four gates and no-codegen build last passed at the code checkpoint:
+703 lint files, 5,322 examples, 4,066 rows;
 log `/private/tmp/crig-writer-sequences-gates.log`, cache
 `/private/tmp/crig-gate-cache`. Inventory: 3,380 ported / 167 divergences /
-519 missing; ceiling 510. No-codegen build is green.
+519 missing; ceiling 510. This plan-only revision changes no implementation status.
 
-### Next up (ordered candidates)
+### Work size and execution rule
 
-1. Original opaque/restatement writer cells; retain every adopted
-   decoder/history family, citation, document and real-driver capture suite.
-2. Other native decoders and source adoption guards.
-   Retire legacy stream/typed readers with actual consumers; synthetic native
-   attachments do not sign off original decoder or runtime history tests.
-3. Phases 7–14 consume the shared substrate and wire the remaining provider
-   options. Phases 15–16 close non-core scope, corpus reconciliation and release.
+An ordinary `continue` completes the next **whole feature chunk**: implementation,
+actual consumers, exact upstream tests, obsolete-path retirement, parity updates
+and gates, committed atomically. Do not stop at one helper, a few tests, a ledger
+cleanup or one half of a provider round trip. Use those as checkpoints and keep
+working. Split only at an independently usable capability or a real dependency
+boundary, with the remaining scope and exit criteria recorded. Interrupted work
+resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
+
+### Next up (feature chunks, in order)
+
+| Chunk | Complete capability / exit condition |
+| --- | --- |
+| **6A — Native completion streams and history** | Writer originals + public native streams + malformed tool feedback + agent continuation/rollback; folded runtime history and its adoption guard proven end to end |
+| **6B — Remaining native provider round trips** | Each remaining protocol adopted through target/preparation, request encoding, unary/streamed decoding, actual history replay and retirement of its affected legacy consumers; one whole API family per feature |
+| **6C — Canonical storage and Phase 6 signoff** | Core native message/response serde and identities finished, obsolete issuer/metadata/positional paths retired, remaining Phase 6 debt reconciled and both global adoption guards passing |
+| **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
+| **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
+
+The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
+boundaries. Keep distinct full UInt64 provider JSON/Usage work in Phase 9 and
+nested effect-history work in Phase 14. Pending dependencies keep their owning
+phase open; planning a larger chunk does not waive any assertion or source guard.
 
 ### Gate baseline
 
@@ -130,7 +154,8 @@ the [history index](parity/history/README.md).
 3. Sweep the feature with `chiasmus_search`, read the hits and the ledger's
    source/spec refs, then run the four gates. If semantic search is unavailable,
    use `rg` plus all named refs and record the name-based sweep in the commit.
-4. Port tests red before green; preserve the pinned behavior. Run the four gates,
+4. Complete the whole next feature chunk; small test batches are checkpoints.
+   Port tests red before green; preserve the pinned behavior. Run the four gates,
    update inventory and all three live plans, register any deferred behavior in
    its owning phase with source/stand-in/spec refs, and commit one atomic feature.
 5. Keep this file to the live state, next feature, gate counts and links. **Target

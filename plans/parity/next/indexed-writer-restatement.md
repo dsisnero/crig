@@ -1,6 +1,9 @@
 # Next feature: original opaque/restatement writer cells
 
-**Status: not started.** Phase 6 slice 39, following writer sequences slice 38.
+**Status: superseded as a standalone stage (2026-12-01).** These uncompleted
+assertions are a checkpoint within [feature 6A](native-completion-streams.md),
+not a separate slice 39 deliverable. Continue through that feature's runtime,
+public stream, feedback, retirement and guard criteria before stopping.
 Read `plans/parity.md` first. Preserve unrelated `.env.enc.json` and `shard.lock`.
 Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
