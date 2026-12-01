@@ -84,7 +84,7 @@ module Crig
     def self.lenient_u64(value : JSON::Any?) : Int64?
       return unless value
 
-      if index = value.as_i?
+      if index = value.as_i64?
         index >= 0 ? index.to_i64 : nil
       elsif number = value.as_f?
         number >= 0.0 && number.trunc == number ? number.to_i64 : nil

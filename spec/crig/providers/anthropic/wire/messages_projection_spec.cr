@@ -99,10 +99,10 @@ describe Crig::Providers::Anthropic::Wire::MessagesProjection do
     messages_usage(attempt).input_tokens.should eq(20)
   end
 
-  it "reports thinking tokens only when the usage report carries a details object" do
+  it "reports thinking tokens only when the usage report carries the counter" do
     with_details = messages_projection_attempt
     project_messages(%({"usage":{"output_tokens_details":{}}}), with_details)
-    messages_usage(with_details).reasoning_tokens.should eq(0)
+    messages_usage(with_details).reasoning_tokens.should be_nil
 
     without_details = messages_projection_attempt
     project_messages(%({"usage":{"input_tokens":1}}), without_details)

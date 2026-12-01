@@ -37,11 +37,13 @@ module Crig
           )
 
           # Moonshot's Anthropic-format endpoint.
-          MOONSHOT = Dialect.compatible(
+          MOONSHOT = Dialect.new(
             "moonshot",
             "https://api.moonshot.ai/anthropic",
             "MOONSHOT_API_KEY",
             "MOONSHOT_ANTHROPIC_API_BASE",
+            "request-id",
+            Quirks.new(MaxTokens.fixed(4_096), false, unsigned_thinking: true),
           )
 
           # Xiaomi MiMo's Anthropic-format endpoint. Its root already names the

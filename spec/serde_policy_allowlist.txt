@@ -25,10 +25,7 @@ crig/providers/anthropic/streaming.cr | JSON.parse(stream_payload.to_json).to_js
 crig/providers/anthropic/streaming.cr | PartialUsage.from_json(hash["usage"].to_json), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
 
 # --- crig/providers/anthropic/wire/messages_decoder.cr
-crig/providers/anthropic/wire/messages_decoder.cr | JSON.parse(text) | The Messages classifier: the frame's text becomes a `MessagesEvent`, which is this file's one job.
-crig/providers/anthropic/wire/messages_decoder.cr | StreamingEvent.from_json_value(document) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
-crig/providers/anthropic/wire/messages_decoder.cr | Content.from_json_value(block) | A classified reply subdocument (usage or content); no frame routing decision is made here.
-crig/providers/anthropic/wire/messages_decoder.cr | PartialUsage.from_json(value.to_json) } | A classified reply subdocument (usage or content); no frame routing decision is made here.
+crig/providers/anthropic/wire/messages_decoder.cr | JSON.parse(raw) | Inside the shared classify_tagged_frame callback only: decode the classified bytes into raw MessagesEvent fields; routing and corrupt/unknown policy remain in Internal::Wire.
 
 # --- crig/providers/anthropic/wire/messages_projection.cr
 crig/providers/anthropic/wire/messages_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.

@@ -175,7 +175,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     response.usage.input_tokens.should eq(14)
     response.usage.output_tokens.should eq(6)
     response.model.should eq("claude-haiku-4-5-20251001")
-    response.message_id.should eq("msg_REDACTED_1")
+    response.origin.response_id.should eq("msg_REDACTED_1")
     response.finish_reason.try(&.kind.stop?).should be_true
     response.provider.should eq("anthropic")
   end
@@ -320,7 +320,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     reasoning = finish.choice.compact_map { |part| part.kind.reasoning? ? part.reasoning : nil }
     reasoning.size.should eq(1)
     reasoning[0].display_text.should eq("weighing it")
-    reasoning[0].content.first.signature.should eq("sig-1")
+    finish.choice.find(&.kind.reasoning?).try(&.native_item.try(&.["signature"]?.try(&.as_s?))).should eq("sig-1")
     finish.choice.last.text.not_nil!.text.should eq("an answer")
     finish.usage.output_tokens.should eq(4)
   end
@@ -357,7 +357,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
 
     calls = finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("toolu_1")
+    calls[0].id.should eq("toolu_1")
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     finish.finish_reason.try(&.kind.tool_calls?).should be_true

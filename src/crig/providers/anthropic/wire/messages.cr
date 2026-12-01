@@ -150,7 +150,7 @@ module Crig
 
           # The decoder for one reply from this dialect.
           def decoder : Crig::Wire::Decoder(Op, MessagesEvent, Frame, Writer)
-            MessagesDecoder.new(@provider.dialect.name)
+            MessagesDecoder.new(@provider.dialect.quirks.unsigned_thinking?)
           end
 
           # The stored form (upstream's derive): the configuration, the model,

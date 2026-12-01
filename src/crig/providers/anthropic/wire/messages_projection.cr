@@ -1,4 +1,5 @@
 require "json"
+require "./messages_counts"
 require "../../../observe/adapter_event"
 require "../../../observe/adapter_usage"
 require "../../../observe/adapter_verdict"
@@ -67,25 +68,13 @@ module Crig
           end
 
           private def self.usage_snapshot(usage : Hash(String, JSON::Any)) : Crig::Observe::AdapterUsage
+            counts = MessagesCounts.new(JSON::Any.new(usage))
             Crig::Observe::AdapterUsage.new(
-              input_tokens: Crig::Observe.lenient_count(usage["input_tokens"]?),
-              output_tokens: Crig::Observe.lenient_count(usage["output_tokens"]?),
-              cached_input_tokens: Crig::Observe.lenient_count(
-                usage["cache_read_input_tokens"]?
-              ),
-              reasoning_tokens: thinking_tokens(usage["output_tokens_details"]?),
+              input_tokens: counts.input,
+              output_tokens: counts.output,
+              cached_input_tokens: counts.cache_read,
+              reasoning_tokens: counts.thinking,
             )
-          end
-
-          # The thinking count a usage report carries: a present details object
-          # with no count reports zero, as upstream's defaulted `thinking_tokens`
-          # does; an absent one reports nothing.
-          private def self.thinking_tokens(details : JSON::Any?) : Int64?
-            hash = details.try(&.as_h?)
-            return unless hash
-
-            count = hash["thinking_tokens"]?.try(&.as_i?)
-            count ? count.to_i64 : 0_i64
           end
         end
       end

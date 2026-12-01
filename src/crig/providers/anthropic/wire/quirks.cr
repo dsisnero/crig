@@ -18,11 +18,13 @@ module Crig
           # unchanged.
           getter? strict_tool_schemas : Bool
           getter tool_input_streaming : ToolInputStreaming
+          getter? unsigned_thinking : Bool
 
           def initialize(
             @max_tokens : MaxTokens = MaxTokens.by_model,
             @strict_tool_schemas : Bool = true,
             @tool_input_streaming : ToolInputStreaming = ToolInputStreaming::Eager,
+            @unsigned_thinking : Bool = false,
           )
           end
 

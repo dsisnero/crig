@@ -52,14 +52,15 @@ module Crig
 
           # ameba:disable Metrics/CyclomaticComplexity
           private def absorb_event(event : MessagesEvent) : Nil
-            if document = event.document
+            if event.kind == "message"
+              document = event.fields
               # A whole reply is the document as sent.
               @message = document.as_h?.try(&.dup)
               @inputs.clear
               return
             end
 
-            fields = event.fields || return
+            fields = event.fields
             case fields["type"]?.try(&.as_s?) || ""
             when "message_start"
               if start = fields["message"]?.try(&.as_h?)
@@ -172,9 +173,9 @@ module Crig
             message["usage"] = JSON::Any.new(usage)
             # Zero input is how some gateways leave the count out of
             # `message_delta`, as the decoder reads it.
-            started = usage["input_tokens"]?.try(&.as_i?).try(&.>=(1_i64)) || false
+            started = usage["input_tokens"]?.try(&.as_i64?).try(&.>=(1_i64)) || false
             terminal.each do |key, value|
-              next if key == "input_tokens" && started && value.as_i? && value.as_i? == 0
+              next if key == "input_tokens" && started && value.as_i64? && value.as_i64? == 0
 
               fold(usage, key, value)
             end
