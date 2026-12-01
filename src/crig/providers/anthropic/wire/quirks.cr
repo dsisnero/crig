@@ -1,4 +1,5 @@
 require "./max_tokens"
+require "./tool_input_streaming"
 
 module Crig
   module Providers
@@ -16,10 +17,12 @@ module Crig
           # schemas. A gateway that does not leaves Rig-generated tools
           # unchanged.
           getter? strict_tool_schemas : Bool
+          getter tool_input_streaming : ToolInputStreaming
 
           def initialize(
             @max_tokens : MaxTokens = MaxTokens.by_model,
             @strict_tool_schemas : Bool = true,
+            @tool_input_streaming : ToolInputStreaming = ToolInputStreaming::Eager,
           )
           end
 

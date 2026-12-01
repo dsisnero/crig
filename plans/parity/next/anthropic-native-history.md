@@ -1,6 +1,8 @@
 # Next feature: Anthropic Messages native history target and request encoding
 
-**Status: not started.** Phase 6 slice 33, after stored-history readers slice 32.
+**Status: complete (2026-11-30).** Phase 6 slice 33. Next work is
+[Messages indexed native decoder/citations](anthropic-native-decoder.md).
+The checklist below records this bounded feature, after stored-history slice 32.
 Read `plans/parity.md` first. Run the four baseline gates with
 `CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`; HTTP tests need localhost.
 Preserve unrelated `.env.enc.json` and `shard.lock`.

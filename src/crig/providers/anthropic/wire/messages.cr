@@ -1,6 +1,9 @@
 require "http/client"
 require "uri"
 require "./dialects"
+require "./messages_replay_target"
+require "./messages_body"
+require "./tool_input_streaming"
 require "./messages_decoder"
 require "./messages_projection"
 require "../../internal/log_target"
@@ -19,7 +22,7 @@ module Crig
       module Wire
         # The Messages wire (upstream `wire::Messages`, #2538, #2548):
         # `POST {base_url}/v1/messages` with the provider's own headers, one
-        # body built through the ported request types, and a decoder that folds
+        # body built through the native history contract, and a decoder that folds
         # the reply into the turn.
         #
         # The body defaults `max_tokens` from the dialect, exactly as upstream
@@ -70,6 +73,7 @@ module Crig
           # Whether rig-generated tools ask for the provider's strict
           # validation.
           getter? strict_tools : Bool
+          getter tool_input_streaming : ToolInputStreaming
 
           def initialize(
             @provider : AnthropicConfig,
@@ -78,8 +82,10 @@ module Crig
             @strict_tools : Bool = false,
             @static_prefix_cache_ttl : CacheTtl? = nil,
             default_max_tokens : Int32? = nil,
+            tool_input_streaming : ToolInputStreaming? = nil,
           )
             @default_max_tokens = default_max_tokens || @provider.dialect.default_max_tokens(@model)
+            @tool_input_streaming = tool_input_streaming || @provider.dialect.quirks.tool_input_streaming
           end
 
           # The provider the dialect names, the model, and what the model
@@ -100,11 +106,15 @@ module Crig
                     )
                 )
               )
+              .replay(replay_target)
+          end
+
+          def replay_target : MessagesReplayTarget
+            MessagesReplayTarget.new(self)
           end
 
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-            body = body(request)
-            body = stream_body(body) if mode.streaming?
+            body = MessagesBody.new(self).build(request, mode.streaming?)
             Crig::Providers::Internal.trace_json(
               Crig::Providers::Internal::LogTarget::Completions,
               "Anthropic completion request",
@@ -117,6 +127,16 @@ module Crig
             http_request = HTTP::Request.new("POST", url.request_target)
             http_request.headers["Content-Type"] = "application/json"
             @provider.headers.each { |name, value| http_request.headers[name] = value }
+            betas = @provider.betas.dup
+            if replay_target.drops_unbound?(request.model || @model, body["thinking"]?)
+              flag = "thinking-binding-controls-2026-08-01"
+              betas << flag unless betas.includes?(flag)
+            end
+            if !request.tools.empty? && @tool_input_streaming.beta_header?
+              flag = "fine-grained-tool-streaming-2025-05-14"
+              betas << flag unless betas.includes?(flag)
+            end
+            http_request.headers["anthropic-beta"] = betas.join(",") unless betas.empty?
 
             Crig::Wire::Encoded.new(
               http_request,
@@ -144,6 +164,7 @@ module Crig
               json.field("prompt_caching", @prompt_caching)
               json.field("static_prefix_cache_ttl", @static_prefix_cache_ttl.try(&.to_wire))
               json.field("strict_tools", @strict_tools)
+              json.field("tool_input_streaming", @tool_input_streaming)
             end
           end
 
@@ -164,6 +185,7 @@ module Crig
               strict_tools: object["strict_tools"]?.try(&.as_bool?) || false,
               static_prefix_cache_ttl: read_ttl(object["static_prefix_cache_ttl"]?),
               default_max_tokens: object["default_max_tokens"]?.try(&.as_i?).try(&.to_i32),
+              tool_input_streaming: object.has_key?("tool_input_streaming") ? ToolInputStreaming.from_json(object["tool_input_streaming"].to_json) : ToolInputStreaming::Eager,
             )
           end
 
@@ -202,11 +224,16 @@ module Crig
             copy(static_prefix_cache_ttl: ttl)
           end
 
+          def with_tool_input_streaming(value : ToolInputStreaming) : self
+            copy(tool_input_streaming: value)
+          end
+
           private def copy(
             default_max_tokens : Int32? = @default_max_tokens,
             prompt_caching : Bool = @prompt_caching,
             strict_tools : Bool = @strict_tools,
             static_prefix_cache_ttl : CacheTtl? = @static_prefix_cache_ttl,
+            tool_input_streaming : ToolInputStreaming = @tool_input_streaming,
           ) : self
             self.class.new(
               @provider,
@@ -215,67 +242,8 @@ module Crig
               strict_tools: strict_tools,
               static_prefix_cache_ttl: static_prefix_cache_ttl,
               default_max_tokens: default_max_tokens,
+              tool_input_streaming: tool_input_streaming,
             )
-          end
-
-          # The typed body, with the default `max_tokens` applied.
-          private def body(request : Op::Request) : JSON::Any
-            prepared = if request.max_tokens.nil?
-                         if max_tokens = @default_max_tokens
-                           Crig::Completion::Request::CompletionRequest.new(
-                             request.chat_history,
-                             model: request.model,
-                             preamble: request.preamble,
-                             documents: request.documents,
-                             tools: request.tools,
-                             temperature: request.temperature,
-                             max_tokens: max_tokens.to_i64,
-                             tool_choice: request.tool_choice,
-                             additional_params: request.additional_params,
-                             output_schema: request.output_schema,
-                           )
-                         else
-                           raise Crig::EncodeError.request("`max_tokens` must be set for Anthropic")
-                         end
-                       else
-                         request
-                       end
-
-            Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(
-              Crig::Providers::Anthropic::AnthropicRequestParams.new(
-                @model,
-                prepared,
-                @prompt_caching,
-                # Constrained tool schemas are the dialect's to grant: a gateway
-                # that does not implement them leaves rig-generated schemas
-                # unchanged (upstream `strict_tools && quirks.strict_tool_schemas`).
-                strict_tools_granted?,
-                static_prefix_cache_ttl: @static_prefix_cache_ttl,
-              )
-            ).to_json_value
-          end
-
-          # Whether this wire asks for the provider's strict validation: the
-          # caller asked for it *and* the dialect implements it.
-          private def strict_tools_granted? : Bool
-            @strict_tools && @provider.dialect.quirks.strict_tool_schemas?
-          end
-
-          # What a streamed request adds to the same body (upstream
-          # `Messages::body`): `"stream": true`, and Anthropic's `tool_choice`
-          # rule — the field is rejected without tools, so it is dropped then,
-          # and defaulted to `auto` when tools are present.
-          private def stream_body(body : JSON::Any) : JSON::Any
-            object = body.as_h.dup
-            object["stream"] = JSON::Any.new(true)
-            if object.has_key?("tools")
-              unless object.has_key?("tool_choice")
-                object["tool_choice"] = JSON::Any.new({"type" => JSON::Any.new("auto")})
-              end
-            else
-              object.delete("tool_choice")
-            end
-            JSON::Any.new(object)
           end
         end
       end

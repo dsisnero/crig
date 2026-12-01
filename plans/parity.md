@@ -5,24 +5,24 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Full-width citation offsets through stored history
-  (2026-11-30, Phase 6 slice 32).
+- **Last landed:** Anthropic Messages native target and request encoding
+  (2026-11-30, Phase 6 slice 33).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Native values/lifecycle, shared history adaptation, completion preparation,
   fold-owned origin/stop, the shared Chat image/media policy, the dialect-owned
   reasoning field and the Chat target/encoder for every no-rewrite dialect plus
   Mistral, DeepSeek, OpenRouter, Perplexity, Hyperbolic, Groq, Mira, llama.cpp, Moonshot and Hugging Face have landed.
-  Every configured Responses dialect now uses the shared native target/input
-  through direct and routed driver paths; the private typed fallback is gone.
-- **Next up:** Anthropic Messages native history target and request encoding;
-  native decoders, legacy stream retirement and adoption guards follow.
+  Every configured Responses dialect uses the shared native target/input;
+  all five Messages dialects now use native history preparation and encoding.
+- **Next up:** Anthropic Messages indexed native decoder and citations;
+  legacy stream retirement and adoption guards follow.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,281 ported / 168 intentional divergences /
-  617 missing; triage ceiling 587. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,293 ported / 168 intentional divergences /
+  605 missing; triage ceiling 575. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -31,7 +31,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Anthropic native history](parity/next/anthropic-native-history.md) | **not started** — adopt target-aware Messages preparation and request encoding |
+| [Next: Anthropic native decoder](parity/next/anthropic-native-decoder.md) | **not started** — replace the legacy Messages decoder with indexed native blocks/citations |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -49,32 +49,31 @@ current feature; historical notes are not part of the resume checklist.
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 2026-11-30, Phase 6 slice 32: stored-history UInt64 readers.**
-Message, tagged content, tool results and completion requests now dispatch raw
-field tokens into typed nested readers, preserving UInt64::MAX source offsets.
-The source-location reader shares the same helper. Text's lenient citation/native
-loaders, stale fingerprints, invalid-span drops, late tags, unknown fields and
-normal stored shapes stay intact. UserContent and ToolResultContent move to
-primary-type files; ten red-first characterizations cover nested typed sessions.
-The inventory refreshes 20 existing evidence rows; no missing row is claimed.
+**Last landed — 2026-11-30, Phase 6 slice 33: Messages native request adoption.**
+All five Messages dialects expose the shared replay target and encode native
+history through one layered body, replacing configured typed request conversion.
+Native/stale/foreign/failed provenance, context-bound thinking, caller identity,
+container state, IDs, system placement, media, model defaults, caching and tool
+input streaming have 22 new cases, including actual driver captures in both modes.
+Twelve exact ledger rows drain; native decoder-dependent original history cells
+remain missing. Public typed model/converter retirement stays registered in P10.
 
-**Pick up next: Anthropic Messages native history target and request encoding.**
-Follow [the bounded handoff](parity/next/anthropic-native-history.md). Adopt the
-shared target/history adapter on actual configured Messages wires, replacing the
-legacy request conversion. Native decoding/citations and broader typed API
-retirement follow with their consumers; both global adoption guards stay open.
-A separate effect-memory envelope UInt64 reader gap is registered in Phase 14.
-Phases 7–14 still wait.
+**Pick up next: Anthropic Messages indexed native decoder and citations.**
+Follow [the bounded handoff](parity/next/anthropic-native-decoder.md). Replace the
+legacy slot/typed-event writer in actual configured drivers, using the shared
+indexed Out protocol. Include real unsigned-thinking decode-to-replay evidence;
+synthetic attachments do not close original history or global adoption guards.
+The separate effect-memory UInt64 reader gap stays in Phase 14. Phases 7–14 wait.
 
-Four gates pass: 683 lint files, 5,200 examples, 4,066 inventory rows. Suite log:
-`/private/tmp/crig-stored-history-gates.log`; cache `/private/tmp/crig-gate-cache`.
-Inventory: 3,281 ported / 168 divergences / 617 missing; ceiling 587.
+Four gates pass: 689 lint files, 5,222 examples, 4,066 inventory rows. Suite log:
+`/private/tmp/crig-anthropic-history-gates.log`; cache `/private/tmp/crig-gate-cache`.
+Inventory: 3,293 ported / 168 divergences / 605 missing; ceiling 575.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Next up (ordered candidates)
 
-1. Anthropic Messages native history target and request encoding, through the
-   shared adapter; keep existing Messages folds and provider captures green.
+1. Anthropic Messages indexed native decoder and citations; retain native
+   target/body, document parity and all configured provider captures.
 2. Other native decoders, original writer sequences and source adoption guards.
    Retire legacy stream/typed readers with actual consumers; synthetic native
    attachments do not sign off original decoder or runtime history tests.
@@ -83,7 +82,7 @@ Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 ### Gate baseline
 
-Last measured green: **683 lint files; 5,200 examples; 4,066 inventory rows**.
+Last measured green: **689 lint files; 5,222 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
