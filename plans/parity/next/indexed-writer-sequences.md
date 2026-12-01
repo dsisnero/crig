@@ -1,6 +1,8 @@
 # Next feature: original indexed-writer event sequences
 
-**Status: not started.** Phase 6 slice 38, following native-lifecycle slice 37.
+**Status: complete (2026-12-01).** Phase 6 slice 38. All 16 exact original
+cells pass on the existing indexed writer. The changed-ID original also migrates
+to this path. Next: [opaque/restatement cells](indexed-writer-restatement.md).
 Read `plans/parity.md` first. Preserve unrelated `.env.enc.json` and `shard.lock`.
 Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 

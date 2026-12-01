@@ -5,20 +5,20 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** original indexed-writer native lifecycle evidence
-  (2026-12-01, Phase 6 slice 37).
+- **Last landed:** original indexed-writer event-sequence evidence
+  (2026-12-01, Phase 6 slice 38).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
   Named Chat/Responses/Messages adopters and Gemini REST now use native history
   and decoding. Remaining public typed/provider consumers stay explicitly owned.
-- **Next up:** original shared indexed-writer event sequences, followed by
+- **Next up:** original opaque/restatement writer cells, followed by
   remaining provider-native adoption, legacy streams and source guards.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,364 ported / 167 intentional divergences /
-  535 missing; triage ceiling 510. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,380 ported / 167 intentional divergences /
+  519 missing; triage ceiling 510. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -27,7 +27,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: original writer sequences](parity/next/indexed-writer-sequences.md) | **not started** — reconcile exact original event sequences against the adopted writer |
+| [Next: opaque/restatement writer cells](parity/next/indexed-writer-restatement.md) | **not started** — reconcile original opaque restatement and item read-back assertions |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -41,40 +41,40 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Checkpoint — 2026-12-01:** Phase 6 slice 37 closes the five original indexed
-writer native-lifecycle rows with exact tests on the existing implementation.
-Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
+**Checkpoint — 2026-12-01:** Phase 6 slice 38 closes all 16 original indexed
+writer sequence rows. The existing changed-ID cell also migrates to the indexed
+path. Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 All four gates and the no-codegen build pass; no gate process is running.
 
 **API direction:** follow the pinned vendor API. Migrate callers and remove old
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — Phase 6 slice 37: original indexed-writer native lifecycle.**
-Five exact cases cover merged native deltas independently of canonical content,
-empty native/redacted blocks, duplicate provider IDs, the incomplete replay
-frontier before/after consumption, and idless call native-slot policy. The sixth
-original no-finish case retains actual-driver evidence. All pass on the existing
-writer; no production change was needed. The shared fixture also serves the
-15 existing characterization cases.
+**Last landed — Phase 6 slice 38: original indexed-writer event sequences.**
+Sixteen exact original cases cover named starts, every argument fragment,
+interleaving, placeholder nulls, first-name retention, reserved part ordering,
+whole/restated calls, boundaryless runs, optional-index routing and failure
+prefixes. A shared decoder runs writer programs through the driver and validates
+the resulting transcripts. All pass on the existing implementation; no production
+change was needed. The prior changed-ID original now uses the indexed path too.
 
-**Pick up next: original shared indexed-writer event sequences.**
-Follow [the bounded handoff](parity/next/indexed-writer-sequences.md). Reconcile the
-16 original sequence cells registered in Phase 7 against the adopted Phase 6
-writer; this is shared-substrate verification, not broad Phase 7 activation.
+**Pick up next: original opaque/restatement writer cells.**
+Follow [the bounded handoff](parity/next/indexed-writer-restatement.md). Reconcile
+three original opaque/restatement/item read-back cells against the shared writer.
+This verifies the Phase 6 substrate; Phase 7 keeps wider agent/retirement ownership.
 Remaining provider adopters, stream retirement and adoption guards follow.
 Full UInt64 provider JSON/Usage remains Phase 9; effect-memory reading stays Phase 14.
 
-Four gates pass: 703 lint files, 5,306 examples and 4,066 rows;
-log `/private/tmp/crig-writer-lifecycle-gates.log`, cache
-`/private/tmp/crig-gate-cache`. Inventory: 3,364 ported / 167 divergences /
-535 missing; ceiling 510. No-codegen build is green.
+Four gates pass: 703 lint files, 5,322 examples and 4,066 rows;
+log `/private/tmp/crig-writer-sequences-gates.log`, cache
+`/private/tmp/crig-gate-cache`. Inventory: 3,380 ported / 167 divergences /
+519 missing; ceiling 510. No-codegen build is green.
 
 ### Next up (ordered candidates)
 
-1. Original shared indexed-writer event sequences; retain every adopted
+1. Original opaque/restatement writer cells; retain every adopted
    decoder/history family, citation, document and real-driver capture suite.
-2. Other native decoders, opaque restatement cells and source adoption guards.
+2. Other native decoders and source adoption guards.
    Retire legacy stream/typed readers with actual consumers; synthetic native
    attachments do not sign off original decoder or runtime history tests.
 3. Phases 7–14 consume the shared substrate and wire the remaining provider
@@ -82,7 +82,7 @@ log `/private/tmp/crig-writer-lifecycle-gates.log`, cache
 
 ### Gate baseline
 
-Last measured green: **703 lint files; 5,306 examples; 4,066 inventory rows**.
+Last measured green: **703 lint files; 5,322 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
