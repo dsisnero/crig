@@ -1,6 +1,9 @@
 # Next feature: original indexed-writer native lifecycle cells
 
-**Status: not started.** Phase 6 slice 37, after Gemini native decoding slice 36.
+**Status: complete (2026-12-01).** Phase 6 slice 37; all five original cells
+pass on the existing indexed writer. Evidence:
+`spec/crig/operation/indexed_writer_lifecycle_spec.cr`. No production change
+was needed. Next: [original writer sequences](indexed-writer-sequences.md).
 Read `plans/parity.md` first. Preserve unrelated `.env.enc.json` and `shard.lock`.
 Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
