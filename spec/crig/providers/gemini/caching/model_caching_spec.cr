@@ -31,6 +31,7 @@ private def caching_model_request : Crig::Completion::Request::CompletionRequest
   Crig::Completion::Request::CompletionRequest.new(
     chat_history: [
       Crig::Completion::Message.user("hello"),
+      Crig::Completion::Message.assistant("hello back"),
       Crig::Completion::Message.user("and more"),
     ],
   )

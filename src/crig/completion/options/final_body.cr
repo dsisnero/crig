@@ -1,3 +1,5 @@
+require "./body_rewrite"
+
 module Crig
   module Completion
     module Options
@@ -25,11 +27,13 @@ module Crig
           wire : Mapper,
           request : Request::CompletionRequest,
           raw_at : RawAt = RawAt.top,
+          rewrite : BodyRewrite? = nil,
           &base : BaseInput -> Hash(String, JSON::Any)
         ) : self
           settled = Merge.settle(wire, request)
           provider = Merge.provider_layer(wire, request)
           raw = Merge.raw_layer(request)
+          rewrite.try(&.raw(raw))
           # `additional_params.tools` belongs at the top level, where the base
           # appends it after the request's own tools; a layer placed under a
           # pointer keeps its tools with it.
@@ -46,6 +50,7 @@ module Crig
           settled.sends.each { |send| Merge.deep_merge(body, send) }
           Merge.deep_merge(body, provider.fields)
           Merge.deep_merge(body, raw)
+          rewrite.try(&.apply(body))
           new(body)
         end
 

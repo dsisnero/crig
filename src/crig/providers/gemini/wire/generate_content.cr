@@ -13,6 +13,8 @@ require "../completion"
 require "../thought_replay"
 require "./generate_content_decoder"
 require "./generate_content_document"
+require "./generate_content_replay_target"
+require "./generate_content_body"
 
 module Crig
   module Providers
@@ -24,11 +26,8 @@ module Crig
         # `?key=` query this family authenticates with and both folded by
         # `GenerateContentDecoder`.
         #
-        # The body is the ported request builder's, so the wire adds only what a
-        # *wire* owns: the endpoint each mode addresses (`alt=sse` is what makes
-        # the streamed reply an event stream rather than a JSON array of the same
-        # chunks), the explicit cache handle when one is set, and the thought
-        # signatures the caller asked to replay.
+        # Prepared history goes through the native target and parts encoder.
+        # The endpoint, cache handle and thought replay policy belong to this wire.
         class GenerateContent
           include Crig::Wire::Wire
           include Crig::Completion::Options::Mapper
@@ -75,37 +74,34 @@ module Crig
           end
 
           # The GenerateContent provider name and model, the API a typed provider
-          # option's GenerateContent section is keyed by, and the span names this
-          # endpoint has always recorded per mode: `generate_content` unary,
-          # `chat_streaming` streamed.
+          # option's GenerateContent section is keyed by, and its operation in
+          # both modes, as the pinned Wire implementation states it.
           def describe : Crig::Wire::Descriptor
             Crig::Wire::Descriptor.new(Gemini::PROVIDER_NAME)
               .model(@model)
               .api("gemini.generate_content")
+              .replay(replay_target)
               .telemetry(
-                ->(mode : Crig::Wire::Mode) do
-                  mode.streaming? ? Crig::Telemetry::GenAiOperation::ChatStreaming : Crig::Telemetry::GenAiOperation::GenerateContent
+                ->(_mode : Crig::Wire::Mode) do
+                  Crig::Telemetry::GenAiOperation::GenerateContent
                 end
               )
+          end
+
+          def replay_target : GenerateContentReplayTarget
+            GenerateContentReplayTarget.new(self)
           end
 
           def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
             # The request may name a model of its own; the wire's is the default.
             model = Gemini.resolve_request_model(@model, request)
-            body = Gemini.create_request_body(request)
-            if name = @cached_content
-              body.with_cached_content(name)
-            end
-            if @thought_replay.current_turn?
-              Gemini.drop_finished_signatures(body.contents)
-            end
+            json = GenerateContentBody.new(self).build(request)
 
             path, framing, target = if mode.streaming?
                                       {Gemini.streaming_endpoint(model), Crig::HttpClient::Framing::Sse, Crig::Providers::Internal::LogTarget::Streaming}
                                     else
                                       {Gemini.completion_endpoint(model), Crig::HttpClient::Framing::Whole, Crig::Providers::Internal::LogTarget::Completions}
                                     end
-            json = body.to_json
             Crig::Providers::Internal.trace_json(target, "Gemini completion request", json)
 
             # A streamed request asks for SSE in its query; the credential rides

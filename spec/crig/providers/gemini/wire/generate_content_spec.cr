@@ -28,14 +28,14 @@ describe GeminiWire do
     streaming.request_id_header.should be_nil
   end
 
-  it "keeps its span names" do
+  it "reports the pinned GenerateContent operation in both modes" do
     wire = Crig::Providers::Gemini::GeminiConfig.new("test-key").completion("gemini-2.5-flash")
     telemetry = wire.describe.telemetry.should_not be_nil
 
     telemetry.call(Crig::Wire::Mode::Unary)
       .should eq(Crig::Telemetry::GenAiOperation::GenerateContent)
     telemetry.call(Crig::Wire::Mode::Streaming)
-      .should eq(Crig::Telemetry::GenAiOperation::ChatStreaming)
+      .should eq(Crig::Telemetry::GenAiOperation::GenerateContent)
     wire.describe.name.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
     wire.describe.model.should eq("gemini-2.5-flash")
   end

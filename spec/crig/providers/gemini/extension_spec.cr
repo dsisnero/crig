@@ -317,8 +317,7 @@ describe "Gemini's provider extension" do
               .speech_config(GE::SpeechConfig.voice("Kore"))
               .media_resolution(GE::MediaResolution::High),
           )
-          .enable_enhanced_civic_answers(true)
-          .safety_setting(Gemini::HarmCategory::HarmCategoryHarassment, Gemini::HarmBlockThreshold::BlockNone),
+          .enable_enhanced_civic_answers(true),
       )
       .interactions(
         GE::InteractionsOptions.new
@@ -337,6 +336,17 @@ describe "Gemini's provider extension" do
     )
 
     extension_assert_no_reserved_leaf([gemini_rest, gemini_interactions], options)
+  end
+
+  # This provider field intentionally replaces a base null; it is not a
+  # request-owned knob. Check its real body separately from the reserved walk.
+  it "replaces GenerateContent's null safetySettings with the typed provider setting" do
+    options = GE::GeminiOptions.new.generate_content(GE::GenerateContentOptions.new.safety_setting(Gemini::HarmCategory::HarmCategoryHarassment, Gemini::HarmBlockThreshold::BlockNone))
+    [Crig::Wire::Mode::Unary, Crig::Wire::Mode::Streaming].each do |mode|
+      request = extension_request(options)
+      body = extension_encoded_body(gemini_rest, request, mode)
+      body["safetySettings"].should eq(JSON.parse(%([{"category":"HARM_CATEGORY_HARASSMENT","threshold":"BLOCK_NONE"}])))
+    end
   end
 
   it "reads the generateContent reply's fields" do

@@ -1,6 +1,9 @@
 # Next feature: Gemini GenerateContent native history target and request encoding
 
-**Status: not started.** Phase 6 slice 35, after Messages native decoding slice 34.
+**Status: complete (2026-11-30).** Native configured request encoding landed in
+Phase 6 slice 35. Next: [Gemini native decoder](gemini-native-decoder.md).
+
+The recipe below is retained as the completed slice scope. Phase 6 slice 35, after Messages native decoding slice 34.
 Read `plans/parity.md` first. Preserve unrelated `.env.enc.json` and `shard.lock`.
 Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 ## Reset checkpoint and first actions

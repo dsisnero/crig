@@ -374,7 +374,8 @@ require "../spec_helper"
 # Then 606 -> 587 with Phase 6 slice 31: all Chat history/hard cells and the Ollama dialect.
 # Then 587 -> 575 with Phase 6 slice 33: Messages native encoder/media and tool-input settings.
 # Then 575 -> 549 with Phase 6 slice 34: indexed native Messages decode/citations/history.
-private LEDGER_UNTRIAGED_LIMIT = 549
+# Then 549 -> 530 with Phase 6 slice 35: Gemini native target/encoding.
+private LEDGER_UNTRIAGED_LIMIT = 530
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
