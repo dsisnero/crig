@@ -15,7 +15,8 @@ describe "Gemini function-call responses" do
     tool_call = gemini_unary(gemini_function_call_response("call-123").to_json).choice.first.tool_call.not_nil!
 
     tool_call.id.should eq("call-123")
-    tool_call.provider.not_nil!.call_id.should eq("call-123")
+    tool_call.local?.should be_false
+    tool_call.native.try(&.item).try(&.["functionCall"]).try(&.["id"]).should eq(JSON::Any.new("call-123"))
   end
 
   it "upgrades a STOP terminal with function calls to tool_calls" do

@@ -41,21 +41,18 @@ module Crig::Providers::Gemini
         error.retryable?.should be_true
       end
 
-      it "reports a tool-protocol finish reason as a response failure" do
-        error = expect_raises(Crig::ProviderError, /Gemini stopped with finish_reason=/) do
-          gemini_unary(%({"candidates":[{"finishReason":"MALFORMED_FUNCTION_CALL","finishMessage":"bad call"}]}))
-        end
-
-        error.kind.response?.should be_true
+      it "keeps a tool-protocol terminal under the shared finish policy" do
+        response = gemini_unary(%({"candidates":[{"finishReason":"MALFORMED_FUNCTION_CALL","finishMessage":"bad call"}]}))
+        response.finish_reason.try(&.to_wire).should eq("MALFORMED_FUNCTION_CALL")
+        response.raw["candidates"][0]["finishMessage"].as_s.should eq("bad call")
+        response.stop.kind.error?.should be_true
+        response.stop.reason.should eq("Provider finish_reason: MALFORMED_FUNCTION_CALL")
       end
 
-      it "reports a candidate without content as an empty reply" do
-        error = expect_raises(Crig::ProviderError) do
-          gemini_unary(%({"candidates":[{"finishReason":"STOP"}]}))
-        end
-
-        error.message.not_nil!.should contain(Crig::Completion::EMPTY_RESPONSE_ERROR)
-        error.kind.response?.should be_true
+      it "keeps a candidate without content as an empty completed reply" do
+        response = gemini_unary(%({"candidates":[{"finishReason":"STOP"}]}))
+        response.choice.should be_empty
+        response.finish_reason.try(&.kind.stop?).should be_true
       end
 
       it "reports an unreadable cached content reply as a JSON failure" do

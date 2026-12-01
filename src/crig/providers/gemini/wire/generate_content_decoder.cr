@@ -2,324 +2,243 @@ require "json"
 require "log"
 require "../../../wire/decoder"
 require "../../../wire/out"
-require "../../../wire/flow"
 require "../../../operation/completion"
-require "../../../operation/finish"
-require "../../../operation/turn"
-require "../../../operation/seal"
-require "../../../completion/message"
-require "../../../providers/internal/thoughts"
-require "../../../providers/internal/wire"
-require "../completion"
-require "../streaming"
-require "../text_signature"
+require "../../internal/wire"
 require "./generate_content_frame"
+require "./generate_content_document"
+require "./generate_content_chunk"
+require "./generate_content_fields"
+require "./generate_content_citations"
 
-module Crig
-  module Providers
-    module Gemini
-      module Wire
-        # The writer a GenerateContent decoder fills (upstream
-        # `Out<'id, Completion>` for this wire).
-        alias Writer = Crig::Wire::Out(
-          Crig::Operation::Completion,
-          Crig::Streaming::StreamEvent,
-          Crig::Operation::Finish,
-          Crig::Operation::Turn,
-        )
+module Crig::Providers::Gemini::Wire
+  alias Writer = Crig::Wire::Out(Crig::Operation::Completion, Crig::Streaming::StreamEvent, Crig::Operation::Finish, Crig::Operation::Turn)
 
-        # Decodes GenerateContent replies — a whole `generateContent` body and a
-        # `streamGenerateContent` chunk stream alike (upstream
-        # `providers/gemini/streaming.rs::GenerateContentDecoder`, #2538). One
-        # decoder folds both shapes, so the unary reply and the streamed reply
-        # of one turn normalize identically.
-        #
-        # The provider's end is *held* until EOF: a hosted-tool round can report
-        # an intermediate `finishReason` and keep going, so nothing ends the
-        # reply early except an in-band failure (the service's `error`
-        # envelope, a blocked prompt, a tool-protocol finish reason). A stream
-        # that stops without ever naming a reason is truncated, and a reply that
-        # names one but delivered no assistant content is empty unless that
-        # reason cut the turn short.
-        class GenerateContentDecoder < Crig::Wire::Decoder(
-          Crig::Operation::Completion,
-          GenerateContentResponse,
-          Crig::HttpClient::WireFrame,
-          Writer,
-        )
-          # The thought boundaries inferred from content transitions and
-          # signatures.
-          @thoughts : Crig::Providers::Internal::Thoughts
-          # The answer text part text chunks extend.
-          @text : Int32?
-          @final_usage : UsageMetadata?
-          @final_finish_reason : FinishReason?
-          @final_finish_message : String?
-          @final_model_version : String?
-          @final_response_id : String?
-          # A provider finish reason arrived, possibly before a hosted-tool
-          # round ended.
-          @saw_finish_reason : Bool
-          # At least one part mapped to assistant content.
-          @delivered : Bool
+  # Indexed native parts for both REST reply modes (pinned streaming.rs).
+  class GenerateContentDecoder < Crig::Wire::Decoder(Crig::Operation::Completion, GenerateContentChunk, Crig::HttpClient::WireFrame, Writer)
+    alias N = GenerateContentFields
+    alias Block = Crig::Operation::Block
+    @finish : String? = nil
+    @usage : JSON::Any? = nil
+    @model : String? = nil
+    @response_id : String? = nil
+    @open : {UInt64, Bool}? = nil
+    @signed = false
+    @last : UInt64? = nil
+    @signature : String? = nil
+    @answer = GenerateContentAnswer.new
+    @placed = [] of {UInt64, UInt64}?
+    @placement : {UInt64, UInt64}? = nil
+    @grounding = [] of GenerateContentCitations::Citation
+    @recitations = [] of GenerateContentCitations::Citation
+    @chunks = 0
 
-          def initialize
-            @thoughts = Crig::Providers::Internal::Thoughts.new
-            @text = nil
-            @final_usage = nil
-            @final_finish_reason = nil
-            @final_finish_message = nil
-            @final_model_version = nil
-            @final_response_id = nil
-            @saw_finish_reason = false
-            @delivered = false
-          end
+    def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(GenerateContentChunk)
+      text = frame.as_str
+      markers = GenerateContentFrame.analysis_only?(text) ? ["responseId"] : GenerateContentFrame::CHUNK_MARKERS
+      Crig::Providers::Internal::Wire.classify_marker_keyed_frame(text, markers) do |json|
+        fields = JSON.parse(json)
+        raise JSON::ParseException.new("GenerateContent chunk is not an object", 0, 0) unless fields.as_h?
+        GenerateContentChunk.new(fields)
+      end
+    end
 
-          # A chunk is a frame carrying any of the four markers; a frame carrying
-          # `responseId` and nothing else is metadata about the reply (a stream
-          # restates the id alone, and it must not read as unmodeled content).
-          # Both go through the shared marker classifier, so a recognized frame
-          # that fails to decode is corrupt rather than ignorable.
-          def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(GenerateContentResponse)
-            text = frame.as_str
-            markers = if GenerateContentFrame.analysis_only?(text)
-                        ["responseId"]
-                      else
-                        GenerateContentFrame::CHUNK_MARKERS
-                      end
-            Crig::Providers::Internal::Wire.classify_marker_keyed_frame(text, markers) do |json|
-              GenerateContentResponse.from_json(json)
-            end
-          end
+    def decode(event : GenerateContentChunk, writer : Writer) : Crig::Wire::Flow
+      data = event.fields
+      metadata(data)
+      if (error = N.value(data, "error")) && !error.raw.nil?
+        raise in_band_error(error)
+      end
+      if blocked = N.blocked(N.value(data, "promptFeedback"))
+        raise blocked
+      end
+      candidate = candidate(data) || return Crig::Wire::Flow::More
+      reason = N.value(candidate, "finishReason")
+      record_reason(reason)
+      write_parts(candidate, writer)
+      record_citations(candidate)
+      finish = @finish.try { |name| N.finish(name) }
+      reason && finish && !finish.kind.stop? && !finish.kind.length? ? end_reply(writer) : Crig::Wire::Flow::More
+    end
 
-          def decode(event : GenerateContentResponse, writer : Writer) : Crig::Wire::Flow
-            record_metadata(event)
+    private def record_reason(reason : JSON::Any?) : Nil
+      if name = reason.try(&.as_s?)
+        @finish = name
+      elsif reason && (reason.as_i64? || reason.as_f?)
+        @finish = "FINISH_REASON_#{reason}"
+      end
+    end
 
-            if error = event.error
-              raise in_band_error(error)
-            end
-
-            if blocked = event.prompt_feedback.try { |feedback| GenerateContentResponse.blocked_prompt_error(feedback) }
-              raise blocked
-            end
-
-            choice = event.candidates.first?
-            unless choice
-              # Gemini's final chunk may carry a finish reason with no content.
-              return Crig::Wire::Flow::More
-            end
-
-            # Last one wins: an intermediate reason is superseded by the one the
-            # turn actually ended on.
-            if reason = choice.finish_reason
-              @saw_finish_reason = true
-              @final_finish_reason = reason
-            end
-            if message = choice.finish_message
-              @final_finish_message = message
-            end
-
-            if error = GenerateContentResponse.tool_protocol_error?(choice.finish_reason, choice.finish_message)
-              raise error
-            end
-
-            if content = choice.content
-              # Parts within one document are distinct parts; text chunks across
-              # stream events continue one part.
-              previous_text = false
-              content.parts.each do |part|
-                text = answer_text?(part)
-                close_text(writer) if text && previous_text
-                previous_text = text
-                interpret_part(part, writer)
-              end
-            end
-
-            Crig::Wire::Flow::More
-          end
-
-          # Gemini ends a reply at EOF, not at its first finish reason.
-          def eof(writer : Writer) : Crig::Wire::Flow
-            # Without a provider finish reason the reply did not end.
-            raise Crig::ProviderError.truncated unless @saw_finish_reason
-
-            # An empty reply needs a truncating finish reason to explain it.
-            cut_short = Gemini.normalize_finish_reason(@final_finish_reason)
-              .try(&.truncated_output?) || false
-            unless @delivered || cut_short
-              raise Crig::ProviderError.response(Crig::Completion::EMPTY_RESPONSE_ERROR)
-            end
-
-            close_text(writer)
-            @thoughts.close(writer, nil)
-
-            # The reply's provider document is the wire's reassembler's
-            # (`GenerateContentDocument`), so the decoder writes none.
-            writer.end(
-              Crig::Operation::Finish.new(
-                usage: (@final_usage || UsageMetadata.new(0)).token_usage,
-                reason: Gemini.normalize_finish_reason(@final_finish_reason),
-                response_id: @final_response_id,
-                model: @final_model_version,
-              ),
-            )
-          end
-
-          # The response id, model version and usage each chunk states: the
-          # latest wins, and a stated id is never replaced by an absent one.
-          private def record_metadata(data : GenerateContentResponse) : Nil
-            unless data.response_id.empty?
-              @final_response_id = data.response_id
-            end
-            if model_version = data.model_version
-              @final_model_version = model_version
-            end
-            if usage = data.usage_metadata
-              @final_usage = usage
-            end
-          end
-
-          # The service's in-band abort. GenerateContent codes are HTTP
-          # statuses, so a code that names an error status classifies as that
-          # reply would have; a code this build cannot read as one is preserved
-          # as a provider body without inventing a status.
-          private def in_band_error(error : JSON::Any) : Crig::ProviderError
-            body = JSON.build do |json|
-              json.object { json.field "error" { error.to_json(json) } }
-            end
-            status = error.as_h?.try { |fields| fields["code"]?.try(&.as_i?) }
-              .try(&.to_i)
-              .try { |code| code >= 400 && code <= 599 ? code : nil }
-            if status
-              Crig::ProviderError.from_http_response(status, body)
-            else
-              Crig::ProviderError.from_provider_body(body)
-            end
-          end
-
-          # Whether this part is answer text (not a thought), the one kind whose
-          # parts are kept distinct within a document.
-          private def answer_text?(part : Part) : Bool
-            part.part.kind.text? && part.thought != true
-          end
-
-          private def close_text(writer : Writer) : Nil
-            if slot = @text
-              @text = nil
-              writer.end_text(slot)
-            end
-          end
-
-          # One part's contribution to the reply (upstream
-          # `GenerateContentDecoder::interpret_part`).
-          private def interpret_part(part : Part, writer : Writer) : Nil
-            # Hosted code-execution parts alone do not constitute an answer.
-            @delivered = true unless part.part.kind.executable_code? || part.part.kind.code_execution_result?
-
-            case part.part.kind
-            in .text?
-              if part.thought == true
-                write_thought(part, writer)
-              else
-                write_answer_text(part, writer)
-              end
-            in .function_call?
-              # Tool content interleaving an open thought part stops it.
-              @thoughts.boundary
-              close_text(writer)
-              write_function_call(part, writer)
-            in .inline_data?
-              # Inline media rides on a text part's metadata: the completion
-              # vocabulary has no image part for it.
-              @thoughts.boundary
-              close_text(writer)
-              write_raw_content(part, writer)
-            in .executable_code?, .code_execution_result?
-              # Hosted-tool payloads may be sensitive: log only the kind.
-              Log.warn { "skipping unmodeled gemini_part #{Gemini.part_kind_name(part.part)}" }
-            in .function_response?, .file_data?
-              # Unexpected parts must fail rather than silently discard content.
-              raise Crig::ProviderError.response(
-                "Gemini response part kind #{Gemini.part_kind_name(part.part)} carries no assistant content rig can account for"
-              )
-            end
-          end
-
-          # A `thought: true` part: reasoning, never signed by the answer's own
-          # key. A signature closes the reasoning it signs, or forms a
-          # signature-only block.
-          private def write_thought(part : Part, writer : Writer) : Nil
-            text = part.part.text || ""
-            # A signature closes accumulated reasoning or forms a signature-only
-            # part.
-            close_text(writer) unless text.empty?
-            @thoughts.fragment(writer, text)
-            if signature = part.thought_signature
-              @thoughts.signature(writer, signature)
-            end
-          end
-
-          # An answer text part. A signature on it belongs to that text, and must
-          # return on it, so it rides on the part's own extras; a signature on
-          # its own empty part keeps a part of its own, and a signed part ends
-          # there.
-          private def write_answer_text(part : Part, writer : Writer) : Nil
-            text = part.part.text || ""
-            signature = part.thought_signature
-            signed = !signature.nil?
-            if signed && text.empty?
-              close_text(writer)
-            end
-
-            params = signature.try do |value|
-              Gemini.text_signature_extras(GEMINI_TEXT_EXTRAS_KEY, value)
-            end
-            if !text.empty? || params
-              @thoughts.boundary
-              slot = (@text ||= writer.open_text)
-              writer.write_text(slot, text)
-              writer.text_params(slot, params) if params
-            end
-            close_text(writer) if signed
-          end
-
-          # A whole function call: an id-less call gets an id the port issues,
-          # never a fabricated provider id, and a nameless one is dropped.
-          private def write_function_call(part : Part, writer : Writer) : Nil
-            call = part.part.function_call || return
-            name = call.name
-            return if name.empty?
-
-            writer.tool_call(
-              Crig::Completion::ToolCall.new(
-                call.id || "",
-                Crig::Completion::ToolFunction.new(name, call.args),
-                signature: part.thought_signature,
-                provider: call.id.try { |id| Crig::Completion::ProviderCallId.new(id) },
-              ),
-            )
-          end
-
-          # A part the completion vocabulary cannot state, kept whole under the
-          # raw-content key on a text part's metadata so a consumer can still
-          # read what the provider sent.
-          private def write_raw_content(part : Part, writer : Writer) : Nil
-            raw = Part.new(part.part, thought_signature: part.thought_signature)
-            params = JSON.parse(
-              JSON.build do |json|
-                json.object do
-                  json.field GEMINI_RAW_CONTENT_KEY do
-                    raw.to_json(json)
-                  end
-                end
-              end,
-            )
-            slot = writer.open_text
-            writer.text_params(slot, params)
-            writer.end_text(slot)
-          end
+    private def write_parts(candidate : JSON::Any, writer : Writer) : Nil
+      if parts = parts(candidate)
+        @chunks += 1
+        @placed.clear
+        parts.each do |part|
+          part(part, writer)
+          @placed << @placement
+          @placement = nil
         end
       end
+    end
+
+    private def record_citations(candidate : JSON::Any) : Nil
+      if metadata = N.value(candidate, "groundingMetadata")
+        @grounding = GenerateContentCitations.grounding(metadata, @placed, @answer, @chunks > 1)
+      end
+      if metadata = N.value(candidate, "citationMetadata")
+        @recitations.concat(GenerateContentCitations.recitations(metadata, @answer))
+      end
+    end
+
+    def eof(writer : Writer) : Crig::Wire::Flow
+      end_reply(writer)
+    end
+
+    private def metadata(data : JSON::Any) : Nil
+      if id = N.str(data, "responseId").presence
+        @response_id = id
+      end
+      if model = N.str(data, "modelVersion").presence
+        @model = model
+      end
+      if usage = N.value(data, "usageMetadata")
+        @usage = usage
+      end
+    end
+
+    private def candidate(data : JSON::Any) : JSON::Any?
+      candidates = N.value(data, "candidates")
+      return if candidates.nil? || candidates.raw.nil?
+      list = candidates.as_a? || raise malformed("candidates that are not a list")
+      first = list.first? || return
+      raise malformed("a candidate that is not an object") unless first.as_h?
+      first
+    end
+
+    private def parts(candidate : JSON::Any) : Array(JSON::Any)?
+      content = N.value(candidate, "content")
+      return if content.nil? || content.raw.nil?
+      raise malformed("candidate content that is not an object") unless content.as_h?
+      parts = N.value(content, "parts")
+      return if parts.nil? || parts.raw.nil?
+      parts.as_a? || raise malformed("candidate parts that are not a list")
+    end
+
+    private def end_reply(writer : Writer) : Crig::Wire::Flow
+      reason = @finish || raise Crig::ProviderError.truncated
+      @finish = nil
+      close(writer)
+      (@grounding + @recitations).each { |index, citation| writer.cite(index, citation) }
+      @grounding.clear
+      @recitations.clear
+      writer.end(Crig::Operation::Finish.new(usage: N.usage(@usage), reason: N.finish(reason), response_id: @response_id, model: @model))
+    end
+
+    private def close(writer : Writer) : Nil
+      if opened = @open
+        @open = nil
+        writer.finish(opened[0])
+      end
+    end
+
+    private def open(block : Block, item : JSON::Any, text : String, writer : Writer) : Nil
+      close(writer)
+      index = writer.fresh_index
+      if signature = @signature
+        @signature = nil
+        if fields = item.as_h?
+          fields["thoughtSignature"] ||= JSON::Any.new(signature)
+        end
+      end
+      @last = index
+      @signed = !N.str(item, "thoughtSignature").presence.nil?
+      if block.kind.text?
+        @answer.open(index, text)
+        @placement = {index, 0_u64}
+      end
+      writer.open(index, block, item)
+      writer.push(index, text)
+      if block.kind.text? || block.kind.reasoning?
+        @open = {index, block.kind.reasoning?}
+      else
+        writer.finish(index)
+      end
+    end
+
+    private def part(part : JSON::Any, writer : Writer) : Nil
+      fields = part.as_h?
+      return open(Block.opaque(false), part, "", writer) unless fields
+      thought = N.value(part, "thought").try(&.as_bool?) == true
+      signature = N.str(part, "thoughtSignature").presence
+      if text = N.str(part, "text")
+        return if text.empty? && signature.nil?
+        return text_part(part, text, thought, signature, writer)
+      end
+      if call = N.value(part, "functionCall").try(&.as_h?)
+        return call_part(part, JSON::Any.new(call), writer)
+      end
+      if !thought && (image = image(part))
+        return open(Block.image(image), part, "", writer)
+      end
+      data = fields.keys.any? { |key| !GenerateContentDocument::BARE_PART_KEYS.includes?(key) }
+      return sign(signature, writer) if !data && signature
+      open(Block.opaque(data), part, "", writer)
+    end
+
+    private def text_part(part : JSON::Any, text : String, thought : Bool, signature : String?, writer : Writer) : Nil
+      if (opened = @open) && opened[1] == thought && !(@signed && signature)
+        index = opened[0]
+        @signed ||= !signature.nil?
+        @placement = @answer.push(index, text).try { |position| {index, position} } unless thought
+        writer.push(index, text)
+        writer.edit(index) { |item| GenerateContentDocument.merge_part(item, part) }
+      else
+        open(thought ? Block.reasoning : Block.text, part, text, writer)
+      end
+    end
+
+    private def call_part(part : JSON::Any, call : JSON::Any, writer : Writer) : Nil
+      name = N.str(call, "name") || ""
+      if name.empty?
+        Log.warn { "Gemini sent a function call without a name; nothing can answer it" }
+        return
+      end
+      id = N.str(call, "id") || ""
+      args = N.value(call, "args").try(&.to_json) || "{}"
+      open(Block.call(id, name, local: id.empty?), part, args, writer)
+    end
+
+    private def image(part : JSON::Any) : Crig::Completion::Image?
+      inline = N.value(part, "inlineData")
+      mime = N.str(inline, "mimeType") || return
+      data = N.str(inline, "data") || return
+      type = Crig::Completion::MimeType.image_from_mime_type(mime) || return
+      Crig::Completion::Image.base64(data, type)
+    end
+
+    private def sign(signature : String, writer : Writer) : Nil
+      index = @open.try(&.[0]) || @last
+      unless index
+        @signature = signature
+        return
+      end
+      writer.edit(index) do |item|
+        item.as_h?.try { |fields| fields["thoughtSignature"] = JSON::Any.new(signature) }
+        item
+      end
+    end
+
+    private def in_band_error(error : JSON::Any) : Crig::ProviderError
+      body = JSON::Any.new({"error" => error}).to_json
+      status = N.number(error, "code")
+      if status && status >= 400 && status <= 599
+        Crig::ProviderError.from_http_response(status.to_i, body)
+      else
+        Crig::ProviderError.from_provider_body(body)
+      end
+    end
+
+    private def malformed(what : String) : Crig::ProviderError
+      Crig::ProviderError.response("Gemini sent #{what}")
     end
   end
 end

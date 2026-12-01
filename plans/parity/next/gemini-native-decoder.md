@@ -1,6 +1,11 @@
 # Next feature: Gemini GenerateContent indexed native decoder
 
-**Status: not started.** Phase 6 slice 36, after native target/encoding slice 35.
+**Status: complete (2026-11-30).** The configured reader and candidate citations
+landed in slice 36. Full UInt64 provider numeric boundaries remain explicit
+Phase 9 debt; their exact rows are unclaimed. Next:
+[original writer lifecycle](indexed-writer-lifecycle.md).
+
+The recipe below records the completed slice scope. Phase 6 slice 36, after native target/encoding slice 35.
 Read `plans/parity.md` first. Preserve unrelated `.env.enc.json` and `shard.lock`.
 Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 

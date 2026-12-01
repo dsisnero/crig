@@ -54,6 +54,11 @@ describe GenerateContentProjection do
     verdict.verdict.not_nil!.detail.should eq("done")
     verdict.verdict.not_nil!.model.should eq("gemini-2.5-flash")
     verdict.response_id.should eq("resp-1")
+    lenient = gemini_projection_attempt
+    project_gemini(%({"usageMetadata":{"promptTokenCount":" 3 ","candidatesTokenCount":2.0,"totalTokenCount":"5"}}), lenient)
+    gemini_projection_usage(lenient).input_tokens.should eq(3)
+    gemini_projection_usage(lenient).output_tokens.should eq(2)
+    gemini_projection_usage(lenient).total_tokens.should eq(5)
   end
 
   it "reads a blocked prompt's reason and a cleanup's usage independently" do

@@ -396,7 +396,7 @@ describe Crig::Providers::Gemini::GenerateContentResponse do
     converted = gemini_unary(response.to_json)
     reasoning = converted.choice.first.reasoning.not_nil!
     reasoning.first_text.should eq("thinking text")
-    reasoning.first_signature.should eq("thought_sig_123")
+    converted.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("thought_sig_123"))
   end
 
   it "deserializes prompt feedback, safety, citation, and logprob metadata" do

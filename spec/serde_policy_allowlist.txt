@@ -85,8 +85,7 @@ crig/providers/gemini/wire/cached_contents_decoder.cr | JSON.parse(json).as_h? |
 crig/providers/gemini/wire/embeddings.cr | Gemini::EmbeddingResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
 # --- crig/providers/gemini/wire/generate_content_decoder.cr
-crig/providers/gemini/wire/generate_content_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
-crig/providers/gemini/wire/generate_content_decoder.cr | JSON.parse( | The decoder re-encodes a part it already decoded to attach it to a text part's metadata.
+crig/providers/gemini/wire/generate_content_decoder.cr | fields = JSON.parse(json) | The shared classifier supplies this known frame; the native decoder reads raw fields inside its callback and preserves corrupt-frame policy.
 
 # --- crig/providers/gemini/wire/generate_content_projection.cr
 crig/providers/gemini/wire/generate_content_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.

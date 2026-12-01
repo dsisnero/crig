@@ -165,7 +165,7 @@ module Crig
             joined = text_held && same_kind && !keep_signature
             return false unless joined
 
-            merge_part(last, fields)
+            self.class.merge_part(last, fields)
             true
           end
 
@@ -210,7 +210,7 @@ module Crig
           # `streaming.rs::merge_part`): the text appends, a non-empty
           # `thoughtSignature` replaces the one held, and any other field
           # replaces its namesake.
-          private def merge_part(held : Hash(String, JSON::Any), part : Hash(String, JSON::Any)) : Nil
+          def self.merge_part(held : Hash(String, JSON::Any), part : Hash(String, JSON::Any)) : Nil
             part.each do |key, value|
               if key == "text" && (text = held[key]?.try(&.as_s?)) && (more = value.as_s?)
                 held[key] = JSON::Any.new(text + more)
@@ -218,6 +218,14 @@ module Crig
                 held[key] = value
               end
             end
+          end
+
+          def self.merge_part(item : JSON::Any, part : JSON::Any) : JSON::Any
+            held = item.as_h?
+            more = part.as_h?
+            return part.clone unless held && more
+            merge_part(held, more)
+            item
           end
 
           # `citationMetadata` of a candidate: its sources append, and any other

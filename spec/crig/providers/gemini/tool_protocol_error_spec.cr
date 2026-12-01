@@ -17,14 +17,13 @@ describe "Gemini tool protocol terminals" do
     "TOO_MANY_TOOL_CALLS"       => "too many tool calls in response",
     "MALFORMED_RESPONSE"        => "malformed response from provider",
   }.each do |reason, message|
-    it "surfaces #{reason} as a response error" do
-      error = expect_raises(Crig::ProviderError) do
-        gemini_unary(gemini_tool_protocol_response(reason, message).to_json)
-      end
-
-      error.kind.response?.should be_true
-      error.message.to_s.should contain(reason)
-      error.message.to_s.should contain(message)
+    it "preserves #{reason} and its provider detail under the shared terminal policy" do
+      response = gemini_unary(gemini_tool_protocol_response(reason, message).to_json)
+      response.finish_reason.try(&.kind.other?).should be_true
+      response.finish_reason.try(&.to_wire).should eq(reason)
+      response.raw["candidates"][0]["finishMessage"].as_s.should eq(message)
+      response.stop.kind.error?.should be_true
+      response.stop.reason.should eq("Provider finish_reason: #{reason}")
     end
   end
 end

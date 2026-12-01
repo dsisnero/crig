@@ -5,21 +5,20 @@ current feature; historical notes are not part of the resume checklist.
 
 ## Where we are
 
-- **Last landed:** Gemini GenerateContent native history target and request
-  encoding (2026-11-30, Phase 6 slice 35).
+- **Last landed:** Gemini GenerateContent indexed native decoding and citations
+  (2026-11-30, Phase 6 slice 36).
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
-  The named Chat/Responses/Messages adopters, their native decoders and canonical
-  citations have landed. Gemini REST GenerateContent now uses shared preparation
-  and native encoding; legacy exceptions remain registered in the detailed plan.
-- **Next up:** Gemini GenerateContent indexed native decoder and original replay
-  cells; remaining native decoders, stream retirement and adoption guards follow.
+  Named Chat/Responses/Messages adopters and Gemini REST now use native history
+  and decoding. Remaining public typed/provider consumers stay explicitly owned.
+- **Next up:** original shared indexed-writer lifecycle cells, followed by
+  remaining provider-native adoption, legacy streams and source guards.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,340 ported / 168 intentional divergences /
-  558 missing; triage ceiling 530. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,359 ported / 167 intentional divergences /
+  540 missing; triage ceiling 510. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -28,7 +27,7 @@ current feature; historical notes are not part of the resume checklist.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Gemini native decoding](parity/next/gemini-native-decoder.md) | **not started** — replace typed/slot decoding and port original replay cells |
+| [Next: original writer lifecycle](parity/next/indexed-writer-lifecycle.md) | **not started** — port exact original native lifecycle cells against the adopted writer |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
@@ -42,41 +41,41 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
-**Checkpoint — 2026-11-30:** Phase 6 slice 35 is complete and verified; no gate process is running.
-The configured
-GenerateContent wire now names a native ReplayTarget and uses native parts/body
-encoding through FinalBody; its typed/issuer builder is no longer on that path.
-Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
+**Checkpoint — 2026-11-30:** Phase 6 slice 36 replaces the configured Gemini
+GenerateContent typed/slot/issuer decoder with indexed native blocks and
+candidate-level grounding/recitation citations. Preserve unrelated `.env.enc.json`
+and `shard.lock`; never stage either. All four gates and the no-codegen build
+pass; no gate process is running. This feature is complete and verified.
 
 **API direction:** follow the pinned vendor API. Migrate callers and remove old
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — Phase 6 slice 35: Gemini native target/encoding.**
-Native items, canonical fallback, model-dependent IDs, signatures, media,
-system/document placement, cached declarations and final raw precedence pass
-24 new request cases, including both real driver modes. One new extension case
-pins safety settings replacing the base null; caching uses prepared turn boundaries.
-Both modes report GenerateContent telemetry. Nineteen exact inventory rows drain.
-Public typed consumers/Interactions remain registered in Phase 9; external
-Vertex/gRPC scope is owned by Phase 15;
-native decoding and global adoption guards are still owed.
+**Last landed — Phase 6 slice 36: Gemini indexed native decoder/citations.**
+Twenty-eight new cases cover real unary/streamed decode/replay, every part kind,
+unknown fields, neighboring signatures, canonical partials, terminal facts,
+lenient usage and byte citations. Old extras/issuer/provider-wrapper and terminal
+assertions migrate to native metadata and shared stop verdicts. Eighteen missing
+rows close and one invalid usage-only-stream divergence is corrected.
+Full UInt64 provider JSON/counters remain registered Phase 9 debt; the two exact
+numeric rows stay missing. Public typed/Interactions work stays in Phase 9;
+Vertex/gRPC companion scope stays in Phase 15. Both global adoption guards stay open.
 
-**Pick up next: Gemini GenerateContent indexed native decoder.**
-Follow [the bounded handoff](parity/next/gemini-native-decoder.md). Replace the
-configured typed/slot/issuer reader through indexed Out; sign off original decode
-and replay cells only with actual configured driver evidence. The separate
-effect-memory UInt64 reader gap stays in Phase 14. Phases 7–14 wait.
+**Pick up next: original shared indexed-writer lifecycle cells.**
+Follow [the bounded handoff](parity/next/indexed-writer-lifecycle.md). Compare the
+five original native-lifecycle cells still owed with existing indexed writer
+specs before adding tests or changing code. Remaining provider adopters and
+legacy stream retirement follow. The effect-memory UInt64 reader gap stays Phase 14.
 
-Four gates pass: 699 lint files, 5,273 examples and 4,066 inventory rows.
-No-codegen build is green. Log `/private/tmp/crig-gemini-gates-final.log`;
-cache `/private/tmp/crig-gate-cache`. Inventory: 3,340 ported / 168 divergences /
-558 missing; ceiling 530.
+Four gates pass: 703 lint files, 5,301 examples and 4,066 rows;
+log `/private/tmp/crig-gemini-native-decoder-final.log`, cache
+`/private/tmp/crig-gate-cache`. Inventory: 3,359 ported / 167 divergences /
+540 missing; ceiling 510. No-codegen build is green.
 
 ### Next up (ordered candidates)
 
-1. Gemini GenerateContent indexed native decoding and original replay cells;
-   retain native encoding, other history families and document/capture parity.
+1. Original shared indexed-writer native lifecycle cells; retain every adopted
+   decoder/history family, citation, document and real-driver capture suite.
 2. Other native decoders, original writer sequences and source adoption guards.
    Retire legacy stream/typed readers with actual consumers; synthetic native
    attachments do not sign off original decoder or runtime history tests.
@@ -85,7 +84,7 @@ cache `/private/tmp/crig-gate-cache`. Inventory: 3,340 ported / 168 divergences 
 
 ### Gate baseline
 
-Last measured green: **699 lint files; 5,273 examples; 4,066 inventory rows**.
+Last measured green: **703 lint files; 5,301 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

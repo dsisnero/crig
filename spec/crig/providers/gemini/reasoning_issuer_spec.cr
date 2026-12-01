@@ -24,7 +24,10 @@ describe "Gemini reasoning issuer (v0.43)" do
     completion = gemini_unary(
       %({"candidates":[{"content":{"role":"model","parts":[{"text":"thought","thought":true}]},"finishReason":"STOP"}]})
     )
-    completion.choice.first.reasoning_issuer.not_nil!.name.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
+    origin = completion.origin.should_not be_nil
+    origin.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
+    origin.api.as_str.should eq("gemini.generate_content")
+    completion.choice.first.native_item.should eq(JSON.parse(%({"text":"thought","thought":true})))
   end
 
   it "replays reasoning Gemini issued" do

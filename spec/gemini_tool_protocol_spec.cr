@@ -1,7 +1,7 @@
 require "./spec_helper"
 
 describe "Gemini Tool Protocol Finish Reason Errors" do
-  it "returns ResponseError for MalformedFunctionCall finish reason" do
+  it "keeps MalformedFunctionCall as a failing shared stop verdict" do
     json = %({
       "responseId": "resp-1",
       "candidates": [{
@@ -12,9 +12,11 @@ describe "Gemini Tool Protocol Finish Reason Errors" do
       "usageMetadata": {"promptTokenCount": 10, "totalTokenCount": 10}
     })
 
-    expect_raises(Crig::ProviderError, /Gemini stopped/) do
-      gemini_unary(json)
-    end
+    response = gemini_unary(json)
+    response.finish_reason.try(&.to_wire).should eq("MALFORMED_FUNCTION_CALL")
+    response.stop.kind.error?.should be_true
+    response.stop.reason.should eq("Provider finish_reason: MALFORMED_FUNCTION_CALL")
+    response.raw["candidates"][0]["finishMessage"].as_s.should eq("The function call was malformed")
   end
 
   it "does not error on normal Stop finish reason" do

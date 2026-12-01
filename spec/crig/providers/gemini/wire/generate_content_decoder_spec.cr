@@ -58,7 +58,7 @@ describe GeminiDecoder do
       event = GeminiDecoder.new.classify(Crig::HttpClient::WireFrame.text(%({"responseId":"resp-1"})))
 
       event.kind.known?.should be_true
-      event.known.as(Crig::Providers::Gemini::GenerateContentResponse).response_id.should eq("resp-1")
+      event.known.as(Crig::Providers::Gemini::Wire::GenerateContentChunk).fields["responseId"].as_s.should eq("resp-1")
     end
 
     it "reads other valid JSON as unmodeled and broken JSON as corrupt" do
@@ -136,7 +136,7 @@ describe GeminiDecoder do
 
       reasoning = response.choice.first.reasoning.not_nil!
       reasoning.content.first.text.should eq("thinking text")
-      reasoning.content.first.signature.should eq("thought_sig_123")
+      response.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("thought_sig_123"))
     end
 
     it "keeps a trailing thought signature on the part that carried it" do
@@ -148,16 +148,10 @@ describe GeminiDecoder do
       streamed = gemini_stream([signed_stream, signed_tail], GeminiWireSpec::THINKING_MODEL)
 
       buffered.choice.size.should eq(1)
-      Crig::Providers::Gemini.text_thought_signature(buffered.choice.first.text.not_nil!)
-        .should eq("signature_REDACTED_1")
-
-      # The streamed twin: the text it accumulated, then the signed empty part
-      # the signature rode in on.
-      gemini_texts(streamed).should eq(["289", ""])
-      Crig::Providers::Gemini.text_thought_signature(streamed.choice.first.text.not_nil!)
-        .should be_nil
-      Crig::Providers::Gemini.text_thought_signature(streamed.choice[1].text.not_nil!)
-        .should eq("signature_REDACTED_1")
+      buffered.choice.first.native_item.try(&.["thoughtSignature"])
+        .should eq(JSON::Any.new("signature_REDACTED_1"))
+      gemini_texts(streamed).should eq(["289"])
+      streamed.choice.first.native_item.should eq(buffered.choice.first.native_item)
       buffered.finish_reason.try(&.kind).should eq(streamed.finish_reason.try(&.kind))
     end
 
@@ -169,7 +163,7 @@ describe GeminiDecoder do
         response.choice.size.should eq(1)
         text = response.choice.first.text.not_nil!
         text.text.should eq("done")
-        Crig::Providers::Gemini.text_thought_signature(text).should eq("signature_REDACTED_1")
+        response.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("signature_REDACTED_1"))
       end
     end
 
@@ -180,30 +174,27 @@ describe GeminiDecoder do
       )
 
       reasoning = response.choice.first.reasoning.not_nil!
-      reasoning.content.first.signature.should eq("sig-only")
+      response.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("sig-only"))
       reasoning.content.first.text.should eq("")
     end
   end
 
   describe "parts in one document" do
-    it "keeps answer parts distinct" do
+    it "joins unsigned answer parts into one native run" do
       response = gemini_unary(%({"candidates":[{"content":{"parts":[{"text":"first"},{"text":"second"},{"text":"","thoughtSignature":"sig-9"}],"role":"model"},"finishReason":"STOP","index":0}],"modelVersion":"gemini-3-flash-preview","responseId":"r","usageMetadata":{"candidatesTokenCount":1,"promptTokenCount":1,"totalTokenCount":2}}), GeminiWireSpec::THINKING_MODEL)
 
-      response.choice.size.should eq(3)
-      gemini_texts(response).should eq(["first", "second", ""])
-      Crig::Providers::Gemini.text_thought_signature(response.choice[0].text.not_nil!).should be_nil
-      Crig::Providers::Gemini.text_thought_signature(response.choice[2].text.not_nil!)
-        .should eq("sig-9")
+      response.choice.size.should eq(1)
+      gemini_texts(response).should eq(["firstsecond"])
+      response.choice.first.native_item.should eq(JSON.parse(%({"text":"firstsecond","thoughtSignature":"sig-9"})))
     end
 
-    it "survives an inline data part as raw content" do
+    it "preserves inline image data as an image with its native part" do
       response = gemini_unary(%({"candidates":[{"content":{"parts":[{"inlineData":{"data":"iVBORw0KGgoAAAANSUhEUg==","mimeType":"image/png"}}],"role":"model"},"finishReason":"STOP","index":0}],"modelVersion":"gemini-2.5-flash-image","responseId":"id_REDACTED_1","usageMetadata":{"candidatesTokenCount":1290,"promptTokenCount":15,"totalTokenCount":1305}}), "gemini-2.5-flash-image")
 
-      raw = response.choice.first.text.not_nil!.additional_params
-        .try(&.as_h?).try(&.[Crig::Providers::Gemini::GEMINI_RAW_CONTENT_KEY])
-      raw.should_not be_nil
-      raw.not_nil!["inlineData"]["mimeType"].as_s.should eq("image/png")
-      raw.not_nil!["inlineData"]["data"].as_s.should eq("iVBORw0KGgoAAAANSUhEUg==")
+      image = response.choice.first.image.should_not be_nil
+      image.media_type.should eq(Crig::Completion::ImageMediaType::PNG)
+      image.data.string_value.should eq("iVBORw0KGgoAAAANSUhEUg==")
+      response.choice.first.native_item.should eq(JSON.parse(%({"inlineData":{"data":"iVBORw0KGgoAAAANSUhEUg==","mimeType":"image/png"}})))
     end
 
     it "writes a whole function call with the provider's id" do
@@ -212,7 +203,8 @@ describe GeminiDecoder do
       call = response.choice.first.tool_call.not_nil!
       call.function.name.should eq("get_weather")
       call.function.arguments.should eq(JSON.parse(%({"city":"San Francisco"})))
-      call.provider.try(&.call_id).should eq("call-weather")
+      call.id.should eq("call-weather")
+      call.local?.should be_false
     end
 
     it "issues an id for a call the provider sent without one" do
@@ -236,12 +228,11 @@ describe GeminiDecoder do
       expect_raises(Crig::ProviderError) { stream.finish }
     end
 
-    it "rejects a reply that ran to completion and delivered nothing" do
-      error = expect_raises(Crig::ProviderError) do
-        gemini_unary(%({"candidates":[{"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":9}}))
-      end
-
-      error.message.not_nil!.should contain(Crig::Completion::EMPTY_RESPONSE_ERROR)
+    it "preserves an empty completed reply for the runtime to assess" do
+      response = gemini_unary(%({"candidates":[{"finishReason":"STOP","index":0}],"usageMetadata":{"promptTokenCount":9}}))
+      response.choice.should be_empty
+      response.finish_reason.try(&.kind.stop?).should be_true
+      response.usage.input_tokens.should eq(9)
     end
 
     it "rejects a whole reply that named no finish reason" do
@@ -301,10 +292,12 @@ describe GeminiDecoder do
 
       texts, error = GeminiWireSpec.drain(stream)
       texts.should eq(["hi"])
-      error.should_not be_nil
-      error.not_nil!.kind.response?.should be_true
-      error.not_nil!.message.not_nil!.should contain("MALFORMED_FUNCTION_CALL")
-      expect_raises(Crig::ProviderError) { stream.finish }
+      error.should be_nil
+      response = stream.finish
+      response.finish_reason.try(&.to_wire).should eq("MALFORMED_FUNCTION_CALL")
+      response.raw["candidates"][0]["finishMessage"].as_s.should eq("malformed function call")
+      response.stop.kind.error?.should be_true
+      response.stop.reason.should eq("Provider finish_reason: MALFORMED_FUNCTION_CALL")
     end
 
     it "names the block reason and the ratings that explain it" do

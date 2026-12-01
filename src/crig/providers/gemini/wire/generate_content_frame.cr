@@ -30,7 +30,7 @@ module Crig
             object = JSON.parse(body).as_h?
             return false unless object
 
-            object.size == 1 && object.has_key?("responseId")
+            object.size == 1 && !object["responseId"]?.try(&.as_s?).nil?
           rescue JSON::ParseException
             false
           end

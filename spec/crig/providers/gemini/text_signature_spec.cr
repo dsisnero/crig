@@ -112,8 +112,8 @@ describe "a Gemini text part's signature (v0.43)" do
     content = gemini_unary(body).choice.first
     content.kind.text?.should be_true
 
-    # The signature survives on the text, not on the part's own field alone, so
-    # a replayed turn can state it again.
-    GeminiTextExtras.text_thought_signature(content.text.not_nil!).should eq("sig-text")
+    # Configured native decoding stores the complete signed item. Public typed
+    # extras/converters above remain separately registered Phase 9 consumers.
+    content.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("sig-text"))
   end
 end

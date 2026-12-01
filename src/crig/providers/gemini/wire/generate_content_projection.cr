@@ -1,4 +1,5 @@
 require "json"
+require "./generate_content_fields"
 require "../../../observe/adapter_event"
 require "../../../observe/adapter_usage"
 require "../../../observe/adapter_verdict"
@@ -56,13 +57,18 @@ module Crig
           # never a sum the projection derives.
           private def self.usage_snapshot(usage : Hash(String, JSON::Any)) : Crig::Observe::AdapterUsage
             Crig::Observe::AdapterUsage.new(
-              input_tokens: Crig::Observe.lenient_count(usage["promptTokenCount"]?),
-              output_tokens: Crig::Observe.lenient_count(usage["candidatesTokenCount"]?),
-              total_tokens: Crig::Observe.lenient_count(usage["totalTokenCount"]?),
-              cached_input_tokens: Crig::Observe.lenient_count(usage["cachedContentTokenCount"]?),
-              reasoning_tokens: Crig::Observe.lenient_count(usage["thoughtsTokenCount"]?),
-              tool_input_tokens: Crig::Observe.lenient_count(usage["toolUsePromptTokenCount"]?),
+              input_tokens: reported_count(usage, "promptTokenCount"),
+              output_tokens: reported_count(usage, "candidatesTokenCount"),
+              total_tokens: reported_count(usage, "totalTokenCount"),
+              cached_input_tokens: reported_count(usage, "cachedContentTokenCount"),
+              reasoning_tokens: reported_count(usage, "thoughtsTokenCount"),
+              tool_input_tokens: reported_count(usage, "toolUsePromptTokenCount"),
             )
+          end
+
+          private def self.reported_count(usage : Hash(String, JSON::Any), key : String) : Int64?
+            count = GenerateContentFields.offset(JSON::Any.new(usage), key) || return
+            count.to_i64 if count <= Int64::MAX.to_u64
           end
         end
       end
