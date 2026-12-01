@@ -45,6 +45,11 @@ current feature; historical notes are not part of the resume checklist.
 
 ### Pick up here (next session)
 
+**Reset checkpoint — 2026-11-30:** feature commit `622d7c4` is complete and
+verified. No feature work is in progress and no gate process is running. Only
+unrelated `.env.enc.json` and `shard.lock` edits remain; preserve both. Start
+Phase 6 slice 35 from the Gemini handoff below, without reopening Messages.
+
 **API direction:** follow the pinned vendor API. Migrate callers and remove old
 interfaces; historical compatibility-retention entries are debt to retire, not
 requirements to preserve. See [AGENTS.md](../AGENTS.md#public-api-direction).
