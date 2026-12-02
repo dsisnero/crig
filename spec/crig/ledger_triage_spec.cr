@@ -376,7 +376,8 @@ require "../spec_helper"
 # Then 575 -> 549 with Phase 6 slice 34: indexed native Messages decode/citations/history.
 # Then 549 -> 530 with Phase 6 slice 35: Gemini native target/encoding.
 # Then 530 -> 510 with Phase 6 slice 36: Gemini native decoder/citations and numeric-gap triage.
-private LEDGER_UNTRIAGED_LIMIT = 510
+# Then 510 -> 507 with Phase 6 feature 6A: malformed driver input and transcript feedback.
+private LEDGER_UNTRIAGED_LIMIT = 507
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

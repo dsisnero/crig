@@ -1,3 +1,6 @@
+require "./stream_unknown"
+require "./stream_completion_call"
+
 module Crig
   struct StreamTextDelta
     getter delta : String
@@ -20,14 +23,15 @@ module Crig
     end
   end
 
-  # A validated tool call's whole arguments, surfaced once when the call closes;
-  # its fragments are held until then (upstream `StreamEvent::Arguments`).
+  # One argument fragment of a named allowed call (StreamEvent::Arguments).
+  # Canonical model streams without fragments state the whole arguments once.
   struct StreamToolCallDelta
     getter tool_call_id : String
     getter tool_name : String
     getter arguments : String
+    getter provider_call_id : String?
 
-    def initialize(@tool_call_id : String, @tool_name : String, @arguments : String)
+    def initialize(@tool_call_id : String, @tool_name : String, @arguments : String, @provider_call_id : String? = nil)
     end
   end
 
@@ -70,6 +74,6 @@ module Crig
     end
   end
 
-  alias DriveItem = StreamTextDelta | StreamReasoningDelta | StreamToolCallDelta | StreamToolCall | StreamToolResult | StreamToolExecutionCommitted | StreamDone
+  alias DriveItem = StreamCompletionCall | StreamUnknown | StreamTextDelta | StreamReasoningDelta | StreamToolCallDelta | StreamToolCall | StreamToolResult | StreamToolExecutionCommitted | StreamDone
   alias StreamItem = DriveItem | StreamError
 end

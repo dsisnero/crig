@@ -102,7 +102,7 @@ describe "OpenAI Responses streamed terminal lenient metadata (upstream #2483)" 
     }
     event = JSON.parse({"type" => "response.completed", "sequence_number" => 1, "response" => response}.to_json)
 
-    _choices, final = responses_wire_choices([event], "MiniMax-M2")
+    _choices, final = responses_wire_items([event], "MiniMax-M2")
 
     final.should_not be_nil
     final.not_nil!.usage.total_tokens.should eq(15)

@@ -487,7 +487,7 @@ SSE
     items.last.kind.final?.should be_true
     items.last.final.not_nil!.usage.output_tokens.should eq(5_i64)
     response.message_id.should eq("msg_stream_1")
-    normalized = response.to_completion_response
+    normalized = response.finish
     normalized.provider.should eq("anthropic")
     normalized.message_id.should eq("msg_stream_1")
     normalized.finish_reason.not_nil!.kind.tool_calls?.should be_true

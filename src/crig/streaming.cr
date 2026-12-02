@@ -350,7 +350,9 @@ module Crig
     end
   end
 
-  # Stateful wrapper around provider streaming output.
+  # Canonical streams from provider clients still awaiting native adoption
+  # (Phase 6B). Driver-backed public models return Streaming::Streamed directly;
+  # they never rebuild native ends through this accumulator.
   # Providers emit raw choices; this class assembles them into assistant content,
   # tracks the final response, and exposes pause/resume/cancel controls.
   class StreamingCompletionResponse(R)
@@ -557,46 +559,29 @@ module Crig
       end
     end
 
-    def to_completion_response : Crig::Completion::CompletionResponse(R?)
-      if terminal = @stream_final
+    def finish : Crig::Completion::CompletionResponse(R?)
+      consume
+      if terminal = @stream_final || @response.as?(StreamFinal)
         return Crig::Completion::CompletionResponse(R?).new(
-          @choice,
-          terminal.usage,
-          @response,
-          @message_id || terminal.message_id,
-          terminal.response_id,
-          terminal.model,
-          terminal.finish_reason,
-          terminal.provider_request_id,
-          terminal.provider,
-          raw_body: terminal.raw.to_json,
-          normalized_raw: terminal.raw,
+          @choice, terminal.usage, @response,
+          @message_id || terminal.message_id, terminal.response_id, terminal.model,
+          terminal.finish_reason, terminal.provider_request_id, terminal.provider,
+          raw_body: terminal.raw.to_json, normalized_raw: terminal.raw,
         )
       end
+      Crig::Completion::CompletionResponse(R?).new(
+        @choice, canonical_usage, @response, @message_id)
+    end
+
+    private def canonical_usage : Crig::Completion::Usage
       if terminal = @response
-        case terminal
-        when StreamFinal
-          return Crig::Completion::CompletionResponse(R?).new(
-            @choice,
-            terminal.usage,
-            @response,
-            @message_id || terminal.message_id,
-            terminal.response_id,
-            terminal.model,
-            terminal.finish_reason,
-            terminal.provider_request_id,
-            terminal.provider,
-            raw_body: terminal.raw.to_json,
-            normalized_raw: terminal.raw,
-          )
+        if terminal.responds_to?(:token_usage)
+          return terminal.token_usage || Crig::Completion::Usage.new
+        elsif terminal.responds_to?(:usage)
+          return terminal.usage || Crig::Completion::Usage.new
         end
       end
-      Crig::Completion::CompletionResponse(R?).new(
-        @choice,
-        Crig::Completion::Usage.new,
-        @response,
-        @message_id
-      )
+      Crig::Completion::Usage.new
     end
 
     private def process_choice(choice : RawStreamingChoice(R)) : StreamedAssistantContent(R)? # ameba:disable Metrics/CyclomaticComplexity

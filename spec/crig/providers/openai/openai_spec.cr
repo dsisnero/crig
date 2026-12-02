@@ -1485,19 +1485,19 @@ SSE
       Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What is 2+5?").build
     )
 
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
     # The wire announces a call once its part closes, with the arguments the
     # buffer assembled (upstream's `Arguments` + `End` events), so the stream
     # carries one whole call rather than legacy argument fragments.
-    calls = items.select(&.kind.tool_call?).map(&.tool_call.not_nil!)
+    calls = items.compact_map { |item| item.event.try(&.content).try(&.tool_call) }
     calls.size.should eq(1)
     calls[0].function.name.should eq("sum")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
-    items.any? { |item| item.kind.text? && item.text.not_nil!.text == "7" }.should be_true
-    items.last.kind.final?.should be_true
-    normalized = response.to_completion_response
+    items.any? { |item| item.event.try(&.event.text?) && item.event.try(&.text) == "7" }.should be_true
+    items.last.event.try(&.event.end?).should be_true
+    normalized = response.finish
     normalized.provider.should eq("openai")
     normalized.response_id.should eq("chatcmpl-stream")
 

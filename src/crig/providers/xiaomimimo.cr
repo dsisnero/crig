@@ -129,9 +129,7 @@ module Crig
         end
 
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-            .stream_raw_choices(choices, final)
+          wire_model.stream(request)
         end
 
         private def wire_model : Crig::Driver::Model(

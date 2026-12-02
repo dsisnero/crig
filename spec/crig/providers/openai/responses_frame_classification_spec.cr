@@ -62,11 +62,11 @@ module Crig::Providers::OpenAI
         unknown = JSON.parse(%({"type":"response.rocket_launch","payload":{"count":3}}))
         terminal = FrameClassificationFixtures.completed(2, FrameClassificationFixtures.usage)
 
-        choices, final = responses_wire_choices([unknown, terminal])
+        choices, final = responses_wire_items([unknown, terminal])
 
         final.should_not be_nil
         final.not_nil!.usage.total_tokens.should eq(2)
-        choices.compact_map { |choice| choice.kind.message? ? choice.message : nil }.join.should eq("hi")
+        choices.compact_map { |choice| choice.event.try { |event| event.text if event.event.text? } }.join.should eq("hi")
       end
     end
   end

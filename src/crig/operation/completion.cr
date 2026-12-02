@@ -89,6 +89,15 @@ module Crig
         JSON::Any.new(fields)
       end
 
+      # Canonical model replies enter the same fold before runtime history.
+      def self.relayed_response(choice : Array(Crig::Completion::AssistantContent), message_id : String? = nil) : Response
+        turn = Turn.relayed("unknown")
+        items = Turn::Items.new
+        choice.each { |content| turn.write_content(items, content) }
+        items.each { |item| turn.absorb(item.event || raise "expected event") }
+        turn.finish(Finish.new(message_id: message_id), Crig::Wire::Reply.new(provider: "unknown"))
+      end
+
       # A completion re-emitted as the events a stream would have carried
       # (upstream's crate-private `operation::completion::events_of`, #2538): one
       # writer pass over the reply's parts, in the order they were assembled, so

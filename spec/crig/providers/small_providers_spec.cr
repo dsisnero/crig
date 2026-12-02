@@ -583,7 +583,7 @@ describe Crig::Providers::Copilot do
     stream.each_item { |_item| }
 
     # The wire's terminal record is where the reply's transport id surfaces.
-    stream.stream_final.not_nil!.provider_request_id.should eq("req-copilot")
+    stream.finish.provider_request_id.should eq("req-copilot")
     http_server.close
   end
 

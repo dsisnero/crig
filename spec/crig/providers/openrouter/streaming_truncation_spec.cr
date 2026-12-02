@@ -12,7 +12,7 @@ SSE
 
     items = response.consume
     items.any?(&.kind.tool_call?).should be_false
-    response.to_completion_response.finish_reason.not_nil!.kind.length?.should be_true
+    response.finish.finish_reason.not_nil!.kind.length?.should be_true
   end
 
   it "keeps an explicit tool_calls terminal loud even when native metadata says length" do

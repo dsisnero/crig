@@ -118,13 +118,13 @@ SSE
     end
 
     response = client.completion_model(Crig::Providers::Azure::GPT_4O).stream(azure_wire_prompt)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
-    response.stream_final.try(&.response_id).should eq("chatcmpl-azure-stream")
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["hello ", "world"])
+    response.finish.response_id.should eq("chatcmpl-azure-stream")
 
-    final = response.stream_final.not_nil!
+    final = response.finish
     final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")
     final.usage.input_tokens.should eq(2)
     final.response_id.should eq("chatcmpl-azure-stream")

@@ -784,13 +784,17 @@ SSE
       Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Search").build
     )
 
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
-    response.each_item { |item| items << item }
+    items = [] of Crig::Streaming::StreamEvent
+    response.each_item do |item|
+      if event = item.event
+        items << event
+      end
+    end
 
-    items.any? { |item| item.kind.reasoning_delta? && item.reasoning_delta == "thinking" }.should be_true
-    items.any? { |item| item.kind.text? && item.text.not_nil!.text == "done" }.should be_true
-    items.any? { |item| item.kind.tool_call? && item.tool_call.not_nil!.function.name == "search" }.should be_true
-    response.response.not_nil!.usage.not_nil!.total_tokens.should eq(6)
+    items.any? { |item| item.event.reasoning? && item.text == "thinking" }.should be_true
+    items.any? { |item| item.event.text? && item.text == "done" }.should be_true
+    items.any? { |item| item.event.end? && item.content.try(&.tool_call).try(&.function.name) == "search" }.should be_true
+    response.finish.usage.total_tokens.should eq(6)
     requests.first["contents"].as_a.first["parts"].as_a.first["text"].as_s.should eq("Search")
 
     http_server.close

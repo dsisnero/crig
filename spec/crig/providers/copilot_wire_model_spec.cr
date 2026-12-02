@@ -190,14 +190,14 @@ describe Crig::Providers::Copilot::CompletionModel do
     next unless server
 
     response = copilot_wire_client(server.base_url).completion_model("gpt-4o").stream(copilot_wire_prompt)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["hello ", "world"])
     # The wire records the chunk id as the message id.
-    response.stream_final.try(&.response_id).should eq("chatcmpl-copilot-stream")
+    response.finish.response_id.should eq("chatcmpl-copilot-stream")
 
-    final = response.stream_final.not_nil!
+    final = response.finish
     # The stream's `raw` is the `chat.completion` body a unary reply is.
     final.raw["object"].as_s.should eq("chat.completion")
     final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")

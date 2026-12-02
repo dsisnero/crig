@@ -55,12 +55,12 @@ describe "Ollama's model on its wire" do
     next unless server
 
     response = ollama_wire_model(server).stream(ollama_wire_prompt)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
     server.close
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["say ", "hi"])
-    final = response.stream_final.not_nil!
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["say ", "hi"])
+    final = response.finish
     # The terminal record as the daemon wrote it, and the usage it reported.
     final.raw["done_reason"].as_s.should eq("stop")
     final.raw["model"].as_s.should eq("qwen3")
@@ -78,7 +78,7 @@ describe "Ollama's model on its wire" do
     next unless server
 
     error = expect_raises(Crig::ProviderError) do
-      ollama_wire_model(server).stream(ollama_wire_prompt)
+      ollama_wire_model(server).stream(ollama_wire_prompt).finish
     end
     server.close
 

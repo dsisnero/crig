@@ -89,7 +89,7 @@ describe "v0.42 canonical streaming model" do
     completed_tool = items.select(&.kind.tool_call?).last
     completed_tool.not_nil!.internal_call_id.not_nil!.should_not be_empty
 
-    assembled = stream.to_completion_response.choice.to_a
+    assembled = stream.finish.choice.to_a
     assembled.map(&.kind).should eq([
       Crig::Completion::AssistantContent::Kind::Text,
       Crig::Completion::AssistantContent::Kind::Reasoning,
@@ -152,7 +152,7 @@ describe "v0.42 canonical streaming model" do
     item.kind.unknown?.should be_true
     item.unknown.not_nil!["vendor_event"].as_s.should eq("future")
     stream.consume
-    stream.to_completion_response.choice.to_a.size.should eq(1)
+    stream.finish.choice.to_a.size.should eq(1)
   end
 
   it "propagates a canonical terminal record into the normalized completion response" do
@@ -171,7 +171,7 @@ describe "v0.42 canonical streaming model" do
     ])
 
     stream.consume
-    response = stream.to_completion_response
+    response = stream.finish
 
     response.provider.should eq("openai")
     response.usage.total_tokens.should eq(7)
@@ -195,6 +195,6 @@ describe "v0.42 canonical streaming model" do
 
     item = stream.next_item.not_nil!
     item.final.should eq(raw_terminal)
-    stream.to_completion_response.response_id.should eq("chatcmpl_2")
+    stream.finish.response_id.should eq("chatcmpl_2")
   end
 end

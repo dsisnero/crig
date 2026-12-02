@@ -36,7 +36,7 @@ describe "Phase 4 media transport error fidelity" do
 
     streaming_error = expect_raises(Crig::ProviderError) do
       client.completion_model("meta-llama/Meta-Llama-3.1-8B-Instruct")
-        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build).finish
     end
     expect_phase_4_provider_response(streaming_error, body)
     http_server.close

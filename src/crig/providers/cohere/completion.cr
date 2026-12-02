@@ -1101,13 +1101,9 @@ module Crig
           end
         end
 
-        # A streamed call drives the chat wire, whose decoder assembles the
-        # turn's parts; `WireChoices` presents them as the legacy choice
-        # sequence with the folded turn as the terminal record.
+        # Stream native indexed items and finish with the original folded response.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          choices, final = Crig::Streaming::WireChoices.from(@client.completion(@model).stream(request))
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-            .stream_raw_choices(choices, final)
+          @client.completion(@model).stream(request)
         end
       end
 

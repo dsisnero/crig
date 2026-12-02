@@ -29,8 +29,7 @@ describe "Copilot public model native Responses" do
         [model.with_panel_intent, model.with_edits_intent].each do |configured|
           if streaming
             stream = configured.stream(request)
-            stream.each_item { |_| }
-            stream.stream_final.not_nil!.provider_request_id.should eq("reply-request")
+            stream.finish.provider_request_id.should eq("reply-request")
           else
             reply = configured.completion(request)
             reply.provider_request_id.should eq("reply-request")

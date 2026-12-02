@@ -2019,9 +2019,7 @@ module Crig
         # One streamed reply, through the same wire and the same decoder, so a
         # turn's unary and streamed shapes normalize identically.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-            .stream_raw_choices(choices, final)
+          wire_model.stream(request)
         end
 
         # The wire bound to a transport rooted at this client's API root.

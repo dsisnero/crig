@@ -195,7 +195,7 @@ module Crig
         provider_name : String,
         model : String,
         request : Crig::Completion::Request::CompletionRequest,
-      ) : Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse)
+      )
         completion(provider_name, model).stream(request)
       end
 
@@ -203,7 +203,7 @@ module Crig
         provider_name : String,
         model : String,
         prompt : Crig::Completion::Message | String,
-      ) : Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse)
+      )
         message = prompt.is_a?(String) ? Crig::Completion::Message.user(prompt) : prompt
 
         request = Crig::Completion::Request::CompletionRequest.new(
@@ -218,7 +218,7 @@ module Crig
         model : String,
         prompt : Crig::Completion::Message | String,
         history : Array(Crig::Completion::Message),
-      ) : Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse)
+      )
         message = prompt.is_a?(String) ? Crig::Completion::Message.user(prompt) : prompt
         messages = history + [message]
         chat_history = if messages.empty?

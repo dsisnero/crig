@@ -165,6 +165,7 @@ module Crig
     @streamed_cc_recorded : Bool = false
 
     @done_response : PromptResponse?
+    @turn_head : Completion::AssistantMessage?
     @response_metadata : Completion::ResponseMetadata?
 
     def initialize(prompt : Completion::Message)
@@ -180,55 +181,8 @@ module Crig
         json.field "max_turns", @max_turns
         json.field "current_turn", @current_turn
         json.field "state", @state.to_s
-        json.field "pending" do
-          json.array do
-            @pending.each do |pending_item|
-              json.object do
-                tc = pending_item.tool_call
-                json.field "id", tc.id
-                json.field "name", tc.function.name
-                json.field "args", tc.function.arguments.to_json
-                if cid = tc.provider.try(&.call_id)
-                  json.field "call_id", cid
-                end
-              end
-            end
-          end
-        end
-        json.field "new_messages" do
-          json.array do
-            @new_messages.each do |msg|
-              json.object do
-                json.field "role", msg.role.to_s
-                msg.content.each do |content_item|
-                  case content_item
-                  when Completion::UserContent
-                    if tr = content_item.tool_result
-                      json.field "type", "tool_result"
-                      json.field "id", tr.id
-                    elsif t = content_item.text
-                      json.field "type", "text"
-                      json.field "text", t.text
-                    end
-                  when Completion::AssistantContent
-                    if tc = content_item.tool_call
-                      json.field "type", "tool_call"
-                      json.field "id", tc.id
-                      json.field "name", tc.function.name
-                      json.field "args", tc.function.arguments.to_json
-                    elsif t = content_item.text
-                      json.field "type", "text"
-                      json.field "text", t.text
-                    elsif r = content_item.reasoning
-                      json.field "type", "reasoning"
-                      json.field "text", r.display_text
-                    end
-                  end
-                end
-              end
-            end
-          end
-        end
+        json.field "pending", @pending
+        json.field "new_messages", @new_messages
         json.field "completion_calls" do
           json.array do
             @completion_calls.each do |call|
@@ -255,7 +209,6 @@ module Crig
       io.to_s
     end
 
-    # ameba:disable Metrics/CyclomaticComplexity
     def self.from_json(string : String) : self
       run = new(Completion::Message.user(""))
       run.new_messages.clear
@@ -266,52 +219,14 @@ module Crig
         when "state"
           run.state = State.parse(value.as_s)
         when "pending"
-          run.pending = value.as_a.map do |entry|
-            id = entry["id"]?.try(&.as_s) || ""
-            name = entry["name"]?.try(&.as_s) || ""
-            args = entry["args"]?.try(&.as_s) || "{}"
-            cid = entry["call_id"]?.try(&.as_s)
-            fn = Completion::ToolFunction.new(name, JSON.parse(args))
-            tc = Completion::ToolCall.new(id, fn, cid, nil, nil)
-            PendingToolCall.new(tool_call: tc)
-          end
+          run.pending = value.as_a.map { |entry| PendingToolCall.from_json(entry.to_json) }
         when "completion_calls"
           value.as_a.each do |entry|
             ci = entry["call_index"]?.try(&.as_i.to_i32) || 0
             run.completion_calls << CompletionCall.new(ci, nil)
           end
         when "new_messages"
-          value.as_a.each do |msg|
-            role = msg["role"]?.try(&.as_s) || "User"
-            mtype = msg["type"]?.try(&.as_s) || "text"
-            mid = msg["id"]?.try(&.as_s) || ""
-            mname = msg["name"]?.try(&.as_s) || ""
-            margs = msg["args"]?.try(&.as_s) || "{}"
-            mtext = msg["text"]?.try(&.as_s) || ""
-
-            message = case mtype
-                      when "tool_call"
-                        parsed_args = JSON.parse(margs)
-                        content = OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-                          Crig::Completion::AssistantContent.tool_call(mid, mname, parsed_args).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-                        Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, content, mid)
-                      when "tool_result"
-                        tr = Crig::Completion::UserContent.tool_result(mid,
-                          OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text(mtext)))
-                        content = OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(tr.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-                        Crig::Completion::Message.new(Crig::Completion::Message::Role::User, content)
-                      else
-                        text = case role
-                               when "User"      then Crig::Completion::UserContent.text(mtext)
-                               when "Assistant" then Crig::Completion::AssistantContent.text(mtext)
-                               else                  Crig::Completion::UserContent.text(mtext)
-                               end
-                        content = OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(text.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-                        re = role == "Assistant" ? Crig::Completion::Message::Role::Assistant : Crig::Completion::Message::Role::User
-                        Crig::Completion::Message.new(re, content)
-                      end
-            run.new_messages << message
-          end
+          value.as_a.each { |message| run.new_messages << Completion::Message.from_json(message.to_json) }
         end
       end
       run
@@ -399,11 +314,11 @@ module Crig
 
     # --- Streamed turn support ---
 
-    def record_streamed_completion_call(usage : Completion::Usage) : CompletionCall
+    def record_streamed_completion_call(usage : Completion::Usage, metadata : Completion::ResponseMetadata? = nil) : CompletionCall
       raise Completion::PromptError.completion_error(Crig::ProviderError.response("record_streamed_completion_call called without a pending model call")) unless @state.awaiting_model? || (@rollback_pending && @state.preparing_request?)
       raise Completion::PromptError.prompt_cancelled(full_history, "duplicate streamed completion call") if @streamed_cc_recorded
       @streamed_cc_recorded = true
-      cc = CompletionCall.new(@cc_index, usage)
+      cc = metadata ? CompletionCall.from_response(@cc_index, metadata) : CompletionCall.new(@cc_index, usage)
       @completion_calls << cc
       @cc_index += 1
       @usage = @usage + usage
@@ -451,7 +366,8 @@ module Crig
       @items = choice.to_a
       @has_tc = @items.any?(&.tool_call)
       @msg_id = turn.message_id
-      @orig_choice = choice
+      @orig_choice = choice.empty? ? nil : OneOrMany(Completion::AssistantContent).many(choice)
+      @turn_head = turn.head
       @response_metadata = response_metadata if response_metadata
       @next_idx = 0
       @exe_tools = turn.executable_tool_names.to_a
@@ -514,6 +430,7 @@ module Crig
       # An empty turn is legal when the provider cut it short (upstream keeps
       # `TurnState.items` empty); the non-empty wrapper must not raise on it.
       @orig_choice = turn.choice.empty? ? nil : OneOrMany(Completion::AssistantContent).many(turn.choice)
+      @turn_head = nil
       @response_metadata = turn.response_metadata
       @next_idx = 0; @exe_tools = turn.executable_tool_names; @alw_tools = turn.allowed_tool_names
       @skipped.clear; @recovered = false; @any_skipped = false
@@ -629,12 +546,14 @@ module Crig
     end
 
     private def assistant_msg(id, choice : OneOrMany(Completion::AssistantContent))
+      if head = @turn_head
+        return Completion::Message.assistant(head.with_content(choice.to_a))
+      end
       if response = @response_metadata.try(&.folded_response)
         return Completion::Message.assistant(response.head.with_content(choice.to_a))
       end
-      items = choice.to_a.map(&.as(Completion::UserContent | Completion::AssistantContent))
-      mixed = OneOrMany(Completion::UserContent | Completion::AssistantContent).many(items)
-      Completion::Message.new(Completion::Message::Role::Assistant, mixed, id)
+      response = Operation::Completion.relayed_response(choice.to_a, id)
+      Completion::Message.assistant(response.head.with_content(choice.to_a))
     end
 
     # The finish reason of the last model call when it cut the turn short
@@ -661,6 +580,16 @@ module Crig
       if @has_tc && (oname = @output_tool_name)
         otc = @items.find { |i| tc = i.tool_call; tc && tc.function.name == oname }
         if otc && (tc = otc.tool_call)
+          if raw = tc.function.invalid_arguments
+            if can_reprompt?
+              @new_messages << assistant_msg(@msg_id, choice) if choice
+              feedback = Transcript.invalid_arguments_feedback(oname, raw)
+              @new_messages << Completion::Message.user(Transcript.invalid_call_feedback(@items, tc.id, feedback))
+              return reprompt
+            end
+            @state = State::Failed
+            raise Completion::PromptError.completion_error(ProviderError.response("the output tool `#{oname}` was called with arguments that are not a JSON object: #{raw}"))
+          end
           output = tc.function.arguments.to_json
           missing = missing_output_fields(tc.function.arguments)
           if !missing.empty? && can_reprompt?

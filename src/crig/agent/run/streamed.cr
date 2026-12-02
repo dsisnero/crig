@@ -112,12 +112,16 @@ module Crig
     getter text : String?
     getter reasoning : Array(Completion::Reasoning)
     getter pending_tool_calls : Array(Completion::ToolCall)
+    getter head : Completion::AssistantMessage?
+    getter content : Array(Completion::AssistantContent)?
 
     def initialize(
       @message_id : String? = nil,
       @text : String? = nil,
       @reasoning : Array(Completion::Reasoning) = [] of Completion::Reasoning,
       @pending_tool_calls : Array(Completion::ToolCall) = [] of Completion::ToolCall,
+      @head : Completion::AssistantMessage? = nil,
+      @content : Array(Completion::AssistantContent)? = nil,
     )
     end
 
@@ -126,27 +130,33 @@ module Crig
     # (upstream `PartialStreamedTurn::assistant_message`). Nil when the turn
     # has produced no representable content.
     def assistant_message(current_tool_call : Completion::ToolCall? = nil) : Completion::Message?
-      items = [] of Completion::UserContent | Completion::AssistantContent
-      @reasoning.each do |reasoning|
-        items << Completion::AssistantContent.new(
-          Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)
-      end
-      if text = @text
-        unless text.empty?
-          items << Completion::AssistantContent.text(text)
+      calls = @pending_tool_calls + (current_tool_call ? [current_tool_call] : [] of Completion::ToolCall)
+      source = @content || legacy_content
+      items = source.compact_map do |part|
+        if call = part.tool_call
+          position = calls.index { |kept| kept.id == call.id }
+          next unless position
+          kept = calls.delete_at(position)
+          kept.native = call.native
+          Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: kept)
+        else
+          part unless part.blank?
         end
       end
-      (@pending_tool_calls + (current_tool_call ? [current_tool_call] : [] of Completion::ToolCall)).each do |tool_call|
-        items << Completion::AssistantContent.new(
-          Completion::AssistantContent::Kind::ToolCall, tool_call: tool_call)
+      calls.each do |call|
+        call.native = nil
+        items << Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: call)
       end
       return if items.empty?
+      head = @head || Crig::Operation::Completion.relayed_response(items, @message_id).continued([] of Completion::AssistantContent)
+      Completion::Message.assistant(head.with_content(items))
+    end
 
-      Completion::Message.new(
-        Completion::Message::Role::Assistant,
-        OneOrMany(Completion::UserContent | Completion::AssistantContent).many(items),
-        @message_id,
-      )
+    private def legacy_content : Array(Completion::AssistantContent)
+      items = @reasoning.map { |reasoning| Completion::AssistantContent.new(Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning) }
+      items << Completion::AssistantContent.text(@text || "") if @text.try { |text| !text.empty? }
+      @pending_tool_calls.each { |call| items << Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: call) }
+      items
     end
 
     # Rollback messages for a retried or skipped streamed turn: the partial
@@ -160,10 +170,8 @@ module Crig
     ) : Tuple(Completion::Message, Completion::Message)?
       assistant = assistant_message(invalid_tool_call) || return
 
-      results = @pending_tool_calls.map do |tool_call|
-        Transcript.tool_result_for(tool_call, Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
-      end
-      results << Transcript.tool_result_for(invalid_tool_call, feedback)
+      content = assistant.content.to_a.map(&.as(Completion::AssistantContent))
+      results = Transcript.invalid_call_feedback(content, invalid_tool_call.id, feedback)
 
       {assistant, Completion::Message.user(results)}
     end
@@ -172,17 +180,19 @@ module Crig
   # The assembled streamed turn, fed to AgentRun#streamed_turn.
   struct StreamedTurn
     getter message_id : String?
-    getter choice : OneOrMany(Completion::AssistantContent)
+    getter choice : Array(Completion::AssistantContent)
     getter executable_tool_names : Set(String)
     getter allowed_tool_names : Set(String)
+    getter head : Completion::AssistantMessage?
     getter internal_call_ids : Array(Tuple(String, String))
 
     def initialize(
       @message_id : String? = nil,
-      @choice : OneOrMany(Completion::AssistantContent) = OneOrMany(Completion::AssistantContent).one(Completion::AssistantContent.text("")),
+      @choice : Array(Completion::AssistantContent) = [] of Completion::AssistantContent,
       @executable_tool_names : Set(String) = Set(String).new,
       @allowed_tool_names : Set(String) = Set(String).new,
       @internal_call_ids : Array(Tuple(String, String)) = [] of Tuple(String, String),
+      @head : Completion::AssistantMessage? = nil,
     )
     end
   end
@@ -373,13 +383,9 @@ module Crig
         tool_call = pending.tool_call || return [] of StreamedTurnEvent
         repaired = tool_call
         if name = resolution.tool_name
-          repaired = Completion::ToolCall.new(
-            tool_call.id,
-            Completion::ToolFunction.new(name, tool_call.function.arguments),
-            tool_call.signature,
-            tool_call.additional_params,
-            provider: tool_call.provider,
-          )
+          function = tool_call.function
+          function.name = name
+          repaired.function = function
         end
         @pending_tool_calls << {repaired, pending.internal_call_id}
         [StreamedTurnEvent.emit_tool_call(repaired)]
@@ -396,38 +402,28 @@ module Crig
     # The reply's choice without the calls an `Ignored` resolution dropped. An
     # ignored-only turn has no content left, which its empty text item
     # represents (`OneOrMany` cannot be empty).
-    private def without_ignored_calls(choice : OneOrMany(Completion::AssistantContent)) : OneOrMany(Completion::AssistantContent)
-      return choice if @ignored_call_ids.empty?
-
-      kept = choice.to_a.reject do |content|
+    private def without_ignored_calls(choice : Array(Completion::AssistantContent)) : Array(Completion::AssistantContent)
+      choice.reject do |content|
         tool_call = content.tool_call
         tool_call && @ignored_call_ids.includes?(tool_call.id)
       end
-      return OneOrMany(Completion::AssistantContent).one(Completion::AssistantContent.text("")) if kept.empty?
-
-      OneOrMany(Completion::AssistantContent).many(kept)
     end
 
-    def finish(message_id : String?, final_choice : OneOrMany(Completion::AssistantContent)) : StreamedTurn
+    private def assembled_turn(message_id : String?, final_choice : Array(Completion::AssistantContent)) : StreamedTurn
       internal_call_ids = @pending_tool_calls.map { |tool_call, icid| {tool_call.id, icid} }
 
-      if @accumulated_reasoning.empty? && !@pending_reasoning_delta_text.empty?
-        assembled = Completion::Reasoning.new(@pending_reasoning_delta_text)
-        if id = @pending_reasoning_delta_id
-          assembled = assembled.with_id(id)
-        end
-        @accumulated_reasoning << assembled
-      end
-
       accepted = without_ignored_calls(final_choice)
-      choice = if !@pending_tool_calls.empty? || !@accumulated_reasoning.empty?
-                 text_items = Crig.assistant_text_items_from_choice(accepted)
-                 tool_items = @pending_tool_calls.map { |tool_call, _| Completion::AssistantContent.tool_call(tool_call.id, tool_call.function.name, tool_call.function.arguments) }
-                 ordered = Crig.ordered_streaming_assistant_content(@accumulated_reasoning, text_items, tool_items)
-                 ordered || accepted
-               else
-                 accepted
-               end
+      choice = accepted.map do |content|
+        call = content.tool_call
+        resolved = call && @pending_tool_calls.find { |kept, _| kept.id == call.id }
+        if call && resolved
+          kept = resolved[0]
+          kept.native = call.native
+          Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: kept)
+        else
+          content
+        end
+      end
 
       StreamedTurn.new(
         message_id: message_id,
@@ -449,20 +445,6 @@ module Crig
       accumulated << incoming
     end
   end
-
-  def self.ordered_streaming_assistant_content(
-    reasoning_items : Array(Completion::Reasoning),
-    text_items : Array(Completion::AssistantContent),
-    trailing_items : Array(Completion::AssistantContent),
-  ) : OneOrMany(Completion::AssistantContent)?
-    content_items = [] of Completion::AssistantContent
-    reasoning_items.each { |reasoning| content_items << Completion::AssistantContent.reasoning(reasoning.display_text) }
-    content_items.concat(text_items)
-    content_items.concat(trailing_items)
-    OneOrMany(Completion::AssistantContent).many(content_items)
-  end
-
-  def self.assistant_text_items_from_choice(choice : OneOrMany(Completion::AssistantContent)) : Array(Completion::AssistantContent)
-    choice.to_a.select { |content| content.kind.text? && content.text.try(&.text) != "" }
-  end
 end
+
+require "./streamed_turn_assembler"

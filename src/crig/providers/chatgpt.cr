@@ -255,14 +255,9 @@ module Crig
           response
         end
 
-        # A streamed call goes through the same wire as a unary one: the
-        # decoder assembles the turn's parts, and `WireChoices` presents them as
-        # the legacy choice sequence with the folded turn as the terminal
-        # record.
+        # Stream native indexed items and finish with the original folded response.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-            .stream_raw_choices(choices, final)
+          wire_model.stream(request)
         end
 
         def into_agent_builder : Crig::AgentBuilder(self)

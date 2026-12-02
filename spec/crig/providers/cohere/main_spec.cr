@@ -429,11 +429,11 @@ SSE
     model = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
       .completion_model(Crig::Providers::Cohere::COMMAND_R)
     stream = model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     stream.each_item { |item| items << item }
 
-    items.size.should eq(1)
-    items.first.kind.final?.should be_true
+    items.should be_empty
+    stream.finish.choice.should be_empty
 
     http_server.close
   end

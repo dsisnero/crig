@@ -270,7 +270,8 @@ module Crig
           results = execute_tools(ctx, calls, error_history)
           results.each do |result_item|
             if tr = result_item.tool_result
-              ch.send(StreamToolResult.new(tr.id, "tool_result"))
+              text = tr.content.compact_map { |part| part.text.try(&.text) }.join
+              ch.send(StreamToolResult.new(tr.name, text, tr.call))
             end
           end
           run.tool_results(results)
@@ -298,8 +299,8 @@ module Crig
         ->(event : ReasoningDelta) do
           dispatch_reasoning_delta_hook(ctx, event, error_history)
         end,
-        ->(call : Completion::ToolCall) do
-          dispatch_tool_call_delta_hook(ctx, call, error_history)
+        ->(delta : StreamToolCallDelta) do
+          dispatch_tool_call_delta_hook(ctx, delta, error_history)
         end,
         ->(partial : PartialStreamedTurn, invalid : StreamedInvalidToolCall) do
           resolve_streamed_invalid(ctx, run, partial, invalid)
@@ -320,10 +321,9 @@ module Crig
       end
     end
 
-    # Drive the model's real stream. A wire-driven provider drains its reply
-    # while building the legacy choice sequence, so a malformed tool call
-    # surfaces when the stream is opened; either way it takes the same recovery
-    # seam as an unknown name.
+    # Drive the model's lazy indexed stream. Canonical models can also fail
+    # before returning a stream; their typed malformed-input error enters the
+    # same recovery seam.
     private def drive_streamed_model(driver : StreamedTurnDriver, model : M, request) : StreamedTurnOutcome
       begin
         stream = open_stream(model, request)
@@ -394,6 +394,12 @@ module Crig
       error_history : Array(Completion::Message),
     ) : Nil
       if metadata = outcome.metadata
+        @hooks.each do |hook|
+          action = hook.on_stream_response_finish(ctx, StepEvent.stream_response_finish(metadata))
+          if action.kind.stop?
+            raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
+          end
+        end
         resp_event = StepEvent.completion_response(sprompt.rag_text || "", metadata, choice_text(outcome.choice))
         dispatch_completion_response_hook(ctx, resp_event, error_history)
       end
@@ -636,9 +642,9 @@ module Crig
       end
     end
 
-    private def dispatch_tool_call_delta_hook(ctx, call : Completion::ToolCall, error_history : Array(Completion::Message)) : Nil
+    private def dispatch_tool_call_delta_hook(ctx, delta : StreamToolCallDelta, error_history : Array(Completion::Message)) : Nil
       event = StepEvent.tool_call_delta(
-        call.provider.try(&.call_id), call.id, call.function.name, call.function.arguments.to_json)
+        delta.provider_call_id || delta.tool_call_id, delta.tool_call_id, delta.tool_name, delta.arguments)
       @hooks.each do |hook|
         action = hook.on_tool_call_delta(ctx, event)
         if action.kind.stop?
@@ -703,6 +709,9 @@ module Crig
 
     private def execute_single_call(ctx, call : PendingToolCall, error_history : Array(Completion::Message)) : Completion::UserContent
       tc = call.tool_call
+      if raw = tc.function.invalid_arguments
+        return Transcript.tool_result_for(tc, Transcript.invalid_arguments_feedback(tc.function.name, raw))
+      end
       tool_name = tc.function.name
       args = tc.function.arguments.to_json
 
@@ -721,11 +730,7 @@ module Crig
       effective_result = dispatch_tool_result_hook(ctx, result_event, error_history)
 
       content = Completion::ToolResultContent.from_tool_output(effective_result)
-      if cid = tc.provider.try(&.call_id)
-        Completion::UserContent.tool_result_with_call_id(tc.id, cid, content)
-      else
-        Completion::UserContent.tool_result_with_call_id(tc.id, tc.id, content)
-      end
+      Completion::UserContent.new(Completion::UserContent::Kind::ToolResult, tool_result: tc.result(content.to_a))
     end
 
     private def execute_tools_concurrent(ctx, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)

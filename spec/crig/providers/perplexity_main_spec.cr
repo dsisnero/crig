@@ -271,12 +271,12 @@ SSE
     response = client.completion_model(Crig::Providers::Perplexity::SONAR_PRO)
       .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
 
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map { |item| item.text.not_nil!.text }.should eq(["hello ", "world"])
-    items.last.kind.final?.should be_true
-    response.stream_final.try(&.response_id).should eq("pplx-stream")
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["hello ", "world"])
+    items.last.event.try(&.event.end?).should be_true
+    response.finish.response_id.should eq("pplx-stream")
 
     http_server.close
   end

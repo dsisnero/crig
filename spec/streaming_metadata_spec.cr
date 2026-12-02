@@ -24,7 +24,7 @@ describe "Streaming TextStart and TextAdditionalParams" do
 
     output.any? { |o| o.kind.text? }.should be_true
 
-    response = stream.to_completion_response
+    response = stream.finish
     choice = response.choice.to_a
     text_items = choice.select(&.kind.text?).map(&.text.not_nil!)
     text_items.size.should eq(1)
@@ -46,7 +46,7 @@ describe "Streaming TextStart and TextAdditionalParams" do
     stream = Crig::StreamingCompletionResponse(MockStreamingResponse).stream_raw_choices(raw.items)
     stream.consume
 
-    response = stream.to_completion_response
+    response = stream.finish
     choice = response.choice.to_a
     text_items = choice.select(&.kind.text?).map(&.text.not_nil!)
     text_items.size.should eq(1)
@@ -68,7 +68,7 @@ describe "Streaming TextStart and TextAdditionalParams" do
     stream = Crig::StreamingCompletionResponse(MockStreamingResponse).stream_raw_choices(raw.items)
     stream.consume
 
-    response = stream.to_completion_response
+    response = stream.finish
     choice = response.choice.to_a
     text_items = choice.select(&.kind.text?).map(&.text.not_nil!)
     text_items.size.should eq(1)

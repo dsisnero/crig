@@ -99,11 +99,11 @@ SSE
     response = client.completion_model(Crig::Providers::OpenAI::GPT_4O).stream(
       Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Refuse this").build
     )
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["blocked"])
-    response.stream_final.try(&.response_id).should eq("chatcmpl-refusal-stream")
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["blocked"])
+    response.finish.response_id.should eq("chatcmpl-refusal-stream")
 
     http_server.close
   end

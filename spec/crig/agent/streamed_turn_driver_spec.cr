@@ -98,7 +98,7 @@ private class InBandMalformedStream
     "msg_1"
   end
 
-  def to_completion_response : Crig::Completion::CompletionResponse(String)
+  def finish : Crig::Completion::CompletionResponse(String)
     raise Crig::ProviderError.truncated
   end
 end

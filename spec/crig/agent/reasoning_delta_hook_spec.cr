@@ -36,9 +36,10 @@ module Crig
       recorder = ReasoningDeltaRecorder.new
       agent = AgentBuilder(FakeDeltaStreamingModel).new(
         FakeDeltaStreamingModel.new(FakeDeltaStreamingModel::Mode::ReasoningDeltaAndToolCall)
-      ).tool_server_handle(
-        ToolServerHandle.with_resolver("shared-tools", ->(_name : String, _args : String) { "tool-result" })
-      ).default_max_turns(2).build
+      ).tools([Completion::ToolDefinition.new("missing_tool", "test tool", JSON.parse(%({"type":"object"})))])
+        .tool_server_handle(
+          ToolServerHandle.with_resolver("shared-tools", ->(_name : String, _args : String) { "tool-result" })
+        ).default_max_turns(2).build
 
       result = agent.stream_prompt("hello")
         .with_history([] of Completion::Message)
@@ -58,7 +59,7 @@ module Crig
         FakeDeltaStreamingModel.new(FakeDeltaStreamingModel::Mode::ReasoningDeltaAndToolCall)
       ).default_max_turns(2).build
 
-      error = expect_raises(StreamingError) do
+      error = expect_raises(Completion::PromptError) do
         agent.stream_prompt("hello").with_hook(hook).send_items
       end
 

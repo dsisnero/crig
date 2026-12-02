@@ -39,7 +39,7 @@ describe "AgentRun streamed turn support" do
     run.record_streamed_completion_call(Crig::Completion::Usage.new)
     final_choice = Crig::OneOrMany(Crig::Completion::AssistantContent).one(
       Crig::Completion::AssistantContent.tool_call("tc_1", "add", JSON.parse(%({"x":1}))))
-    turn = t1.finish("msg_1", final_choice)
+    turn = t1.finish(Crig::Operation::Completion.relayed_response(final_choice.to_a, "msg_1"))
     run.streamed_turn(turn)
 
     step = run.next_step
@@ -55,7 +55,7 @@ describe "AgentRun streamed turn support" do
     run.next_step
 
     final_choice = Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text("done"))
-    turn = t1.finish(nil, final_choice)
+    turn = t1.finish(Crig::Operation::Completion.relayed_response(final_choice.to_a))
     run.streamed_turn(turn)
 
     run.completion_calls.size.should eq(1)
@@ -68,8 +68,7 @@ describe "AgentRun streamed turn support" do
 
     turn = Crig::StreamedTurn.new(
       message_id: nil,
-      choice: Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.tool_call("tc_1", "unknown", JSON.parse(%({"x":1})))),
+      choice: [Crig::Completion::AssistantContent.tool_call("tc_1", "unknown", JSON.parse(%({"x":1})))],
       executable_tool_names: allowed,
       allowed_tool_names: allowed,
     )

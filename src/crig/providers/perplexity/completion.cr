@@ -329,13 +329,9 @@ module Crig
           response
         end
 
-        # A streamed turn goes through the same wire; `WireChoices` presents
-        # its events in the legacy choice vocabulary with the folded turn as
-        # the terminal record.
+        # Stream native indexed items and finish with the original folded response.
         def stream(request : Crig::Completion::Request::CompletionRequest)
-          choices, final = Crig::Streaming::WireChoices.from(wire_model.stream(request))
-          Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse)
-            .stream_raw_choices(choices, final)
+          wire_model.stream(request)
         end
 
         private def wire_model : Crig::Driver::Model(

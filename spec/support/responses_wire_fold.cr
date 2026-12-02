@@ -27,17 +27,19 @@ def responses_wire_fold(
     .call(responses_wire_request(prompt))
 end
 
-def responses_wire_choices(
+def responses_wire_items(
   events : Array(JSON::Any),
   model : String = "gpt-4o",
   prompt : String = "probe",
   codex : Bool = false,
-) : Tuple(Array(Crig::Streaming::WireChoices::Choice), Crig::StreamFinal?)
+) : Tuple(Array(Crig::Streaming::Item(Crig::Streaming::StreamEvent)), Crig::Completion::CompletionResponse(JSON::Any))
   frames = events.map { |event| Crig::HttpClient::WireFrame.text(event.to_json) }
   wire = Crig::Providers::OpenAI::OpenAIConfig
     .with_key(responses_wire_dialect(codex), "test-key")
     .responses(model)
   stream = Crig::Driver::Model.new(wire, WireSpecStreamTransport.new(frames))
     .stream(responses_wire_request(prompt))
-  Crig::Streaming::WireChoices.from(stream)
+  items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
+  stream.each_item { |item| items << item }
+  {items, stream.finish}
 end

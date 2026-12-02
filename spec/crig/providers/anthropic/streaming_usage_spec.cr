@@ -30,7 +30,7 @@ SSE
 
       response.each_item { |_| }
 
-      terminal = response.to_completion_response
+      terminal = response.finish
       terminal.usage.cache_creation_input_tokens.should eq(9702_i64)
       terminal.usage.cached_input_tokens.should eq(0_i64)
       terminal.usage.total_tokens.should eq(9712_i64)
@@ -74,7 +74,7 @@ SSE
         .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
       response.each_item { |_| }
 
-      terminal = response.to_completion_response
+      terminal = response.finish
       terminal.usage.input_tokens.should eq(20_i64)
       terminal.usage.cache_creation_input_tokens.should eq(4_i64)
       terminal.usage.cached_input_tokens.should eq(6_i64)
@@ -117,7 +117,7 @@ SSE
         .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
       response.each_item { |_| }
 
-      terminal = response.to_completion_response
+      terminal = response.finish
       terminal.usage.cache_creation_input_tokens.should eq(0_i64)
       terminal.usage.cached_input_tokens.should eq(0_i64)
       terminal.usage.input_tokens.should eq(10_i64)

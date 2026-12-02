@@ -122,7 +122,7 @@ module Crig::Providers::Cohere
         model = client.completion_model(COMMAND_R)
 
         error = expect_raises(Crig::ProviderError) do
-          model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi").build)
+          model.stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi").build).finish
         end
 
         error.provider_response_status.should eq(503)

@@ -85,12 +85,12 @@ SSE
     end
 
     response = client.completion_model("m").stream(hyperbolic_wire_tool_history)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
-    response.stream_final.try(&.response_id).should eq("hyp-stream")
-    final = response.stream_final.not_nil!
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["hello ", "world"])
+    response.finish.response_id.should eq("hyp-stream")
+    final = response.finish
     # The stream's `raw` is the `chat.completion` body a unary reply is.
     final.raw["object"].as_s.should eq("chat.completion")
     final.usage.total_tokens.should eq(4)

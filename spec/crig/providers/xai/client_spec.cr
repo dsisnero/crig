@@ -111,7 +111,7 @@ describe "xAI vendor client" do
     # ends without a terminal record, which the wire reports as truncation.
     expect_raises(Crig::ProviderError) do
       client.completion_model(Crig::Providers::XAI::GROK_4)
-        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build).finish
     end
 
     requests.first["stream"].as_bool.should be_true

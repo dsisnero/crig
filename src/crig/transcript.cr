@@ -2,6 +2,17 @@ module Crig
   # Conversation validation and constructors for real or synthetic tool
   # results (upstream #2403).
   module Transcript
+    def self.invalid_arguments_feedback(tool : String, raw : String) : String
+      "The arguments for tool `#{tool}` are not a JSON object: #{raw}. Call the tool again with a JSON object as its arguments."
+    end
+
+    def self.invalid_call_feedback(content : Array(Completion::AssistantContent), invalid : String, feedback : String) : Array(Completion::UserContent)
+      content.compact_map do |part|
+        call = part.tool_call || next
+        tool_result_for(call, call.id == invalid ? feedback : TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
+      end
+    end
+
     # The result text for a valid call skipped because a sibling call in the
     # same assistant turn was invalid (upstream
     # `run::transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER`).
@@ -126,7 +137,7 @@ module Crig
     def self.tool_result_message(call : String, name : String, message : String) : Completion::UserContent
       Completion::UserContent.new(
         Completion::UserContent::Kind::ToolResult,
-        tool_result: Completion::ToolResult.new(call, name, [Completion::ToolResultContent.text(message)]),
+        tool_result: Completion::ToolResult.new(call, name, [Completion::ToolResultContent.text(message)], error: true),
       )
     end
 
@@ -136,12 +147,7 @@ module Crig
     def self.tool_result_for(call : Completion::ToolCall, message : String) : Completion::UserContent
       Completion::UserContent.new(
         Completion::UserContent::Kind::ToolResult,
-        tool_result: Completion::ToolResult.new(
-          call.id,
-          call.function.name,
-          [Completion::ToolResultContent.text(message)],
-          call.provider,
-        ),
+        tool_result: call.error_result([Completion::ToolResultContent.text(message)]),
       )
     end
   end

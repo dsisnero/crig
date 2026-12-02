@@ -64,7 +64,7 @@ describe "Completion::Usage counter presence (v0.43)" do
       Crig::RawStreamingChoice(Crig::StreamFinal).final_response(terminal),
     ])
     stream.consume
-    response = stream.to_completion_response
+    response = stream.finish
 
     response.usage.total_tokens.should eq(7)
     response.usage.input_tokens.should be_nil

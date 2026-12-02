@@ -298,11 +298,11 @@ module Crig
           FinalCompletionResponse.new(Completion::Usage.new(total_tokens: 5))
         ),
       ])
-      converted = response.to_completion_response
+      converted = response.finish
 
       converted.choice.first.kind.text?.should be_true
       converted.choice.first.text.try(&.text).should eq("hello")
-      converted.usage.should eq(Completion::Usage.new)
+      converted.usage.total_tokens.should eq(5)
       converted.raw_response.try(&.usage).try(&.total_tokens).should eq(5)
       converted.message_id.should eq("msg-convert-1")
     end

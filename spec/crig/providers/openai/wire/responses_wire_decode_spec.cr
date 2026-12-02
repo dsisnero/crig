@@ -291,14 +291,16 @@ end
 # array position is not the stream's slot, a snapshot's content parts share one
 # text part, and the legacy choice surface still sees a held call's arguments and
 # a closed reasoning block.
-private def responses_wire_choices(
+private def responses_wire_items(
   events : Array(JSON::Any),
-) : Tuple(Array(Crig::Streaming::WireChoices::Choice), Crig::StreamFinal?)
+) : Tuple(Array(Crig::Streaming::Item(Crig::Streaming::StreamEvent)), Crig::Completion::CompletionResponse(JSON::Any))
   chunks = events.map { |event| "data: #{event.to_json}\n\n".to_slice }
   client = HttpTransportSpecClient.new(chunks: chunks)
   stream = Crig::Driver::Model.new(responses_wire, Crig::Driver::HttpTransport.new(client))
     .stream(responses_request)
-  Crig::Streaming::WireChoices.from(stream)
+  items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
+  stream.each_item { |item| items << item }
+  {items, stream.finish}
 end
 
 describe "the Responses stream's restatements (upstream #2639)" do
@@ -366,7 +368,7 @@ describe "the Responses stream's restatements (upstream #2639)" do
       "status"  => "completed",
     }.to_json)
 
-    choices, _final = responses_wire_choices([
+    choices, _final = responses_wire_items([
       ResponsesFoldFixtures.event("response.output_item.added", 1, {
         "output_index" => JSON::Any.new(0_i64),
         "item"         => call,
@@ -392,13 +394,13 @@ describe "the Responses stream's restatements (upstream #2639)" do
     ])
 
     # The v0.43 writer holds a call's fragments and states them once.
-    deltas = choices.select(&.kind.tool_call_delta?)
+    deltas = choices.compact_map(&.event).select(&.event.arguments?)
     deltas.size.should eq(1)
-    deltas.first.content.not_nil!.value.should eq(%({"a":2}))
-    choices.any? { |choice| choice.kind.tool_call? && choice.tool_call.not_nil!.name == "sum" }.should be_true
+    deltas.first.json.should eq(%({"a":2}))
+    choices.any? { |choice| choice.event.try(&.content).try(&.tool_call).try(&.function.name) == "sum" }.should be_true
 
     # A closed reasoning part reaches the legacy surface as its whole block.
-    blocks = choices.compact_map(&.reasoning_contents)
+    blocks = choices.compact_map { |choice| choice.event.try(&.content).try(&.reasoning).try(&.content) }
     blocks.size.should eq(1)
     blocks.first.first.text.should eq("step 1")
   end

@@ -1,6 +1,6 @@
 # Next feature: native completion streams and history
 
-**Status: not started.** Feature chunk 6A, revised 2026-12-01. This supersedes the
+**Status: complete (2026-12-01).** Feature chunk 6A, revised 2026-12-01. This supersedes the
 three-test slice 39 handoff. Read `plans/parity.md` and `../feature-chunks.md`.
 Preserve unrelated `.env.enc.json` and `shard.lock`.
 Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
@@ -68,3 +68,18 @@ with upstream/stand-in/spec references, and commit the complete capability once.
 Next is 6B's complete remaining provider-native round trips, not another isolated
 writer-test stage. Provider-reader global signoff belongs to 6C after adoption;
 full-width provider JSON/Usage and effect-memory envelopes keep Phases 9/14.
+
+## Landed evidence
+
+The draining WireChoices bridge is deleted. Its public consumers return core
+streams; the agent consumes indexed events and uses the folded response for
+history, partial rollback and continued turns. Unknown items and completed model
+attempts are forwarded explicitly. Canonical-model usage/raw metadata and actual
+tool-result identities survive delegation. Saved runtime messages/pending calls
+retain native data and malformed argument text. Fifteen new cases and migrated
+consumer/hook/error/concurrency assertions pass; seven original ledger rows close.
+Runtime adoption is guarded; provider-reader signoff remains 6C. Full-width and
+complete persisted runtime envelopes stay explicitly registered in Phase 7.
+
+Next: [complete Cohere native Chat round trip](cohere-native-round-trip.md),
+feature 6B.1. Do not resume this file as another three-test feature.

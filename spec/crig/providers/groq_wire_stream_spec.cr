@@ -41,14 +41,14 @@ SSE
     end
 
     response = client.completion_model("llama-3.3-70b-versatile").stream(groq_wire_stream_prompt)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.reasoning_delta?).map(&.reasoning_delta).should eq(["thinking"])
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["pong"])
-    response.stream_final.try(&.response_id).should eq("gen-stream")
+    items.compact_map(&.event).select(&.event.reasoning?).map(&.text).should eq(["thinking"])
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["pong"])
+    response.finish.response_id.should eq("gen-stream")
 
-    final = response.stream_final.not_nil!
+    final = response.finish
     # The stream's `raw` is the `chat.completion` body a unary reply is.
     final.raw["object"].as_s.should eq("chat.completion")
     final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")
@@ -76,7 +76,7 @@ SSE
     response = client.completion_model("llama-3.3-70b-versatile").stream(groq_wire_stream_prompt)
     calls = [] of Crig::Completion::ToolCall
     response.each_item do |item|
-      if item.kind.tool_call? && (call = item.tool_call)
+      if call = item.event.try(&.content).try(&.tool_call)
         calls << call
       end
     end

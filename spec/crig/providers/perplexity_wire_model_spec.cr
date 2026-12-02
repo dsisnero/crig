@@ -68,12 +68,12 @@ SSE
     end
 
     response = client.completion_model(Crig::Providers::Perplexity::SONAR_PRO).stream(perplexity_wire_prompt)
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
-    response.stream_final.try(&.response_id).should eq("pplx-stream")
-    final = response.stream_final.not_nil!
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["hello ", "world"])
+    response.finish.response_id.should eq("pplx-stream")
+    final = response.finish
     # The stream's `raw` is the `chat.completion` body a unary reply is.
     final.raw["object"].as_s.should eq("chat.completion")
     final.finish_reason.try(&.kind.stop?).should be_true

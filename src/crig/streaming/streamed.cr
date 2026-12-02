@@ -119,6 +119,12 @@ module Crig
         @shared.fold.finish(end_value, current_reply)
       end
 
+      def each_item(& : Item(E) ->) : Nil
+        while item = next_item
+          yield item
+        end
+      end
+
       # What arrived so far (upstream `Streamed::partial`): every part that
       # ended, the text taken of a text part still open, and the provider's
       # end once it arrived. Valid after an error, and before the caller read

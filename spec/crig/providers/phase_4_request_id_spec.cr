@@ -60,7 +60,7 @@ describe "Phase 4 provider request IDs" do
 
     error = expect_raises(Crig::ProviderError) do
       client.completion_model(Crig::Providers::Groq::LLAMA_3_1_8B_INSTANT)
-        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
+        .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build).finish
     end
 
     expect_phase_4_request_id(error)

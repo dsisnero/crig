@@ -62,8 +62,8 @@ describe Crig::Providers::OpenAI::ContentPartChunkPart do
         "output" => [] of JSON::Any, "tools" => [] of JSON::Any,
       }}.to_json),
     ]
-    choices, _final = responses_wire_choices(events)
+    choices, _final = responses_wire_items(events)
 
-    choices.any? { |choice| choice.kind.message? && choice.message == "hi" }.should be_true
+    choices.any? { |choice| choice.event.try(&.event.text?) && choice.event.try(&.text) == "hi" }.should be_true
   end
 end

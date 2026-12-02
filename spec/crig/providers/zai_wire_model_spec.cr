@@ -161,13 +161,13 @@ SSE
       .stream(Crig::Completion::Request::CompletionRequest.new(
         chat_history: [Crig::Completion::Message.user("hi")],
       ))
-    items = [] of Crig::StreamedAssistantContent(Crig::Client::FinalCompletionResponse)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
     response.each_item { |item| items << item }
 
-    items.select(&.kind.text?).map(&.text.not_nil!.text).should eq(["hello ", "world"])
-    response.stream_final.try(&.response_id).should eq("chatcmpl-zai-stream")
+    items.compact_map(&.event).select(&.event.text?).map(&.text).should eq(["hello ", "world"])
+    response.finish.response_id.should eq("chatcmpl-zai-stream")
 
-    final = response.stream_final.not_nil!
+    final = response.finish
     # The stream's `raw` is the `chat.completion` body a unary reply is.
     final.raw["object"].as_s.should eq("chat.completion")
     final.raw["choices"][0]["finish_reason"].as_s.should eq("stop")

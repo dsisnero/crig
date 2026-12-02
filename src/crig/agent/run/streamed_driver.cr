@@ -63,7 +63,7 @@ module Crig
   # fragment by fragment.
   #
   # The stream it consumes is whatever the model returned from `stream`, so the
-  # only contract is `next_item`, `message_id` and `to_completion_response`.
+  # only contract is `next_item`, `message_id` and `finish`.
   class StreamedTurnDriver
     def initialize(
       @run : AgentRun,
@@ -71,9 +71,10 @@ module Crig
       @emit : Proc(DriveItem, Nil),
       @on_text : Proc(String, String, Nil),
       @on_reasoning_delta : Proc(ReasoningDelta, Nil),
-      @on_tool_call_delta : Proc(Completion::ToolCall, Nil),
+      @on_tool_call_delta : Proc(StreamToolCallDelta, Nil),
       @resolve_invalid : Proc(PartialStreamedTurn, StreamedInvalidToolCall, StreamedResolution),
     )
+      @native_protocol = false
       @ended = false
       @recovered = false
     end
@@ -102,10 +103,8 @@ module Crig
       finish_turn(stream)
     end
 
-    # Finish a reply that already ended with the call's parse failure. The
-    # wire drains a reply before it can be iterated, so a wire-driven provider
-    # surfaces this error when its stream is opened (documented divergence,
-    # `plans/parity.md`). An `Ignored` resolution has nothing left to read and
+    # A canonical model may fail before handing back a stream. An `Ignored`
+    # resolution has nothing left to read and
     # no terminal record to fold, so it fails the way upstream's `finish` does
     # on a reply the provider cut short.
     def drive_malformed(detail : Crig::Operation::MalformedToolInput) : StreamedTurnOutcome
@@ -123,7 +122,7 @@ module Crig
       while event = queue.shift?
         case event.kind
         in .emit_ingested?
-          emit_ingested(item)
+          emit_ingested(item) if item
         in .emit_tool_call?
           if call = event.call
             emit_tool_call(call)
@@ -133,9 +132,9 @@ module Crig
             outcome = resolve(stream, invalid, queue)
             return outcome if outcome
           end
-        in .emit_tool_call_delta?, .completed?
-          # A call's fragments are held until it is validated, and this surface
-          # has no item for a part that carries no content.
+        in .emit_tool_call_delta?
+          emit_native_arguments(item) if item
+        in .completed?
         end
       end
       nil
@@ -161,18 +160,62 @@ module Crig
         aggregated = @assembler.aggregated_reasoning(id)
         @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, delta, aggregated))
         @emit.call(StreamReasoningDelta.new(delta, aggregated, correlator))
-      in .reasoning?, .tool_call_delta?, .tool_call?, .final?, .unknown?
+      in .reasoning?
+        if reasoning = item.reasoning
+          id = reasoning.id
+          unless @assembler.reasoning_deltas.has_key?(id)
+            text = reasoning.display_text
+            unless text.empty?
+              correlator = @assembler.reasoning_correlator(id)
+              @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, text, text))
+              @emit.call(StreamReasoningDelta.new(text, text, correlator))
+            end
+          end
+        end
+      in .tool_call_delta?, .tool_call?, .final?, .unknown?
         # Reasoning that arrived whole is assembled, not streamed; a call's
         # fragments wait for its validated end.
       end
     end
 
-    # A validated call streams its whole arguments once, then the call itself,
-    # after the delta observation has had its say (upstream forwards the held
-    # `Arguments` event, then `End`).
+    private def emit_ingested(item : Streaming::Item(Streaming::StreamEvent)) : Nil
+      @native_protocol = true
+      if payload = item.unknown
+        @emit.call(StreamUnknown.new(payload))
+      end
+      event = item.event
+      return unless event
+      if event.event.text? && (text = event.text)
+        @on_text.call(text, @assembler.aggregated_text)
+        @emit.call(StreamTextDelta.new(text, @assembler.aggregated_text))
+      elsif event.event.reasoning? && (text = event.text)
+        id = event.part.index.to_s
+        aggregated = @assembler.aggregated_reasoning(id)
+        @on_reasoning_delta.call(ReasoningDelta.new(id, id, text, aggregated))
+        @emit.call(StreamReasoningDelta.new(text, aggregated, id))
+      end
+    end
+
+    private def emit_native_arguments(item : Streaming::Item(Streaming::StreamEvent)) : Nil
+      event = item.event || return
+      part = event.part.index
+      name = @assembler.streaming_tool_name(part) || return
+      delta = StreamToolCallDelta.new(part.to_s, name, event.json || "")
+      @on_tool_call_delta.call(delta)
+      @emit.call(delta)
+    end
+
+    private def emit_native_arguments(item) : Nil
+    end
+
+    # Core events already delivered their argument fragments. Canonical model
+    # streams announce whole arguments once; both release the validated call.
     private def emit_tool_call(call : Completion::ToolCall) : Nil
-      @on_tool_call_delta.call(call)
-      @emit.call(StreamToolCallDelta.new(call.id, call.function.name, call.function.arguments.to_json))
+      unless @native_protocol
+        delta = StreamToolCallDelta.new(call.id, call.function.name, call.function.arguments.to_json, call.provider.try(&.call_id))
+        @on_tool_call_delta.call(delta)
+        @emit.call(delta)
+      end
       @emit.call(StreamToolCall.new(call))
     end
 
@@ -183,7 +226,12 @@ module Crig
     ) : StreamedTurnOutcome?
       # The partial turn carries the id the reply reported so far, as upstream
       # reads it at the rejected call.
-      resolution = @resolve_invalid.call(@assembler.partial_turn(stream.message_id), invalid)
+      partial = if stream.responds_to?(:partial)
+                  @assembler.partial_turn(stream.partial)
+                else
+                  @assembler.partial_turn(stream.message_id)
+                end
+      resolution = @resolve_invalid.call(partial, invalid)
       case resolution.kind
       in .ignored?
         @assembler.resolve_pending_invalid(resolution)
@@ -203,8 +251,10 @@ module Crig
       # that already ended with the rejected call's error has none to record.
       usage = nil.as(Completion::Usage?)
       unless @ended
-        usage = stream.to_completion_response.usage
-        @run.record_streamed_completion_call(usage)
+        response = stream.finish
+        usage = response.usage
+        call = @run.record_streamed_completion_call(usage, response.metadata)
+        @emit.call(StreamCompletionCall.new(call))
       end
       if skipped = resolution.skipped_tool_result
         if tool_result = skipped.tool_result
@@ -217,11 +267,10 @@ module Crig
 
     # The reply's end: the response a unary `call` would have returned for it.
     private def finish_turn(stream) : StreamedTurnOutcome
-      response = stream.to_completion_response
-      @run.record_streamed_completion_call(response.usage)
-      turn = @assembler.finish(
-        response.message_id,
-        OneOrMany(Completion::AssistantContent).many(response.choice))
+      response = stream.finish
+      call = @run.record_streamed_completion_call(response.usage, response.metadata)
+      @emit.call(StreamCompletionCall.new(call))
+      turn = @assembler.finish(response)
       metadata = response.metadata
       @run.streamed_turn(turn, response_metadata: metadata, recovered: @recovered)
 
@@ -245,7 +294,7 @@ module Crig
         nil
       end
 
-      def to_completion_response : Crig::Completion::CompletionResponse(String)
+      def finish : Crig::Completion::CompletionResponse(String)
         raise Crig::ProviderError.truncated
       end
     end

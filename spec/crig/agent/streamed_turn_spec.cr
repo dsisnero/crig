@@ -37,11 +37,11 @@ describe "StreamedTurnAssembler" do
     t1 = Crig::StreamedTurnAssembler.new(s, s)
     t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).text("hi"))
     final_choice = Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text("hi"))
-    turn = t1.finish(nil, final_choice)
+    turn = t1.finish(Crig::Operation::Completion.relayed_response(final_choice.to_a))
     turn.choice.size.should eq(1)
   end
 
-  it "finish orders reasoning then text then tool calls" do
+  it "finish preserves the folded choice with reasoning, text and calls" do
     allowed = ["add"]
     t1 = Crig::StreamedTurnAssembler.new(allowed.to_set, allowed.to_set)
     r = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.summary("think")], "r1")
@@ -52,12 +52,13 @@ describe "StreamedTurnAssembler" do
     t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).text("answer"))
 
     final_choice = Crig::OneOrMany(Crig::Completion::AssistantContent).many([
+      Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: r),
       Crig::Completion::AssistantContent.text("answer"),
       Crig::Completion::AssistantContent.tool_call("call_1", "add", JSON.parse(%({"x":1}))),
     ]) || raise "need two items"
 
-    turn = t1.finish("msg_1", final_choice)
-    turn.choice.size.should eq(3)
+    turn = t1.finish(Crig::Operation::Completion.relayed_response(final_choice.to_a, "msg_1"))
+    turn.choice.to_a.should eq(final_choice.to_a)
     turn.message_id.should eq("msg_1")
   end
 end

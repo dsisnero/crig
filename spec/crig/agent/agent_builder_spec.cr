@@ -424,7 +424,7 @@ describe Crig::StreamingPromptRequest(FakeCompletionClientModel) do
 
     response.chunks.should eq(["chunk:gpt-4o"])
     response.response.try(&.output).should eq("chunk:gpt-4o")
-    response.response.try(&.messages).should be_nil
+    response.response.try(&.messages).try(&.size).should eq(2)
   end
 
   it "builds stream items for the one-shot streaming path" do
@@ -432,18 +432,14 @@ describe Crig::StreamingPromptRequest(FakeCompletionClientModel) do
 
     result = agent.stream_prompt("hello").send_items
 
-    result.items.size.should eq(4)
+    result.items.size.should eq(3)
     result.items[0].kind.stream_assistant_item?.should be_true
     result.items[0].assistant_item.try(&.text).try(&.text).should eq("chunk:gpt-4o")
-    result.items[1].kind.stream_assistant_item?.should be_true
-    result.items[1].assistant_item.try(&.kind.final?).should be_true
-    result.items[1].assistant_item.try(&.final).try(&.output).should eq("chunk:gpt-4o")
-    result.items[1].assistant_item.try(&.final).try(&.usage).try(&.total_tokens).should eq(3)
-    result.items[2].kind.completion_call?.should be_true
-    result.items[2].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
-    result.items[3].kind.final_response?.should be_true
-    result.items[3].final_response.try(&.output).should eq("chunk:gpt-4o")
-    result.items[3].final_response.try(&.usage).try(&.total_tokens).should eq(3)
+    result.items[1].kind.completion_call?.should be_true
+    result.items[1].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
+    result.items[2].kind.final_response?.should be_true
+    result.items[2].final_response.try(&.output).should eq("chunk:gpt-4o")
+    result.items[2].final_response.try(&.usage).try(&.total_tokens).should eq(3)
   end
 
   it "supports streaming chat history" do
@@ -466,7 +462,7 @@ describe Crig::StreamingPromptRequest(FakeStreamingAgentModel) do
 
     result.items.size.should eq(3)
     result.items[0].kind.stream_assistant_item?.should be_true
-    result.items[0].assistant_item.try(&.kind.reasoning?).should be_true
+    result.items[0].assistant_item.try(&.kind.reasoning_delta?).should be_true
     result.items[0].assistant_item.try(&.reasoning).try(&.id).should eq("r1")
     result.items[0].assistant_item.try(&.reasoning).try(&.display_text).should eq("step one")
     result.items[1].kind.completion_call?.should be_true
@@ -482,6 +478,7 @@ describe Crig::StreamingPromptRequest(FakeMultiTurnStreamingModel) do
     handle = Crig::ToolServerHandle.with_resolver("shared-tools", ->(_name : String, _args : String) { "tool-result" })
     agent = Crig::AgentBuilder(FakeMultiTurnStreamingModel).new(model)
       .tool_server_handle(handle)
+      .tools([Crig::Completion::ToolDefinition.new("missing_tool", "test tool", JSON.parse(%({"type":"object"})))])
       .build
 
     result = agent.stream_prompt("do tool work").max_turns(3).send_items
@@ -525,15 +522,29 @@ describe Crig::StreamingPromptRequest(FakeMultiTurnStreamingModel) do
     handle = Crig::ToolServerHandle.with_resolver("shared-tools", ->(_name : String, _args : String) { "tool-result" })
     agent = Crig::AgentBuilder(FakeMultiTurnStreamingModel).new(model)
       .tool_server_handle(handle)
+      .tools([Crig::Completion::ToolDefinition.new("missing_tool", "test tool", JSON.parse(%({"type":"object"})))])
       .build
 
-    expect_raises(Crig::StreamingError, "PromptError: MaxTurnsExceeded: 1") do
+    expect_raises(Crig::Completion::PromptError, "MaxTurnsExceeded: 1") do
       agent.stream_prompt("do tool work").max_turns(1).send_items
     end
   end
 end
 
-describe Crig::StreamingPromptRequest(FakeConcurrentToolTurnStreamingModel) do
+private def concurrent_native_runner_items(agent)
+  prompt = Crig::Completion::Message.user("do tool work")
+  tools = %w[tool_one tool_two].map { |name| Crig::Completion::ToolDefinition.new(name, "test tool", JSON.parse(%({"type":"object"}))) }
+  runner = agent.runner(prompt).max_turns(2).tool_concurrency(2).static_tools(tools)
+  items = [] of Crig::StreamItem
+  channel = runner.stream(prompt)
+  while item = channel.receive?
+    raise item.error if item.is_a?(Crig::StreamError)
+    items << item
+  end
+  items
+end
+
+describe Crig::AgentRunner(FakeConcurrentToolTurnStreamingModel) do
   it "executes streamed tool calls concurrently within a turn" do
     started = Atomic(Int32).new(0)
     handle = Crig::ToolServerHandle.with_resolver("shared-tools", ->(name : String, _args : String) do
@@ -550,13 +561,9 @@ describe Crig::StreamingPromptRequest(FakeConcurrentToolTurnStreamingModel) do
       .tool_server_handle(handle)
       .build
 
-    result = agent.stream_prompt("do tool work").max_turns(2).send_items
+    result = concurrent_native_runner_items(agent)
 
-    tool_result_texts = result.items.compact_map do |item|
-      next unless user_item = item.user_item
-      next unless tool_result = user_item.tool_result
-      tool_result.content.first?.try(&.text).try(&.text)
-    end
+    tool_result_texts = result.compact_map { |item| item.result if item.is_a?(Crig::StreamToolResult) }
 
     tool_result_texts.should eq(["tool_one-result", "tool_two-result"])
   end
@@ -580,16 +587,12 @@ describe Crig::StreamingPromptRequest(FakeConcurrentToolTurnStreamingModel) do
         .tool_server_handle(handle)
         .build
 
-      result = agent.stream_prompt("do tool work").max_turns(2).send_items
+      result = concurrent_native_runner_items(agent)
 
-      tool_result_texts = result.items.compact_map do |item|
-        next unless user_item = item.user_item
-        next unless tool_result = user_item.tool_result
-        tool_result.content.first?.try(&.text).try(&.text)
-      end
+      tool_result_texts = result.compact_map { |item| item.result if item.is_a?(Crig::StreamToolResult) }
 
       tool_result_texts.should eq(["tool_one-result", "tool_two-result"])
-      result.items.any? { |item| item.final_response.try(&.output) == "done" }.should be_true
+      result.any? { |item| item.is_a?(Crig::StreamDone) && item.response.output == "done" }.should be_true
     end
   end
 end
@@ -598,9 +601,10 @@ describe Crig::StreamingPromptRequest(FakeDeltaStreamingModel) do
   it "passes through reasoning delta stream items and assembles them into the next-turn assistant history" do
     agent = Crig::AgentBuilder(FakeDeltaStreamingModel).new(
       FakeDeltaStreamingModel.new(FakeDeltaStreamingModel::Mode::ReasoningDeltaAndToolCall)
-    ).tool_server_handle(
-      Crig::ToolServerHandle.with_resolver("shared-tools", ->(_name : String, _args : String) { "tool-result" })
-    ).default_max_turns(2).build
+    ).tools([Crig::Completion::ToolDefinition.new("missing_tool", "test tool", JSON.parse(%({"type":"object"})))])
+      .tool_server_handle(
+        Crig::ToolServerHandle.with_resolver("shared-tools", ->(_name : String, _args : String) { "tool-result" })
+      ).default_max_turns(2).build
 
     result = agent.stream_prompt("hello").with_history([] of Crig::Completion::Message).send_items
 
@@ -609,15 +613,19 @@ describe Crig::StreamingPromptRequest(FakeDeltaStreamingModel) do
     result.items[0].assistant_item.try(&.reasoning_delta).should eq("step")
     result.items[1].assistant_item.try(&.kind.reasoning_delta?).should be_true
     result.items[1].assistant_item.try(&.reasoning_delta).should eq(" one")
-    result.items[2].assistant_item.try(&.kind.tool_call?).should be_true
-    result.items[3].kind.tool_execution_committed?.should be_true
-    result.items[4].user_item.try(&.kind.tool_result?).should be_true
-    result.items[5].kind.completion_call?.should be_true
-    result.items[6].assistant_item.try(&.kind.text?).should be_true
-    result.items[6].assistant_item.try(&.text).try(&.text).should eq("done")
-    result.items[7].assistant_item.try(&.kind.final?).should be_true
-    result.items[7].assistant_item.try(&.final).try(&.output).should eq("done")
-    result.items[7].assistant_item.try(&.final).try(&.usage).try(&.total_tokens).should eq(4)
+    result.items[2].assistant_item.try(&.kind.tool_call_delta?).should be_true
+    result.items[2].assistant_item.try(&.content).try(&.value).should eq(%({"input":"value"}))
+    result.items[3].assistant_item.try(&.kind.tool_call?).should be_true
+    result.items[4].kind.completion_call?.should be_true
+    result.items[4].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
+    result.items[5].user_item.try(&.kind.tool_result?).should be_true
+    result.items[6].kind.tool_execution_committed?.should be_true
+    result.items[7].assistant_item.try(&.kind.text?).should be_true
+    result.items[7].assistant_item.try(&.text).try(&.text).should eq("done")
+    result.items[8].kind.completion_call?.should be_true
+    result.items[8].completion_call.try(&.usage).try(&.total_tokens).should eq(4)
+    result.items[9].kind.final_response?.should be_true
+    result.items[9].final_response.try(&.output).should eq("done")
     final_history = result.items.last.final_response.try(&.messages)
     final_history.should_not be_nil
     assistant_message = final_history.try(&.find do |message|
