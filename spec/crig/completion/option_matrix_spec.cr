@@ -80,10 +80,8 @@ end
 
 private def matrix_body(wire, request : Request) : Json
   encoded = wire.encode(request, Crig::Wire::Mode::Unary)
-  body = encoded.as(Crig::Wire::Encoded).request.body
-  raise "a completion wire's request carries no body" if body.nil?
-
-  JSON.parse(body.not_nil!).as_h
+  bytes = encoded.as(Crig::Wire::Encoded).body.bytes || raise "a completion wire's request carries no byte body"
+  JSON.parse(String.new(bytes)).as_h
 end
 
 private def matrix_check(
@@ -179,8 +177,9 @@ private class MatrixSpecWire
       base
     end
     Crig::Wire::Encoded.new(
-      HTTP::Request.new("POST", "https://matrix.invalid/v1/chat", body: body.into_body),
+      HTTP::Request.new("POST", "https://matrix.invalid/v1/chat"),
       Crig::HttpClient::Framing::Sse,
+      body: Crig::Wire::Body.new(body.into_body.to_slice),
     )
   end
 
@@ -199,7 +198,6 @@ OPENAI_MATRIX_CONFIG  = Crig::Providers::OpenAI::OpenAIConfig.with_key(
 
 private MATRIX_WIRES = [
   {"anthropic", ANTHROPIC_MATRIX_WIRE},
-  {"cohere", COHERE_MATRIX_WIRE},
   {"gcp.gemini", GEMINI_MATRIX_CONFIG.completion("gemini-2.5-flash")},
   {"gcp.gemini interactions", GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")},
   {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
@@ -216,6 +214,18 @@ describe "the option matrix (v0.44 #2750)" do
 
     MATRIX_WIRES.each do |(name, wire)|
       matrix_check(name, wire, {} of String => JSON::Any, requests, expectations)
+    end
+  end
+
+  it "maps Cohere options on both actual routes" do
+    [Crig::Providers::Cohere::ChatRoute::Native, Crig::Providers::Cohere::ChatRoute::Compatibility].each do |route|
+      wire = COHERE_MATRIX_WIRE.with_route(route)
+      baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+      expectations = Array.new(5) { matrix_refuse }
+      expectations << matrix_merge(route.native? ? %({"p":0.5}) : %({"top_p":0.5}))
+      expectations << matrix_merge(%({"seed":7}))
+      expectations << matrix_merge(route.native? ? %({"stop_sequences":["END"]}) : %({"stop":["END"]}))
+      matrix_check("cohere #{route}", wire, baseline, matrix_requests, expectations)
     end
   end
 

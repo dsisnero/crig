@@ -35,16 +35,17 @@ crig/providers/anthropic/wire/messages_projection.cr | JSON.parse(String.new(pay
 crig/providers/anthropic/wire/models.cr | ModelsPage.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 crig/providers/anthropic/wire/models.cr | AnthropicConfig.from_json_value(JSON.parse(string)["provider"])) | The listing wire's stored provider configuration, round-tripped, not a reply.
 
-# --- crig/providers/cohere/streaming.cr
-crig/providers/cohere/streaming.cr | Delta.from_json(entry.to_json) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/cohere/streaming.cr | MessageEndDelta.from_json(entry.to_json) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/cohere/streaming.cr | JSON.parse(data) | Cohere's classifier: a `data:` payload becomes a `StreamingEvent`, which is this file's one job.
+# --- crig/providers/cohere/cohere_chat.cr
+crig/providers/cohere/cohere_chat.cr | fields = JSON.parse(string) | CohereChat's stored wire configuration loader, matching the pinned serde derive; never called by frame classification or reply decoding.
+crig/providers/cohere/cohere_chat.cr | ChatWire.from_json(fields["compatibility_api"].to_json) | Reload the stored Compatibility wire's configuration, model and flags; no provider reply is read here.
+crig/providers/cohere/cohere_chat.cr | NativeChat.from_json(fields["native_api"].to_json) | Reload the stored native wire's redacted configuration and strict-tools flag; no provider reply is read here.
 
-# --- crig/providers/cohere/wire/chat.cr
-crig/providers/cohere/wire/chat.cr | Usage.from_json(usage.to_json).completion_usage | A classified reply subdocument (usage or content); no frame routing decision is made here.
-crig/providers/cohere/wire/chat.cr | Crig::Providers::Cohere::Streaming::StreamingEvent.from_json_value(document) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
-crig/providers/cohere/wire/chat.cr | JSON.parse(text) | The Cohere chat classifier: the frame's text becomes a `ChatEvent`, which is this file's one job.
-crig/providers/cohere/wire/chat.cr | CompletionResponse.from_json_value(document) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+# --- crig/providers/cohere/wire/chat_projection.cr
+crig/providers/cohere/wire/chat_projection.cr | fields = JSON.parse(String.new(payload)) | ChatDecoder's observational projection reads usage/verdict/identity before normalization, as the pinned streaming.rs::project does; parse failure emits no observation and never decides frame acceptance.
+
+# --- crig/providers/cohere/wire/chat_decoder.cr
+crig/providers/cohere/wire/chat_decoder.cr | fields = JSON.parse(json) | The shared tagged classifier supplies a known native event as raw JSON.
+crig/providers/cohere/wire/chat_decoder.cr | ChatEvent.new(JSON.parse(json)) | The shared marker classifier supplies a known whole native reply as raw JSON.
 
 # --- crig/providers/cohere/wire/embeddings.cr
 crig/providers/cohere/wire/embeddings.cr | JSON.parse(json) } | The embedding wire's classifier hands a reply body to the shared marker classifier.

@@ -1,33 +1,21 @@
 require "./cohere/config"
-require "./cohere/wire/chat"
+require "./cohere/cohere_chat"
 require "./cohere/wire/chat_document"
 require "./cohere/wire/embeddings"
 require "./cohere/wire/image_embeddings"
 require "./cohere/client"
-require "./cohere/completion"
+require "./cohere/completion_model"
 require "./cohere/embedding"
 require "./cohere/image_embedding_model"
-require "./cohere/streaming"
 
 module Crig
   module Providers
     module Cohere
-      # The service that issues Cohere reasoning (upstream #2580): the provider
-      # name a decoded thinking block is sealed to, and the only issuer a
-      # request here replays.
-      ISSUER = "cohere"
-
       # The provider key its wires report (upstream
       # `providers/cohere/mod.rs::PROVIDER_NAME`): the descriptor name recorded on
       # a normalized response and the typed provider-options key.
       PROVIDER_NAME = "cohere"
 
-      COMMAND                     = "command"
-      COMMAND_LIGHT               = "command-light"
-      COMMAND_LIGHT_NIGHTLY       = "command-light-nightly"
-      COMMAND_NIGHTLY             = "command-nightly"
-      COMMAND_R                   = "command-r"
-      COMMAND_R_PLUS              = "command-r-plus"
       COMMAND_A_PLUS_05_2026      = "command-a-plus-05-2026"
       COMMAND_A_03_2025           = "command-a-03-2025"
       COMMAND_A_REASONING_08_2025 = "command-a-reasoning-08-2025"

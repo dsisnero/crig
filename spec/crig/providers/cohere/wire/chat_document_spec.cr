@@ -6,7 +6,7 @@ require "../../../../spec_helper"
 # same document.
 private alias ChatDocument = Crig::Providers::Cohere::Wire::ChatDocument
 
-private alias ChatWire = Crig::Providers::Cohere::Wire::Chat
+private alias ChatWire = Crig::Providers::Cohere::NativeChat
 
 private def cohere_frame(event : JSON::Any) : Crig::HttpClient::WireFrame
   Crig::HttpClient::WireFrame.text(event.to_json)

@@ -9,7 +9,7 @@ module Crig::Examples::AgentWithContext
 
   def self.build_agent(
     client : Crig::Providers::Cohere::Client,
-    model : String = Crig::Providers::Cohere::COMMAND_R,
+    model : String = Crig::Providers::Cohere::COMMAND_R_08_2024,
   ) : Crig::Agent(Crig::Providers::Cohere::CompletionModel)
     builder = client.agent(model)
     CONTEXTS.each do |context|

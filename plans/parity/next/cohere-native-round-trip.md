@@ -1,58 +1,65 @@
-# Next feature: Cohere native Chat round trip (6B.1)
+# Cohere native Chat round trip (6B.1)
 
-**Status: not started.** First complete API-family feature in chunk 6B.
-Read `plans/parity.md` and `../feature-chunks.md`. Preserve unrelated
-`.env.enc.json` and `shard.lock`. Pin: rig-core v0.44.0
-(`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
+**Status: complete — 2026-12-02.** One API-family feature in Phase 6, also
+closing the Cohere Chat obligations in Phase 10. The other families and the
+Phase 6 provider-reader/core-storage signoff remain open.
+Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
+Next: [Ollama native Chat round trip](ollama-native-round-trip.md).
 
-## Deliverable and size
+## Delivered contract
 
-A public Cohere model prepares and sends native Chat history, decodes unary and
-streamed replies through the indexed fold, and replays its actual decoded tool,
-media, citation and error turns on the next request. Complete target/preparation,
-request encoding, both reply modes, consumer migration, obsolete-path retirement
-and exact original/recorded tests together. Do not stop after a target helper,
-request-only tests, decoder-only tests or a ledger cleanup.
+`CohereChat` defaults to Compatibility and supports explicit Native and Auto
+(document-driven native) routing. `NativeChat` owns native `/v2/chat` preparation,
+FinalBody request encoding and raw indexed decoding. Both routes share one public
+`CompletionModel` driver. Options, tools, media, documents, raw precedence,
+strict settings and stored/redacted route settings follow the pinned API.
 
-This is Phase 6 native adoption with Cohere's family contract registered in
-Phase 10. Update both entries as behavior lands; do not activate or sign off the
-other families or the entire Phase 10. Later complete 6B families include Ollama
-native Chat and remaining public/native protocol consumers found by the sweep.
+Native unary/SSE decoding retains text/thinking/opaque blocks, tool plans as
+reasoning, interleaved calls and raw malformed arguments, citation attachment,
+terminal/error facts, usage and separately billed catalog cost. Saved actual
+responses replay native items or canonical history when the API/provenance
+changes. Actual public HTTP and agent tool turns exercise the next request.
+Observation and reassembly retain the route-specific contract.
 
-## Source and first actions
+Retired: typed `completion.cr`, `streaming.cr`, old `wire/chat.cr` and their
+slot/issuer/parser consumers; duplicate billing DTO; six removed model constants.
+Examples and existing public assertions migrate in the same feature. Embeddings,
+image embeddings and reranking retain their own independent API and coverage.
 
-Run the four baseline gates with localhost mock access and
-`CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache`. Never overlap compiles in one
-cache. Sweep Cohere behavior using semantic search, then open every ledger ref.
+## Source and evidence
 
-Read pinned `vendor/rig/crates/rig-core/src/providers/cohere/`:
-`chat.rs`, `streaming.rs`, `history_tests.rs`, `wire.rs`, their document modules
-and `chat/tests.rs`, `streaming/tests.rs`, `wire/tests.rs`, `extension/tests.rs`.
-The tree decides the native route and compatibility route contracts; do not infer
-them from the old typed model. Read the Phase 10 checklist and deferred entries
-in `plans/v44.md` for all owning obligations before changing public interfaces.
+Pinned `providers/cohere/{chat,streaming,history_tests,wire}.rs` and their
+`chat/tests.rs`, `streaming/tests.rs`, `wire/tests.rs`, `extension/tests.rs` are
+the source. The semantic pre-implementation sweep found existing behavior to
+replace; no second legacy decoder is retained.
 
-Current files to inspect: `src/crig/providers/cohere/{client,config,completion,
-streaming,extension}.cr`, `wire/{chat,chat_document,routed_document,frame_shape}.cr`,
-the shared prepared-request/history/identity code and every Cohere spec. The
-public streamed model already returns its core driver stream after 6A; that alone
-does not establish native decoding or replay for the protocol. Replace existing
-behavior in place; do not add a second client, encoder, decoder or writer.
+Production: `src/crig/providers/cohere/{cohere_chat,native_chat,completion_model}.cr`,
+`wire/{native_body,native_assistant,native_replay_target,routed_replay_target,
+chat_decoder,chat_citations,chat_fields,chat_projection,cohere_decoder}.cr` and the
+shared OpenAI COHERE dialect. The exact ledger rows name their evidence files.
 
-## Completion criteria
+Evidence under `spec/crig/providers/cohere/`: native request/media/decoder/
+round-trip cases, actual `native_public_spec.cr`, observation, errors, options,
+config storage, history and all three original extension cells. The recorded
+reply suite inventories all 23 Cohere recordings and runs the 19 applicable Chat
+recordings; four embedding recordings remain with their owning API suites.
+Shared option/raw-parity/catalog/source guards remain enabled. Serde exceptions
+name only exact raw classifier, stored configuration and observational sites;
+the guard itself is unchanged.
 
-- Public constructors/model routes use the pinned contract; generation/provider
-  options, raw precedence, tools, system/documents/media and extras retain the
-  original assertions and applicable recorded acceptance corpus.
-- Actual unary and streamed HTTP driver captures decode native content and
-  preserve origin, ordered blocks, identities, terminal/error facts and usage.
-- Second-turn requests replay current items and safely rebuild edited, foreign,
-  failed or partial turns; original history/media/tool/citation cells pass.
-- Migrate the affected typed/provider/slot/issuer/positional readers and their
-  callers in this feature, retaining no compatibility branch for retired APIs.
-  Keep unrelated embedding/rerank/image-embedding behavior green.
-- Retain 6A native public stream, tool commit, rollback, malformed feedback,
-  durable run continuation and runtime adoption guard coverage. The global
-  provider-reader guard remains 6C signoff after all its remaining adopters.
-- Finish all four gates, no-codegen build, exact ledger updates, all live plans,
-  explicit deferrals for real remaining dependencies and one atomic feature commit.
+Fifty-four missing rows close: 3,441 ported / 167 intentional divergences /
+458 missing of 4,066; triage ceiling 453. No new intentional divergence.
+Full-width provider numeric handling is explicitly deferred in Phase 9 with
+upstream sources, current stand-ins and the specs to keep green. It covers
+Cohere usage/cost/citation offsets and UInt64 seed handling; these are not claimed
+as full-width conformance by the Chat feature.
+
+## Verification
+
+All four gates and no-codegen build pass: 717 lint files, 5,366 examples,
+4,066 inventory rows. Focused Cohere/serde/trace/options checks: 179 examples,
+all green. Verification record: `temp/verification/cohere-gates-2026-12-02.log`.
+Chiasmus dead-code analysis was run over production provider/driver files;
+its generic method-name candidates include public/interface entry points.
+Native encoding, decoding and replay are exercised by actual public HTTP tests,
+not only helper-level assertions.

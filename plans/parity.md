@@ -6,22 +6,22 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 6A — native completion streams and history
-  (2026-12-01), including public streams, tool feedback, recovery and runtime guard.
+- **Last landed:** feature 6B.1 — Cohere native/Compatibility Chat round trips
+  (2026-12-02): both routes, native decoding, public callers, tool/history replay,
+  original tests and retired typed consumers in one feature.
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
-  Named Chat/Responses/Messages adopters and Gemini REST now use native history
-  and decoding. Remaining public typed/provider consumers stay explicitly owned.
-- **Next up:** **6B.1 — Cohere native Chat round trip**: complete preparation,
-  request encoding, native unary/streamed decode, public consumers and replay
-  together. Follow with the remaining complete API families in 6B, then 6C storage
-  and Phase 6 signoff. The provider-reader adoption guard remains open.
+  Cohere joins the native Chat/Responses/Messages/Gemini adopters. Remaining
+  public typed/provider consumers and core storage retain explicit owners.
+- **Next up:** **6B.2 — Ollama native Chat round trip**: complete preparation,
+  native and Compatibility routes, both decoding modes, actual public consumers,
+  history replay and retirement together; then remaining 6B families and 6C.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,387 ported / 167 intentional divergences /
-  512 missing; triage ceiling 507. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,441 ported / 167 intentional divergences /
+  458 missing; triage ceiling 453. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -30,7 +30,8 @@ small test batches are checkpoints within a feature, not separate work stages.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Cohere native Chat round trip](parity/next/cohere-native-round-trip.md) | **not started** — complete API-family feature 6B.1 across encoding, both decode modes, public callers and history replay |
+| [Next: Ollama native Chat round trip](parity/next/ollama-native-round-trip.md) | **not started** — complete API-family feature 6B.2, including actual public callers and retirement |
+| [Cohere family record](parity/next/cohere-native-round-trip.md) | **complete** — feature 6B.1 evidence, retirement and registered numeric debt |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — substantial capabilities and exit conditions for remaining Phases 6–16 |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
@@ -45,38 +46,31 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Checkpoint — 2026-12-01:** feature 6A is complete. Every former `WireChoices`
-consumer returns the lazy core stream directly; the draining bridge is deleted.
-The shared runner consumes indexed events and records ordered fold-owned history,
-including native/opaque blocks, malformed raw tool input, diagnostic feedback,
-partial rollback, saved pending calls and per-attempt accounting. The deprecated
-stream prompt delegates to that runner instead of rebuilding history itself.
-Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
+**Checkpoint — 2026-12-02:** feature 6B.1 is complete. Cohere's public model
+uses one routed driver for unary and streaming calls. Native `/v2/chat` preserves
+ordered thinking/tool plans, text, opaque blocks, calls and citations through
+saved history and the next request. Compatibility uses the shared Chat dialect;
+Auto selects native for documents. Typed reply/event/slot/issuer paths and six
+retired model constants are removed. Preserve unrelated `.env.enc.json` and
+`shard.lock`; never stage either.
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Last landed — 6A: native completion streams and history.**
-Fifteen new cases plus migrated public/runtime assertions cover actual streamed
-HTTP → tool execution or rollback → saved history → next prepared request.
-All three original restatement/read-back cells pass, malformed calls never
-execute, and the runtime AST guard walks every shipped agent file without
-exemptions. Seven exact rows close. Core message/storage cleanup and remaining
-provider-specific typed readers retain their explicit owners.
+**Pick up next: 6B.2 — Ollama native Chat round trip.**
+Follow [the complete-family handoff](parity/next/ollama-native-round-trip.md).
+Finish both API routes, native preparation, request encoding, unary/streamed
+decoding, actual public consumers, exact original/recorded tests and retirement
+together. Do not stop after one helper, mode or test batch. Remaining 6B families
+follow; [6C](parity/feature-chunks.md) owns core storage/provider-reader signoff.
+Full-width provider JSON/Usage remains explicitly registered in Phase 9, including
+Cohere's usage/seed boundary; this feature does not claim that numeric corpus.
 
-**Pick up next: 6B.1 — Cohere native Chat round trip.**
-Follow [the complete-family handoff](parity/next/cohere-native-round-trip.md).
-Finish target/preparation, request encoding, unary/streamed native decoding,
-actual public consumers, exact original/recorded tests and retirement together.
-Do not stop after one helper, one mode or a test batch. Remaining 6B families
-follow; [6C](parity/feature-chunks.md) owns canonical storage/provider-reader signoff.
-
-All four gates and no-codegen build pass: 705 lint files, 5,337 examples,
-4,066 rows; log `temp/verification/native-streams-gates-2026-12-01.log`, cache
-`/private/tmp/crig-gate-cache`. Inventory: 3,387 ported / 167 divergences /
-512 missing; ceiling 507. No gate process is running.
-Fresh verification and focused commit review: [2026-12-01 report](parity/history/local-commit-review-2026-12-01.md).
+All four gates and no-codegen build pass: 717 lint files, 5,366 examples,
+4,066 rows. Record: `temp/verification/cohere-gates-2026-12-02.log`; cache
+`/private/tmp/crig-gate-cache`. Inventory: 3,441 ported / 167 divergences /
+458 missing; ceiling 453. No gate process is running.
 
 ### Work size and execution rule
 
@@ -105,7 +99,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **705 lint files; 5,337 examples; 4,066 inventory rows**.
+Last measured green: **717 lint files; 5,366 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

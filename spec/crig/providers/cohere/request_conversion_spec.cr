@@ -1,7 +1,7 @@
-require "../../../spec_helper"
+require "../../../support/cohere_native"
 
-# Cohere's chat request conversion (upstream `providers/cohere/completion.rs`'s
-# `TryFrom<(&str, CompletionRequest)> for CohereCompletionRequest`): every
+# Cohere's native request conversion (pinned `providers/cohere/chat.rs::body`):
+# every
 # message of the history reaches the wire — a system message included — a
 # document's data is written in sorted key order so the same document always
 # encodes to the same bytes, and every tool call and result is spelled the way
@@ -17,9 +17,8 @@ private def cohere_converted(
     chat_history: history,
     documents: documents,
   )
-  Crig::Providers::Cohere::CohereCompletionRequest
-    .from_request("command-a-03-2025", request)
-    .to_json_value
+  request.tools << Crig::Completion::ToolDefinition.new("add", "add", JSON.parse("{}"))
+  CohereNative.sent(request)[1]
 end
 
 private def cohere_messages(body : CohereBody) : Array(JSON::Any)
@@ -28,19 +27,19 @@ end
 
 private def cohere_call_message(id : String, provider : String? = nil) : Crig::Completion::Message
   call = Crig::Completion::ToolCall.new(
-    id,
+    provider || id,
     Crig::Completion::ToolFunction.new("add", JSON.parse(%({"a":1}))),
-    provider: provider.try { |value| Crig::Completion::ProviderCallId.new(value) },
+    local: provider.nil?,
   )
   Crig::Completion::Message.from(call)
 end
 
 private def cohere_result_message(id : String, provider : String? = nil) : Crig::Completion::Message
   result = Crig::Completion::ToolResult.new(
-    id,
+    provider || id,
     "add",
     [Crig::Completion::ToolResultContent.text("5")],
-    provider.try { |value| Crig::Completion::ProviderCallId.new(value) },
+    local: provider.nil?,
   )
   Crig::Completion::Message.from(result)
 end
@@ -120,10 +119,8 @@ describe "Cohere chat request conversion" do
     first.to_json.should eq(second.to_json)
   end
 
-  it "round-trips a system message back to a system message" do
-    converted = Crig::Providers::Cohere::Message.system("be brief")
-
-    converted.to_core_message.role.system?.should be_true
-    converted.to_core_message.rag_text.should eq("be brief")
+  it "keeps system messages after core storage and native preparation" do
+    message = Crig::Completion::Message.from_json(Crig::Completion::Message.system("be brief").to_json)
+    cohere_converted([message])["messages"][0].should eq(JSON.parse(%({"role":"system","content":"be brief"})))
   end
 end

@@ -1,6 +1,6 @@
 require "json"
-require "../streaming"
-require "./chat"
+
+require "./chat_decoder"
 require "../../../json_utils"
 require "../../../wire/document"
 

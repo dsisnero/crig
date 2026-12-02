@@ -65,12 +65,6 @@ private GUARANTEE4_REGISTERED = {
     count:  90,
     reason: "retired by #2656; plans/v44.md Phase 11 retires them",
   },
-  # Cohere's OpenAI-shaped selection remains Phase 11 work. Ollama's
-  # dialect prerequisite landed in P6 slice 31, cataloguing all 24 constants.
-  "cohere.cr" => {
-    count:  19,
-    reason: "no catalog table until plans/v44.md Phase 11's read-through",
-  },
   # Upstream v0.44 keeps only current model ids; these are the port's legacy
   # spellings of models the catalog no longer lists.
   "anthropic/completion.cr" => {

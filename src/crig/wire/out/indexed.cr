@@ -62,6 +62,12 @@ module Crig::Wire
       @shared.fold.announce_item(index, arguments)
     end
 
+    # Price the provider's billable counters using the request's origin.
+    def catalog_cost(usage : Crig::Completion::Usage) : Crig::Completion::Cost?
+      origin = @shared.fold.origin
+      Crig::Operation::Priced.usage(usage, origin.provider, origin.model).cost
+    end
+
     def fresh_index : UInt64
       @shared.fold.fresh_index
     end

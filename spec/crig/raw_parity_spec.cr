@@ -25,10 +25,6 @@ private record RegisteredPair,
   phase : String
 
 private REGISTERED_PAIRS = [
-  # The Compatibility route (`/compatibility/v1/chat/completions`), Cohere's
-  # provider phase.
-  RegisteredPair.new("cohere", "raw_capture_matrix/raw_exposes_envelope_fields",
-    "raw_stream_capture_matrix/stream_terminal_reproduces_the_usage_chunk", "Phase 10"),
   # Ollama registered as an OpenAI-shaped selection (`/v1/chat/completions`),
   # which this build keeps native until then.
   RegisteredPair.new("ollama", "raw_capture_matrix/raw_exposes_envelope_fields",
@@ -43,6 +39,7 @@ private REGISTERED_PAIRS = [
 ]
 
 private RAW_PAIRS = [
+  RawPair.new("cohere", "raw_capture_matrix/raw_exposes_envelope_fields", "raw_stream_capture_matrix/stream_terminal_reproduces_the_usage_chunk", ["/choices/0/message/content", "/usage"]),
   RawPair.new("anthropic", "raw_capture_matrix/raw_exposes_stop_sequence", "raw_stream_capture_matrix/raw_exposes_stop_sequence", [] of String),
   RawPair.new("anthropic", "raw_capture_matrix/raw_exposes_thinking_block_and_signature", "raw_stream_capture_matrix/terminal_raw_round_trips_for_thinking_stream", ["/content/0/signature"]),
   RawPair.new("anthropic", "raw_capture_matrix/raw_exposes_tool_use_block", "raw_stream_capture_matrix/terminal_raw_round_trips_for_tool_use_stream", [] of String),
@@ -140,6 +137,7 @@ private RAW_PAIRS = [
 # The dialect `provider` recorded on (upstream `raw_parity/tests.rs::dialect`).
 private def raw_pair_dialect(provider : String) : Crig::Providers::OpenAI::Wire::Dialect
   case provider
+  when "cohere"     then Crig::Providers::OpenAI::Wire::Dialects::COHERE
   when "openai"     then Crig::Providers::OpenAI::Wire::Dialects::OPENAI
   when "openrouter" then Crig::Providers::OpenAI::Wire::Dialects::OPENROUTER
   when "perplexity" then Crig::Providers::OpenAI::Wire::Dialects::PERPLEXITY
@@ -250,7 +248,7 @@ describe "raw parity over the recorded pairs" do
   end
 
   it "keeps the pairs whose wire the port does not serve yet registered" do
-    REGISTERED_PAIRS.size.should eq(5)
+    REGISTERED_PAIRS.size.should eq(4)
     runnable = RAW_PAIRS.map { |pair| "#{pair.provider}/#{pair.unary}" }
     REGISTERED_PAIRS.each do |registered|
       runnable.should_not contain("#{registered.provider}/#{registered.unary}")

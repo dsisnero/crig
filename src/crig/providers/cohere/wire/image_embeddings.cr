@@ -76,7 +76,7 @@ module Crig
           end
 
           def describe : Crig::Wire::Descriptor
-            Crig::Wire::Descriptor.new(Cohere::ISSUER)
+            Crig::Wire::Descriptor.new(Cohere::PROVIDER_NAME)
               .model(Cohere::EMBED_ENGLISH_V3)
               .capabilities(Crig::Wire::Capabilities.embedding(1, IMAGE_EMBED_NDIMS))
           end

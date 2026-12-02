@@ -7,7 +7,7 @@ require "../../../../spec_helper"
 private alias CohereRouted = Crig::Providers::Cohere::Wire::RoutedDocument
 
 private def cohere_routed_document : CohereRouted
-  Crig::Providers::Cohere::Wire::Chat.new(
+  Crig::Providers::Cohere::CohereChat.new(
     Crig::Providers::Cohere::CohereConfig.new("test-key"),
     "command-a-03-2025",
   ).reassembler.as(CohereRouted)

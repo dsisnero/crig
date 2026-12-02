@@ -817,7 +817,7 @@ describe Crig::Examples::AgentWithContext, tags: %w[examples agent_with_context]
     client = Crig::Providers::Cohere::Client.new("test-key")
     agent = Crig::Examples::AgentWithContext.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_R)
+    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_R_08_2024)
     agent.static_context.map(&.text).should eq(Crig::Examples::AgentWithContext::CONTEXTS)
   end
 
@@ -1334,7 +1334,7 @@ describe Crig::Examples::CohereStreaming, tags: %w[examples cohere_streaming] do
     client = Crig::Providers::Cohere::Client.new("test-key")
     agent = Crig::Examples::CohereStreaming.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND)
+    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_A_03_2025)
     agent.preamble.should eq(Crig::Examples::CohereStreaming::PREAMBLE)
     agent.temperature.should eq(0.5)
   end
@@ -1356,7 +1356,7 @@ describe Crig::Examples::CohereStreamingWithTools, tags: %w[examples cohere_stre
     client = Crig::Providers::Cohere::Client.new("test-key")
     agent = Crig::Examples::CohereStreamingWithTools.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_R)
+    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_R_08_2024)
     agent.preamble.should eq(Crig::Examples::CohereStreamingWithTools::PREAMBLE)
     agent.max_tokens.should eq(1024_i64)
     agent.static_tools.map(&.name).should eq(%w[add subtract])
@@ -2594,7 +2594,7 @@ describe Crig::Examples::AgentWithCohere, tags: %w[examples agent_with_cohere] d
     client = Crig::Providers::Cohere::Client.new("test-key")
     agent = Crig::Examples::AgentWithCohere.build_basic_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_R)
+    agent.model.model.should eq(Crig::Providers::Cohere::COMMAND_R_08_2024)
     agent.preamble.should eq(Crig::Examples::AgentWithCohere::BASIC_PREAMBLE)
   end
 
@@ -2682,7 +2682,7 @@ describe Crig::Examples::Debate, tags: %w[examples debate] do
     debater = Crig::Examples::Debate.build_debater(openai_client, cohere_client)
 
     debater.agent_a.model.model.should eq(Crig::Providers::OpenAI::GPT_4)
-    debater.agent_b.model.model.should eq(Crig::Providers::Cohere::COMMAND_R)
+    debater.agent_b.model.model.should eq(Crig::Providers::Cohere::COMMAND_R_08_2024)
     debater.agent_a.preamble.should eq(Crig::Examples::Debate::POSITION_A)
     debater.agent_b.preamble.should eq(Crig::Examples::Debate::POSITION_B)
   end

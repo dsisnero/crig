@@ -13,7 +13,7 @@ module Crig::Examples::CohereStreamingWithTools
 
   def self.build_agent(
     client : Crig::Providers::Cohere::Client,
-    model : String = Crig::Providers::Cohere::COMMAND_R,
+    model : String = Crig::Providers::Cohere::COMMAND_R_08_2024,
   )
     client.agent(model)
       .preamble(PREAMBLE)

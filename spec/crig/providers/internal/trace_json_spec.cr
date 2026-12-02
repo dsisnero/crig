@@ -99,13 +99,13 @@ describe "the wires that trace" do
     )
 
     with_log_capture("rig.completions", :trace) do |backend|
-      encoded = config.completion("command-a-03-2025").encode(request, Crig::Wire::Mode::Unary)
+      encoded = Crig::Providers::Cohere::NativeChat.new(config, "command-a-03-2025").encode(request, Crig::Wire::Mode::Unary)
 
       backend.entries.size.should eq(1)
       logged = backend.entries.first.message
-      logged.starts_with?("Cohere completion request: {").should be_true
+      logged.starts_with?("Cohere chat request: {").should be_true
       # The trace states the body that was sent, byte for byte.
-      JSON.parse(logged.lchop("Cohere completion request: ")).should eq(
+      JSON.parse(logged.lchop("Cohere chat request: ")).should eq(
         JSON.parse(String.new(encoded.body.bytes.not_nil!))
       )
     end

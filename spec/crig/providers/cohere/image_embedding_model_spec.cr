@@ -17,6 +17,7 @@ describe Crig::Providers::Cohere::ImageEmbeddingModel do
       next
     end
     spawn { http_server.listen }
+    Fiber.yield
 
     client = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     model = client.image_embedding_model
@@ -62,6 +63,7 @@ describe Crig::Providers::Cohere::ImageEmbeddingModel do
       next
     end
     spawn { http_server.listen }
+    Fiber.yield
 
     client = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     model = client.image_embedding_model
@@ -91,6 +93,7 @@ describe Crig::Providers::Cohere::ImageEmbeddingModel do
       next
     end
     spawn { http_server.listen }
+    Fiber.yield
 
     client = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     model = client.image_embedding_model
@@ -127,6 +130,7 @@ describe Crig::Providers::Cohere::ImageEmbeddingModel do
       next
     end
     spawn { http_server.listen }
+    Fiber.yield
 
     client = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     error = expect_raises(Crig::Embeddings::EmbeddingError) do
@@ -155,6 +159,7 @@ describe Crig::Providers::Cohere::ImageEmbeddingModel do
       next
     end
     spawn { http_server.listen }
+    Fiber.yield
 
     client = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
     error = expect_raises(Crig::Embeddings::EmbeddingError) do

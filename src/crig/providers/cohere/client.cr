@@ -5,12 +5,6 @@ module Crig
     module Cohere
       COHERE_API_BASE_URL = "https://api.cohere.ai"
 
-      struct CohereExt
-      end
-
-      struct CohereBuilder
-      end
-
       struct ApiErrorResponse
         include JSON::Serializable
 
@@ -160,9 +154,9 @@ module Crig
         # The chat wire for `model`, bound to a transport rooted at this
         # client's API root (upstream `Client::completion`): a caller drives the
         # wire directly, and `CompletionModel#stream` does.
-        def completion(model : String) : Crig::Driver::Model(Wire::Chat, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+        def completion(model : String) : Crig::Driver::Model(CohereChat, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
           Crig::Driver::Model.new(
-            Wire::Chat.new(config, model),
+            CohereChat.new(config, model),
             Crig::Driver::HttpTransport.new(
               Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
             ),

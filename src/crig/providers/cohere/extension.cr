@@ -14,14 +14,11 @@ module Crig
       #
       # The shared section goes to both of Cohere's routes, the Compatibility API
       # and the native chat API; the `"cohere.chat"` section goes to the native
-      # API only, because that is the API the port's chat wire states. The extras
+      # API only, because preparation selects its route before merging. The extras
       # read the fields a native reply carries beyond the normalized answer.
       #
-      # `BilledUnits` and `Tokens` are stated **here** rather than reused from
-      # the family: upstream scopes its extras' copies to this module, and the
-      # family's `Crig::Providers::Cohere::BilledUnits` name is shared by the
-      # embedding reply's type and the legacy chat reply's, so naming them at
-      # family level would read one type where the other was meant.
+      # `BilledUnits` and `Tokens` stay here as scoped extras, as upstream defines
+      # them; the embedding reply has its own family-level billable units.
       module Extension
         include Crig::Completion::Options::ProviderExtension
 

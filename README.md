@@ -219,6 +219,12 @@ API:
 | XiaomiMimo | ✓ | ✓ | — | — | — | — |
 | ZAI | ✓ | ✓ | — | — | — | — |
 
+Cohere completion defaults to its OpenAI Compatibility API. Select
+`.with_route(Crig::Providers::Cohere::ChatRoute::Native)` on the completion model
+for native documents, citations and tool-plan replay, or `ChatRoute::Auto` to use
+the native API only for requests with documents. Both modes preserve decoded
+history through the shared driver.
+
 Integration modules also exist for:
 
 - CLI chatbots (`Crig::Integrations::CliChatbot`)

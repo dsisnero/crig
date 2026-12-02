@@ -1,133 +1,58 @@
-require "../../../spec_helper"
+require "../../../support/cohere_native"
 
-describe Crig::Providers::Cohere::Usage do
-  it "normalizes a tool-call response with its identity and finish reason" do
-    response = Crig::Providers::Cohere::CompletionResponse.from_json_value(JSON.parse(%({
-      "id":"abc123",
-      "message":{"role":"assistant","tool_calls":[{
-        "id":"subtract_1",
-        "type":"function",
-        "function":{"name":"subtract","arguments":"{\\"x\\":5,\\"y\\":2}"}
-      }]},
-      "finish_reason":"TOOL_CALL",
-      "usage":{"tokens":{"input_tokens":10,"output_tokens":4}}
-    })))
+private alias CRN = CohereNative
 
-    normalized = response.to_crig_response
-
-    normalized.provider.should eq("cohere")
-    normalized.response_id.should eq("abc123")
-    normalized.model.should be_nil
-    normalized.finish_reason.not_nil!.kind.tool_calls?.should be_true
-    normalized.usage.should eq(Crig::Completion::Usage.new(input_tokens: 10, output_tokens: 4, total_tokens: 14))
+describe "Cohere native completion responses" do
+  it "normalizes tool response identity, ordered thinking/text/calls and terminal facts" do
+    message = JSON.parse(%({"role":"assistant","tool_plan":"I will look it up.","content":[{"type":"thinking","thinking":"think"},{"type":"text","text":"checking"}],"tool_calls":[{"id":"lookup_1","type":"function","function":{"name":"lookup","arguments":"{}"}}]}))
+    response = CRN.decode([CRN.reply(message, "TOOL_CALL")])
+    response.response_id.should eq("resp_1")
+    response.finish_reason.try(&.kind.tool_calls?).should be_true
+    response.choice.map(&.kind.to_s).should eq(%w[Reasoning Reasoning Text ToolCall])
+    response.choice.first.reasoning.try(&.text).should eq("I will look it up.")
+    response.tool_calls.first.id.should eq("lookup_1")
+    response.tool_calls.first.function.name.should eq("lookup")
   end
 
-  it "maps every documented Cohere finish reason" do
-    {
-      "COMPLETE"      => Crig::Completion::FinishReason::Kind::Stop,
-      "STOP_SEQUENCE" => Crig::Completion::FinishReason::Kind::Stop,
-      "MAX_TOKENS"    => Crig::Completion::FinishReason::Kind::Length,
-      "ERROR"         => Crig::Completion::FinishReason::Kind::Other,
-    }.each do |wire_reason, expected_kind|
-      response = Crig::Providers::Cohere::CompletionResponse.from_json_value(JSON.parse(%({
-        "id":"response-1",
-        "finish_reason":"#{wire_reason}",
-        "message":{"role":"assistant","content":[{"type":"text","text":"hi"}]}
-      })))
-
-      response.to_crig_response.finish_reason.not_nil!.kind.should eq(expected_kind)
+  it "maps the documented native finish reasons" do
+    {"COMPLETE" => "stop", "STOP_SEQUENCE" => "stop", "MAX_TOKENS" => "length", "TOOL_CALL" => "tool_calls"}.each do |reason, expected|
+      response = CRN.decode([CRN.reply(reason: reason)])
+      response.finish_reason.try(&.to_wire).should eq(expected)
     end
   end
 
-  it "normalizes token usage and carries Cohere cached input tokens" do
-    usage = Crig::Providers::Cohere::Usage.from_json(%({
-      "billed_units":{"input_tokens":135,"output_tokens":24},
-      "cached_tokens":112,
-      "tokens":{"input_tokens":1610,"output_tokens":56}
-    }))
-
-    normalized = usage.completion_usage
-    normalized.input_tokens.should eq(1610)
-    normalized.output_tokens.should eq(56)
-    normalized.total_tokens.should eq(1666)
-    normalized.cached_input_tokens.should eq(112)
+  it "fails unknown finish reasons unless explicitly accepted and retains the raw reason" do
+    rejected = CRN.decode([CRN.reply(reason: "NEW_REASON")])
+    rejected.stop.failure?.should be_true
+    rejected.stop.reason.should_not(be_nil).should contain("NEW_REASON")
+    request = CRN.request.accept_unknown_finish_reasons(true)
+    response = CRN.decode([CRN.reply(reason: "NEW_REASON")], request: request)
+    response.finish_reason.try(&.to_wire).should eq("NEW_REASON")
   end
 
-  it "does not report cached input without Cohere token counts" do
-    usage = Crig::Providers::Cohere::Usage.from_json(%({"cached_tokens":512}))
-
-    usage.completion_usage.should eq(Crig::Completion::Usage.new)
+  it "retains current citation payloads while projecting recognized source variants" do
+    message = JSON.parse(%({"content":[{"type":"text","text":"Café."}],"citations":[{"start":0,"end":4,"text":"Café","sources":[{"type":"document","id":"doc","document":{"title":"Title"}},{"type":"tool","id":"call"},{"type":"future","id":"unknown"}]}]}))
+    response = CRN.decode([CRN.reply(message)])
+    text = response.choice.first.text.should_not be_nil
+    text.cited(text.citations.first).should eq("Café")
+    text.citations.first.span.try(&.end).should eq(5_u64)
+    text.citations.first.sources.map(&.location.kind.to_s).should eq(%w[Document ToolOutput])
+    text.citations.first.sources.first.title.should eq("Title")
+    response.choice.first.native_item.try(&.["citations"]).should eq(message["citations"])
   end
 
-  it "retains unknown Cohere finish reasons verbatim" do
-    response = Crig::Providers::Cohere::CompletionResponse.from_json_value(JSON.parse(%({
-      "id":"response-1",
-      "finish_reason":"ERROR_TOXIC",
-      "message":{"role":"assistant","content":[{"type":"text","text":"hi"}]}
-    })))
-
-    response.finish_reason.to_wire.should eq("ERROR_TOXIC")
-    response.finish_reason.other?.should be_true
-    response.to_crig_response.finish_reason.not_nil!.to_wire.should eq("ERROR_TOXIC")
+  it "keeps unsupported or mismatched citations in the native item without inventing a canonical citation" do
+    message = JSON.parse(%({"content":[{"type":"text","text":"answer"}],"citations":[{"start":0,"end":3,"text":"wrong","sources":[{"type":"document","id":"doc"}]}]}))
+    response = CRN.decode([CRN.reply(message)])
+    response.choice.first.text.try(&.citations.empty?).should be_true
+    response.choice.first.native_item.try(&.["citations"]).should eq(message["citations"])
   end
-end
 
-describe Crig::Providers::Cohere::ToolResultContent do
-  it "serializes Cohere tool-result variants with their wire type" do
-    text = Crig::Providers::Cohere::ToolResultContent.text("-3")
-    document = Crig::Providers::Cohere::ToolResultContent.document(
-      Crig::Providers::Cohere::Document.new("doc_1", {"text" => JSON::Any.new("-3")})
-    )
-
-    JSON.parse(text.to_json)["type"].as_s.should eq("text")
-    document_json = JSON.parse(document.to_json)
-    document_json["type"].as_s.should eq("document")
-    document_json["document"]["id"].as_s.should eq("doc_1")
-  end
-end
-
-describe Crig::Providers::Cohere::UserContent do
-  it "serializes Cohere image URLs as structured image_url content" do
-    content = Crig::Providers::Cohere::UserContent.image_url("https://example.com/cat.png")
-    payload = JSON.parse(content.to_json)
-
-    payload["type"].as_s.should eq("image_url")
-    payload["image_url"]["url"].as_s.should eq("https://example.com/cat.png")
-  end
-end
-
-describe Crig::Providers::Cohere::Source do
-  it "serializes citation source payloads as objects" do
-    source = Crig::Providers::Cohere::Source.new(
-      Crig::Providers::Cohere::Source::Kind::Document,
-      "doc_1",
-      {"title" => JSON::Any.new("Notes")}
-    )
-    payload = JSON.parse(source.to_json)
-
-    payload["type"].as_s.should eq("document")
-    payload["document"]["title"].as_s.should eq("Notes")
-  end
-end
-
-describe Crig::Providers::Cohere::CohereCompletionRequest do
-  it "serializes request documents in Cohere's top-level document shape" do
-    request = Crig::Completion::Request::CompletionRequestBuilder
-      .from_prompt("What is glarb-glarb?")
-      .document(Crig::Completion::Request::Document.new(
-        "doc_1",
-        "Definition of glarb-glarb: an ancient tool.",
-        {"source" => "field-notes"}
-      ))
-      .build
-
-    payload = Crig::Providers::Cohere::CohereCompletionRequest
-      .from_request(Crig::Providers::Cohere::COMMAND_A_03_2025, request)
-      .to_json_value
-
-    payload["documents"].as_a.should eq([JSON.parse(%({
-      "id":"doc_1",
-      "data":{"text":"Definition of glarb-glarb: an ancient tool.","source":"field-notes"}
-    }))])
+  it "keeps unknown content and drops only non-object parts" do
+    message = JSON.parse(%({"content":[null,1,{"type":"future","data":{"kept":true}},{"type":"text","text":"ok"}]}))
+    response = CRN.decode([CRN.reply(message)])
+    response.choice.size.should eq(2)
+    response.choice.first.opaque.try(&.replay?).should be_true
+    response.choice.first.opaque.try(&.item).should eq(message["content"][2])
   end
 end

@@ -66,7 +66,7 @@ module Crig::Examples::Debate
   ) : Debater(Crig::Providers::OpenAI::ResponsesCompletionModel, Crig::Providers::Cohere::CompletionModel)
     Debater(Crig::Providers::OpenAI::ResponsesCompletionModel, Crig::Providers::Cohere::CompletionModel).new(
       openai_client.agent(Crig::Providers::OpenAI::GPT_4).preamble(position_a).build,
-      cohere_client.agent(Crig::Providers::Cohere::COMMAND_R).preamble(position_b).build,
+      cohere_client.agent(Crig::Providers::Cohere::COMMAND_R_08_2024).preamble(position_b).build,
     )
   end
 

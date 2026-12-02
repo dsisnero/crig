@@ -6,12 +6,7 @@ require "../../../spec_helper"
 # native reply built here (no unary recording carries a tool plan or log
 # probabilities — upstream's cell builds the same document).
 #
-# Three upstream cells stay `missing` and are registered in **Phase 10**, this
-# provider's wire phase: the two `…_goes_to_both_routes` cells and
-# `the_native_section_goes_only_to_the_native_route` all need the Compatibility
-# API route (`cohere.chat` is the only route the port has today, and its
-# `Auto` choice turns on the request's documents). Their shared half is pinned
-# here meanwhile.
+# Original both-route and Auto-route cells are covered below through prepared requests.
 private alias CohereOptions = Crig::Providers::Cohere::CohereOptions
 private alias CohereShared = Crig::Providers::Cohere::CohereShared
 private alias CohereNative = Crig::Providers::Cohere::CohereNative
@@ -22,7 +17,7 @@ private alias Cohere = Crig::Providers::Cohere
 private COHERE_MODEL = "command-a-03-2025"
 
 private def cohere_wire(model : String = COHERE_MODEL)
-  Cohere::CohereConfig.new("key").with_base_url("http://127.0.0.1:9").completion(model)
+  Cohere::NativeChat.new(Cohere::CohereConfig.new("key").with_base_url("http://127.0.0.1:9"), model)
 end
 
 private def cohere_body(options : CohereOptions) : Crig::Completion::Options::FinalBody
@@ -52,7 +47,7 @@ describe "Cohere's provider extension" do
     # the catalog drops the vendor's whole section; Phase 11's flip registers the
     # selection and the section joins (1,422 rows over 26 vendors → 1,492 over 28).
     cohere_wire.describe.name.should eq(CohereExtension::PROVIDER)
-    Crig::Providers::Registry::ProviderId.catalog(CohereExtension::PROVIDER).should be_nil
+    Crig::Providers::Registry::ProviderId.catalog(CohereExtension::PROVIDER).should_not be_nil
 
     # The native section's key is the API the port's chat wire states.
     cohere_wire.describe.api.should eq("cohere.chat")
@@ -159,5 +154,33 @@ describe "Cohere's provider extension" do
 
     # A field of another shape is an error, as upstream's `Deserialize` makes it.
     expect_raises(JSON::ParseException) { CohereExtras.from_reply("cohere.chat", JSON.parse(%({"id": 7}))) }
+  end
+end
+
+describe "Cohere extension original route cells" do
+  it "frequency_penalty_goes_to_both_routes" do
+    [Cohere::ChatRoute::Native, Cohere::ChatRoute::Compatibility].each do |route|
+      ::CohereNative.sent(extension_request(CohereOptions.new.frequency_penalty(0.25)), route)[1]["frequency_penalty"].as_f.should eq(0.25)
+    end
+  end
+
+  it "presence_penalty_goes_to_both_routes" do
+    [Cohere::ChatRoute::Native, Cohere::ChatRoute::Compatibility].each do |route|
+      ::CohereNative.sent(extension_request(CohereOptions.new.presence_penalty(0.5)), route)[1]["presence_penalty"].as_f.should eq(0.5)
+    end
+  end
+
+  it "the_native_section_goes_only_to_the_native_route" do
+    request = extension_request(cohere_every_field)
+    [Cohere::ChatRoute::Auto, Cohere::ChatRoute::Compatibility].each do |route|
+      body = ::CohereNative.sent(request, route)[1]
+      %w[citation_options safety_mode priority k logprobs].each { |key| body[key]?.should be_nil }
+      body["presence_penalty"].as_f.should eq(0.5)
+    end
+    request.documents << Crig::Completion::Request::Document.new("harbor-1", "Dock Seven.")
+    path, body = ::CohereNative.sent(request, Cohere::ChatRoute::Auto)
+    path.should eq("/v2/chat")
+    body["k"].as_i.should eq(40)
+    body["citation_options"]["mode"].as_s.should eq("ACCURATE")
   end
 end

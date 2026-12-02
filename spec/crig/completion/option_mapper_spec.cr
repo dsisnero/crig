@@ -10,7 +10,8 @@ require "../../spec_helper"
 # include: it is checked while this file compiles.
 {% for wire in [
                  Crig::Providers::Anthropic::Wire::Messages,
-                 Crig::Providers::Cohere::Wire::Chat,
+                 Crig::Providers::Cohere::CohereChat,
+                 Crig::Providers::Cohere::NativeChat,
                  Crig::Providers::Gemini::Wire::GenerateContent,
                  Crig::Providers::Gemini::Interactions::Wire::Interactions,
                  Crig::Providers::Gemini::Interactions::Wire::InteractionResume,

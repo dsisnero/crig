@@ -1,19 +1,19 @@
 require "../../../../spec_helper"
 
-# Cohere's chat wire (upstream `providers/cohere/wire.rs::Chat`, #2538, #2548):
-# `POST /v2/chat` with the provider's bearer credential, one typed body for both
+# Cohere's native chat wire (pinned `providers/cohere/chat.rs::NativeChat`):
+# `POST /v2/chat` with the provider's bearer credential, one prepared body for both
 # modes, and a decoder that folds the reply into the turn. Driven from the
 # recorded bytes upstream records, with no socket.
 #
 # Both modes are wired: the streamed body is the unary body plus `stream`, framed
 # as SSE, and `ChatDecoder`'s SSE half (`providers/cohere/streaming.rs`) folds
 # it, so the recorded unary and streamed shapes of one turn agree.
-private alias ChatWire = Crig::Providers::Cohere::Wire::Chat
+private alias ChatWire = Crig::Providers::Cohere::NativeChat
 private alias ChatConfig = Crig::Providers::Cohere::CohereConfig
 
 # `crates/rig-cassette/fixtures/cassettes/cohere/agent/
 # max_tokens_sets_max_tokens_finish_reason.yaml`'s request, verbatim.
-COHERE_RECORDED_REQUEST = %({"documents":[],"max_tokens":4,"messages":[{"content":[{"text":"Write a detailed fifty-word description of the ocean.","type":"text"}],"role":"user"}],"model":"command-a-03-2025"})
+COHERE_RECORDED_REQUEST = %({"max_tokens":4,"messages":[{"content":[{"text":"Write a detailed fifty-word description of the ocean.","type":"text"}],"role":"user"}],"model":"command-a-03-2025"})
 
 # That cassette's reply, byte for byte.
 COHERE_UNARY_BODY = %({"finish_reason":"MAX_TOKENS","id":"20ae3cc4-46d2-4e78-8566-83649fbfc218","message":{"content":[{"text":"The ocean,","type":"text"}],"role":"assistant"},"usage":{"billed_units":{"input_tokens":11,"output_tokens":3},"cached_tokens":448,"tokens":{"input_tokens":506,"output_tokens":4}}})
@@ -68,7 +68,7 @@ private def cohere_chat_wire(
   config : ChatConfig = ChatConfig.new("cohere-test-key"),
   model : String = "command-a-03-2025",
 ) : ChatWire
-  config.completion(model)
+  ChatWire.new(config, model)
 end
 
 private def cohere_recorded_request : Crig::Completion::Request::CompletionRequest
@@ -89,7 +89,7 @@ private def cohere_fold(
   Crig::Driver::Model.new(wire, transport).call(request)
 end
 
-describe Crig::Providers::Cohere::Wire::Chat do
+describe Crig::Providers::Cohere::NativeChat do
   # upstream `the_mode_is_the_only_difference_between_the_two_requests`
   it "addresses the chat route the way every Cohere route is" do
     encoded = cohere_chat_wire.encode(cohere_recorded_request, Crig::Wire::Mode::Unary)
@@ -102,7 +102,7 @@ describe Crig::Providers::Cohere::Wire::Chat do
     encoded.route.should eq("/v2/chat")
     # Cohere reports no documented request id: `x-debug-trace-id` is a trace
     # handle, not a request id, so the normalized id stays unset by design.
-    encoded.request_id_header.should be_nil
+    encoded.request_id_header.should eq("x-debug-trace-id")
     cohere_chat_wire.describe.name.should eq("cohere")
     cohere_chat_wire.describe.model.should eq("command-a-03-2025")
   end
@@ -213,16 +213,16 @@ describe Crig::Providers::Cohere::Wire::Chat do
 
     calls = finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("call_1")
+    calls[0].id.should eq("call_1")
+    calls[0].local?.should be_false
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     finish.finish_reason.try(&.kind.tool_calls?).should be_true
   end
 
-  # upstream `tool-call-end` closes with `IfMalformed::Drop`: this endpoint
-  # drops a call whose assembled arguments never parse and finishes the reply
-  # anyway, so a cut-off call cannot fail the turn around it.
-  it "drops a streamed call whose assembled arguments never parse" do
+  # Pinned `ChatDecoder::stop` drops malformed native replay items while the
+  # core call retains its raw argument text for diagnostic tool feedback.
+  it "keeps malformed raw arguments without a replayable native item" do
     body = <<-SSE
     event: message-start
     data: {"delta":{"message":{"content":[]}},"id":"reply-broken-call","type":"message-start"}
@@ -254,14 +254,17 @@ describe Crig::Providers::Cohere::Wire::Chat do
     end
     finish = stream.finish
 
-    finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }.should be_empty
-    finish.message_id.should eq("reply-broken-call")
+    calls = finish.tool_calls
+    calls.size.should eq(1)
+    calls.first.function.invalid_arguments.should eq(%({"a":))
+    calls.first.native.should be_nil
+    finish.response_id.should eq("reply-broken-call")
   end
 
   # upstream: a `tool-call-start` missing its id, its function, the function's
   # name, or its arguments opens no call at all, and the fragments after it have
   # nothing to extend.
-  it "opens no call for a tool-call-start that does not state one" do
+  it "assigns a local identity to a named call without a provider id" do
     body = <<-SSE
     event: message-start
     data: {"delta":{"message":{"content":[]}},"id":"reply-nameless","type":"message-start"}
@@ -287,13 +290,15 @@ describe Crig::Providers::Cohere::Wire::Chat do
     end
     finish = stream.finish
 
-    finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }.should be_empty
-    finish.message_id.should eq("reply-nameless")
+    finish.tool_calls.size.should eq(1)
+    finish.tool_calls.first.local?.should be_true
+    finish.tool_calls.first.function.arguments_value.should eq(JSON.parse(%({"a":1})))
+    finish.response_id.should eq("reply-nameless")
   end
 
-  # upstream `interpret_reply` filters an empty reply id, so the normalized turn
+  # The core origin filters an empty reply id, so the normalized turn
   # reports no id rather than an empty one.
-  it "leaves the reply id unset when the provider sent an empty one" do
+  it "normalizes an empty provider response id to absent" do
     response = cohere_fold(
       %({"finish_reason":"COMPLETE","id":"","message":{"content":[{"text":"hi","type":"text"}],"role":"assistant"}})
     )

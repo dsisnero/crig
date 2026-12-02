@@ -49,6 +49,9 @@ module Crig
               request : Crig::Completion::Request::CompletionRequest,
               fields : Crig::Completion::Options::OptionFields,
             ) : Crig::Completion::Options::OptionMap
+              if provider_name == "cohere"
+                return Crig::Providers::Cohere::Wire::NativeOptions.map(@model, request, fields, false)
+              end
               refuse_unmapped_options(fields, describe.name)
             end
 
@@ -181,6 +184,7 @@ module Crig
               Dialects::MOONSHOT.name,
               Dialects::HUGGINGFACE.name,
               Dialects::OLLAMA.name,
+              Dialects::COHERE.name,
             }
 
             # The adopted dialect's policy. Upstream implements it for every
@@ -243,6 +247,11 @@ module Crig
               end
               body = stream_body(body) if mode.streaming?
               body = finalize_body(body)
+              if provider_name == "cohere"
+                base_body = body.as_h
+                merged = Crig::Completion::Options::FinalBody.request_params(self, request) { |_input| base_body }
+                body = JSON.parse(merged.into_body)
+              end
               Crig::Providers::Internal.trace_json(
                 Crig::Providers::Internal::LogTarget::Completions,
                 "OpenAI Chat Completions request",

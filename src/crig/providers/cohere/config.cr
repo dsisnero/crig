@@ -42,8 +42,8 @@ module Crig
         end
 
         # The chat wire for `model` (upstream `CohereConfig::completion`).
-        def completion(model : String) : Wire::Chat
-          Wire::Chat.new(self, model)
+        def completion(model : String) : CohereChat
+          CohereChat.new(self, model)
         end
 
         # The text-embedding wire for `model`, reporting the width the caller

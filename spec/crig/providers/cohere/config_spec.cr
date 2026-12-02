@@ -133,3 +133,32 @@ describe "Cohere's client and its configuration" do
     client.default_headers["authorization"].should eq("Bearer ")
   end
 end
+
+describe "stored Cohere routed/native wires" do
+  it "round trips route and strict-tools settings with redacted credentials" do
+    Crig::Providers::Cohere::ChatRoute.values.each do |route|
+      wire = Crig::Providers::Cohere::CohereConfig.new("synthetic-key").with_base_url("https://proxy.test/cohere").completion("command-a-03-2025").with_route(route).with_strict_tools
+      encoded = wire.to_json
+      encoded.should_not contain("synthetic-key")
+      stored = Crig::Providers::Cohere::CohereChat.from_json(encoded)
+      stored.route.should eq(route)
+      stored.native_api.strict_tools?.should be_true
+      stored.compatibility_api.strict_tools?.should be_true
+      stored.native_api.provider.api_key.empty?.should be_true
+      stored.compatibility_api.provider.api_key.empty?.should be_true
+      stored.native_api.provider.base_url.should eq("https://proxy.test/cohere")
+      stored.compatibility_api.base_url.should eq("https://proxy.test/cohere/compatibility/v1")
+    end
+  end
+end
+
+describe "Cohere stored route vocabulary" do
+  it "rejects unknown and non-serde route spellings" do
+    wire = Crig::Providers::Cohere::CohereConfig.new("key").completion("command-a-03-2025")
+    ["Native", "future"].each do |route|
+      fields = JSON.parse(wire.to_json)
+      fields.as_h["route"] = JSON::Any.new(route)
+      expect_raises(JSON::ParseException) { Crig::Providers::Cohere::CohereChat.from_json(fields.to_json) }
+    end
+  end
+end

@@ -77,7 +77,7 @@ src/
 │   │   ├── anthropic/              #   Anthropic Claude: completion, streaming, model listing, SSE decoders
 │   │   ├── gemini/                 #   Gemini: completion, streaming, embedding, transcription,
 │   │   │                                #     Interactions API (+ streaming), model listing
-│   │   ├── cohere/                 #   Cohere: completion, streaming, embedding
+│   │   ├── cohere/                 #   Cohere: native/Compatibility chat wires, embedding
 │   │   ├── mistral/                #   Mistral: completion, streaming, embedding, transcription, model listing
 │   │   ├── openrouter/             #   OpenRouter: completion, streaming, embedding, audio gen, transcription,
 │   │   │                                #     model listing

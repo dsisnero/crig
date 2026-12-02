@@ -7,7 +7,7 @@ module Crig::Examples::AgentWithCohere
 
   def self.build_basic_agent(
     client : Crig::Providers::Cohere::Client,
-    model : String = Crig::Providers::Cohere::COMMAND_R,
+    model : String = Crig::Providers::Cohere::COMMAND_R_08_2024,
   ) : Crig::Agent(Crig::Providers::Cohere::CompletionModel)
     client.agent(model)
       .preamble(BASIC_PREAMBLE)
@@ -16,7 +16,7 @@ module Crig::Examples::AgentWithCohere
 
   def self.build_calculator_agent(
     client : Crig::Providers::Cohere::Client,
-    model : String = Crig::Providers::Cohere::COMMAND_R,
+    model : String = Crig::Providers::Cohere::COMMAND_R_08_2024,
   ) : Crig::Agent(Crig::Providers::Cohere::CompletionModel)
     client.agent(model)
       .preamble(CALCULATOR_PREAMBLE)

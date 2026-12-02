@@ -21,7 +21,7 @@ module Crig::Catalog
       catalog = Catalog.from_json(BUILTIN)
       specs = catalog.to_a
 
-      specs.size.should eq(1470)
+      specs.size.should eq(1492)
       # `builtin` is the same data, built once.
       Catalog.builtin.to_a.size.should eq(specs.size)
       Catalog.builtin.to_a.should eq(specs)
@@ -37,18 +37,17 @@ module Crig::Catalog
       data.size.should eq(28), "provider tables in the data"
 
       vendors = Catalog.builtin.map(&.provider.vendor).uniq.sort
-      vendors.size.should eq(27)
-      # Ollama's /v1 prerequisite registers its 48 rows in P6 slice 31.
-      # Cohere's OpenAI-shaped selection remains Phase 11 work (22 rows).
+      vendors.size.should eq(28)
+      # Ollama's /v1 prerequisite and Cohere's 6B.1 adoption register every table.
       skipped = data.keys.reject do |key|
         Crig::Providers::Registry::ProviderId.catalog(Catalog.vendor_of(key))
       end
-      skipped.sort.should eq(%w[cohere])
+      skipped.should be_empty
 
       # Every kept table's rows are in the catalog: none is dropped silently.
       kept = data.keys.reject { |key| skipped.includes?(key) }
       rows = kept.sum { |key| data[key]["models"].as_h.size }
-      rows.should eq(1470)
+      rows.should eq(1492)
     end
 
     it "spells a section key as a rig vendor name, renaming models.dev's own" do

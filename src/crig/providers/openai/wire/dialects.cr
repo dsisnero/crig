@@ -469,6 +469,13 @@ module Crig
             ),
           )
 
+          # Cohere's Compatibility API; native Chat stays on its own wire.
+          COHERE = Dialect.new(
+            name: "cohere",
+            base_url: "https://api.cohere.ai/compatibility/v1",
+            api_key_env: "COHERE_API_KEY",
+          )
+
           # An Ollama daemon's OpenAI-compatible API; native endpoints stay on
           # their own wires, as in pinned wire/dialects.rs::OLLAMA.
           OLLAMA = Dialect.new(
@@ -512,6 +519,7 @@ module Crig
               CHATGPT,
               COPILOT,
               OLLAMA,
+              COHERE,
             ]
           end
         end

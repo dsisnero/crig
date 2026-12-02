@@ -98,7 +98,7 @@ module Crig
           end
 
           def describe : Crig::Wire::Descriptor
-            Crig::Wire::Descriptor.new(Cohere::ISSUER)
+            Crig::Wire::Descriptor.new(Cohere::PROVIDER_NAME)
               .model(@model)
               .capabilities(Crig::Wire::Capabilities.embedding(EMBED_MAX_DOCUMENTS, @ndims))
           end
