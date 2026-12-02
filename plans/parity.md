@@ -76,6 +76,7 @@ All four gates and no-codegen build pass: 705 lint files, 5,337 examples,
 4,066 rows; log `temp/verification/native-streams-gates-2026-12-01.log`, cache
 `/private/tmp/crig-gate-cache`. Inventory: 3,387 ported / 167 divergences /
 512 missing; ceiling 507. No gate process is running.
+Fresh verification and focused commit review: [2026-12-01 report](parity/history/local-commit-review-2026-12-01.md).
 
 ### Work size and execution rule
 

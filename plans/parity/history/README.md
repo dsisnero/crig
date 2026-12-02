@@ -6,6 +6,7 @@ the current queue. Start from [the live roadmap](../../parity.md).
 
 | Read when you need | Snapshot |
 | --- | --- |
+| Review scope and fresh verification of the Gemini, indexed-writer and native-stream commits through `ebf1d23` | [Local commit review — 2026-12-01](local-commit-review-2026-12-01.md) |
 | Roadmap context before the split | [roadmap-context.md](roadmap-context.md) |
 | Phase 3, slice 2 — the catalog itself (src/crig/catalog/): → Phase 4, slice 1 — the provider-options vocabulary and its merge: | [v44-session-notes-01.md](v44-session-notes-01.md) |
 | Phase 4, slice 2 — Guarantee 3's mechanism: → Phase 4, slice 9 — Xiaomi MiMo's extension, the smallest: | [v44-session-notes-02.md](v44-session-notes-02.md) |
