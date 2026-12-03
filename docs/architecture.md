@@ -89,7 +89,7 @@ src/
 │   │   ├── copilot/                #   GitHub Copilot: completion, OAuth
 │   │   ├── deepseek.cr             #   DeepSeek (flat file)
 │   │   ├── groq.cr                 #   Groq (flat file)
-│   │   ├── ollama.cr               #   Ollama (flat file)
+│   │   ├── ollama.cr               #   Ollama constants; native/Compatibility chat in ollama/
 │   │   ├── azure.cr                #   Azure OpenAI (flat file)
 │   │   ├── hyperbolic.cr           #   Hyperbolic (flat file)
 │   │   ├── llamacpp.cr             #   llama.cpp (client + completion/ types)

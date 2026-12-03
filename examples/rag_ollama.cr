@@ -27,7 +27,7 @@ module Crig::Examples::RagOllama
                     TEXT
 
   def self.build_client(base_url : String = BASE_URL) : Crig::Providers::Ollama::Client
-    Crig::Providers::Ollama::Client.new(Crig::Nothing.new, base_url)
+    Crig::Providers::Ollama::Client.from_config(Crig::Providers::Ollama::OllamaConfig.new(base_url))
   end
 
   def self.word_definitions : Array(WordDefinition)

@@ -14,8 +14,7 @@ module Crig
       #
       # The shared section goes to both routes, the OpenAI-compatible `/v1` and
       # the native `/api/chat`; the `"ollama.chat"` section, with the model
-      # parameters, goes to the native route only — which is the route this build
-      # has, and the API its wire states. The extras read the fields a native
+      # parameters, goes to the native route only. The extras read the fields a native
       # record carries beyond the normalized answer.
       module Extension
         include Crig::Completion::Options::ProviderExtension

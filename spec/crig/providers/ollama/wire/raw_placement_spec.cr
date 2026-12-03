@@ -3,7 +3,7 @@ require "../../../../spec_helper"
 # Upstream providers/ollama/chat/tests.rs: the shared merge owns raw placement,
 # tools append, and the base validates the values the upper layers actually send.
 private def ollama_placed_body(request, mode = Crig::Wire::Mode::Unary)
-  wire = Crig::Providers::Ollama::OllamaConfig.new.completion("qwen3:8b")
+  wire = Crig::Providers::Ollama::OllamaConfig.new.native_completion("qwen3:8b")
   encoded = wire.encode(request, mode)
   JSON.parse(String.new(encoded.body.bytes.not_nil!))
 end

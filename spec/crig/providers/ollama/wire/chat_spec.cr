@@ -1,8 +1,8 @@
 require "../../../../spec_helper"
 
-# Ollama's chat wire and its NDJSON decoder (upstream
-# `providers/ollama/wire.rs::Chat` + `OllamaDecoder`, #2538): `POST /api/chat`,
-# NDJSON when streamed, and the v0.43 stream vocabulary on the other side. Only
+# Ollama's native chat wire and indexed NDJSON decoder (pinned
+# `providers/ollama/{chat,streaming}.rs`): `POST /api/chat`,
+# NDJSON when streamed, and fold-owned native history on the other side. Only
 # a `done: true` record ends the reply; EOF alone is truncation.
 private alias WireUnderTest = Crig::Providers::Ollama::Wire::Chat
 
@@ -145,7 +145,8 @@ describe "Ollama's chat decoder" do
 
     reasoning = response.choice.find { |part| part.kind.reasoning? }.not_nil!
     reasoning.reasoning.not_nil!.first_text.should eq("weigh it")
-    reasoning.reasoning_issuer.not_nil!.name.should eq("ollama")
+    response.origin.api.as_str.should eq("ollama.chat")
+    reasoning.native_item.should eq(JSON.parse(%({"thinking":"weigh it"})))
     response.choice.find { |part| part.kind.text? }.not_nil!.text.not_nil!.text.should eq("hi")
   end
 
@@ -163,7 +164,7 @@ describe "Ollama's chat decoder" do
     response.choice.find { |part| part.kind.text? }.not_nil!.text.not_nil!.text.should eq("the answer")
   end
 
-  it "allows a qwen3 terminal record whose open marker the daemon dropped" do
+  it "keeps a missing opening tag as visible text even for qwen3" do
     response = ollama_chat_fold([
       ollama_record(
         content: "weigh it\n</think>\n\nthe answer",
@@ -173,9 +174,8 @@ describe "Ollama's chat decoder" do
       ),
     ])
 
-    response.choice.find { |part| part.kind.reasoning? }.not_nil!
-      .reasoning.not_nil!.first_text.should eq("weigh it")
-    response.choice.find { |part| part.kind.text? }.not_nil!.text.not_nil!.text.should eq("the answer")
+    response.choice.any?(&.kind.reasoning?).should be_false
+    response.choice.first.text.try(&.text).should eq("weigh it\n</think>\n\nthe answer")
   end
 
   it "buffers a tool call, minting an id only when the daemon sent none" do

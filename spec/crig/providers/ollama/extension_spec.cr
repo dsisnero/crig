@@ -1,4 +1,4 @@
-require "../../../spec_helper"
+require "../../../support/ollama_native"
 
 # Ported from `providers/ollama/extension/tests.rs` (upstream v0.44 #2750):
 # Ollama's model parameters as the `options` object the merge writes, its
@@ -6,12 +6,6 @@ require "../../../spec_helper"
 # extras read from a final record built here (no Ollama recording carries log
 # probabilities — upstream's cell builds the same one).
 #
-# Three upstream cells stay `missing` and are registered in **Phase 10**, this
-# family's wire phase, because each needs the OpenAI-compatible `/v1` route this
-# build does not have: `keep_alive_goes_top_level_on_both_routes`,
-# `the_native_section_is_skipped_on_v1` and `model_options_join_the_request_options`
-# (the last asserts the wire merging the model parameters with the ones its
-# mapped generation options write). Their portable halves are pinned here.
 private alias OllamaOptions = Crig::Providers::Ollama::OllamaOptions
 private alias OllamaNative = Crig::Providers::Ollama::OllamaNative
 private alias OllamaShared = Crig::Providers::Ollama::OllamaShared
@@ -22,8 +16,7 @@ private alias Ollama = Crig::Providers::Ollama
 private OLLAMA_MODEL = "qwen3:8b"
 
 private def ollama_wire(model : String = OLLAMA_MODEL)
-  # The port's config has one route, and it is the native `/api/chat` one.
-  Ollama::OllamaConfig.new.completion(model)
+  Ollama::OllamaConfig.new.native_completion(model)
 end
 
 private def ollama_body(options : OllamaOptions) : Crig::Completion::Options::FinalBody
@@ -40,10 +33,7 @@ describe "Ollama's provider extension" do
     OllamaExtension::PROVIDER.should eq("ollama")
     OllamaExtension::Options.new.provider.should eq(OllamaExtension::PROVIDER)
 
-    # The key must be the name the wire reports, or the merge never reads the
-    # entry. Like Cohere, Ollama has no `ProviderId` selection while this build
-    # serves it natively (Phase 11 registers the OpenAI-shaped one, and the
-    # catalog's section joins with it).
+    # The same registered provider owns native and Compatibility sections.
     ollama_wire.describe.name.should eq(OllamaExtension::PROVIDER)
     Crig::Providers::Registry::ProviderId.catalog(OllamaExtension::PROVIDER).try(&.vendor).should eq("ollama")
 
@@ -52,7 +42,6 @@ describe "Ollama's provider extension" do
     OllamaExtension::Extras.from_reply("ollama.chat", JSON.parse("{}")).eval_count.should be_nil
   end
 
-  # The upstream cell also asserts the `/v1` body; its native half is pinned here.
   it "sends keep_alive at the top level, as a duration or a count of seconds" do
     ollama_body(OllamaOptions.new.keep_alive(Ollama::KeepAlive.duration("5m")))["keep_alive"]
       .not_nil!.as_s.should eq("5m")
@@ -137,7 +126,7 @@ describe "Ollama's provider extension" do
       .num_thread(8_i64)
       .logprobs(true)
       .top_logprobs(2_i64)
-    extension_assert_no_reserved_leaf([ollama_wire], options)
+    extension_assert_no_reserved_leaf([ollama_wire, Ollama::OllamaConfig.new.completion(OLLAMA_MODEL)], options)
   end
 
   # Built here, not recorded: no Ollama recording carries log probabilities.
@@ -182,5 +171,30 @@ describe "Ollama's provider extension" do
     OllamaShared.new.keep_alive(Ollama::KeepAlive.seconds(0_i64)).keep_alive.not_nil!
       .kind.should eq(Ollama::KeepAlive::Kind::Seconds)
     OllamaNative.new.logprobs(false).logprobs.should be_false
+  end
+end
+
+describe "Ollama provider options through both prepared APIs" do
+  it "keep_alive_goes_top_level_on_both_routes" do
+    options = OllamaOptions.new.keep_alive(Ollama::KeepAlive.duration("5m"))
+    request = ::OllamaNative.request.provider_option(options)
+    ::OllamaNative.sent(request)["keep_alive"].as_s.should eq("5m")
+    ::OllamaNative.sent(request, Ollama::OllamaConfig.new.completion(OLLAMA_MODEL))["keep_alive"].as_s.should eq("5m")
+    request = ::OllamaNative.request.provider_option(OllamaOptions.new.keep_alive(Ollama::KeepAlive.seconds(-1_i64)))
+    ::OllamaNative.sent(request)["keep_alive"].as_i.should eq(-1)
+  end
+
+  it "model_options_join_the_request_options" do
+    options = Crig::Completion::Options::GenerationOptions.new.seed(7_u64).top_p(0.9)
+    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q")], temperature: 0.0, max_tokens: 64_i64, options: options).provider_option(OllamaOptions.new.num_ctx(4096_i64).top_k(20_i64))
+    ::OllamaNative.sent(request)["options"].should eq(JSON.parse(%({"temperature":0.0,"num_predict":64,"seed":7,"top_p":0.9,"num_ctx":4096,"top_k":20})))
+  end
+
+  it "the_native_section_is_skipped_on_v1" do
+    options = OllamaOptions.new.keep_alive(Ollama::KeepAlive.duration("5m")).num_ctx(4096_i64).num_keep(4_i64).top_k(20_i64).min_p(0.05).repeat_penalty(1.1).repeat_last_n(64_i64).num_gpu(10_i64).num_thread(8_i64).logprobs(true).top_logprobs(2_i64)
+    request = ::OllamaNative.request.provider_option(options)
+    body = ::OllamaNative.sent(request, Ollama::OllamaConfig.new.completion(OLLAMA_MODEL))
+    %w[options num_ctx logprobs top_logprobs].each { |key| body.as_h.has_key?(key).should be_false }
+    body["keep_alive"].as_s.should eq("5m")
   end
 end

@@ -13,7 +13,7 @@ module Crig::Examples::OllamaStreamingWithTools
   MODEL  = "llama3.2"
 
   def self.build_client(base_url : String = Crig::Providers::Ollama::OLLAMA_API_BASE_URL) : Crig::Providers::Ollama::Client
-    Crig::Providers::Ollama::Client.new(Crig::Nothing.new, base_url)
+    Crig::Providers::Ollama::Client.from_config(Crig::Providers::Ollama::OllamaConfig.new(base_url))
   end
 
   def self.build_agent(

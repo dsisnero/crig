@@ -61,7 +61,13 @@ module Crig
         end
 
         # The chat wire for `model` (upstream `OllamaConfig::completion`).
-        def completion(model : String) : Wire::Chat
+        def completion(model : String) : Crig::Providers::OpenAI::Wire::Chat::ChatWire
+          Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::OLLAMA, @api_key)
+            .with_base_url("#{@base_url}/v1").chat(model)
+        end
+
+        # The native daemon protocol, with model options and NDJSON.
+        def native_completion(model : String) : Wire::Chat
           Wire::Chat.new(self, model)
         end
 

@@ -201,7 +201,6 @@ private MATRIX_WIRES = [
   {"gcp.gemini", GEMINI_MATRIX_CONFIG.completion("gemini-2.5-flash")},
   {"gcp.gemini interactions", GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")},
   {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
-  {"ollama", OLLAMA_MATRIX_WIRE},
   {"openai", OPENAI_MATRIX_CONFIG.responses("gpt-5.5")},
   {"openai chat", OPENAI_MATRIX_CONFIG.chat("gpt-5.5")},
   {"openai route", OPENAI_MATRIX_CONFIG.completion("gpt-5.5")},
@@ -227,6 +226,19 @@ describe "the option matrix (v0.44 #2750)" do
       expectations << matrix_merge(route.native? ? %({"stop_sequences":["END"]}) : %({"stop":["END"]}))
       matrix_check("cohere #{route}", wire, baseline, matrix_requests, expectations)
     end
+  end
+
+  it "maps Ollama generation options on both actual APIs" do
+    native = Crig::Providers::Ollama::OllamaConfig.new.native_completion("qwen3")
+    baseline = matrix_body(native, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [matrix_merge(%({"think":"high"})), matrix_refuse, matrix_refuse, matrix_refuse, matrix_refuse,
+                    matrix_merge(%({"options":{"top_p":0.5}})), matrix_merge(%({"options":{"seed":7}})), matrix_merge(%({"options":{"stop":["END"]}}))]
+    matrix_check("ollama native", native, baseline, matrix_requests, expectations)
+    compatible = OLLAMA_MATRIX_WIRE
+    baseline = matrix_body(compatible, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [matrix_merge(%({"reasoning_effort":"high"})), matrix_omit, matrix_refuse, matrix_refuse, matrix_refuse,
+                    matrix_merge(%({"top_p":0.5})), matrix_merge(%({"seed":7})), matrix_merge(%({"stop":["END"]}))]
+    matrix_check("ollama compatible", compatible, baseline, matrix_requests, expectations)
   end
 
   it "checks a mapped cell against the body the wire sends" do

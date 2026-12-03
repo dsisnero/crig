@@ -378,7 +378,8 @@ require "../spec_helper"
 # Then 530 -> 510 with Phase 6 slice 36: Gemini native decoder/citations and numeric-gap triage.
 # Then 510 -> 507 with Phase 6 feature 6A: malformed driver input and transcript feedback.
 # Then 507 -> 453 with feature 6B.1: complete Cohere native/Compatibility adoption.
-private LEDGER_UNTRIAGED_LIMIT = 453
+# Then 453 -> 417 with feature 6B.2: complete Ollama native/Compatibility Chat adoption.
+private LEDGER_UNTRIAGED_LIMIT = 417
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

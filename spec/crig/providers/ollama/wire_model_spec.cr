@@ -1,14 +1,11 @@
 require "../../../spec_helper"
 
-# Ollama's legacy model on the v0.43 wire (upstream #2538): the unary and
-# streamed turns both go through `Wire::Chat`, so the model and the wire decode
-# one record shape, a tool call gets the id rig issues (never the tool's name),
-# and a refused streamed request surfaces when the stream is read rather than
-# when it is asked for.
-private alias OllamaWireModel = Crig::Providers::Ollama::CompletionModel
+# Explicit native public model: actual unary/NDJSON HTTP goes through one
+# indexed driver; the default public completion separately adopts /v1.
+private alias OllamaWireModel = Crig::Providers::Ollama::ChatModel(Crig::Providers::Ollama::Wire::Chat)
 
 private def ollama_wire_model(server : LocalSpecServer) : OllamaWireModel
-  Crig::Providers::Ollama::Client.new(Crig::Nothing.new, server.base_url).completion_model("qwen3")
+  Crig::Providers::Ollama::Client.from_config(Crig::Providers::Ollama::OllamaConfig.new(server.base_url)).native_completion_model("qwen3")
 end
 
 private def ollama_wire_prompt : Crig::Completion::Request::CompletionRequest
@@ -41,7 +38,7 @@ describe "Ollama's model on its wire" do
     response.usage.output_tokens.should eq(2)
   end
 
-  it "presents a streamed turn as the legacy choice sequence" do
+  it "presents streamed indexed events and the original folded response" do
     server = LocalSpecServer.start do |context|
       context.response.content_type = "application/x-ndjson"
       context.response.print(

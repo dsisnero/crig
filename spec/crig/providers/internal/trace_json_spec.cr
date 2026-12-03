@@ -118,12 +118,12 @@ describe "the wires that trace" do
     )
 
     with_log_capture("rig.completions", :trace) do |backend|
-      encoded = config.completion("llama3").encode(request, Crig::Wire::Mode::Unary)
+      encoded = config.native_completion("llama3").encode(request, Crig::Wire::Mode::Unary)
 
       backend.entries.size.should eq(1)
       logged = backend.entries.first.message
-      logged.starts_with?("Ollama completion request: {").should be_true
-      JSON.parse(logged.lchop("Ollama completion request: ")).should eq(
+      logged.starts_with?("Ollama chat request: {").should be_true
+      JSON.parse(logged.lchop("Ollama chat request: ")).should eq(
         JSON.parse(String.new(encoded.body.bytes.not_nil!))
       )
     end

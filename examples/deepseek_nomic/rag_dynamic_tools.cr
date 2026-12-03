@@ -96,7 +96,7 @@ if PROGRAM_NAME == __FILE__
     deepseek_client = Crig::Providers::DeepSeek::Client.from_env
 
   # Create Ollama client for embeddings (free/local)
-  ollama_client = Crig::Providers::Ollama::Client.new("http://localhost:11434")
+  ollama_client = Crig::Providers::Ollama::Client.new
 
   # Create tools
   add_tool = Crig::Examples::RagDynamicTools::Add.new

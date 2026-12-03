@@ -1,4 +1,4 @@
-require "../../../../spec_helper"
+require "../../../../support/ollama_native"
 
 # The `/api/chat` reply a stream of records adds up to (upstream
 # `providers/ollama/streaming/document.rs`, v0.44 #2680): the body a unary call
@@ -84,7 +84,7 @@ describe Crig::Providers::Ollama::Wire::ChatDocument do
       ollama_frame(%({"model":"qwen3:8b","created_at":"t0","message":{"role":"assistant","content":"hi"},"done":false})),
       ollama_frame(%({"model":"qwen3:8b","created_at":"t1","message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","eval_count":2})),
     ]
-    wire = Crig::Providers::Ollama::OllamaConfig.new.completion("qwen3:8b")
+    wire = Crig::Providers::Ollama::OllamaConfig.new.native_completion("qwen3:8b")
     model = Crig::Driver::Model.new(wire, WireSpecLocalTransport.new(frames))
     request = Crig::Completion::Request::CompletionRequest.new(
       [Crig::Completion::Message.user("hi")],
@@ -96,5 +96,36 @@ describe Crig::Providers::Ollama::Wire::ChatDocument do
     response.raw["done_reason"].as_s.should eq("stop")
     response.raw["eval_count"].as_i.should eq(2)
     response.provider.should eq("ollama")
+  end
+end
+
+describe "Ollama original native document restatement" do
+  it "a_failed_or_cut_stream_rebuilds_what_arrived" do
+    started = %({"model":"llama3.2","created_at":"2026-10-05T00:00:00Z","message":{"role":"assistant","content":"par"},"done":false})
+    error = %({"error":"model runner has unexpectedly stopped"})
+    expected = JSON.parse(started)
+    expected.as_h["error"] = JSON::Any.new("model runner has unexpectedly stopped")
+    ollama_document(started, error).should eq(expected)
+    ollama_document(started).should eq(JSON.parse(started))
+    Crig::Providers::Ollama::Wire::ChatDocument.new.finish.should eq(JSON::Any.new(nil))
+  end
+end
+
+describe "Ollama original full native restatement" do
+  it "a_stream_rebuilds_the_unary_body" do
+    model = "llama3.2"
+    records = [
+      JSON.parse(%({"model":"llama3.2","created_at":"2026-10-05T00:00:00Z","message":{"role":"assistant","content":"","thinking":"Add "},"done":false,"logprobs":[{"token":"Add","logprob":-0.25}]})),
+      JSON.parse(%({"model":"llama3.2","created_at":"2026-10-05T00:00:00Z","message":{"role":"assistant","content":"","thinking":"them."},"done":false,"logprobs":[{"token":"them","logprob":-0.25}]})),
+      JSON.parse(%({"model":"llama3.2","created_at":"2026-10-05T00:00:00Z","message":{"role":"assistant","content":"","tool_calls":[{"id":"call_1","function":{"name":"add","arguments":{"a":2,"b":3}}}]},"done":false})),
+      JSON.parse(%({"model":"llama3.2","created_at":"2026-10-05T00:00:00Z","message":{"role":"assistant","content":"Adding","tool_calls":[{"id":"call_2","function":{"name":"add","arguments":{"a":2,"b":3}}}]},"done":false})),
+      OllamaNative.record(JSON.parse(%({"role":"assistant","content":" now."})), model), OllamaNative.done,
+    ]
+    expected = OllamaNative.whole(JSON.parse(%({"role":"assistant","content":"Adding now.","thinking":"Add them.","tool_calls":[{"id":"call_1","function":{"name":"add","arguments":{"a":2,"b":3}}},{"id":"call_2","function":{"name":"add","arguments":{"a":2,"b":3}}}]})))
+    expected.as_h["logprobs"] = JSON.parse(%([{"token":"Add","logprob":-0.25},{"token":"them","logprob":-0.25}]))
+    document = ChatDocument.new
+    records.each { |record| document.absorb(ollama_frame(record.to_json)) }
+    document.finish.should eq(expected)
+    OllamaNative.decode(records, true).raw.should eq(expected)
   end
 end

@@ -1,10 +1,7 @@
-require "../../../spec_helper"
+require "../../../support/ollama_native"
 
-# Ollama's `think` level, in `additional_params` (upstream
-# `providers/ollama/tests.rs`'s `test_completion_request_with_level_*_think_param`):
-# a string level reaches the daemon as the top-level `think` the API takes, beside
-# `keep_alive`; model parameters stay in `options`; and a level the API does not
-# define is refused before anything is sent.
+# Pinned native chat/tests.rs sends raw think values exactly as written,
+# beside keep_alive; typed generation efforts have their own mapped refusals.
 private def think_param_request(think : String) : Crig::Completion::Request::CompletionRequest
   Crig::Completion::Request::CompletionRequestBuilder.from_prompt("What is 2 + 2?")
     .preamble("You are a helpful assistant.")
@@ -19,11 +16,7 @@ private def think_param_request(think : String) : Crig::Completion::Request::Com
 end
 
 private def think_param_body(think : String) : JSON::Any
-  JSON.parse(
-    Crig::Providers::Ollama::OllamaCompletionRequest
-      .from_request("qwen3:8b", think_param_request(think))
-      .to_json,
-  )
+  OllamaNative.sent(think_param_request(think), OllamaNative.wire("qwen3:8b"))
 end
 
 describe "Ollama's think level" do
@@ -54,15 +47,8 @@ describe "Ollama's think level" do
     end
   end
 
-  it "refuses a level the API does not define, before anything is sent" do
-    error = expect_raises(Crig::EncodeError) do
-      Crig::Providers::Ollama::OllamaCompletionRequest.from_request(
-        "qwen3:8b",
-        think_param_request("invalid"),
-      )
-    end
-
-    error.message.to_s.should contain("`think` must be")
-    error.provider_error.kind.request?.should be_true
+  it "sends an arbitrary raw level without interpreting it" do
+    think_param_body("invalid")["think"].as_s.should eq("invalid")
+    think_param_body("HIGH")["think"].as_s.should eq("HIGH")
   end
 end

@@ -189,6 +189,11 @@ puts
 
 ## Providers
 
+Ollama defaults to `/v1/chat/completions`. Use `native_completion(model)` or
+`native_completion_model(model)` for `/api/chat` model options such as `num_ctx`
+and `think`; configure optional proxy credentials with `OllamaConfig` or the
+client builder.
+
 25 providers under `src/crig/providers/`, all accessed through the same builder
 API:
 

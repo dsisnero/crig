@@ -76,3 +76,18 @@ describe "an Ollama configuration" do
     end
   end
 end
+
+describe "Ollama public environment adoption" do
+  it "uses the optional daemon settings on the public client as on its wires" do
+    ollama_with_env({"OLLAMA_API_BASE_URL" => nil, "OLLAMA_API_KEY" => nil}) do
+      client = Crig::Providers::Ollama::Client.from_env
+      client.base_url.should eq("http://localhost:11434")
+      client.config.api_key.empty?.should be_true
+    end
+    ollama_with_env({"OLLAMA_API_BASE_URL" => "http://daemon.test/", "OLLAMA_API_KEY" => "proxy-key"}) do
+      client = Crig::Providers::Ollama::Client.from_env
+      client.base_url.should eq("http://daemon.test")
+      client.config.api_key.expose.should eq("proxy-key")
+    end
+  end
+end

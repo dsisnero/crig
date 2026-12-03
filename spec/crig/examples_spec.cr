@@ -1006,12 +1006,12 @@ describe Crig::Examples::AgentWithOllama, tags: %w[examples agent_with_ollama] d
   it "builds the upstream ollama client helper without an api key" do
     client = Crig::Examples::AgentWithOllama.build_client("http://127.0.0.1:11434")
 
-    client.api_key.should eq(Crig::Nothing.new)
+    client.config.api_key.empty?.should be_true
     client.base_url.should eq("http://127.0.0.1:11434")
   end
 
   it "builds the upstream ollama comedian agent helper" do
-    client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new)
+    client = Crig::Providers::Ollama::Client.new
     agent = Crig::Examples::AgentWithOllama.build_agent(client)
 
     agent.model.model.should eq("qwen2.5:14b")
@@ -2399,7 +2399,7 @@ end
 
 describe Crig::Examples::OllamaStructuredOutput, tags: %w[examples ollama_structured_output] do
   it "builds the upstream ollama structured-output agent helper" do
-    client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new)
+    client = Crig::Providers::Ollama::Client.new
     agent = Crig::Examples::OllamaStructuredOutput.build_agent(client)
 
     agent.model.model.should eq(Crig::Examples::OllamaStructuredOutput::MODEL)
@@ -2517,7 +2517,7 @@ end
 
 describe Crig::Examples::ImageOllama, tags: %w[examples image_ollama] do
   it "builds the upstream ollama image agent helper" do
-    client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new, "http://127.0.0.1:11434")
+    client = Crig::Providers::Ollama::Client.from_config(Crig::Providers::Ollama::OllamaConfig.new("http://127.0.0.1:11434"))
     agent = Crig::Examples::ImageOllama.build_agent(client)
 
     agent.model.model.should eq(Crig::Examples::ImageOllama::MODEL)
@@ -3232,7 +3232,7 @@ describe Crig::Examples::PdfAgent, tags: %w[examples pdf_agent] do
   it "builds the upstream rag agent and chatbot helpers" do
     model = FakeEmbeddingsClientModel.new("bge-m3", 3)
     index = Crig::Examples::PdfAgent.build_index(model, ["pdf chunk"])
-    client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new, Crig::Examples::PdfAgent::BASE_URL)
+    client = Crig::Providers::Ollama::Client.from_config(Crig::Providers::Ollama::OllamaConfig.new(Crig::Examples::PdfAgent::BASE_URL))
     agent = Crig::Examples::PdfAgent.build_agent(client, index)
     chatbot = Crig::Examples::PdfAgent.build_chatbot(agent)
 
@@ -3260,7 +3260,7 @@ describe Crig::Examples::RagOllama, tags: %w[examples rag_ollama] do
   it "builds the upstream ollama rag agent helper" do
     index = Crig::Examples::RagOllama.build_store(FakeEmbeddingsClientModel.new("nomic-embed-text", 3))
       .index(FakeEmbeddingsClientModel.new("nomic-embed-text", 3))
-    client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new, Crig::Examples::RagOllama::BASE_URL)
+    client = Crig::Providers::Ollama::Client.from_config(Crig::Providers::Ollama::OllamaConfig.new(Crig::Examples::RagOllama::BASE_URL))
     agent = Crig::Examples::RagOllama.build_agent(client, index)
 
     agent.model.model.should eq(Crig::Examples::RagOllama::COMPLETION_MODEL)

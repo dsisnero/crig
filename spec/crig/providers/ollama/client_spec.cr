@@ -1,154 +1,50 @@
-require "../../../spec_helper"
+require "../../../support/ollama_native"
+
+private def ollama_request_body(model : String, request : Crig::Completion::Request::CompletionRequest)
+  OllamaNative.sent(request, OllamaNative.wire(model))
+end
+
+private def ollama_unprepared_messages(message : Crig::Completion::Message)
+  request = Crig::Completion::Request::CompletionRequest.new(chat_history: [message])
+  encoded = OllamaNative.wire.encode(request, Crig::Wire::Mode::Unary)
+  JSON.parse(String.new(encoded.body.bytes || raise "body"))["messages"].as_a
+end
+
 describe Crig::Providers::Ollama do
-  it "normalizes documented done reasons and preserves operational reasons" do
-    {
-      "stop"   => {Crig::Completion::FinishReason::Kind::Stop, nil},
-      "length" => {Crig::Completion::FinishReason::Kind::Length, nil},
-      "load"   => {Crig::Completion::FinishReason::Kind::Other, "load"},
-      "unload" => {Crig::Completion::FinishReason::Kind::Other, "unload"},
-    }.each do |wire, expected|
-      response = Crig::Providers::Ollama::CompletionResponse.from_json(%({
-        "model":"llama3.2","created_at":"now","message":{"role":"assistant","content":"Hi!"},
-        "done":true,"done_reason":"#{wire}"
-      })).to_completion_response
+  it "supports the unauthenticated default and configured client builder" do
+    Crig::Providers::Ollama::Client.new.base_url.should eq("http://localhost:11434")
+    client = Crig::Providers::Ollama::Client.builder.base_url("http://daemon.test").api_key("key").build
+    client.config.api_key.expose.should eq("key")
+    client.base_url.should eq("http://daemon.test")
+  end
 
-      response.finish_reason.not_nil!.kind.should eq(expected[0])
-      response.finish_reason.not_nil!.other.should eq(expected[1])
+  it "encodes tool names, descriptions and complete schemas on the actual native body" do
+    tool = Crig::Completion::ToolDefinition.new("get_current_weather", "Get the current weather for a location", JSON.parse(%({"type":"object","properties":{"location":{"type":"string"},"format":{"type":"string","enum":["celsius","fahrenheit"]}},"required":["location","format"]})))
+    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("hi")], tools: [tool])
+    sent = OllamaNative.sent(request)["tools"][0]
+    sent["type"].as_s.should eq("function")
+    sent["function"]["name"].as_s.should eq(tool.name.to_s)
+    sent["function"]["description"].as_s.should eq(tool.description)
+    sent["function"]["parameters"].should eq(tool.parameters)
+  end
+
+  it "keeps native thinking, visible content and tools through the actual decoder" do
+    message = JSON.parse(%({"role":"assistant","content":"Let me check the weather.","thinking":"User wants weather info, I should use the weather tool","images":null,"tool_calls":[{"type":"function","function":{"name":"get_weather","arguments":{"location":"San Francisco"}}}]}))
+    response = OllamaNative.decode([OllamaNative.whole(message)])
+    OllamaNative.blocks(response).should eq([{"reasoning", "User wants weather info, I should use the weather tool"}, {"text", "Let me check the weather."}])
+    response.tool_calls.size.should eq(1)
+    response.tool_calls.first.function.name.should eq("get_weather")
+    response.tool_calls.first.function.arguments.should eq(JSON.parse(%({"location":"San Francisco"})))
+  end
+
+  it "treats empty thinking as absent and retains terminal operational reasons" do
+    response = OllamaNative.decode([OllamaNative.whole(JSON.parse(%({"role":"assistant","content":"Response","thinking":""})))])
+    OllamaNative.blocks(response).should eq([{"text", "Response"}])
+    ["load", "unload"].each do |reason|
+      response = OllamaNative.decode([OllamaNative.whole(reason: reason)])
+      response.stop.failure?.should be_true
+      response.finish_reason.try(&.other).should eq(reason)
     end
-  end
-
-  it "supports client initialization" do
-    client = Crig::Providers::Ollama::Client.new(Crig::Nothing.new)
-    from_builder = Crig::Providers::Ollama::Client.builder.api_key(Crig::Nothing.new).build
-
-    client.base_url.should eq(Crig::Providers::Ollama::OLLAMA_API_BASE_URL)
-    from_builder.base_url.should eq(Crig::Providers::Ollama::OLLAMA_API_BASE_URL)
-  end
-
-  # upstream `test_tool_definition_conversion`: the conversion keeps the name,
-  # the description and the whole parameter schema.
-  it "converts tool definitions to ollama format" do
-    internal_tool = Crig::Completion::ToolDefinition.new(
-      "get_current_weather",
-      "Get the current weather for a location",
-      JSON.parse(%({
-        "type":"object",
-        "properties":{
-          "location":{"type":"string","description":"The location to get the weather for, e.g. San Francisco, CA"},
-          "format":{"type":"string","description":"The format to return the weather in, e.g. 'celsius' or 'fahrenheit'","enum":["celsius","fahrenheit"]}
-        },
-        "required":["location","format"]
-      }))
-    )
-
-    ollama_tool = Crig::Providers::Ollama::ToolDefinition.from_core(internal_tool)
-
-    ollama_tool.type_field.should eq("function")
-    ollama_tool.function.name.should eq("get_current_weather")
-    ollama_tool.function.description.should eq("Get the current weather for a location")
-    parameters = ollama_tool.function.parameters
-    parameters["properties"]["location"]["type"].as_s.should eq("string")
-    parameters["properties"]["format"]["enum"].as_a.map(&.as_s).should eq(["celsius", "fahrenheit"])
-    parameters["required"].as_a.map(&.as_s).should eq(["location", "format"])
-  end
-
-  it "converts provider messages back into core messages" do
-    provider_msg = Crig::Providers::Ollama::Message.user("Test message")
-    comp_msg = provider_msg.to_core_message
-
-    comp_msg.role.user?.should be_true
-    first_content = comp_msg.content.first.as(Crig::Completion::UserContent)
-    first_content.kind.text?.should be_true
-    first_content.text.not_nil!.text.should eq("Test message")
-  end
-
-  it "converts assistant reasoning into ollama thinking" do
-    internal_msg = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        Crig::Completion::AssistantContent.reasoning("Step 1: Consider the problem", Crig::Completion::Issuer.new("ollama")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        Crig::Completion::AssistantContent.text("The answer is X").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-      ])
-    )
-
-    provider_msgs = Crig::Providers::Ollama::Message.from_core_message(internal_msg)
-
-    provider_msgs.size.should eq(1)
-    provider_msg = provider_msgs.first
-    provider_msg.kind.assistant?.should be_true
-    provider_msg.thinking.should eq("Step 1: Consider the problem")
-    provider_msg.content.should eq("The answer is X")
-  end
-
-  it "deserializes chat responses with thinking content" do
-    sample = JSON.parse(%({
-      "model":"qwen-thinking",
-      "created_at":"2023-08-04T19:22:45.499127Z",
-      "message":{"role":"assistant","content":"The answer is 42.","thinking":"Let me think about this carefully.","images":null,"tool_calls":[]},
-      "done":true,
-      "total_duration":8000000000,
-      "load_duration":6000000,
-      "prompt_eval_count":61,
-      "prompt_eval_duration":400000000,
-      "eval_count":468,
-      "eval_duration":7700000000
-    }))
-
-    chat_resp = Crig::Providers::Ollama::CompletionResponse.from_json(sample.to_json)
-
-    chat_resp.message.kind.assistant?.should be_true
-    chat_resp.message.thinking.should eq("Let me think about this carefully.")
-    chat_resp.message.content.should eq("The answer is 42.")
-  end
-
-  it "keeps empty thinking content when deserializing" do
-    sample = JSON.parse(%({
-      "model":"llama3.2",
-      "created_at":"2023-08-04T19:22:45.499127Z",
-      "message":{"role":"assistant","content":"Response","thinking":"","images":null,"tool_calls":[]},
-      "done":true
-    }))
-
-    chat_resp = Crig::Providers::Ollama::CompletionResponse.from_json(sample.to_json)
-
-    chat_resp.message.thinking.should eq("")
-    chat_resp.message.content.should eq("Response")
-  end
-
-  it "deserializes streaming responses with thinking content" do
-    sample = JSON.parse(%({
-      "model":"qwen-thinking",
-      "created_at":"2023-08-04T19:22:45.499127Z",
-      "message":{"role":"assistant","content":"","thinking":"Analyzing the problem...","images":null,"tool_calls":[]},
-      "done":false
-    }))
-
-    chunk = Crig::Providers::Ollama::CompletionResponse.from_json(sample.to_json)
-
-    chunk.message.thinking.should eq("Analyzing the problem...")
-    chunk.message.content.should eq("")
-  end
-
-  it "deserializes thinking responses with tool calls" do
-    sample = JSON.parse(%({
-      "model":"qwen-thinking",
-      "created_at":"2023-08-04T19:22:45.499127Z",
-      "message":{
-        "role":"assistant",
-        "content":"Let me check the weather.",
-        "thinking":"User wants weather info, I should use the weather tool",
-        "images":null,
-        "tool_calls":[{"type":"function","function":{"name":"get_weather","arguments":{"location":"San Francisco"}}}]
-      },
-      "done":true
-    }))
-
-    chat_resp = Crig::Providers::Ollama::CompletionResponse.from_json(sample.to_json)
-
-    chat_resp.message.thinking.should eq("User wants weather info, I should use the weather tool")
-    chat_resp.message.content.should eq("Let me check the weather.")
-    chat_resp.message.tool_calls.size.should eq(1)
-    chat_resp.message.tool_calls.first.function.name.should eq("get_weather")
   end
 
   it "extracts think and keep_alive as top-level request params" do
@@ -160,7 +56,7 @@ describe Crig::Providers::Ollama do
       additional_params: JSON.parse(%({"think":true,"keep_alive":"-1m","num_ctx":4096}))
     )
 
-    ollama_request = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", completion_request)
+    ollama_request = ollama_request_body("qwen3:8b", completion_request)
     serialized = JSON.parse(ollama_request.to_json)
 
     serialized.should eq(JSON.parse(%({
@@ -183,13 +79,12 @@ describe Crig::Providers::Ollama do
     )
 
     serialized = JSON.parse(
-      Crig::Providers::Ollama::OllamaCompletionRequest
-        .from_request("qwen3:8b", completion_request)
+      ollama_request_body("qwen3:8b", completion_request)
         .to_json,
     )
 
     serialized["think"].as_bool.should be_false
-    serialized["options"].as_h.has_key?("think").should be_false
+    serialized.as_h.has_key?("options").should be_false
   end
 
   it "omits think when omitted so Ollama can use the model default" do
@@ -199,7 +94,7 @@ describe Crig::Providers::Ollama do
       temperature: 0.5
     )
 
-    ollama_request = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("llama3.2", completion_request)
+    ollama_request = ollama_request_body("llama3.2", completion_request)
     serialized = JSON.parse(ollama_request.to_json)
 
     serialized.should eq(JSON.parse(%({
@@ -224,7 +119,7 @@ describe Crig::Providers::Ollama do
       }))
     )
 
-    ollama_request = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("llama3.1", completion_request)
+    ollama_request = ollama_request_body("llama3.1", completion_request)
     serialized = JSON.parse(ollama_request.to_json)
 
     serialized["format"].should eq(JSON.parse(%({
@@ -240,7 +135,7 @@ describe Crig::Providers::Ollama do
       model: "llama3.1"
     )
 
-    ollama_request = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("llama3.1", completion_request)
+    ollama_request = ollama_request_body("llama3.1", completion_request)
     serialized = JSON.parse(ollama_request.to_json)
 
     serialized.as_h.has_key?("format").should be_false
@@ -254,7 +149,7 @@ describe Crig::Providers::Ollama do
       max_tokens: 1024,
       additional_params: JSON.parse(%({"think":"low","keep_alive":"-1m","num_ctx":4096}))
     )
-    ollama = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", req)
+    ollama = ollama_request_body("qwen3:8b", req)
     json = JSON.parse(ollama.to_json)
     json["think"].as_s.should eq("low")
     json["keep_alive"].as_s.should eq("-1m")
@@ -269,7 +164,7 @@ describe Crig::Providers::Ollama do
       max_tokens: 1024,
       additional_params: JSON.parse(%({"think":"medium","keep_alive":"-1m","num_ctx":4096}))
     )
-    ollama = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", req)
+    ollama = ollama_request_body("qwen3:8b", req)
     json = JSON.parse(ollama.to_json)
     json["think"].as_s.should eq("medium")
   end
@@ -282,12 +177,12 @@ describe Crig::Providers::Ollama do
       max_tokens: 1024,
       additional_params: JSON.parse(%({"think":"high","keep_alive":"-1m","num_ctx":4096}))
     )
-    ollama = Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", req)
+    ollama = ollama_request_body("qwen3:8b", req)
     json = JSON.parse(ollama.to_json)
     json["think"].as_s.should eq("high")
   end
 
-  it "rejects invalid think param" do
+  it "sends raw think exactly as written by the caller" do
     req = Crig::Completion::Request::CompletionRequest.new(
       Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("What is 2 + 2?")),
       preamble: "You are a helpful assistant.",
@@ -295,9 +190,7 @@ describe Crig::Providers::Ollama do
       max_tokens: 1024,
       additional_params: JSON.parse(%({"think":"ultra","keep_alive":"-1m","num_ctx":4096}))
     )
-    expect_raises(Crig::EncodeError, /think/) do
-      Crig::Providers::Ollama::OllamaCompletionRequest.from_request("qwen3:8b", req)
-    end
+    ollama_request_body("qwen3:8b", req)["think"].as_s.should eq("ultra")
   end
 
   it "omits think when no think additional parameter is supplied" do
@@ -308,7 +201,7 @@ describe Crig::Providers::Ollama do
       temperature: 0.5,
     )
 
-    payload = JSON.parse(Crig::Providers::Ollama::OllamaCompletionRequest.from_request("default", req).to_json)
+    payload = JSON.parse(ollama_request_body("default", req).to_json)
     payload.as_h.has_key?("think").should be_false
     payload.as_h.has_key?("keep_alive").should be_false
   end
@@ -321,7 +214,7 @@ describe Crig::Providers::Ollama do
     )
 
     expect_raises(Crig::EncodeError) do
-      Crig::Providers::Ollama::Message.from_core_message(message)
+      ollama_unprepared_messages(message)
     end
   end
 
@@ -336,7 +229,7 @@ describe Crig::Providers::Ollama do
     )
 
     expect_raises(Crig::EncodeError, /base64/) do
-      Crig::Providers::Ollama::Message.from_core_message(message)
+      ollama_unprepared_messages(message)
     end
   end
 
@@ -353,8 +246,8 @@ describe Crig::Providers::Ollama do
       ])
     )
 
-    converted = Crig::Providers::Ollama::Message.from_core_message(message)
-    converted.map(&.content).should eq(["before", "ok", "after"])
+    converted = ollama_unprepared_messages(message)
+    converted.map { |message| message["content"].as_s }.should eq(["before", "ok", "after"])
   end
 
   it "preserves JSON tool-result payloads" do
@@ -369,7 +262,7 @@ describe Crig::Providers::Ollama do
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
     )
 
-    Crig::Providers::Ollama::Message.from_core_message(message).first.content.should eq(%({"ok":true}))
+    ollama_unprepared_messages(message).first["content"].as_s.should eq(%({"ok":true}))
   end
 
   it "rejects image tool-result content" do
@@ -384,8 +277,8 @@ describe Crig::Providers::Ollama do
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
     )
 
-    expect_raises(Crig::EncodeError, /images in tool results/) do
-      Crig::Providers::Ollama::Message.from_core_message(message)
+    expect_raises(Crig::EncodeError, /image in a tool result/) do
+      ollama_unprepared_messages(message)
     end
   end
 end

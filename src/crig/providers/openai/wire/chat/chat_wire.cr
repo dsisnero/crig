@@ -52,6 +52,9 @@ module Crig
               if provider_name == "cohere"
                 return Crig::Providers::Cohere::Wire::NativeOptions.map(@model, request, fields, false)
               end
+              if provider_name == "ollama"
+                return Crig::Providers::Ollama::Wire::ChatOptions.map(fields, false)
+              end
               refuse_unmapped_options(fields, describe.name)
             end
 
@@ -247,7 +250,7 @@ module Crig
               end
               body = stream_body(body) if mode.streaming?
               body = finalize_body(body)
-              if provider_name == "cohere"
+              if {"cohere", "ollama"}.includes?(provider_name)
                 base_body = body.as_h
                 merged = Crig::Completion::Options::FinalBody.request_params(self, request) { |_input| base_body }
                 body = JSON.parse(merged.into_body)

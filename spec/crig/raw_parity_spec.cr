@@ -25,20 +25,15 @@ private record RegisteredPair,
   phase : String
 
 private REGISTERED_PAIRS = [
-  # Ollama registered as an OpenAI-shaped selection (`/v1/chat/completions`),
-  # which this build keeps native until then.
-  RegisteredPair.new("ollama", "raw_capture_matrix/raw_exposes_envelope_fields",
-    "raw_stream_capture_matrix/stream_terminal_reproduces_the_usage_chunk", "Phase 11"),
-  RegisteredPair.new("ollama", "history_survival_matrix/unary",
-    "history_survival_matrix/streaming", "Phase 11"),
-  RegisteredPair.new("ollama", "reasoning_roundtrip/nonstreaming",
-    "reasoning_roundtrip/streaming", "Phase 11"),
   # Copilot's completion wire.
   RegisteredPair.new("copilot", "reasoning_roundtrip/nonstreaming",
     "reasoning_roundtrip/streaming", "Phase 8"),
 ]
 
 private RAW_PAIRS = [
+  RawPair.new("ollama", "raw_capture_matrix/raw_exposes_envelope_fields", "raw_stream_capture_matrix/stream_terminal_reproduces_the_usage_chunk", ["/choices/0/message/content", "/choices/0/message/reasoning", "/usage"]),
+  RawPair.new("ollama", "history_survival_matrix/unary", "history_survival_matrix/streaming", ["/choices/0/message/content", "/choices/0/message/reasoning", "/choices/0/message/tool_calls/0/index", "/choices/0/message/tool_calls/1/index", "/usage"]),
+  RawPair.new("ollama", "reasoning_roundtrip/nonstreaming", "reasoning_roundtrip/streaming", ["/choices/0/message/content", "/choices/0/message/reasoning", "/usage"]),
   RawPair.new("cohere", "raw_capture_matrix/raw_exposes_envelope_fields", "raw_stream_capture_matrix/stream_terminal_reproduces_the_usage_chunk", ["/choices/0/message/content", "/usage"]),
   RawPair.new("anthropic", "raw_capture_matrix/raw_exposes_stop_sequence", "raw_stream_capture_matrix/raw_exposes_stop_sequence", [] of String),
   RawPair.new("anthropic", "raw_capture_matrix/raw_exposes_thinking_block_and_signature", "raw_stream_capture_matrix/terminal_raw_round_trips_for_thinking_stream", ["/content/0/signature"]),
@@ -172,10 +167,12 @@ private def assert_pair_parity(pair : RawPair) : Nil
       unary, streamed, pair.minted,
     )
   when "ollama"
-    RawParity.assert_parity(
-      Crig::Providers::Ollama::OllamaConfig.new.completion(model),
-      unary, streamed, pair.minted,
-    )
+    config = Crig::Providers::Ollama::OllamaConfig.new
+    if recorded.request.path == "/api/chat"
+      RawParity.assert_parity(config.native_completion(model), unary, streamed, pair.minted)
+    else
+      RawParity.assert_parity(config.completion(model), unary, streamed, pair.minted)
+    end
   else
     config = Crig::Providers::OpenAI::OpenAIConfig.with_key(raw_pair_dialect(pair.provider), "test-key")
     if recorded.request.path.ends_with?("/responses")
@@ -248,7 +245,7 @@ describe "raw parity over the recorded pairs" do
   end
 
   it "keeps the pairs whose wire the port does not serve yet registered" do
-    REGISTERED_PAIRS.size.should eq(4)
+    REGISTERED_PAIRS.size.should eq(1)
     runnable = RAW_PAIRS.map { |pair| "#{pair.provider}/#{pair.unary}" }
     REGISTERED_PAIRS.each do |registered|
       runnable.should_not contain("#{registered.provider}/#{registered.unary}")

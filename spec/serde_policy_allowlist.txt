@@ -106,7 +106,10 @@ crig/providers/gemini/wire/transcriptions_decoder.cr | GenerateContentResponse.f
 crig/providers/internal/embedding_projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/ollama/wire/chat_decoder.cr
-crig/providers/ollama/wire/chat_decoder.cr | Crig::Providers::Ollama::CompletionResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/ollama/wire/chat_decoder.cr | ChatRecord.new(JSON.parse(json)) | The marker classifier hands a recognized native record to its raw reader; parse failure is corrupt.
+
+# --- crig/providers/ollama/wire/chat_projection.cr
+crig/providers/ollama/wire/chat_projection.cr | record = JSON.parse(String.new(payload)) | Pinned streaming.rs::project reads observational facts before normalization; parse failure emits nothing and does not decide frame acceptance.
 
 # --- crig/providers/ollama/wire/chat_document.cr
 crig/providers/ollama/wire/chat_document.cr | JSON.parse(frame.as_str) | The document rebuilds the native body from the frame's fields; it never decides what a frame is.

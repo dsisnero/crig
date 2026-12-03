@@ -1,9 +1,7 @@
 require "../../../../spec_helper"
 
-# Ported from `providers/ollama/tests.rs`
-# (`daemon_issued_call_ids_replay_and_minted_handles_do_not`, upstream #2538):
-# Ollama correlates a tool result by `tool_name`, and carries a call id only
-# when the daemon itself issued one. A handle rig minted never travels.
+# Pinned chat.rs::call_item and tool_message spell the same identity on calls
+# and results, including local identities. The tool name remains independent.
 private def ollama_tool_function : Crig::Completion::ToolFunction
   Crig::Completion::ToolFunction.new("add", JSON.parse(%({"x":1})))
 end
@@ -35,7 +33,7 @@ end
 
 private def ollama_tool_messages(history : Array(Crig::Completion::Message)) : Array(JSON::Any)
   request = Crig::Completion::Request::CompletionRequest.new(chat_history: history)
-  encoded = Crig::Providers::Ollama::OllamaConfig.new.completion("qwen3:4b")
+  encoded = Crig::Providers::Ollama::OllamaConfig.new.native_completion("qwen3:4b")
     .encode(request, Crig::Wire::Mode::Unary)
   JSON.parse(String.new(encoded.body.bytes.not_nil!))["messages"].as_a
 end
@@ -52,12 +50,12 @@ describe Crig::Providers::Ollama::Wire::Chat do
       messages[1]["tool_name"].as_s.should eq("add")
     end
 
-    it "never sends a handle rig minted" do
+    it "spells a local identity consistently on the call and result" do
       minted = Crig::Completion::ToolCall.new("", ollama_tool_function)
       messages = ollama_tool_messages([ollama_tool_asset(minted), ollama_tool_result(minted)])
 
-      messages[0]["tool_calls"].as_a[0].as_h.has_key?("id").should be_false
-      messages[1].as_h.has_key?("tool_call_id").should be_false
+      messages[0]["tool_calls"][0]["id"].should eq(messages[1]["tool_call_id"])
+      messages[1]["tool_call_id"].as_s.should_not be_empty
       messages[1]["tool_name"].as_s.should eq("add")
     end
   end

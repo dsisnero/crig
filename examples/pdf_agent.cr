@@ -25,7 +25,6 @@ module Crig::Examples::PdfAgent
 
   def self.build_client(base_url : String = BASE_URL) : Crig::Providers::Ollama::Client
     Crig::Providers::Ollama::Client.builder
-      .api_key(Crig::Nothing.new)
       .base_url(base_url)
       .build
   end
