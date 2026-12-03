@@ -1,119 +1,41 @@
-require "../../../spec_helper"
+require "../../../support/gemini_native"
 
-# A Gemini answer text part's signature rides on the text it signed (upstream
-# `providers/gemini/mod.rs`'s `GEMINI_TEXT_EXTRAS_KEY`/`text_thought_signature`/
-# `text_signature_extras`, #2580): Gemini may sign an answer text rather than a
-# thought, and the signature belongs to that part, so it travels in the core
-# text's `AdditionalParams` under the `gemini` key — the extras slot only the
-# Gemini API codecs read. Without it a replayed text part loses the signature
-# and the service rejects the replay.
-private alias GeminiTextExtras = Crig::Providers::Gemini
-
-private def gemini_signed_text(signature : String = "sig-text") : Crig::Completion::Text
-  extras = GeminiTextExtras.text_signature_extras(
-    GeminiTextExtras::GEMINI_TEXT_EXTRAS_KEY,
-    signature,
-  )
-  Crig::Completion::Text.new("signed answer", extras)
-end
-
-describe "a Gemini text part's signature (v0.43)" do
-  it "records the signature under the Gemini extras key, and reads it back" do
-    extras = GeminiTextExtras.text_signature_extras(
-      GeminiTextExtras::GEMINI_TEXT_EXTRAS_KEY,
-      "sig-1",
-    )
-    extras.should_not be_nil
-    extras = extras.not_nil!
-    extras["gemini"]["thoughtSignature"].as_s.should eq("sig-1")
-
-    text = Crig::Completion::Text.new("answer", extras)
-    GeminiTextExtras.text_thought_signature(text).should eq("sig-1")
+describe "Gemini native text signatures" do
+  it "stores the complete signed text item without a legacy extras sidecar" do
+    item = JSON.parse(%({"text":"signed answer","thoughtSignature":"c2ln"}))
+    response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")])
+    text = response.choice.first.text.not_nil!
+    text.additional_params.should be_nil
+    response.choice.first.native_item.should eq(item)
+    saved = GeminiNative::C::Message.from_json(response.message.not_nil!.to_json)
+    request = GeminiNative.request
+    request.chat_history << saved
+    GeminiNative.sent(request)["contents"][1]["parts"][0].should eq(item)
   end
 
-  it "does not read a signature another service recorded" do
-    other = JSON.parse(%({"openai_responses":{"thoughtSignature":"sig-1"}}))
-    text = Crig::Completion::Text.new("answer", other)
-
-    GeminiTextExtras.text_thought_signature(text).should be_nil
+  it "does not replay a signature after canonical text changes or on another model" do
+    item = JSON.parse(%({"text":"signed answer","thoughtSignature":"c2ln"}))
+    response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")])
+    request = GeminiNative.request
+    request.chat_history << response.message.not_nil!
+    GeminiNative.sent(request, GeminiNative.wire("different-model"))["contents"][1]["parts"][0].should eq(JSON.parse(%({"text":"signed answer"})))
+    response.choice[0] = GeminiNative::C::AssistantContent.text("edited answer").with_native(item)
+    response.choice[0].native_item.should eq(item)
+    # Editing a copy of a stored text invalidates the original fingerprint.
+    original = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")]).choice.first
+    text = original.text.not_nil!
+    text.text = "edited answer"
+    edited = GeminiNative::C::AssistantContent.new(GeminiNative::C::AssistantContent::Kind::Text, text: text)
+    edited.native_item.should be_nil
   end
 
-  it "re-encodes a replayed text part with the signature it carried" do
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.text("signed answer", gemini_signed_text.additional_params),
-      ),
-    )
-
-    content = Crig::Providers::Gemini::Content.from_message(message)
-    content.parts.size.should eq(1)
-    JSON.parse(content.parts.first.to_json)["thoughtSignature"].as_s.should eq("sig-text")
-  end
-
-  it "round-trips a signed answer text through serde" do
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.text("signed answer", gemini_signed_text.additional_params),
-      ),
-    )
-
-    restored = Crig::Completion::Message.from_json(message.to_json)
-    text = restored.content.first.as(Crig::Completion::AssistantContent).text.not_nil!
-    GeminiTextExtras.text_thought_signature(text).should eq("sig-text")
-  end
-
-  it "reaches no other wire" do
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.text("signed answer", gemini_signed_text.additional_params),
-      ),
-    )
-    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [message])
-
-    # The signature is Gemini's: an OpenAI-shaped body states no
-    # `thoughtSignature`, because only the Gemini codecs read the extras.
-    wire = Crig::Providers::OpenAI::OpenAIConfig
-      .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "sk-test")
-      .chat("gpt-4o")
-    encoded = wire.encode(request, Crig::Wire::Mode::Unary)
-    String.new(encoded.body.bytes.not_nil!).includes?("thoughtSignature").should be_false
-  end
-
-  it "keeps a signature-only reasoning block replayable" do
-    reasoning = Crig::Completion::Reasoning.new(
-      [Crig::Completion::ReasoningContent.text("", "sig-only")],
-    )
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-          reasoning_issuer: Crig::Completion::Issuer.new(GeminiTextExtras::ISSUER),
-        ),
-      ),
-    )
-
-    content = Crig::Providers::Gemini::Content.from_message(message)
-    content.parts.size.should eq(1)
-    JSON.parse(content.parts.first.to_json)["thoughtSignature"].as_s.should eq("sig-only")
-  end
-
-  it "keeps a signed answer text when a reply folds into the conversation" do
-    body = %({
-      "candidates":[{"content":{"parts":[{"text":"signed answer","thoughtSignature":"sig-text"}],"role":"model"},
-                     "finishReason":"STOP"}],
-      "usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":2,"totalTokenCount":5}
-    })
-
-    content = gemini_unary(body).choice.first
-    content.kind.text?.should be_true
-
-    # Configured native decoding stores the complete signed item. Public typed
-    # extras/converters above remain separately registered Phase 9 consumers.
-    content.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("sig-text"))
+  it "keeps signed text out of an OpenAI request" do
+    item = JSON.parse(%({"text":"signed answer","thoughtSignature":"c2ln"}))
+    response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")])
+    request = GeminiNative.request
+    request.chat_history << response.message.not_nil!
+    wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "key").chat("gpt-4o")
+    prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+    String.new(wire.encode(prepared, Crig::Wire::Mode::Unary).body.bytes.not_nil!).should_not contain("thoughtSignature")
   end
 end

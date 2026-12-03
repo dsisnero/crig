@@ -3,7 +3,7 @@ require "../../../wire/decoder"
 require "../../../operation/image_generation"
 require "../../../image_generation"
 require "../../internal/wire"
-require "../completion"
+require "../types"
 
 module Crig
   module Providers

@@ -1,3 +1,4 @@
+require "../../../support/gemini_native"
 require "../../../spec_helper"
 
 module Crig::Providers::Gemini
@@ -101,30 +102,18 @@ module Crig::Providers::Gemini
     end
 
     describe "request building" do
-      it "refuses a system message in the chat history as a request failure" do
-        error = expect_raises(Crig::EncodeError, /System messages/) do
-          Gemini::Content.from_message(Crig::Completion::Message.system("instruction"))
-        end
-
-        error.provider_error.kind.request?.should be_true
+      it "hoists system messages instead of refusing native history" do
+        request = ::GeminiNative.request
+        request.chat_history.unshift(Crig::Completion::Message.system("instruction"))
+        ::GeminiNative.sent(request)["systemInstruction"]["parts"][0]["text"].as_s.should eq("instruction")
       end
 
-      it "refuses a tool schema it cannot convert as a request failure" do
-        tool = Crig::Completion::ToolDefinition.new("probe", "probe", JSON.parse(%([1,2])))
-
-        error = expect_raises(Crig::EncodeError, /could not be converted to a schema/) do
-          Gemini::Tool.from_tool_definitions([tool])
+      it "preserves arbitrary raw JSON schemas without the retired Schema conversion" do
+        [JSON.parse(%([1,2])), JSON.parse(%({"$defs":5}))].each do |schema|
+          request = ::GeminiNative.request
+          request.tools << Crig::Completion::ToolDefinition.new("probe", "probe", schema)
+          ::GeminiNative.sent(request)["tools"][0]["functionDeclarations"][0]["parametersJsonSchema"].should eq(schema)
         end
-
-        error.provider_error.kind.request?.should be_true
-      end
-
-      it "refuses a schema reference it cannot resolve as a request failure" do
-        error = expect_raises(Crig::EncodeError, /\$defs must be an object/) do
-          Gemini.flatten_schema(JSON.parse(%({"$defs": 5})))
-        end
-
-        error.provider_error.kind.request?.should be_true
       end
 
       it "refuses an unreadable cache handle before the socket" do
@@ -144,11 +133,11 @@ module Crig::Providers::Gemini
       end
 
       it "refuses a cached content request that sets the cache twice" do
-        request = Gemini::GenerateContentRequest.new([] of Gemini::Content)
+        request = ::GeminiNative.request
 
         error = expect_raises(Crig::EncodeError, /set cached content twice/) do
-          request.with_cached_content("cachedContents/one")
-          request.with_cached_content("cachedContents/two")
+          request = ::GeminiNative.request(params: JSON.parse(%({"cachedContent":"cachedContents/one"})))
+          ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content("cachedContents/two"))
         end
 
         error.provider_error.kind.request?.should be_true

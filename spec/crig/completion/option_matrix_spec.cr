@@ -196,7 +196,6 @@ OPENAI_MATRIX_CONFIG  = Crig::Providers::OpenAI::OpenAIConfig.with_key(
 )
 
 private MATRIX_WIRES = [
-  {"gcp.gemini", GEMINI_MATRIX_CONFIG.completion("gemini-2.5-flash")},
   {"gcp.gemini interactions", GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")},
   {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
   {"openai", OPENAI_MATRIX_CONFIG.responses("gpt-5.5")},
@@ -212,6 +211,14 @@ describe "the option matrix (v0.44 #2750)" do
     MATRIX_WIRES.each do |(name, wire)|
       matrix_check(name, wire, {} of String => JSON::Any, requests, expectations)
     end
+  end
+
+  it "maps Gemini GenerateContent options on the actual REST route" do
+    wire = GEMINI_MATRIX_CONFIG.completion("gemini-2.5-flash")
+    baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [matrix_refuse, matrix_omit, matrix_merge(%({"serviceTier":"standard"})), matrix_refuse, matrix_refuse,
+                    matrix_merge(%({"generationConfig":{"topP":0.5}})), matrix_merge(%({"generationConfig":{"seed":7}})), matrix_merge(%({"generationConfig":{"stopSequences":["END"]}}))]
+    matrix_check("gemini GenerateContent", wire, baseline, matrix_requests, expectations)
   end
 
   it "maps Anthropic options on its actual Messages route" do

@@ -1,9 +1,12 @@
 module Crig
   module Providers
     module Gemini
+      # Legacy Interactions raw-item envelope; retired with that API family (6B.5).
+      GEMINI_RAW_CONTENT_KEY = "gemini_content"
+
       # The parts every Gemini wire writes the same way (upstream
       # `providers/gemini/streaming.rs::shared_parts`, #2538).
-      module SharedParts
+      module InteractionParts
         # Write a whole function call. An id-less call gets an id rig issues,
         # never a fabricated provider id, even when it shares a tool name; a
         # nameless one is dropped.

@@ -1,5 +1,5 @@
 require "../../../driver/model"
-require "../completion"
+require "../types"
 require "../config"
 require "./cache_book"
 require "./caching_transport"

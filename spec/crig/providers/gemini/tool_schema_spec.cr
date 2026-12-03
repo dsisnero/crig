@@ -1,37 +1,19 @@
-require "../../../spec_helper"
+require "../../../support/gemini_native"
 
-private def gemini_tool_with_parameters(parameters : JSON::Any)
-  tool = Crig::Completion::ToolDefinition.new("lookup", "Looks up a destination", parameters)
-  Crig::Providers::Gemini::Tool.from_tool_definition(tool).function_declarations.first
-end
-
-describe "Gemini tool schema conversion" do
-  it "omits parameters for no-argument tools" do
-    declaration = gemini_tool_with_parameters(JSON.parse(%({"type":"object","properties":{}})))
-
-    declaration.parameters.should be_nil
-  end
-
-  it "resolves local defs references before serializing a tool schema" do
-    declaration = gemini_tool_with_parameters(JSON.parse(%({
-      "type":"object","properties":{"destination":{"$ref":"#/$defs/Destination"}},
-      "required":["destination"],"$defs":{"Destination":{
-        "type":"object","properties":{"city":{"type":"string"}},"required":["city"]
-      }}
-    })))
-
-    destination = declaration.parameters.not_nil!.properties.not_nil!["destination"]
-    destination.type.should eq("object")
-    destination.required.should eq(["city"])
-  end
-
-  it "converts nullable JSON Schema type arrays into Gemini nullable schemas" do
-    declaration = gemini_tool_with_parameters(JSON.parse(%({
-      "type":"object","properties":{"nickname":{"type":["null","string"]}}
-    })))
-
-    nickname = declaration.parameters.not_nil!.properties.not_nil!["nickname"]
-    nickname.type.should eq("string")
-    nickname.nullable.should be_true
+describe "native Gemini tool schemas" do
+  it "preserves no-argument, inline, nullable and referenced JSON schemas verbatim" do
+    [JSON.parse(%({"type":"object","properties":{}})),
+     JSON.parse(%({"type":"object","properties":{"name":{"type":"string"}},"required":["name"]})),
+     JSON.parse(%({"type":"object","properties":{"destination":{"$ref":"#/$defs/Destination"}},"required":["destination"],"$defs":{"Destination":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}})),
+     JSON.parse(%({"type":"object","properties":{"nickname":{"type":["null","string"]}}})),
+     JSON.parse(%({"type":"array","items":{"type":"string"}})),
+     JSON.parse(%({"type":"array"}))].each do |schema|
+      request = GeminiNative.request
+      request.tools << Crig::Completion::ToolDefinition.new("lookup", "Looks up a destination", schema)
+      declaration = GeminiNative.sent(request)["tools"][0]["functionDeclarations"][0]
+      declaration["name"].as_s.should eq("lookup")
+      declaration["parametersJsonSchema"].should eq(schema)
+      declaration["parameters"]?.should be_nil
+    end
   end
 end

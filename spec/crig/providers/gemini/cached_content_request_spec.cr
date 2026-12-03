@@ -1,37 +1,25 @@
+require "../../../support/gemini_native"
 require "../../../spec_helper"
 
 module Crig::Providers::Gemini
   def self.cache_probe_request(
     system : String? = nil,
-    tools : Array(Tool)? = nil,
-    tool_config : ToolConfig? = nil,
+    tools : Array(Crig::Completion::ToolDefinition)? = nil,
+    tool_config : Crig::Completion::ToolChoice? = nil,
     additional : JSON::Any? = nil,
-  ) : GenerateContentRequest
-    contents = [Content.new([Part.text("hi")], role: Role::User)]
-    system_instruction = system.try { |text| Content.new([Part.text(text)], role: Role::User) }
-    GenerateContentRequest.new(
-      contents,
-      tools: tools,
-      tool_config: tool_config,
-      system_instruction: system_instruction,
-      additional_params: additional,
-    )
+  ) : Crig::Completion::Request::CompletionRequest
+    Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("hi")], preamble: system, tools: tools || [] of Crig::Completion::ToolDefinition, tool_choice: tool_config, additional_params: additional)
   end
 
-  def self.cache_function_tool : Tool
-    Tool.new([FunctionDeclaration.new("probe", "probe")])
+  def self.cache_function_tool
+    ::GeminiNative.tool("probe")
   end
 
-  def self.cache_validation_error(request : GenerateContentRequest, handle : String) : Crig::EncodeError
-    begin
-      request.with_cached_content(handle)
-      raise "expected #{handle} to be refused"
-    rescue error : Crig::EncodeError
-      error
-    end
+  def self.cache_validation_error(request : Crig::Completion::Request::CompletionRequest, handle : String) : Crig::EncodeError
+    expect_raises(Crig::EncodeError) { ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content(handle)) }
   end
 
-  describe GenerateContentRequest do
+  describe "prepared GenerateContent cache request" do
     describe "explicit cache handle validation (upstream #2375)" do
       it "rejects a bare id before the request goes out" do
         error = cache_validation_error(cache_probe_request, "abc123")
@@ -40,9 +28,9 @@ module Crig::Providers::Gemini
 
       it "accepts a clean request and puts the handle on the wire" do
         request = cache_probe_request
-        request.with_cached_content("cachedContents/abc123")
+        ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content("cachedContents/abc123"))
 
-        body = JSON.parse(request.to_json)
+        body = ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content("cachedContents/abc123"))
         body["cachedContent"].as_s.should eq("cachedContents/abc123")
       end
 
@@ -85,7 +73,7 @@ module Crig::Providers::Gemini
 
       it "rejects two different handles" do
         request = cache_probe_request
-        request.with_cached_content("cachedContents/first")
+        request = cache_probe_request(additional: JSON.parse(%({"cachedContent":"cachedContents/first"})))
         error = cache_validation_error(request, "cachedContents/second")
 
         message = error.message.not_nil!
@@ -108,12 +96,12 @@ module Crig::Providers::Gemini
               request = cache_probe_request(
                 system: system ? "you are terse" : nil,
                 tools: tools ? [cache_function_tool] : nil,
-                tool_config: tool_choice ? ToolConfig.new(FunctionCallingMode.new(FunctionCallingModeTag::Auto)) : nil,
+                tool_config: tool_choice ? Crig::Completion::ToolChoice.auto : nil,
               )
 
               if !system && !tools && !tool_choice
-                request.with_cached_content(handle)
-                JSON.parse(request.to_json)["cachedContent"].as_s.should eq(handle)
+                ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content(handle))
+                ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content(handle))["cachedContent"].as_s.should eq(handle)
               else
                 message = cache_validation_error(request, handle).message.not_nil!
                 # The trailing sentence names all three fields unconditionally,
@@ -145,11 +133,11 @@ module Crig::Providers::Gemini
         }.each do |handle_value, accepted|
           request = cache_probe_request
           if accepted
-            request.with_cached_content(handle_value)
-            JSON.parse(request.to_json)["cachedContent"].as_s.should eq(handle_value)
+            ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content(handle_value))
+            ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content(handle_value))["cachedContent"].as_s.should eq(handle_value)
           else
             expect_raises(Crig::EncodeError) do
-              request.with_cached_content(handle_value)
+              ::GeminiNative.sent(request, ::GeminiNative.wire.with_cached_content(handle_value))
             end
           end
         end

@@ -2,7 +2,7 @@ require "../../../wire/decoder"
 require "../../../operation/transcription"
 require "../../../transcription"
 require "../../internal/wire"
-require "../completion"
+require "../types"
 
 module Crig
   module Providers

@@ -1,9 +1,9 @@
 require "./gemini/config"
 require "./gemini/client"
 require "./gemini/thought_replay"
-require "./gemini/text_signature"
-require "./gemini/completion"
-require "./gemini/streaming"
+require "./gemini/types"
+require "./gemini/completion_model"
+require "./gemini/completion_client"
 require "./gemini/embedding"
 require "./gemini/interactions_api"
 require "./gemini/model_listing"
@@ -31,9 +31,8 @@ module Crig
       # The variable a Gemini configuration reads its credential from.
       API_KEY_ENV = "GEMINI_API_KEY"
 
-      # The service that issues Gemini reasoning (upstream #2580): the issuer a
-      # decoded thought part is sealed to, and the only issuer a request here
-      # replays. Upstream derives it from the provider name.
+      # The remaining legacy Interactions issuer; retired with that API's native
+      # adoption in 6B.5. GenerateContent uses Origin and native-item provenance.
       ISSUER = PROVIDER_NAME
     end
   end

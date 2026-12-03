@@ -1,3 +1,4 @@
+require "./interaction_parts"
 require "json"
 require "log"
 require "../../../wire/decoder"
@@ -263,7 +264,7 @@ module Crig
             in .call?
               @thoughts.boundary
               close_text(writer)
-              Gemini::SharedParts.function_call(
+              Gemini::InteractionParts.function_call(
                 writer,
                 chunk.name || "",
                 chunk.arguments || JSON::Any.new({} of String => JSON::Any),

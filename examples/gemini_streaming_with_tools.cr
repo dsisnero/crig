@@ -11,12 +11,12 @@ module Crig::Examples::GeminiStreamingWithTools
 
   PROMPT = "Calculate 2 - 5"
 
-  def self.generation_config : Crig::Providers::Gemini::GenerationConfig
-    Crig::Providers::Gemini::GenerationConfig.new
+  def self.generation_config : JSON::Any
+    JSON.parse("{}")
   end
 
   def self.additional_params(
-    config : Crig::Providers::Gemini::GenerationConfig = generation_config,
+    config : JSON::Any = generation_config,
   ) : JSON::Any
     JSON.parse(%({"generationConfig":#{config.to_json}}))
   end
@@ -24,7 +24,7 @@ module Crig::Examples::GeminiStreamingWithTools
   def self.build_agent(
     client : Crig::Providers::Gemini::Client,
     model : String = Crig::Providers::Gemini::GEMINI_2_5_FLASH,
-    config : Crig::Providers::Gemini::GenerationConfig = generation_config,
+    config : JSON::Any = generation_config,
   )
     client.agent(model)
       .preamble(PREAMBLE)

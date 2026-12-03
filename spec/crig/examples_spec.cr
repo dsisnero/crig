@@ -715,7 +715,7 @@ describe Crig::Examples::GeminiExtractor, tags: %w[examples gemini] do
       client = Crig::Providers::Gemini::Client.new("gemini-key", "https://example.test")
       builder = Crig::Examples::GeminiExtractor.build_extractor(
         client,
-        generation_config: Crig::Providers::Gemini::GenerationConfig.new(max_output_tokens: 64_i64)
+        generation_config: JSON.parse(%({"maxOutputTokens":64}))
       )
       params = builder.agent_builder.additional_params_value || raise "missing params"
 
@@ -1424,7 +1424,7 @@ describe Crig::Examples::GeminiStreaming, tags: %w[examples gemini_streaming] do
     client = Crig::Providers::Gemini::Client.new("test-key")
     agent = Crig::Examples::GeminiStreaming.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Gemini::GEMINI_2_0_FLASH)
+    agent.model.model.should eq(Crig::Providers::Gemini::GEMINI_2_5_FLASH)
     agent.preamble.should eq(Crig::Examples::GeminiStreaming::PREAMBLE)
     agent.temperature.should eq(0.5)
     params = agent.additional_params.not_nil!

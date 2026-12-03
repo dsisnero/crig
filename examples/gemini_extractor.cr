@@ -22,7 +22,7 @@ module Crig::Examples::GeminiExtractor
   end
 
   def self.additional_params(
-    generation_config : Crig::Providers::Gemini::GenerationConfig = Crig::Providers::Gemini::GenerationConfig.new,
+    generation_config : JSON::Any = JSON.parse("{}"),
   ) : JSON::Any
     JSON.parse(%({"generationConfig":#{generation_config.to_json}}))
   end
@@ -30,7 +30,7 @@ module Crig::Examples::GeminiExtractor
   def self.build_extractor(
     client : Crig::Providers::Gemini::Client,
     model : String = Crig::Providers::Gemini::GEMINI_2_0_FLASH,
-    generation_config : Crig::Providers::Gemini::GenerationConfig = Crig::Providers::Gemini::GenerationConfig.new,
+    generation_config : JSON::Any = JSON.parse("{}"),
   ) : Crig::ExtractorBuilder(Crig::Providers::Gemini::CompletionModel, Person)
     client.extractor(Person, model).additional_params(additional_params(generation_config))
   end

@@ -1,3 +1,4 @@
+require "../../../support/gemini_native"
 require "../../../spec_helper"
 describe Crig::Providers::Gemini::Client do
   it "ports the gemini client initialization" do
@@ -43,19 +44,9 @@ describe Crig::Providers::Gemini do
   end
 end
 
-describe Crig::Providers::Gemini::AdditionalParameters do
-  it "ports the additional-parameters helper methods" do
-    config = Crig::Providers::Gemini::GenerationConfig.new
-    params = Crig::Providers::Gemini::AdditionalParameters.new
-      .with_config(config)
-      .with_params(JSON.parse(%({"candidateCount":2})))
-
-    params.generation_config.should eq(config)
-    params.additional_params.not_nil!["candidateCount"].as_i.should eq(2)
-  end
-
-  it "round-trips the broader generation-config field set" do
-    config = Crig::Providers::Gemini::GenerationConfig.from_json(%({
+describe "Gemini raw generation configuration" do
+  it "preserves the complete broader field set on the native wire" do
+    config = JSON.parse(%({
       "stopSequences":["DONE","STOP"],
       "responseMimeType":"application/json",
       "responseSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]},
@@ -71,38 +62,15 @@ describe Crig::Providers::Gemini::AdditionalParameters do
       "responseLogprobs":true,
       "logprobs":5
     }))
-
-    config.stop_sequences.should eq(["DONE", "STOP"])
-    config.response_mime_type.should eq("application/json")
-    config.response_schema.not_nil!.type.should eq("object")
-    config.response_schema.not_nil!.properties.not_nil!["name"].type.should eq("string")
-    config.internal_response_json_schema.not_nil!["properties"]["age"]["type"].as_s.should eq("integer")
-    config.response_json_schema.not_nil!["properties"]["city"]["type"].as_s.should eq("string")
-    config.candidate_count.should eq(1)
-    config.max_output_tokens.should eq(64_i64)
-    config.temperature.should eq(0.2)
-    config.top_p.should eq(0.9)
-    config.top_k.should eq(20)
-    config.presence_penalty.should eq(0.1)
-    config.frequency_penalty.should eq(0.3)
-    config.response_logprobs.should be_true
-    config.logprobs.should eq(5)
-    config.empty?.should be_false
-
-    roundtrip = JSON.parse(config.to_json)
-    roundtrip["stopSequences"].as_a.map(&.as_s).should eq(["DONE", "STOP"])
-    roundtrip["responseSchema"]["properties"]["name"]["type"].as_s.should eq("string")
-    roundtrip["_responseJsonSchema"]["properties"]["age"]["type"].as_s.should eq("integer")
-    roundtrip["responseJsonSchema"]["properties"]["city"]["type"].as_s.should eq("string")
-    roundtrip["responseLogprobs"].as_bool.should be_true
-    roundtrip["logprobs"].as_i.should eq(5)
+    params = JSON::Any.new({"generationConfig" => config})
+    ::GeminiNative.sent(::GeminiNative.request(params: params))["generationConfig"].should eq(config)
   end
 end
 
 describe Crig::Providers::Gemini::CompletionModel do
-  it "supports the class-level with_model helper" do
+  it "constructs the public native model" do
     client = Crig::Providers::Gemini::Client.new("dummy-key")
-    model = Crig::Providers::Gemini::CompletionModel.with_model(client, Crig::Providers::Gemini::GEMINI_2_0_FLASH)
+    model = Crig::Providers::Gemini::CompletionModel.new(client, Crig::Providers::Gemini::GEMINI_2_0_FLASH)
 
     model.client.should eq(client)
     model.model.should eq(Crig::Providers::Gemini::GEMINI_2_0_FLASH)
@@ -149,29 +117,15 @@ describe Crig::Providers::Gemini::Content do
     content.parts.first.part.text.should eq("Hello, user!")
   end
 
-  it "emits the reasoning signature in a gemini part" do
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: Crig::Completion::Reasoning.new_with_signature("structured thought", "reuse_sig_456"),
-          reasoning_issuer: Crig::Completion::Issuer.new(Crig::Providers::Gemini::PROVIDER_NAME),
-        ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-      ),
-    )
-
-    content = Crig::Providers::Gemini::Content.from_message(message)
-    first = content.parts.first
-
-    first.thought.should be_true
-    first.thought_signature.should eq("reuse_sig_456")
-    first.part.kind.text?.should be_true
-    first.part.text.should eq("structured thought")
+  it "emits the producing native reasoning signature in a Gemini part" do
+    item = JSON.parse(%({"text":"structured thought","thought":true,"thoughtSignature":"c2ln"}))
+    response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")])
+    body = GeminiNativeHistory.replayed(response)
+    body["contents"][1]["parts"][0].should eq(item)
   end
 
   it "converts a user message into gemini content" do
-    content = Crig::Providers::Gemini::Content.from_message(Crig::Completion::Message.user("Hello, world!"))
+    content = ::GeminiNative.content(Crig::Completion::Message.user("Hello, world!"))
 
     content.role.should eq(Crig::Providers::Gemini::Role::User)
     content.parts.size.should eq(1)
@@ -180,7 +134,7 @@ describe Crig::Providers::Gemini::Content do
   end
 
   it "converts an assistant message into gemini content" do
-    content = Crig::Providers::Gemini::Content.from_message(Crig::Completion::Message.assistant("Hello, user!"))
+    content = ::GeminiNative.content(Crig::Completion::Message.assistant("Hello, user!"))
 
     content.role.should eq(Crig::Providers::Gemini::Role::Model)
     content.parts.size.should eq(1)
@@ -196,7 +150,7 @@ describe Crig::Providers::Gemini::Content do
       )
     )
 
-    content = Crig::Providers::Gemini::Content.from_message(message)
+    content = ::GeminiNative.content(message)
 
     content.role.should eq(Crig::Providers::Gemini::Role::Model)
     content.parts.size.should eq(1)
@@ -214,7 +168,7 @@ describe Crig::Providers::Gemini::Content do
       ),
     )
 
-    content = Crig::Providers::Gemini::Content.from_message(Crig::Completion::Message.from(document))
+    content = ::GeminiNative.content(Crig::Completion::Message.from(document))
 
     content.parts.first.part.kind.text?.should be_true
     content.parts.first.part.text.not_nil!.includes?("Note: test.md").should be_true
@@ -230,7 +184,7 @@ describe Crig::Providers::Gemini::Content do
       ),
     )
 
-    content = Crig::Providers::Gemini::Content.from_message(Crig::Completion::Message.from(document))
+    content = ::GeminiNative.content(Crig::Completion::Message.from(document))
 
     content.parts.first.part.kind.text?.should be_true
     content.parts.first.part.text.should eq("# Heading\n\n* List item")
@@ -245,7 +199,7 @@ describe Crig::Providers::Gemini::Content do
       ),
     )
 
-    content = Crig::Providers::Gemini::Content.from_message(Crig::Completion::Message.from(document))
+    content = ::GeminiNative.content(Crig::Completion::Message.from(document))
 
     file_data = content.parts.first.part.file_data.not_nil!
     file_data.file_uri.should eq("https://generativelanguage.googleapis.com/v1beta/files/test-markdown")
@@ -253,7 +207,7 @@ describe Crig::Providers::Gemini::Content do
   end
 
   it "converts tool results with image content" do
-    content = Crig::Providers::Gemini::Content.from_message(
+    content = ::GeminiNative.content(
       Crig::Completion::Message.from(
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::ToolResult,
@@ -280,7 +234,7 @@ describe Crig::Providers::Gemini::Content do
     function_response.parts.not_nil!.first.inline_data.not_nil!.mime_type.should eq("image/png")
   end
 
-  it "rejects URL-backed tool result images" do
+  it "sends URL-backed tool result images as file data" do
     message = Crig::Completion::Message.from(
       Crig::Completion::UserContent.new(
         Crig::Completion::UserContent::Kind::ToolResult,
@@ -296,79 +250,9 @@ describe Crig::Providers::Gemini::Content do
       )
     )
 
-    expect_raises(Crig::Completion::MessageError, /URL-backed images are not supported/) do
-      Crig::Providers::Gemini::Content.from_message(message)
-    end
-  end
-end
-
-describe Crig::Providers::Gemini::Schema do
-  it "ports the object schema conversion" do
-    schema = Crig::Providers::Gemini::Schema.try_from(JSON.parse(%({
-      "type": "object",
-      "properties": {
-        "name": {"type": "string"}
-      }
-    })))
-
-    schema.type.should eq("object")
-    schema.properties.should_not be_nil
-    schema.properties.not_nil!.has_key?("name").should be_true
-  end
-
-  it "ports arrays with inline items" do
-    schema = Crig::Providers::Gemini::Schema.try_from(JSON.parse(%({
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "name": {"type": "string"}
-        }
-      }
-    })))
-
-    schema.type.should eq("array")
-    schema.items.should_not be_nil
-    schema.items.not_nil!.type.should eq("object")
-    schema.items.not_nil!.properties.should_not be_nil
-  end
-
-  it "flattens referenced schemas" do
-    flattened = Crig::Providers::Gemini.flatten_schema(JSON.parse(%({
-      "type": "array",
-      "items": {"$ref": "#/$defs/Person"},
-      "$defs": {
-        "Person": {
-          "type": "object",
-          "properties": {
-            "name": {"type": "string"}
-          }
-        }
-      }
-    })))
-
-    schema = Crig::Providers::Gemini::Schema.try_from(flattened)
-    schema.type.should eq("array")
-    schema.items.should_not be_nil
-    schema.items.not_nil!.type.should eq("object")
-    schema.items.not_nil!.properties.should_not be_nil
-  end
-
-  it "adds default string items to arrays without items" do
-    schema = Crig::Providers::Gemini::Schema.try_from(JSON.parse(%({
-      "type": "object",
-      "properties": {
-        "service_ids": {
-          "type": "array",
-          "description": "A list of service IDs"
-        }
-      }
-    })))
-
-    service_ids = schema.properties.not_nil!["service_ids"]
-    service_ids.type.should eq("array")
-    service_ids.items.should_not be_nil
-    service_ids.items.not_nil!.type.should eq("string")
+    encoded = GeminiNative.wire.encode(Crig::Completion::Request::CompletionRequest.new(chat_history: [message]), Crig::Wire::Mode::Unary)
+    body = JSON.parse(String.new(encoded.body.bytes.not_nil!))
+    body["contents"][0]["parts"][0]["functionResponse"]["parts"][0]["fileData"].should eq(JSON.parse(%({"mimeType":"image/png","fileUri":"https://example.com/image.png"})))
   end
 end
 
@@ -809,19 +693,19 @@ SSE
       .document(Crig::Completion::Request::Document.new("doc2", "Note: second.md\nContent: Second note"))
       .build
 
-    body = model.create_request_body(request)
+    body = ::GeminiNative.body(request, model.model)
 
-    body.contents.size.should eq(2)
-    body.contents[0].role.should eq(Crig::Providers::Gemini::Role::User)
-    body.contents[0].parts.size.should eq(2)
-    body.contents[0].parts.each do |part|
-      part.part.kind.text?.should be_true
-      part.part.text.not_nil!.includes?("Note:").should be_true
-      part.part.text.not_nil!.includes?("Content:").should be_true
+    body["contents"].as_a.size.should eq(1)
+    body["contents"].as_a[0]["role"].as_s.should eq("user")
+    body["contents"].as_a[0]["parts"].as_a.size.should eq(3)
+    body["contents"].as_a[0]["parts"].as_a.first(2).each do |part|
+      part["text"].as_s?.should_not be_nil
+      part["text"].as_s.includes?("Note:").should be_true
+      part["text"].as_s.includes?("Content:").should be_true
     end
-    body.contents[1].role.should eq(Crig::Providers::Gemini::Role::User)
-    body.contents[1].parts.first.part.text.should eq("What are my notes about?")
-    body.system_instruction.not_nil!.role.should eq(Crig::Providers::Gemini::Role::Model)
+    body["contents"][0]["role"].as_s.should eq("user")
+    body["contents"][0]["parts"][2]["text"].as_s.should eq("What are my notes about?")
+    body["systemInstruction"]["role"].as_s.should eq("model")
   end
 
   it "creates a request body without documents" do
@@ -831,12 +715,12 @@ SSE
       .preamble("You are a helpful assistant")
       .build
 
-    body = model.create_request_body(request)
+    body = ::GeminiNative.body(request, model.model)
 
-    body.contents.size.should eq(1)
-    body.contents[0].role.should eq(Crig::Providers::Gemini::Role::User)
-    body.contents[0].parts.first.part.text.should eq("Hello")
-    body.system_instruction.not_nil!.parts.first.part.text.should eq("You are a helpful assistant")
+    body["contents"].as_a.size.should eq(1)
+    body["contents"].as_a[0]["role"].as_s.should eq("user")
+    body["contents"].as_a[0]["parts"].as_a[0]["text"].as_s.should eq("Hello")
+    body["systemInstruction"]["parts"][0]["text"].as_s.should eq("You are a helpful assistant")
   end
 end
 

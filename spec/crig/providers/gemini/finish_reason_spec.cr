@@ -29,13 +29,11 @@ describe "Gemini unary finish reasons" do
       Crig::Providers::Gemini::FinishReason::TooManyToolCalls        => "TOO_MANY_TOOL_CALLS",
       Crig::Providers::Gemini::FinishReason::MalformedResponse       => "MALFORMED_RESPONSE",
     }.each do |wire_reason, expected|
-      normalized = Crig::Providers::Gemini.normalize_finish_reason(wire_reason).not_nil!
+      normalized = Crig::Providers::Gemini::Wire::GenerateContentFields.finish(wire_reason.to_wire).not_nil!
       normalized.to_wire.should eq(expected)
     end
 
-    Crig::Providers::Gemini.normalize_finish_reason(
-      Crig::Providers::Gemini::FinishReason::FinishReasonUnspecified
-    ).should be_nil
+    gemini_unary(gemini_response_with_finish_reason("FINISH_REASON_UNSPECIFIED").to_json).finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_UNSPECIFIED")
   end
 
   it "preserves unknown wire reasons through parsing and unary normalization" do
@@ -61,6 +59,6 @@ describe "Gemini unary finish reasons" do
 
     reason = stream.candidates.first.finish_reason.not_nil!
     reason.to_wire.should eq("FINISH_REASON_FUTURE")
-    Crig::Providers::Gemini.normalize_finish_reason(reason).not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
+    Crig::Providers::Gemini::Wire::GenerateContentFields.finish(reason.to_wire).not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
   end
 end

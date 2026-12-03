@@ -123,14 +123,14 @@ module Crig
         end
 
         # Set the tools inherited by requests using this cache.
-        def tools(tools : Array(Tool)) : self
-          @tools = tools.map { |tool| JSON.parse(tool.to_json) }
+        def tools(tools : Array(JSON::Any)) : self
+          @tools = tools
           self
         end
 
         # Set the tool configuration inherited by requests using this cache.
-        def tool_config(tool_config : ToolConfig) : self
-          @tool_config = JSON.parse(tool_config.to_json)
+        def tool_config(tool_config : JSON::Any) : self
+          @tool_config = tool_config
           self
         end
 

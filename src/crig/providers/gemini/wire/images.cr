@@ -8,7 +8,7 @@ require "../../../wire/mode"
 require "../../../json_utils"
 require "../../../operation/image_generation"
 require "../client"
-require "../completion"
+require "../types"
 require "./images_decoder"
 
 module Crig
@@ -88,17 +88,15 @@ module Crig
           # override what is derived above (upstream `create_request_body` and
           # its `merge_json_deep`).
           private def create_request_body(request : Op::Request) : String
-            body = GenerateContentRequest.new(
-              contents: [
-                Content.new([Part.new(PartKind.text(request.prompt))], role: Role::User),
-              ],
-              generation_config: GenerationConfig.new(
-                response_modalities: [ResponseModality::Image],
-                image_config: ImageConfig.new(aspect_ratio: aspect_ratio(request.width, request.height)),
-              ),
-            )
-
-            payload = JSON.parse(body.to_json)
+            image_config = {} of String => JSON::Any
+            if ratio = aspect_ratio(request.width, request.height)
+              image_config["aspectRatio"] = JSON::Any.new(ratio)
+            end
+            payload = JSON.parse({
+              "contents" => [{"role" => "user", "parts" => [{"text" => request.prompt}]}],
+              "generationConfig" => {"responseModalities" => ["IMAGE"], "imageConfig" => image_config},
+              "toolConfig" => nil, "safetySettings" => nil, "systemInstruction" => nil,
+            }.to_json)
             if additional_params = request.additional_params
               payload = merge_json_deep(payload, additional_params)
             end

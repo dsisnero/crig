@@ -6,16 +6,12 @@ module Crig::Examples::GeminiVideoUnderstanding
   VIDEO_URL = "https://www.youtube.com/watch?v=emtHJIxLwEc"
   PROMPT    = "Summarize the video."
 
-  def self.generation_config : Crig::Providers::Gemini::GenerationConfig
-    Crig::Providers::Gemini::GenerationConfig.new(
-      top_k: 1,
-      top_p: 0.95,
-      candidate_count: 1
-    )
+  def self.generation_config : JSON::Any
+    JSON.parse(%({"topK":1,"topP":0.95,"candidateCount":1}))
   end
 
   def self.additional_params(
-    config : Crig::Providers::Gemini::GenerationConfig = generation_config,
+    config : JSON::Any = generation_config,
   ) : JSON::Any
     JSON.parse(%({"generationConfig":#{config.to_json}}))
   end

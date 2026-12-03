@@ -1,3 +1,4 @@
+require "../../../../support/gemini_native"
 require "../../../../spec_helper"
 
 # The GenerateContent wire's own surface (upstream
@@ -105,19 +106,15 @@ describe GeminiWire do
   end
 
   it "drops the signatures of finished turns and keeps the current turn's" do
-    signed = ->(text : String) { Crig::Providers::Gemini::Part.text(text).with_thought_signature("sig-#{text}") }
-    contents = [
-      Crig::Providers::Gemini::Content.new([signed.call("done")], role: Crig::Providers::Gemini::Role::Model),
-      Crig::Providers::Gemini::Content.new([Crig::Providers::Gemini::Part.text("next")], role: Crig::Providers::Gemini::Role::User),
-      Crig::Providers::Gemini::Content.new([signed.call("live")], role: Crig::Providers::Gemini::Role::Model),
-    ]
-
-    Crig::Providers::Gemini.drop_finished_signatures(contents)
-
-    # The turn before the newest user text is finished: its signature goes.
-    contents[0].parts[0].thought_signature.should be_nil
-    # Everything at or after the newest user text is the current turn, whose
-    # signatures Gemini validates.
-    contents[2].parts[0].thought_signature.should eq("sig-live")
+    wire = Crig::Providers::Gemini::GeminiConfig.new("key").completion("gemini-3-flash-preview")
+      .with_thought_replay(Crig::Providers::Gemini::ThoughtReplay::CurrentTurn)
+    response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([JSON.parse(%({"text":"signed","thoughtSignature":"c2ln"}))], "STOP")])
+    request = GeminiNative.request
+    request.chat_history << response.message.not_nil!
+    request.chat_history << Crig::Completion::Message.user("next")
+    request.chat_history << response.message.not_nil!
+    parts = GeminiNative.sent(request, wire)["contents"].as_a
+    parts[1]["parts"][0]["thoughtSignature"]?.should be_nil
+    parts[3]["parts"][0]["thoughtSignature"].as_s.should eq("c2ln")
   end
 end

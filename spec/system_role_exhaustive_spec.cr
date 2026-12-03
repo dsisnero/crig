@@ -1,14 +1,12 @@
+require "./support/gemini_native"
 require "./support/anthropic_native"
 require "./spec_helper"
 
 describe "Message::System exhaustive case coverage" do
-  it "gemini completion raises error for System messages" do
-    msg = Crig::Completion::Message.system("instruction")
-    error = expect_raises(Crig::EncodeError, /System messages/) do
-      Crig::Providers::Gemini::Content.from_message(msg)
-    end
-
-    error.provider_error.kind.request?.should be_true
+  it "gemini hoists System messages into the native instruction" do
+    request = GeminiNative.request
+    request.chat_history.unshift(Crig::Completion::Message.system("instruction"))
+    GeminiNative.sent(request)["systemInstruction"]["parts"][0]["text"].as_s.should eq("instruction")
   end
 
   it "anthropic converts System messages to Anthropic Content" do

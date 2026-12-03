@@ -1,3 +1,4 @@
+require "../../../support/gemini_native"
 require "../../../spec_helper"
 
 describe Crig::Providers::Gemini do
@@ -6,9 +7,10 @@ describe Crig::Providers::Gemini do
     Crig::Providers::Gemini::GEMINI_3_1_FLASH_LITE_PREVIEW.should eq("gemini-3.1-flash-lite-preview")
   end
 
-  it "defines thinking levels for preview reasoning controls" do
-    Crig::Providers::Gemini::ThinkingLevel.parse("Low").should eq(Crig::Providers::Gemini::ThinkingLevel::Low)
-    Crig::Providers::Gemini::ThinkingLevel.parse("Medium").should eq(Crig::Providers::Gemini::ThinkingLevel::Medium)
-    Crig::Providers::Gemini::ThinkingLevel.parse("High").should eq(Crig::Providers::Gemini::ThinkingLevel::High)
+  it "maps portable thinking levels on the native preview model" do
+    [Crig::Completion::Options::Effort::Low, Crig::Completion::Options::Effort::Medium, Crig::Completion::Options::Effort::High].each do |effort|
+      options = Crig::Completion::Options::GenerationOptions.new.reasoning(effort)
+      GeminiNative.sent(GeminiNative.request(options))["generationConfig"]["thinkingConfig"]["thinkingLevel"].as_s.should eq(effort.to_wire)
+    end
   end
 end

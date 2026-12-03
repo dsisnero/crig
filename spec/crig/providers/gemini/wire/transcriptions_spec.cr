@@ -63,7 +63,7 @@ describe Crig::Providers::Gemini::Wire::Transcriptions do
       Crig::Providers::Gemini::Wire::Transcriptions::TRANSCRIPTION_PREAMBLE,
     )
     body["systemInstruction"]["role"].as_s.should eq("model")
-    body["generationConfig"]?.should be_nil
+    body["generationConfig"].should eq(JSON.parse("{}"))
   end
 
   it "infers the container from the filename, defaulting to audio/mpeg" do

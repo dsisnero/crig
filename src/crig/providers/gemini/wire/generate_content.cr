@@ -9,12 +9,13 @@ require "../../../operation/completion"
 require "../../internal/log_target"
 require "../../../telemetry/gen_ai_operation"
 require "../config"
-require "../completion"
+require "../types"
 require "../thought_replay"
 require "./generate_content_decoder"
 require "./generate_content_document"
 require "./generate_content_replay_target"
 require "./generate_content_body"
+require "./generate_content_options"
 
 module Crig
   module Providers
@@ -32,13 +33,12 @@ module Crig
           include Crig::Wire::Wire
           include Crig::Completion::Options::Mapper
 
-          # Every option is refused until this wire's provider phase maps it
-          # (Guarantee 1: no wire drops an option silently).
+          # Route-aware catalog reasoning, sampling and explicit refusals.
           def map_options(
             request : Crig::Completion::Request::CompletionRequest,
             fields : Crig::Completion::Options::OptionFields,
           ) : Crig::Completion::Options::OptionMap
-            refuse_unmapped_options(fields, describe.name)
+            GenerateContentOptions.map(request.model || @model, GenerationRoute::Rest, fields)
           end
 
           alias Op = Crig::Operation::Completion

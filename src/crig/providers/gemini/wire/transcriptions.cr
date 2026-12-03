@@ -7,7 +7,7 @@ require "../../../wire/descriptor"
 require "../../../wire/mode"
 require "../../../operation/transcription"
 require "../client"
-require "../completion"
+require "../types"
 require "./transcriptions_decoder"
 
 module Crig
@@ -109,38 +109,20 @@ module Crig
           # generation config, and a temperature named on the request outranks
           # one carried inside it.
           private def transcription_body(request : Op::Request) : String
-            config = request.additional_params
-              .try { |params| GenerationConfig.from_json(params.to_json) } || GenerationConfig.new
+            params = request.additional_params
+            config = if params.nil? || params.raw.nil?
+                       {} of String => JSON::Any
+                     else
+                       params.as_h?.try(&.dup) || raise Crig::EncodeError.request("Gemini transcription `additional_params` should be an object, got #{params}")
+                     end
             if temperature = request.temperature
-              config = GenerationConfig.new(
-                temperature: temperature,
-                max_output_tokens: config.max_output_tokens,
-                response_mime_type: config.response_mime_type,
-                response_schema: config.response_schema,
-                thinking_config: config.thinking_config,
-                image_config: config.image_config,
-              )
+              config["temperature"] = JSON::Any.new(temperature)
             end
-
-            body = GenerateContentRequest.new(
-              contents: [
-                Content.new(
-                  [
-                    Part.new(
-                      PartKind.inline_data(Blob.new(audio_mime_type(request.filename), Base64.strict_encode(request.data))),
-                      thought: false,
-                    ),
-                  ],
-                  role: Role::User,
-                ),
-              ],
-              generation_config: config.empty? ? nil : config,
-              system_instruction: Content.new(
-                [Part.text(TRANSCRIPTION_PREAMBLE)],
-                role: Role::Model,
-              ),
-            )
-            body.to_json
+            JSON.parse({
+              "contents" => [{"parts" => [{"inlineData" => {"mimeType" => audio_mime_type(request.filename), "data" => Base64.strict_encode(request.data)}, "thought" => false}], "role" => "user"}],
+              "generationConfig" => config, "safetySettings" => nil, "toolConfig" => nil,
+              "systemInstruction" => {"parts" => [{"text" => TRANSCRIPTION_PREAMBLE, "thought" => false}], "role" => "model"},
+            }.to_json).to_json
           end
 
           # The request supplies no explicit MIME type, so infer it from the
