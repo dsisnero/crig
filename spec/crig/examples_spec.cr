@@ -837,7 +837,7 @@ describe Crig::Examples::AgentWithDefaultMaxTurns, tags: %w[examples agent_with_
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AgentWithDefaultMaxTurns.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AgentWithDefaultMaxTurns::PREAMBLE)
     agent.default_max_turns.should eq(20)
     agent.static_tools.map(&.name).should eq(%w[add subtract multiply divide])
@@ -1270,7 +1270,7 @@ describe Crig::Examples::AnthropicAgent, tags: %w[examples anthropic_agent] do
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicAgent.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AnthropicAgent::PREAMBLE)
     agent.temperature.should eq(0.5)
   end
@@ -1287,7 +1287,7 @@ describe Crig::Examples::AnthropicStreaming, tags: %w[examples anthropic_streami
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicStreaming.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_4_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AnthropicStreaming::PREAMBLE)
     agent.temperature.should eq(0.5)
   end
@@ -1309,7 +1309,7 @@ describe Crig::Examples::AnthropicStreamingWithTools, tags: %w[examples anthropi
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicStreamingWithTools.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_4_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AnthropicStreamingWithTools::PREAMBLE)
     agent.max_tokens.should eq(1024_i64)
     agent.static_tools.map(&.name).should eq(%w[add subtract])
@@ -2141,7 +2141,7 @@ describe Crig::Examples::AnthropicStructuredOutput, tags: %w[examples anthropic_
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicStructuredOutput.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_4_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AnthropicStructuredOutput::PREAMBLE)
     agent.output_schema.not_nil!["title"].as_s.should eq("Crig::Examples::AnthropicStructuredOutput::BookReview")
   end
@@ -2161,7 +2161,7 @@ describe Crig::Examples::AnthropicThinkTool, tags: %w[examples anthropic_think_t
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicThinkTool.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_7_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.name.should eq(Crig::Examples::AnthropicThinkTool::NAME)
     agent.preamble.should eq(Crig::Examples::AnthropicThinkTool::PREAMBLE)
     agent.static_tools.map(&.name).should eq(["think"])
@@ -2186,7 +2186,7 @@ describe Crig::Examples::AnthropicThinkToolWithOtherTools, tags: %w[examples ant
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicThinkToolWithOtherTools.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_7_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.name.should eq(Crig::Examples::AnthropicThinkToolWithOtherTools::NAME)
     agent.preamble.should eq(Crig::Examples::AnthropicThinkToolWithOtherTools::PREAMBLE)
     agent.static_tools.map(&.name).should eq(%w[think calculator database_lookup])
@@ -2489,7 +2489,7 @@ describe Crig::Examples::Image, tags: %w[examples image] do
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::Image.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::Image::PREAMBLE)
     agent.temperature.should eq(0.5)
   end
@@ -2549,7 +2549,7 @@ describe Crig::Examples::AnthropicPlaintextDocument, tags: %w[examples anthropic
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::AnthropicPlaintextDocument.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_4_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AnthropicPlaintextDocument::PREAMBLE)
     agent.temperature.should eq(0.5)
   end
@@ -2708,7 +2708,7 @@ describe Crig::Examples::MultiTurnAgent, tags: %w[examples multi_turn_agent] do
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::MultiTurnAgent.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::MultiTurnAgent::PREAMBLE)
     agent.static_tools.map(&.name).should eq(%w[add subtract multiply divide])
   end
@@ -2730,7 +2730,7 @@ describe Crig::Examples::MultiTurnAgentExtended, tags: %w[examples multi_turn_ag
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::MultiTurnAgentExtended.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::MultiTurnAgentExtended::PREAMBLE)
     agent.static_tools.map(&.name).should eq(%w[add subtract multiply divide])
   end
@@ -2752,7 +2752,7 @@ describe Crig::Examples::MultiTurnStreaming, tags: %w[examples multi_turn_stream
     client = Crig::Providers::Anthropic::Client.new("test-key")
     agent = Crig::Examples::MultiTurnStreaming.build_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::MultiTurnStreaming::PREAMBLE)
     agent.static_tools.map(&.name).should eq(%w[add subtract multiply divide])
   end
@@ -2782,7 +2782,7 @@ describe Crig::Examples::AgentWithMira, tags: %w[examples agent_with_mira] do
     client = Crig::Providers::Mira.new("test-key")
     agent = Crig::Examples::AgentWithMira.build_calculator_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_3_5_SONNET)
+    agent.model.model.should eq(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
     agent.preamble.should eq(Crig::Examples::AgentWithMira::CALCULATOR_PREAMBLE)
     agent.max_tokens.should eq(1024_i64)
     agent.static_tools.map(&.name).should eq(%w[add subtract])

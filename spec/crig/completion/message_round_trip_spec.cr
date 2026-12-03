@@ -1,3 +1,4 @@
+require "../../support/anthropic_native"
 require "../../spec_helper"
 
 # A conversation persisted and restored (upstream `completion::message::Message`,
@@ -84,45 +85,26 @@ describe "a persisted Gemini-agnostic conversation" do
     restored[2].id.should eq("msg_1")
   end
 
-  it "still replays only the reasoning its issuer allows after a restore" do
-    messages = round_trip_conversation
-    restored = round_trip_restore(messages)
-
-    request = Crig::Completion::Request::CompletionRequest.new(chat_history: restored, max_tokens: 256)
-    encoded = Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(
-      Crig::Providers::Anthropic::AnthropicRequestParams.new("claude-sonnet-4-5", request),
-    ).to_json_value
-    # The turn that carried the reasoning: the system message is hoisted out of
-    # the history and the tool result follows it.
-    assistant = encoded["messages"].as_a[1]
-    assistant["content"].as_a.map(&.["type"].as_s).should eq(["thinking", "tool_use"])
-    assistant["content"].as_a[0]["signature"].as_s.should eq("sig-think-1")
-    # A call's one wire identity is its id (the port's legacy call id rides
-    # beside it for the providers that need it).
-    assistant["content"].as_a[1]["id"].as_s.should eq("fc_1")
+  it "replays only current native reasoning after storage and restore" do
+    wire = AnthropicNative.wire("claude-sonnet-4-5")
+    items = JSON.parse(%([{"type":"thinking","thinking":"weigh the two orders","signature":"sig-think-1"},{"type":"tool_use","id":"fc_1","name":"lookup_order","input":{"order_id":"A-1"}}])).as_a
+    response = AnthropicNative.decode(items, "tool_use", wire: wire)
+    saved = Crig::Completion::Message.from_json(response.message.not_nil!.to_json)
+    call = response.tool_calls.first
+    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q"), saved, Crig::Completion::Message.from(call.result([Crig::Completion::ToolResultContent.text("shipped")]))], max_tokens: 256, tools: [AnthropicNative.tool("lookup_order")])
+    assistant = AnthropicNative.sent(request, wire)["messages"][1]
+    assistant["content"].should eq(JSON::Any.new(items))
+    assistant["content"][0]["signature"].as_s.should eq("sig-think-1")
+    assistant["content"][1]["id"].as_s.should eq("fc_1")
   end
 
-  it "drops reasoning sealed to another service, persisted or not" do
-    messages = round_trip_conversation
-    # The same turn, with its reasoning sealed to a service Anthropic did not
-    # issue: persistence must not launder provenance.
-    foreign = messages.dup
-    foreign[2] = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      [round_trip_reasoning("gemini"), round_trip_tool_call]
-        .map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)),
-      "msg_1",
-    )
-    restored = round_trip_restore(foreign)
-    restored[2].content[0].as(Crig::Completion::AssistantContent).reasoning_issuer.not_nil!.name.should eq("gemini")
-
-    request = Crig::Completion::Request::CompletionRequest.new(chat_history: restored, max_tokens: 256)
-    encoded = Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(
-      Crig::Providers::Anthropic::AnthropicRequestParams.new("claude-sonnet-4-5", request),
-    ).to_json_value
-    assistant = encoded["messages"].as_a[1]
-    # Only the tool call reaches the wire; the foreign reasoning is gone.
-    assistant["content"].as_a.map(&.["type"].as_s).should eq(["tool_use"])
+  it "canonicalizes foreign native reasoning after storage without replaying its signature" do
+    foreign_wire = AnthropicNative.wire("foreign-model", Crig::Providers::Anthropic::Wire::Dialects::MOONSHOT)
+    response = AnthropicNative.decode([JSON.parse(%({"type":"thinking","thinking":"weigh the two orders","signature":"foreign-signature"}))], wire: foreign_wire)
+    saved = Crig::Completion::Message.from_json(response.message.not_nil!.to_json)
+    request = Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q"), saved], max_tokens: 256)
+    assistant = AnthropicNative.sent(request)["messages"][1]
+    assistant["content"].should eq(JSON.parse(%([{"type":"text","text":"weigh the two orders"}])))
   end
 
   it "keeps a session's ids and model label across a store and restore" do

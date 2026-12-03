@@ -21,7 +21,7 @@ module Crig::Examples::AgentWithMira
 
   def self.build_calculator_agent(
     client : Crig::Providers::OpenAI::CompletionsClient,
-    model : String = Crig::Providers::Anthropic::CLAUDE_3_5_SONNET,
+    model : String = Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
   ) : Crig::Agent(Crig::Providers::OpenAI::CompletionModel)
     client.agent(model)
       .preamble(CALCULATOR_PREAMBLE)

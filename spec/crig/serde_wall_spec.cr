@@ -10,7 +10,7 @@ describe "the serde policy wall" do
 
     # A scope that collapsed to nothing would pass vacuously.
     report.walked.should be > 100
-    report.scanned.should contain("crig/providers/anthropic/streaming.cr")
+    report.scanned.should contain("crig/providers/anthropic/wire/messages_decoder.cr")
     report.scanned.should contain("crig/providers/openai/responses_api/streaming.cr")
     report.scanned.should contain("crig/providers/openai/wire/chat/stream_decoder.cr")
     # A classifier is the wall's target too: naming the triage variants is no

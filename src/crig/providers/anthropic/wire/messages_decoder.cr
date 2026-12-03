@@ -6,7 +6,7 @@ require "../../internal/wire"
 require "../../../wire/decoder"
 require "../../../wire/out"
 require "../../../operation/completion"
-require "../completion"
+require "../models"
 
 module Crig::Providers::Anthropic::Wire
   alias Writer = Crig::Wire::Out(Crig::Operation::Completion, Crig::Streaming::StreamEvent, Crig::Operation::Finish, Crig::Operation::Turn)

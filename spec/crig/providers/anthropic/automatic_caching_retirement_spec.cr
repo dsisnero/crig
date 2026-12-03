@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 # v0.44 §12.1: `GenerationOptions::cache` fully replaces Anthropic's automatic
@@ -8,7 +9,7 @@ require "../../../spec_helper"
 describe "Anthropic's automatic-caching knobs (v0.44 §12.1)" do
   it "is deleted from the completion model" do
     client = Crig::Providers::Anthropic::Client.new("sk-test")
-    model = Crig::Providers::Anthropic::CompletionModel.new(client, Crig::Providers::Anthropic::CLAUDE_3_5_HAIKU)
+    model = Crig::Providers::Anthropic::CompletionModel.new(client, Crig::Providers::Anthropic::CLAUDE_HAIKU_4_5)
 
     model.responds_to?(:with_automatic_caching).should be_false
     model.responds_to?(:with_automatic_caching_1h).should be_false
@@ -17,7 +18,7 @@ describe "Anthropic's automatic-caching knobs (v0.44 §12.1)" do
 
     # The manual door is unchanged (`with_static_prefix_cache_ttl` is the wire's).
     model.responds_to?(:with_prompt_caching).should be_true
-    model.responds_to?(:with_static_prefix_cache_ttl).should be_false
+    model.responds_to?(:with_static_prefix_cache_ttl).should be_true
   end
 
   it "is deleted from the Messages wire, and stays out of its stored form" do
@@ -51,13 +52,7 @@ describe "Anthropic's automatic-caching knobs (v0.44 §12.1)" do
       )
       .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral","ttl":"1h"}})))
       .build
-    params = Crig::Providers::Anthropic::AnthropicRequestParams.new(
-      Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
-      request,
-      prompt_caching: true,
-    )
-
-    payload = Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(params).to_json_value
+    payload = AnthropicNative.body(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6, request, prompt_caching: true)
 
     payload["cache_control"]["ttl"].as_s.should eq("1h")
     payload["tools"].as_a.last["cache_control"]["ttl"].as_s.should eq("1h")

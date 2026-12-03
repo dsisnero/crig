@@ -1,51 +1,27 @@
-require "../../../spec_helper"
+require "../../../support/anthropic_native"
 
-module Crig::Providers::Anthropic
-  describe Anthropic do
-    it "coerce_tool_input passes through objects unchanged" do
-      result = Anthropic.coerce_tool_input(JSON.parse(%({"q":"rust","n":3})))
-      result["q"].as_s.should eq("rust")
-      result["n"].as_i.should eq(3)
-    end
-
-    it "coerce_tool_input parses JSON string into object" do
-      result = Anthropic.coerce_tool_input(JSON.parse(%("{\\"q\\":\\"rust\\"}")))
-      result["q"].as_s.should eq("rust")
-    end
-
-    it "coerce_tool_input collapses non-JSON string to empty object" do
-      result = Anthropic.coerce_tool_input(JSON.parse(%("not json")))
-      result.as_h.should be_empty
-    end
-
-    it "coerce_tool_input collapses null to empty object" do
-      result = Anthropic.coerce_tool_input(JSON.parse("null"))
-      result.as_h.should be_empty
-    end
-
-    it "coerce_tool_input collapses array to empty object" do
-      result = Anthropic.coerce_tool_input(JSON.parse("[1,2,3]"))
-      result.as_h.should be_empty
-    end
-
-    it "composes_native_output_with_tools returns true for Anthropic model" do
-      client = Client.new("test-key")
-      model = client.completion_model(CLAUDE_SONNET_4_6)
-      model.composes_native_output_with_tools?.should be_true
+describe "native Anthropic tool input" do
+  it "keeps object, string, null and non-object calls with diagnostics" do
+    [JSON.parse(%({"q":"rust","n":3})), JSON::Any.new(%({"q":"rust"})), JSON.parse(%("not json")), JSON.parse("null"), JSON.parse("[1,2,3]")].each do |input|
+      item = JSON.parse(%({"type":"tool_use","id":"toolu_1","name":"lookup"})).as_h
+      item["input"] = input
+      response = AnthropicNative.decode([JSON::Any.new(item)], "tool_use")
+      response.choice.size.should eq(1)
+      call = response.choice.first.tool_call.not_nil!
+      call.function.should eq(Crig::Completion::ToolFunction.new("lookup", input))
     end
   end
 
-  describe "Content text citations" do
-    it "deserializes null citations as empty vec" do
-      content = Content.from_json_value(JSON.parse(%({"type":"text","text":"hello","citations":null})))
-      content.text.should eq("hello")
-      content.citations.not_nil!.should eq([] of Citation)
-    end
+  it "composes native output and tools on the public model" do
+    AnthropicNative::A::Client.new("key").completion_model(AnthropicNative::MODEL).composes_native_output_with_tools?.should be_true
+  end
 
-    it "deserializes missing citations as nil" do
-      content = Content.from_json_value(JSON.parse(%({"type":"text","text":"hello"})))
-      content.text.should eq("hello")
-      content.citations.should be_nil
+  it "distinguishes missing and null native citations while projecting neither" do
+    [JSON.parse(%({"type":"text","text":"hello","citations":null})), JSON.parse(%({"type":"text","text":"hello"}))].each do |item|
+      response = AnthropicNative.decode([item])
+      response.choice.first.text.not_nil!.text.should eq("hello")
+      response.choice.first.text.not_nil!.citations.should be_empty
+      response.choice.first.native_item.should eq(item)
     end
   end
 end

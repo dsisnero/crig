@@ -6,7 +6,7 @@ module Crig::Examples::AnthropicStreaming
 
   def self.build_agent(
     client : Crig::Providers::Anthropic::Client,
-    model : String = Crig::Providers::Anthropic::CLAUDE_4_SONNET,
+    model : String = Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
   )
     client.agent(model)
       .preamble(PREAMBLE)

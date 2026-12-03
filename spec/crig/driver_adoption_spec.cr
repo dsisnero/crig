@@ -9,7 +9,7 @@ describe "driver adoption source guards" do
     sources.size.should be > 100
     sources.map(&.[0]).should contain("crig/driver.cr")
     sources.map(&.[0]).should contain("crig/providers/internal/wire.cr")
-    sources.map(&.[0]).should contain("crig/providers/anthropic/streaming.cr")
+    sources.map(&.[0]).should contain("crig/providers/anthropic/wire/messages_decoder.cr")
 
     mentions = 0
     violations = sources.flat_map do |(path, source)|

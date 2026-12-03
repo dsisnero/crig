@@ -7,15 +7,9 @@ require "../../../spec_helper"
 # not touch; the wire's own encode is what a cell reads when it is about what the
 # request or a mapped option owns.
 #
-# Three upstream cells are not whole here, and each says where its other half
-# lives:
-# * `task_budget_merges_into_output_config` joins the mapped `effort`, which is
-#   Phase 10's `map_options`;
-# * `a_typed_container_replaces_the_history_container` sends the history's
-#   container first, which needs the reply's `container` kept as an opaque
-#   assistant block (Phase 6) and the body builder reading it (Phase 10);
-# * `extras_are_none_for_another_provider_and_an_error_for_another_route` needs
-#   the response's `ReplyExtras` door, which is Phase 5's.
+# The native extension originals in extension_native_spec.cr now cover task
+# budget/effort/format merging and history-container replacement through the
+# actual prepared Messages encoder; ReplyExtras route guards live in core specs.
 
 private alias AnthropicOptions = Crig::Providers::Anthropic::AnthropicOptions
 private alias AnthropicShared = Crig::Providers::Anthropic::AnthropicShared

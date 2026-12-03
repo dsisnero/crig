@@ -50,7 +50,7 @@ module Crig::Examples::ReasoningLoop
 
   def self.build_agent(
     client : Crig::Providers::Anthropic::Client,
-    model : String = Crig::Providers::Anthropic::CLAUDE_3_5_SONNET,
+    model : String = Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
   ) : ReasoningAgent(Crig::Providers::Anthropic::CompletionModel)
     extractor = client.extractor(ChainOfThoughtSteps, model)
       .preamble(CHAIN_OF_THOUGHT_PROMPT)

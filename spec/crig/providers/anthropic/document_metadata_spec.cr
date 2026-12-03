@@ -1,28 +1,18 @@
-require "../../../spec_helper"
+require "../../../support/anthropic_native"
 
-module Crig::Providers::Anthropic
-  describe Content do
-    it "round-trips document metadata and citation configuration through generic content" do
-      wire = Content.from_json_value(JSON.parse(%({
-        "type":"document",
-        "source":{"type":"text","media_type":"text/plain","data":"Hello"},
-        "title":"Doc1",
-        "context":"ctx",
-        "citations":{"enabled":true}
-      })))
-      wire_json = Crig::Providers::OpenAI.build_json_any { |json| wire.to_json(json) }
-      wire_json["title"].as_s.should eq("Doc1")
-      wire_json["context"].as_s.should eq("ctx")
-      wire_json["citations"]["enabled"].as_bool.should be_true
-
-      core = Message.new(Role::User, Crig::OneOrMany(Content).one(wire)).to_core_message
-      document = core.content.first.as(Crig::Completion::UserContent).document.not_nil!
-      document.additional_params.not_nil!["title"].as_s.should eq("Doc1")
-      document.additional_params.not_nil!["citations"]["enabled"].as_bool.should be_true
-
-      replayed = Message.from_core_message(core)
-      replayed_json = Crig::Providers::OpenAI.build_json_any { |json| replayed.to_json(json) }
-      replayed_json["content"][0]["context"].as_s.should eq("ctx")
-    end
+describe "native document metadata" do
+  it "round-trips generic document metadata and citation configuration into Messages" do
+    document = Crig::Completion::Document.new(Crig::Completion::DocumentSourceKind.string("Hello"), Crig::Completion::DocumentMediaType::TXT,
+      additional_params: JSON.parse(%({"title":"Doc1","context":"ctx","citations":{"enabled":true}})))
+    message = Crig::Completion::Message.user([Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::Document, document: document)])
+    stored = Crig::Completion::Message.from_json(message.to_json)
+    restored = stored.content.first.as(Crig::Completion::UserContent).document.not_nil!
+    restored.additional_params.should eq(document.additional_params)
+    body = AnthropicNative.sent(Crig::Completion::Request::CompletionRequest.new(chat_history: [stored], max_tokens: 32))
+    item = body["messages"][0]["content"][0]
+    item["title"].as_s.should eq("Doc1")
+    item["context"].as_s.should eq("ctx")
+    item["citations"]["enabled"].as_bool.should be_true
+    item["source"]["data"].as_s.should eq("Hello")
   end
 end

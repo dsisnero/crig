@@ -570,7 +570,7 @@ module Crig
         # `usage.cache_creation`: the cache writes per lifetime. It is the type
         # the usage decode already reads, which is upstream's one
         # `CacheCreation`.
-        getter cache_creation : Usage::CacheCreation?
+        getter cache_creation : CacheCreation?
         # `usage.service_tier`.
         getter service_tier : String?
         # `usage.inference_geo`: where inference ran.
@@ -589,7 +589,7 @@ module Crig
           @stop_reason : String? = nil,
           @stop_sequence : String? = nil,
           @stop_details : StopDetails? = nil,
-          @cache_creation : Usage::CacheCreation? = nil,
+          @cache_creation : CacheCreation? = nil,
           @service_tier : String? = nil,
           @inference_geo : String? = nil,
           @speed : String? = nil,
@@ -610,7 +610,7 @@ module Crig
             stop_reason: stop.stop_reason,
             stop_sequence: stop.stop_sequence,
             stop_details: fields.reply_typed(raw, "/stop_details", StopDetails),
-            cache_creation: fields.reply_typed(raw, "/usage/cache_creation", Usage::CacheCreation),
+            cache_creation: fields.reply_typed(raw, "/usage/cache_creation", CacheCreation),
             service_tier: fields.reply_text(raw, "/usage/service_tier"),
             inference_geo: fields.reply_text(raw, "/usage/inference_geo"),
             speed: fields.reply_text(raw, "/usage/speed"),

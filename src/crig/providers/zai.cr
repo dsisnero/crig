@@ -233,12 +233,11 @@ module Crig
 
         def initialize(api_key : String | Crig::Wire::Secret, base_url : String, anthropic_version : String, anthropic_betas : Array(String))
           secret = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
-          @inner = Crig::Providers::Anthropic::Client.new(
-            api_key: Crig::Providers::Anthropic::AnthropicKey.new(secret),
-            base_url: Anthropic.normalize_anthropic_base_url(base_url),
-            anthropic_version: anthropic_version,
-            anthropic_betas: anthropic_betas,
-          )
+          config = Crig::Providers::Anthropic::AnthropicConfig.with_key(Crig::Providers::Anthropic::Wire::Dialects::ZAI, secret)
+            .with_base_url(Crig::Providers::Anthropic.normalize_anthropic_base_url(base_url))
+            .with_version(anthropic_version)
+          anthropic_betas.each { |beta| config = config.with_beta(beta) }
+          @inner = Crig::Providers::Anthropic::Client.from_config(config)
         end
 
         def self.builder : AnthropicClientBuilder

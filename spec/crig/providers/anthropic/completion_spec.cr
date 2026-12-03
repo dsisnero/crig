@@ -1,11 +1,10 @@
-require "../../../spec_helper"
+require "../../../support/anthropic_native"
 
-describe Crig::Providers::Anthropic::CacheControl do
-  it "serializes ephemeral cache controls with and without ttl" do
-    Crig::Providers::Anthropic::CacheControl.ephemeral.to_json.should eq(%({"type":"ephemeral"}))
-    Crig::Providers::Anthropic::CacheControl.ephemeral_1h.to_json.should eq(%({"type":"ephemeral","ttl":"1h"}))
+describe "Messages cache option encoding" do
+  it "serializes ephemeral markers with and without ttl" do
+    {Crig::Completion::Options::CacheRetention::Short => JSON.parse(%({"type":"ephemeral"})), Crig::Completion::Options::CacheRetention::Long => JSON.parse(%({"type":"ephemeral","ttl":"1h"}))}.each do |cache, expected|
+      request = AnthropicNative.request(Crig::Completion::Options::GenerationOptions.new(cache: cache))
+      AnthropicNative.sent(request)["cache_control"].should eq(expected)
+    end
   end
-end
-
-describe Crig::Providers::Anthropic::CompletionModel do
 end

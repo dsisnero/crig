@@ -22,7 +22,7 @@ module Crig::Examples::EnumDispatch
 
   def self.anthropic_agent(config : AgentConfig) : Agents
     agent = Crig::Providers::Anthropic::Client.from_env
-      .agent(Crig::Providers::Anthropic::CLAUDE_3_7_SONNET)
+      .agent(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6)
       .name(config.name)
       .preamble(config.preamble)
       .build

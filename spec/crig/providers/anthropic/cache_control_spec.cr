@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 module Crig::Providers::Anthropic
@@ -10,14 +11,12 @@ module Crig::Providers::Anthropic
         .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral","ttl":"1h"}})))
         .build
 
-      payload = AnthropicCompletionRequest.from_params(
-        AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request, prompt_caching: true),
-      ).to_json_value
+      payload = ::AnthropicNative.body(CLAUDE_SONNET_4_6, request, prompt_caching: true)
 
       payload["cache_control"]["ttl"].as_s.should eq("1h")
       payload["tools"].as_a.first["cache_control"]["ttl"].as_s.should eq("1h")
       payload["system"].as_a.last["cache_control"]["ttl"].as_s.should eq("1h")
-      payload["messages"].as_a.last["content"].as_s.should eq("hello")
+      payload["messages"].as_a.last["content"][0]["text"].as_s.should eq("hello")
     end
 
     it "marks the final provider tool when generated and provider tools are combined" do
@@ -27,9 +26,7 @@ module Crig::Providers::Anthropic
         .additional_params(JSON.parse(%({"tools":[{"name":"provider_tool","description":"A provider tool","input_schema":{"type":"object"}}]})))
         .build
 
-      payload = AnthropicCompletionRequest.from_params(
-        AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request, prompt_caching: true),
-      ).to_json_value
+      payload = ::AnthropicNative.body(CLAUDE_SONNET_4_6, request, prompt_caching: true)
 
       payload["tools"].as_a.size.should eq(2)
       payload["tools"].as_a.first["cache_control"]?.should be_nil
@@ -46,9 +43,7 @@ module Crig::Providers::Anthropic
         .additional_params(JSON.parse(%({"cache_control":{"type":"ephemeral","ttl":"1h"}})))
         .build
 
-      payload = AnthropicCompletionRequest.from_params(
-        AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request, prompt_caching: true),
-      ).to_json_value
+      payload = ::AnthropicNative.body(CLAUDE_SONNET_4_6, request, prompt_caching: true)
 
       payload["cache_control"]["ttl"].as_s.should eq("1h")
     end

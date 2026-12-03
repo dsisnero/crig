@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 # A static-prefix cache TTL (upstream `with_static_prefix_cache_ttl`,
@@ -28,14 +29,10 @@ private def static_prefix_payload(
   top_level_cache_control : String? = nil,
   static_prefix_cache_ttl : Crig::Providers::Anthropic::CacheTtl? = nil,
 ) : JSON::Any
-  Crig::Providers::Anthropic::AnthropicCompletionRequest.from_params(
-    Crig::Providers::Anthropic::AnthropicRequestParams.new(
-      Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
-      static_prefix_request(top_level_cache_control),
-      prompt_caching: prompt_caching,
-      static_prefix_cache_ttl: static_prefix_cache_ttl,
-    ),
-  ).to_json_value
+  ::AnthropicNative.body(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
+    static_prefix_request(top_level_cache_control),
+    prompt_caching: prompt_caching,
+    static_prefix_cache_ttl: static_prefix_cache_ttl)
 end
 
 # The `cache_control` of the last content block of the last message, when it
@@ -99,7 +96,7 @@ describe "Anthropic static prefix cache TTL" do
 
     message = error.message.not_nil!
     message.should contain("with_static_prefix_cache_ttl")
-    message.should contain("raw top-level")
+    message.should contain("1-hour top-level cache TTL")
   end
 
   it "accepts a five-minute prefix that matches the automatic default" do

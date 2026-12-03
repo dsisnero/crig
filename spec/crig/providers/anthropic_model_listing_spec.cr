@@ -1,6 +1,6 @@
 require "../../spec_helper"
 
-describe Crig::Providers::Anthropic::AnthropicModelLister do
+describe "Anthropic public native model listing" do
   it "follows and percent-encodes the vendor after_id cursor" do
     requested_paths = [] of String
     http_server = HTTP::Server.new do |context|
@@ -19,10 +19,10 @@ describe Crig::Providers::Anthropic::AnthropicModelLister do
     spawn { http_server.listen }
 
     client = Crig::Providers::Anthropic::Client.new("key", "http://127.0.0.1:#{address.port}")
-    models = Crig::Providers::Anthropic::AnthropicModelLister.new(client).list_all
+    models = client.list_models
 
     models.to_a.map(&.id).should eq(["claude-a", "claude-b"])
-    requested_paths.should eq(["/v1/models", "/v1/models?after_id=weird+id%26x%3D1"])
+    requested_paths.should eq(["/v1/models", "/v1/models?after_id=weird%20id%26x%3D1"])
     http_server.close
   end
 
@@ -37,7 +37,7 @@ describe Crig::Providers::Anthropic::AnthropicModelLister do
     spawn { http_server.listen }
 
     client = Crig::Providers::Anthropic::Client.new("key", "http://127.0.0.1:#{address.port}")
-    models = Crig::Providers::Anthropic::AnthropicModelLister.new(client).list_all
+    models = client.list_models
 
     models.to_a.map(&.id).should eq(["claude-1", "claude-2"])
     requests.should eq(2)
@@ -55,7 +55,7 @@ describe Crig::Providers::Anthropic::AnthropicModelLister do
     spawn { http_server.listen }
 
     client = Crig::Providers::Anthropic::Client.new("key", "http://127.0.0.1:#{address.port}")
-    models = Crig::Providers::Anthropic::AnthropicModelLister.new(client).list_all
+    models = client.list_models
 
     models.to_a.map(&.id).should eq(["claude-a"])
     requests.should eq(1)

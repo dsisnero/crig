@@ -3,12 +3,15 @@ require "uri"
 require "./dialects"
 require "./messages_replay_target"
 require "./messages_body"
+require "./messages_options"
 require "./tool_input_streaming"
 require "./messages_decoder"
 require "./messages_projection"
 require "../../internal/log_target"
 require "../config"
-require "../completion"
+require "../models"
+require "../cache_ttl"
+require "../schema"
 require "../../../wire/wire"
 require "../../../wire/encoded"
 require "../../../wire/descriptor"
@@ -35,13 +38,12 @@ module Crig
           include Crig::Wire::Wire
           include Crig::Completion::Options::Mapper
 
-          # Every option is refused until this wire's provider phase maps it
-          # (Guarantee 1: no wire drops an option silently).
+          # Each adopted dialect maps verified options and refuses unsupported cells.
           def map_options(
             request : Crig::Completion::Request::CompletionRequest,
             fields : Crig::Completion::Options::OptionFields,
           ) : Crig::Completion::Options::OptionMap
-            refuse_unmapped_options(fields, describe.name)
+            MessagesOptions.map(self, request, fields)
           end
 
           alias Op = Crig::Operation::Completion

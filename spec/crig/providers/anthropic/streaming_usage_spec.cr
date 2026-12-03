@@ -25,7 +25,7 @@ SSE
       spawn { http_server.listen }
 
       client = Client.new("test-key", "http://127.0.0.1:#{address.port}")
-      response = client.completion_model(CLAUDE_3_5_SONNET)
+      response = client.completion_model(CLAUDE_SONNET_4_6)
         .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
 
       response.each_item { |_| }
@@ -35,8 +35,8 @@ SSE
       terminal.usage.cached_input_tokens.should eq(0_i64)
       terminal.usage.total_tokens.should eq(9712_i64)
 
-      raw_usage = terminal.raw_response.as(StreamingCompletionResponse).usage
-      cache_creation = raw_usage.cache_creation.not_nil!
+      raw_usage = terminal.raw["usage"]
+      cache_creation = CacheCreation.from_json(raw_usage["cache_creation"].to_json)
       cache_creation.ephemeral_1h_input_tokens.should eq(9366_i64)
       cache_creation.ephemeral_5m_input_tokens.should eq(336_i64)
 
@@ -70,7 +70,7 @@ SSE
       spawn { http_server.listen }
 
       client = Client.new("test-key", "http://127.0.0.1:#{address.port}")
-      response = client.completion_model(CLAUDE_3_5_SONNET)
+      response = client.completion_model(CLAUDE_SONNET_4_6)
         .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
       response.each_item { |_| }
 
@@ -81,10 +81,10 @@ SSE
       terminal.usage.output_tokens.should eq(3_i64)
       terminal.usage.total_tokens.should eq(23_i64)
 
-      raw_usage = terminal.raw_response.as(StreamingCompletionResponse).usage
-      raw_usage.cache_creation_input_tokens.should eq(4_i64)
-      raw_usage.cache_read_input_tokens.should eq(6_i64)
-      raw_usage.cache_creation.not_nil!.ephemeral_1h_input_tokens.should eq(3_i64)
+      raw_usage = terminal.raw["usage"]
+      raw_usage["cache_creation_input_tokens"].as_i64.should eq(4_i64)
+      raw_usage["cache_read_input_tokens"].as_i64.should eq(6_i64)
+      CacheCreation.from_json(raw_usage["cache_creation"].to_json).ephemeral_1h_input_tokens.should eq(3_i64)
 
       http_server.close
     end
@@ -113,7 +113,7 @@ SSE
       spawn { http_server.listen }
 
       client = Client.new("test-key", "http://127.0.0.1:#{address.port}")
-      response = client.completion_model(CLAUDE_3_5_SONNET)
+      response = client.completion_model(CLAUDE_SONNET_4_6)
         .stream(Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello").build)
       response.each_item { |_| }
 

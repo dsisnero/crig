@@ -26,7 +26,7 @@ module Crig::Examples::ReasoningRoundtripTest
     client : Crig::Providers::Anthropic::Client = Crig::Providers::Anthropic::Client.from_env,
   ) : TestAgent(Crig::Providers::Anthropic::CompletionModel)
     TestAgent(Crig::Providers::Anthropic::CompletionModel).new(
-      client.completion_model(Crig::Providers::Anthropic::CLAUDE_4_SONNET),
+      client.completion_model(Crig::Providers::Anthropic::CLAUDE_SONNET_4_6),
       PREAMBLE,
       JSON.parse(%({"thinking":{"type":"enabled","budget_tokens":2048}})),
     )

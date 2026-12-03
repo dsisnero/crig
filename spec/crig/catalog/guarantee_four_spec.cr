@@ -65,12 +65,6 @@ private GUARANTEE4_REGISTERED = {
     count:  90,
     reason: "retired by #2656; plans/v44.md Phase 11 retires them",
   },
-  # Upstream v0.44 keeps only current model ids; these are the port's legacy
-  # spellings of models the catalog no longer lists.
-  "anthropic/completion.cr" => {
-    count:  3,
-    reason: "legacy ids upstream dropped; plans/v44.md Phase 10 re-points them",
-  },
   "mistral/completion.cr" => {
     count:  3,
     reason: "legacy ids upstream dropped; plans/v44.md Phase 11 re-points them",

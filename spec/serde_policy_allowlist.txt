@@ -9,20 +9,6 @@
 # fails the wall, so delete it beside the code it covered.
 
 
-# --- crig/providers/anthropic/streaming.cr
-crig/providers/anthropic/streaming.cr | StreamingEvent.from_json_value(JSON.parse(payload)) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
-crig/providers/anthropic/streaming.cr | Usage.from_json(hash["usage"].to_json), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | JSON.parse(json_str) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
-crig/providers/anthropic/streaming.cr | Citation.from_json(hash["citation"].to_json) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | Content.from_json_value(hash["content_block"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | ContentDelta.from_json_value(hash["delta"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | Content.from_json_value(entry) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | JSON.parse("{}") : JSON.parse(tool_call.input_json) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
-crig/providers/anthropic/streaming.cr | MessageStart.from_json_value(entry) : nil }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | MessageDelta.from_json_value(hash["delta"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/anthropic/streaming.cr | JSON.parse(content_block.to_json) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
-crig/providers/anthropic/streaming.cr | JSON.parse(stream_payload.to_json).to_json) | Anthropic's classify layer: a `data:` payload becomes a `StreamingEvent`, and the tool input it carries is the call's own arguments.
-crig/providers/anthropic/streaming.cr | PartialUsage.from_json(hash["usage"].to_json), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
 
 # --- crig/providers/anthropic/wire/messages_decoder.cr
 crig/providers/anthropic/wire/messages_decoder.cr | JSON.parse(raw) | Inside the shared classify_tagged_frame callback only: decode the classified bytes into raw MessagesEvent fields; routing and corrupt/unknown policy remain in Internal::Wire.

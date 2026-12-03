@@ -11,7 +11,7 @@ module Crig::Providers::Anthropic
         Crig::Completion::Message.user("Now review this other file."),
       ]
 
-      system_texts, chat = split_system_messages_from_history(history, true)
+      system_texts, chat = Wire::MessagesHistory.split(history, true)
 
       system_texts.should be_empty
       chat.size.should eq(3)
@@ -37,7 +37,7 @@ module Crig::Providers::Anthropic
         Crig::Completion::Message.tool_result_with_call_id("toolu_1", "toolu_1", "ok"),
       ]
 
-      system_texts, chat = split_system_messages_from_history(history, true)
+      system_texts, chat = Wire::MessagesHistory.split(history, true)
 
       system_texts.should be_empty
       chat.size.should eq(4)
@@ -52,9 +52,9 @@ module Crig::Providers::Anthropic
         Crig::Completion::Message.system("Answer in Spanish."),
       ]
 
-      system_texts, chat = split_system_messages_from_history(history, true)
+      system_texts, chat = Wire::MessagesHistory.split(history, true)
 
-      system_texts.should eq(["Answer in Spanish."])
+      system_texts.map { |item| item["text"].as_s }.should eq(["Answer in Spanish."])
       chat.map(&.role).map(&.to_s).should eq(["User", "Assistant"])
     end
 
@@ -65,7 +65,7 @@ module Crig::Providers::Anthropic
         Crig::Completion::Message.assistant("I will."),
       ]
 
-      system_texts, chat = split_system_messages_from_history(history, true)
+      system_texts, chat = Wire::MessagesHistory.split(history, true)
 
       system_texts.should be_empty
       chat.map(&.role).map(&.to_s).should eq(["User", "System", "Assistant"])
@@ -78,23 +78,23 @@ module Crig::Providers::Anthropic
         Crig::Completion::Message.system(instruction),
       ]
 
-      system_texts, chat = split_system_messages_from_history(history, true)
+      system_texts, chat = Wire::MessagesHistory.split(history, true)
 
-      system_texts.should eq(["Global history instruction."])
+      system_texts.map { |item| item["text"].as_s }.should eq(["Global history instruction."])
       chat.map(&.role).map(&.to_s).should eq(["User", "System"])
     end
 
     it "hoists a mid-conversation system message on models that do not keep them" do
-      supports_mid_conversation_system_messages?("claude-opus-4-7").should be_false
+      takes_mid_conversation_system?("claude-opus-4-7").should be_false
 
       history = [
         Crig::Completion::Message.user("Review this code."),
         Crig::Completion::Message.system(instruction),
       ]
 
-      system_texts, chat = split_system_messages_from_history(history, false)
+      system_texts, chat = Wire::MessagesHistory.split(history, false)
 
-      system_texts.should eq([instruction])
+      system_texts.map { |item| item["text"].as_s }.should eq([instruction])
       chat.map(&.role).map(&.to_s).should eq(["User"])
     end
   end

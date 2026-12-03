@@ -2,8 +2,7 @@ require "./messages_history"
 require "./messages_cache"
 
 module Crig::Providers::Anthropic::Wire
-  # The configured Messages request encoder. Typed public models still have
-  # their registered Phase 10 retirement; drivers use only this native path.
+  # The Messages request encoder shared by configured and public models.
   class MessagesBody
     alias C = Crig::Completion
 
@@ -69,12 +68,24 @@ module Crig::Providers::Anthropic::Wire
       tools.concat(input.raw_tools)
     end
 
+    private def tool_choice(choice : C::ToolChoice) : JSON::Any
+      case choice.kind
+      in .auto?     then JSON.parse(%({"type":"auto"}))
+      in .none?     then JSON.parse(%({"type":"none"}))
+      in .required? then JSON.parse(%({"type":"any"}))
+      in .specific?
+        names = choice.function_names
+        raise Crig::EncodeError.request("Only one tool may be specified to be used by Claude") unless names.size == 1
+        JSON.parse({"type" => "tool", "name" => names.first}.to_json)
+      end
+    end
+
     private def generation_fields(body : Hash(String, JSON::Any), request : C::Request::CompletionRequest) : Nil
       if temperature = request.temperature
         body["temperature"] = JSON::Any.new(temperature)
       end
       if choice = request.tool_choice
-        body["tool_choice"] = JSON.parse(Anthropic::ToolChoice.from_core(choice).to_json)
+        body["tool_choice"] = tool_choice(choice)
       end
       if schema = request.output_schema
         body["output_config"] = JSON.parse({"format" => {"type" => "json_schema", "schema" => Anthropic.sanitize_schema(schema)}}.to_json)

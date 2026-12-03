@@ -5,9 +5,8 @@ require "../../spec_helper"
 # wire, each option set **alone** either changes the body exactly as its cell says
 # or is refused as an `UnsupportedOption` naming that option.
 #
-# Every cell of every real wire is `Refuse` today: a wire answers
-# `refuse_unmapped_options` until its provider phase maps the option (Phases 8–11),
-# and the phase that maps one changes that cell here to the JSON it sends. The
+# Unadopted wires refuse options until their provider phase supplies a mapping;
+# adopted Anthropic, Cohere and Ollama rows state their actual mapped cells. The
 # fake row below is what proves the comparing cells work — a `Send` that never
 # reaches the body fails, an `Omit` passes only where the cell says "omit", and a
 # `Place` shows up in the base's own write.
@@ -197,7 +196,6 @@ OPENAI_MATRIX_CONFIG  = Crig::Providers::OpenAI::OpenAIConfig.with_key(
 )
 
 private MATRIX_WIRES = [
-  {"anthropic", ANTHROPIC_MATRIX_WIRE},
   {"gcp.gemini", GEMINI_MATRIX_CONFIG.completion("gemini-2.5-flash")},
   {"gcp.gemini interactions", GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")},
   {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
@@ -214,6 +212,14 @@ describe "the option matrix (v0.44 #2750)" do
     MATRIX_WIRES.each do |(name, wire)|
       matrix_check(name, wire, {} of String => JSON::Any, requests, expectations)
     end
+  end
+
+  it "maps Anthropic options on its actual Messages route" do
+    wire = ANTHROPIC_MATRIX_WIRE
+    baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [matrix_refuse, matrix_merge(%({"cache_control":{"type":"ephemeral"}})), matrix_merge(%({"service_tier":"standard_only"})), matrix_refuse,
+                    matrix_omit, matrix_merge(%({"top_p":0.5})), matrix_refuse, matrix_merge(%({"stop_sequences":["END"]}))]
+    matrix_check("anthropic", wire, baseline, matrix_requests, expectations)
   end
 
   it "maps Cohere options on both actual routes" do

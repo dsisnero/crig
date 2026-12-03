@@ -7,11 +7,10 @@ describe Crig::Providers::OpenAI::OpenAIModelLister do
   end
 end
 
-describe Crig::Providers::Anthropic::AnthropicModelLister do
-  it "instantiates with an Anthropic client" do
+describe "Anthropic native model listing constructor" do
+  it "builds the configured listing wire" do
     client = Crig::Providers::Anthropic::Client.new("test-key")
-    lister = Crig::Providers::Anthropic::AnthropicModelLister.new(client)
-    lister.should be_a(Crig::Providers::Anthropic::AnthropicModelLister)
+    client.config.models.should be_a(Crig::Providers::Anthropic::Wire::Models)
   end
 end
 

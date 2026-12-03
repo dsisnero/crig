@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 # Anthropic's document conversion (upstream
@@ -7,10 +8,6 @@ require "../../../spec_helper"
 # with no media type is a PDF), a plain-text document may only be inline string
 # or base64 data, and a document with neither a media type nor a URL is refused
 # for want of one.
-private alias AnthropicContent = Crig::Providers::Anthropic::Content
-private alias AnthropicMessage = Crig::Providers::Anthropic::Message
-private alias DocumentSource = Crig::Providers::Anthropic::DocumentSource
-
 private def rig_document(
   data : Crig::Completion::DocumentSourceKind,
   media_type : Crig::Completion::DocumentMediaType? = nil,
@@ -23,16 +20,15 @@ private def rig_document(
   ])
 end
 
-private def converted_document(message : Crig::Completion::Message) : AnthropicContent
-  converted = AnthropicMessage.from_core_message(message).as(AnthropicMessage)
-  converted.content.first.as(AnthropicContent)
+private def converted_document(message : Crig::Completion::Message) : JSON::Any
+  request = Crig::Completion::Request::CompletionRequest.new(chat_history: [message], max_tokens: 32)
+  AnthropicNative.sent(request)["messages"][0]["content"][0]
 end
 
 private def conversion_error(message : Crig::Completion::Message) : String
-  error = expect_raises(Crig::Completion::MessageError) do
-    AnthropicMessage.from_core_message(message)
-  end
-  error.message.to_s
+  expect_raises(Crig::EncodeError) do
+    Crig::Providers::Anthropic::Wire::MessagesContent.user(message.content.first.as(Crig::Completion::UserContent), Crig::Providers::Internal::WireIds.new([message]))
+  end.message.to_s
 end
 
 describe "Anthropic document conversion" do
@@ -78,19 +74,18 @@ describe "Anthropic document conversion" do
       rig_document(Crig::Completion::DocumentSourceKind.url("https://example.com/doc.txt"), Crig::Completion::DocumentMediaType::TXT)
     )
 
-    error.should contain("Only string or base64 data is supported for plain text documents")
+    error.should contain("Anthropic cannot receive this media in its form")
   end
 
   it "refuses a document with neither a media type nor a URL" do
     conversion_error(rig_document(Crig::Completion::DocumentSourceKind.base64("Zm9v")))
-      .should contain("Document media type is required")
+      .should contain("Anthropic cannot receive this media in its form")
   end
 
   # upstream `test_unsupported_document_type_returns_error`
-  it "refuses a document type Anthropic does not take" do
-    conversion_error(
-      rig_document(Crig::Completion::DocumentSourceKind.string("a,b"), Crig::Completion::DocumentMediaType::CSV)
-    ).should contain("Anthropic only supports PDF and plain text documents")
+  it "sends an inline CSV string as a plain-text document" do
+    value = converted_document(rig_document(Crig::Completion::DocumentSourceKind.string("a,b"), Crig::Completion::DocumentMediaType::CSV))
+    value["source"].should eq(JSON.parse(%({"type":"text","media_type":"text/plain","data":"a,b"})))
   end
 
   # upstream `test_file_id_rig_to_anthropic_conversion`

@@ -1,30 +1,13 @@
-require "./spec_helper"
+require "./support/anthropic_native"
 
-describe "Text Concatenation" do
-  it "anthropic text_response concatenates text blocks without newline separator" do
-    text1 = Crig::Providers::Anthropic::Content.text("hello")
-    text2 = Crig::Providers::Anthropic::Content.text("world")
-    response = Crig::Providers::Anthropic::CompletionResponse.new(
-      [text1, text2],
-      "msg_123",
-      "claude-3-5-sonnet",
-      "assistant",
-      Crig::Providers::Anthropic::Usage.new(0_i64, 0_i64),
-      "end_turn",
-    )
-    response.text_response.should eq("helloworld")
+describe "native Anthropic text concatenation" do
+  it "joins adjacent text blocks without a newline" do
+    response = AnthropicNative.decode([JSON.parse(%({"type":"text","text":"hello"})), JSON.parse(%({"type":"text","text":"world"}))])
+    response.choice.compact_map(&.text.try(&.text)).join.should eq("helloworld")
   end
 
-  it "text_response returns nil when content has no text blocks" do
-    tool_use = Crig::Providers::Anthropic::Content.tool_use("id1", "search", JSON.parse(%({})))
-    response = Crig::Providers::Anthropic::CompletionResponse.new(
-      [tool_use],
-      "msg_123",
-      "claude-3-5-sonnet",
-      "assistant",
-      Crig::Providers::Anthropic::Usage.new(0_i64, 0_i64),
-      "end_turn",
-    )
-    response.text_response.should be_nil
+  it "does not fabricate text for a tool-only reply" do
+    response = AnthropicNative.decode([JSON.parse(%({"type":"tool_use","id":"id1","name":"search","input":{}}))], "tool_use")
+    response.choice.compact_map(&.text).should be_empty
   end
 end

@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 # Phase 4 — Anthropic's boundaries speak the unified error (`plans/v43.md`,
@@ -12,43 +13,15 @@ require "../../../spec_helper"
 module Crig::Providers::Anthropic
   describe "Anthropic error boundaries (slice 5 of the unified error)" do
     describe "reply reading" do
-      it "reports an empty reply outside the legal terminals as a response failure" do
-        response = CompletionResponse.new(
-          [] of Content,
-          "msg_123",
-          CLAUDE_3_5_SONNET,
-          "assistant",
-          Usage.new(input_tokens: 7_i64, output_tokens: 2_i64),
-          stop_reason: "tool_use",
-        )
-
-        error = expect_raises(Crig::ProviderError, /Response contained no message or tool call/) do
-          response.to_crig_response
+      it "keeps empty native terminals without fabricated content" do
+        %w[end_turn tool_use].each do |reason|
+          AnthropicNative.decode([] of JSON::Any, reason).choice.should be_empty
         end
-
-        error.kind.response?.should be_true
       end
 
-      it "keeps an empty end_turn reply as a legal terminal" do
-        response = CompletionResponse.new(
-          [] of Content,
-          "msg_123",
-          CLAUDE_3_5_SONNET,
-          "assistant",
-          Usage.new(input_tokens: 7_i64, output_tokens: 2_i64),
-          stop_reason: "end_turn",
-        )
-
-        response.to_crig_response.choice.should be_empty
-      end
-
-      it "reports a streamed event missing its payload as a response failure" do
-        event = StreamingEvent.new(StreamingEventKind::ContentBlockDelta, index: 0)
-
-        error = expect_raises(Crig::ProviderError, /Missing Anthropic content delta/) do
-          Anthropic.handle_event(event, nil, nil)
-        end
-
+      it "reports a malformed text delta as a response failure" do
+        frames = [JSON.parse(%({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":42}}))]
+        error = expect_raises(Crig::ProviderError, /carries no string/) { MessagesNativeHistory.decode(frames) }
         error.kind.response?.should be_true
       end
 
@@ -60,12 +33,12 @@ module Crig::Providers::Anthropic
         end
         next unless server
         client = Client.new("key", server.base_url)
-        model = client.completion_model(CLAUDE_3_5_SONNET)
+        model = client.completion_model(CLAUDE_SONNET_4_6)
 
         error = expect_raises(Crig::ProviderError) do
           model.stream(
             Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Hi").max_tokens(16).build
-          )
+          ).finish
         end
 
         error.kind.provider_response?.should be_true
@@ -82,7 +55,7 @@ module Crig::Providers::Anthropic
         end
         next unless server
         client = Client.new("key", server.base_url)
-        model = client.completion_model(CLAUDE_3_5_SONNET)
+        model = client.completion_model(CLAUDE_SONNET_4_6)
 
         error = expect_raises(Crig::ProviderError) do
           model.completion(
@@ -100,7 +73,7 @@ module Crig::Providers::Anthropic
     describe "request building" do
       it "refuses a specific tool choice with several names as a request failure" do
         error = expect_raises(Crig::EncodeError, "Only one tool may be specified to be used by Claude") do
-          ToolChoice.from_core(Crig::Completion::ToolChoice.specific(["a", "b"]))
+          AnthropicNative.sent(AnthropicNative.request(tools: [AnthropicNative.tool("a"), AnthropicNative.tool("b")], choice: Crig::Completion::ToolChoice.specific(["a", "b"])))
         end
 
         error.provider_error.kind.request?.should be_true
@@ -108,10 +81,9 @@ module Crig::Providers::Anthropic
 
       it "refuses a request without max_tokens as a request failure" do
         request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hi").build
-        params = AnthropicRequestParams.new(CLAUDE_3_5_SONNET, request)
 
         error = expect_raises(Crig::EncodeError, /max_tokens/) do
-          AnthropicCompletionRequest.from_params(params)
+          AnthropicNative.body("custom-model", request)
         end
 
         error.provider_error.kind.request?.should be_true
@@ -122,10 +94,9 @@ module Crig::Providers::Anthropic
           .max_tokens(16)
           .additional_params(JSON.parse("true"))
           .build
-        params = AnthropicRequestParams.new(CLAUDE_3_5_SONNET, request)
 
-        error = expect_raises(Crig::EncodeError, /additional_params must be a JSON object/) do
-          AnthropicCompletionRequest.from_params(params)
+        error = expect_raises(Crig::EncodeError, /additional_params/) do
+          AnthropicNative.body("custom-model", request)
         end
 
         error.provider_error.kind.request?.should be_true
@@ -136,10 +107,9 @@ module Crig::Providers::Anthropic
           .max_tokens(16)
           .additional_params(JSON.parse(%({"cache_control":{"type":"bogus"}})))
           .build
-        params = AnthropicRequestParams.new(CLAUDE_SONNET_4_6, request)
 
-        error = expect_raises(Crig::EncodeError, /Invalid Anthropic cache_control payload/) do
-          AnthropicCompletionRequest.from_params(params)
+        error = expect_raises(Crig::EncodeError, /cache_control/) do
+          AnthropicNative.body("custom-model", request)
         end
 
         error.provider_error.kind.request?.should be_true

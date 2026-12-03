@@ -1,3 +1,4 @@
+require "./support/anthropic_native"
 require "./spec_helper"
 
 describe "Message::System exhaustive case coverage" do
@@ -12,7 +13,8 @@ describe "Message::System exhaustive case coverage" do
 
   it "anthropic converts System messages to Anthropic Content" do
     msg = Crig::Completion::Message.system("Be helpful.")
-    anthropic_msg = Crig::Providers::Anthropic::Message.from_core_message(msg)
-    anthropic_msg.role.system?.should be_true
+    system, remaining = Crig::Providers::Anthropic::Wire::MessagesHistory.split([msg], false)
+    system.should eq(JSON.parse(%([{"type":"text","text":"Be helpful."}])).as_a)
+    remaining.should be_empty
   end
 end

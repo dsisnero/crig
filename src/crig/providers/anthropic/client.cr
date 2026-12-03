@@ -4,8 +4,10 @@ require "../../client/verify"
 module Crig
   module Providers
     module Anthropic
-      ANTHROPIC_API_BASE_URL   = "https://api.anthropic.com"
-      ANTHROPIC_VERSION_LATEST = "2023-06-01"
+      ANTHROPIC_API_BASE_URL       = "https://api.anthropic.com"
+      ANTHROPIC_VERSION_2023_01_01 = "2023-01-01"
+      ANTHROPIC_VERSION_2023_06_01 = "2023-06-01"
+      ANTHROPIC_VERSION_LATEST     = ANTHROPIC_VERSION_2023_06_01
 
       struct AnthropicBuilder
         getter anthropic_version : String
@@ -125,15 +127,6 @@ module Crig
           end
         end
 
-        struct TransportResponse
-          getter status_code : Int32
-          getter body : String
-          getter headers : HTTP::Headers
-
-          def initialize(@status_code : Int32, @body : String, @headers : HTTP::Headers = HTTP::Headers.new)
-          end
-        end
-
         getter api_key : AnthropicKey
         getter base_url : String
         getter anthropic_version : String
@@ -147,6 +140,9 @@ module Crig
           @anthropic_betas : Array(String) = [] of String,
           @http_client : (HTTP::Client | WrappedTransport)? = nil,
         )
+          if client = @http_client.as?(HTTP::Client)
+            @bound_http_client = BoundHttpClient.new(client)
+          end
         end
 
         def self.new(
@@ -164,8 +160,7 @@ module Crig
         end
 
         def self.from_env : self
-          api_key = Crig::Client.env_required("ANTHROPIC_API_KEY")
-          builder.api_key(api_key).build
+          from_config(AnthropicConfig.from_env)
         end
 
         def self.from_val(input : String) : self
@@ -215,28 +210,6 @@ module Crig
           headers
         end
 
-        def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : TransportResponse
-          all_headers = default_headers
-          headers.each { |key, value| all_headers[key] = value }
-
-          if http_client = @http_client
-            case http_client
-            when WrappedTransport
-              request = HTTP::Request.new("POST", build_uri(path), all_headers, body)
-              response = http_client.send(request, body.to_slice).unwrap
-              response_body = Crig::HttpClient.decode_text(response.body.receive.unwrap)
-              return TransportResponse.new(response.status_code, response_body, response.headers)
-            end
-          end
-
-          response = HTTP::Client.exec("POST", build_uri(path), headers: all_headers, body: body)
-          TransportResponse.new(response.status_code, response.body, response.headers)
-        end
-
-        def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
-        end
-
         # Check that the provider accepts the configured credential (upstream
         # `Client::verify`): the verify wire `GET`s the Messages model list and
         # the reply's status is the answer. A 401 or 403 is the credential's
@@ -245,9 +218,7 @@ module Crig
         def verify : Nil
           Crig::Driver::Model.new(
             Wire::Verify.for_client(self),
-            Crig::Driver::HttpTransport.new(
-              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
-            ),
+            messages_transport,
           ).verify
         end
       end

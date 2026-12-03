@@ -7,7 +7,7 @@ module Crig::Examples::MultiTurnAgentExtended
 
   def self.build_agent(
     client : Crig::Providers::Anthropic::Client,
-    model : String = Crig::Providers::Anthropic::CLAUDE_3_5_SONNET,
+    model : String = Crig::Providers::Anthropic::CLAUDE_SONNET_4_6,
   ) : Crig::Agent(Crig::Providers::Anthropic::CompletionModel)
     Crig::Examples::MultiTurnAgent.build_agent(client, model)
   end

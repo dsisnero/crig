@@ -6,22 +6,22 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 6B.2 — Ollama native/Compatibility Chat round trips
-  (2026-12-02): both public routes, indexed native decoding, incremental thinking,
-  actual saved/tool history replay, original/corpus tests and typed retirement.
+- **Last landed:** feature 6B.3 — Anthropic public Messages round trips
+  (2026-12-02): public unary/SSE/agent/wrapper adoption, native saved/tool history,
+  generation options/cache, exact original/corpus tests and typed retirement.
 - **Current focus:** Phase 6 — history replay, native provenance and citations.
-  Cohere and Ollama public Chat adoption is complete. Remaining public/provider
+  Cohere, Ollama and Anthropic public adoption is complete. Remaining public
   consumers and core storage retain explicit owners.
-- **Next up:** **6B.3 — Anthropic public Messages round trip**: adopt the existing
-  configured native wire through real public consumers, finish portable options/
-  cache policy and retire affected typed readers with original/corpus coverage.
+- **Next up:** **6B.4 — Gemini public GenerateContent round trips**: adopt existing
+  native encoding/decoding through public Gemini/Vertex consumers, finish this
+  protocol's options and retire affected typed readers with original/corpus coverage.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,477 ported / 167 intentional divergences /
-  422 missing; triage ceiling 417. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,516 ported / 167 intentional divergences /
+  383 missing; triage ceiling 378. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -30,7 +30,8 @@ small test batches are checkpoints within a feature, not separate work stages.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Anthropic public Messages](parity/next/anthropic-public-messages-round-trip.md) | **not started** — whole public-family adoption 6B.3, options/cache and typed-reader retirement |
+| [Next: Gemini public GenerateContent](parity/next/gemini-public-generate-content-round-trip.md) | **not started** — whole public-family adoption 6B.4, Gemini/Vertex options and typed retirement |
+| [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama family record](parity/next/ollama-native-round-trip.md) | **complete** — feature 6B.2 evidence, retirement and registered numeric debt |
 | [Cohere family record](parity/next/cohere-native-round-trip.md) | **complete** — feature 6B.1 evidence, retirement and registered numeric debt |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — substantial capabilities and exit conditions for remaining Phases 6–16 |
@@ -47,33 +48,33 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Checkpoint — 2026-12-02:** feature 6B.2 is complete. Ollama's public model
-defaults to `/v1/chat/completions`; explicit native completion uses `/api/chat`.
-Both protocols share the core prepared driver and generic public adapter. Native
-inline thinking streams incrementally; saved current calls/thinking, canonical
-fallbacks, tool results and explicit partial continuations reach the next request.
-The old typed Chat/slot/issuer paths and Nothing credential builder are removed.
+**Checkpoint — 2026-12-02:** feature 6B.3 is complete. Anthropic's public unary,
+SSE, agent and Messages wrappers now share prepared native encoding/decoding.
+Actual saved signed reasoning, tool calls/results and explicit partial continuation
+reach the next request. Portable options/cache policy, strict schema roots and
+extension precedence have exact original coverage. All applicable recordings pass.
+Typed request/content/slot/issuer readers and duplicate listing HTTP are removed.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 6B.3 — Anthropic public Messages round trip.**
-Follow [the complete-family handoff](parity/next/anthropic-public-messages-round-trip.md).
-Configured native Messages already works; adopt that implementation through its
-real public unary/streamed/agent/wrapper consumers, finish options/cache policy,
-exact original/corpus cases and affected typed-reader retirement together.
-Remaining 6B families follow; [6C](parity/feature-chunks.md) owns core storage/
-provider-reader signoff. Full-width provider JSON/Usage remains Phase 9, now
-including Ollama counts/seed; independent Ollama embedding/listing reconciliation
-remains Phase 10. Neither is claimed by the completed Chat family.
+**Pick up next: 6B.4 — Gemini public GenerateContent round trips.**
+Follow [the whole-family handoff](parity/next/gemini-public-generate-content-round-trip.md).
+Adopt existing configured native behavior through actual Gemini/Vertex public
+unary/streamed/agent consumers, portable options and affected typed retirement
+with exact originals/corpus tests. Interactions is a distinct remaining API family;
+6C owns global core storage/provider-reader signoff. Full-width provider JSON/Usage
+remains Phase 9, now including Anthropic counters/cache splits. Independent
+non-chat reconciliation remains with its provider phase.
 
-All four gates and no-codegen build pass: 732 lint files, 5,415 examples,
-4,066 rows. Logs: `temp/verification/ollama-gates-2026-12-02.log` and
-`ollama-build-2026-12-02.log` in that directory. Cache is off-volume; no gate
-process is running. Inventory: 3,477 ported / 167 divergences / 422 missing;
-ceiling 417. Thirty-six exact rows close in this feature.
+All four gates and no-codegen build pass: 739 lint files, 5,593 examples,
+4,066 inventory rows. Logs: `temp/verification/anthropic-gates-2026-12-02.log`
+and `anthropic-build-2026-12-02.log` in that directory. Cache is off-volume;
+no gate process is running.
+Inventory: 3,516 ported / 167 divergences / 383 missing; ceiling 378.
+Thirty-nine exact rows close in this feature.
 
 ### Work size and execution rule
 
@@ -102,7 +103,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **732 lint files; 5,415 examples; 4,066 inventory rows**.
+Last measured green: **739 lint files; 5,593 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

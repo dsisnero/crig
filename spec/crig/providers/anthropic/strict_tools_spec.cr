@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 module Crig::Providers::Anthropic
@@ -30,9 +31,7 @@ module Crig::Providers::Anthropic
         .additional_params(JSON.parse(%({"tools":[{"type":"mcp_toolset","name":"remote_tools"}]})))
         .build
 
-      payload = AnthropicCompletionRequest.from_params(
-        AnthropicRequestParams.new(CLAUDE_3_5_SONNET, request, false, true),
-      ).to_json_value
+      payload = ::AnthropicNative.body(CLAUDE_SONNET_4_6, request, false, true)
 
       payload["tools"][0]["strict"].as_bool.should be_true
       payload["tools"][0]["input_schema"]["additionalProperties"].as_bool.should be_false
@@ -41,7 +40,7 @@ module Crig::Providers::Anthropic
     end
 
     it "exposes strict tools as an Anthropic model opt-in" do
-      model = CompletionModel.make(Client.new("test-key"), CLAUDE_3_5_SONNET).with_strict_tools
+      model = CompletionModel.make(Client.new("test-key"), CLAUDE_SONNET_4_6).with_strict_tools
       model.strict_tools?.should be_true
     end
   end

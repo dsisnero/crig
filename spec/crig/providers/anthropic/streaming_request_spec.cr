@@ -1,3 +1,4 @@
+require "../../../support/anthropic_native"
 require "../../../spec_helper"
 
 module Crig::Providers::Anthropic
@@ -9,13 +10,11 @@ module Crig::Providers::Anthropic
         .max_tokens(64_i64)
         .build
 
-      payload = AnthropicCompletionRequest.from_params(
-        AnthropicRequestParams.new("claude-opus-4-8", request),
-      ).to_json_value
+      payload = ::AnthropicNative.body("claude-opus-4-8", request)
 
       payload["system"]?.should be_nil
       payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "user", "system"])
-      payload["messages"].as_a[2]["content"].as_s.should eq("Require explicit type annotations.")
+      payload["messages"].as_a[2]["content"][0]["text"].as_s.should eq("Require explicit type annotations.")
     end
 
     it "keeps Claude 4.8 system messages immediately before assistant turns" do
@@ -26,19 +25,16 @@ module Crig::Providers::Anthropic
         .max_tokens(64_i64)
         .build
 
-      payload = AnthropicCompletionRequest.from_params(AnthropicRequestParams.new("claude-opus-4-8", request)).to_json_value
+      payload = ::AnthropicNative.body("claude-opus-4-8", request)
 
       payload["system"]?.should be_nil
       payload["messages"].as_a.map { |message| message["role"].as_s }.should eq(["user", "system", "assistant", "user"])
     end
 
     it "keeps Claude 4.8 system messages after assistant server tool replay" do
-      raw_tool = JSON.parse(%({"anthropic_content":{"type":"server_tool_use","id":"srvtoolu_01","name":"web_search","input":{"query":"clear daytime sky color"}}}))
-      assistant_content = [Crig::Completion::AssistantContent.text("", raw_tool)] of Crig::Completion::UserContent | Crig::Completion::AssistantContent
-      assistant = Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::Assistant,
-        assistant_content,
-      )
+      wire = AnthropicNative.wire("claude-opus-4-8")
+      items = JSON.parse(%([{"type":"server_tool_use","id":"srvtoolu_01","name":"web_search","input":{"query":"clear daytime sky color"}},{"type":"web_search_tool_result","tool_use_id":"srvtoolu_01","content":[]}])).as_a
+      assistant = AnthropicNative.decode(items, wire: wire).message.not_nil!
       request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Ignored")
         .message(assistant)
         .message(Crig::Completion::Message.system("Answer in Spanish."))
@@ -46,7 +42,7 @@ module Crig::Providers::Anthropic
         .max_tokens(64_i64)
         .build
 
-      payload = AnthropicCompletionRequest.from_params(AnthropicRequestParams.new("claude-opus-4-8", request)).to_json_value
+      payload = ::AnthropicNative.body("claude-opus-4-8", request)
 
       payload["system"]?.should be_nil
       messages = payload["messages"].as_a
@@ -101,11 +97,9 @@ SSE
         .max_tokens(64_i64)
         .build
 
-      payload = AnthropicCompletionRequest.from_params(
-        AnthropicRequestParams.new(CLAUDE_OPUS_4_6, request),
-      ).to_json_value
+      payload = ::AnthropicNative.body(CLAUDE_OPUS_4_6, request)
 
-      payload["system"].as_a.map { |entry| entry["text"].as_s }.should eq(["System prompt", "Mid-conversation instruction"])
+      payload["system"].as_a.map { |entry| entry["text"].as_s }.should eq(["System prompt\n\nMid-conversation instruction"])
       messages = payload["messages"].as_a
       messages.size.should eq(3)
       messages[0]["role"].as_s.should eq("user")

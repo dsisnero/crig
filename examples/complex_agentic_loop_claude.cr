@@ -2,7 +2,7 @@ require "../src/crig"
 
 module Crig::Examples::ComplexAgenticLoopClaude
   ANTHROPIC_BETA = "token-efficient-tools-2025-02-19"
-  MODEL          = Crig::Providers::Anthropic::CLAUDE_3_7_SONNET
+  MODEL          = Crig::Providers::Anthropic::CLAUDE_SONNET_4_6
   QUERY          = <<-TEXT
                    I'm a small business owner looking to reduce my company's carbon footprint.
                    We have 25 employees in a 5000 sq ft office space and a small fleet of 5 delivery vehicles.

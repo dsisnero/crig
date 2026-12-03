@@ -35,6 +35,7 @@ module Crig
           @betas : Array(String) = [] of String,
           @dialect : Wire::Dialect = Wire::Dialects::ANTHROPIC,
         )
+          @base_url = Wire.normalize_base_url(@base_url)
           @api_key = api_key.is_a?(Crig::Wire::Secret) ? api_key : Crig::Wire::Secret.from(api_key)
         end
 
