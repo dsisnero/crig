@@ -2,7 +2,6 @@ require "json"
 require "./shared"
 require "./flow"
 require "../operation/call_fragment"
-require "../operation/if_malformed"
 require "../streaming/event"
 
 module Crig
@@ -45,110 +44,8 @@ module Crig
         @shared.fold.origin
       end
 
-      #
-      # Upstream hands out move-only part handles so a fragment cannot precede
-      # its part's start; Crystal returns the part's slot instead, and the
-      # fold ignores a write to a slot it did not open (documented divergence).
-      def open_text : Int32
-        @shared.fold.open_text
-      end
-
-      def write_text(slot : Int32, text : String) : Nil
-        @shared.fold.write_text(@shared.items, slot, text)
-      end
-
-      def end_text(slot : Int32) : Nil
-        @shared.fold.end_text(@shared.items, slot)
-      end
-
-      def open_reasoning : Int32
-        @shared.fold.open_reasoning
-      end
-
-      def write_reasoning(slot : Int32, text : String) : Nil
-        @shared.fold.write_reasoning(@shared.items, slot, text)
-      end
-
-      def end_reasoning(slot : Int32, seal : Crig::Operation::Seal) : Nil
-        @shared.fold.end_reasoning(@shared.items, slot, seal)
-      end
-
-      def reasoning_block(reasoning : Crig::Completion::Reasoning) : Nil
-        @shared.fold.reasoning_block(@shared.items, reasoning)
-      end
-
-      def open_call(id : String, name : String, item_id : String? = nil, provider_issued : Bool = false) : Int32
-        @shared.fold.open_call(id, name, item_id, provider_issued)
-      end
-
-      # Writer: buffer one fragment of the tool call the provider streams
-      # under `index`.
-      def call_fragment(index : Int32, fragment : Crig::Operation::CallFragment) : Nil
-        @shared.fold.call_fragment(index, fragment)
-      end
-
-      # The wire indices of the buffered calls, in order.
-      def pending_calls : Array(Int32)
-        @shared.fold.pending_calls
-      end
-
-      # The provider id of the buffered call at `index`, when it has one.
-      def pending_id(index : Int32) : String?
-        @shared.fold.pending_id(index)
-      end
-
-      # The tool name the buffered call at `index` has so far.
-      def pending_name(index : Int32) : String
-        @shared.fold.pending_name(index)
-      end
-
-      # Whether the buffered call at `index` has argument bytes or announced
-      # arguments.
-      def pending_has_arguments(index : Int32) : Bool
-        @shared.fold.pending_has_arguments(index)
-      end
-
-      # Arguments the provider announced for the buffered call at `index`.
-      def announce_pending(index : Int32, arguments : JSON::Any) : Nil
-        @shared.fold.announce_pending(index, arguments)
-      end
-
-      # Attach a signature and metadata to the buffered call the provider
-      # names `provider_id`; what it already has wins.
-
-      # Attach a signature and metadata to the buffered call at `index`; the
-      # incoming values win.
-
-      # Close the buffered call at `index`: it becomes visible.
-      def close_pending(index : Int32, if_malformed : Crig::Operation::IfMalformed = Crig::Operation::IfMalformed::Fail) : Nil
-        @shared.fold.close_pending(@shared.items, index, if_malformed)
-      end
-
-      # Drop the buffered call at `index`: it never becomes visible.
-      def drop_pending(index : Int32) : Nil
-        @shared.fold.drop_pending(index)
-      end
-
-      def push_arguments(slot : Int32, fragment : String) : Nil
-        @shared.fold.push_arguments(slot, fragment)
-      end
-
-      def close_call(slot : Int32) : Nil
-        @shared.fold.close_call(@shared.items, slot)
-      end
-
-      def abandon_call(slot : Int32) : Nil
-        @shared.fold.abandon_call(slot)
-      end
-
-      def tool_call(call : Crig::Completion::ToolCall) : Nil
-        @shared.fold.write_call(@shared.items, call)
-      end
-
-      def image(image : Crig::Completion::Image) : Nil
-        @shared.fold.write_image(@shared.items, image)
-      end
-
+      # A whole content part the fold publishes as its events (upstream's
+      # indexed writer `write_content`), keeping its native item.
       def content(content : Crig::Completion::AssistantContent) : Nil
         @shared.fold.write_content(@shared.items, content)
       end

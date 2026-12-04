@@ -68,18 +68,21 @@ module HistoryFold
         end
         return writer.end(finish(event.payload))
       in .reasoning?
-        slot = writer.open_reasoning
-        writer.write_reasoning(slot, event.payload.as_s)
-        writer.end_reasoning(slot, Crig::Operation::Seal.new)
+        index = writer.fresh_index
+        writer.open(index, Crig::Operation::Block.reasoning, JSON::Any.new(nil))
+        writer.push(index, event.payload.as_s)
+        writer.finish(index)
       in .text?
-        slot = writer.open_text
-        writer.write_text(slot, event.payload.as_s)
-        writer.end_text(slot)
+        index = writer.fresh_index
+        writer.open(index, Crig::Operation::Block.text, JSON::Any.new(nil))
+        writer.push(index, event.payload.as_s)
+        writer.finish(index)
       in .call?
         call = event.payload
-        writer.tool_call(Crig::Completion::ToolCall.from_wire(
+        writer.content(Crig::Completion::AssistantContent.tool_call(
           call["id"].as_s,
-          Crig::Completion::ToolFunction.new(call["name"].as_s, call["arguments"])))
+          call["name"].as_s,
+          call["arguments"]))
       in .end?
         return writer.end(finish(event.payload))
       end

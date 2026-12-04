@@ -28,7 +28,7 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
   CompletionSpecOut::Type,
 )
   def initialize
-    @slot = nil.as(Int32?)
+    @index = nil.as(UInt64?)
   end
 
   def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(Crig::Streaming::StreamEvent)
@@ -44,13 +44,15 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
   def decode(event : Crig::Streaming::StreamEvent, writer : CompletionSpecOut::Type) : Crig::Wire::Flow
     case event.event
     in .start?
-      @slot = writer.open_text
+      index = writer.fresh_index
+      @index = index
+      writer.open(index, Crig::Operation::Block.text, JSON::Any.new(nil))
     in .text?
       text = event.text || return Crig::Wire::Flow::More
-      slot = @slot || raise "the reply wrote text before its part started"
+      index = @index || raise "the reply wrote text before its part started"
       case text
       when "end"
-        writer.end_text(slot)
+        writer.finish(index)
         writer.end(Crig::Operation::Finish.new(
           usage: Crig::Completion::Usage.new(total_tokens: 3_i64),
           reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
@@ -62,7 +64,7 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
       when "fail"
         raise Crig::ProviderError.provider("provider down")
       else
-        writer.write_text(slot, text)
+        writer.push(index, text)
       end
     in .reasoning?, .arguments?, .end?
     end

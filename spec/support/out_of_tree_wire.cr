@@ -50,7 +50,9 @@ module OutOfTreeSpec
   end
 
   class VendorDecoder < Crig::Wire::Decoder(Crig::Operation::Completion, Frame, Frame, CompletionSpecOut::Type)
-    @text_slot : Int32?
+    def initialize
+      @indices = {} of Int32 => UInt64
+    end
 
     def classify(frame : Frame) : Crig::Wire::WireEvent(Frame)
       Crig::Wire::WireEvent(Frame).known(frame)
@@ -60,19 +62,18 @@ module OutOfTreeSpec
       frame = event
       case frame.kind
       in .text?
-        slot = @text_slot || (@text_slot = writer.open_text)
-        writer.write_text(slot, frame.text)
+        writer.run(Crig::Operation::Block.text, frame.text)
       in .call?
-        writer.call_fragment(frame.index, Crig::Operation::CallFragment.new(
+        # The vendor's own index names the writer item once it is seen.
+        index = @indices[frame.index] ||= writer.fresh_index
+        writer.fragment(index, Crig::Operation::CallFragment.new(
           id: frame.id, name: frame.name, arguments: frame.arguments,
         ))
       in .done?
-        if slot = @text_slot
-          writer.end_text(slot)
-        end
+        writer.end_run
         # Upstream's finish_open: close buffered indices in their opening
         # order, including the call whose id arrived after its arguments.
-        writer.pending_calls.each { |index| writer.close_pending(index) }
+        @indices.values.sort!.each { |index| writer.finish(index) }
         return writer.end(Crig::Operation::Finish.new(
           reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls),
         ))

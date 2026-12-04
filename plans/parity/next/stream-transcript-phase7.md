@@ -1,7 +1,7 @@
 # Feature record: stream/transcript contract (Phase 7)
 
-**Status: 7A and 7B landed (2026-12-04); 7C (slot retirement), 7D (agent stream items)
-and 7E (runtime envelopes) remain.** Pin: rig-core v0.44.0
+**Status: 7A, 7B and 7C landed (2026-12-04); 7D (agent stream items) and 7E (runtime
+envelopes) remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
@@ -70,24 +70,24 @@ the unrelated `.env.enc.json` or `shard.lock` changes.
   `spec/crig/streaming/relayed_spec.cr` (origin first, fold origin taken, label kept without
   one) and the full suite (5,443 examples).
 
-## 7C — retire the legacy slot writer (next)
+## 7C — the legacy slot writer retired (complete)
 
-- The bus writer was the last product consumer of `Turn`'s slot API. Delete it and its
-  `Wire::Out` doors: `open_text`/`write_text`/`end_text`, `open_reasoning`/`write_reasoning`/
-  `end_reasoning`, `reasoning_block`, `open_call`/`push_arguments`/`close_call`/`abandon_call`,
-  `write_call`, `write_image`, the pending-call doors (`pending_calls`/`pending_id`/
-  `pending_name`/`pending_has_arguments`/`announce_pending`/`close_pending`/`drop_pending`) and
-  the `TextDraft`/`ReasoningDraft`/`CallDraft`/`@drafts`/`@pending`/`@provider_ids` state.
-  Keep `@open_text`/`@open_reasoning` (the fold's partial reads them) and `next_part`.
-- Migrate the three spec decoders still on the slot doors
-  (`spec/support/{wire_completion,prepared_completion,history_fold}.cr`) to
-  `fresh_index`/`open`/`push`/`finish`/`whole`/`content`, and `spec/crig/operation/completion_spec.cr`
-  with them.
-- Keep `spec/crig/operation/{completion,pending_calls,fragment_reconciliation}_spec.cr`,
-  `spec/crig/streaming/{event,delivered}_spec.cr`, the provider decoder/fold suites and the
-  serve suites green.
+- `Turn`'s slot/pending writer is deleted with its `Wire::Out` doors: the text/reasoning open,
+  write and end calls, `reasoning_block`, the call open/push/close/abandon calls, `write_call`,
+  `write_image`, `call_fragment` and every pending-call door, plus the v0.43-only `Pending`,
+  `Seal` and `IfMalformed` types and their files.
+- The three spec decoders on the slot doors now use the indexed protocol
+  (`fresh_index`/`open`/`push`/`finish`/`restate`/`write_content`/`run`), the out-of-tree vendor
+  decoder maps its own frame indices onto writer indices, and
+  `spec/crig/operation/completion_spec.cr` states the pinned writer contract (including a
+  malformed call kept with `invalid_arguments` instead of failing the reply).
+- `spec/crig/operation/pending_calls_spec.cr` retired with the API it described; its cells live
+  in `spec/crig/operation/indexed_writer_{spec,lifecycle,sequence,routing}_spec.cr`. Two ledger
+  refs were re-pointed from it to the routing spec.
+- `Turn#close_open` is the indexed run closure (the active run completes, everything else is cut
+  short), and `@open_text`/`@open_reasoning` remain the fold's partial state.
 
-## 7D — agent stream item contracts
+## 7D — agent stream item contracts (next)
 
 - `Crig::MultiTurnStreamItem` (`src/crig/agent/prompt_request/streaming.cr`) has no JSON door in
   either direction; upstream is `#[serde(tag = "type", rename_all = "camelCase")]` over newtype

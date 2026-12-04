@@ -55,10 +55,9 @@ describe Crig::Operation::Turn do
   it "folds the parts with the provider's end" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_text
-    turn.write_text(items, slot, "Hello")
-    turn.write_text(items, slot, " world")
-    turn.end_text(items, slot)
+    turn.run_item(items, Crig::Operation::Block.text, "Hello")
+    turn.run_item(items, Crig::Operation::Block.text, " world")
+    turn.end_run(items)
     completion_absorb(turn, items)
 
     response = turn.finish(
@@ -85,16 +84,17 @@ describe Crig::Operation::Turn do
   it "orders the choice by the position its parts started" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    before = turn.open_text
-    turn.write_text(items, before, "before")
-    turn.end_text(items, before)
-    turn.write_call(items, Crig::Completion::ToolCall.from_wire("call_1", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":1})))))
-    reasoning = turn.open_reasoning
-    turn.write_reasoning(items, reasoning, "thinking")
-    turn.end_reasoning(items, reasoning)
-    after = turn.open_text
-    turn.write_text(items, after, "after")
-    turn.end_text(items, after)
+    turn.run_item(items, Crig::Operation::Block.text, "before")
+    turn.end_run(items)
+    turn.write_content(
+      items,
+      Crig::Completion::AssistantContent.tool_call(
+        "call_1", "lookup", JSON.parse(%({"q":1}))),
+    )
+    turn.run_item(items, Crig::Operation::Block.reasoning, "thinking")
+    turn.end_run(items)
+    turn.run_item(items, Crig::Operation::Block.text, "after")
+    turn.end_run(items)
     completion_absorb(turn, items)
 
     response = turn.finish(Crig::Operation::Finish.new, completion_reply)
@@ -105,10 +105,13 @@ describe Crig::Operation::Turn do
   it "keeps the parts that ended before an error" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_text
-    turn.write_text(items, slot, "answer")
-    turn.end_text(items, slot)
-    turn.write_call(items, Crig::Completion::ToolCall.from_wire("call_1", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":1})))))
+    turn.run_item(items, Crig::Operation::Block.text, "answer")
+    turn.end_run(items)
+    turn.write_content(
+      items,
+      Crig::Completion::AssistantContent.tool_call(
+        "call_1", "lookup", JSON.parse(%({"q":1}))),
+    )
     completion_absorb(turn, items)
 
     partial = turn.partial(nil, completion_reply)
@@ -120,8 +123,7 @@ describe Crig::Operation::Turn do
   it "reports the text taken of a part still open in a partial" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_text
-    turn.write_text(items, slot, "kept")
+    turn.run_item(items, Crig::Operation::Block.text, "kept")
     completion_absorb(turn, items)
 
     turn.partial(nil, completion_reply).choice.size.should eq(1)
@@ -134,10 +136,9 @@ describe Crig::Operation::Turn do
   it "folds streamed reasoning as the turn's own canonical reasoning text" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_reasoning
-    turn.write_reasoning(items, slot, "think")
-    turn.write_reasoning(items, slot, "ing")
-    turn.end_reasoning(items, slot)
+    turn.run_item(items, Crig::Operation::Block.reasoning, "think")
+    turn.run_item(items, Crig::Operation::Block.reasoning, "ing")
+    turn.end_run(items)
     completion_absorb(turn, items)
 
     reasoning = turn.snapshot.first
@@ -149,10 +150,9 @@ describe Crig::Operation::Turn do
   it "lets a restated reasoning part supersede the fragments" do
     items = completion_items
     turn = Crig::Operation::Turn.new("anthropic")
-    slot = turn.open_reasoning
-    turn.write_reasoning(items, slot, "streamed")
-    restated = Crig::Completion::Reasoning.new("whole")
-    turn.end_reasoning(items, slot, Crig::Operation::Seal.new(id: "rs_1", restated: restated))
+    index = turn.run_item(items, Crig::Operation::Block.reasoning, "streamed")
+    turn.restate_item(index, "whole")
+    turn.close_item(items, index, true)
     completion_absorb(turn, items)
 
     reasoning = turn.snapshot.first.reasoning.not_nil!
@@ -162,35 +162,30 @@ describe Crig::Operation::Turn do
   it "drops a text part with neither text nor metadata" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_text
-    turn.end_text(items, slot)
+    index = turn.fresh_index
+    turn.open_item(items, index, Crig::Operation::Block.text, JSON::Any.new(nil))
+    turn.close_item(items, index, false)
     completion_absorb(turn, items)
 
     turn.snapshot.should be_empty
     items.should be_empty
   end
 
-  it "fails the reply for a closed call whose arguments do not parse" do
+  it "keeps a malformed call's bytes without failing the reply" do
+    # Upstream's indexed writer reads a call's arguments with
+    # `ToolFunction::parse`, so malformed ones never fail the reply: the call
+    # becomes visible with no parsed arguments and retains its raw text.
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_call("call_1", "lookup")
-    turn.push_arguments(slot, "{not json")
-
-    expect_raises(Crig::ProviderError) do
-      turn.close_call(items, slot)
-    end
-  end
-
-  it "delivers an empty object for a superseded malformed call" do
-    items = completion_items
-    turn = Crig::Operation::Turn.new("openai")
-    slot = turn.open_call("call_1", "lookup")
-    turn.push_arguments(slot, "{not json")
-    turn.close_call(items, slot, Crig::Operation::IfMalformed::EmptyObject)
+    index = turn.fresh_index
+    turn.open_item(items, index, Crig::Operation::Block.call(Crig::Completion::CallId.from_wire("call_1"), "lookup"), JSON::Any.new(nil))
+    turn.push_item(items, index, "{not json")
+    turn.close_item(items, index, true)
     completion_absorb(turn, items)
 
     call = turn.snapshot.first.tool_call.not_nil!
     call.function.arguments.should eq(JSON.parse("{}"))
+    call.function.invalid_arguments.should eq("{not json")
   end
 
   it "reads the reply id the end states into its origin" do
@@ -207,10 +202,12 @@ describe Crig::Operation::Turn do
   it "closes every part still open, in the order it opened" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
-    first = turn.open_text
-    turn.write_text(items, first, "one")
-    second = turn.open_text
-    turn.write_text(items, second, "two")
+    first = turn.fresh_index
+    turn.open_item(items, first, Crig::Operation::Block.text, JSON::Any.new(nil))
+    turn.push_item(items, first, "one")
+    second = turn.fresh_index
+    turn.open_item(items, second, Crig::Operation::Block.text, JSON::Any.new(nil))
+    turn.push_item(items, second, "two")
     turn.close_open(items)
     completion_absorb(turn, items)
 

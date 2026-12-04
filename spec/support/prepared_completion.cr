@@ -36,7 +36,7 @@ module PreparedParity
   end
 
   class Decoder < Crig::Wire::Decoder(Crig::Operation::Completion, Crig::Streaming::StreamEvent, Crig::HttpClient::WireFrame, CompletionSpecOut::Type)
-    @slot : Int32? = nil
+    @index : UInt64? = nil
 
     def initialize(@finish : Crig::Operation::Finish)
     end
@@ -49,13 +49,15 @@ module PreparedParity
     def decode(event : Crig::Streaming::StreamEvent, writer : CompletionSpecOut::Type) : Crig::Wire::Flow
       text = event.text || ""
       if text == "start"
-        @slot = writer.open_text
+        index = writer.fresh_index
+        @index = index
+        writer.open(index, Crig::Operation::Block.text, JSON::Any.new(nil))
       elsif text == "end"
-        writer.end_text(@slot || raise "slot")
+        writer.finish(@index || raise "index")
         writer.end(@finish)
         return Crig::Wire::Flow::Ended
       else
-        writer.write_text((@slot || raise("slot")), text)
+        writer.push((@index || raise "index"), text)
       end
       Crig::Wire::Flow::More
     end
