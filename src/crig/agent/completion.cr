@@ -1,25 +1,4 @@
 module Crig
-  DEFAULT_OUTPUT_TOOL_NAME = "final_result"
-
-  def self.tool_choice_permits_output_tool(tool_choice : Completion::ToolChoice?) : Bool
-    case tool_choice
-    when nil
-      true
-    when Completion::ToolChoice
-      tool_choice.auto? || tool_choice.required?
-    else
-      false
-    end
-  end
-
-  def self.output_tool_callable(tool_choice : Completion::ToolChoice?, output_tool_name : String) : Bool
-    if tool_choice.try(&.specific?)
-      tool_choice.try(&.function_names).try(&.includes?(output_tool_name)) || false
-    else
-      tool_choice_permits_output_tool(tool_choice)
-    end
-  end
-
   def self.resolve_output_mode(
     has_schema : Bool,
     has_executable_tools : Bool,
@@ -48,16 +27,6 @@ module Crig
   # Whether a tool choice forces a specific tool (`Required` or `Specific`).
   def self.forced_tool_choice?(tool_choice : Completion::ToolChoice?) : Bool
     tool_choice.try(&.required?) || tool_choice.try(&.specific?) || false
-  end
-
-  def self.pick_output_tool_name(executable_tool_names : Set(String)) : String
-    name = DEFAULT_OUTPUT_TOOL_NAME
-    suffix = 1_u32
-    while executable_tool_names.includes?(name)
-      name = "#{DEFAULT_OUTPUT_TOOL_NAME}_#{suffix}"
-      suffix += 1
-    end
-    name
   end
 
   private def self.active_tools_hint(active_tools_caused : Bool) : String
@@ -176,7 +145,8 @@ module Crig
       output_mode : OutputMode,
       committed_output_tool : String?,
       patch : RequestPatch?,
-      output_tool_description : String = "Structured output",
+      output_tool_description : String = Crig::StructuredOutput::OUTPUT_TOOL_DESCRIPTION,
+      augment_output_preamble : Bool = true,
     ) : self
       # Apply patch overrides
       effective_preamble = patch.try(&.preamble) || preamble
@@ -218,31 +188,69 @@ module Crig
         effective_preamble = effective_preamble ? "#{effective_preamble}\n\n#{line}" : line
       end
 
-      # Resolve the effective output mode (upstream resolve_output_mode).
+      # Resolve the effective output mode (upstream `prepare_request`). The
+      # synthetic output tool is named against the full advertised set, and the
+      # mode is resolved against that exact name so a `Specific` choice can
+      # permit it. A committed name prevents changing output mode mid-run.
+      effective_tool_defs = tool_defs.dup
+      executable_names = effective_tool_defs.map(&.name.to_s).to_set
+      pre_filter = patch.try(&.active_tools).try(&.to_set)
+      candidate_output_tool = if !unforced_native && (committed = committed_output_tool)
+                                committed
+                              else
+                                taken = pre_filter || executable_names
+                                StructuredOutput.output_tool_name { |name| taken.includes?(name) }
+                              end
+
       has_schema = !output_schema.nil?
-      has_executable_tools = !tool_defs.empty?
-      choice_permits = Crig.tool_choice_permits_output_tool(effective_choice)
-      committed_callable = if !unforced_native && (oname = committed_output_tool)
-                             Crig.output_tool_callable(effective_choice, oname)
-                           else
-                             false
-                           end
-      resolved_mode = Crig.resolve_output_mode(
-        has_schema,
-        has_executable_tools,
-        choice_permits || committed_callable,
-        composes_native,
-        output_mode,
-      )
+      resolved_mode = if !unforced_native && committed_output_tool && has_schema
+                        OutputMode::Tool
+                      else
+                        Crig.resolve_output_mode(
+                          has_schema,
+                          !executable_names.empty?,
+                          !unforced_native &&
+                          StructuredOutput.output_tool_callable(effective_choice, candidate_output_tool),
+                          composes_native,
+                          output_mode,
+                        )
+                      end
       resolved_mode = OutputMode::Native if unforced_native
 
-      # Build tool definitions, adding output tool if configured
-      effective_tool_defs = tool_defs.dup
-      output_tool_name = (unforced_native ? nil : committed_output_tool) || begin
-        if resolved_mode.tool?
-          Crig.pick_output_tool_name(effective_tool_defs.map(&.name.to_s).to_set)
-        end
+      output_tool_name = resolved_mode.tool? ? candidate_output_tool : nil
+
+      # A later real tool may collide with a pinned output name; reject it
+      # before a real tool call can be mistaken for run finalization.
+      if (name = output_tool_name) && executable_names.includes?(name)
+        raise Crig::ProviderError.request(
+          "real tool `#{name}` conflicts with the structured-output tool reserved for this run; " \
+          "rename or remove the real tool, exclude it with `active_tools`, or make it visible " \
+          "before starting a new run so Rig can reserve a different output-tool name")
       end
+
+      # What the model is told about answering: the output-tool augmentation in
+      # tool mode, the prompted-JSON instruction in prompted mode.
+      instruction = case resolved_mode
+                    in .tool?
+                      if augment_output_preamble && (name = output_tool_name)
+                        StructuredOutput.output_tool_augmentation(name)
+                      end
+                    in .prompted?
+                      output_schema.try do |schema|
+                        StructuredOutput.prompted_augmentation(
+                          Crig::JSONUtils.to_canonical_string(schema))
+                      end
+                    in .native?, .auto?
+                      nil
+                    end
+      if instruction
+        effective_preamble = if base = effective_preamble
+                               "#{base}#{StructuredOutput::AUGMENTATION_SEPARATOR}#{instruction}"
+                             else
+                               instruction
+                             end
+      end
+
       if (name = output_tool_name) && (schema = output_schema)
         effective_tool_defs << Completion::ToolDefinition.new(
           name: name,
@@ -262,18 +270,19 @@ module Crig
       builder = builder.output_schema_opt(output_schema) unless output_tool_name
       builder = builder.documents(static_context) unless static_context.empty?
 
-      # Determine executable tool names (includes output tool if added)
-      executable_names = effective_tool_defs.map(&.name.to_s).to_set
-
       # Determine allowed tool names
-      active_tools = patch.try(&.active_tools)
-      pre_filter = active_tools.try(&.to_set)
       allowed = Crig.allowed_tool_names_for_choice(
         executable_names, effective_choice, output_tool_name, pre_filter)
 
+      # The output tool must be allowed (so it is not flagged as an invalid
+      # tool call) even though it is not executable.
+      if name = output_tool_name
+        allowed << name
+      end
+
       # Apply active_tools filter
-      if active = active_tools
-        allowed &= active.to_set
+      if active = pre_filter
+        allowed &= active
       end
 
       new(builder, executable_names, allowed, output_tool_name, output_schema, effective_tokens.try(&.to_u64))

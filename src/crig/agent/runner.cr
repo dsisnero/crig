@@ -14,7 +14,8 @@ module Crig
     @additional_params : JSON::Any?
     @tool_choice : Completion::ToolChoice?
     @output_tool_name : String? = nil
-    @output_tool_description : String = "Structured output"
+    @output_tool_description : String = Crig::StructuredOutput::OUTPUT_TOOL_DESCRIPTION
+    @augment_output_preamble : Bool = true
     @ignore_unhandled_invalid_tool_calls : Bool = false
     @output_mode : OutputMode = OutputMode::Auto
     @output_schema : JSON::Any? = nil
@@ -108,9 +109,14 @@ module Crig
       @max_tokens = nil; self
     end
 
-    def output_tool(name : String, description : String = "Structured output") : self
+    def output_tool(
+      name : String,
+      description : String = Crig::StructuredOutput::OUTPUT_TOOL_DESCRIPTION,
+      augment_preamble : Bool = true,
+    ) : self
       @output_tool_name = name
       @output_tool_description = description
+      @augment_output_preamble = augment_preamble
       self
     end
 
@@ -213,7 +219,8 @@ module Crig
         if tsh = @tool_server_handle
           tool_names += tsh.get_tool_defs(nil).map(&.name.to_s)
         end
-        run.with_output_tool_name(Crig.pick_output_tool_name(tool_names.to_set))
+        taken = tool_names.to_set
+        run.with_output_tool_name(Crig::StructuredOutput.output_tool_name { |name| taken.includes?(name) })
       end
       run.with_output_validation(@output_schema, 0) if @output_schema
       run
@@ -558,6 +565,7 @@ module Crig
         committed_output_tool: @output_tool_name,
         patch: patch,
         output_tool_description: @output_tool_description,
+        augment_output_preamble: @augment_output_preamble,
       )
     end
 
@@ -710,7 +718,8 @@ module Crig
     private def execute_single_call(ctx, call : PendingToolCall, error_history : Array(Completion::Message)) : Completion::UserContent
       tc = call.tool_call
       if raw = tc.function.invalid_arguments
-        return Transcript.tool_result_for(tc, Transcript.invalid_arguments_feedback(tc.function.name, raw))
+        return Transcript.tool_result_message(
+          tc.id, tc.function.name, Transcript.invalid_arguments_feedback(tc.function.name, raw))
       end
       tool_name = tc.function.name
       args = tc.function.arguments.to_json

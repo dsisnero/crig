@@ -6,18 +6,45 @@ module Crig
       "The arguments for tool `#{tool}` are not a JSON object: #{raw}. Call the tool again with a JSON object as its arguments."
     end
 
+    # The result every other call of a turn gets when one call was retried or
+    # skipped: none of the turn's calls ran.
+    TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER =
+      "Tool not executed because another tool call in the same assistant turn was invalid."
+
+    # The tool results answering a turn with an invalid call, in call order:
+    # `feedback` for the call `invalid`, `TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER`
+    # for every other call. Empty when `content` has no tool calls.
     def self.invalid_call_feedback(content : Array(Completion::AssistantContent), invalid : Completion::CallId, feedback : String) : Array(Completion::UserContent)
       content.compact_map do |part|
         call = part.tool_call || next
-        tool_result_for(call, call.id == invalid ? feedback : TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
+        if call.id == invalid
+          tool_result_message(call.id, call.function.name, feedback)
+        else
+          not_executed(call)
+        end
       end
     end
 
-    # The result text for a valid call skipped because a sibling call in the
-    # same assistant turn was invalid (upstream
-    # `run::transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER`).
-    TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER =
-      "Tool not executed because another tool call in the same assistant turn was invalid."
+    # The result of a call the run did not execute because a call beside it
+    # was invalid.
+    def self.not_executed(call : Completion::ToolCall) : Completion::UserContent
+      tool_result_message(call.id, call.function.name, TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
+    end
+
+    # Whether a generated assistant turn is empty: every part is blank
+    # (`AssistantContent#blank?`, the rule replay drops parts by). An empty
+    # turn must not enter history.
+    # ameba:disable Naming/PredicateName
+    def self.is_empty_assistant_turn(content : Array(Completion::AssistantContent)) : Bool
+      content.all?(&.blank?)
+    end
+
+    # The text parts of an assistant turn, concatenated.
+    def self.assistant_text_from_choice(content : Array(Completion::AssistantContent)) : String
+      String.build do |text|
+        content.each { |part| text << (part.text.try(&.text) || "") }
+      end
+    end
 
     # Why a history is not a canonical transcript. See `validate_canonical`.
     class TranscriptError < Exception
@@ -138,16 +165,6 @@ module Crig
       Completion::UserContent.new(
         Completion::UserContent::Kind::ToolResult,
         tool_result: Completion::ToolResult.new(call, name, [Completion::ToolResultContent.text(message)], error: true),
-      )
-    end
-
-    # A synthetic tool result for `call` that answers the exact call the model
-    # emitted: its item id, name, and provider identity all survive, so the
-    # result correlates with the call it recovers from.
-    def self.tool_result_for(call : Completion::ToolCall, message : String) : Completion::UserContent
-      Completion::UserContent.new(
-        Completion::UserContent::Kind::ToolResult,
-        tool_result: call.error_result([Completion::ToolResultContent.text(message)]),
       )
     end
   end

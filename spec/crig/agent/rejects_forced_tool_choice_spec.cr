@@ -80,7 +80,9 @@ describe "unforcing a rejected tool choice (upstream #2632)" do
     prepared = prepare_unforced(model, Crig::Completion::ToolChoice.required)
 
     prepared.builder.tool_choice.try(&.required?).should be_true
-    prepared.builder.preamble.should be_nil
+    # Tool mode still tells the model how to answer through the output tool.
+    prepared.builder.preamble.should eq(
+      Crig::StructuredOutput.output_tool_augmentation("final_result"))
   end
 
   it "leaves a caller's own forced choice alone when rig is not forcing the output tool" do

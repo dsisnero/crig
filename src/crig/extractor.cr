@@ -78,7 +78,10 @@ module Crig
         prompt_runner = @agent.runner(prompt_message)
           .chat_history(chat_history)
           .max_turns(1)
-          .output_tool(SUBMIT_TOOL_NAME, "Submit the structured data you extracted from the provided text.")
+          .output_tool(
+            SUBMIT_TOOL_NAME,
+            "Submit the structured data you extracted from the provided text.",
+            false)
           .ignore_unhandled_invalid_tool_calls
         prompt_runner.run(prompt_message)
       rescue ex : Crig::Completion::PromptError

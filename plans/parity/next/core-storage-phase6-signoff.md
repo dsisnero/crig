@@ -1,13 +1,14 @@
-# Feature record: canonical storage and Phase 6 signoff (6C)
+# Feature record: canonical storage and Phase 6 signoff (6C/6D)
 
-**Status: 6C.1 and 6C.2 landed (2026-12-04); the Phase 6 signoff audit remains.** Pin: rig-core
-v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
+**Status: complete (2026-12-04). 6C.1, 6C.2 and the final checklist feature 6D are
+landed, and Phase 6 is signed off.** Pin: rig-core v0.44.0
+(`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
 
-Read `../../parity.md` **Where we are** / **Pick up here**, then audit Phase 6 in `../../v44.md`:
-close the ledger/deferred rows this feature satisfied and keep the registered Phase 8/9/14/15 debt
-listed. Run all four gates with `CRYSTAL_CACHE_DIR` off the repo volume. Never stage the unrelated
+Phase 6 is closed; resume from `../../parity.md` **Pick up here** (Phase 7). Read this file
+only for 6C/6D evidence or before touching one of the registered Phase 8/9 debts. Run all
+four gates with `CRYSTAL_CACHE_DIR` off the repo volume. Never stage the unrelated
 `.env.enc.json` or `shard.lock` changes.
 
 ## 6C.1 — canonical identity and reasoning storage
@@ -50,40 +51,55 @@ listed. Run all four gates with `CRYSTAL_CACHE_DIR` off the repo volume. Never s
   `ResponsesUsage`, the typed request-option helpers) is registered in Phase 9 with full-width
   Usage; it is spec-pinned document decode today, not a live encoder or reader.
 
-## Signoff audit (2026-12-04)
+## Signoff audit and the final checklist groups
 
-- Every `v44_phase5_reconciliation.tsv` `phase = 6` row is now `ported`, including
+- Every `v44_phase5_reconciliation.tsv` `phase = 6` row is `ported`, including
   `operation/completion.rs::func::origin` (the writer door `Wire::Out#origin`).
-- The Phase 6 checklist still owns three un-triaged groups, and they are **not** storage or
-  identity work, so Phase 6 cannot be signed off until they are implemented or reassigned:
-  1. `src/structured_output.rs` (12 ledger rows): the shared output-tool policy
-     (`OUTPUT_TOOL_NAME`, augmentation/reprompt builders, `output_tool_name(is_taken)`,
-     `output_tool_callable`, missing-required-field check) used by the agent and ECS halves.
-     Stand-in: `src/crig/agent/completion.cr`'s `DEFAULT_OUTPUT_TOOL_NAME`.
-  2. `src/test_utils/history/tests.rs` (3 rows): the whole-reply/stream-fold agreement and
-     position-compared rig-issued ids. Stand-in: `spec/support/history_parity.cr`,
-     `spec/crig/completion/history_spec.cr`.
-  3. `src/transcript.rs` (4 rows): `not_executed`, `is_empty_assistant_turn`,
-     `assistant_text_from_choice` and the not-executed constant. Stand-in:
-     `src/crig/transcript.cr`.
 
-## Remaining for Phase 6 signoff
+**6D — structured-output policy, transcript helpers and the history restatement matrix
+(2026-12-04).**
 
-1. Implement or reassign those three groups above (each is small and independent), then close
-   their ledger rows with exact cells. Keep every row they do not cover `missing` with its owning
-   phase.
-2. Keep these registered debts visible rather than claiming them: the OpenAI typed Chat wire
-   vehicle and its cells (Phase 8), full-width provider JSON/Usage and the Responses document
-   readers (Phase 9), nested effect-history numbers (Phase 14), missing Vertex/gRPC SDK consumers
-   (Phase 15). Both Gemini `usage_of` rows stay missing.
-3. Then activate Phase 7 (public streams and provider features), whose chunks already name their
-   exit conditions.
+- `src/crig/structured_output.cr` is `Crig::StructuredOutput`, the shared model-facing policy:
+  `OUTPUT_TOOL_NAME`, `OUTPUT_TOOL_DESCRIPTION`, `AUGMENTATION_SEPARATOR`, the output-tool and
+  prompted augmentations, `reprompt_text_answer`, `reprompt_missing_fields`,
+  `output_tool_name(is_taken)`, `output_tool_callable`, `missing_required_fields` and
+  `text_satisfies_schema`. `PreparedCompletionRequest.build` adopts it for the collision-safe
+  name (reserved against the pre-filter set), mode resolution against that name, the preamble
+  augmentation (with the pinned `augment_preamble` switch), the pinned default description and
+  the real-tool conflict refusal; `AgentRun#finalize_turn` uses the pinned reprompts, the
+  missing-field feedback as a tool result, and the blank/text checks. Retired copies:
+  `Crig::DEFAULT_OUTPUT_TOOL_NAME`, `Crig.output_tool_callable`,
+  `Crig.tool_choice_permits_output_tool`, `Crig.pick_output_tool_name`,
+  `AgentRun#missing_output_fields`, `#text_ok?`, and the runner's `"Structured output"` default.
+- `Crig::Transcript` gains `not_executed`, `is_empty_assistant_turn` (the blank rule) and
+  `assistant_text_from_choice`; `invalid_call_feedback` builds plain tool results like the pin,
+  which retires the extra `tool_result_for` surface, and the run's private
+  `choice_text`/`empty_choice?` copies delegate to the module.
+- `spec/support/history_fold.cr` is the wire-agnostic restatement harness on
+  `Crig::Driver.decode_frames` (upstream `test_utils/history.rs`): a whole reply and its stream
+  fold into one turn, a dropped block disagrees, and rig-issued call ids compare by position
+  (`spec/crig/history_fold_spec.cr`). All 35 upstream `history_tests.rs` cells were already ported
+  by slices 29–36 / features 6B.1–6B.5.
+- Ledger: 18 rows moved `missing → ported` (11 `structured_output.rs`, 3
+  `test_utils/history/tests.rs`, 4 `transcript.rs`), the triage ratchet moved 342 → 324, and the
+  transcript rows' evidence was refreshed.
+
+## Handed on (registered debt, not claimed)
+
+- **Phase 8:** the OpenAI typed Chat wire vehicle and its cells.
+- **Phase 9:** full-width provider JSON/Usage and the typed Responses document readers
+  (`CompletionResponsePayload`/`Output*`/`ResponsesUsage`); both Gemini `usage_of` rows stay
+  missing for the numeric boundary.
+- **Phase 14:** nested effect-history numbers. **Phase 15:** missing Vertex/gRPC SDK consumers.
 
 ## Evidence
 
-- Gates at the 6C.2 commit: `make format`, `make lint` (790 files), `make test` (5,410 examples),
+- Gates at the 6D commit: `make format`, `make lint` (791 files), `make test` (5,426 examples),
   `make inventory` (4,066 rows), plus `crystal build --no-codegen`.
-- Key specs: `spec/crig/completion/{canonical_storage,call_id,message_round_trip,v42_message_compatibility,tool_call_identity,folded_response,stored_history_offsets}_spec.cr`,
+- 6D specs: `spec/crig/structured_output_spec.cr`,
+  `spec/crig/agent/{prepared_completion,output_retry,completion,agent_builder,rejects_forced_tool_choice}_spec.cr`,
+  `spec/crig/history_fold_spec.cr`, `spec/crig/transcript_spec.cr`.
+- 6C specs: `spec/crig/completion/{canonical_storage,call_id,message_round_trip,v42_message_compatibility,tool_call_identity,folded_response,stored_history_offsets}_spec.cr`,
   `spec/crig/providers/openai/responses_api/{websocket_script,websocket}_spec.cr`,
   `spec/crig/providers/openai/responses_terminal_spec.cr`,
   `spec/crig/{provider_replay_adoption,runtime_fold_adoption,serde_wall}_spec.cr`.

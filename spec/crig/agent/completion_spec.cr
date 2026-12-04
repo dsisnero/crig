@@ -202,44 +202,4 @@ module Crig
       ).should eq(OutputMode::Native)
     end
   end
-
-  describe "output_tool_callable" do
-    it "permits the output tool for unset, auto, and required choices" do
-      Crig.output_tool_callable(nil, "final_result").should be_true
-      Crig.output_tool_callable(Completion::ToolChoice.auto, "final_result").should be_true
-      Crig.output_tool_callable(Completion::ToolChoice.required, "final_result").should be_true
-    end
-
-    it "permits a Specific choice that names the output tool" do
-      Crig.output_tool_callable(
-        Completion::ToolChoice.specific(["final_result"]),
-        "final_result",
-      ).should be_true
-    end
-
-    it "forbids a Specific choice that omits the output tool" do
-      Crig.output_tool_callable(
-        Completion::ToolChoice.specific(["search"]),
-        "final_result",
-      ).should be_false
-    end
-
-    it "forbids a None choice" do
-      Crig.output_tool_callable(Completion::ToolChoice.none, "final_result").should be_false
-    end
-  end
-
-  describe "pick_output_tool_name" do
-    it "defaults when the name is unused" do
-      Crig.pick_output_tool_name(Set{"add", "subtract"}).should eq("final_result")
-    end
-
-    it "avoids collision with a real tool" do
-      Crig.pick_output_tool_name(Set{"final_result"}).should eq("final_result_1")
-    end
-
-    it "increments past multiple collisions" do
-      Crig.pick_output_tool_name(Set{"final_result", "final_result_1"}).should eq("final_result_2")
-    end
-  end
 end

@@ -6,30 +6,24 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 6C.2 — native Responses socket turns and the
-  message-id axis (2026-12-04). 6C.1 had already landed canonical identity and
-  reasoning storage (tagged `CallId` with its consumers, `Reasoning` as
-  text/redaction/provider item, `ReasoningContent`/`Issuer`/`SealedReasoning`
-  and the dead typed converters retired, the provider-replay guard). 6C.2 moved
-  the websocket session onto the native `ResponsesBody`/`decode_terminal_response`
-  fold, deleted the typed Responses request encoder with its remaining cells, and
-  retired `message_id` from `ResponseIdentity`/`Finish`/`CompletionResponse`/
-  `StreamFinal`/`Streamed` and the agent/runner/serve consumers — the reply's
-  origin is the one place a turn says where it came from.
-- **Current focus:** Phase 6 signoff. Core storage, identities and both global
-  adoption guards are complete; the typed Chat wire vehicle (Phase 8) and the
-  full-width Usage/document readers (Phase 9) remain registered in their phases.
-- **Next up:** **Phase 6 signoff audit** — re-read every Phase 6 ledger row and
-  registered deferral, close the ones this feature satisfied, keep the registered
-  Phase 8/9/14/15 debt listed, then activate Phase 7 (public streams and provider
-  features).
-- **Phase status:** Phases 0–5 are complete with their registered deferrals;
-  Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
-  phase needing each fixture. The detailed phase roll-up is linked below.
+- **Last landed:** feature 6D — structured-output policy, transcript helpers and
+  the history restatement matrix (2026-12-04), which closes the last two Phase 6
+  checklist groups. Earlier the same day 6C.2 moved the Responses websocket onto
+  the native body/fold and retired the message-id axis, and 6C.1 landed canonical
+  identity and reasoning storage.
+- **Current focus:** Phase 6 is signed off. Its checklist is complete, all 20
+  reconciliation rows are `ported`, both global adoption guards pass with empty
+  pending lists, and the remaining provider-native work belongs to Phases 8/9.
+- **Next up:** **Phase 7 — streamed tool-argument deltas and the stream/transcript
+  surface.** Read `plans/parity/feature-chunks.md` for the chunk boundary and the
+  Phase 7 checklist in `plans/v44.md`.
+- **Phase status:** Phases 0–6 are complete with their registered deferrals;
+  Phases 7–16 wait. Fixture extraction belongs to the phase needing each
+  fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,551 ported / 167 intentional divergences /
-  348 missing; triage ceiling 342. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,570 ported / 167 intentional divergences /
+  329 missing; triage ceiling 324. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -37,8 +31,8 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 | File | Status / read when |
 | --- | --- |
-| [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **in progress** — 6C.1 and 6C.2 landed; the signoff audit and the registered Phase 8/9 debt remain |
+| [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
+| [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
@@ -58,17 +52,19 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-04:** 6C.1 and 6C.2 are complete and committed.
-The tree holds one call identity (`CallId` provider/local) everywhere, reasoning
-stores text/redaction with its provider item, the retired
+**Active checkpoint — 2026-12-04:** Phase 6 is complete and committed through
+feature 6D. The tree holds one call identity (`CallId` provider/local)
+everywhere, reasoning stores text/redaction with its provider item, the retired
 `ReasoningContent`/`Issuer`/`SealedReasoning`/`Thoughts`/typed converters are
 gone, the websocket session drives the native `ResponsesBody` and folds its
-terminal document through the wire, and no core identity carries a message id
-(`Origin.response_id` is the one provenance). Both global guards pass with an
-empty pending list: `spec/crig/provider_replay_adoption_spec.cr` and
+terminal document through the wire, no core identity carries a message id
+(`Origin.response_id` is the one provenance), and the model-facing
+structured-output policy lives once in `Crig::StructuredOutput` with the
+transcript/history helpers beside it. Both global guards pass with an empty
+pending list: `spec/crig/provider_replay_adoption_spec.cr` and
 `spec/crig/runtime_fold_adoption_spec.cr`. Read
-[the 6C handoff](parity/next/core-storage-phase6-signoff.md) for the signoff
-audit and the registered Phase 8/9 debt.
+[the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for the
+evidence and the registered Phase 8/9 debt.
 
 **History — 2026-12-03:** feature 6B.5 landed native Interactions
 new/stored/resumed HTTP, indexed history/options, real agent feedback, exact
@@ -79,21 +75,18 @@ originals/corpus and the typed reader retirement. Preserve unrelated
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: Phase 6 signoff audit.**
-Follow [the complete handoff](parity/next/core-storage-phase6-signoff.md).
-Audit the actual core storage and provider readers against the pin, complete
-native message/response serde and identities, retire the remaining old paths
-with their callers and pass the provider-reader and runtime-fold guards.
-Older Phase 6 deferrals can name paths already retired by 6B; sweep before
-planning. Full-width provider JSON/Usage and independent strict media replies
-remain Phase 9; nested effect history remains Phase 14; missing SDKs remain
-Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
+**Pick up next: Phase 7 — streamed tool-argument deltas and the stream/transcript
+surface.** Read the Phase 7 checklist in `plans/v44.md`, its
+[feature chunk](parity/feature-chunks.md), and sweep `src/` before writing a
+type: `Wire::Out#origin` and the indexed writer already carry much of what its
+leaves describe. Full-width provider JSON/Usage and independent strict media
+replies remain Phase 9; nested effect history remains Phase 14; missing SDKs
+remain Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
-All four gates and the no-codegen build pass: 790 lint files, 5,411 examples,
-4,066 inventory rows (3,551 ported / 167 divergences / 348 missing; ceiling
-342). System-disk exhaustion keeps the compiler cache on an off-volume RAM disk
-with debug symbols disabled; every test and probe ran unchanged, and the RAM
-volume is detached after the gates.
+All four gates and the no-codegen build pass: 791 lint files, 5,426 examples,
+4,066 inventory rows (3,570 ported / 167 divergences / 329 missing; ceiling
+324). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
+temp directory); see [Environment](parity/reference/environment.md).
 
 ### Work size and execution rule
 
@@ -111,7 +104,7 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | --- | --- |
 | **6A — Native completion streams and history** | **complete** — indexed public streams, feedback, folded runtime history, rollback/continuation and runtime guard |
 | **6B — Remaining native provider round trips** | **complete through 6B.5** — Cohere, Ollama, Anthropic Messages and both Gemini protocols adopted with actual consumers, options, originals/corpus and affected retirement; global reader audit remains 6C |
-| **6C — Canonical storage and Phase 6 signoff** | Core native message/response serde and identities finished, obsolete issuer/metadata/positional paths retired, remaining Phase 6 debt reconciled and both global adoption guards passing |
+| **6C — Canonical storage and Phase 6 signoff** | **complete** — core native serde/identities, obsolete issuer/metadata/positional paths and the typed Responses encoder retired, structured output/transcript/history helpers shared, both global adoption guards passing and the phase checklist closed |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 

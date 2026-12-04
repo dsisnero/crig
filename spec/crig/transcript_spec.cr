@@ -91,6 +91,51 @@ describe Crig::Transcript do
     error.kind.orphan_tool_result?.should be_true
   end
 
+  it "answers every other call of an invalid turn with the skip reason" do
+    content = [transcript_call("c1"), transcript_call("c2")]
+    call = content.first.tool_call.not_nil!
+
+    skipped = Crig::Transcript.not_executed(call)
+    result = skipped.tool_result.not_nil!
+    result.call.wire.should eq("c1")
+    result.name.should eq("add")
+    result.error?.should be_true
+    result.content.first.text.not_nil!.text
+      .should eq(Crig::Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
+
+    # The whole turn: the invalid call gets the feedback, its peer the skip
+    # reason, and neither carries a provider item.
+    feedback = Crig::Transcript.invalid_call_feedback(content, call.id, "retry with an object")
+    feedback.map { |item| item.tool_result.not_nil!.content.first.text.not_nil!.text }
+      .should eq(["retry with an object", Crig::Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER])
+    # They answer the calls they were built from, in call order.
+    feedback.map { |item| item.tool_result.not_nil!.call.wire }.should eq(["c1", "c2"])
+  end
+
+  it "classifies a generated assistant turn as empty by the blank rule" do
+    content = [] of Crig::Completion::AssistantContent
+    Crig::Transcript.is_empty_assistant_turn(content).should be_true
+    Crig::Transcript.is_empty_assistant_turn([Crig::Completion::AssistantContent.text("  ")]).should be_true
+    Crig::Transcript.is_empty_assistant_turn([Crig::Completion::AssistantContent.text("answer")]).should be_false
+    Crig::Transcript.is_empty_assistant_turn([transcript_call("c1")]).should be_false
+
+    # A text part the provider signed is not blank: replay keeps it.
+    signed = Crig::Completion::AssistantContent.text(" ").with_native(JSON.parse(%({"text":" "})))
+    Crig::Transcript.is_empty_assistant_turn([signed]).should be_false
+  end
+
+  it "concatenates the text parts of an assistant turn" do
+    content = [
+      Crig::Completion::AssistantContent.text("first "),
+      transcript_call("c1"),
+      Crig::Completion::AssistantContent.reasoning("thinking"),
+      Crig::Completion::AssistantContent.text("second"),
+    ]
+
+    Crig::Transcript.assistant_text_from_choice(content).should eq("first second")
+    Crig::Transcript.assistant_text_from_choice([] of Crig::Completion::AssistantContent).should eq("")
+  end
+
   it "shapes real and synthetic tool results" do
     output = Crig::Transcript.tool_result_output(Crig::Completion::CallId.from_wire("c1"), "add", Crig::Tool::ToolOutput.json(JSON.parse(%({"sum":3}))))
     result = output.tool_result.not_nil!

@@ -591,10 +591,12 @@ module Crig
             raise Completion::PromptError.completion_error(ProviderError.response("the output tool `#{oname}` was called with arguments that are not a JSON object: #{raw}"))
           end
           output = tc.function.arguments.to_json
-          missing = missing_output_fields(tc.function.arguments)
-          if !missing.empty? && can_reprompt?
+          if (schema = @output_schema) &&
+             !(missing = StructuredOutput.missing_required_fields(schema, tc.function.arguments)).empty? &&
+             can_reprompt?
             @new_messages << assistant_msg(@msg_id, choice) if choice
-            @new_messages << Completion::Message.user("Missing field(s): #{missing.join(", ")}. Call `#{oname}` again.")
+            feedback = StructuredOutput.reprompt_missing_fields(oname, missing)
+            @new_messages << Completion::Message.user(Transcript.invalid_call_feedback(@items, tc.id, feedback))
             return reprompt
           end
           final = @items.reject(&.tool_call)
@@ -639,11 +641,12 @@ module Crig
         return ModelTurnOutcome.continue(suppressed: @recovered)
       end
 
-      if (oname = @output_tool_name) && (c = @orig_choice) && !empty_choice?(c) && can_reprompt?
-        unless text_ok?(choice_text(c))
-          @new_messages << Completion::Message.user("Provide answer by calling `#{oname}` tool.")
-          return reprompt
-        end
+      # Accept schema-compatible JSON text without a tool call; any other
+      # nonempty answer may consume an output retry.
+      if (oname = @output_tool_name) && (c = @orig_choice) && !empty_choice?(c) &&
+         can_reprompt? && !StructuredOutput.text_satisfies_schema(@output_schema, choice_text(c))
+        @new_messages << Completion::Message.user(StructuredOutput.reprompt_text_answer(oname))
+        return reprompt
       end
 
       text = choice ? choice_text(choice) : ""
@@ -660,12 +663,12 @@ module Crig
     end
 
     private def choice_text(c) : String
-      c.to_a.flat_map { |i| i.text.try(&.text) || [""] }.join("\n")
+      Transcript.assistant_text_from_choice(c.to_a)
     end
 
     private def empty_choice?(c : OneOrMany(Completion::AssistantContent)?) : Bool
       return true unless c
-      c.to_a.all? { |i| i.text.nil? && i.tool_call.nil? && i.reasoning.nil? }
+      Transcript.is_empty_assistant_turn(c.to_a)
     end
 
     private def can_reprompt?
@@ -675,20 +678,6 @@ module Crig
     private def reprompt
       @output_retries += 1; @state = State::PreparingRequest
       ModelTurnOutcome.turn_retried
-    end
-
-    private def missing_output_fields(args : JSON::Any) : Array(String)
-      s = @output_schema.try &.as_h?; return [] of String unless s
-      req = s["required"]?.try &.as_a?; return [] of String unless req
-      obj = args.as_h?
-      fields = req.compact_map(&.as_s?)
-      fields.reject { |field| obj.try &.has_key?(field) }
-    end
-
-    private def text_ok?(text : String) : Bool
-      v = JSON.parse(text.strip); missing_output_fields(v).empty?
-    rescue
-      false
     end
 
     def resolve_invalid_tool_call(action : InvalidToolCallHookAction) : ModelTurnOutcome

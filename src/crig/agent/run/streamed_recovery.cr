@@ -84,7 +84,7 @@ module Crig
         abandon_streamed_turn(
           partial, invalid, reason, history,
           "invalid tool call skip produced no recovery messages",
-          Transcript.tool_result_for(invalid.tool_call, reason))
+          Transcript.tool_result_message(invalid.tool_call.id, invalid.tool_call.function.name, reason))
       in .stop?
         @state = State::Failed
         raise Completion::PromptError.prompt_cancelled(history, action.reason || "terminated")

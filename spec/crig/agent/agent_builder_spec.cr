@@ -29,7 +29,9 @@ describe Crig::Agent(FakeCompletionClientModel), tags: %w[agent] do
     # The agent's preamble reaches the request as the leading system turn
     # (upstream's preamble is a `Message::System` in the history).
     built.preamble.should be_nil
-    built.system_instructions.should eq("Be concise.")
+    built.system_instructions.should eq(
+      "Be concise.#{Crig::StructuredOutput::AUGMENTATION_SEPARATOR}" \
+      "#{Crig::StructuredOutput.output_tool_augmentation("final_result")}")
     built.documents.map(&.text).should eq(["Denver is cold."])
     built.tools.map(&.name).should eq(["weather", "final_result"])
     built.temperature.should eq(0.3)

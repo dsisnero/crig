@@ -382,7 +382,9 @@ require "../spec_helper"
 # Then 417 -> 378 with feature 6B.3: complete Anthropic public Messages adoption.
 # Then 378 -> 363 with Gemini public GenerateContent feature 6B.4.
 # Then 363 -> 342 with Gemini native Interactions feature 6B.5.
-private LEDGER_UNTRIAGED_LIMIT = 342
+# Then 342 -> 324 with feature 6D: structured output, transcript helpers and
+# the history restatement matrix.
+private LEDGER_UNTRIAGED_LIMIT = 324
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
