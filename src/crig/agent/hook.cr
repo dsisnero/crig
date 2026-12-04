@@ -677,6 +677,9 @@ module Crig
     getter raw_response : String?
     getter choice_text : String?
     getter response_metadata : Crig::Completion::ResponseMetadata?
+    # Why the call was rejected, on an invalid-call event
+    # (upstream `InvalidToolCallContext::reason`).
+    getter reason : Crig::InvalidToolCallReason?
 
     private def initialize(
       @kind : Kind,
@@ -692,6 +695,7 @@ module Crig
       @raw_response : String? = nil,
       @choice_text : String? = nil,
       @response_metadata : Crig::Completion::ResponseMetadata? = nil,
+      @reason : Crig::InvalidToolCallReason? = nil,
     )
     end
 
@@ -732,6 +736,19 @@ module Crig
 
     def self.tool_call(tool_name : String, tool_call_id : String?, internal_call_id : String, args : String) : self
       new(Kind::ToolCall, tool_name: tool_name, tool_call_id: tool_call_id, internal_call_id: internal_call_id, args: args)
+    end
+
+    # An invalid call, with the reason it was rejected (upstream's
+    # `on_invalid_tool_call(ctx, context)` event).
+    def self.invalid_tool_call(context : Crig::InvalidToolCallContext) : self
+      new(
+        Kind::InvalidToolCall,
+        tool_name: context.tool_name,
+        tool_call_id: context.tool_call_id,
+        internal_call_id: context.internal_call_id,
+        args: context.args,
+        reason: context.reason,
+      )
     end
 
     def self.tool_result(tool_name : String, tool_call_id : String?, internal_call_id : String, args : String, result : String) : self

@@ -5,6 +5,7 @@ module Crig
     @model : M
     @max_turns : Int32 = 1
     @max_invalid_tool_call_retries : Int32 = 0
+    @max_consecutive_malformed_tool_calls : Int32? = nil
     @provider_retries : Int32 = 3
     @agent_name : String? = nil
     @preamble : String? = nil
@@ -53,6 +54,13 @@ module Crig
 
     def max_invalid_tool_call_retries(v : Int32) : self
       @max_invalid_tool_call_retries = v; self
+    end
+
+    # How many consecutive turns may answer a malformed call before the run
+    # fails; `nil` sets no limit (upstream
+    # `RunSpec::max_consecutive_malformed_tool_calls`).
+    def max_consecutive_malformed_tool_calls(v : Int32?) : self
+      @max_consecutive_malformed_tool_calls = v; self
     end
 
     # How many times a completion that ended in a retryable provider failure is
@@ -204,6 +212,7 @@ module Crig
       run = AgentRun.new(prompt)
         .max_turns(@max_turns)
         .max_invalid_tool_call_retries(@max_invalid_tool_call_retries)
+      run.max_consecutive_malformed_tool_calls = @max_consecutive_malformed_tool_calls
       if history = @chat_history
         run.with_history(history)
       end
@@ -279,7 +288,8 @@ module Crig
           # The turn committed its calls: every one it routes to execution is
           # reported, whether or not its body runs (a hook skip still reports it).
           ch.send(StreamToolCalls.new(calls.map(&.tool_call)))
-          results = execute_tools(ctx, calls, error_history)
+          run.count_malformed_tool_calls(calls)
+          results = execute_tools(ctx, run, true, calls, error_history)
           results.each do |result_item|
             if tr = result_item.tool_result
               text = tr.content.compact_map { |part| part.text.try(&.text) }.join
@@ -506,7 +516,8 @@ module Crig
 
     private def drive_call_tools(ctx, run, step, error_history)
       calls = step.calls || raise "Bug: call_tools step without calls"
-      results = execute_tools(ctx, calls, error_history)
+      run.count_malformed_tool_calls(calls)
+      results = execute_tools(ctx, run, false, calls, error_history)
       run.tool_results(results)
     end
 
@@ -714,23 +725,22 @@ module Crig
       ModelTurnAction.cont
     end
 
-    private def execute_tools(ctx, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)
+    private def execute_tools(ctx, run, streaming : Bool, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)
       if @concurrency <= 1 || calls.size <= 1
-        execute_tools_sequential(ctx, calls, error_history)
+        execute_tools_sequential(ctx, run, streaming, calls, error_history)
       else
-        execute_tools_concurrent(ctx, calls, error_history)
+        execute_tools_concurrent(ctx, run, streaming, calls, error_history)
       end
     end
 
-    private def execute_tools_sequential(ctx, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)
-      calls.map { |call| execute_single_call(ctx, call, error_history) }
+    private def execute_tools_sequential(ctx, run, streaming : Bool, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)
+      calls.map { |call| execute_single_call(ctx, run, streaming, call, error_history) }
     end
 
-    private def execute_single_call(ctx, call : PendingToolCall, error_history : Array(Completion::Message)) : Completion::UserContent
+    private def execute_single_call(ctx, run, streaming : Bool, call : PendingToolCall, error_history : Array(Completion::Message)) : Completion::UserContent
       tc = call.tool_call
       if raw = tc.function.invalid_arguments
-        return Transcript.tool_result_message(
-          tc.id, tc.function.name, Transcript.invalid_arguments_feedback(tc.function.name, raw))
+        return answer_malformed_tool_call(ctx, run, streaming, tc, raw, error_history)
       end
       tool_name = tc.function.name
       args = tc.function.arguments.to_json
@@ -753,7 +763,42 @@ module Crig
       Completion::UserContent.new(Completion::UserContent::Kind::ToolResult, tool_result: tc.result(content.to_a))
     end
 
-    private def execute_tools_concurrent(ctx, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)
+    # A known-name call whose arguments are not a JSON object: the invalid-call
+    # hook decides (upstream `run_single_tool`'s `answer_malformed_tool_call`),
+    # and the default answer is the safe feedback that never executes the call.
+    private def answer_malformed_tool_call(
+      ctx,
+      run,
+      streaming : Bool,
+      tc : Completion::ToolCall,
+      raw : String,
+      error_history : Array(Completion::Message),
+    ) : Completion::UserContent
+      action = run.malformed_tool_call_context(tc, streaming).try do |context|
+        dispatch_invalid_tool_call_hook(ctx, StepEvent.invalid_tool_call(context))
+      end
+
+      case action.try(&.kind)
+      when .nil?
+        Transcript.tool_result_message(
+          tc.id, tc.function.name, Transcript.invalid_arguments_feedback(tc.function.name, raw))
+      when .retry?
+        Transcript.tool_result_message(
+          tc.id, tc.function.name,
+          action.try(&.feedback) || Transcript.invalid_arguments_feedback(tc.function.name, raw))
+      when .skip?
+        reason = action.try(&.reason) || "skipped"
+        Transcript.tool_result_message(tc.id, tc.function.name, reason)
+      when .stop?
+        raise Completion::PromptError.prompt_cancelled(error_history, action.try(&.reason) || "terminated")
+      else # fail or repair: the turn cannot answer the call
+        raise Completion::PromptError.completion_error(Crig::ProviderError.response(
+          "tool `#{tc.function.name}` was called with arguments that are not a JSON object: " \
+          "#{Crig::AgentRun.arguments_parse_error(raw)}"))
+      end
+    end
+
+    private def execute_tools_concurrent(ctx, run, streaming : Bool, calls : Array(PendingToolCall), error_history : Array(Completion::Message)) : Array(Completion::UserContent)
       results = Array(Completion::UserContent?).new(calls.size, nil)
       first_error = Atomic(Completion::PromptError?).new(nil)
       terminating = Atomic(Bool).new(false)
@@ -767,7 +812,7 @@ module Crig
             sem.receive; wg.done; next
           end
           begin
-            results[index] = execute_single_call(ctx, call, error_history)
+            results[index] = execute_single_call(ctx, run, streaming, call, error_history)
           rescue ex : Completion::PromptError
             first_error.compare_and_set(nil, ex)
             terminating.set(true)

@@ -135,6 +135,10 @@ module Crig
     property output_schema : JSON::Any?
     property max_output_retries : Int32 = 0
     @output_retries : Int32 = 0
+    # How many consecutive turns may answer a malformed call before the run
+    # fails; `nil`, the default, sets no limit (upstream
+    # `RunSpec::max_consecutive_malformed_tool_calls`).
+    property max_consecutive_malformed_tool_calls : Int32? = nil
     property chat_history : Array(Completion::Message)?
     getter new_messages : Array(Completion::Message) = [] of Completion::Message
     @current_turn : Int32 = 0
@@ -144,6 +148,7 @@ module Crig
     @state : State = State::PreparingRequest
     @cc_index : Int32 = 0
     @itc_retries : Int32 = 0
+    @malformed_retries : Int32 = 0
 
     @msg_id : String?
     @items : Array(Completion::AssistantContent) = [] of Completion::AssistantContent
@@ -168,6 +173,97 @@ module Crig
     @turn_head : Completion::AssistantMessage?
     @response_metadata : Completion::ResponseMetadata?
 
+    # The persisted envelope's restorers. The step machine's bookkeeping is
+    # private; Crystal has no crate privacy, so reading a persisted run writes
+    # it through these `protected` doors (the recorded visibility divergence).
+    protected def restore_state(value : State) : Nil
+      @state = value
+    end
+
+    protected def restore_completion_call_index(value : Int32) : Nil
+      @cc_index = value
+    end
+
+    protected def restore_invalid_tool_call_retries(value : Int32) : Nil
+      @itc_retries = value
+    end
+
+    protected def restore_malformed_tool_call_retries(value : Int32) : Nil
+      @malformed_retries = value
+    end
+
+    protected def restore_message_id(value : String?) : Nil
+      @msg_id = value
+    end
+
+    protected def restore_items(value : Array(Completion::AssistantContent)) : Nil
+      @items = value
+    end
+
+    protected def restore_original_choice(value : OneOrMany(Completion::AssistantContent)?) : Nil
+      @orig_choice = value
+    end
+
+    protected def restore_next_index(value : Int32) : Nil
+      @next_idx = value
+    end
+
+    protected def restore_executable_tools(value : Array(String)) : Nil
+      @exe_tools = value
+    end
+
+    protected def restore_allowed_tools(value : Array(String)) : Nil
+      @alw_tools = value
+    end
+
+    protected def restore_skipped(value : Hash(Completion::CallId, Completion::UserContent)) : Nil
+      @skipped = value
+    end
+
+    protected def restore_recovered(value : Bool) : Nil
+      @recovered = value
+    end
+
+    protected def restore_any_skipped(value : Bool) : Nil
+      @any_skipped = value
+    end
+
+    protected def restore_has_tool_calls(value : Bool) : Nil
+      @has_tc = value
+    end
+
+    protected def restore_rollback_pending(value : Bool) : Nil
+      @rb_pending = value
+    end
+
+    protected def restore_streamed_record(value : Bool) : Nil
+      @st_rec = value
+    end
+
+    protected def restore_rollback_awaiting_record(value : Bool) : Nil
+      @rollback_pending = value
+    end
+
+    protected def restore_streamed_completion_call_recorded(value : Bool) : Nil
+      @streamed_cc_recorded = value
+    end
+
+    protected def restore_done_response(value : PromptResponse?) : Nil
+      @done_response = value
+    end
+
+    protected def restore_turn_head(value : Completion::AssistantMessage?) : Nil
+      @turn_head = value
+    end
+
+    protected def restore_usage(value : Completion::Usage) : Nil
+      @usage = value
+    end
+
+    protected def restore_output_retries(value : Int32) : Nil
+      @output_retries = value
+    end
+
     def initialize(prompt : Completion::Message)
       @new_messages = [prompt]
     end
@@ -176,26 +272,67 @@ module Crig
       new(Completion::Message.user(prompt))
     end
 
+    # The envelope format this class writes and reads (upstream `RUN_FORMAT`):
+    # a run persisted by another format is refused, never loaded with defaults
+    # filled in.
+    RUN_FORMAT = 2
+
+    # The run's persisted state (upstream `AgentRun`'s envelope): the step
+    # machine's position, its budgets and accounting, the native messages and
+    # pending calls, the skipped results and the finish it reached. The
+    # reported response metadata is per-turn bookkeeping a resumed run never
+    # re-reads, so it stays off the envelope.
     def to_json(json : JSON::Builder)
       json.object do
+        json.field "format", RUN_FORMAT
         json.field "max_turns", @max_turns
+        json.field "max_invalid_tool_call_retries", @max_invalid_tool_call_retries
+        json.field "max_consecutive_malformed_tool_calls", @max_consecutive_malformed_tool_calls if @max_consecutive_malformed_tool_calls
+        json.field "tool_choice", @tool_choice if @tool_choice
+        json.field "output_tool_name", @output_tool_name if @output_tool_name
+        json.field "output_schema", @output_schema if @output_schema
+        json.field "max_output_retries", @max_output_retries
+        json.field "output_retries", @output_retries
+        if history = @chat_history
+          json.field "chat_history" { history.to_json(json) }
+        end
+        json.field "new_messages" { @new_messages.to_json(json) }
         json.field "current_turn", @current_turn
+        json.field "usage" { @usage.to_json(json) }
+        json.field "completion_calls" { @completion_calls.to_json(json) }
         json.field "state", @state.to_s
-        json.field "pending", @pending
-        json.field "new_messages", @new_messages
-        json.field "completion_calls" do
+        json.field "completion_call_index", @cc_index
+        json.field "invalid_tool_call_retries", @itc_retries
+        json.field "malformed_tool_call_retries", @malformed_retries
+        json.field "message_id", @msg_id if @msg_id
+        json.field "items" { @items.to_json(json) }
+        json.field "original_choice", @orig_choice if @orig_choice
+        json.field "next_index", @next_idx
+        json.field "executable_tools", @exe_tools
+        json.field "allowed_tools", @alw_tools
+        json.field "skipped" do
           json.array do
-            @completion_calls.each do |call|
+            @skipped.each do |call, result|
               json.object do
-                json.field "call_index", call.call_index
-                if u = call.usage
-                  json.field "input_tokens", u.input_tokens
-                  json.field "output_tokens", u.output_tokens
-                  json.field "total_tokens", u.total_tokens
-                end
+                json.field "call", call
+                json.field "result", result
               end
             end
           end
+        end
+        json.field "recovered", @recovered
+        json.field "any_skipped", @any_skipped
+        json.field "has_tool_calls", @has_tc
+        json.field "pending" { @pending.to_json(json) }
+        json.field "rollback_pending", @rb_pending
+        json.field "streamed_completion_call_recorded", @streamed_cc_recorded
+        json.field "rollback_awaiting_record", @rollback_pending
+        json.field "streamed_record", @st_rec
+        if response = @done_response
+          json.field "done_response" { response.to_json(json) }
+        end
+        if head = @turn_head
+          json.field "turn_head" { head.to_json(json) }
         end
       end
     end
@@ -209,27 +346,98 @@ module Crig
       io.to_s
     end
 
-    def self.from_json(string : String) : self
+    # Read a persisted run through the parser, so a nested full-width value (a
+    # stored citation offset beyond `Int64`) survives exactly as the message
+    # doors write it; an outer `JSON::Any` would widen it away.
+    # ameba:disable Metrics/CyclomaticComplexity
+    def self.new(pull : JSON::PullParser) : self
       run = new(Completion::Message.user(""))
       run.new_messages.clear
-      JSON.parse(string).as_h.each do |key, value|
+      format = 0
+      pull.read_object do |key|
         case key
-        when "max_turns"    then run.max_turns = value.as_i.to_i32
-        when "current_turn" then run.current_turn = value.as_i.to_i32
-        when "state"
-          run.state = State.parse(value.as_s)
-        when "pending"
-          run.pending = value.as_a.map { |entry| PendingToolCall.from_json(entry.to_json) }
-        when "completion_calls"
-          value.as_a.each do |entry|
-            ci = entry["call_index"]?.try(&.as_i.to_i32) || 0
-            run.completion_calls << CompletionCall.new(ci, nil)
+        when "format"
+          format = pull.read_int.to_i32
+          if format != RUN_FORMAT
+            raise "resume refused: the run is format #{format}, this rig reads format #{RUN_FORMAT}"
           end
+        when "max_turns"                     then run.max_turns = pull.read_int.to_i32
+        when "max_invalid_tool_call_retries" then run.max_invalid_tool_call_retries = pull.read_int.to_i32
+        when "max_consecutive_malformed_tool_calls"
+          run.max_consecutive_malformed_tool_calls = pull.read_int.to_i32
+        when "tool_choice"        then run.tool_choice = Completion::ToolChoice.new(pull)
+        when "output_tool_name"   then run.output_tool_name = pull.read_string
+        when "output_schema"      then run.output_schema = JSON::Any.new(pull)
+        when "max_output_retries" then run.max_output_retries = pull.read_int.to_i32
+        when "output_retries"     then run.restore_output_retries(pull.read_int.to_i32)
+        when "chat_history"
+          history = [] of Completion::Message
+          pull.read_array { history << Completion::Message.new(pull) }
+          run.with_history(history)
         when "new_messages"
-          value.as_a.each { |message| run.new_messages << Completion::Message.from_json(message.to_json) }
+          pull.read_array { run.new_messages << Completion::Message.new(pull) }
+        when "current_turn" then run.current_turn = pull.read_int.to_i32
+        when "usage"        then run.restore_usage(Completion::Usage.new(pull))
+        when "completion_calls"
+          pull.read_array { run.completion_calls << CompletionCall.new(pull) }
+        when "state"                       then run.restore_state(State.parse(pull.read_string))
+        when "completion_call_index"       then run.restore_completion_call_index(pull.read_int.to_i32)
+        when "invalid_tool_call_retries"   then run.restore_invalid_tool_call_retries(pull.read_int.to_i32)
+        when "malformed_tool_call_retries" then run.restore_malformed_tool_call_retries(pull.read_int.to_i32)
+        when "message_id"                  then run.restore_message_id(pull.read_string)
+        when "items"
+          items = [] of Completion::AssistantContent
+          pull.read_array { items << Completion::AssistantContent.new(pull) }
+          run.restore_items(items)
+        when "original_choice" then run.restore_original_choice(Crig::OneOrMany(Completion::AssistantContent).new(pull))
+        when "next_index"      then run.restore_next_index(pull.read_int.to_i32)
+        when "executable_tools"
+          tools = [] of String
+          pull.read_array { tools << pull.read_string }
+          run.restore_executable_tools(tools)
+        when "allowed_tools"
+          tools = [] of String
+          pull.read_array { tools << pull.read_string }
+          run.restore_allowed_tools(tools)
+        when "skipped"
+          skipped = {} of Completion::CallId => Completion::UserContent
+          pull.read_array do
+            call = nil.as(Completion::CallId?)
+            result = nil.as(Completion::UserContent?)
+            pull.read_object do |field|
+              case field
+              when "call"   then call = Completion::CallId.new(pull)
+              when "result" then result = Completion::UserContent.new(pull)
+              else               pull.skip
+              end
+            end
+            if call && result
+              skipped[call] = result
+            end
+          end
+          run.restore_skipped(skipped)
+        when "recovered"      then run.restore_recovered(pull.read_bool)
+        when "any_skipped"    then run.restore_any_skipped(pull.read_bool)
+        when "has_tool_calls" then run.restore_has_tool_calls(pull.read_bool)
+        when "pending"
+          pull.read_array { run.pending << PendingToolCall.new(pull) }
+        when "rollback_pending"                  then run.restore_rollback_pending(pull.read_bool)
+        when "streamed_completion_call_recorded" then run.restore_streamed_completion_call_recorded(pull.read_bool)
+        when "rollback_awaiting_record"          then run.restore_rollback_awaiting_record(pull.read_bool)
+        when "streamed_record"                   then run.restore_streamed_record(pull.read_bool)
+        when "done_response"                     then run.restore_done_response(PromptResponse.new(pull))
+        when "turn_head"                         then run.restore_turn_head(Completion::AssistantMessage.from_json(pull.read_raw))
+        else
+          pull.skip
         end
       end
       run
+    end
+
+    # ameba:enable Metrics/CyclomaticComplexity
+
+    def self.from_json(string : String) : self
+      new(JSON::PullParser.new(string))
     end
 
     def with_history(h : Array(Completion::Message)) : self
@@ -698,6 +906,76 @@ module Crig
         @state = State::Failed
         raise Completion::PromptError.prompt_cancelled(diagnostic_history, action.reason || "terminated")
       end
+    end
+
+    # The invalid-call context for a pending call whose arguments are not a
+    # JSON object, so a driver can offer its invalid-call hook before answering
+    # the call (upstream `AgentRun::malformed_tool_call_context`). `nil` when
+    # the call parsed or no `CallTools` step is pending.
+    def malformed_tool_call_context(
+      tool_call : Completion::ToolCall,
+      is_streaming : Bool,
+    ) : InvalidToolCallContext?
+      return unless @state.executing_tools?
+      raw = tool_call.function.invalid_arguments
+      return unless raw
+
+      InvalidToolCallContext.new(
+        tool_name: tool_call.function.name,
+        available_tools: @exe_tools,
+        allowed_tools: @alw_tools,
+        chat_history: full_history,
+        tool_call_id: tool_call.id.wire,
+        args: raw,
+        tool_choice: @tool_choice,
+        is_streaming: is_streaming,
+        reason: InvalidToolCallReason.malformed_arguments(raw),
+      )
+    end
+
+    # Why `raw` is not a JSON object (upstream
+    # `run::policy::arguments_parse_error`): the parse failure, or what the
+    # value is instead of an object.
+    def self.arguments_parse_error(raw : String) : String
+      value = begin
+        JSON.parse(raw)
+      rescue error : JSON::ParseException
+        return error.message || "invalid JSON"
+      end
+      case value.raw
+      when Hash   then "expected a JSON object, found an object"
+      when Array  then "expected a JSON object, found an array"
+      when String then "expected a JSON object, found a string"
+      when Bool   then "expected a JSON object, found a boolean"
+      when Nil    then "expected a JSON object, found null"
+      else             "expected a JSON object, found a number"
+      end
+    end
+
+    # Count the turn's malformed calls (upstream
+    # `AgentRun::count_malformed_tool_calls`): consecutive turns that answer at
+    # least one call whose arguments are not a JSON object, over the configured
+    # limit, fail the run. A clean turn resets the count.
+    def count_malformed_tool_calls(calls : Array(PendingToolCall)) : Nil
+      malformed = calls.each do |call|
+        next if call.preresolved_result
+        raw = call.tool_call.function.invalid_arguments
+        break {call.tool_call, raw} if raw
+      end
+      unless malformed.is_a?(Tuple(Completion::ToolCall, String))
+        @malformed_retries = 0
+        return
+      end
+
+      call, raw = malformed
+      @malformed_retries += 1
+      limit = @max_consecutive_malformed_tool_calls
+      return unless limit && @malformed_retries > limit
+
+      raise Completion::PromptError.completion_error(Crig::ProviderError.response(
+        "tool `#{call.function.name}` was called with arguments that are not a JSON object on " \
+        "#{@malformed_retries} consecutive turns, more than the #{limit} retries allowed: " \
+        "#{self.class.arguments_parse_error(raw)}"))
     end
 
     def tool_results(results : Array(Completion::UserContent)) : Nil

@@ -1,7 +1,6 @@
 # Feature record: stream/transcript contract (Phase 7)
 
-**Status: 7A–7D landed (2026-12-04); 7E (runtime envelopes and malformed dispatch)
-remains.** Pin: rig-core v0.44.0
+**Status: Phase 7 complete — 7A–7E landed (2026-12-04).** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
@@ -114,21 +113,29 @@ the unrelated `.env.enc.json` or `shard.lock` changes.
   (Phase 8, the legacy model stream API); the pinned `ToolExecutionCommitted` reports the
   model's call, not a dispatch-patched rewrite (the patch is reflected in the result).
 
-## 7E — persisted runtime envelopes and malformed dispatch
+## 7E — persisted runtime envelopes and malformed dispatch (complete)
 
-- Complete the persisted runtime state/schema and raw-token dispatch for
-  `src/crig/agent/run.cr::from_json` (full UInt64 nested message offsets, retry/accounting
-  state), with full-width runtime-envelope cases. Keep
-  `spec/crig/agent/{native_stream_history,run_serialization}_spec.cr` and
+- `AgentRun`'s envelope is the pinned `RUN_FORMAT` 2 with every step-machine field, budget,
+  accounting/retry counter, native message and pending call, the skipped results, the parked
+  turn head and the finish; the reader dispatches on raw tokens so a nested full-width `UInt64`
+  survives, and `OneOrMany.new(pull)` reads each element raw for the same reason. Another
+  format is refused by name. `response_metadata` stays off the envelope (per-turn bookkeeping).
+- The malformed-dispatch policy is the pin's: `AgentRun#malformed_tool_call_context` offers a
+  known-name malformed call to the invalid-call hook (through
+  `StepEvent.invalid_tool_call`, which carries the reason), `count_malformed_tool_calls` caps
+  consecutive malformed turns, and the runner answers per `answer_malformed_tool_call` (safe
+  feedback by default, retry/skip/stop per the hook, fail/repair as a completion error). The
+  call never executes.
+- Evidence: `spec/crig/agent/run_serialization_spec.cr`,
+  `spec/crig/agent/malformed_dispatch_spec.cr` (including a native HTTP case over the Responses
+  unary route), with `spec/crig/agent/native_stream_round_trip_spec.cr` and
   `spec/crig/completion/stored_history_offsets_spec.cr` green.
-- Finish the pinned malformed-dispatch hook policy (`run/mod.rs::malformed_tool_call_context`,
-  the engine's pending-tool dispatch): known-name calls with `invalid_arguments` reach the
-  invalid-call policy and consecutive-malformed retry controls, with actual native HTTP cases.
-  The current stand-in is the early invalid-arguments branch in
-  `src/crig/agent/runner.cr::execute_single_call`.
 
 ## Evidence
 
+- Phase 7 execution: 7A–7E, each its own `port:` commit.
+- Gates at the 7E commit: `make format`, `make lint` (790 files), `make test` (5,451 examples),
+  `make inventory` (4,066 rows), plus `crystal build src/crig.cr --no-codegen`.
 - Gates at the 7A commit: `make format`, `make lint` (793 files), `make test` (5,443 examples),
   `make inventory` (4,066 rows), plus `crystal build src/crig.cr --no-codegen`.
 - 7A specs: `spec/crig/streaming/{delivered,event,transcript_round_trip}_spec.cr`,

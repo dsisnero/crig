@@ -6,21 +6,22 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 7D — agent stream item contracts (2026-12-04).
-  `Crig::MultiTurnStreamItem` carries the pinned member set with its JSON door
-  (`type` tag, camelCase members, nested payloads), the runner reports committed
-  calls/results/retries, `PromptResponse` and `StreamedAssistantContent` gained
-  their wire forms, and a guard spec walks the four `#[non_exhaustive]` agent
-  types. 7A (public stream/transcript contract), 7B (origin-taking bus writer)
-  and 7C (legacy slot writer retirement) landed the same day.
-- **Current focus:** Phase 7 — stream/transcript. What remains is the persisted
-  runtime envelopes and the malformed-dispatch hook policy (7E), the last
-  Phase 7 chunk.
-- **Next up:** **7E — persisted runtime envelopes.** Follow
-  [the Phase 7 record](parity/next/stream-transcript-phase7.md).
+- **Last landed:** feature 7E — the persisted runtime envelope and the
+  malformed-dispatch policy (2026-12-04), which completes Phase 7. `AgentRun`
+  writes and reads the pinned `RUN_FORMAT` 2 envelope with raw-token dispatch
+  (full-width stored offsets survive), and a known-name malformed call reaches
+  the invalid-call hook and the consecutive-malformed cap before it is answered
+  — never executed. 7A–7D landed the same day.
+- **Current focus:** Phase 7 is signed off. Public streams, the bus writer, the
+  one indexed protocol and the runtime contract are complete; the next phase is
+  the OpenAI family (Phase 8).
+- **Next up:** **Phase 8 — OpenAI family.** Read the Phase 8 checklist in
+  `plans/v44.md`: the family's remaining request/auth/quirk work, the typed Chat
+  wire vehicle's cells, and this phase's registered deferrals (the shared native
+  user-part bridge, the legacy model stream API, the typed Responses API).
 - **Phase status:** Phases 0–6 are complete with their registered deferrals;
-  Phase 7 is in progress (7A–7D landed). Fixture extraction belongs to the
-  phase needing each fixture. The detailed phase roll-up is linked below.
+  Phase 7 is complete with its registered deferrals; Phases 8–16 wait. Fixture
+  extraction belongs to the phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
 - **Inventory:** 4,066 rows — 3,577 ported / 167 intentional divergences /
@@ -34,7 +35,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
-| [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **in progress** — 7A–7D landed; the runtime envelopes remain |
+| [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **complete** — 7A–7E: stream/transcript contract, bus writer, slot retirement, agent items, runtime envelope + malformed dispatch |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
@@ -54,19 +55,16 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-04:** Phase 6 is complete and Phase 7 has landed
-7A–7D: one `CallId` identity everywhere, canonical reasoning storage,
-the native Responses socket fold, no message-id axis, one structured-output
-policy (`Crig::StructuredOutput`), a writer-only `Streaming::Part`, the
-`Streaming.delivered`/`parse_partial_arguments` doors, a fold-owned bus writer
-that carries the reply's origin, one indexed writer protocol with the legacy
-slot API retired, and the agent stream's pinned item vocabulary with its JSON
-door and non-exhaustive guards. Both global guards pass with an empty
-pending list. Read
-[the Phase 7 record](parity/next/stream-transcript-phase7.md) for 7A's evidence
-and what follows, and
+**Active checkpoint — 2026-12-04:** Phases 6 and 7 are complete (7A–7E): one
+`CallId` identity everywhere, canonical reasoning storage, the native Responses
+socket fold, no message-id axis, one structured-output policy, a writer-only
+`Streaming::Part`, a fold-owned bus writer carrying the reply's origin, one
+indexed writer protocol with the legacy slot API retired, the agent stream's
+pinned item vocabulary and JSON door, the pinned run envelope and the
+malformed-call dispatch policy. Both global guards pass with an empty pending
+list. Read [the Phase 7 record](parity/next/stream-transcript-phase7.md) and
 [the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for the
-registered Phase 8/9 debt.
+evidence and the registered Phase 8/9 debt.
 
 **History — 2026-12-03:** feature 6B.5 landed native Interactions
 new/stored/resumed HTTP, indexed history/options, real agent feedback, exact
@@ -77,14 +75,15 @@ originals/corpus and the typed reader retirement. Preserve unrelated
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 7E — the persisted runtime envelopes and malformed dispatch.**
-Follow [the Phase 7 record](parity/next/stream-transcript-phase7.md): the full
-persisted run state/schema with raw-token dispatch and full-width nested message
-offsets, then the pinned malformed-dispatch hook policy. Full-width provider JSON/Usage and independent strict media
+**Pick up next: Phase 8 — the OpenAI family.** Read its checklist in
+`plans/v44.md` (the `[DONE]`-without-finish-reason quirk, `map_options`,
+`wire/chat/{reported,request_tests}`, the user-agent and auth changes) and sweep
+`src/crig/providers/openai` before planning: much of the family's native wire
+already landed in Phase 6. Full-width provider JSON/Usage and independent strict media
 replies remain Phase 9; nested effect history remains Phase 14; missing SDKs
 remain Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
-All four gates and the no-codegen build pass: 790 lint files, 5,428 examples,
+All four gates and the no-codegen build pass: 790 lint files, 5,451 examples,
 4,066 inventory rows (3,577 ported / 167 divergences / 322 missing; ceiling
 317). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
 temp directory); see [Environment](parity/reference/environment.md).
@@ -110,6 +109,8 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **7B — Origin-taking bus writer** | **complete** — `Relayed::Origin`/fold origin, `Reply.written(origin)`, the indexed `StreamWriter` and `Turn#close_open`'s run closure |
 | **7C — Slot writer retirement** | **complete** — the slot/pending writer, its `Wire::Out` doors and the v0.43-only `Pending`/`Seal`/`IfMalformed` types deleted; spec decoders on the indexed protocol |
 | **7D — Agent stream item contracts** | **complete** — pinned item members with their JSON door, `PromptResponse`/`StreamedAssistantContent` wire forms, runner call/result/retry reporting and the non-exhaustive guards |
+| **7E — Runtime envelope and malformed dispatch** | **complete** — the pinned `RUN_FORMAT` 2 envelope with raw-token dispatch, the invalid-call hook for malformed calls and the consecutive-malformed cap |
+| **8 — OpenAI family** | Next: see the Phase 8 checklist and the family's registered deferrals |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 

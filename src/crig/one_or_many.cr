@@ -228,8 +228,16 @@ module Crig
       new(parser)
     end
 
+    # Read one value or a list of them from the parser, keeping each element's
+    # raw token: an outer `JSON::Any` would widen a stored full-width `UInt64`.
     def self.new(pull : JSON::PullParser) : self
-      from_json_any(JSON::Any.new(pull))
+      if pull.kind.begin_array?
+        items = [] of T
+        pull.read_array { items << T.from_json(pull.read_raw) }
+        many(items)
+      else
+        one(T.from_json(pull.read_raw))
+      end
     end
 
     def self.from_json_any(value : JSON::Any) : self
