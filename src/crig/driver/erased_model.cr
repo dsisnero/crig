@@ -12,6 +12,7 @@ module Crig
       def initialize(
         @puller : Proc(Crig::Streaming::Item(E)?),
         @folder : Proc(Response),
+        @origin : Proc(Crig::Completion::Origin)? = nil,
       )
       end
 
@@ -23,6 +24,12 @@ module Crig
       # Read the rest and fold it into the operation's answer.
       def finish : Response
         @folder.call
+      end
+
+      # Who a completion's reply is from, when this reply states one: the bus
+      # sends it before the reply's first item.
+      def origin : Crig::Completion::Origin?
+        @origin.try(&.call)
       end
     end
 

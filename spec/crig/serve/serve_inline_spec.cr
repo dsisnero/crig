@@ -55,9 +55,9 @@ private class InlineStreamer < Crig::Serve::Serve
   end
 
   def serve(kind : InlineKind, dispatch : InlineDispatch) : Crig::Serve::Reply
-    Crig::Serve::Reply.written do |writer|
+    Crig::Serve::Reply.written(Crig::Completion::Origin.new("test.api", "inline", "model")) do |writer|
       writer.text("inline")
-      writer.finish("inline", Crig::Operation::Finish.new)
+      writer.finish(Crig::Operation::Finish.new)
     end
   end
 end

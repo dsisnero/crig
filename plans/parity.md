@@ -6,22 +6,22 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 7A — the public stream/transcript contract
-  (2026-12-04): `Streaming::Part` is writable only through its crate door,
-  `Streaming.delivered` reports what an item sequence delivered, the failed
-  partial turn is characterized, `JSONUtils.parse_partial_arguments` (with the
-  stream re-export) lands, and the OpenAI Responses websocket family's five
-  streaming-conformance scenarios run over the production session loop plus the
-  wire fold. Phase 6 had been signed off the same day by feature 6D.
-- **Current focus:** Phase 7 — stream/transcript. The contract half is done; the
-  remaining chunks are the origin-taking bus writer with the legacy slot API's
-  retirement, the agent stream item serialization/non-exhaustive contracts, and
-  the persisted runtime envelopes.
-- **Next up:** **7B — the origin-taking bus writer, then the legacy slot API's
-  retirement.** Follow [the Phase 7 record](parity/next/stream-transcript-phase7.md).
+- **Last landed:** feature 7B — the origin-taking bus writer (2026-12-04).
+  `Streaming::Relayed` carries the origin the pin sends before a reply's first
+  item and `RelayedStream` applies it to its fold, so a cut reply states where
+  it is from; `Serve::Reply.written(origin, ...)` sends it first and its
+  `StreamWriter` is fold-owned — text/reasoning write through `Turn#run_item`,
+  a whole call through `Turn#write_content`, and `finish(end)` closes the open
+  runs and folds under the writer's origin. Feature 7A (public stream/transcript
+  contract) landed the same day.
+- **Current focus:** Phase 7 — stream/transcript. The bus writer no longer uses
+  the legacy slot API; that API and its `Wire::Out` doors are next to delete,
+  followed by the agent stream item contracts and the runtime envelopes.
+- **Next up:** **7C — retire the legacy slot writer.** Follow
+  [the Phase 7 record](parity/next/stream-transcript-phase7.md).
 - **Phase status:** Phases 0–6 are complete with their registered deferrals;
-  Phase 7 is in progress (7A landed). Fixture extraction belongs to the phase
-  needing each fixture. The detailed phase roll-up is linked below.
+  Phase 7 is in progress (7A and 7B landed). Fixture extraction belongs to the
+  phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
 - **Inventory:** 4,066 rows — 3,577 ported / 167 intentional divergences /
@@ -35,7 +35,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
-| [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **in progress** — 7A landed; the bus-writer/slot-retirement, agent stream items and runtime envelopes remain |
+| [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **in progress** — 7A and 7B landed; the slot-writer retirement, agent stream items and runtime envelopes remain |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
@@ -55,12 +55,13 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-04:** Phase 6 is complete and Phase 7 has begun
-with feature 7A: one `CallId` identity everywhere, canonical reasoning storage,
+**Active checkpoint — 2026-12-04:** Phase 6 is complete and Phase 7 has landed
+7A and 7B: one `CallId` identity everywhere, canonical reasoning storage,
 the native Responses socket fold, no message-id axis, one structured-output
-policy (`Crig::StructuredOutput`), a writer-only `Streaming::Part`, and the
-`Streaming.delivered`/`parse_partial_arguments` doors. Both global guards pass
-with an empty pending list. Read
+policy (`Crig::StructuredOutput`), a writer-only `Streaming::Part`, the
+`Streaming.delivered`/`parse_partial_arguments` doors, and a fold-owned bus
+writer that carries the reply's origin. Both global guards pass with an empty
+pending list. Read
 [the Phase 7 record](parity/next/stream-transcript-phase7.md) for 7A's evidence
 and what follows, and
 [the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for the
@@ -75,13 +76,11 @@ originals/corpus and the typed reader retirement. Preserve unrelated
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 7B — the origin-taking bus writer, then retire the legacy slot
-API.** Follow [the Phase 7 record](parity/next/stream-transcript-phase7.md).
-`src/crig/serve/writer.cr` still drives `Turn#open_text`/`write_text`/
-`write_call`; move it onto the indexed writer with the origin supplied at fold
-construction, then delete the slot writer and its `Wire::Out` doors. After that
-come the agent stream item contracts and the persisted runtime envelopes named
-in the same record. Full-width provider JSON/Usage and independent strict media
+**Pick up next: 7C — retire the legacy slot writer.** Follow
+[the Phase 7 record](parity/next/stream-transcript-phase7.md). The bus writer
+was the slot API's last product consumer, so delete it and its `Wire::Out`
+doors, migrating the three spec decoders still on them. After that come the
+agent stream item contracts and the persisted runtime envelopes. Full-width provider JSON/Usage and independent strict media
 replies remain Phase 9; nested effect history remains Phase 14; missing SDKs
 remain Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
@@ -108,6 +107,7 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **6B — Remaining native provider round trips** | **complete through 6B.5** — Cohere, Ollama, Anthropic Messages and both Gemini protocols adopted with actual consumers, options, originals/corpus and affected retirement; global reader audit remains 6C |
 | **6C — Canonical storage and Phase 6 signoff** | **complete** — core native serde/identities, obsolete issuer/metadata/positional paths and the typed Responses encoder retired, structured output/transcript/history helpers shared, both global adoption guards passing and the phase checklist closed |
 | **7A — Public stream/transcript contract** | **complete** — writer-only `Part`, `Streaming.delivered`, the failed partial, `parse_partial_arguments` and the websocket conformance cells |
+| **7B — Origin-taking bus writer** | **complete** — `Relayed::Origin`/fold origin, `Reply.written(origin)`, the indexed `StreamWriter` and `Turn#close_open`'s run closure |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 

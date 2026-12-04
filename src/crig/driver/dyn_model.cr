@@ -71,7 +71,11 @@ module Crig
       end
 
       private def relaying(stream : Stream) : Iterator(Crig::Streaming::Relayed)
+        describe = @inner.describe
+        origin = stream.origin || Crig::Completion::Origin.new(
+          describe.api || describe.name, describe.name, describe.model || "")
         Crig::Streaming::RelayedIterator.new(
+          origin,
           -> { stream.next_item },
           -> { stream.finish.as(Crig::Completion::CompletionResponse(JSON::Any)) },
         )

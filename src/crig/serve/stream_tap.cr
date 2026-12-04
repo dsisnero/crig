@@ -24,7 +24,7 @@ module Crig
         return if @finished
 
         case item.kind
-        in .item?
+        in .origin?, .item?
           nil
         in .done?
           response = item.response

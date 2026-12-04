@@ -50,9 +50,15 @@ module Crig
       # One streamed reply behind the erased handle: its items and its fold,
       # without the wire's parts.
       private def erase_stream(streamed)
+        origin = {% if W::Op == Crig::Operation::Completion %}
+                   -> { streamed.fold_origin }
+                 {% else %}
+                   nil
+                 {% end %}
         ErasedStream(W::Op::Event, W::Op::Response).new(
           -> { streamed.next_item },
           -> { streamed.finish },
+          origin,
         )
       end
 

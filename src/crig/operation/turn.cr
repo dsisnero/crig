@@ -113,6 +113,13 @@ module Crig
         new(provider)
       end
 
+      # Who the reply is from, as the relay or the writer's owner states it.
+      # A relayed fold starts under its label and takes the origin the relay
+      # sends before its first item.
+      def origin=(origin : Crig::Completion::Origin) : Nil
+        @origin = origin
+      end
+
       # The model the request named, which is what the catalog prices. A request
       # that names none is priced at the model the provider reports.
       @model : String
@@ -433,6 +440,9 @@ module Crig
       # closes when its arguments parse; one whose input never completed is
       # dropped.
       def close_open(items : Items) : Nil
+        # One run still open when the reply ends is its last part, so it
+        # completes; every other open item was cut short.
+        finish_items(items, false)
         # Every call still waiting for its id is dropped with the reply.
         @pending.clear
         @drafts.size.times do |slot|

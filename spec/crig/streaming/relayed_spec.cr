@@ -44,7 +44,7 @@ describe Crig::Streaming::RelayedStream do
 
   it "truncates a relay the origin cut short" do
     origin = relay_origin("start", "cut")
-    events = origin.into_relay.select { |relayed| relayed.kind.item? }
+    events = origin.into_relay.select { |relayed| relayed.kind.origin? || relayed.kind.item? }
     relayed = Crig::Streaming::RelayedStream.relay("mock", events)
 
     error = expect_raises(Crig::ProviderError) do
@@ -86,13 +86,17 @@ describe Crig::Streaming::RelayedStream do
     report.retryable?.should be_false
   end
 
-  it "relays the origin's items and then its response" do
+  it "relays the origin, its items and then its response" do
     origin = relay_origin("start", "hi", "end")
     events = origin.into_relay
 
+    # The origin comes first, so a reply cut short still knows where it is from.
     first = events.next
     first.should be_a(Crig::Streaming::Relayed)
-    first.as(Crig::Streaming::Relayed).kind.item?.should be_true
+    stated = first.as(Crig::Streaming::Relayed)
+    stated.kind.origin?.should be_true
+    stated.origin.not_nil!.provider.should eq("completion-spec")
+    stated.origin.not_nil!.model.should eq("spec-1")
 
     seen = [] of String
     loop do
@@ -113,14 +117,20 @@ describe Crig::Streaming::RelayedStream do
     events.next.should be_a(Iterator::Stop)
   end
 
-  it "names the relay's label as its provider until the origin's response arrives" do
+  it "takes the origin the relay states, and keeps its label without one" do
     origin = relay_origin("start", "hi", "end")
     relayed = Crig::Streaming::RelayedStream.relay("mock", origin.into_relay)
 
+    # The origin item arrives before the first part, so even a cut reply states
+    # where it is from.
     relayed.next_item.should_not be_nil
-    relayed.partial.provider.should eq("mock")
-
+    relayed.partial.provider.should eq("completion-spec")
     relayed.finish.provider.should eq("completion-spec")
+
+    # A relay that states no origin keeps its label.
+    labelled = Crig::Streaming::RelayedStream.relay(
+      "mock", origin.into_relay.select { |relayed| !relayed.kind.origin? })
+    labelled.partial.provider.should eq("mock")
   end
 
   it "yields nothing from a drained relay" do

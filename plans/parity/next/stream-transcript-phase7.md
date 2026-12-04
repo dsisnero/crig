@@ -1,7 +1,7 @@
 # Feature record: stream/transcript contract (Phase 7)
 
-**Status: 7A landed (2026-12-04); 7B (bus writer + slot retirement), 7C (agent stream
-items) and 7D (runtime envelopes) remain.** Pin: rig-core v0.44.0
+**Status: 7A and 7B landed (2026-12-04); 7C (slot retirement), 7D (agent stream items)
+and 7E (runtime envelopes) remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
@@ -48,23 +48,46 @@ the unrelated `.env.enc.json` or `shard.lock` changes.
   `parse_partial_arguments`); the ratchet moved 324 → 317. The websocket suite's registry cell
   stays a documented Rust-harness divergence whose scenarios the new spec covers.
 
-## 7B — the origin-taking bus writer (next)
+## 7B — the origin-taking bus writer (complete)
 
-- Pinned `serve/writer.rs` and `operation/completion.rs` require the writer's origin and
-  finish/failure policy to be fold-owned. `src/crig/serve/writer.cr` still starts
-  `Turn.new("")`, writes through the legacy slot API (`open_text`/`write_text`/`end_text`,
-  `open_reasoning`, `write_call`) and learns its provider only in `finish(provider, end)`.
-- Move it onto the indexed writer (`open`/`push`/`finish` with `Block`), supply the origin at
-  fold construction, keep `Finish#error`/stop, and then delete the legacy slot writer from
-  `src/crig/operation/turn.cr` with its `Wire::Out` doors (`open_text`, `write_text`, `end_text`,
-  `open_reasoning`, `write_reasoning`, `end_reasoning`, `reasoning_block`, `open_call`,
-  `push_arguments`, `close_call`, `abandon_call`, `tool_call`, `image`, the pending-call doors).
-- Keep `spec/crig/serve/{writer,inline,reply,recorder,layer,dropped_serving,erased_handler,observe}_spec.cr`,
-  `spec/crig/operation/{completion,pending_calls,fragment_reconciliation}_spec.cr` and the
-  folded-response specs green. This is the last consumer of the slot API; the provider decoders
-  already use the indexed protocol.
+- `Streaming::Relayed` gains the `Origin` item the pin sends before a reply's first item
+  (`Relayed.origin`), and `RelayedStream` applies it to its fold through the new
+  `Turn#origin=`, so a reply cut short states where it is from. `Streamed#fold_origin` and
+  `into_relay` hand the origin over; `DynModel#relay` uses the erased stream's own origin
+  (`ErasedStream#origin`) or the descriptor's.
+- `Serve::Reply.written(origin, &block)` sends the origin first (upstream's sender-reserved
+  slot) and `StreamWriter` is fold-owned: it is constructed with the origin, writes text and
+  reasoning through `Turn#run_item` (`Block.text`/`Block.reasoning`, so a part of another kind
+  ends the open run), writes a whole tool call through `Turn#write_content` under a rig-issued
+  local id, and `finish(end)` closes the open runs and folds under the writer's origin.
+  `Turn#close_open` now closes the indexed runs too (the active run completes, everything else
+  is cut short), which is what makes a writer's last part end.
+- Compiler note: `RelayedStream` reads through a puller proc instead of holding
+  `Iterator(Relayed)`, because this compiler's codegen rejects the three-item `Relayed::Kind`
+  behind that iterator type (`BUG: ... has no type`). Recorded in the class comment.
+- Evidence: `spec/crig/serve/{writer,pull_protocol,serve_inline,reply}_spec.cr` (the writer's
+  origin-first stream, origin-stated provider, run folding and cut-reply label),
+  `spec/crig/streaming/relayed_spec.cr` (origin first, fold origin taken, label kept without
+  one) and the full suite (5,443 examples).
 
-## 7C — agent stream item contracts
+## 7C — retire the legacy slot writer (next)
+
+- The bus writer was the last product consumer of `Turn`'s slot API. Delete it and its
+  `Wire::Out` doors: `open_text`/`write_text`/`end_text`, `open_reasoning`/`write_reasoning`/
+  `end_reasoning`, `reasoning_block`, `open_call`/`push_arguments`/`close_call`/`abandon_call`,
+  `write_call`, `write_image`, the pending-call doors (`pending_calls`/`pending_id`/
+  `pending_name`/`pending_has_arguments`/`announce_pending`/`close_pending`/`drop_pending`) and
+  the `TextDraft`/`ReasoningDraft`/`CallDraft`/`@drafts`/`@pending`/`@provider_ids` state.
+  Keep `@open_text`/`@open_reasoning` (the fold's partial reads them) and `next_part`.
+- Migrate the three spec decoders still on the slot doors
+  (`spec/support/{wire_completion,prepared_completion,history_fold}.cr`) to
+  `fresh_index`/`open`/`push`/`finish`/`whole`/`content`, and `spec/crig/operation/completion_spec.cr`
+  with them.
+- Keep `spec/crig/operation/{completion,pending_calls,fragment_reconciliation}_spec.cr`,
+  `spec/crig/streaming/{event,delivered}_spec.cr`, the provider decoder/fold suites and the
+  serve suites green.
+
+## 7D — agent stream item contracts
 
 - `Crig::MultiTurnStreamItem` (`src/crig/agent/prompt_request/streaming.cr`) has no JSON door in
   either direction; upstream is `#[serde(tag = "type", rename_all = "camelCase")]` over newtype
@@ -75,7 +98,7 @@ the unrelated `.env.enc.json` or `shard.lock` changes.
   `case` plus a member-walk cell; `spec/crig/completion/non_exhaustive_guard_spec.cr` covers the
   rig-core types today.
 
-## 7D — persisted runtime envelopes and malformed dispatch
+## 7E — persisted runtime envelopes and malformed dispatch
 
 - Complete the persisted runtime state/schema and raw-token dispatch for
   `src/crig/agent/run.cr::from_json` (full UInt64 nested message offsets, retry/accounting

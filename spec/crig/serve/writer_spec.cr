@@ -54,6 +54,10 @@ private def writer_observed(reply : WriterReply, seen : WriterSeen) : WriterRepl
   reply.observed(true, Crig::Serve::Observed.new(WriterObserver.new(seen)), nil)
 end
 
+private def writer_origin : Crig::Completion::Origin
+  Crig::Completion::Origin.new("test.api", "test", "model")
+end
+
 private def writer_json(source : String) : JSON::Any
   JSON.parse(source)
 end
@@ -61,10 +65,10 @@ end
 describe "a written reply" do
   it "reports the request id and document of the reply it relays" do
     finished = ->(request_id : String) do
-      reply = WriterReply.written do |writer|
+      reply = WriterReply.written(writer_origin) do |writer|
         writer.request_id(request_id)
         writer.raw(writer_json(%({"id":"body"})))
-        writer.finish("relay", Crig::Operation::Finish.new)
+        writer.finish(Crig::Operation::Finish.new)
       end
       items = reply.into_stream.to_a
       last = items.last
@@ -73,14 +77,16 @@ describe "a written reply" do
     end
 
     response = finished.call("req-1")
-    response.provider.should eq("relay")
+    # The reply states the origin the writer's owner supplied.
+    response.provider.should eq("test")
+    response.origin.api.as_str.should eq("test.api")
     response.provider_request_id.should eq("req-1")
     response.raw_response.should eq(writer_json(%({"id":"body"})))
     finished.call("").provider_request_id.should be_nil
   end
 
   it "drops the writer without finishing as truncation" do
-    reply = WriterReply.written do |writer|
+    reply = WriterReply.written(writer_origin) do |writer|
       writer.text("prefix")
     end
 
@@ -94,9 +100,9 @@ describe "a written reply" do
     seen = WriterSeen.new
     finished = false
     reply = writer_observed(
-      WriterReply.written do |writer|
+      WriterReply.written(writer_origin) do |writer|
         writer.text("prefix")
-        writer.finish("test", Crig::Operation::Finish.new)
+        writer.finish(Crig::Operation::Finish.new)
         finished = true
       end,
       seen,
@@ -106,8 +112,11 @@ describe "a written reply" do
     # receiver, which ends the writing future. `ensure` is what makes that
     # deterministic in Crystal.
     reply.consume do |stream|
+      # The origin precedes the reply's parts.
       first = stream.next
-      first.is_a?(Iterator::Stop).should be_false
+      first.as(WriterRelayed).kind.origin?.should be_true
+      second = stream.next
+      second.is_a?(Iterator::Stop).should be_false
       finished.should be_false
       seen.outcomes.should be_empty
     end
@@ -122,9 +131,9 @@ describe "a written reply" do
     seen = WriterSeen.new
     finished = false
     reply = writer_observed(
-      WriterReply.written do |writer|
+      WriterReply.written(writer_origin) do |writer|
         writer.text("prefix")
-        writer.finish("test", Crig::Operation::Finish.new)
+        writer.finish(Crig::Operation::Finish.new)
         finished = true
       end,
       seen,
@@ -147,9 +156,9 @@ describe "a written reply" do
   it "leaves an answered reply alone when its scope ends" do
     seen = WriterSeen.new
     reply = writer_observed(
-      WriterReply.written do |writer|
+      WriterReply.written(writer_origin) do |writer|
         writer.text("done")
-        writer.finish("test", Crig::Operation::Finish.new)
+        writer.finish(Crig::Operation::Finish.new)
       end,
       seen,
     )
@@ -164,13 +173,14 @@ describe "a written reply" do
   it "keeps the writing side alive after its final until it finishes" do
     release = Channel(Nil).new
     completed = false
-    reply = WriterReply.written do |writer|
-      writer.finish("writer", Crig::Operation::Finish.new)
+    reply = WriterReply.written(writer_origin) do |writer|
+      writer.finish(Crig::Operation::Finish.new)
       release.receive
       completed = true
     end
 
     stream = reply.into_stream
+    stream.next.as(WriterRelayed).kind.origin?.should be_true
     stream.next.as(WriterRelayed).kind.done?.should be_true
     completed.should be_false
 
@@ -180,18 +190,21 @@ describe "a written reply" do
   end
 
   it "folds the parts a writer emits into the reply it finishes" do
-    reply = WriterReply.written do |writer|
+    reply = WriterReply.written(writer_origin) do |writer|
       writer.text("he")
       writer.text("llo")
       writer.reasoning("why")
       writer.tool_call("add", writer_json(%({"a":1})))
-      writer.finish("written", Crig::Operation::Finish.new)
+      writer.finish(Crig::Operation::Finish.new)
     end
 
     items = reply.into_stream.to_a
     items.size.should be > 1
+    # The origin is the stream's first item; the parts and the end follow.
+    items.first.kind.origin?.should be_true
+    items.first.origin.not_nil!.provider.should eq("test")
     response = items.last.response.not_nil!
-    response.provider.should eq("written")
+    response.provider.should eq("test")
     choice = response.choice
     choice.size.should eq(3)
     choice[0].text.not_nil!.text.should eq("hello")
@@ -204,7 +217,7 @@ describe "a written reply" do
   end
 
   it "carries an in-band error as the last item the consumer takes" do
-    reply = WriterReply.written do |writer|
+    reply = WriterReply.written(writer_origin) do |writer|
       writer.text("before")
       writer.error(Crig::ProviderError.response("a tool call needs a name").report)
     end
@@ -215,7 +228,8 @@ describe "a written reply" do
       loop { pulled << stream.next.as(WriterRelayed) }
     end
     pulled.should_not be_empty
-    pulled.each { |item| item.kind.item?.should be_true }
+    pulled.first.kind.origin?.should be_true
+    pulled.skip(1).each { |item| item.kind.item?.should be_true }
     error.report.message.should contain("a tool call needs a name")
   end
 end

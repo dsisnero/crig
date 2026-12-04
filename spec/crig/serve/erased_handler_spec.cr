@@ -172,6 +172,8 @@ end
 # unmodeled payload) it carries, or the response it ends with.
 private def serve_relayed_json(event : ServeEvent) : String
   case event.kind
+  in .origin?
+    (event.origin || raise "an origin carries its identity").to_json
   in .item?
     (event.item || raise "an item carries its payload").to_json
   in .done?

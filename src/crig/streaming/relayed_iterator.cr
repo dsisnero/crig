@@ -18,14 +18,20 @@ module Crig
       include Iterator(Crig::Streaming::Relayed)
 
       def initialize(
+        @origin : Crig::Completion::Origin,
         @puller : Proc(Crig::Streaming::Item(Crig::Streaming::StreamEvent)?),
         @folder : Proc(Crig::Completion::CompletionResponse(JSON::Any)),
       )
         @finished = false
+        @origin_sent = false
       end
 
       def next : Crig::Streaming::Relayed | Iterator::Stop
         return Iterator::Stop::INSTANCE if @finished
+        unless @origin_sent
+          @origin_sent = true
+          return Crig::Streaming::Relayed.origin(@origin)
+        end
 
         begin
           if item = @puller.call

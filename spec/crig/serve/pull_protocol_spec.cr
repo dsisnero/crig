@@ -61,9 +61,9 @@ private class PullEcho < PullAnswer
   end
 
   private def written : PullReply
-    PullReply.written do |writer|
+    PullReply.written(Crig::Completion::Origin.new("test.api", "proof", "model")) do |writer|
       writer.text("original")
-      writer.finish("proof", Crig::Operation::Finish.new)
+      writer.finish(Crig::Operation::Finish.new)
     end
   end
 end

@@ -12,13 +12,18 @@ module Crig
     # Upstream constructs `Streamed<Completion>` directly; Crystal's `Streamed`
     # is generic over the wire's frame and decoder types, which a relay has
     # none of, so the relay is its own stream class (documented divergence).
+    #
+    # The relay reads through a puller rather than holding `Iterator(Relayed)`:
+    # this compiler's codegen rejects the three-item `Relayed::Kind` behind that
+    # iterator type (`BUG: ... has no type`), so the boxed pull is what keeps the
+    # relay compiling.
     class RelayedStream < Streamed(
       Crig::Operation::Completion,
       Crig::Streaming::StreamEvent,
       Crig::Operation::Finish,
       Crig::Operation::Turn,
     )
-      @events : Iterator(Relayed)
+      @next_event : Proc(Relayed | Iterator::Stop)
       @events_ended : Bool
       @response : Crig::Completion::CompletionResponse(JSON::Any)?
 
@@ -32,11 +37,11 @@ module Crig
           Crig::Operation::Finish,
           Crig::Operation::Turn,
         ).new(fold)
-        new(events, shared, label)
+        new(-> { events.next }, shared, label)
       end
 
       def initialize(
-        @events : Iterator(Relayed),
+        @next_event : Proc(Relayed | Iterator::Stop),
         shared : Crig::Wire::Shared(
           Crig::Operation::Completion,
           Crig::Streaming::StreamEvent,
@@ -55,7 +60,7 @@ module Crig
 
         event =
           begin
-            @events.next
+            @next_event.call
           rescue error : Exception
             @events_ended = true
             raise error
@@ -67,11 +72,18 @@ module Crig
           raise Crig::ProviderError.truncated
         end
 
-        case event.kind
-        in .item?
+        event = event.as(Relayed)
+        if event.kind.origin?
+          # The reply is from the origin the relay names, so a reply cut short
+          # still states it.
+          if origin = event.origin
+            @shared.fold.origin = origin
+          end
+          true
+        elsif event.kind.item?
           @shared.items << event.item.as(Crig::Streaming::Item(Crig::Streaming::StreamEvent))
           true
-        in .done?
+        else
           @response = event.response
           @events_ended = true
           false

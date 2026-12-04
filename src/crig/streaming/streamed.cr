@@ -147,8 +147,19 @@ module Crig
       # ends the relay. Upstream hands out an owned stream and yields its
       # errors as items; Crystal reads through a shared stream and raises
       # (documented divergence).
+      # Who the reply is from, for the bus: a completion's fold owns its
+      # origin, so a relayed reply states it before its first item.
+      def fold_origin : Crig::Completion::Origin
+        {% if Op == Crig::Operation::Completion %}
+          @shared.fold.origin
+        {% else %}
+          raise "only a completion's reply states an origin"
+        {% end %}
+      end
+
       def into_relay : Iterator(Relayed)
         RelayedIterator.new(
+          fold_origin,
           -> { next_item },
           -> { finish.as(Crig::Completion::CompletionResponse(JSON::Any)) },
         )

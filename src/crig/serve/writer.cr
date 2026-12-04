@@ -27,63 +27,63 @@ module Crig
     class StreamWriter
       # The items this writer emitted and the consumer has not taken yet.
       @items : Crig::Operation::Turn::Items
+      # The fold under the reply's origin: the writer's owner states it before
+      # the first item, so a reply cut short still knows where it is from.
       @turn : Crig::Operation::Turn
-      # The open text and reasoning parts bare fragments extend.
-      @text : Int32?
-      @reasoning : Int32?
+      @origin : Crig::Completion::Origin
       @raw : JSON::Any
       @request_id : String?
 
-      def initialize(@events : WriterStream::Events)
+      def initialize(@events : WriterStream::Events, @origin : Crig::Completion::Origin)
         @items = Crig::Operation::Turn::Items.new
-        @turn = Crig::Operation::Turn.new("")
-        @text = nil
-        @reasoning = nil
+        @turn = Crig::Operation::Turn.new(@origin)
         @raw = JSON::Any.new(nil)
         @request_id = nil
       end
 
-      # A text fragment: extends the open text part, or opens one after closing an
-      # open reasoning part.
+      # The reply's origin.
+      getter origin : Crig::Completion::Origin
+
+      # A text fragment: extends the open text run, or opens one after closing
+      # an open reasoning run.
       def text(fragment : String) : Nil
-        close_reasoning
-        slot = @text || begin
-          opened = @turn.open_text
-          @text = opened
-          opened
-        end
-        @turn.write_text(@items, slot, fragment)
-        flush
+        write(Crig::Operation::Block.text, fragment)
       end
 
-      # A reasoning fragment: extends the open reasoning part, or opens one after
-      # closing an open text part.
+      # A reasoning fragment: extends the open reasoning run, or opens one after
+      # closing an open text run.
       def reasoning(fragment : String) : Nil
-        close_text
-        slot = @reasoning || begin
-          opened = @turn.open_reasoning
-          @reasoning = opened
-          opened
-        end
-        @turn.write_reasoning(@items, slot, fragment)
-        flush
+        write(Crig::Operation::Block.reasoning, fragment)
       end
 
       # A whole tool call, under an id the runtime issues.
       def tool_call(name : String, arguments : JSON::Any) : Nil
-        close_text
-        close_reasoning
+        @turn.end_run(@items)
         if name.empty?
           return error(Crig::ProviderError.response("a tool call needs a name").report)
         end
 
-        @turn.write_call(
+        @turn.write_content(
           @items,
-          Crig::Completion::ToolCall.from_wire(
-            "",
-            Crig::Completion::ToolFunction.new(name, arguments),
+          Crig::Completion::AssistantContent.new(
+            Crig::Completion::AssistantContent::Kind::ToolCall,
+            tool_call: Crig::Completion::ToolCall.new(
+              Crig::Completion::CallId.new(Crig::Completion::LocalCallId.new),
+              Crig::Completion::ToolFunction.new(name, arguments),
+            ),
           ),
         )
+        flush
+      end
+
+      # Extend the run `block` names, or open one: a fragment of another kind
+      # ends the open run first.
+      private def write(block : Crig::Operation::Block, fragment : String) : Nil
+        begin
+          @turn.run_item(@items, block, fragment)
+        rescue error : Crig::ProviderError
+          return error(error.report)
+        end
         flush
       end
 
@@ -105,19 +105,17 @@ module Crig
         send(report)
       end
 
-      # End the reply as `provider` ended it: closes the parts still open, then
-      # sends the response the reply folds into.
-      def finish(provider : String, end_value : Crig::Operation::Finish) : Nil
-        close_text
-        close_reasoning
+      # End the reply as the provider ended it: closes the runs still open, then
+      # sends the response the reply folds into under its origin.
+      def finish(end_value : Crig::Operation::Finish) : Nil
         @turn.close_open(@items)
         flush
 
-        reply = Crig::Wire::Reply.new(provider, @raw, @request_id)
+        reply = Crig::Wire::Reply.new(@origin.provider, @raw, @request_id)
         @raw = JSON::Any.new(nil)
         @request_id = nil
         turn = @turn
-        @turn = Crig::Operation::Turn.new("")
+        @turn = Crig::Operation::Turn.new(@origin)
         @items = Crig::Operation::Turn::Items.new
         begin
           send(Crig::Streaming::Relayed.done(turn.finish(end_value, reply)))
@@ -129,20 +127,6 @@ module Crig
       # Whether the consumer has closed the receiving side.
       def closed? : Bool
         @events.closed?
-      end
-
-      private def close_text : Nil
-        if slot = @text
-          @text = nil
-          @turn.end_text(@items, slot)
-        end
-      end
-
-      private def close_reasoning : Nil
-        if slot = @reasoning
-          @reasoning = nil
-          @turn.end_reasoning(@items, slot)
-        end
       end
 
       # Send what the writer emitted, folding each event as it leaves.
@@ -178,17 +162,28 @@ module Crig
     # states that scope: its `ensure` closes the reply on return, break or raise,
     # which is how a port without destructors gives `Drop` deterministically.
     struct Reply
-      def self.written(&block : StreamWriter -> Nil) : self
+      # `origin` names what the reply comes from; it is the stream's first item,
+      # so a consumer that stops early still knows it (upstream
+      # `Reply::written(origin, ...)`).
+      def self.written(origin : Crig::Completion::Origin, &block : StreamWriter -> Nil) : self
         events = WriterStream::Events.new
         reply = stream(WriterStream.new(events))
-        spawn { write_into(events, block) }
+        spawn { write_into(events, origin, block) }
         reply
       end
 
       # Run the writing block over `events`, then end the writing side: the reply's
       # stream stops when the block returns, not when its final item is delivered.
-      private def self.write_into(events : WriterStream::Events, block : StreamWriter -> Nil) : Nil
-        block.call(StreamWriter.new(events))
+      #
+      # The origin goes first, as upstream's sender-reserved slot sends it, so the
+      # consumer sees where the reply is from before any of its parts.
+      private def self.write_into(
+        events : WriterStream::Events,
+        origin : Crig::Completion::Origin,
+        block : StreamWriter -> Nil,
+      ) : Nil
+        events.send(Crig::Streaming::Relayed.origin(origin))
+        block.call(StreamWriter.new(events, origin))
       rescue SinkClosed
         # The consumer stopped pulling: upstream's dropped writing future.
       ensure
