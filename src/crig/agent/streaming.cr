@@ -60,10 +60,30 @@ module Crig
     end
   end
 
+  # The model calls the turn routes to execution, reported when the turn
+  # commits (upstream `MultiTurnStreamItem::ToolCall`, one item per call).
+  struct StreamToolCalls
+    getter calls : Array(Completion::ToolCall)
+
+    def initialize(@calls : Array(Completion::ToolCall))
+    end
+  end
+
   struct StreamToolExecutionCommitted
+    getter calls : Array(Completion::ToolCall)
     getter tool_results : Array(Completion::UserContent)
 
-    def initialize(@tool_results : Array(Completion::UserContent))
+    def initialize(@calls : Array(Completion::ToolCall), @tool_results : Array(Completion::UserContent))
+    end
+  end
+
+  # The completed model turn was rejected by a hook for retry (upstream
+  # `MultiTurnStreamItem::ModelTurnRetried`): deltas emitted for it were
+  # provisional.
+  struct StreamModelTurnRetried
+    getter turn : Int32
+
+    def initialize(@turn : Int32)
     end
   end
 
@@ -74,6 +94,6 @@ module Crig
     end
   end
 
-  alias DriveItem = StreamCompletionCall | StreamUnknown | StreamTextDelta | StreamReasoningDelta | StreamToolCallDelta | StreamToolCall | StreamToolResult | StreamToolExecutionCommitted | StreamDone
+  alias DriveItem = StreamCompletionCall | StreamUnknown | StreamTextDelta | StreamReasoningDelta | StreamToolCallDelta | StreamToolCall | StreamToolResult | StreamToolCalls | StreamToolExecutionCommitted | StreamModelTurnRetried | StreamDone
   alias StreamItem = DriveItem | StreamError
 end

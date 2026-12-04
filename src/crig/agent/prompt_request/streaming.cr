@@ -54,28 +54,42 @@ module Crig
     end
   end
 
+  # One item of a streamed run (upstream `MultiTurnStreamItem`, #2723): a
+  # provider stream item, the calls a turn commits and their results, one
+  # completed completion request, a hook-rejected turn, or the run's final
+  # response.
+  #
+  # Crystal has no enum with payloads, so the kind and its payload live side by
+  # side. The pinned member names and the `type` tag follow upstream; the
+  # `StreamAssistantItem` payload is the port's typed stream item (upstream
+  # carries the core `Item(StreamEvent)`), which migrates with the agent
+  # stream's core-item adoption registered in Phase 8.
   struct MultiTurnStreamItem(R)
     enum Kind
       StreamAssistantItem
-      StreamUserItem
+      ToolCall
       ToolExecutionCommitted
+      ToolResult
       CompletionCall
+      ModelTurnRetried
       FinalResponse
     end
 
     getter kind : Kind
     getter assistant_item : Crig::StreamedAssistantContent(R)?
-    getter user_item : Crig::StreamedUserContent?
-    getter tool_results : Array(Crig::Completion::UserContent)?
+    getter tool_call : Crig::Completion::ToolCall?
+    getter tool_result : Crig::Completion::ToolResult?
     getter completion_call : Crig::CompletionCall?
+    getter turn : Int64?
     getter final_response : Crig::PromptResponse?
 
     def initialize(
       @kind : Kind,
       @assistant_item : Crig::StreamedAssistantContent(R)? = nil,
-      @user_item : Crig::StreamedUserContent? = nil,
-      @tool_results : Array(Crig::Completion::UserContent)? = nil,
+      @tool_call : Crig::Completion::ToolCall? = nil,
+      @tool_result : Crig::Completion::ToolResult? = nil,
       @completion_call : Crig::CompletionCall? = nil,
+      @turn : Int64? = nil,
       @final_response : Crig::PromptResponse? = nil,
     )
     end
@@ -84,16 +98,32 @@ module Crig
       new(Kind::StreamAssistantItem, assistant_item: item)
     end
 
-    def self.tool_execution_committed(results : Array(Crig::Completion::UserContent)) : self
-      new(Kind::ToolExecutionCommitted, tool_results: results)
+    # A model call the turn committed to execution (upstream
+    # `MultiTurnStreamItem::ToolCall`).
+    def self.tool_call(call : Crig::Completion::ToolCall) : self
+      new(Kind::ToolCall, tool_call: call)
     end
 
-    def self.stream_user_item(item : Crig::StreamedUserContent) : self
-      new(Kind::StreamUserItem, user_item: item)
+    # Confirmation that the tool body ran and committed (upstream
+    # `MultiTurnStreamItem::ToolExecutionCommitted`).
+    def self.tool_execution_committed(call : Crig::Completion::ToolCall) : self
+      new(Kind::ToolExecutionCommitted, tool_call: call)
+    end
+
+    # The result of an executed (or hook-skipped) call (upstream
+    # `MultiTurnStreamItem::ToolResult`).
+    def self.tool_result(result : Crig::Completion::ToolResult) : self
+      new(Kind::ToolResult, tool_result: result)
     end
 
     def self.completion_call(call : Crig::CompletionCall) : self
       new(Kind::CompletionCall, completion_call: call)
+    end
+
+    # The completed turn was rejected by a hook for retry: text and reasoning
+    # emitted for `turn` were provisional.
+    def self.model_turn_retried(turn : Int64) : self
+      new(Kind::ModelTurnRetried, turn: turn)
     end
 
     def self.final_response(response : String, aggregated_usage : Crig::Completion::Usage) : self
@@ -114,6 +144,110 @@ module Crig
     def self.final_response(response : Crig::PromptResponse) : self
       new(Kind::FinalResponse, final_response: response)
     end
+
+    # The item's wire form (upstream `#[serde(tag = "type", rename_all =
+    # "camelCase")]`): the tag names the member, and the payload sits under the
+    # member's camelCase key. The port nests each payload rather than flattening
+    # it as serde does for internally tagged newtype variants, so a payload's
+    # own fields can never collide with the tag.
+    def to_json(json : JSON::Builder) : Nil
+      json.object do
+        json.field "type", type_wire
+        case @kind
+        in .stream_assistant_item?
+          json.field "item" { (@assistant_item || raise "a stream item carries its payload").to_json(json) }
+        in .tool_call?
+          json.field "toolCall" do
+            json.object { (@tool_call || raise "a tool call item carries its call").write_fields(json) }
+          end
+        in .tool_execution_committed?
+          json.field "toolCall" do
+            json.object { (@tool_call || raise "a commit item carries its call").write_fields(json) }
+          end
+        in .tool_result?
+          json.field "toolResult" do
+            json.object { (@tool_result || raise "a tool result item carries its result").write_fields(json) }
+          end
+        in .completion_call?
+          json.field "completionCall" { (@completion_call || raise "a completion call item carries its call").to_json(json) }
+        in .model_turn_retried?
+          json.field "turn", @turn
+        in .final_response?
+          json.field "finalResponse" { (@final_response || raise "a final response item carries its response").to_json(json) }
+        end
+      end
+    end
+
+    # The member's wire tag.
+    def type_wire : String
+      case @kind
+      in .stream_assistant_item?    then "streamAssistantItem"
+      in .tool_call?                then "toolCall"
+      in .tool_execution_committed? then "toolExecutionCommitted"
+      in .tool_result?              then "toolResult"
+      in .completion_call?          then "completionCall"
+      in .model_turn_retried?       then "modelTurnRetried"
+      in .final_response?           then "finalResponse"
+      end
+    end
+
+    # Read one item, unchecked against the items around it: each provider
+    # stream item reads back on its own, and a run's sequence is the consumer's
+    # to check (upstream `Transcript::parse` for the provider stream). The
+    # member's tag leads, as `to_json` writes it.
+    # ameba:disable Metrics/CyclomaticComplexity
+    def self.new(pull : JSON::PullParser) : self
+      tag = nil.as(String?)
+      built = nil.as(self?)
+      turn = nil.as(Int64?)
+      pull.read_object do |key|
+        if key == "type"
+          tag = pull.read_string
+          next
+        end
+        unless tag
+          raise "a stream item requires its `type` tag first"
+        end
+        built = case tag
+                when "streamAssistantItem"
+                  stream_item(Crig::StreamedAssistantContent(R).new(pull)) if key == "item"
+                when "toolCall", "toolExecutionCommitted", "toolResult", "completionCall", "finalResponse"
+                  case key
+                  when "toolCall"
+                    parsed = Crig::Completion::ToolCall.new(pull)
+                    tag == "toolCall" ? tool_call(parsed) : tool_execution_committed(parsed)
+                  when "toolResult"
+                    tool_result(Crig::Completion::ToolResult.new(pull))
+                  when "completionCall"
+                    completion_call(Crig::CompletionCall.new(pull))
+                  when "finalResponse"
+                    final_response(Crig::PromptResponse.new(pull))
+                  else
+                    pull.skip
+                    nil
+                  end
+                when "modelTurnRetried"
+                  if key == "turn"
+                    turn = pull.read_int.to_i64
+                  else
+                    pull.skip
+                  end
+                  nil
+                else
+                  raise "unknown stream item type: #{tag}"
+                end
+      end
+      if built
+        return built
+      end
+      if tag == "modelTurnRetried"
+        return model_turn_retried(turn || 0_i64)
+      end
+      raise "a #{tag} item is missing its payload"
+    end
+    # ameba:enable Metrics/CyclomaticComplexity
+
+    # ameba:enable Metrics/CyclomaticComplexity
   end
 
   # Deprecated: use `agent.runner(prompt).stream()` instead.
@@ -178,6 +312,7 @@ module Crig
       MultiTurnStreamingResult(PromptResponse).new(items)
     end
 
+    # ameba:disable Metrics/CyclomaticComplexity
     private def append_stream_item(items : Array(MultiTurnStreamItem(PromptResponse)), item : StreamItem) : Nil
       case item
       when StreamCompletionCall
@@ -197,10 +332,20 @@ module Crig
       when StreamToolCall
         content = StreamedAssistantContent(PromptResponse).tool_call(item.call, item.call.id.wire)
         items << MultiTurnStreamItem(PromptResponse).stream_item(content)
+      when StreamToolCalls
+        # The model calls the committed turn routes to execution.
+        item.calls.each do |call|
+          items << MultiTurnStreamItem(PromptResponse).tool_call(call)
+        end
       when StreamToolResult
-        append_tool_result(items, item)
+        items << MultiTurnStreamItem(PromptResponse).tool_result(tool_result_of(item))
       when StreamToolExecutionCommitted
-        items << MultiTurnStreamItem(PromptResponse).tool_execution_committed(item.tool_results)
+        # Confirmation per executed call, as the pin reports the commit.
+        item.calls.each do |call|
+          items << MultiTurnStreamItem(PromptResponse).tool_execution_committed(call)
+        end
+      when StreamModelTurnRetried
+        items << MultiTurnStreamItem(PromptResponse).model_turn_retried(item.turn.to_i64)
       when StreamDone
         items << MultiTurnStreamItem(PromptResponse).final_response(item.response)
       when StreamError
@@ -208,10 +353,12 @@ module Crig
       end
     end
 
-    private def append_tool_result(items : Array(MultiTurnStreamItem(PromptResponse)), item : StreamToolResult) : Nil
-      id = item.tool_call_id || ""
-      result = Completion::ToolResult.new(Completion::CallId.from_wire(id), item.tool_name, [Completion::ToolResultContent.text(item.result)])
-      items << MultiTurnStreamItem(PromptResponse).stream_user_item(StreamedUserContent.tool_result(result, id))
+    # ameba:enable Metrics/CyclomaticComplexity
+
+    # The canonical result a streamed tool execution states.
+    private def tool_result_of(item : StreamToolResult) : Completion::ToolResult
+      call = Completion::CallId.from_wire(item.tool_call_id || "")
+      Completion::ToolResult.new(call, item.tool_name, [Completion::ToolResultContent.text(item.result)])
     end
 
     def send : Crig::StreamingCompletionResponse(Crig::PromptResponse)
@@ -255,9 +402,11 @@ module Crig
           in .final?
           end
         end
+      in .tool_call?
       in .tool_execution_committed?
-      in .stream_user_item?
+      in .tool_result?
       in .completion_call?
+      in .model_turn_retried?
       in .final_response?
         final_res = content.final_response || final_res
       end

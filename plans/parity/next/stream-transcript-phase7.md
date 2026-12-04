@@ -1,7 +1,7 @@
 # Feature record: stream/transcript contract (Phase 7)
 
-**Status: 7A, 7B and 7C landed (2026-12-04); 7D (agent stream items) and 7E (runtime
-envelopes) remain.** Pin: rig-core v0.44.0
+**Status: 7A–7D landed (2026-12-04); 7E (runtime envelopes and malformed dispatch)
+remains.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
@@ -87,16 +87,32 @@ the unrelated `.env.enc.json` or `shard.lock` changes.
 - `Turn#close_open` is the indexed run closure (the active run completes, everything else is cut
   short), and `@open_text`/`@open_reasoning` remain the fold's partial state.
 
-## 7D — agent stream item contracts (next)
+## 7D — agent stream item contracts (complete)
 
-- `Crig::MultiTurnStreamItem` (`src/crig/agent/prompt_request/streaming.cr`) has no JSON door in
-  either direction; upstream is `#[serde(tag = "type", rename_all = "camelCase")]` over newtype
-  variants. Decide the encoding here, add per-item round-trip cells, and keep
-  `spec/crig/agent/streaming_spec.cr` and `spec/crig/streaming/event_spec.cr` green.
-- The four `rig-agent` `#[non_exhaustive]` types (#2735): `MultiTurnStreamItem`,
-  `InvalidToolCallAction`, `PromptError`, `StreamedTurnEvent`. Each guard is its exhaustive
-  `case` plus a member-walk cell; `spec/crig/completion/non_exhaustive_guard_spec.cr` covers the
-  rig-core types today.
+- `Crig::MultiTurnStreamItem` carries the pinned member set — `StreamAssistantItem`,
+  `ToolCall`, `ToolExecutionCommitted`, `ToolResult`, `CompletionCall`,
+  `ModelTurnRetried`, `FinalResponse` — and the v0.43-only `StreamUserItem` is gone.
+- The item has a JSON door in both directions: `["type"]` names the member with the pin's
+  camelCase spelling, and each payload is nested under its member key (serde flattens
+  internally tagged newtype variants; nesting cannot collide with the tag, which is this
+  port's recorded encoding decision).
+- `PromptResponse` gained its wire form (usage, completion calls, transcript, content; its
+  `output` is derived from the content's text parts as the pin derives it, and the port's
+  `response_metadata` stays off the wire) and `StreamedAssistantContent` gained the item
+  wire form for every kind a run emits (a typed `final` payload has none).
+- The runner reports the new members: `StreamToolCalls` at the committed turn (one
+  `ToolCall` per routed call), a `ToolResult` per executed result, a
+  `ToolExecutionCommitted` per call, and `ModelTurnRetried` when a hook rejects a streamed
+  turn (`settle_streamed_turn` now returns the retried turn for the stream to report).
+- Guards: `spec/crig/agent/non_exhaustive_guard_spec.cr` walks the item kinds with their
+  wire tags, every `InvalidToolCallAction` action and every `PromptError` failure, and
+  states the `StreamedTurnEvent` absence with the port's `StreamItem` vocabulary. The
+  per-member round trips and refusals live in
+  `spec/crig/agent/multi_turn_stream_item_spec.cr`.
+- Registered divergence: the `StreamAssistantItem` payload stays the port's typed
+  `StreamedAssistantContent` until the agent stream yields core `Item(StreamEvent)`s
+  (Phase 8, the legacy model stream API); the pinned `ToolExecutionCommitted` reports the
+  model's call, not a dispatch-patched rewrite (the patch is reflected in the result).
 
 ## 7E — persisted runtime envelopes and malformed dispatch
 

@@ -10,6 +10,10 @@
 
 
 
+# --- crig/streaming.cr
+crig/streaming.cr | new(JSON::PullParser.new(string)) | The stream vocabulary's own item reader: a relayed stream item reads back on its own, so a client can decode a relayed stream as it arrives. It never classifies a provider frame.
+
+
 # --- crig/providers/anthropic/wire/messages_decoder.cr
 crig/providers/anthropic/wire/messages_decoder.cr | JSON.parse(raw) | Inside the shared classify_tagged_frame callback only: decode the classified bytes into raw MessagesEvent fields; routing and corrupt/unknown policy remain in Internal::Wire.
 

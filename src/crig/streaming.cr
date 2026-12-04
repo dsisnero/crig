@@ -303,6 +303,131 @@ module Crig
     def message : String?
       @text.try(&.text)
     end
+
+    # The item's wire form: its kind and the payload that kind states. The
+    # typed `final` payload holds a raw response the pinned item does not carry,
+    # so it has no wire form (documented divergence: the agent stream's items
+    # migrate to the core `Item(StreamEvent)` vocabulary in Phase 8).
+    def to_json(json : JSON::Builder) : Nil
+      json.object do
+        json.field "kind", kind_wire
+        case @kind
+        in .text?
+          json.field "text" do
+            json.object { (@text || raise "text item is missing its text").write_fields(json) }
+          end
+        in .tool_call?
+          json.field "toolCall" do
+            json.object { (@tool_call || raise "call item is missing its call").write_fields(json) }
+          end
+          json.field "internalCallId", @internal_call_id if @internal_call_id
+        in .tool_call_delta?
+          json.field "toolCallId", @tool_call_id if @tool_call_id
+          json.field "internalCallId", @internal_call_id if @internal_call_id
+          if content = @content
+            json.field "content" do
+              json.object do
+                json.field "kind", content.kind.to_s.downcase
+                json.field "value", content.value
+              end
+            end
+          end
+        in .reasoning?
+          json.field "reasoning" do
+            json.object { (@reasoning || raise "reasoning item is missing its reasoning").write_fields(json) }
+          end
+          json.field "reasoningId", @reasoning_id if @reasoning_id
+        in .reasoning_delta?
+          json.field "reasoningId", @reasoning_id if @reasoning_id
+          json.field "reasoningDelta", @reasoning_delta if @reasoning_delta
+        in .unknown?
+          json.field "unknown", @unknown
+        in .final?
+          raise Streaming::SequenceError.shape("a final stream payload has no wire form")
+        end
+      end
+    end
+
+    # The kind's wire spelling.
+    def kind_wire : String
+      case @kind
+      in .text?            then "text"
+      in .tool_call?       then "toolCall"
+      in .tool_call_delta? then "toolCallDelta"
+      in .reasoning?       then "reasoning"
+      in .reasoning_delta? then "reasoningDelta"
+      in .unknown?         then "unknown"
+      in .final?           then "final"
+      end
+    end
+
+    # Read one item, its kind and the payload that kind states, without checking
+    # any order against the items around it.
+    # ameba:disable Metrics/CyclomaticComplexity
+    def self.new(pull : JSON::PullParser) : self
+      kind = nil.as(Kind?)
+      text = nil.as(Crig::Completion::Text?)
+      call = nil.as(Crig::Completion::ToolCall?)
+      tool_call_id = nil.as(String?)
+      internal_call_id = nil.as(String?)
+      delta_kind = nil.as(ToolCallDeltaContent::Kind?)
+      delta_value = nil.as(String?)
+      reasoning = nil.as(Crig::Completion::Reasoning?)
+      reasoning_id = nil.as(String?)
+      reasoning_delta = nil.as(String?)
+      unknown = nil.as(JSON::Any?)
+      pull.read_object do |key|
+        case key
+        when "kind"
+          kind = case pull.read_string
+                 when "text"           then Kind::Text
+                 when "toolCall"       then Kind::ToolCall
+                 when "toolCallDelta"  then Kind::ToolCallDelta
+                 when "reasoning"      then Kind::Reasoning
+                 when "reasoningDelta" then Kind::ReasoningDelta
+                 when "unknown"        then Kind::Unknown
+                 else                       raise Streaming::SequenceError.shape("unknown stream item kind")
+                 end
+        when "text"
+          text = Crig::Completion::Text.new(pull)
+        when "toolCall"
+          call = Crig::Completion::ToolCall.new(pull)
+        when "toolCallId"
+          tool_call_id = pull.read_string
+        when "internalCallId"
+          internal_call_id = pull.read_string
+        when "content"
+          pull.read_object do |field|
+            case field
+            when "kind"  then delta_kind = ToolCallDeltaContent::Kind.parse(pull.read_string.capitalize)
+            when "value" then delta_value = pull.read_string
+            else              pull.skip
+            end
+          end
+        when "reasoning"
+          reasoning = Crig::Completion::Reasoning.new(pull)
+        when "reasoningId"
+          reasoning_id = pull.read_string
+        when "reasoningDelta"
+          reasoning_delta = pull.read_string
+        when "unknown"
+          unknown = JSON::Any.new(pull)
+        else
+          pull.skip
+        end
+      end
+      kind ||= raise Streaming::SequenceError.shape("stream item is missing its kind")
+      delta = delta_kind.try { |value| ToolCallDeltaContent.new(value, delta_value || "") }
+      new(kind, text: text, tool_call: call, tool_call_id: tool_call_id,
+        internal_call_id: internal_call_id, content: delta, reasoning: reasoning,
+        reasoning_id: reasoning_id, reasoning_delta: reasoning_delta, unknown: unknown)
+    end
+
+    # ameba:enable Metrics/CyclomaticComplexity
+
+    def self.from_json(string : String) : self
+      new(JSON::PullParser.new(string))
+    end
   end
 
   struct StreamedUserContent

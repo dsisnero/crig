@@ -150,6 +150,58 @@ module Crig
       new("", Crig::Completion::Usage.new)
     end
 
+    # The response's wire form (upstream `PromptResponse`'s serde derive):
+    # the aggregated usage, the run's completion calls, its transcript and its
+    # structured content. `output` is derived from the content's text parts, as
+    # the pin derives it; the port's `response_metadata` is runner bookkeeping
+    # and stays off the wire.
+    def to_json(json : JSON::Builder) : Nil
+      json.object do
+        json.field "usage" do
+          @usage.to_json(json)
+        end
+        json.field "completion_calls" do
+          json.array { @completion_calls.each(&.to_json(json)) }
+        end
+        json.field "messages" do
+          json.array { (@messages || [] of Crig::Completion::Message).each(&.to_json(json)) }
+        end
+        json.field "content" do
+          json.array { @content.to_a.each(&.to_json(json)) }
+        end
+      end
+    end
+
+    def self.new(pull : JSON::PullParser) : self
+      usage = nil.as(Crig::Completion::Usage?)
+      completion_calls = [] of CompletionCall
+      messages = nil.as(Array(Crig::Completion::Message)?)
+      content = [] of Crig::Completion::AssistantContent
+      pull.read_object do |key|
+        case key
+        when "usage"
+          usage = Crig::Completion::Usage.new(pull)
+        when "completion_calls"
+          pull.read_array { completion_calls << CompletionCall.new(pull) }
+        when "messages"
+          messages ||= [] of Crig::Completion::Message
+          pull.read_array { (messages ||= [] of Crig::Completion::Message) << Crig::Completion::Message.new(pull) }
+        when "content"
+          pull.read_array { content << Crig::Completion::AssistantContent.new(pull) }
+        else
+          pull.skip
+        end
+      end
+      output = content.compact_map { |part| part.text.try(&.text) }.join
+      new(output, usage || Crig::Completion::Usage.new, messages,
+        completion_calls,
+        Crig::OneOrMany(Crig::Completion::AssistantContent).many(content))
+    end
+
+    def self.from_json(string : String) : self
+      new(JSON::PullParser.new(string))
+    end
+
     def to_s(io : IO) : Nil
       io << @output
     end

@@ -497,12 +497,14 @@ describe Crig::StreamingPromptRequest(FakeMultiTurnStreamingModel) do
         elsif assistant_item.kind.text?
           final_text += assistant_item.text.try(&.text) || ""
         end
-      in .stream_user_item?
-        saw_tool_result = true if item.user_item.try(&.kind.tool_result?)
-      in .tool_execution_committed?
-        item.tool_results
+      in .tool_result?
+        saw_tool_result = true if item.tool_result
+      in .tool_call?, .tool_execution_committed?
+        item.tool_call
       in .completion_call?
         item.completion_call
+      in .model_turn_retried?
+        item.turn
       in .final_response?
         saw_final_response = true
       end
@@ -606,7 +608,9 @@ describe Crig::StreamingPromptRequest(FakeDeltaStreamingModel) do
 
     result = agent.stream_prompt("hello").with_history([] of Crig::Completion::Message).send_items
 
-    result.items.size.should eq(10)
+    # The provider's stream items, then the committed turn's model call, its
+    # result and execution confirmation, then the answer's own items.
+    result.items.size.should eq(11)
     result.items[0].assistant_item.try(&.kind.reasoning_delta?).should be_true
     result.items[0].assistant_item.try(&.reasoning_delta).should eq("step")
     result.items[1].assistant_item.try(&.kind.reasoning_delta?).should be_true
@@ -616,14 +620,18 @@ describe Crig::StreamingPromptRequest(FakeDeltaStreamingModel) do
     result.items[3].assistant_item.try(&.kind.tool_call?).should be_true
     result.items[4].kind.completion_call?.should be_true
     result.items[4].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
-    result.items[5].user_item.try(&.kind.tool_result?).should be_true
-    result.items[6].kind.tool_execution_committed?.should be_true
-    result.items[7].assistant_item.try(&.kind.text?).should be_true
-    result.items[7].assistant_item.try(&.text).try(&.text).should eq("done")
-    result.items[8].kind.completion_call?.should be_true
-    result.items[8].completion_call.try(&.usage).try(&.total_tokens).should eq(4)
-    result.items[9].kind.final_response?.should be_true
-    result.items[9].final_response.try(&.output).should eq("done")
+    result.items[5].kind.tool_call?.should be_true
+    result.items[5].tool_call.try(&.function.name).should eq("missing_tool")
+    result.items[6].kind.tool_result?.should be_true
+    result.items[6].tool_result.try(&.name).should eq("missing_tool")
+    result.items[7].kind.tool_execution_committed?.should be_true
+    result.items[7].tool_call.try(&.function.name).should eq("missing_tool")
+    result.items[8].assistant_item.try(&.kind.text?).should be_true
+    result.items[8].assistant_item.try(&.text).try(&.text).should eq("done")
+    result.items[9].kind.completion_call?.should be_true
+    result.items[9].completion_call.try(&.usage).try(&.total_tokens).should eq(4)
+    result.items[10].kind.final_response?.should be_true
+    result.items[10].final_response.try(&.output).should eq("done")
     final_history = result.items.last.final_response.try(&.messages)
     final_history.should_not be_nil
     assistant_message = final_history.try(&.find do |message|

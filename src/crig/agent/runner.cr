@@ -263,7 +263,9 @@ module Crig
 
           case outcome.kind
           in .committed?
-            settle_streamed_turn(ctx, run, outcome, request, sprompt, error_history)
+            if retried = settle_streamed_turn(ctx, run, outcome, request, sprompt, error_history)
+              ch.send(StreamModelTurnRetried.new(retried))
+            end
           in .recovered?
             # A repaired call is a recovered turn: neither the response hook
             # nor `ModelTurnFinished` fires for it.
@@ -274,6 +276,9 @@ module Crig
           end
         in .call_tools?
           calls = step.calls || raise "Bug: call_tools step without calls"
+          # The turn committed its calls: every one it routes to execution is
+          # reported, whether or not its body runs (a hook skip still reports it).
+          ch.send(StreamToolCalls.new(calls.map(&.tool_call)))
           results = execute_tools(ctx, calls, error_history)
           results.each do |result_item|
             if tr = result_item.tool_result
@@ -282,7 +287,7 @@ module Crig
             end
           end
           run.tool_results(results)
-          ch.send(StreamToolExecutionCommitted.new(results))
+          ch.send(StreamToolExecutionCommitted.new(calls.map(&.tool_call), results))
         in .done?
           response = step.response
           ch.send(StreamDone.new(response)) if response
@@ -392,6 +397,8 @@ module Crig
 
     # The hooks' view of a committed streamed turn: the response observer, then
     # `ModelTurnFinished`, whose answer advances, retries or stops the run.
+    # Returns the one-based turn a hook rejected for retry, so the streaming
+    # caller can report it; `nil` for an accepted turn.
     private def settle_streamed_turn(
       ctx,
       run,
@@ -399,7 +406,7 @@ module Crig
       request,
       sprompt,
       error_history : Array(Completion::Message),
-    ) : Nil
+    ) : Int32?
       if metadata = outcome.metadata
         @hooks.each do |hook|
           action = hook.on_stream_response_finish(ctx, StepEvent.stream_response_finish(metadata))
@@ -422,8 +429,12 @@ module Crig
       case action.kind
       in .cont?
         run.advance_model_turn
+        nil
       in .retry?
+        # A hook-rejected turn: its deltas were provisional, and the consumer is
+        # told which turn is being retried (upstream `ModelTurnRetried`).
         run.retry_model_turn(action.feedback)
+        ctx.turn
       in .stop?
         raise Completion::PromptError.prompt_cancelled(error_history, action.reason || "terminated")
       end

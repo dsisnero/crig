@@ -79,12 +79,13 @@ module Crig
         case item.kind
         in .stream_assistant_item?
           if item.assistant_item.try(&.kind.tool_call?)
-            streamed_call_ids << (item.assistant_item.try(&.internal_call_id) || "")
+            call = item.assistant_item.try(&.tool_call)
+            streamed_call_ids << call.not_nil!.id.wire if call
           end
-        in .stream_user_item?
-          if item.user_item.try(&.kind.tool_result?)
-            streamed_result_ids << item.user_item.try(&.internal_call_id).to_s
-          end
+        in .tool_result?
+          # The call's id is equal on its commit and its result.
+          result = item.tool_result
+          streamed_result_ids << result.call.wire if result
         in .completion_call?
           if usage = item.completion_call.try(&.usage)
             completion_usage += usage
@@ -92,7 +93,7 @@ module Crig
         in .final_response?
           final_count += 1
           final_response = item.final_response
-        in .tool_execution_committed?
+        in .tool_call?, .tool_execution_committed?, .model_turn_retried?
         end
       end
 
