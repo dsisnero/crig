@@ -59,7 +59,7 @@ module Crig::Providers::Cohere::Wire
 
     private def append_call(call : C::ToolCall, ids : Crig::Providers::Internal::WireIds, item : Hash(String, JSON::Any)) : Nil
       item["type"] ||= JSON::Any.new("function")
-      item["id"] = JSON::Any.new(ids.spell(call))
+      item["id"] = JSON::Any.new(ids.spell(call.id))
       function = item["function"]?.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
       function["name"] = JSON::Any.new(call.function.name)
       function["arguments"] = JSON::Any.new(call.function.arguments_value.to_json)

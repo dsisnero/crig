@@ -49,21 +49,21 @@ module Crig::Providers::Venice
     end
   end
 
-  describe CompletionResponse do
-    it "preserves Venice response blocks alongside OpenAI completion data" do
-      response = CompletionResponse.from_json_value(JSON.parse(%({
+  describe VeniceExtras do
+    it "reads the Venice reply blocks beside the OpenAI-shaped answer" do
+      raw = JSON.parse(%({
         "id":"chatcmpl-1","object":"chat.completion","created":0,"model":"qwen3-5-9b",
         "choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],
         "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2},
         "cost":{"usd":0.00000265,"diem":0.0},
         "venice_parameters":{"enable_web_search":"on","enable_e2ee":true,
           "web_search_citations":[{"title":"Rust","url":"https://example.com","content":"text","date":""}]}
-      })))
+      }))
 
-      response.openai.id.should eq("chatcmpl-1")
-      response.cost.not_nil!.diem.should eq(0.0)
-      response.web_search_citations.first.title.should eq("Rust")
-      response.venice_parameters.not_nil!.parameters.enable_web_search.should eq(WebSearchMode::On)
+      extras = VeniceExtras.from_reply("openai.chat", raw)
+      extras.cost.not_nil!.diem.should eq(0.0)
+      extras.venice_parameters.not_nil!.web_search_citations.first.title.should eq("Rust")
+      extras.venice_parameters.not_nil!.parameters.enable_web_search.should eq(WebSearchMode::On)
     end
   end
 

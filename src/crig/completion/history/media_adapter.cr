@@ -30,11 +30,10 @@ module Crig::Completion::History
     end
 
     private def result_part(result : ToolResult, ids : Renamed, attached : Array(Image)) : UserContent
-      id = ids.answer(result) || result.call
+      id = ids.answer(result.call) || result.call
       parts = result_images(result.content, attached)
       parts = result_parts(parts, @accepts.tool_result_images? || @target.result_parts?(@model), result.error?)
-      provider = result.provider.try { |identity| ProviderCallId.new(id, identity.item_id) }
-      result = ToolResult.new(id, result.name, parts, provider, result.error?, local: result.local? || ids.issued?(id))
+      result = ToolResult.new(id, result.name, parts, result.error?)
       UserContent.new(UserContent::Kind::ToolResult, tool_result: result)
     end
 
@@ -105,7 +104,7 @@ module Crig::Completion::History
       if media.nil? && data.kind.base64?
         media = sniff(data.string_value || "")
       end
-      normalized = Image.new(data, media, image.detail, image.additional_params)
+      normalized = Image.new(data, media, image.detail)
       normalized.native = image.native
       normalized
     end

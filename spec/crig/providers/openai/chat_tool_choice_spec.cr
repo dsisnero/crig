@@ -8,17 +8,16 @@ private def convert_request(tools : Array(Crig::Completion::ToolDefinition))
     tools: tools,
     tool_choice: Crig::Completion::ToolChoice.none,
   )
-  params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o-mini", request)
-  Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
+  openai_chat_body("gpt-4o-mini", request)
 end
 
 describe "OpenAI Chat tool_choice gating (v0.43)" do
   it "drops tool_choice when no tool is advertised" do
-    convert_request([] of Crig::Completion::ToolDefinition).tool_choice.should be_nil
+    convert_request([] of Crig::Completion::ToolDefinition).as_h.has_key?("tool_choice").should be_false
   end
 
   it "keeps tool_choice when a tool is advertised" do
     tool = Crig::Completion::ToolDefinition.new("add", "add two numbers", JSON.parse(%({"type":"object","properties":{}})))
-    convert_request([tool]).tool_choice.should eq(Crig::Providers::OpenAI::Chat::ToolChoice.none)
+    convert_request([tool])["tool_choice"].as_s.should eq("none")
   end
 end

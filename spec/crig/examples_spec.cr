@@ -518,8 +518,8 @@ class FakeReasoningRoundtripModel
                   else
                     [
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning(
+                        Crig::Completion::Reasoning.new("follow-up reasoning"),
                         "rs_turn_2",
-                        Crig::Completion::ReasoningContent.summary("follow-up reasoning"),
                       ),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("Second answer with context."),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message_id("msg_turn_2"),
@@ -596,9 +596,7 @@ class FakeRmcpExampleCompletionModel
 
     choice = if turn == 0
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "tool_call_1",
-                   "call_1",
+                 Crig::Completion::AssistantContent.tool_call("call_1",
                    "sum",
                    JSON.parse(%({"a":2,"b":5})),
                  )
@@ -1716,7 +1714,7 @@ describe Crig::Examples::ReasoningRoundtripTest, tags: %w[examples reasoning_rou
     second_request = model.requests[1]
     second_request.chat_history.size.should eq(3)
     assistant_message = second_request.chat_history.to_a[1]
-    assistant_message.id.should eq("msg_turn_1")
+    assistant_message.role.assistant?.should be_true
     assistant_items = assistant_message.content.to_a.select(Crig::Completion::AssistantContent)
     assistant_items.any?(&.kind.reasoning?).should be_true
     assistant_items.any? { |item| item.text.try(&.text) == "First answer." }.should be_true

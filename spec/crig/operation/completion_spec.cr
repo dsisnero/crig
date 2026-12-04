@@ -69,7 +69,7 @@ describe Crig::Operation::Turn do
     before = turn.open_text
     turn.write_text(items, before, "before")
     turn.end_text(items, before)
-    turn.write_call(items, Crig::Completion::ToolCall.new("call_1", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":1})))))
+    turn.write_call(items, Crig::Completion::ToolCall.from_wire("call_1", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":1})))))
     reasoning = turn.open_reasoning
     turn.write_reasoning(items, reasoning, "thinking")
     turn.end_reasoning(items, reasoning)
@@ -89,7 +89,7 @@ describe Crig::Operation::Turn do
     slot = turn.open_text
     turn.write_text(items, slot, "answer")
     turn.end_text(items, slot)
-    turn.write_call(items, Crig::Completion::ToolCall.new("call_1", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":1})))))
+    turn.write_call(items, Crig::Completion::ToolCall.from_wire("call_1", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":1})))))
     completion_absorb(turn, items)
 
     partial = turn.partial(nil, completion_reply)
@@ -112,28 +112,19 @@ describe Crig::Operation::Turn do
     turn.finish(Crig::Operation::Finish.new, completion_reply).choice.should be_empty
   end
 
-  it "seals the reasoning it folds to the reply's provider, or to the issuer the decoder named" do
+  it "folds streamed reasoning as the turn's own canonical reasoning text" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")
     slot = turn.open_reasoning
-    turn.write_reasoning(items, slot, "thinking")
+    turn.write_reasoning(items, slot, "think")
+    turn.write_reasoning(items, slot, "ing")
     turn.end_reasoning(items, slot)
     completion_absorb(turn, items)
 
-    turn.reasoning_issuer.name.should eq("openai")
     reasoning = turn.snapshot.first
-    reasoning.reasoning_issuer.not_nil!.name.should eq("openai")
-
-    relayed = Crig::Operation::Turn.new("openrouter")
-    relayed.issued_by(Crig::Completion::Issuer.new("anthropic"))
-    relayed_items = completion_items
-    slot = relayed.open_reasoning
-    relayed.write_reasoning(relayed_items, slot, "thinking")
-    relayed.end_reasoning(relayed_items, slot)
-    completion_absorb(relayed, relayed_items)
-    partial = relayed.partial(nil, completion_reply(provider: "openrouter"))
-
-    partial.choice.first.reasoning_issuer.not_nil!.name.should eq("anthropic")
+    reasoning.kind.reasoning?.should be_true
+    reasoning.reasoning.not_nil!.text.should eq("thinking")
+    reasoning.reasoning.not_nil!.redacted?.should be_false
   end
 
   it "lets a restated reasoning part supersede the fragments" do
@@ -141,14 +132,12 @@ describe Crig::Operation::Turn do
     turn = Crig::Operation::Turn.new("anthropic")
     slot = turn.open_reasoning
     turn.write_reasoning(items, slot, "streamed")
-    restated = Crig::Completion::Reasoning.new_with_signature("whole", "sig")
+    restated = Crig::Completion::Reasoning.new("whole")
     turn.end_reasoning(items, slot, Crig::Operation::Seal.new(id: "rs_1", restated: restated))
     completion_absorb(turn, items)
 
     reasoning = turn.snapshot.first.reasoning.not_nil!
-    reasoning.id.should eq("rs_1")
-    reasoning.display_text.should eq("whole")
-    reasoning.first_signature.should eq("sig")
+    reasoning.text.should eq("whole")
   end
 
   it "drops a text part with neither text nor metadata" do
@@ -212,7 +201,7 @@ describe Crig::Operation::Turn do
 end
 
 describe "Crig::Streaming::Streamed for a completion" do
-  it "reports the partial response, the recorded message id, and the reasoning issuer" do
+  it "reports the partial response and the recorded message id" do
     transport = WireSpecStreamTransport.new(stream_frames("start", "hello", "bye", "end"), request_id: "req_9")
     stream = Crig::Driver::Model.new(CompletionSpecWire.new, transport).stream(
       Crig::Completion::Request::CompletionRequest.new(
@@ -224,7 +213,6 @@ describe "Crig::Streaming::Streamed for a completion" do
     stream.next_item.not_nil!.event.try(&.text).should eq("hello")
     stream.partial.choice.size.should eq(1)
     stream.message_id.should eq("msg_1")
-    stream.reasoning_issuer.name.should eq("anthropic")
 
     stream.next_item.not_nil!.event.try(&.text).should eq("bye")
     stream.next_item.not_nil!.event.not_nil!.event.end?.should be_true

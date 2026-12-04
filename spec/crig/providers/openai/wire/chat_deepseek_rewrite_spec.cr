@@ -20,10 +20,7 @@ end
 
 private def deepseek_assistant(*parts : Crig::Completion::AssistantContent) : Crig::Completion::Message
   Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::Assistant,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
-      parts.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-    ),
+    Crig::Completion::Message::Role::Assistant, parts.to_a.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
   )
 end
 
@@ -52,13 +49,12 @@ describe "OpenAI Chat wire DeepSeek rewrite" do
   it "keeps user text parts as the pinned encoder produced them" do
     request = deepseek_history(
       Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::User,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-          Crig::Completion::UserContent.text("first")
-            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          Crig::Completion::UserContent.text("second")
-            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        ]),
+        Crig::Completion::Message::Role::User, [
+        Crig::Completion::UserContent.text("first")
+          .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::UserContent.text("second")
+          .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
       ),
     )
 
@@ -69,13 +65,12 @@ describe "OpenAI Chat wire DeepSeek rewrite" do
   it "leaves a mixed user content array alone so an unsupported part is rejected" do
     request = deepseek_history(
       Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::User,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-          Crig::Completion::UserContent.text("look")
-            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          Crig::Completion::UserContent.image_url("https://x.invalid/a.png")
-            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        ]),
+        Crig::Completion::Message::Role::User, [
+        Crig::Completion::UserContent.text("look")
+          .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::UserContent.image_url("https://x.invalid/a.png")
+          .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
       ),
     )
 

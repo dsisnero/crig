@@ -39,7 +39,7 @@ describe "pinned Cohere indexed native decoder originals" do
     paris, tokyo = response.tool_calls
     paris.function.arguments_value.should eq(JSON.parse(%({"city":"Paris"})))
     paris.native.try(&.item).should eq(JSON.parse(%({"id":"get_weather_1","type":"function","function":{"name":"get_weather","arguments":"{\\"city\\": \\"Paris\\"}"}})))
-    tokyo.id.should eq("get_weather_2")
+    tokyo.id.wire.should eq("get_weather_2")
     response.finish_reason.try(&.kind.tool_calls?).should be_true
   end
 

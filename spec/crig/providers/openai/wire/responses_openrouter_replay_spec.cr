@@ -134,7 +134,7 @@ describe "OpenRouter Responses native replay" do
 
   it "keeps leading tool results for stored continuation and reads the OpenRouter typed options" do
     %w[previous_response_id conversation].each do |key|
-      request = ORRC::Request::CompletionRequest.new(chat_history: [ORRC::Message.user([ORRC::UserContent.tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::OpenRouter::OpenRouterOptions.new.session_id("session"))
+      request = ORRC::Request::CompletionRequest.new(chat_history: [ORRC::Message.user([Crig.spec_tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::OpenRouter::OpenRouterOptions.new.session_id("session"))
       body = openrouter_responses_body(request)
       body["input"][0]["type"].as_s.should eq("function_call_output")
       body["input"][0]["call_id"].as_s.should eq("call_1")

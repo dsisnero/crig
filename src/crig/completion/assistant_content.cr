@@ -17,9 +17,6 @@ module Crig
       getter reasoning : Reasoning?
       getter image : Image?
       getter opaque : Opaque?
-      # Legacy issuer consumed by provider replay readers until Phase 6
-      # replaces them with target-aware native replay (plans/v44.md).
-      getter reasoning_issuer : Issuer?
 
       def initialize(
         @kind : Kind,
@@ -27,38 +24,24 @@ module Crig
         @tool_call : ToolCall? = nil,
         @reasoning : Reasoning? = nil,
         @image : Image? = nil,
-        @reasoning_issuer : Issuer? = nil,
         @opaque : Opaque? = nil,
       )
       end
 
-      def self.text(text : String, additional_params : JSON::Any? = nil) : self
-        new(Kind::Text, text: Text.new(text, additional_params))
+      def self.text(text : String) : self
+        new(Kind::Text, text: Text.new(text))
       end
 
       def self.tool_call(id : String, name : String, arguments : JSON::Any) : self
         new(
           Kind::ToolCall,
           nil,
-          ToolCall.new(id, ToolFunction.new(name, arguments)),
+          ToolCall.from_wire(id, ToolFunction.new(name, arguments)),
         )
       end
 
-      def self.tool_call_with_call_id(id : String, call_id : String, name : String, arguments : JSON::Any) : self
-        new(
-          Kind::ToolCall,
-          nil,
-          ToolCall.new(id, ToolFunction.new(name, arguments), provider: ProviderCallId.new(call_id)),
-        )
-      end
-
-      def self.reasoning(reasoning : String, issuer : Issuer? = nil) : self
-        new(Kind::Reasoning, reasoning: Reasoning.new(reasoning), reasoning_issuer: issuer)
-      end
-
-      # Reasoning sealed to the service that issued it.
-      def self.sealed_reasoning(sealed : SealedReasoning) : self
-        new(Kind::Reasoning, reasoning: sealed.value, reasoning_issuer: sealed.issuer)
+      def self.reasoning(reasoning : String) : self
+        new(Kind::Reasoning, reasoning: Reasoning.new(reasoning))
       end
 
       def self.image_base64(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
@@ -78,7 +61,7 @@ module Crig
                        {"v1", "reasoning", @reasoning.try(&.text), @reasoning.try(&.redacted?)}.to_json
                      in .tool_call?
                        call = @tool_call || raise MessageError.new("Missing tool call")
-                       {"v1", "call", call.local? ? "~local" : call.id, call.function.name, call.function.arguments, call.function.invalid_arguments}.to_json
+                       {"v1", "call", call.id.local? ? "~local" : call.id.wire, call.function.name, call.function.arguments, call.function.invalid_arguments}.to_json
                      in .image?
                        image = @image || raise MessageError.new("Missing image")
                        {"v1", "image", image.media_type.try { |media| StoredMedia.stored(media) }, image.detail.try(&.to_s.downcase), image.data}.to_json
@@ -179,20 +162,7 @@ module Crig
           in .reasoning?
             reasoning = @reasoning || raise MessageError.new("Assistant reasoning content is missing reasoning")
             json.field "type", "reasoning"
-            if native = reasoning.native
-              json.field "native", native
-            end
-            if issuer = @reasoning_issuer
-              json.field "issuer", issuer.name
-            end
-            if id = reasoning.id
-              json.field "id", id
-            end
-            json.field "content" do
-              json.array do
-                reasoning.content.each(&.to_json(json))
-              end
-            end
+            reasoning.write_fields(json)
           in .opaque?
             opaque = @opaque || raise MessageError.new("Missing opaque item")
             json.field "type", "opaque"
@@ -219,14 +189,12 @@ module Crig
                 when "toolcall"
                   new(Kind::ToolCall, tool_call: object.decode(ToolCall))
                 when "reasoning"
-                  contents = object.required("content", Array(ReasoningContent), "Tagged assistant reasoning content requires content")
-                  issuer = object.optional("issuer", String).try { |name| Issuer.new(name) }
-                  new(Kind::Reasoning, reasoning: Reasoning.new(contents, object.optional("id", String)), reasoning_issuer: issuer)
+                  new(Kind::Reasoning, reasoning: object.decode(Reasoning))
                 when "image"
                   data = object.required("data", DocumentSourceKind, "Tagged assistant image content requires data")
                   media_type = object.optional("media_type", String).try { |name| StoredMedia.parse(ImageMediaType, name) }
                   detail = object.optional("detail", String).try { |name| ImageDetail.parse(name.capitalize) }
-                  new(Kind::Image, image: Image.new(data, media_type, detail, object.optional("additional_params", JSON::Any)))
+                  new(Kind::Image, image: Image.new(data, media_type, detail))
                 else
                   raise MessageError.new("Unknown assistant content type: #{type}")
                 end

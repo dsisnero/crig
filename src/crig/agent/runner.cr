@@ -271,7 +271,7 @@ module Crig
           results.each do |result_item|
             if tr = result_item.tool_result
               text = tr.content.compact_map { |part| part.text.try(&.text) }.join
-              ch.send(StreamToolResult.new(tr.name, text, tr.call))
+              ch.send(StreamToolResult.new(tr.name, text, tr.call.wire))
             end
           end
           run.tool_results(results)
@@ -715,18 +715,18 @@ module Crig
       tool_name = tc.function.name
       args = tc.function.arguments.to_json
 
-      call_event = StepEvent.tool_call(tool_name, tc.provider.try(&.call_id), tc.id, args)
+      call_event = StepEvent.tool_call(tool_name, tc.id.provider.try(&.as_str), tc.id.wire, args)
       effective_args, skip_reason = dispatch_tool_call_hook(ctx, call_event, error_history)
 
       if reason = skip_reason
         # Tool was skipped by hook — produce synthetic result without executing
         content = OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text(reason))
-        return Completion::UserContent.tool_result(tc.id, content)
+        return Completion::UserContent.new(Completion::UserContent::Kind::ToolResult, tool_result: tc.error_result(content.to_a))
       end
 
       result_text = execute_single_tool(tool_name, effective_args)
 
-      result_event = StepEvent.tool_result(tool_name, tc.provider.try(&.call_id), tc.id, args, result_text)
+      result_event = StepEvent.tool_result(tool_name, tc.id.provider.try(&.as_str), tc.id.wire, args, result_text)
       effective_result = dispatch_tool_result_hook(ctx, result_event, error_history)
 
       content = Completion::ToolResultContent.from_tool_output(effective_result)

@@ -24,7 +24,7 @@ describe Crig::Telemetry::SemanticContent do
     messages = [
       ContentMessage.system("follow policy"),
       ContentMessage.user("hello"),
-      ContentMessage.tool_result("call_1", "sunny"),
+      ContentMessage.tool_result(Crig::Completion::CallId.from_wire("call_1"), "tool", "sunny"),
     ]
 
     semantic_parts(SemanticContent.input_messages(messages)).should eq(
@@ -108,11 +108,12 @@ describe Crig::Telemetry::SemanticContent do
 
   it "states a tool result's multiple contents as an array" do
     result = ContentUserPart.tool_result(
-      "call_1",
-      Crig::OneOrMany(Crig::Completion::ToolResultContent).many([
+      Crig::Completion::CallId.from_wire("call_1"),
+      "tool",
+      [
         Crig::Completion::ToolResultContent.text("first"),
         Crig::Completion::ToolResultContent.json(JSON.parse(%({"ok":true}))),
-      ]),
+      ] of Crig::Completion::ToolResultContent,
     )
 
     semantic_input_parts([ContentMessage.user([result])]).should eq(
@@ -123,21 +124,13 @@ describe Crig::Telemetry::SemanticContent do
   end
 
   it "states each reasoning content kind" do
-    reasoning = Crig::Completion::Reasoning.new([
-      Crig::Completion::ReasoningContent.text("thinking"),
-      Crig::Completion::ReasoningContent.summary("summary"),
-      Crig::Completion::ReasoningContent.encrypted("ciphertext"),
-      Crig::Completion::ReasoningContent.redacted("redacted-data"),
-    ])
+    reasoning = Crig::Completion::Reasoning.new("thinking")
     content = [ContentPart.new(ContentPart::Kind::Reasoning, reasoning: reasoning)]
 
+    # The canonical block states its text once: the provider's own parts live
+    # in its provider item, never in telemetry.
     semantic_parts(SemanticContent.output_messages(content))[0]["parts"].should eq(
-      JSON.parse(%([
-        {"type":"reasoning","content":"thinking"},
-        {"type":"reasoning","content":"summary"},
-        {"type":"reasoning","content":"ciphertext"},
-        {"type":"reasoning","content":"redacted-data"}
-      ]))
+      JSON.parse(%([{"type":"reasoning","content":"thinking"}]))
     )
   end
 

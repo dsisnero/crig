@@ -51,9 +51,12 @@ describe "OpenRouter prompt caching" do
       [Crig::Completion::Message.user("Hello")],
       preamble: "You are a helpful assistant.",
     )
-    body = Crig::Providers::OpenRouter::CompletionModel
-      .build_request("anthropic/claude-3.5-sonnet", request, false)
-      .to_json_value
+    body = openai_chat_body(
+      "anthropic/claude-3.5-sonnet",
+      request,
+      quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
+      provider: "openrouter",
+    )
 
     Crig::Providers::OpenRouter.apply_prompt_caching(body)
 
@@ -69,9 +72,12 @@ describe "OpenRouter prompt caching" do
       preamble: "You are a helpful assistant.",
       additional_params: JSON.parse(%({"stream":true})),
     )
-    body = Crig::Providers::OpenRouter::CompletionModel
-      .build_request("anthropic/claude-3.5-sonnet", request, false)
-      .to_json_value
+    body = openai_chat_body(
+      "anthropic/claude-3.5-sonnet",
+      request,
+      quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
+      provider: "openrouter",
+    )
 
     Crig::Providers::OpenRouter.apply_prompt_caching(body)
 

@@ -63,7 +63,7 @@ describe "OpenAI Chat target-aware replay" do
 
   it "normalizes foreign call ids and spells the matching result by identity" do
     id = "call|item"
-    call = RC::ToolCall.new(id, RC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
+    call = RC::ToolCall.from_wire(id, RC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
     block = RC::AssistantContent.new(RC::AssistantContent::Kind::ToolCall, tool_call: call)
     result = RC::UserContent.new(RC::UserContent::Kind::ToolResult, tool_result: call.result([RC::ToolResultContent.text("found")]))
     body = replay_chat_body([RC::Message.user("q"), replay_chat_turn([block], "foreign", RC::StopReason.tool_use), RC::Message.user([result])])
@@ -119,8 +119,10 @@ describe "OpenAI Chat target-aware replay" do
 
   it "exposes adopted targets and gates unadopted history policies" do
     chat_wire_config(provider: "groq").chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
+    # Every configured Chat dialect speaks the shared replay contract; a
+    # legacy rewrite tag no longer withholds it.
     legacy = RW::Chat::Quirks.new(rewrite: RW::Chat::BodyRewrite::GroqCompoundTools)
-    chat_wire_config(provider: "groq", quirks: legacy).chat("model").describe.replay.should be_nil
+    chat_wire_config(provider: "groq", quirks: legacy).chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
     chat_wire_config(provider: "moonshot", quirks: RW::Chat::Quirks.moonshot).chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
     chat_wire_config(provider: "huggingface", quirks: RW::Chat::Quirks.huggingface).chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
   end

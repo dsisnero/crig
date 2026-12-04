@@ -121,7 +121,7 @@ describe "Copilot Responses native replay" do
 
   it "keeps leading tool results for stored continuation and reads the empty Copilot provider options" do
     %w[previous_response_id conversation].each do |key|
-      request = CPRC::Request::CompletionRequest.new(chat_history: [CPRC::Message.user([CPRC::UserContent.tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::Copilot::CopilotOptions.new)
+      request = CPRC::Request::CompletionRequest.new(chat_history: [CPRC::Message.user([Crig.spec_tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::Copilot::CopilotOptions.new)
       body = copilot_responses_body(request)
       body["input"][0]["type"].as_s.should eq("function_call_output")
       body["input"][0]["call_id"].as_s.should eq("call_1")

@@ -240,8 +240,6 @@ module Crig
           json.array { @choice.each(&.to_json(json)) }
         end
         json.field "usage" { @usage.to_json(json) }
-        json.field "message_id", @message_id
-        json.field "response_id", @response_id
         if provider_request_id = @provider_request_id
           json.field "provider_request_id", provider_request_id
         end
@@ -256,10 +254,7 @@ module Crig
         json.field "error", @error if @error
         json.field "aborted", @aborted if @aborted
         json.field "accepts_unknown_finish_reasons", true if @accepts_unknown_finish_reasons
-        json.field "provider", @provider
-        json.field "model", @model
         json.field "raw" { wire_raw.to_json(json) }
-        json.field "api", @api unless @api.nil?
       end
 
       def to_json(json : JSON::Builder) : Nil
@@ -302,16 +297,13 @@ module Crig
     # identifier.
     def self.erased_response(value : JSON::Any) : CompletionResponse(JSON::Any)
       object = value.as_h
-      choice = (object["choice"]?.try(&.as_a?) || [] of JSON::Any).map do |part|
-        Crig::Completion::AssistantContent.from_json(part.to_json)
-      end
-      usage = object["usage"]?.try { |raw| Crig::Completion::Usage.from_json(raw.to_json) } || Crig::Completion::Usage.new
-      origin = object["origin"]?.try { |stored| Origin.from_json(stored.to_json) }
-      provider = origin.try(&.provider) || object["provider"]?.try(&.as_s?)
-      raise "A completion response requires its provider" if provider.nil?
-
-      raw = object["raw"]?
-      raise "A completion response requires its raw document" if raw.nil?
+      stored = StoredObject.new(JSON::PullParser.new(value.to_json))
+      choice = stored.required("choice", Array(AssistantContent))
+      usage = stored.required("usage", Usage)
+      origin = stored.required("origin", Origin)
+      origin.response_id = reported(origin.response_id)
+      origin.response_model = reported(origin.response_model)
+      raw = stored.required("raw", JSON::Any)
 
       reason = object["finish_reason"]?
       finish_reason = reason.try { |raw_reason| raw_reason.raw.nil? ? nil : Crig::Completion::FinishReason.from_json(raw_reason.to_json) }
@@ -320,14 +312,13 @@ module Crig
         choice,
         usage,
         raw,
-        reported(object["message_id"]?.try(&.as_s?)),
-        reported(object["response_id"]?.try(&.as_s?)),
-        reported(object["model"]?.try(&.as_s?)),
+        nil,
+        nil,
+        nil,
         finish_reason,
         reported(object["provider_request_id"]?.try(&.as_s?)),
-        provider,
+        origin.provider,
         normalized_raw: raw,
-        api: reported(object["api"]?.try(&.as_s?)),
         origin: origin,
         error: object["error"]?.try(&.as_s?),
         aborted: object["aborted"]?.try(&.as_s?),

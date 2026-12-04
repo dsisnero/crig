@@ -155,16 +155,16 @@ module Crig
         delta = item.reasoning_delta || ""
         return if delta.empty?
 
-        id = item.reasoning.try(&.id)
+        id = item.reasoning_id
         correlator = @assembler.reasoning_correlator(id)
         aggregated = @assembler.aggregated_reasoning(id)
         @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, delta, aggregated))
         @emit.call(StreamReasoningDelta.new(delta, aggregated, correlator))
       in .reasoning?
         if reasoning = item.reasoning
-          id = reasoning.id
+          id = item.reasoning_id
           unless @assembler.reasoning_deltas.has_key?(id)
-            text = reasoning.display_text
+            text = reasoning.text
             unless text.empty?
               correlator = @assembler.reasoning_correlator(id)
               @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, text, text))
@@ -212,7 +212,7 @@ module Crig
     # streams announce whole arguments once; both release the validated call.
     private def emit_tool_call(call : Completion::ToolCall) : Nil
       unless @native_protocol
-        delta = StreamToolCallDelta.new(call.id, call.function.name, call.function.arguments.to_json, call.provider.try(&.call_id))
+        delta = StreamToolCallDelta.new(call.id.wire, call.function.name, call.function.arguments.to_json, call.id.provider.try(&.as_str))
         @on_tool_call_delta.call(delta)
         @emit.call(delta)
       end
@@ -259,7 +259,7 @@ module Crig
       if skipped = resolution.skipped_tool_result
         if tool_result = skipped.tool_result
           text = tool_result.content.first?.try(&.text).try(&.text) || ""
-          @emit.call(StreamToolResult.new(tool_result.call, text, tool_result.call))
+          @emit.call(StreamToolResult.new(tool_result.name, text, tool_result.call.wire))
         end
       end
       StreamedTurnOutcome.abandoned(usage)

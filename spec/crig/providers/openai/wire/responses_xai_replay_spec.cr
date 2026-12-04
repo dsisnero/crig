@@ -127,7 +127,7 @@ describe "xAI Responses native replay" do
 
   it "keeps leading tool results for stored continuation and reads the xAI typed options" do
     %w[previous_response_id conversation].each do |key|
-      request = XRC::Request::CompletionRequest.new(chat_history: [XRC::Message.user([XRC::UserContent.tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::XAI::XaiOptions.new.prompt_cache_key("cache"))
+      request = XRC::Request::CompletionRequest.new(chat_history: [XRC::Message.user([Crig.spec_tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::XAI::XaiOptions.new.prompt_cache_key("cache"))
       body = xai_responses_body(request)
       body["input"][0]["type"].as_s.should eq("function_call_output")
       body["input"][0]["call_id"].as_s.should eq("call_1")

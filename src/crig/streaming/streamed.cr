@@ -150,12 +150,6 @@ module Crig
         @shared.fold.message_id
       end
 
-      # The issuer this reply's reasoning is sealed to (upstream
-      # `Streamed::reasoning_issuer`).
-      def reasoning_issuer : Crig::Completion::Issuer
-        @shared.fold.reasoning_issuer
-      end
-
       # This stream as a bus carries it (upstream `Streamed::into_relay`): its
       # items, then the response it folds into. A reply the provider cut short
       # closes the relay without a response; any other error is raised, which

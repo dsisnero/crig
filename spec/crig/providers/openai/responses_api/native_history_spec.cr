@@ -10,7 +10,7 @@ describe "Responses native decode and replay (pinned history_tests.rs)" do
       ended.should be_true
       calls = response.choice.compact_map(&.tool_call)
       calls.size.should eq(1)
-      calls[0].id.should eq("call_1")
+      calls[0].id.wire.should eq("call_1")
       calls[0].function.name.should eq("f")
       calls[0].function.arguments_value.should eq(JSON.parse(%({"a":1})))
       input = RNH.input(response)

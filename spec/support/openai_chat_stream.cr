@@ -137,7 +137,7 @@ def chat_calls(response : Crig::Completion::CompletionResponse(JSON::Any)) : Arr
 end
 
 def chat_call_ids(response : Crig::Completion::CompletionResponse(JSON::Any)) : Array(String)
-  chat_calls(response).map(&.id)
+  chat_calls(response).map(&.id.wire)
 end
 
 # The reasoning parts a folded reply carries, as `{kind, text}` entries.

@@ -17,7 +17,8 @@ describe "Messages citations in native saved history" do
 
   it "leaves plain text without legacy citation sidecars" do
     response = AnthropicNative.decode([JSON.parse(%({"type":"text","text":"hello"}))])
-    response.choice.first.text.not_nil!.additional_params.should be_nil
     response.choice.first.text.not_nil!.citations.should be_empty
+    response.choice.first.text.not_nil!.native.should_not be_nil
+    response.choice.first.text.not_nil!.text.should eq("hello")
   end
 end

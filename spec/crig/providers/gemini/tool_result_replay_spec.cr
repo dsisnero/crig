@@ -3,14 +3,11 @@ require "../../../spec_helper"
 
 private def gemini_tool_response(
   content : Crig::Completion::ToolResultContent,
-  provider : Crig::Completion::ProviderCallId? = nil,
+  provider : String? = nil,
 ) : Crig::Providers::Gemini::FunctionResponse
-  result = Crig::Completion::ToolResult.new(provider.try(&.call_id) || "", "test_tool", [content], local: provider.nil?)
+  result = Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire(provider || ""), "test_tool", [content])
   message = Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::User,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-      Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: result)
-    ),
+    Crig::Completion::Message::Role::User, [Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: result).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
   )
   ::GeminiNative.content(message).parts.first.part.function_response.not_nil!
 end
@@ -19,7 +16,7 @@ private def gemini_tool_result_message(contents : Array(Crig::Completion::ToolRe
   Crig::Completion::Message.from(
     Crig::Completion::UserContent.new(
       Crig::Completion::UserContent::Kind::ToolResult,
-      tool_result: Crig::Completion::ToolResult.new("mixed-call", "mixed_tool", contents),
+      tool_result: Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire("mixed-call"), "mixed_tool", contents),
     )
   )
 end
@@ -37,7 +34,7 @@ describe "Gemini tool-result replay" do
   it "replays provider-issued tool-result IDs on the wire" do
     response = gemini_tool_response(
       Crig::Completion::ToolResultContent.text("out"),
-      Crig::Completion::ProviderCallId.new("gemini-issued-id"),
+      "gemini-issued-id",
     )
 
     JSON.parse(response.to_json)["id"].as_s.should eq("gemini-issued-id")
@@ -79,7 +76,7 @@ end
 
 describe "Gemini exact native tool-result originals" do
   it "omits local IDs on Gemini 2 and preserves ordered image parts beside text and JSON" do
-    call = Crig::Completion::ToolCall.new("", Crig::Completion::ToolFunction.new("lookup", JSON.parse("{}")))
+    call = Crig::Completion::ToolCall.from_wire("", Crig::Completion::ToolFunction.new("lookup", JSON.parse("{}")))
     response = call.result([Crig::Completion::ToolResultContent.text("out")])
     message = Crig::Completion::Message.from(response)
     GeminiNative.content(message, "gemini-2.5-flash").parts.first.part.function_response.not_nil!.id.should be_nil

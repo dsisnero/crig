@@ -79,8 +79,8 @@ describe ID::G::Interactions::InteractionsDecoder do
       response = gemini_interactions_stream(frames, ID::MODEL)
       call = response.tool_calls.first
       call.function.arguments.should eq(JSON.parse(fragments ? %({"x":1}) : %({"x":7})))
-      call.id.should eq("fc_1")
-      call.local?.should be_false
+      call.id.wire.should eq("fc_1")
+      call.id.local?.should be_false
       response.choice.first.native_item.not_nil!["id"].as_s.should eq("fc_1")
       response.choice.first.native_item.should_not be_nil
     end

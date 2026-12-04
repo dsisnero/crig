@@ -531,28 +531,6 @@ module Crig
       end
 
       alias StreamingCompletionChunk = StreamingResponseChunk | StreamingDeltaChunk
-
-      struct ResponsesCompletionModel
-        # A reasoning item's blocks, in the order upstream builds them: its
-        # summaries, its visible text, the signature on the last text block, then
-        # the encrypted payload.
-        def reasoning_choices_from_done_item(
-          reasoning : OutputReasoning,
-        ) : Array(Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse))
-          blocks = OpenAI.reasoning_content_blocks(
-            reasoning.summary.map(&.text),
-            reasoning.content.map(&.text),
-            reasoning.encrypted_content,
-            reasoning.signature,
-          )
-          return [] of Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse) if blocks.empty?
-
-          [Crig::RawStreamingChoice(Crig::Providers::OpenAI::ResponsesStreamingCompletionResponse).reasoning(
-            reasoning.id,
-            blocks,
-          )]
-        end
-      end
     end
   end
 end

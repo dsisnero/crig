@@ -18,9 +18,6 @@ module Crig
       property name : String
       # The argument text that arrived before the call opened.
       property arguments : Arguments
-      # A signature and metadata the wire attached before the call opened.
-      property signature : String?
-      property additional_params : JSON::Any?
       # The call's draft slot, once it opened.
       property open : Int32?
 
@@ -29,8 +26,6 @@ module Crig
         @item_id = nil
         @name = ""
         @arguments = Arguments.new
-        @signature = nil
-        @additional_params = nil
         @open = nil
       end
     end

@@ -85,7 +85,7 @@ end
 
 describe "Ollama native unprepared refusal originals" do
   it "rejects non-text documents and tool-result images before transport" do
-    parts = [OC::UserContent.document_url("https://example.com/a"), OC::UserContent.new(OC::UserContent::Kind::ToolResult, tool_result: OC::ToolResult.new("call_1", "lookup", [OC::ToolResultContent.image_base64("aGk=", OC::ImageMediaType::PNG)]))]
+    parts = [OC::UserContent.document_url("https://example.com/a"), OC::UserContent.new(OC::UserContent::Kind::ToolResult, tool_result: OC::ToolResult.new(Crig::Completion::CallId.from_wire("call_1"), "lookup", [OC::ToolResultContent.image_base64("aGk=", OC::ImageMediaType::PNG)]))]
     parts.each do |part|
       request = OC::Request::CompletionRequest.new(chat_history: [OC::Message.user(part)])
       expect_raises(Crig::EncodeError, /Ollama chat cannot carry/) { OR.wire.encode(request, Crig::Wire::Mode::Unary) }

@@ -10,14 +10,13 @@ module Crig::Operation
     end
 
     getter kind : Kind
-    getter id : String?
+    getter id : Crig::Completion::CallId?
     getter name : String
     getter image : Crig::Completion::Image?
     getter? redacted : Bool
-    getter? local : Bool
     getter? replay : Bool
 
-    private def initialize(@kind : Kind, @id : String? = nil, @name : String = "", @image : Crig::Completion::Image? = nil, @redacted : Bool = false, @replay : Bool = false, @local : Bool = false)
+    private def initialize(@kind : Kind, @id : Crig::Completion::CallId? = nil, @name : String = "", @image : Crig::Completion::Image? = nil, @redacted : Bool = false, @replay : Bool = false)
     end
 
     def self.text : self
@@ -28,8 +27,8 @@ module Crig::Operation
       new(Kind::Reasoning, redacted: redacted)
     end
 
-    def self.call(id : String, name : String, *, local : Bool = false) : self
-      new(Kind::Call, id: id, name: Crig::Completion::ToolName.new(name).to_s, local: local)
+    def self.call(id : Crig::Completion::CallId, name : String) : self
+      new(Kind::Call, id: id, name: Crig::Completion::ToolName.new(name).to_s)
     end
 
     def self.image(image : Crig::Completion::Image) : self

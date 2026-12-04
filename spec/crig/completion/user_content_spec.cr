@@ -1,29 +1,24 @@
 require "../../spec_helper"
 
 module Crig::Completion
-  describe UserContent, "convenience constructors" do
-    it "tool_result(id, text) wraps plain string" do
-      r = UserContent.tool_result("call_1", "hello world")
+  describe UserContent, "tool result construction" do
+    it "answers the call it copies: identity, executed name and content" do
+      call = ToolCall.from_wire("call_1", ToolFunction.new("lookup", JSON.parse("{}")))
+      r = UserContent.tool_result(call.id, "lookup", [ToolResultContent.text("hello world")])
+
       r.kind.tool_result?.should be_true
       tr = r.tool_result.not_nil!
-      tr.id.should eq("call_1")
+      tr.call.should eq(call.id)
+      tr.name.should eq("lookup")
       c = tr.content.first.as(ToolResultContent)
       c.text.not_nil!.text.should eq("hello world")
     end
 
-    it "tool_result(id, text) matches verbose version" do
-      verbose = UserContent.tool_result("x",
-        Crig::OneOrMany(ToolResultContent).one(ToolResultContent.text("hi")))
-      concise = UserContent.tool_result("x", "hi")
-      verbose.tool_result.not_nil!.id.should eq(concise.tool_result.not_nil!.id)
-    end
-
-    it "tool_result_with_call_id(id, call_id, text) wraps plain string" do
-      r = UserContent.tool_result_with_call_id("call_1", "prov_abc", "result")
+    it "stores one tagged identity with no parallel call slots" do
+      r = Crig.spec_tool_result("call_1", "result")
       tr = r.tool_result.not_nil!
-      tr.id.should eq("call_1")
-      tr.call_id.should eq("prov_abc")
-      tr.content.first.as(ToolResultContent).text.not_nil!.text.should eq("result")
+      JSON.parse(tr.to_json)["call"].should eq(JSON.parse(%({"provider":"call_1"})))
+      JSON.parse(tr.to_json).as_h.keys.sort.should eq(%w[call content name])
     end
   end
 end

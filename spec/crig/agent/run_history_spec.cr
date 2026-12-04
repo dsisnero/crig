@@ -35,8 +35,7 @@ module Crig
 
       calls = expect_call_tools(run)
       tc = calls[0].tool_call
-      result = Completion::UserContent.tool_result(tc.id,
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("7")))
+      result = Crig.spec_tool_result(tc.id, "7")
       run.tool_results([result])
 
       step2 = expect_call_model(run)
@@ -62,8 +61,7 @@ module Crig
 
       calls = expect_call_tools(run)
       tc = calls[0].tool_call
-      result = Completion::UserContent.tool_result(tc.id,
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("7")))
+      result = Crig.spec_tool_result(tc.id, "7")
       run.tool_results([result])
 
       step2 = expect_call_model(run)

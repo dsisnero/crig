@@ -20,7 +20,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     calls = chat_calls(stream.finish)
     calls.size.should eq(1)
-    calls[0].id.should eq("call_late")
+    calls[0].id.wire.should eq("call_late")
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1,"b":2})))
   end
@@ -37,8 +37,8 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     calls = chat_calls(stream.finish)
     calls.size.should eq(2)
-    calls[0].local?.should be_true
-    calls[1].local?.should be_true
+    calls[0].id.local?.should be_true
+    calls[1].id.local?.should be_true
     calls[0].id.should_not eq(calls[1].id)
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     calls[1].function.arguments.should eq(JSON.parse(%({"a":2})))
@@ -70,7 +70,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     end
 
     assembled = chat_calls(stream.finish).map do |call|
-      {call.id, call.function.arguments}
+      {call.id.wire, call.function.arguments}
     end
     assembled.should eq([
       {"call_a", JSON.parse(%({"a":1}))},
@@ -93,7 +93,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
 
     calls = chat_calls(stream.finish)
     calls.size.should eq(1)
-    calls[0].id.should eq("call_whole")
+    calls[0].id.wire.should eq("call_whole")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1,"b":2})))
   end
 
@@ -144,9 +144,9 @@ describe Crig::Providers::OpenAI::Wire::Chat::StreamDecoder do
     response = stream.finish
     calls = chat_calls(response)
     calls.size.should eq(2)
-    calls[0].id.should eq("call_same")
-    calls[0].local?.should be_false
-    calls[1].local?.should be_true
+    calls[0].id.wire.should eq("call_same")
+    calls[0].id.local?.should be_false
+    calls[1].id.local?.should be_true
     calls[1].id.should_not eq(calls[0].id)
     calls.map(&.function.arguments).should eq([JSON.parse(%({"a":1})), JSON.parse(%({"a":2}))])
     response.choice[1].native_item.should be_nil

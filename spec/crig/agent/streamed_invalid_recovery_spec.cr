@@ -17,10 +17,9 @@ private def recovery_assembler(allowed : Array(String) = ["add"])
 end
 
 private def recovery_call(id : String = "tc_1", name : String = "default_api", args : String = %({"x": 1}))
-  Crig::Completion::ToolCall.new(
+  Crig::Completion::ToolCall.from_wire(
     id,
     Crig::Completion::ToolFunction.new(name, JSON.parse(args)),
-    provider: Crig::Completion::ProviderCallId.new(id),
   )
 end
 
@@ -67,7 +66,7 @@ describe "streamed invalid tool call recovery" do
   it "rolls a retried turn back with the partial turn and its feedback" do
     run = recovery_run
     assembler = recovery_assembler
-    reasoning = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.summary("thinking")], "r1")
+    reasoning = Crig::Completion::Reasoning.new("thinking")
     assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(reasoning))
     assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).text("thinking "))
     invalid = recovery_ingest_invalid(assembler, recovery_call)
@@ -104,7 +103,7 @@ describe "streamed invalid tool call recovery" do
 
     feedback = recovery_tool_results(run)
     feedback.size.should eq(1)
-    feedback.first.call.should eq("tc_1")
+    feedback.first.call.wire.should eq("tc_1")
     feedback.first.content.first.text.not_nil!.text.should eq("use add instead")
 
     step = run.next_step
@@ -127,10 +126,10 @@ describe "streamed invalid tool call recovery" do
     resolution.kind.turn_abandoned?.should be_true
     results = recovery_tool_results(run)
     results.size.should eq(2)
-    results[0].call.should eq("tc_ok")
+    results[0].call.wire.should eq("tc_ok")
     results[0].content.first.text.not_nil!.text
       .should eq(Crig::Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
-    results[1].call.should eq("tc_1")
+    results[1].call.wire.should eq("tc_1")
   end
 
   it "fails malformed arguments fast with the provider's report" do
@@ -184,7 +183,7 @@ describe "streamed invalid tool call recovery" do
     resolution.kind.turn_abandoned?.should be_true
     results = recovery_tool_results(run)
     results.size.should eq(1)
-    results.first.call.should eq("tool_call_1")
+    results.first.call.wire.should eq("tool_call_1")
     results.first.content.first.text.not_nil!.text.should contain("not JSON")
     run.next_step.turn.should eq(2)
   end
@@ -216,15 +215,15 @@ describe "streamed invalid tool call recovery" do
 
     resolution.kind.turn_abandoned?.should be_true
     skipped = resolution.skipped_tool_result.not_nil!.tool_result.not_nil!
-    skipped.call.should eq("tool_call_1")
-    skipped.provider.not_nil!.call_id.should eq("tool_call_1")
+    skipped.call.wire.should eq("tool_call_1")
+    skipped.call.provider.not_nil!.as_str.should eq("tool_call_1")
     reason = skipped.content.first.text.not_nil!.text
     reason.should contain("not valid JSON")
     # The model sees the reason, never the raw bytes.
     reason.should_not contain(RAW_MALFORMED_ARGS)
 
     results = recovery_tool_results(run)
-    results.first.call.should eq("tool_call_1")
+    results.first.call.wire.should eq("tool_call_1")
     results.first.content.first.text.not_nil!.text.should eq(reason)
     run.next_step.turn.should eq(2)
   end
@@ -246,7 +245,7 @@ describe "streamed invalid tool call recovery" do
     events.size.should eq(1)
     events.first.kind.should eq(Crig::StreamedTurnEventKind::EmitToolCall)
     released = events.first.call.not_nil!
-    released.id.should eq("tc_1")
+    released.id.wire.should eq("tc_1")
     released.function.name.should eq("add")
     released.function.arguments.should eq(JSON.parse(%({"x": 1})))
   end
@@ -326,13 +325,13 @@ describe "streamed invalid tool call recovery" do
 
   it "carries the reasoning parts that ended so far" do
     assembler = recovery_assembler
-    reasoning = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.summary("because")], "r1")
+    reasoning = Crig::Completion::Reasoning.new("because")
     assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(reasoning))
 
     partial = assembler.partial_turn(nil)
 
     partial.reasoning.size.should eq(1)
-    partial.reasoning.first.display_text.should eq("because")
+    partial.reasoning.first.text.should eq("because")
     partial.text.should be_nil
   end
 

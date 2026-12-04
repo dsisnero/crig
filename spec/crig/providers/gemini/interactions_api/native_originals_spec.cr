@@ -49,7 +49,7 @@ describe "exact Interactions native original fixtures" do
   end
 
   it "sends results only when a previous stored interaction holds their calls" do
-    result = IX::C::Message.from(IX::C::ToolResult.new("c_1", "add", [IX::C::ToolResultContent.text("18")]))
+    result = IX::C::Message.from(IX::C::ToolResult.new(Crig::Completion::CallId.from_wire("c_1"), "add", [IX::C::ToolResultContent.text("18")]))
     [true, false].each do |stored|
       params = stored ? JSON.parse(%({"previous_interaction_id":"int_0"})) : nil
       request = IX.request([result, IX::C::Message.user("next")], params)

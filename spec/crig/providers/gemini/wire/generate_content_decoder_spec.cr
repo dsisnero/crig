@@ -135,7 +135,7 @@ describe GeminiDecoder do
       response = gemini_unary(%({"responseId":"resp_1","candidates":[{"content":{"parts":[{"text":"thinking text","thought":true,"thoughtSignature":"thought_sig_123"}],"role":"model"},"finishReason":"STOP","index":0}]}), GeminiWireSpec::THINKING_MODEL)
 
       reasoning = response.choice.first.reasoning.not_nil!
-      reasoning.content.first.text.should eq("thinking text")
+      reasoning.text.should eq("thinking text")
       response.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("thought_sig_123"))
     end
 
@@ -175,7 +175,7 @@ describe GeminiDecoder do
 
       reasoning = response.choice.first.reasoning.not_nil!
       response.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("sig-only"))
-      reasoning.content.first.text.should eq("")
+      reasoning.text.should eq("")
     end
   end
 
@@ -203,16 +203,16 @@ describe GeminiDecoder do
       call = response.choice.first.tool_call.not_nil!
       call.function.name.should eq("get_weather")
       call.function.arguments.should eq(JSON.parse(%({"city":"San Francisco"})))
-      call.id.should eq("call-weather")
-      call.local?.should be_false
+      call.id.wire.should eq("call-weather")
+      call.id.local?.should be_false
     end
 
     it "issues an id for a call the provider sent without one" do
       response = gemini_unary(%({"candidates":[{"content":{"parts":[{"functionCall":{"name":"search","args":{"query":"rust"}}}],"role":"model"},"finishReason":"STOP"}]}))
 
       call = response.choice.first.tool_call.not_nil!
-      call.provider.should be_nil
-      call.id.should_not be_empty
+      call.id.provider.should be_nil
+      call.id.wire.should_not be_empty
       call.function.name.should eq("search")
     end
   end

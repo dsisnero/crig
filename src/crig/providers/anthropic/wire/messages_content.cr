@@ -24,7 +24,7 @@ module Crig::Providers::Anthropic::Wire
         text(reasoning.text)
       in .tool_call?
         call = block.tool_call || return
-        part = JSON.parse({"type" => "tool_use", "id" => ids.spell(call), "name" => call.function.name.to_s, "input" => call.function.arguments_value}.to_json).as_h
+        part = JSON.parse({"type" => "tool_use", "id" => ids.spell(call.id), "name" => call.function.name.to_s, "input" => call.function.arguments_value}.to_json).as_h
         part.merge!(replay.identity)
         JSON::Any.new(part)
       in .image?  then text(C::History::ASSISTANT_IMAGE_OMITTED)
@@ -91,7 +91,7 @@ module Crig::Providers::Anthropic::Wire
           in .image? then image(entry.image || raise unsendable)
           end
         end
-        fields = JSON.parse({"type" => "tool_result", "tool_use_id" => ids.spell(result), "content" => content}.to_json).as_h
+        fields = JSON.parse({"type" => "tool_result", "tool_use_id" => ids.spell(result.call), "content" => content}.to_json).as_h
         fields["is_error"] = JSON::Any.new(true) if result.error?
         JSON::Any.new(fields)
       end

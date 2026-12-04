@@ -599,21 +599,18 @@ private def tool_call_message(id : String, name : String) : Crig::Completion::Me
   items = Array(Crig::Completion::UserContent | Crig::Completion::AssistantContent).new
   items << Crig::Completion::AssistantContent.tool_call(id, name, JSON.parse("{}"))
   Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::Assistant,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(items),
+    Crig::Completion::Message::Role::Assistant, items.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
   )
 end
 
 private def tool_result_message(call_id : String) : Crig::Completion::Message
   items = Array(Crig::Completion::UserContent | Crig::Completion::AssistantContent).new
   items << Crig::Completion::UserContent.tool_result(
-    call_id,
-    Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-      Crig::Completion::ToolResultContent.text("ok"),
-    ),
+    Crig::Completion::CallId.from_wire(call_id),
+    "tool",
+    [Crig::Completion::ToolResultContent.text("ok")] of Crig::Completion::ToolResultContent,
   )
   Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::User,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(items),
+    Crig::Completion::Message::Role::User, items.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
   )
 end

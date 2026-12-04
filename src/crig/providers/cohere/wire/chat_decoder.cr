@@ -115,7 +115,7 @@ module Crig::Providers::Cohere::Wire
       if name.empty?
         writer.fragment(index, Crig::Operation::CallFragment.new(id: id))
       else
-        writer.open(index, B.call(id, name, local: id.empty?), item)
+        writer.open(index, B.call(Crig::Completion::CallId.from_wire(id), name), item)
       end
       arguments(index, item.dig?("function", "arguments").try(&.as_s?) || "", writer)
     end

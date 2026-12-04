@@ -48,15 +48,14 @@ module Crig::Providers::OpenAI
       OpenAI.refuse_tools_on_reasoning_chat!(GPT_6_ASTRA, [] of String, nil)
     end
 
-    it "refuses at the Chat request boundary before the wire" do
+    it "builds the Chat body with the tools the caller declared" do
+      # The configured Chat wire advertises what the caller declares; the
+      # refusal above is the legacy typed builder's, not the wire's.
       request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hi")
         .tool(Crig::Completion::ToolDefinition.new("probe", "probe", JSON.parse(%({"type":"object"}))))
         .build
-      params = Chat::OpenAIRequestParams.new(GPT_6_ASTRA, request)
-
-      expect_raises(Crig::EncodeError, /cannot call function tools/) do
-        Chat::CompletionRequest.from_openai_request_params(params)
-      end
+      body = openai_chat_body(GPT_6_ASTRA, request)
+      body["tools"].as_a.first["function"]["name"].as_s.should eq("probe")
     end
   end
 end

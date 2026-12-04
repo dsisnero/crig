@@ -8,7 +8,7 @@ private alias ISB = IWS::Block
 describe "original indexed-writer event sequences" do
   it "a_named_call_starts_when_it_opens_and_streams_each_fragment" do
     events, _ = IWS.write do |writer|
-      writer.open(0_u64, ISB.call("call_1", "lookup"), JSON::Any.new(nil))
+      writer.open(0_u64, ISB.call(Crig::Completion::CallId.from_wire("call_1"), "lookup"), JSON::Any.new(nil))
       writer.push(0_u64, %({"city":))
       writer.open(1_u64, ISB.text, JSON::Any.new(nil))
       writer.push(1_u64, "checking")
@@ -51,8 +51,8 @@ describe "original indexed-writer event sequences" do
 
   it "a_call_sent_whole_starts_streams_once_and_ends" do
     events, _ = IWS.write do |writer|
-      writer.whole(0_u64, ISB.call("call_1", "add"), JSON::Any.new(nil), %({"x":1}))
-      writer.open(1_u64, ISB.call("call_2", "noop"), JSON::Any.new(nil))
+      writer.whole(0_u64, ISB.call(Crig::Completion::CallId.from_wire("call_1"), "add"), JSON::Any.new(nil), %({"x":1}))
+      writer.open(1_u64, ISB.call(Crig::Completion::CallId.from_wire("call_2"), "noop"), JSON::Any.new(nil))
       writer.finish(1_u64)
     end
     IWS.shape(events).should eq(["0:start:add", %(0:args:{"x":1}), "0:end", "1:start:noop", "1:args:{}", "1:end"])

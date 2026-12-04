@@ -6,21 +6,21 @@ require "../../spec_helper"
 # the one reasoning provenance has to survive. Every part keeps its id, its
 # signature and the issuer that sealed it, so a resumed run replays to the same
 # service the reasoning came from.
-private def round_trip_reasoning(issuer : String? = "anthropic") : Crig::Completion::AssistantContent
+private def round_trip_reasoning_item : JSON::Any
+  JSON.parse(%({"type":"thinking","thinking":"weigh the two orders","signature":"sig-think-1"}))
+end
+
+# Reasoning as the pin stores it: its text canonically, and the provider item it
+# was decoded from, so a resumed run replays the signature the service issued.
+private def round_trip_reasoning : Crig::Completion::AssistantContent
   Crig::Completion::AssistantContent.new(
     Crig::Completion::AssistantContent::Kind::Reasoning,
-    reasoning: Crig::Completion::Reasoning.new(
-      [Crig::Completion::ReasoningContent.text("weigh the two orders", "sig-think-1")],
-      "rs_1",
-    ),
-    reasoning_issuer: issuer.try { |name| Crig::Completion::Issuer.new(name) },
-  )
+    reasoning: Crig::Completion::Reasoning.new("weigh the two orders"),
+  ).with_native(round_trip_reasoning_item)
 end
 
 private def round_trip_tool_call : Crig::Completion::AssistantContent
-  Crig::Completion::AssistantContent.tool_call_with_call_id(
-    "fc_1",
-    "call_1",
+  Crig::Completion::AssistantContent.tool_call("call_1",
     "lookup_order",
     JSON.parse(%({"order_id":"A-1"})),
   )
@@ -34,9 +34,9 @@ private def round_trip_conversation : Array(Crig::Completion::Message)
       Crig::Completion::Message::Role::Assistant,
       [round_trip_reasoning, round_trip_tool_call]
         .map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)),
-      "msg_1",
+      Crig::Completion::Origin.new("anthropic.messages", "anthropic", "claude-sonnet-4-5"),
     ),
-    Crig::Completion::Message.tool_result_with_call_id("fc_1", "call_1", "shipped"),
+    Crig::Completion::Message.tool_result(Crig::Completion::CallId.from_wire("call_1"), "lookup_order", "shipped"),
     Crig::Completion::Message.assistant("It shipped yesterday."),
   ]
 end
@@ -55,15 +55,15 @@ describe "a persisted Gemini-agnostic conversation" do
     stored[0]["content"].as_s.should eq("You are a support agent.")
     stored[1]["role"].as_s.should eq("user")
     stored[1]["content"].as_a.first["type"].as_s.should eq("text")
-    # A non-null legacy id still round-trips; v0.44 omits absent ids. Every
-    # part keeps its tag until its metadata readers migrate with replay.
+    # A turn stores where it came from, and never a message id.
     stored[2]["role"].as_s.should eq("assistant")
-    stored[2]["id"].as_s.should eq("msg_1")
+    stored[2]["origin"]["provider"].as_s.should eq("anthropic")
+    stored[2].as_h.has_key?("id").should be_false
     stored[2]["content"].as_a.map(&.["type"].as_s).should eq(["reasoning", "toolcall"])
     stored[4].as_h.has_key?("id").should be_false
   end
 
-  it "restores without losing a call, a signature, or an issuer" do
+  it "restores without losing a call or the provider item its signature lives in" do
     messages = round_trip_conversation
     restored = round_trip_restore(messages)
 
@@ -71,18 +71,16 @@ describe "a persisted Gemini-agnostic conversation" do
     restored.to_json.should eq(messages.to_json)
 
     assistant = restored[2].content[0].as(Crig::Completion::AssistantContent)
-    assistant.reasoning_issuer.not_nil!.name.should eq("anthropic")
-    assistant.reasoning.not_nil!.first_signature.should eq("sig-think-1")
-    assistant.reasoning.not_nil!.id.should eq("rs_1")
+    assistant.reasoning.not_nil!.text.should eq("weigh the two orders")
+    assistant.native_item.not_nil!["signature"].as_s.should eq("sig-think-1")
 
     call = restored[2].content[1].as(Crig::Completion::AssistantContent)
-    call.tool_call.not_nil!.id.should eq("fc_1")
-    call.tool_call.not_nil!.wire_call_id.should eq("call_1")
+    call.tool_call.not_nil!.id.wire.should eq("call_1")
     call.tool_call.not_nil!.function.name.should eq("lookup_order")
 
     result = restored[3].content[0].as(Crig::Completion::UserContent)
-    result.tool_result.not_nil!.call_id.should eq("call_1")
-    restored[2].id.should eq("msg_1")
+    result.tool_result.not_nil!.call.wire.should eq("call_1")
+    restored[2].origin.not_nil!.provider.should eq("anthropic")
   end
 
   it "replays only current native reasoning after storage and restore" do
@@ -143,7 +141,7 @@ describe "the v0.43 message document" do
       Crig::Completion::Message::Role::Assistant,
       [Crig::Completion::AssistantContent.text("hello")]
         .map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)),
-      "msg_1",
+      Crig::Completion::Origin.new("anthropic.messages", "anthropic", "claude-sonnet-4-5"),
     )
 
     encoded = message.to_json

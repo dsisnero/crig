@@ -38,8 +38,7 @@ module Crig
 
       # Feed tool results
       tc = calls[0].tool_call
-      content = OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("7"))
-      result = Completion::UserContent.tool_result_with_call_id(tc.id, tc.id, content)
+      result = Completion::UserContent.tool_result(tc.id, tc.function.name, [Completion::ToolResultContent.text("7")])
       run.tool_results([result])
 
       # Step 3: Next CallModel - check history
@@ -58,7 +57,7 @@ module Crig
       ac.is_a?(Completion::AssistantContent).should be_true
       ac_tc = ac.as(Completion::AssistantContent).tool_call
       ac_tc.should_not be_nil
-      ac_tc.not_nil!.id.should eq("call_xyz")
+      ac_tc.not_nil!.id.wire.should eq("call_xyz")
 
       # The prompt (next message) should be the tool result
       prompt = step3.prompt.not_nil!
@@ -67,7 +66,7 @@ module Crig
       tr_content.is_a?(Completion::UserContent).should be_true
       tr = tr_content.as(Completion::UserContent).tool_result
       tr.should_not be_nil
-      tr.not_nil!.id.should eq("call_xyz")
+      tr.not_nil!.call.wire.should eq("call_xyz")
     end
   end
 end

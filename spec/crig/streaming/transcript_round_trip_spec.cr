@@ -17,11 +17,8 @@ private def transcript_round_trip_items : Array(Crig::Streaming::Item(Crig::Stre
         Crig::Streaming::Part.new(0),
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: Crig::Completion::Reasoning.new(
-            [Crig::Completion::ReasoningContent.text("weigh it", "sig-think-1")],
-          ),
-          reasoning_issuer: Crig::Completion::Issuer.new("anthropic"),
-        ),
+          reasoning: Crig::Completion::Reasoning.new("weigh it"),
+        ).with_native(JSON.parse(%({"type":"thinking","thinking":"weigh it","signature":"sig-think-1"}))),
       ),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
@@ -35,12 +32,9 @@ private def transcript_round_trip_items : Array(Crig::Streaming::Item(Crig::Stre
         Crig::Streaming::Part.new(1),
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::ToolCall,
-          tool_call: Crig::Completion::ToolCall.new(
-            "fc_1",
+          tool_call: Crig::Completion::ToolCall.from_wire(
+            "call_1",
             Crig::Completion::ToolFunction.new("lookup_order", JSON.parse(%({"order_id":"A-1"}))),
-            "sig-call-1",
-            nil,
-            provider: Crig::Completion::ProviderCallId.new("call_1"),
           ),
         ),
       ),
@@ -58,12 +52,11 @@ describe Crig::Streaming::Transcript do
 
     ended = restored.items.compact_map(&.event).select(&.event.end?)
     reasoning = ended[0].content.not_nil!
-    reasoning.reasoning_issuer.not_nil!.name.should eq("anthropic")
-    reasoning.reasoning.not_nil!.first_signature.should eq("sig-think-1")
+    reasoning.reasoning.not_nil!.text.should eq("weigh it")
+    reasoning.native_item.not_nil!["signature"].as_s.should eq("sig-think-1")
 
     call = ended[1].content.not_nil!
-    call.tool_call.not_nil!.signature.should eq("sig-call-1")
-    call.tool_call.not_nil!.wire_call_id.should eq("call_1")
+    call.tool_call.not_nil!.id.wire.should eq("call_1")
   end
 
   it "restores a stopped stream only as a prefix" do

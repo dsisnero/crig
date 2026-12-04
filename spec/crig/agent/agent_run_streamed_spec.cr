@@ -6,7 +6,7 @@ end
 
 def tool_call_item(id : String, name : String, args : String = %({"x":1}))
   fn = Crig::Completion::ToolFunction.new(name, JSON.parse(args))
-  tc = Crig::Completion::ToolCall.new(id, fn)
+  tc = Crig::Completion::ToolCall.from_wire(id, fn)
   Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(tc, "internal_#{id}")
 end
 

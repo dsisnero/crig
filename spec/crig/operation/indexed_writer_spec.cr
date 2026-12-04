@@ -120,17 +120,19 @@ describe "indexed completion writer (v0.44 operation/completion.rs)" do
   it "keeps malformed calls observable and renames duplicate completed IDs" do
     shared = IW.shared
     writer = IWOut.new(shared)
-    writer.whole(0_u64, IWBlock.call("call_1", "f"), JSON.parse(%({"id":"first"})), %({"x":))
-    writer.whole(1_u64, IWBlock.call("call_1", "f"), JSON.parse(%({"id":"second"})), "{}")
-    writer.whole(2_u64, IWBlock.call("call_1", "f", local: true), JSON.parse(%({"id":"local"})), "{}")
+    writer.whole(0_u64, IWBlock.call(Crig::Completion::CallId.from_wire("call_1"), "f"), JSON.parse(%({"id":"first"})), %({"x":))
+    writer.whole(1_u64, IWBlock.call(Crig::Completion::CallId.from_wire("call_1"), "f"), JSON.parse(%({"id":"second"})), "{}")
+    writer.whole(2_u64, IWBlock.call(Crig::Completion::CallId.from_wire(""), "f"), JSON.parse(%({"id":"local"})), "{}")
     IW.take(shared)
     first, second = shared.fold.snapshot.map { |block| block.tool_call || raise "call" }
     first.function.invalid_arguments.should eq(%({"x":))
-    second.local?.should be_true
+    second.id.local?.should be_true
     second.id.should_not eq(first.id)
     shared.fold.snapshot[1].native_item.should be_nil
-    shared.fold.snapshot[2].tool_call.try(&.id).should eq("call_1")
-    shared.fold.snapshot[2].tool_call.try(&.local?).should be_true
+    first.id.wire.should eq("call_1")
+    # A duplicate completed id is renamed to a rig-issued one, so the two calls
+    # pair with their own results.
+    shared.fold.snapshot[2].tool_call.try(&.id.local?).should be_true
     shared.fold.snapshot[2].native_item.try(&.["id"].as_s).should eq("local")
   end
 
@@ -144,7 +146,7 @@ describe "indexed completion writer (v0.44 operation/completion.rs)" do
     writer.fragment(7_u64, Crig::Operation::CallFragment.new(id: "d", name: "f", arguments: "{}"))
     writer.finish_open
     IW.take(shared)
-    shared.fold.snapshot.map { |block| block.tool_call.try(&.id) }.should eq(%w[a b c d])
+    shared.fold.snapshot.map { |block| block.tool_call.try(&.id.wire) }.should eq(%w[a b c d])
     shared.fold.snapshot[2].tool_call.try(&.function.invalid_arguments).should eq("{")
   end
 
@@ -159,7 +161,7 @@ describe "indexed completion writer (v0.44 operation/completion.rs)" do
     writer.finish(1_u64)
     writer.fragment(2_u64, Crig::Operation::CallFragment.new(id: "nameless", arguments: "{}"))
     writer.finish(2_u64)
-    writer.whole(3_u64, IWBlock.call("space", " "), JSON::Any.new(nil), "{}")
+    writer.whole(3_u64, IWBlock.call(Crig::Completion::CallId.from_wire("space"), " "), JSON::Any.new(nil), "{}")
     IW.take(shared)
     calls = shared.fold.snapshot.map { |block| block.tool_call || raise "call" }
     calls.size.should eq(3)
@@ -217,16 +219,15 @@ describe "indexed completion writer (v0.44 operation/completion.rs)" do
     writer.fragment(2_u64, Crig::Operation::CallFragment.new(name: "f", arguments: "{}"))
     writer.edit(2_u64) { |_| JSON.parse(%({"type":"function_call","id":"no-call-id"})) }
     writer.finish(2_u64)
-    writer.whole(3_u64, IWBlock.call("local-id", "f", local: true), JSON::Any.new(nil), "{}")
+    writer.whole(3_u64, IWBlock.call(Crig::Completion::CallId.from_wire(""), "f"), JSON::Any.new(nil), "{}")
     IW.take(shared)
     blocks = shared.fold.snapshot
     blocks[0].image.try(&.data.string_value).should eq("ab")
     blocks[1].reasoning.try(&.redacted?).should be_true
     blocks[1].reasoning.try(&.text).should eq("masked")
-    blocks[2].tool_call.try(&.local?).should be_true
+    blocks[2].tool_call.try(&.id.local?).should be_true
     blocks[2].native_item.try(&.["id"].as_s).should eq("no-call-id")
-    blocks[3].tool_call.try(&.id).should eq("local-id")
-    blocks[3].tool_call.try(&.local?).should be_true
+    blocks[3].tool_call.try(&.id.local?).should be_true
   end
 
   it "reports open reasoning in a partial and strips native while terminal ends remain queued" do

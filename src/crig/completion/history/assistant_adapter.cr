@@ -51,7 +51,7 @@ module Crig::Completion::History
     private def same_block(block : AssistantContent) : AssistantContent?
       if call = block.tool_call
         item = @target.call_id_slot ? block.native_item : nil
-        renamed = call.with_id(@ids.claim(call, call.id))
+        renamed = call.with_id(@ids.claim(call.id, call.id.wire))
         result = AssistantContent.new(AssistantContent::Kind::ToolCall, tool_call: renamed)
         return result.canonical.with_native(item) if item && result.native_item.nil?
         return result
@@ -77,8 +77,8 @@ module Crig::Completion::History
         AssistantContent.text(canonical.text.try(&.text) || "")
       in .tool_call?
         call = canonical.tool_call || return
-        id = @ids.claim(call, @target.normalize_tool_call_id(call.id, @model, origin))
-        call = ToolCall.new(id, call.function, local: call.local? || @ids.issued?(id))
+        id = @ids.claim(call.id, @target.normalize_tool_call_id(call.id.wire, @model, origin))
+        call = ToolCall.new(id, call.function)
         AssistantContent.new(AssistantContent::Kind::ToolCall, tool_call: call)
       end
     end

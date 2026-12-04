@@ -15,24 +15,23 @@ private def content_conversion_result(
   content : Array(Crig::Completion::ToolResultContent),
   name : String = "get_weather",
   call : String = "call-123",
-  provider : Crig::Completion::ProviderCallId? = nil,
 ) : JSON::Any
   message = Crig::Completion::Message.user(
     Crig::Completion::UserContent.new(
       Crig::Completion::UserContent::Kind::ToolResult,
-      tool_result: Crig::Completion::ToolResult.new(call, name, content, provider),
+      tool_result: Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire(call), name, content),
     ),
   )
   content_conversion_body([message])["input"][0]
 end
 
+private def content_conversion_identity(item_id : String?, call_id : String) : Crig::Completion::CallId
+  Crig::Completion::CallId.from_wire(item_id || call_id)
+end
+
 private def content_conversion_call(item_id : String?, call_id : String, name : String) : Crig::Completion::Message
   function = Crig::Completion::ToolFunction.new(name, JSON.parse("{}"))
-  call = if item_id
-           Crig::Completion::ToolCall.from_dual_wire(item_id, call_id, function)
-         else
-           Crig::Completion::ToolCall.new(call_id, function, provider: Crig::Completion::ProviderCallId.new(call_id))
-         end
+  call = Crig::Completion::ToolCall.new(content_conversion_identity(item_id, call_id), function)
   Crig::Completion::Message.new(
     Crig::Completion::Message::Role::Assistant,
     [Crig::Completion::AssistantContent.new(
@@ -47,10 +46,9 @@ private def content_conversion_result_message(item_id : String?, call_id : Strin
     Crig::Completion::UserContent.new(
       Crig::Completion::UserContent::Kind::ToolResult,
       tool_result: Crig::Completion::ToolResult.new(
-        item_id || call_id,
+        content_conversion_identity(item_id, call_id),
         name,
         [Crig::Completion::ToolResultContent.text("out")],
-        Crig::Completion::ProviderCallId.new(call_id, item_id),
       ),
     ),
   )

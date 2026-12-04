@@ -4,8 +4,8 @@ def conformance_tool_call_content(id : String, name : String) : Crig::Completion
   Crig::Completion::AssistantContent.tool_call(id, name, JSON.parse(%({"x":1})))
 end
 
-def completion_tool_call_with_call_id(id : String, call_id : String, name : String) : Crig::Completion::AssistantContent
-  Crig::Completion::AssistantContent.tool_call_with_call_id(id, call_id, name, JSON.parse(%({"x":1})))
+def completion_tool_call(name : String, id : String = "call_1") : Crig::Completion::AssistantContent
+  Crig::Completion::AssistantContent.tool_call(id, name, JSON.parse(%({"x":1})))
 end
 
 module Crig
@@ -157,11 +157,11 @@ module Crig
         Completion::Message.new(
           Completion::Message::Role::Assistant,
           Crig::OneOrMany(Completion::UserContent | Completion::AssistantContent).one(
-            completion_tool_call_with_call_id("call_1", "corr-1", "ping").as(Completion::UserContent | Completion::AssistantContent)
+            completion_tool_call("ping").as(Completion::UserContent | Completion::AssistantContent)
           )
         ),
         Completion::Message.user(
-          Crig::Completion::UserContent.tool_result_with_call_id("call_1", "corr-1", Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text("pong")))
+          Crig.spec_tool_result("call_1", "pong")
         ),
       ]
 
@@ -173,11 +173,11 @@ module Crig
         Completion::Message.new(
           Completion::Message::Role::Assistant,
           Crig::OneOrMany(Completion::UserContent | Completion::AssistantContent).one(
-            completion_tool_call_with_call_id("call_1", "corr-1", "ping").as(Completion::UserContent | Completion::AssistantContent)
+            completion_tool_call("ping").as(Completion::UserContent | Completion::AssistantContent)
           )
         ),
         Completion::Message.user(
-          Crig::Completion::UserContent.tool_result_with_call_id("other", "corr-x", Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text("pong")))
+          Crig.spec_tool_result("other", "pong")
         ),
       ]
 
@@ -193,11 +193,11 @@ module Crig
         Completion::Message.new(
           Completion::Message::Role::Assistant,
           Crig::OneOrMany(Completion::UserContent | Completion::AssistantContent).one(
-            completion_tool_call_with_call_id("call_1", "corr-1", "ping").as(Completion::UserContent | Completion::AssistantContent)
+            completion_tool_call("ping").as(Completion::UserContent | Completion::AssistantContent)
           )
         ),
         Completion::Message.user(
-          Crig::Completion::UserContent.tool_result_with_call_id("call_1", "corr-1", Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text("pong")))
+          Crig.spec_tool_result("call_1", "pong")
         ),
       ]
 
@@ -209,7 +209,7 @@ module Crig
         Completion::Message.new(
           Completion::Message::Role::Assistant,
           Crig::OneOrMany(Completion::UserContent | Completion::AssistantContent).one(
-            completion_tool_call_with_call_id("call_1", "corr-1", "ping").as(Completion::UserContent | Completion::AssistantContent)
+            completion_tool_call("ping").as(Completion::UserContent | Completion::AssistantContent)
           )
         ),
       ]
@@ -240,10 +240,10 @@ module Crig
     it "collects text and json tool-result values from user messages" do
       history = [
         Completion::Message.user(
-          Crig::Completion::UserContent.tool_result_with_call_id("a", "a", Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.text("motto")))
+          Crig.spec_tool_result("a", "motto")
         ),
         Completion::Message.user(
-          Crig::Completion::UserContent.tool_result_with_call_id("b", "b", Crig::OneOrMany(Crig::Completion::ToolResultContent).one(Crig::Completion::ToolResultContent.json(JSON.parse(%({"max_retries":3})))))
+          Crig.spec_tool_result_json("b", JSON.parse(%({"max_retries":3})))
         ),
       ]
 
@@ -258,7 +258,7 @@ module Crig
         Completion::Message.new(
           Completion::Message::Role::Assistant,
           Crig::OneOrMany(Completion::UserContent | Completion::AssistantContent).one(
-            completion_tool_call_with_call_id("call_1", "corr-1", "ping").as(Completion::UserContent | Completion::AssistantContent)
+            completion_tool_call("ping").as(Completion::UserContent | Completion::AssistantContent)
           )
         ),
       ]

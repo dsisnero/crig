@@ -13,8 +13,8 @@ class FetchBothModel
     @calls += 1
     choice = if @calls == 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).many([
-                 Crig::Completion::AssistantContent.tool_call_with_call_id("motto_1", "motto_1", "fetch_motto", JSON.parse(%({}))),
-                 Crig::Completion::AssistantContent.tool_call_with_call_id("config_1", "config_1", "fetch_config", JSON.parse(%({}))),
+                 Crig::Completion::AssistantContent.tool_call("motto_1", "fetch_motto", JSON.parse(%({}))),
+                 Crig::Completion::AssistantContent.tool_call("config_1", "fetch_config", JSON.parse(%({}))),
                ])
              else
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(

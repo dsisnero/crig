@@ -26,18 +26,16 @@ ROUTE_ENVELOPE_CALLS = Atomic(Int32).new(0)
 # test has something in the body it could change.
 private def route_request : RouteRequest
   call = Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({"q":"x"})))
-  result = Crig::Completion::UserContent.tool_result_with_call_id("call_1", "call_1", "the answer")
+  result = Crig.spec_tool_result("call_1", "the answer")
   Crig::Completion::Request::CompletionRequest.new(
     chat_history: [
       Crig::Completion::Message.system("be brief"),
       Crig::Completion::Message.user("probe"),
       Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::Assistant,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(call),
+        Crig::Completion::Message::Role::Assistant, [call.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
       ),
       Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::User,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result),
+        Crig::Completion::Message::Role::User, [result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
       ),
     ],
     tools: [

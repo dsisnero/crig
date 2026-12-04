@@ -22,7 +22,7 @@ describe "durable native run continuation" do
   it "retains pending call native identity, raw malformed input and the accepted history head across save/load" do
     item = JSON.parse(%({"type":"function_call","id":"fc","call_id":"call_1"}))
     content = NSC::AssistantContent.new(NSC::AssistantContent::Kind::ToolCall,
-      tool_call: NSC::ToolCall.new("call_1", NSC::ToolFunction.parse("lookup", "{not json"))).with_native(item)
+      tool_call: NSC::ToolCall.from_wire("call_1", NSC::ToolFunction.parse("lookup", "{not json"))).with_native(item)
     origin = NSC::Origin.new("openai.responses", "openai", "gpt-4o")
     response = NSC::CompletionResponse(JSON::Any).new([content], NSC::Usage.new, JSON::Any.new(nil), origin: origin)
     run = Crig::AgentRun.new(NSC::Message.user("q")).max_turns(2)
@@ -41,14 +41,14 @@ end
 
 describe "folded rollback ordering" do
   it "answers diagnostic calls in their reserved content order even when peers finished first" do
-    invalid = NSC::ToolCall.new("bad", NSC::ToolFunction.new("unknown", JSON.parse("{}")))
-    peer = NSC::ToolCall.new("peer", NSC::ToolFunction.new("lookup", JSON.parse("{}")))
+    invalid = NSC::ToolCall.from_wire("bad", NSC::ToolFunction.new("unknown", JSON.parse("{}")))
+    peer = NSC::ToolCall.from_wire("peer", NSC::ToolFunction.new("lookup", JSON.parse("{}")))
     content = [invalid, peer].map { |call| NSC::AssistantContent.new(NSC::AssistantContent::Kind::ToolCall, tool_call: call) }
     response = Crig::Operation::Completion.relayed_response(content)
     partial = Crig::PartialStreamedTurn.new(pending_tool_calls: [peer], head: response.continued([] of NSC::AssistantContent), content: content)
     messages = partial.rollback_messages(invalid, "retry").should_not be_nil
     results = messages[1].content.to_a.map(&.as(NSC::UserContent)).compact_map(&.tool_result)
-    results.map(&.call).should eq(%w[bad peer])
+    results.map(&.call.wire).should eq(%w[bad peer])
     results.map { |result| result.content[0].text.try(&.text) }.should eq(["retry", Crig::Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER])
   end
 end
@@ -71,7 +71,7 @@ describe "native stream terminal edge cases" do
     run = Crig::AgentRun.new(NSC::Message.user("q")).with_output_tool_name("answer")
     run.next_step.call_model?.should be_true
     call = NSC::AssistantContent.new(NSC::AssistantContent::Kind::ToolCall,
-      tool_call: NSC::ToolCall.new("call", NSC::ToolFunction.parse("answer", "{not json")))
+      tool_call: NSC::ToolCall.from_wire("call", NSC::ToolFunction.parse("answer", "{not json")))
     expect_raises(NSC::PromptError, /not a JSON object/) do
       run.model_response(Crig::ModelTurn.new(choice: [call], allowed_tools: ["answer"]))
     end

@@ -42,7 +42,6 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
   end
 
   def decode(event : Crig::Streaming::StreamEvent, writer : CompletionSpecOut::Type) : Crig::Wire::Flow
-    writer.issued_by(Crig::Completion::Issuer.new("anthropic"))
     writer.message_id("msg_1")
     case event.event
     in .start?

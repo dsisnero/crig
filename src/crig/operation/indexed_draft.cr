@@ -8,8 +8,7 @@ module Crig::Operation
     getter block : Block
     property item : JSON::Any
     property text : String = ""
-    property id : String?
-    property? local : Bool
+    property id : Crig::Completion::CallId?
     property name : String
     property image : Crig::Completion::Image?
     property? started : Bool = false
@@ -19,7 +18,6 @@ module Crig::Operation
 
     def initialize(@part : Crig::Streaming::Part, @block : Block, @item : JSON::Any)
       @id = @block.id
-      @local = @block.local?
       @name = @block.name
       @image = @block.image
     end

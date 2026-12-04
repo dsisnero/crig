@@ -34,7 +34,7 @@ describe "decoded Messages native history" do
       wire = MDH.wire(dialect)
       [JSON.parse(%({"type":"tool_use","id":"","name":"add","input":{"x":1}})), JSON.parse(%({"type":"tool_use","name":"add","input":{"x":1}}))].each do |item|
         response = MDH.decode([MDH.whole([item], "tool_use")], false, wire)
-        response.choice[0].tool_call.try(&.local?).should be_true
+        response.choice[0].tool_call.try(&.id.local?).should be_true
         body = MDH.sent(response, wire)
         id = body["messages"][1]["content"][0]["id"]
         id.should eq(body["messages"][2]["content"][0]["tool_use_id"])

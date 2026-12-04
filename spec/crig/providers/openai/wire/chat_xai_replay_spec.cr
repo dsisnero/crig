@@ -34,7 +34,7 @@ describe "xAI Chat target-aware replay" do
 
   it "keeps a whole non-composite call id and pairs its result" do
     long = "toolu_01ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij"
-    call = XaRC::ToolCall.new(long, XaRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
+    call = XaRC::ToolCall.from_wire(long, XaRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
     block = XaRC::AssistantContent.new(XaRC::AssistantContent::Kind::ToolCall, tool_call: call)
     result = XaRC::UserContent.new(XaRC::UserContent::Kind::ToolResult, tool_result: call.result([XaRC::ToolResultContent.text("found")]))
     body = xai_replay_body([XaRC::Message.user("q"), xai_replay_turn([block], "other", XaRC::StopReason.tool_use), XaRC::Message.user([result])])

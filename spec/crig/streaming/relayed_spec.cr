@@ -119,7 +119,6 @@ describe Crig::Streaming::RelayedStream do
 
     relayed.next_item.should_not be_nil
     relayed.partial.provider.should eq("mock")
-    relayed.reasoning_issuer.name.should eq("mock")
 
     relayed.finish.provider.should eq("completion-spec")
   end

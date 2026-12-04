@@ -1,100 +1,33 @@
-module Crig
-  module Completion
-    struct Reasoning
-      @[JSON::Field(emit_null: false)]
-      property native : Native? = nil
+require "./stored_object"
 
-      getter id : String?
-      getter content : Array(ReasoningContent)
+module Crig::Completion
+  # Provider ids, signatures and encrypted payloads belong to native, never
+  # to the portable reasoning projection.
+  struct Reasoning
+    getter text : String
+    getter? redacted : Bool
+    property native : Native? = nil
 
-      def initialize(@content : Array(ReasoningContent), @id : String? = nil)
-      end
+    def initialize(@text : String, @redacted : Bool = false)
+    end
 
-      def self.new(input : String) : self
-        new_with_signature(input, nil)
-      end
+    def write_fields(json : JSON::Builder) : Nil
+      json.field "text", @text
+      json.field "redacted", true if @redacted
+      json.field "native", @native if @native
+    end
 
-      def self.new_with_signature(input : String, signature : String?) : self
-        new([ReasoningContent.text(input, signature)])
-      end
+    def to_json(json : JSON::Builder) : Nil
+      json.object { write_fields(json) }
+    end
 
-      def optional_id(id : String?) : self
-        reasoning = self.class.new(@content, id)
-        reasoning.native = @native
-        reasoning
-      end
-
-      def with_id(id : String) : self
-        optional_id(id)
-      end
-
-      def with_signature(signature : String?) : self
-        updated = @content.map do |item|
-          if item.kind.text?
-            text = item.text || ""
-            ReasoningContent.text(text, signature)
-          else
-            item
-          end
-        end
-        reasoning = self.class.new(updated, @id)
-        reasoning.native = @native
-        reasoning
-      end
-
-      def self.multi(input : Array(String)) : self
-        new(input.map { |text| ReasoningContent.text(text) })
-      end
-
-      def self.redacted(data : String) : self
-        new([ReasoningContent.redacted(data)])
-      end
-
-      def self.encrypted(data : String) : self
-        new([ReasoningContent.encrypted(data)])
-      end
-
-      def self.summaries(input : Array(String)) : self
-        new(input.map { |text| ReasoningContent.summary(text) })
-      end
-
-      def text : String
-        Crig::Completion.reasoning_text(self)
-      end
-
-      def redacted? : Bool
-        @content.any? { |item| item.kind.redacted? || item.kind.encrypted? }
-      end
-
-      def display_text : String
-        @content.compact_map do |item|
-          case item.kind
-          in .text?
-            item.text
-          in .summary?
-            item.summary
-          in .redacted?
-            item.data
-          in .encrypted?
-            nil
-          end
-        end.join('\n')
-      end
-
-      def first_text : String?
-        item = @content.find(&.kind.text?)
-        item ? item.text : nil
-      end
-
-      def first_signature : String?
-        item = @content.find(&.kind.text?)
-        item ? item.signature : nil
-      end
-
-      def encrypted_content : String?
-        item = @content.find(&.kind.encrypted?)
-        item ? item.data : nil
-      end
+    def self.new(pull : JSON::PullParser) : self
+      object = StoredObject.new(pull, "Reasoning must be a JSON object")
+      text = object.required("text", String, "Reasoning requires text")
+      redacted = object.has_key?("redacted") ? object.required("redacted", Bool, "Reasoning redacted must be a boolean") : false
+      value = new(text, redacted)
+      value.native = object.raw("native").try { |metadata| Native.lenient(metadata) }
+      value
     end
   end
 end

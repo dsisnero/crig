@@ -65,8 +65,7 @@ module Crig
       calls.size.should eq(1)
       calls[0].tool_call.function.name.should eq("add")
 
-      run.tool_results([Completion::UserContent.tool_result("call_1",
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("5")))])
+      run.tool_results([Crig.spec_tool_result("call_1", "5")])
 
       expect_call_model(run)
       outcome = run.model_response(ModelTurn.new(
@@ -86,8 +85,7 @@ module Crig
       ))
       expect_continue(outcome)
       calls = expect_call_tools(run)
-      run.tool_results([Completion::UserContent.tool_result("call_1",
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("0")))])
+      run.tool_results([Crig.spec_tool_result("call_1", "0")])
 
       # Second roundtrip
       expect_call_model(run)
@@ -98,8 +96,7 @@ module Crig
       ))
       expect_continue(outcome)
       calls = expect_call_tools(run)
-      run.tool_results([Completion::UserContent.tool_result("call_2",
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("0")))])
+      run.tool_results([Crig.spec_tool_result("call_2", "0")])
 
       # Third roundtrip exhausts max_turns
       expect_raises(Crig::Completion::PromptError, "MaxTurnsExceeded: 2") do
@@ -137,8 +134,7 @@ module Crig
       run = AgentRun.new(Completion::Message.user("hello"))
 
       expect_raises(Crig::Completion::PromptError) do
-        run.tool_results([Completion::UserContent.tool_result("call_1",
-          OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("x")))])
+        run.tool_results([Crig.spec_tool_result("call_1", "x")])
       end
 
       expect_call_model(run)

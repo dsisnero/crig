@@ -11,8 +11,7 @@ class ComplexArgsModel
     @calls += 1
     choice = if @calls == 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "prof_1", "prof_1", "store_profile",
+                 Crig::Completion::AssistantContent.tool_call("prof_1", "store_profile",
                    JSON.parse(%q({"profile":{"name":"Zoë \"Z\"","tags":["rust","東京"]},"mode":"careful","note":"line one\nline two","quote":"path C:\\tmp and \"quoted\""}))
                  )
                )

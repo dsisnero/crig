@@ -21,6 +21,7 @@ module Crig
           @model : String,
           @system_instructions_placement : SystemInstructionsPlacement = SystemInstructionsPlacement::Instructions,
           @strict_tools : Bool = false,
+          @target : Crig::Completion::History::ReplayTarget? = nil,
         )
         end
 
@@ -45,7 +46,8 @@ module Crig
             history << documents
           end
           history.concat(request.chat_history.to_a)
-          tool_ids = Crig::Providers::Internal::WireIds.new(history)
+          target = @target || raise Crig::EncodeError.request("a Responses request needs the endpoint's replay target")
+          tool_ids = Crig::Providers::Internal::WireIds.for_target(history, target, @model)
 
           lifting_system_messages = true
           lifted_system_messages = false
@@ -65,7 +67,8 @@ module Crig
             end
             lifting_system_messages = false
             converted = InputItem.from_completion_message(message)
-            InputItem.assign_wire_tool_ids(converted, tool_ids.spellings(position), position)
+            spellings = wire_ids_of(message).map { |id| tool_ids.spell(id) }
+            InputItem.assign_wire_tool_ids(converted, spellings, position)
             input_items.concat(converted)
           end
 
@@ -119,6 +122,20 @@ module Crig
           end
 
           AdditionalParameters.from_json_value(value)
+        end
+
+        # The call and result identities one message states, in source order:
+        # the slots its converted items fill.
+        private def wire_ids_of(message : Crig::Completion::Message) : Array(Crig::Completion::CallId)
+          if message.role.assistant?
+            message.content.compact_map do |part|
+              part.as?(Crig::Completion::AssistantContent).try(&.tool_call).try(&.id)
+            end
+          else
+            message.content.compact_map do |part|
+              part.as?(Crig::Completion::UserContent).try(&.tool_result).try(&.call)
+            end
+          end
         end
       end
     end

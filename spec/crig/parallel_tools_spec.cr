@@ -13,8 +13,8 @@ class ParallelCallsModel
     @calls += 1
     choice = if @calls == 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).many([
-                 Crig::Completion::AssistantContent.tool_call_with_call_id("add_1", "add_1", "add", JSON.parse(%({"x":3,"y":4}))),
-                 Crig::Completion::AssistantContent.tool_call_with_call_id("sub_1", "sub_1", "subtract", JSON.parse(%({"x":10,"y":2}))),
+                 Crig::Completion::AssistantContent.tool_call("add_1", "add", JSON.parse(%({"x":3,"y":4}))),
+                 Crig::Completion::AssistantContent.tool_call("sub_1", "subtract", JSON.parse(%({"x":10,"y":2}))),
                ])
              else
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(

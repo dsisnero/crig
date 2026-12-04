@@ -40,10 +40,7 @@ describe Crig::Providers::Together do
     # Unsealed reasoning belongs to no issuer, so replay drops the only message
     # in the history; the pinned encoder refuses the turn before it is sent.
     assistant = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.reasoning("hidden").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-      ),
+      Crig::Completion::Message::Role::Assistant, [Crig::Completion::AssistantContent.reasoning("hidden").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
     request = Crig::Completion::Request::CompletionRequest.new(
       Crig::OneOrMany(Crig::Completion::Message).one(assistant),

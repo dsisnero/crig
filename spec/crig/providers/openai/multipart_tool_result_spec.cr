@@ -1,8 +1,8 @@
 require "../../../spec_helper"
 
-def make_tool_msg(id : String, call_id : String, content)
+def make_tool_msg(call_id : String, content : Array(Crig::Completion::ToolResultContent))
   Crig::Completion::Message.user(
-    Crig::Completion::UserContent.tool_result_with_call_id(id, call_id, content)
+    Crig::Completion::UserContent.tool_result(Crig::Completion::CallId.from_wire(call_id), "tool", content)
   )
 end
 
@@ -12,7 +12,7 @@ module Crig::Providers::OpenAI
       text = Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
         Crig::Completion::ToolResultContent.text("plain result")
       )
-      msg = make_tool_msg("t1", "call_1", text)
+      msg = make_tool_msg("call_1", text.to_a)
       items = InputItem.from_completion_message(msg)
       items.size.should eq(1)
       json = items.first.to_json_value
@@ -26,7 +26,7 @@ module Crig::Providers::OpenAI
         Crig::Completion::ToolResultContent.text("first block"),
         Crig::Completion::ToolResultContent.text("second block"),
       ])
-      msg = make_tool_msg("t2", "call_2", blocks)
+      msg = make_tool_msg("call_2", blocks.to_a)
       items = InputItem.from_completion_message(msg)
       items.size.should eq(1)
       json = items.first.to_json_value

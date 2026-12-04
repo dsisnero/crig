@@ -10,7 +10,7 @@ describe "history media and native replay (completion/history/tests.rs)" do
     target = HPM::Target.new
     target.inline_only = true
     url = HM::Image.url("https://example.invalid/a.png")
-    result = HM::ToolResult.new("c1", "lookup", [HM::ToolResultContent.new(HM::ToolResultContent::Kind::Image, image: url)])
+    result = HM::ToolResult.new(Crig::Completion::CallId.from_wire("c1"), "lookup", [HM::ToolResultContent.new(HM::ToolResultContent::Kind::Image, image: url)])
     parts = [HM::UserContent.new(HM::UserContent::Kind::Image, image: url), HM::UserContent.new(HM::UserContent::Kind::Image, image: HM::Image.new(HM::DocumentSourceKind.unknown)), HM::UserContent.audio_base64("SUQz"), HM::UserContent.video_url("https://example.invalid/a.mp4"), HM::UserContent.document_base64("YSxiCjEsMgo=", HM::DocumentMediaType::CSV), HM::UserContent.document_base64("JVBERi0=", HM::DocumentMediaType::PDF), HM::UserContent.new(HM::UserContent::Kind::ToolResult, tool_result: result)]
     adapted = HHM.adapt([HPM.turn([HPM.call("c1")]), HM::Message.user(parts)], target)
     expected_result = HPM.result("c1", HHM::TOOL_IMAGE_OMITTED)
@@ -28,7 +28,7 @@ describe "history media and native replay (completion/history/tests.rs)" do
     target = HPM::Target.new
     target.capabilities = HHM::Accepts.new(tool_result_images: false)
     image = HM::Image.base64("aW1hZ2U=")
-    result = HM::ToolResult.new("c1", "lookup", [HM::ToolResultContent.text("shot"), HM::ToolResultContent.new(HM::ToolResultContent::Kind::Image, image: image)])
+    result = HM::ToolResult.new(Crig::Completion::CallId.from_wire("c1"), "lookup", [HM::ToolResultContent.text("shot"), HM::ToolResultContent.new(HM::ToolResultContent::Kind::Image, image: image)])
     history = [HPM.turn([HPM.call("c1")]), HM::Message.user([HM::UserContent.new(HM::UserContent::Kind::ToolResult, tool_result: result)])]
     HHM.adapt(history, target)[1].should eq(HM::Message.user([HPM.result("c1", "shot\n#{HHM::TOOL_IMAGE_ATTACHED}"), HM::UserContent.text(HHM::TOOL_IMAGES_HEADING), HM::UserContent.new(HM::UserContent::Kind::Image, image: image)]))
   end

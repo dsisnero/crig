@@ -63,7 +63,7 @@ describe "native block lifecycle (v0.44 completion/message/native/tests.rs)" do
   it "uses the versioned canonical projection rather than stored metadata" do
     block = native_call(JSON.parse(%({"x":1})))
     block.fingerprint.should eq(Crig::Completion::Fingerprint.of(JSON.parse(%(["v1","call","call_1","lookup",{"x":1},null]))))
-    Crig::Completion::AssistantContent.text("hi", JSON.parse(%({"vendor":1}))).fingerprint.should eq(Crig::Completion::Fingerprint.of(["v1", "text", "hi"]))
+    Crig::Completion::AssistantContent.text("hi").with_native(JSON.parse(%({"vendor":1}))).fingerprint.should eq(Crig::Completion::Fingerprint.of(["v1", "text", "hi"]))
     first = Crig::Completion::AssistantContent.tool_call("", "lookup", JSON.parse("{}"))
     second = Crig::Completion::AssistantContent.tool_call("", "lookup", JSON.parse("{}"))
     first.fingerprint.should eq(second.fingerprint)
@@ -85,7 +85,7 @@ describe "native block lifecycle (v0.44 completion/message/native/tests.rs)" do
     blank.answer?.should be_false
     blank.blank?.should be_true
     blank.with_native(JSON.parse(%({"id":"empty"}))).blank?.should be_false
-    redacted = Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: Crig::Completion::Reasoning.redacted("secret"))
+    redacted = Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: Crig::Completion::Reasoning.new("", redacted: true))
     redacted.blank?.should be_true
     redacted.with_native(JSON.parse(%({"type":"redacted_thinking"}))).blank?.should be_false
   end

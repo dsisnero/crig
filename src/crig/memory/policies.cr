@@ -130,7 +130,7 @@ module Crig
         when .reasoning?
           reasoning = content.reasoning
           return @per_attachment_tokens unless reasoning
-          text_len = reasoning.content.sum { |reasoning_item| (reasoning_item.summary.try(&.bytesize) || 0) + (reasoning_item.data.try(&.bytesize) || 0) }
+          text_len = reasoning.text.bytesize
           bytes_to_tokens(text_len)
         when .tool_call?
           call = content.tool_call

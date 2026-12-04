@@ -112,7 +112,7 @@ module Crig
 
         json.object do
           json.field "type", "tool_call"
-          json.field "id", call.id
+          json.field "id", call.id.wire
           json.field "name", call.function.name
           json.field("arguments") { json.raw(call.function.arguments.to_json) }
         end
@@ -123,7 +123,7 @@ module Crig
 
         json.object do
           json.field "type", "tool_call_response"
-          json.field "id", result.call
+          json.field "id", result.call.wire
           json.field "response" do
             if result.content.size == 1
               tool_result_content(json, result.content.first)
@@ -148,19 +148,9 @@ module Crig
       private def self.reasoning_parts(json : JSON::Builder, reasoning : Crig::Completion::Reasoning?) : Nil
         return unless reasoning
 
-        reasoning.content.each do |content|
-          text = case content.kind
-                 in .text?      then content.text
-                 in .summary?   then content.summary
-                 in .encrypted? then content.data
-                 in .redacted?  then content.data
-                 end
-          next unless text
-
-          json.object do
-            json.field "type", "reasoning"
-            json.field "content", text
-          end
+        json.object do
+          json.field "type", "reasoning"
+          json.field "content", reasoning.text
         end
       end
 

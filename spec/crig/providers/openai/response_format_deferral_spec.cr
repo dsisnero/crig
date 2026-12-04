@@ -23,19 +23,18 @@ private def tool_result_message
     Crig::Completion::Message::Role::User,
     [Crig::Completion::UserContent.new(
       Crig::Completion::UserContent::Kind::ToolResult,
-      tool_result: Crig::Completion::ToolResult.new("call_1", "weather", [Crig::Completion::ToolResultContent.text("22C")]),
+      tool_result: Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire("call_1"), "weather", [Crig::Completion::ToolResultContent.text("22C")]),
     )] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent),
   )
 end
 
 private def chat_request_with_tools(history : Array(Crig::Completion::Message))
   request = Crig::Completion::Request::CompletionRequest.new(history, tools: [weather_tool], output_schema: schema)
-  params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o-mini", request)
-  Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
+  openai_chat_body("gpt-4o-mini", request)
 end
 
-private def response_format(request : Crig::Providers::OpenAI::Chat::CompletionRequest)
-  request.additional_params.try { |params| params["response_format"]? }
+private def response_format(body : JSON::Any)
+  body["response_format"]?
 end
 
 describe "OpenAI Chat response_format deferral (v0.43)" do

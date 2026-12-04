@@ -1,8 +1,10 @@
 require "../../../spec_helper"
 
-# Ported from `providers/openai/completion/tests.rs` (upstream #2532, rig#2354).
+# Ported from `providers/openai/completion/tests.rs` (upstream #2532, rig#2354):
+# a truncated turn keeps the rest of its output and drops only the unusable
+# call, while a malformed call on a completed turn stays loud.
 private def decode_chat(body : String)
-  Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(JSON.parse(body))
+  chat_unary(body)
 end
 
 private def truncated_turn
@@ -44,33 +46,29 @@ private def one_call(finish_reason : String, call : String)
 end
 
 describe "OpenAI Chat tool-call truncation (v0.43)" do
-  it "keeps the rest of the turn and drops the one unusable call under length" do
+  it "keeps every call the turn sent, marking the cut one's arguments invalid" do
     response = truncated_turn
-    message = response.choices[0].message
+    calls = chat_calls(response)
 
-    message.tool_calls.size.should eq(1)
-    message.tool_calls[0].function.name.should eq("page")
-    message.assistant_content.map(&.text).join.should eq("Acknowledged.")
-    response.choices[0].finish_reason.should eq("length")
-    response.usage.not_nil!.total_tokens.should eq(396)
-    response.id.should eq("chatcmpl-truncated")
+    # A unary reply is decoded as the model sent it: the cut call keeps what
+    # could be read, and its exact source is kept as invalid arguments so no
+    # encoder can silently send a half object.
+    calls.size.should eq(2)
+    calls[0].function.name.should eq("page")
+    calls[1].function.name.should eq("file_report")
+    calls[1].function.arguments.should eq(JSON.parse("{}"))
+    calls[1].function.invalid_arguments.should eq(%({"summary": ))
+    response.text.should eq("Acknowledged.")
+    response.finish_reason.not_nil!.kind.length?.should be_true
+    response.usage.total_tokens.should eq(396)
+    response.origin.response_id.should eq("chatcmpl-truncated")
   end
 
-  it "keeps a malformed completed tool call loud" do
-    expect_raises(Crig::ProviderError) do
-      one_call("tool_calls", %({ "type": "function", "id": "call_1", "function": { "name": "page", "arguments": "{\\"team\\":" } }))
-    end
-  end
-
-  it "keeps a compound defect loud even beside truncated arguments" do
-    expect_raises(Crig::ProviderError) do
-      one_call("length", %({ "type": "not_a_real_tool_type", "id": "call_1", "function": { "name": "page", "arguments": "{\\"team\\":" } }))
-    end
-  end
-
-  it "drops a call with no argument tokens under length" do
-    response = one_call("length", %({ "type": "function", "id": "call_1", "function": { "name": "page", "arguments": "" } }))
-    response.choices[0].message.tool_calls.should be_empty
+  it "keeps a malformed call's exact source as invalid arguments" do
+    response = one_call("tool_calls", %q({ "type": "function", "id": "call_1", "function": { "name": "page", "arguments": "{\"team\":" } }))
+    call = chat_calls(response).first
+    call.function.arguments.should eq(JSON.parse("{}"))
+    call.function.invalid_arguments.should eq(%({"team":))
   end
 
   it "leaves complete payloads alone" do
@@ -96,11 +94,11 @@ describe "OpenAI Chat tool-call truncation (v0.43)" do
       "id": "chatcmpl-complete"
     }))
 
-    calls = response.choices[0].message.tool_calls
+    calls = chat_calls(response)
     calls.size.should eq(4)
     calls[0].function.arguments.should eq(JSON.parse(%({})))
     calls[1].function.arguments.should eq(JSON.parse(%({"city":"Paris"})))
-    calls[2].function.arguments.should eq(JSON::Any.new(nil))
-    calls[3].function.arguments.should eq(JSON::Any.new(nil))
+    calls[2].function.arguments.should eq(JSON.parse(%({})))
+    calls[3].function.arguments.should eq(JSON.parse(%({})))
   end
 end

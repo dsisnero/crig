@@ -18,7 +18,7 @@ describe "StreamedTurnAssembler" do
   it "ingest handles reasoning items" do
     s = Set(String).new
     t1 = Crig::StreamedTurnAssembler.new(s, s)
-    r = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.summary("think")], "r1")
+    r = Crig::Completion::Reasoning.new("think")
     t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(r)).size.should eq(1)
   end
 
@@ -26,7 +26,7 @@ describe "StreamedTurnAssembler" do
     allowed = ["add"]
     t1 = Crig::StreamedTurnAssembler.new(allowed.to_set, allowed.to_set)
     fn = Crig::Completion::ToolFunction.new("subtract", JSON.parse(%({"x":1})))
-    tc = Crig::Completion::ToolCall.new("call_1", fn)
+    tc = Crig::Completion::ToolCall.from_wire("call_1", fn)
     events = t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(tc, "internal_1"))
     events.size.should eq(1)
     events.first.kind.should eq(Crig::StreamedTurnEventKind::InvalidToolCall)
@@ -44,10 +44,10 @@ describe "StreamedTurnAssembler" do
   it "finish preserves the folded choice with reasoning, text and calls" do
     allowed = ["add"]
     t1 = Crig::StreamedTurnAssembler.new(allowed.to_set, allowed.to_set)
-    r = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.summary("think")], "r1")
+    r = Crig::Completion::Reasoning.new("think")
     t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(r))
     fn = Crig::Completion::ToolFunction.new("add", JSON.parse(%({"x":1})))
-    tc = Crig::Completion::ToolCall.new("call_1", fn)
+    tc = Crig::Completion::ToolCall.from_wire("call_1", fn)
     t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(tc, "internal_1"))
     t1.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).text("answer"))
 

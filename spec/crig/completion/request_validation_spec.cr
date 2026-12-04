@@ -41,7 +41,7 @@ describe "CompletionRequest#validate_message_content (upstream #2640)" do
   end
 
   it "rejects a tool result with no content blocks, naming its position" do
-    tool_result = Crig::Completion::ToolResult.new("call_1", "lookup", [] of Crig::Completion::ToolResultContent)
+    tool_result = Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire("call_1"), "lookup", [] of Crig::Completion::ToolResultContent)
     content = Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: tool_result)
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::User,
@@ -54,7 +54,7 @@ describe "CompletionRequest#validate_message_content (upstream #2640)" do
 
   it "accepts a tool result holding one empty text block" do
     tool_result = Crig::Completion::ToolResult.new(
-      "call_1",
+      Crig::Completion::CallId.from_wire("call_1"),
       "lookup",
       [Crig::Completion::ToolResultContent.text("")],
     )

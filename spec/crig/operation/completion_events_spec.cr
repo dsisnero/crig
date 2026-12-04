@@ -48,7 +48,7 @@ describe Crig::Operation::Completion do
 
     reemitted.should_not be_nil
     reemitted.try(&.id).should eq(call_id)
-    call_id.should_not be_empty
+    call_id.wire.should_not be_empty
     reemitted.try(&.function.name).should eq("sum")
     reemitted.try(&.function.arguments).should eq(JSON.parse(%({"a":1})))
   end

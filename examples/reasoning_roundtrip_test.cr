@@ -101,7 +101,7 @@ module Crig::Examples::ReasoningRoundtripTest
             reasoning: reasoning,
           )
           reasoning_count += 1
-          io.print(reasoning.display_text)
+          io.print(reasoning.text)
         end
       in .reasoning_delta?
         if delta = chunk.reasoning_delta
@@ -118,9 +118,6 @@ module Crig::Examples::ReasoningRoundtripTest
 
     if reasoning_count == 0 && !reasoning_delta_text.empty?
       reasoning = Crig::Completion::Reasoning.new(reasoning_delta_text)
-      if message_id = stream.message_id
-        reasoning = reasoning.with_id(message_id)
-      end
       assistant_content << Crig::Completion::AssistantContent.new(
         Crig::Completion::AssistantContent::Kind::Reasoning,
         reasoning: reasoning,
@@ -145,7 +142,6 @@ module Crig::Examples::ReasoningRoundtripTest
     Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
       Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(mixed),
-      stats.message_id,
     )
   end
 

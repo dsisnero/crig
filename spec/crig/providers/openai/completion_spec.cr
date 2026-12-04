@@ -1,52 +1,21 @@
 require "../../../spec_helper"
 
-describe Crig::Providers::OpenAI::Chat::CompletionResponse do
-  it "deserializes tool calls with raw object arguments" do
-    response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(JSON.parse(%({
-      "choices": [{
-        "finish_reason": "tool_calls",
-        "index": 0,
-        "message": {
-          "role": "assistant",
-          "content": "",
-          "tool_calls": [{ "type": "function", "function": { "name": "hello_world", "arguments": { "city": "Paris" } }, "id": "xxx" }]
-        }
-      }],
-      "created": 0,
-      "model": "gpt-4o-mini",
-      "system_fingerprint": "fp_xxx",
-      "object": "chat.completion",
-      "usage": { "prompt_tokens": 255, "total_tokens": 268 },
-      "id": "xxx"
-    })))
+describe "OpenAI Chat tool-call argument decode" do
+  it "reads an object's arguments as the object" do
+    body = %({"id":"xxx","object":"chat.completion","created":0,"model":"gpt-4o-mini","system_fingerprint":"fp_xxx","choices":[{"finish_reason":"tool_calls","index":0,"message":{"role":"assistant","content":"","tool_calls":[{"type":"function","function":{"name":"hello_world","arguments":{"city":"Paris"}},"id":"xxx"}]}}],"usage":{"prompt_tokens":255,"total_tokens":268}})
+    response = chat_unary(body)
 
-    tool_call = response.choices.first.message.tool_calls.first
-    tool_call.id.should eq("xxx")
+    tool_call = chat_calls(response).first
+    tool_call.id.wire.should eq("xxx")
     tool_call.function.name.should eq("hello_world")
     tool_call.function.arguments["city"].as_s.should eq("Paris")
   end
 
-  it "deserializes tool calls with stringified json arguments" do
-    response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(JSON.parse(%({
-      "choices": [{
-        "finish_reason": "tool_calls",
-        "index": 0,
-        "message": {
-          "role": "assistant",
-          "content": "",
-          "tool_calls": [{ "type": "function", "function": { "name": "hello_world", "arguments": "{\\"city\\":\\"Paris\\"}" }, "id": "xxx" }]
-        }
-      }],
-      "created": 0,
-      "model": "gpt-4o-mini",
-      "system_fingerprint": "fp_xxx",
-      "object": "chat.completion",
-      "usage": { "prompt_tokens": 255, "total_tokens": 268 },
-      "id": "xxx"
-    })))
+  it "reads stringified JSON arguments as the object they state" do
+    body = %({"id":"xxx","object":"chat.completion","created":0,"model":"gpt-4o-mini","system_fingerprint":"fp_xxx","choices":[{"finish_reason":"tool_calls","index":0,"message":{"role":"assistant","content":"","tool_calls":[{"type":"function","function":{"name":"hello_world","arguments":"{\\"city\\":\\"Paris\\"}"},"id":"xxx"}]}}],"usage":{"prompt_tokens":255,"total_tokens":268}})
+    response = chat_unary(body)
 
-    tool_call = response.choices.first.message.tool_calls.first
-    tool_call.function.arguments["city"].as_s.should eq("Paris")
+    chat_calls(response).first.function.arguments["city"].as_s.should eq("Paris")
   end
 end
 

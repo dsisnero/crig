@@ -10,7 +10,7 @@ describe "Cohere native completion responses" do
     response.finish_reason.try(&.kind.tool_calls?).should be_true
     response.choice.map(&.kind.to_s).should eq(%w[Reasoning Reasoning Text ToolCall])
     response.choice.first.reasoning.try(&.text).should eq("I will look it up.")
-    response.tool_calls.first.id.should eq("lookup_1")
+    response.tool_calls.first.id.wire.should eq("lookup_1")
     response.tool_calls.first.function.name.should eq("lookup")
   end
 

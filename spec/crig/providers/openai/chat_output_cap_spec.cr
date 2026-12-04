@@ -9,8 +9,7 @@ private def chat_body(model : String, max_tokens : Int64?, additional : String? 
     max_tokens: max_tokens,
     additional_params: additional.try { |json| JSON.parse(json) },
   )
-  params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(model, request)
-  Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params).to_json_value
+  openai_chat_body(model, request)
 end
 
 describe "OpenAI Chat output cap spelling" do

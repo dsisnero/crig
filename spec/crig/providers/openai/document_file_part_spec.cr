@@ -2,12 +2,14 @@ require "../../../spec_helper"
 
 # Ported from the document cells of `providers/openai/completion/tests.rs`
 # (upstream #2613).
-private def convert_user_content(content : Array(Crig::Completion::UserContent))
+private def convert_user_content(content : Array(Crig::Completion::UserContent)) : Array(JSON::Any)
   message = Crig::Completion::Message.new(
     Crig::Completion::Message::Role::User,
     content.map { |item| item.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
   )
-  Crig::Providers::OpenAI::Chat::Message.from_core_message(message)
+  request = Crig::Completion::Request::CompletionRequest.new(chat_history: [message])
+  body = openai_chat_body("gpt-4.1-nano", request)
+  body["messages"].as_a
 end
 
 private def document_content(data : Crig::Completion::DocumentSourceKind, media_type : Crig::Completion::DocumentMediaType?)
@@ -17,10 +19,12 @@ private def document_content(data : Crig::Completion::DocumentSourceKind, media_
   )
 end
 
-private def first_part_value(content : Array(Crig::Completion::UserContent))
+private def first_part_value(content : Array(Crig::Completion::UserContent)) : JSON::Any
   messages = convert_user_content(content)
   messages.size.should eq(1)
-  messages[0].user_content.not_nil!.to_a[0].to_json_value
+  body = messages[0]["content"]
+  # A lone text part flattens to the message's string content.
+  body.as_a? ? body.as_a[0] : body
 end
 
 describe "OpenAI Chat document file parts (v0.43)" do
@@ -41,20 +45,18 @@ describe "OpenAI Chat document file parts (v0.43)" do
 
   it "keeps a non-PDF document as text" do
     value = first_part_value([document_content(Crig::Completion::DocumentSourceKind.string("# Markdown"), nil)])
-    value["type"].as_s.should eq("text")
-    value["text"].as_s.should eq("# Markdown")
+    value.as_s.should eq("# Markdown")
   end
 
-  it "rejects a URL PDF document" do
-    expect_raises(Crig::EncodeError) do
-      convert_user_content([document_content(Crig::Completion::DocumentSourceKind.url("https://example.com/x.pdf"), Crig::Completion::DocumentMediaType::PDF)])
-    end
+  it "omits a URL PDF this dialect cannot fetch, stating why" do
+    value = first_part_value([document_content(Crig::Completion::DocumentSourceKind.url("https://example.com/x.pdf"), Crig::Completion::DocumentMediaType::PDF)])
+    value.should eq(JSON.parse(%("(document omitted: the provider cannot receive it in this form)")))
   end
 
-  it "rejects a raw PDF document" do
-    expect_raises(Crig::EncodeError) do
-      convert_user_content([document_content(Crig::Completion::DocumentSourceKind.raw(Bytes[0x25, 0x50]), Crig::Completion::DocumentMediaType::PDF)])
-    end
+  it "carries a raw PDF's bytes as base64 data" do
+    value = first_part_value([document_content(Crig::Completion::DocumentSourceKind.raw(Bytes[0x25, 0x50]), Crig::Completion::DocumentMediaType::PDF)])
+    value["type"].as_s.should eq("file")
+    value["file"]["file_data"].as_s.should start_with("data:application/pdf;base64,")
   end
 
   it "keeps text and a PDF in one user message as two parts" do
@@ -63,19 +65,9 @@ describe "OpenAI Chat document file parts (v0.43)" do
       document_content(Crig::Completion::DocumentSourceKind.base64("JVBERi0K"), Crig::Completion::DocumentMediaType::PDF),
     ])
     messages.size.should eq(1)
-    parts = messages[0].user_content.not_nil!.to_a
+    parts = messages[0]["content"].as_a
     parts.size.should eq(2)
-    parts[0].kind.text?.should be_true
-    parts[1].kind.file?.should be_true
-  end
-
-  it "deserializes a file content part from the wire" do
-    raw = %({"role":"user","content":[{"type":"file","file":{"file_data":"data:application/pdf;base64,AAAA","filename":"x.pdf"}}]})
-    message = Crig::Providers::OpenAI::Chat::Message.from_json_value(JSON.parse(raw))
-    part = message.user_content.not_nil!.to_a[0]
-    part.kind.file?.should be_true
-    part.file.not_nil!.file_data.should eq("data:application/pdf;base64,AAAA")
-    part.file.not_nil!.filename.should eq("x.pdf")
-    part.file.not_nil!.file_id.should be_nil
+    parts[0]["type"].as_s.should eq("text")
+    parts[1]["type"].as_s.should eq("file")
   end
 end

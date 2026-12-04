@@ -4,13 +4,6 @@ module Crig
       OPENAI_API_BASE_URL = "https://api.openai.com/v1"
       VARIANT_KEYS        = {"anyOf", "oneOf", "allOf"}
 
-      # The service that issues the OpenAI Chat dialect's reasoning (upstream
-      # #2580): the provider name a decoded reasoning value is sealed to, and
-      # the only issuer a Chat request here replays. Per-gateway upstream
-      # issuers ([`Wire.replay_reasoning_issuers`]) for relaying dialects are
-      # not threaded yet (documented divergence).
-      ISSUER = "openai"
-
       # Whether the OpenAI `model` reads images (upstream
       # `providers/openai/mod.rs::reads_images`, #2713): every model but
       # GPT-3.5, the text-only GPT-4 snapshots, o1-mini, o1-preview, o3-mini

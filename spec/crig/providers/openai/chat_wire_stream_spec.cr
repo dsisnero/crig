@@ -81,7 +81,7 @@ SSE
     end
 
     calls.size.should eq(1)
-    calls[0].id.should eq("call_1")
+    calls[0].id.wire.should eq("call_1")
     calls[0].function.name.should eq("lookup")
     calls[0].function.arguments.should eq(JSON.parse(%({"q":1})))
     http.close

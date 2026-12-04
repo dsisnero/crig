@@ -39,67 +39,23 @@ describe Crig::Completion::DocumentSourceKind do
 end
 
 describe Crig::Completion::Reasoning do
-  # upstream `reasoning_constructors_and_accessors_work`: every constructor, with
-  # the accessors it feeds — a plain text has no signature, a redacted value has
-  # no first text, an encrypted value has no display text, and a summary has no
-  # encrypted content.
-  it "tracks reasoning constructors and accessors" do
-    single = Crig::Completion::Reasoning.multi(["think"])
-    single.first_text.should eq("think")
-    single.first_signature.should be_nil
-
-    signed = Crig::Completion::Reasoning.new_with_signature("hello", "sig")
-      .with_id("reason-1")
-
-    signed.first_text.should eq("hello")
-    signed.first_signature.should eq("sig")
-    signed.id.should eq("reason-1")
-    signed.display_text.should eq("hello")
-
-    multi = Crig::Completion::Reasoning.multi(["a", "b"])
-    multi.display_text.should eq("a\nb")
-    multi.first_text.should eq("a")
-
-    redacted = Crig::Completion::Reasoning.redacted("redacted-value")
-    redacted.display_text.should eq("redacted-value")
-    redacted.first_text.should be_nil
-
-    encrypted = Crig::Completion::Reasoning.encrypted("enc")
-    encrypted.encrypted_content.should eq("enc")
-    encrypted.display_text.should eq("")
-
-    summaries = Crig::Completion::Reasoning.summaries(["s1", "s2"])
-    summaries.display_text.should eq("s1\ns2")
-    summaries.encrypted_content.should be_nil
+  it "stores the reasoning text and whether the provider withheld it" do
+    reasoning = Crig::Completion::Reasoning.new("think")
+    reasoning.text.should eq("think")
+    reasoning.redacted?.should be_false
+    JSON.parse(reasoning.to_json).should eq(JSON.parse(%({"text":"think"})))
   end
 
-  it "tracks encrypted and summary content" do
-    encrypted = Crig::Completion::Reasoning.encrypted("secret")
-    encrypted.encrypted_content.should eq("secret")
+  it "keeps provider signatures and ciphertext in the provider item, not the text" do
+    block = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::Reasoning,
+      reasoning: Crig::Completion::Reasoning.new("", redacted: true),
+    ).with_native(JSON.parse(%({"type":"reasoning","encrypted_content":"enc"})))
 
-    summary = Crig::Completion::Reasoning.summaries(["one", "two"])
-    summary.display_text.should eq("one\ntwo")
-  end
-end
-
-describe Crig::Completion::ReasoningContent, tags: %w[completion content] do
-  it "round-trips json variants" do
-    variants = [
-      Crig::Completion::ReasoningContent.text("plain", "sig"),
-      Crig::Completion::ReasoningContent.encrypted("opaque"),
-      Crig::Completion::ReasoningContent.redacted("redacted"),
-      Crig::Completion::ReasoningContent.summary("summary"),
-    ]
-
-    variants.each do |variant|
-      roundtrip = Crig::Completion::ReasoningContent.from_json(variant.to_json)
-
-      roundtrip.kind.should eq(variant.kind)
-      roundtrip.text.should eq(variant.text)
-      roundtrip.signature.should eq(variant.signature)
-      roundtrip.data.should eq(variant.data)
-      roundtrip.summary.should eq(variant.summary)
-    end
+    reasoning = block.reasoning.not_nil!
+    reasoning.text.should eq("")
+    reasoning.redacted?.should be_true
+    block.native_item.not_nil!["encrypted_content"].should eq("enc")
   end
 end
 

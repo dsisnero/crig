@@ -10,7 +10,7 @@ describe "public Interactions stored continuation and resume" do
     end
     raise "localhost required" unless server
     begin
-      result = IR::C::Message.from(IR::C::ToolResult.new("c_1", "add", [IR::C::ToolResultContent.text("18")], IR::C::ProviderCallId.new("c_1")))
+      result = IR::C::Message.from(IR::C::ToolResult.new(Crig::Completion::CallId.from_wire("c_1"), "add", [IR::C::ToolResultContent.text("18")]))
       request = IR.request([result]).provider_option(IR::G::Extension::GeminiOptions.new.interactions(IR::G::Extension::InteractionsOptions.new.previous_interaction_id("int_0")))
       response = IR::G::Client.new("key", server.base_url).interactions(IR::MODEL).call(request)
       response.choice.first.text.not_nil!.text.should eq("18")

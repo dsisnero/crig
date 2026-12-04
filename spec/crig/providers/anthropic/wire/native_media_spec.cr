@@ -17,7 +17,7 @@ describe "Messages media encoding contract" do
       {AMC::DocumentSourceKind.string("not an image"), nil, false},
     ].each do |source, type, carried|
       image = AMC::Image.new(source, type)
-      result = AMC::ToolResult.new("toolu_1", "shot", [AMC::ToolResultContent.new(AMC::ToolResultContent::Kind::Image, image: image)])
+      result = AMC::ToolResult.new(Crig::Completion::CallId.from_wire("toolu_1"), "shot", [AMC::ToolResultContent.new(AMC::ToolResultContent::Kind::Image, image: image)])
       [
         {AMH::Place::User, AMC::UserContent.new(AMC::UserContent::Kind::Image, image: image)},
         {AMH::Place::ToolResult, AMC::UserContent.new(AMC::UserContent::Kind::ToolResult, tool_result: result)},

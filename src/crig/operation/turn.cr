@@ -39,12 +39,10 @@ module Crig
       class TextDraft < Draft
         property part : Crig::Streaming::Part?
         property text : String
-        property params : JSON::Any?
 
         def initialize
           @part = nil
           @text = ""
-          @params = nil
         end
       end
 
@@ -62,10 +60,9 @@ module Crig
       # A tool call being assembled.
       class CallDraft < Draft
         getter id : String
+        property identity : Crig::Completion::CallId
         getter name : String
         property arguments : Arguments
-        property signature : String?
-        property additional_params : JSON::Any?
         # The output-item id a dual-identifier wire issues beside the call id.
         property item_id : String?
         # The dual identifier's call half, which a whole call the provider sent
@@ -82,9 +79,8 @@ module Crig
           @item_id : String? = nil,
           @provider_issued : Bool = false,
         )
+          @identity = Crig::Completion::CallId.from_wire(@provider_issued ? @id : "")
           @arguments = Arguments.new
-          @signature = nil
-          @additional_params = nil
           @call_id = nil
         end
       end
@@ -102,7 +98,6 @@ module Crig
 
       @drafts : Array(Draft)
       @next_part : Int32
-      @issuer : Crig::Completion::Issuer?
       @recorded_message_id : String?
       @choice : Array(Crig::Completion::AssistantContent?)
       @open_text : Hash(Int32, String)
@@ -129,7 +124,6 @@ module Crig
         @accept_unknown_finish = false
         @drafts = [] of Draft
         @next_part = 0
-        @issuer = nil
         @recorded_message_id = nil
         @choice = [] of Crig::Completion::AssistantContent?
         @open_text = {} of Int32 => String
@@ -143,17 +137,6 @@ module Crig
         @wire = wire
         @call_id_slot = call_id_slot
         @accept_unknown_finish = accept_unknown_finish
-      end
-
-      # The issuer this reply's reasoning is sealed to: the one the decoder
-      # named (a gateway's upstream family), else the provider's own name.
-      def reasoning_issuer : Crig::Completion::Issuer
-        @issuer || Crig::Completion::Issuer.new(@provider)
-      end
-
-      # Name the issuer of this reply's reasoning.
-      def issued_by(issuer : Crig::Completion::Issuer) : Nil
-        @issuer = issuer
       end
 
       # Record the assistant message id. It outranks the one the end names.
@@ -196,17 +179,6 @@ module Crig
 
       # Writer: merge provider metadata into an open text part. Metadata is
       # content: the part starts here if no text started it.
-      def text_params(items : Items, slot : Int32, additional_params : JSON::Any) : Nil
-        draft = @drafts[slot]?
-        return unless draft.is_a?(TextDraft)
-
-        draft.part ||= start(items, Crig::Streaming::PartKind::Text)
-        draft.params = if params = draft.params
-                         Crig::JSONUtils.merge(params, additional_params)
-                       else
-                         additional_params
-                       end
-      end
 
       # Writer: close a text part. One with neither text nor metadata is
       # dropped.
@@ -215,7 +187,7 @@ module Crig
         return unless draft.is_a?(TextDraft)
 
         @drafts[slot] = ClosedDraft.new
-        return if draft.text.empty? && draft.params.nil?
+        return if draft.text.empty?
 
         part = draft.part || start(items, Crig::Streaming::PartKind::Text)
         emit(
@@ -224,7 +196,7 @@ module Crig
             part,
             Crig::Completion::AssistantContent.new(
               Crig::Completion::AssistantContent::Kind::Text,
-              text: Crig::Completion::Text.new(draft.text, draft.params),
+              text: Crig::Completion::Text.new(draft.text),
             ),
           ),
         )
@@ -270,7 +242,6 @@ module Crig
             Crig::Completion::AssistantContent.new(
               Crig::Completion::AssistantContent::Kind::Reasoning,
               reasoning: reasoning,
-              reasoning_issuer: reasoning_issuer,
             ),
           ),
         )
@@ -306,13 +277,6 @@ module Crig
       end
 
       # Writer: attach a provider signature and metadata to an open call.
-      def decorate_call(slot : Int32, signature : String?, additional_params : JSON::Any?) : Nil
-        draft = @drafts[slot]?
-        return unless draft.is_a?(CallDraft)
-
-        draft.signature = signature unless signature.nil?
-        draft.additional_params = additional_params unless additional_params.nil?
-      end
 
       # Writer: close the call in `slot`. It becomes visible with its
       # arguments, or `if_malformed` decides.
@@ -327,21 +291,9 @@ module Crig
         json = draft.arguments.text.empty? ? parsed.to_json : draft.arguments.text
         part = start(items, Crig::Streaming::PartKind::ToolCall, draft.name)
         emit(items, Crig::Streaming::StreamEvent.arguments(part, json))
-        # The provider identity the reply stated: the draft's own correlator
-        # when a frame named one, else the id it issued.
-        provider_id = draft.call_id.presence || (draft.provider_issued? ? draft.id : nil)
         function = Crig::Completion::ToolFunction.new(draft.name, parsed)
-        if invalid = draft.invalid_arguments
-          function.invalid_arguments = invalid
-        end
-        call = Crig::Completion::ToolCall.new(
-          draft.id,
-          function,
-          signature: draft.signature,
-          additional_params: draft.additional_params,
-          provider: provider_id.try { |id| Crig::Completion::ProviderCallId.new(id, draft.item_id) },
-          local: draft.local?,
-        )
+        function.invalid_arguments = draft.invalid_arguments
+        call = Crig::Completion::ToolCall.new(draft.identity, function)
         emit(
           items,
           Crig::Streaming::StreamEvent.ended(
@@ -361,20 +313,11 @@ module Crig
 
       # Writer: a whole tool call the provider sent in one piece.
       def write_call(items : Items, call : Crig::Completion::ToolCall) : Nil
-        provider = call.provider
-        slot = open_call(
-          call.id,
-          call.function.name,
-          provider.try(&.item_id),
-          provider_issued: !provider.nil?,
-        )
+        slot = open_call(call.id.wire, call.function.name, provider_issued: !call.id.local?)
         if draft = @drafts[slot]?.as?(CallDraft)
-          draft.local = call.local?
+          draft.identity = call.id
           draft.invalid_arguments = call.function.invalid_arguments
           draft.arguments.announced = call.function.arguments
-          draft.signature = call.signature
-          draft.additional_params = call.additional_params
-          draft.call_id = call.provider.try(&.call_id)
         end
         close_call(items, slot)
       end
@@ -422,23 +365,9 @@ module Crig
 
       # Writer: attach a signature and metadata to the buffered call the
       # provider names `provider_id`. What it already has wins.
-      def decorate_pending(provider_id : String, signature : String?, additional_params : JSON::Any?) : Nil
-        return if provider_id.empty?
-
-        pending = @pending.each_value.find { |entry| entry.id == provider_id }
-        return unless pending
-
-        decorate_pending_entry(pending, signature, additional_params, overwrite: false)
-      end
 
       # Writer: attach a signature and metadata to the buffered call at
       # `index`. The incoming values win.
-      def decorate_pending_at(index : Int32, signature : String?, additional_params : JSON::Any?) : Nil
-        pending = @pending[index]?
-        return unless pending
-
-        decorate_pending_entry(pending, signature, additional_params, overwrite: true)
-      end
 
       # The wire indices of the buffered calls, in order.
       def pending_calls : Array(Int32)
@@ -549,11 +478,6 @@ module Crig
           grow_choice(index)
           if content = event.content
             @choice[index] = content
-            if @issuer.nil? && content.kind.reasoning?
-              if issuer = content.reasoning_issuer
-                @issuer = issuer
-              end
-            end
           end
           @open_text.delete(index)
           @open_reasoning.delete(index)
@@ -565,7 +489,7 @@ module Crig
       # arrived.
       def partial(end_value : Finish?, reply : Crig::Wire::Reply, failure : Exception? = nil) : Crig::Completion::CompletionResponse(JSON::Any)
         parts = @choice.each_with_index.compact_map do |part, index|
-          content = part.try { |block| reseal(block) } || @open_text[index]?.try { |text| partial_text(index, text) }
+          content = part || @open_text[index]?.try { |text| partial_text(index, text) }
           content ? {index, content} : nil
         end
         unfinished = end_value.nil? || !@indexed_open.empty? || @choice.any?(Nil) || @choice.size < @next_part
@@ -583,7 +507,7 @@ module Crig
 
       # Fold: the response, from the parts absorbed and the provider's end.
       def finish(end_value : Finish, reply : Crig::Wire::Reply) : Crig::Completion::CompletionResponse(JSON::Any)
-        response = response(snapshot.map { |part| reseal(part) }, end_value, reply)
+        response = response(snapshot, end_value, reply)
         @span.try do |span|
           span.record_response(
             response.response_id || response.message_id,
@@ -638,20 +562,7 @@ module Crig
       # writers still seal reasoning locally until their registered retirement.
       private def partial_text(index : Int32, text : String) : Crig::Completion::AssistantContent
         return Crig::Completion::AssistantContent.text(text) unless @open_reasoning.includes?(index)
-        indexed = @indexed_open.values.any? { |draft| draft.part.index == index }
-        Crig::Completion::AssistantContent.reasoning(text, indexed ? nil : reasoning_issuer)
-      end
-
-      # A reasoning part is sealed to the issuer of the reply it is folded
-      # into, not to whichever surface built the event.
-      private def reseal(part : Crig::Completion::AssistantContent) : Crig::Completion::AssistantContent
-        return part unless part.kind.reasoning? && part.reasoning_issuer
-
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: part.reasoning,
-          reasoning_issuer: reasoning_issuer,
-        )
+        Crig::Completion::AssistantContent.reasoning(text)
       end
 
       private def grow_choice(index : Int32) : Nil
@@ -679,49 +590,11 @@ module Crig
         end
       end
 
-      # A restated reasoning supersedes the fragments; otherwise the fragments
-      # and the seal build the value, and nothing replayable drops the part.
+      # A native restatement supersedes the text fragments.
       private def sealed_reasoning(draft : ReasoningDraft, seal : Seal) : Crig::Completion::Reasoning?
-        if restated = seal.restated
-          if restated.id.nil? && (id = seal.id)
-            restated = restated.with_id(id)
-          end
-          if signature = seal.signature
-            restated = attach_signature(restated, signature)
-          end
-          return restated
-        end
-
-        unless draft.text.empty?
-          return Crig::Completion::Reasoning.new(
-            [Crig::Completion::ReasoningContent.text(draft.text, seal.signature)],
-            seal.id,
-          )
-        end
-
-        return unless signature = seal.signature
-
-        Crig::Completion::Reasoning.new(
-          [Crig::Completion::ReasoningContent.text("", signature)],
-          seal.id,
-        )
-      end
-
-      # Attach a signature to the last unsigned reasoning text, or add a
-      # signature-only text: replay needs every signature.
-      private def attach_signature(
-        reasoning : Crig::Completion::Reasoning,
-        signature : String,
-      ) : Crig::Completion::Reasoning
-        content = reasoning.content.dup
-        index = content.rindex { |entry| entry.kind.text? && entry.signature.nil? }
-        if index
-          entry = content[index]
-          content[index] = Crig::Completion::ReasoningContent.text(entry.text || "", signature)
-        else
-          content << Crig::Completion::ReasoningContent.text("", signature)
-        end
-        Crig::Completion::Reasoning.new(content, reasoning.id)
+        return seal.restated if seal.restated
+        return if draft.text.empty?
+        Crig::Completion::Reasoning.new(draft.text)
       end
 
       private def draft(draft : Draft) : Int32
@@ -769,14 +642,8 @@ module Crig
         pending.open = slot
         arguments = pending.arguments
         pending.arguments = Arguments.new
-        signature = pending.signature
-        pending.signature = nil
-        additional_params = pending.additional_params
-        pending.additional_params = nil
         if draft = @drafts[slot]?.as?(CallDraft)
           draft.arguments = arguments
-          draft.signature = signature
-          draft.additional_params = additional_params
         end
         slot
       end
@@ -784,44 +651,8 @@ module Crig
       # Attach a signature and metadata to a buffered call, either the open
       # draft or the state still waiting for its id. `overwrite` keeps the
       # incoming values; otherwise what the call already has wins.
-      private def decorate_pending_entry(
-        entry : Pending,
-        signature : String?,
-        additional_params : JSON::Any?,
-        overwrite : Bool,
-      ) : Nil
-        if slot = entry.open
-          draft = @drafts[slot]?.as?(CallDraft)
-          return unless draft
-
-          next_signature, next_params = decoration(
-            draft.signature, draft.additional_params, signature, additional_params, overwrite
-          )
-          draft.signature = next_signature
-          draft.additional_params = next_params
-        else
-          next_signature, next_params = decoration(
-            entry.signature, entry.additional_params, signature, additional_params, overwrite
-          )
-          entry.signature = next_signature
-          entry.additional_params = next_params
-        end
-      end
 
       # The signature and metadata a decoration leaves on a buffered call.
-      private def decoration(
-        current_signature : String?,
-        current_params : JSON::Any?,
-        signature : String?,
-        additional_params : JSON::Any?,
-        overwrite : Bool,
-      ) : {String?, JSON::Any?}
-        if overwrite
-          {signature || current_signature, additional_params || current_params}
-        else
-          {current_signature || signature, current_params || additional_params}
-        end
-      end
 
       private def next_part : Crig::Streaming::Part
         part = Crig::Streaming::Part.new(@next_part)

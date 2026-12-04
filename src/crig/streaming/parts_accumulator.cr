@@ -36,10 +36,10 @@ module Crig
     def text_delta(text : String) : Nil
       index = ensure_text
       existing = @parts[index].text || return
-      @parts[index] = Completion::AssistantContent.text("#{existing.text}#{text}", existing.additional_params)
+      @parts[index] = Completion::AssistantContent.text("#{existing.text}#{text}")
     end
 
-    def text_start(id : StreamPartId, additional_params : JSON::Any? = nil) : Nil
+    def text_start(id : StreamPartId) : Nil
       if @text_ids.has_key?(id)
         @active_text = id
         @pending_text = nil
@@ -47,39 +47,11 @@ module Crig
         @active_text = nil
         @pending_text = id
       end
-      text_additional_params(additional_params) if additional_params
     end
 
     def text_end(id : StreamPartId) : Nil
       @active_text = nil if @active_text == id
       @pending_text = nil if @pending_text == id
-    end
-
-    def text_additional_params(params : JSON::Any) : Nil
-      apply_text_params(ensure_text, params)
-    end
-
-    # Merge params into the text part named by `id`, so a driver can attach
-    # extras after the part has ended (upstream `Out::text_params(part,
-    # params)`). An unknown id is ignored: there is no part to carry them.
-    def text_additional_params(id : StreamPartId, params : JSON::Any) : Nil
-      index = @text_ids[id]?
-      return unless index
-      apply_text_params(index, params)
-    end
-
-    private def apply_text_params(index : Int32, params : JSON::Any) : Nil
-      existing = @parts[index].text || return
-      merged = if current = existing.additional_params
-                 Crig::JSONUtils.merge_text_additional_params(current, params)
-                 current
-               else
-                 # Keep the part's own copy: the caller's object may also be a
-                 # part elsewhere, and a later merge into one must not mutate
-                 # the other.
-                 JSON.parse(params.to_json)
-               end
-      @parts[index] = Completion::AssistantContent.text(existing.text, merged)
     end
 
     def reasoning_delta(id : StreamPartId, provider_id : WireId?, text : String) : Nil
@@ -93,7 +65,7 @@ module Crig
       @finished_reasoning.delete(id)
       @parts << Completion::AssistantContent.new(
         Completion::AssistantContent::Kind::Reasoning,
-        reasoning: Completion::Reasoning.new([Completion::ReasoningContent.text(text)], provider_id.try(&.as_str)),
+        reasoning: Completion::Reasoning.new(text),
       )
       index = @parts.size - 1
       @reasoning_ids[id] = index
@@ -162,22 +134,15 @@ module Crig
 
       @finished_tools << end_event.id
       @active_text = nil
-      durable_id = end_event.tool_id.try(&.as_str) || end_event.id.wire_value? || ""
-      provider = end_event.call_id.try { |call_id| Completion::ProviderCallId.new(call_id) }
-      call = Completion::ToolCall.new(
-        durable_id,
-        Completion::ToolFunction.new(name, arguments),
-        end_event.signature,
-        end_event.additional_params,
-        provider: provider,
-      )
+      durable_id = end_event.call_id.presence || end_event.tool_id.try(&.as_str) || end_event.id.wire_value? || ""
+      call = Completion::ToolCall.from_wire(durable_id, Completion::ToolFunction.new(name, arguments))
       @parts << Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: call)
       CompletedStreamingToolCall.new(call, input.try(&.internal_call_id) || Crig.generate_id)
     end
 
     def finish : Array(Completion::AssistantContent)
       result = @parts.reject do |part|
-        part.kind.text? && part.text.try { |text| text.text.empty? && text.additional_params.nil? }
+        part.kind.text? && part.text.try(&.text.empty?)
       end
       @parts = [] of Completion::AssistantContent
       @text_ids.clear
@@ -212,17 +177,10 @@ module Crig
 
     private def append_reasoning(index : Int32, text : String) : Nil
       reasoning = @parts[index].reasoning || return
-      content = reasoning.content.dup
-      if last = content.last?
-        if last.kind.text?
-          content[-1] = Completion::ReasoningContent.text("#{last.text}#{text}", last.signature)
-        else
-          content << Completion::ReasoningContent.text(text)
-        end
-      else
-        content << Completion::ReasoningContent.text(text)
-      end
-      @parts[index] = Completion::AssistantContent.new(Completion::AssistantContent::Kind::Reasoning, reasoning: Completion::Reasoning.new(content, reasoning.id))
+      @parts[index] = Completion::AssistantContent.new(
+        Completion::AssistantContent::Kind::Reasoning,
+        reasoning: Completion::Reasoning.new(reasoning.text + text, reasoning.redacted?),
+      )
     end
 
     private def tool_input(id : StreamPartId) : ToolInput

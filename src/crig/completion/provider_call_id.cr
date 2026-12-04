@@ -1,28 +1,45 @@
-module Crig
-  module Completion
-    struct ProviderCallId
-      getter call_id : String
-      getter item_id : String?
+require "./empty_call_id"
 
-      def initialize(@call_id : String, @item_id : String? = nil)
-        raise MessageError.new("A provider call id cannot be empty") if @call_id.empty?
-      end
+module Crig::Completion
+  # The provider's single non-empty correlator; output-item ids stay native.
+  class ProviderCallId
+    include Comparable(ProviderCallId)
+    getter value : String
 
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "call_id", @call_id
-          if item_id = @item_id
-            json.field "item_id", item_id
-          end
-        end
-      end
+    private def initialize(@value : String)
+    end
 
-      def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull)
-        object = value.as_h? || raise MessageError.new("Provider call identity must be a JSON object")
-        call_id = object["call_id"]?.try(&.as_s?) || raise MessageError.new("Provider call identity requires call_id")
-        new(call_id, object["item_id"]?.try(&.as_s?))
-      end
+    def self.new(value : String) : self?
+      return if value.empty?
+      allocate.tap(&.initialize(value))
+    end
+
+    def as_str : String
+      @value
+    end
+
+    def to_s(io : IO) : Nil
+      io << @value
+    end
+
+    def <=>(other : self) : Int32
+      @value <=> other.value
+    end
+
+    def hash(hasher)
+      @value.hash(hasher)
+    end
+
+    def to_json(json : JSON::Builder) : Nil
+      json.string(@value)
+    end
+
+    def self.new(pull : JSON::PullParser) : self
+      new(pull.read_string) || raise EmptyCallId.new
+    end
+
+    def self.from_json(json : String) : self
+      new(JSON::PullParser.new(json))
     end
   end
 end

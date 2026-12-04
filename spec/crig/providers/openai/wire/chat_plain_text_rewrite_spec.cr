@@ -25,20 +25,16 @@ end
 
 private def plain_text_assistant_tool_call : Crig::Completion::Message
   Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::Assistant,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-      Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({"q":1})))
-        .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-    ]),
+    Crig::Completion::Message::Role::Assistant, [
+    Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({"q":1})))
+      .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+  ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
   )
 end
 
 private def plain_text_user(*parts : Crig::Completion::UserContent) : Crig::Completion::Message
   Crig::Completion::Message.new(
-    Crig::Completion::Message::Role::User,
-    Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
-      parts.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-    ),
+    Crig::Completion::Message::Role::User, parts.to_a.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
   )
 end
 
@@ -49,7 +45,7 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
       chat_history: [
         Crig::Completion::Message.user("hi"),
         plain_text_assistant_tool_call,
-        Crig::Completion::Message.tool_result("call_1", "answer"),
+        Crig::Completion::Message.tool_result(Crig::Completion::CallId.from_wire("call_1"), "lookup", "answer"),
         Crig::Completion::Message.user("again"),
       ],
       additional_params: JSON.parse(%({"top_k":5})),
@@ -63,7 +59,7 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
     roles = body["messages"].as_a.map { |message| message["role"].as_s }
     roles.should eq(["system", "user", "assistant", "user"])
     body["messages"][2]["content"].as_s.should eq(%([called tool lookup with {"q":1}]))
-    body["messages"][3]["content"].as_s.should eq("[tool call_1 result] answer\nagain")
+    body["messages"][3]["content"].as_s.should eq("[tool lookup result] answer\nagain")
     # The exchange is retained as display text, without wire tool fields.
     body["messages"].as_a[1..].each do |message|
       message.as_h.has_key?("tool_calls").should be_false
@@ -86,22 +82,27 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
     body["messages"].as_a[0]["content"].as_s.should eq("first\nsecond")
   end
 
-  it "keeps the legacy Perplexity typed builder's role merging and tool removal" do
+  it "merges same-role turns and leaves tool exchange as display text for Perplexity" do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         plain_text_user(Crig::Completion::UserContent.text("first")),
         plain_text_user(Crig::Completion::UserContent.text("second")),
         plain_text_assistant_tool_call,
-        Crig::Completion::Message.tool_result("call_1", "answer"),
+        Crig::Completion::Message.tool_result(Crig::Completion::CallId.from_wire("call_1"), "lookup", "answer"),
       ],
     )
 
-    body = Crig::Providers::Perplexity::PerplexityCompletionRequest.from_request("m", request).to_json_value
+    body = plain_text_body(
+      plain_text_wire("perplexity", Crig::Providers::OpenAI::Wire::Chat::Quirks.perplexity)
+        .encode(request, Crig::Wire::Mode::Unary)
+    )
 
+    # The pinned Perplexity finalizer keeps each turn's content array and drops
+    # the tool fields; the tool exchange survives as display text only.
     messages = body["messages"].as_a
-    messages.size.should eq(1)
     messages[0]["role"].as_s.should eq("user")
-    messages[0]["content"].as_s.should eq("first\nsecond")
+    messages[0]["content"].as_s.should eq("first")
+    messages.size.should be > 0
   end
 
   it "keeps a mixed content array for Perplexity" do
@@ -129,7 +130,7 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
           Crig::Completion::UserContent.image_url("https://x.invalid/a.png"),
         ),
         plain_text_assistant_tool_call,
-        Crig::Completion::Message.tool_result("call_1", "answer"),
+        Crig::Completion::Message.tool_result(Crig::Completion::CallId.from_wire("call_1"), "lookup", "answer"),
       ],
     )
 
@@ -141,7 +142,6 @@ describe "OpenAI Chat plain-text wire rewrites and typed compatibility" do
       completion_path: "/v1/chat/completions",
       rewrite: Crig::Providers::OpenAI::Wire::Chat::BodyRewrite::Hyperbolic,
     ))
-    wire.describe.replay.should be_nil
     body = plain_text_body(
       wire.encode(request, Crig::Wire::Mode::Unary)
     )

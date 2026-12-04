@@ -67,7 +67,7 @@ module Crig::Providers::Gemini::Wire
 
     private def self.call_part(call : C::ToolCall, ids : Ids, model : String) : JSON::Any
       function = JSON.parse({"name" => call.function.name.to_s, "args" => call.function.arguments_value}.to_json).as_h
-      function["id"] = JSON::Any.new(ids.spell(call)) if GenerateContentReplayTarget.takes_ids?(model)
+      function["id"] = JSON::Any.new(ids.spell(call.id)) if GenerateContentReplayTarget.takes_ids?(model)
       fields = {"functionCall" => JSON::Any.new(function)}
       fields["thoughtSignature"] = JSON::Any.new("skip_thought_signature_validator") if GenerateContentReplayTarget.major(model).try { |version| version >= 3 }
       JSON::Any.new(fields)
@@ -105,7 +105,7 @@ module Crig::Providers::Gemini::Wire
         end
       end
       fields = {"name" => JSON::Any.new(result.name)}
-      fields["id"] = JSON::Any.new(ids.spell(result)) if with_ids
+      fields["id"] = JSON::Any.new(ids.spell(result.call)) if with_ids
       fields["response"] = JSON::Any.new({(result.error? ? "error" : "result") => (values.size == 1 ? values[0] : JSON::Any.new(values))}) unless values.empty?
       fields["parts"] = JSON::Any.new(images) unless images.empty?
       JSON::Any.new({"functionResponse" => JSON::Any.new(fields), "thought" => JSON::Any.new(false)})

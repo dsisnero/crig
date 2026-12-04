@@ -59,7 +59,7 @@ describe "GenerateContent native decoded history" do
       GNH.chunk(JSON.parse(%([{"thoughtSignature":"c2ln"}])).as_a, "STOP"),
     ], true)
     GNH.replayed(call)["contents"][1]["parts"][0]["thoughtSignature"].as_s.should eq("c2ln")
-    call.choice[0].tool_call.try(&.local?).should be_false
+    call.choice[0].tool_call.try(&.id.local?).should be_false
   end
 
   it "keeps non-object and bare opaque parts for inspection but excludes them from replay" do
@@ -90,7 +90,7 @@ describe "GenerateContent native decoded history" do
   it "normalizes id-less calls to request-local aliases and defaults missing args to an object" do
     response = GNH.decode([GNH.chunk(JSON.parse(%([{"functionCall":{"name":"lookup"}}])).as_a, "STOP")])
     call = response.choice.first.tool_call.should_not be_nil
-    call.local?.should be_true
+    call.id.local?.should be_true
     call.function.arguments.should eq(JSON.parse("{}"))
     body = GNH.replayed(response)
     body["contents"][1]["parts"][0]["functionCall"]["id"].as_s.should eq("tool-0")

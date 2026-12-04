@@ -79,7 +79,7 @@ module Crig::Providers::Cohere::Wire
             text = part.text.try(&.text) || part.json_value.try(&.to_json)
             JSON.parse({"type" => "text", "text" => text}.to_json) if text
           end
-          messages << JSON.parse({"role" => "tool", "tool_call_id" => ids.spell(result), "content" => content}.to_json)
+          messages << JSON.parse({"role" => "tool", "tool_call_id" => ids.spell(result.call), "content" => content}.to_json)
         else
           parts << user_part(entry)
         end

@@ -151,7 +151,7 @@ module Crig
     @next_idx : Int32 = 0
     @exe_tools : Array(String) = [] of String
     @alw_tools : Array(String) = [] of String
-    @skipped : Hash(String, Completion::UserContent) = {} of String => Completion::UserContent
+    @skipped : Hash(Completion::CallId, Completion::UserContent) = {} of Completion::CallId => Completion::UserContent
     @recovered : Bool = false
     @any_skipped : Bool = false
     @has_tc : Bool = false
@@ -302,7 +302,7 @@ module Crig
       return if @next_idx >= @items.size
 
       tc = @items[@next_idx].tool_call || return
-      InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id,
+      InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id.wire,
         args: tc.function.arguments.to_json, available_tools: @exe_tools,
         allowed_tools: @alw_tools, tool_choice: @tool_choice,
         chat_history: diagnostic_history, is_streaming: false)
@@ -508,7 +508,7 @@ module Crig
       end
 
       tc = @items[@next_idx].tool_call || raise "Bug: expected tool_call at index #{@next_idx}"
-      ctx = InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id,
+      ctx = InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id.wire,
         args: tc.function.arguments.to_json, available_tools: @exe_tools,
         allowed_tools: @alw_tools, tool_choice: @tool_choice,
         chat_history: diagnostic_history, is_streaming: false)
@@ -718,8 +718,8 @@ module Crig
       results.each do |result_item|
         tr = result_item.tool_result
         raise Completion::PromptError.prompt_cancelled(full_history, "not a tool result") unless tr
-        idx = unanswered.index(tr.id)
-        raise Completion::PromptError.prompt_cancelled(full_history, "unknown/duplicate: #{tr.id}") unless idx
+        idx = unanswered.index(tr.call)
+        raise Completion::PromptError.prompt_cancelled(full_history, "unknown/duplicate: #{tr.call}") unless idx
         unanswered.delete_at(idx)
       end
       raise Completion::PromptError.prompt_cancelled(full_history, "unanswered: #{unanswered}") unless unanswered.empty?
@@ -755,7 +755,7 @@ module Crig
         raise Completion::PromptError.unknown_tool_call(rn, @exe_tools, @alw_tools, diagnostic_history) unless @alw_tools.includes?(rn)
         old_tc = @items[@next_idx].tool_call || raise "Bug: expected tool_call at index #{@next_idx}"
         new_fn = Completion::ToolFunction.new(rn, old_tc.function.arguments)
-        new_tc = Completion::ToolCall.new(old_tc.id, new_fn, old_tc.signature, old_tc.additional_params, provider: old_tc.provider)
+        new_tc = Completion::ToolCall.new(old_tc.id, new_fn)
         @items[@next_idx] = Completion::AssistantContent.new(
           Completion::AssistantContent::Kind::ToolCall, tool_call: new_tc)
       end
@@ -771,11 +771,9 @@ module Crig
       raise Completion::PromptError.unknown_tool_call(tc.function.name, @exe_tools, @alw_tools, diagnostic_history) if @tool_choice.try(&.none?)
 
       if skip_reason = reason
-        content = Completion::UserContent.tool_result(
-          tc.id,
-          OneOrMany(Completion::ToolResultContent).one(
-            Completion::ToolResultContent.text(skip_reason)
-          )
+        content = Completion::UserContent.new(
+          Completion::UserContent::Kind::ToolResult,
+          tool_result: tc.error_result([Completion::ToolResultContent.text(skip_reason)]),
         )
         @skipped[tc.id] = content
       end

@@ -1,6 +1,5 @@
 require "./wire/chat/passthrough_tools"
 require "http/client"
-require "./wire/chat/reasoning_detail"
 
 module Crig
   module Providers
@@ -770,10 +769,10 @@ module Crig
           getter name : String?
           getter tool_calls : Array(ToolCall)
           getter reasoning_content : String?
-          # Structured reasoning details a gateway forwards from its upstream
-          # (upstream `ReasoningDetails`, #2538): modeled on both sides, so a
-          # decoded turn replays with its signatures and blobs intact.
-          getter reasoning_details : Array(Wire::Chat::ReasoningDetail)
+          # Structured reasoning details a gateway forwards from its upstream.
+          # The wire keeps them verbatim (upstream stores them in the provider
+          # item); replay decides what is current.
+          getter reasoning_details : Array(JSON::Any)
           getter tool_call_id : String?
           getter tool_result_content : ToolResultContentValue?
 
@@ -789,7 +788,7 @@ module Crig
             @reasoning_content : String? = nil,
             @tool_call_id : String? = nil,
             @tool_result_content : ToolResultContentValue? = nil,
-            @reasoning_details : Array(Wire::Chat::ReasoningDetail) = [] of Wire::Chat::ReasoningDetail,
+            @reasoning_details : Array(JSON::Any) = [] of JSON::Any,
           )
           end
 
@@ -822,7 +821,7 @@ module Crig
             new(Kind::User, user_content: content, name: name)
           end
 
-          def self.assistant(content : Array(AssistantContent), tool_calls : Array(ToolCall) = [] of ToolCall, refusal : String? = nil, audio : AudioAssistant? = nil, name : String? = nil, reasoning_content : String? = nil, reasoning_details : Array(Wire::Chat::ReasoningDetail) = [] of Wire::Chat::ReasoningDetail) : self
+          def self.assistant(content : Array(AssistantContent), tool_calls : Array(ToolCall) = [] of ToolCall, refusal : String? = nil, audio : AudioAssistant? = nil, name : String? = nil, reasoning_content : String? = nil, reasoning_details : Array(JSON::Any) = [] of JSON::Any) : self
             new(
               Kind::Assistant,
               assistant_content: content,
@@ -894,17 +893,6 @@ module Crig
             end
           end
 
-          # OpenAI Chat Completions reports a structured-output refusal beside
-          # `content: null`. Treat it as visible assistant text only when no
-          # content part is already visible; otherwise the wire's text wins and
-          # the refusal must not be duplicated during replay or normalization.
-          def self.assistant_refusal_fallback(content : Array(AssistantContent), refusal : String?) : String?
-            return if refusal.nil? || refusal.empty?
-            return if content.any? { |part| !part.text.empty? }
-
-            refusal
-          end
-
           def self.from_json_value(value : JSON::Any) : self
             hash = value.as_h
             case hash["role"].as_s
@@ -925,346 +913,13 @@ module Crig
                 name: hash["name"]?.try(&.as_s?),
                 tool_calls: tool_calls,
                 reasoning_content: hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
-                reasoning_details: Wire::Chat::ReasoningDetail.details(hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any),
+                reasoning_details: hash["reasoning_details"]?.try(&.as_a?) || [] of JSON::Any,
               )
             when "tool"
               content = parse_tool_result_content(hash["content"])
               new(Kind::ToolResult, tool_call_id: hash["tool_call_id"].as_s, tool_result_content: content)
             else
               raise Crig::ProviderError.response("Unsupported OpenAI message role: #{hash["role"].as_s}")
-            end
-          end
-
-          # Apply the choice-level tool-call truncation policy (upstream #2532):
-          # under a `length` terminal, a call whose arguments were empty or did
-          # not parse is dropped (the turn was cut off); otherwise the rest of
-          # the turn survives and an unusable call stays loud.
-          def self.apply_tool_call_policy(message : Message, finish_reason : String) : Message
-            return message if message.tool_calls.empty?
-
-            truncated = finish_reason == "length"
-            kept = [] of ToolCall
-            message.tool_calls.each do |call|
-              if raw = call.function.arguments_raw
-                next if truncated
-                unless raw.strip.empty?
-                  raise Crig::ProviderError.response("OpenAI tool call arguments are not valid JSON")
-                end
-              end
-              kept << call
-            end
-            return message if kept.size == message.tool_calls.size
-
-            Message.new(
-              message.kind,
-              message.system_content,
-              message.user_content,
-              message.assistant_content,
-              message.refusal,
-              message.audio,
-              message.name,
-              kept,
-              message.reasoning_content,
-              message.tool_call_id,
-              message.tool_result_content,
-            )
-          end
-
-          # The `image_url` a tool-result image becomes. Error messages never
-          # expose raw image bytes (upstream #2613).
-          private def self.tool_result_image_url(image : Crig::Completion::Image) : String
-            case image.data.kind
-            in .url?
-              image.data.string_value || raise Crig::EncodeError.request("OpenAI tool-result image URL is missing")
-            in .base64?
-              media_type = image.media_type || raise Crig::EncodeError.request(
-                "a base64 image in a tool result needs a media type to build its data URI")
-              data = image.data.string_value || raise Crig::EncodeError.request("OpenAI tool-result base64 image is missing")
-              "data:#{Crig::Completion::MimeType.image_to_mime_type(media_type)};base64,#{data}"
-            in .raw?
-              raise Crig::EncodeError.request("raw image bytes are not supported in a tool result; encode as base64 first")
-            in .file_id?
-              raise Crig::EncodeError.request("a provider-side file id is not supported in a tool result on this surface; use a URL or base64")
-            in .string?, .unknown?
-              raise Crig::EncodeError.request("this image carries no usable source; use a URL or base64")
-            end
-          end
-
-          # The `video_url` part a video becomes: a URL as it is, base64 bytes
-          # as a data URI in their own mime type. A source a string cannot
-          # carry is refused (upstream's `message::UserContent::Video` arm).
-          private def self.video_user_content(video : Crig::Completion::Video) : UserContent
-            data = video.data
-            case data.kind
-            in .url?
-              UserContent.video(data.string_value || raise Crig::EncodeError.request("Video has no data"))
-            in .base64?
-              media_type = video.media_type || raise Crig::EncodeError.request(
-                "Video media type required for base64 encoding")
-              bytes = data.string_value || raise Crig::EncodeError.request("Video has no data")
-              mime = Crig::Completion::MimeType.video_to_mime_type(media_type)
-              UserContent.video("data:#{mime};base64,#{bytes}")
-            in .raw?
-              raise Crig::EncodeError.request("Raw bytes not supported for video, encode as base64 first")
-            in .file_id?
-              raise Crig::EncodeError.request("File IDs are not supported for video")
-            in .string?
-              raise Crig::EncodeError.request("String source not supported for video")
-            in .unknown?
-              raise Crig::EncodeError.request("Video has no data")
-            end
-          end
-
-          # The `file` part a PDF or provider file-id document becomes, or a
-          # literal text part for a non-PDF document (upstream #2613).
-          private def self.document_user_content(document : Crig::Completion::Document, allow_linked_pdfs : Bool) : UserContent
-            data = document.data
-            if data.kind.file_id?
-              return UserContent.file(FileData.new(file_id: data.string_value))
-            end
-            if document.media_type == Crig::Completion::DocumentMediaType::PDF
-              if allow_linked_pdfs && data.kind.url?
-                return UserContent.file(FileData.new(file_data: data.string_value, filename: "document.pdf"))
-              end
-              unless data.kind.base64?
-                raise Crig::EncodeError.request("A PDF document must be base64 or a provider file id")
-              end
-              return UserContent.file(FileData.new(
-                file_data: "data:application/pdf;base64,#{data.string_value || ""}",
-                filename: "document.pdf",
-              ))
-            end
-            case data.kind
-            in .base64?, .string?
-              UserContent.text(data.string_value || raise Crig::EncodeError.request("Document text is missing"))
-            in .url?, .raw?, .unknown?
-              raise Crig::EncodeError.request("Documents must be base64 or a string")
-            in .file_id?
-              UserContent.file(FileData.new(file_id: data.string_value))
-            end
-          end
-
-          # ameba:disable Metrics/CyclomaticComplexity
-          def self.from_core_message(
-            message : Crig::Completion::Message,
-            tool_result_array_content : Bool = false,
-            supports_image_tool_results : Bool = false,
-            issuers : Array(String) = [Crig::Providers::OpenAI::ISSUER],
-            reasoning_details : Bool = false,
-            allow_linked_pdfs : Bool = false,
-          ) : Array(self)
-            case message.role
-            in .user?
-              messages = [] of self
-              pending_user_content = [] of UserContent
-
-              message.content.each do |content|
-                next unless user_content = content.as?(Crig::Completion::UserContent)
-                case user_content.kind
-                in .text?
-                  text = user_content.text.try(&.text) || ""
-                  pending_user_content << UserContent.text(text)
-                in .image?
-                  image = user_content.image || raise Crig::EncodeError.request("Missing image content")
-                  case image.data.kind
-                  in .url?
-                    url = image.data.string_value || raise Crig::EncodeError.request("OpenAI image URL is missing")
-                    pending_user_content << UserContent.image(url, image.detail.try(&.to_s.downcase) || "auto")
-                  in .base64?
-                    media_type = image.media_type.try { |value| Crig::Completion::MimeType.image_to_mime_type(value) } ||
-                                 raise Crig::EncodeError.request("OpenAI Image URI must have media type")
-                    detail = image.detail || Crig::Completion::ImageDetail::Auto
-                    data = image.data.string_value || raise Crig::EncodeError.request("OpenAI base64 image is missing")
-                    pending_user_content << UserContent.image("data:#{media_type};base64,#{data}", detail.to_s.downcase)
-                  in .raw?, .string?, .file_id?, .unknown?
-                    raise Crig::EncodeError.request("Unsupported document type: #{image.data.kind}")
-                  end
-                in .document?
-                  document = user_content.document || raise Crig::EncodeError.request("Missing document content")
-                  pending_user_content << document_user_content(document, allow_linked_pdfs)
-                in .audio?
-                  audio = user_content.audio || raise Crig::EncodeError.request("Missing audio content")
-                  case audio.data.kind
-                  in .base64?
-                    data = audio.data.string_value || raise Crig::EncodeError.request("OpenAI audio data is missing")
-                    pending_user_content << UserContent.audio(
-                      data,
-                      Crig::Completion::MimeType.audio_to_mime_type(audio.media_type || Crig::Completion::AudioMediaType::MP3).sub("audio/", ""),
-                    )
-                  in .url?, .raw?, .file_id?, .unknown?, .string?
-                    raise Crig::EncodeError.request("URLs are not supported for audio")
-                  end
-                in .tool_result?
-                  tool_result = user_content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
-                  unless pending_user_content.empty?
-                    messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
-                    pending_user_content = [] of UserContent
-                  end
-                  parts = tool_result.content.to_a.map do |entry|
-                    if text = entry.text
-                      ToolResultContent.from_string(text.text)
-                    elsif value = entry.json_value
-                      ToolResultContent.from_string(value.to_json)
-                    elsif image = entry.image
-                      if supports_image_tool_results
-                        ToolResultContent.image(tool_result_image_url(image))
-                      else
-                        # Reject unsupported images instead of silently removing
-                        # tool output (upstream #2613).
-                        raise Crig::EncodeError.request(
-                          "this provider does not accept an image in a tool result. " \
-                          "Official OpenAI refuses it on Chat Completions (and the GPT-5 " \
-                          "family accepts the request while ignoring the image); use the " \
-                          "Responses API, which carries images in `function_call_output`, " \
-                          "or a server that sets `SUPPORTS_IMAGE_TOOL_RESULTS` " \
-                          "(llama.cpp does)",
-                        )
-                      end
-                    else
-                      raise Crig::EncodeError.request("OpenAI tool-result content carries no usable value")
-                    end
-                  end
-                  # An image cannot be flattened to a string, so array form is
-                  # forced regardless of `tool_result_array_content`.
-                  content_value = if parts.any?(&.has_image?) || tool_result_array_content
-                                    ToolResultContentValue.from_parts(parts)
-                                  else
-                                    ToolResultContentValue.from_string(parts.compact_map(&.as_text?).join('\n'))
-                                  end
-                  messages << self.tool_result(tool_result.wire_call_id, content_value)
-                in .video?
-                  video = user_content.video || raise Crig::EncodeError.request("Missing video content")
-                  pending_user_content << video_user_content(video)
-                end
-              end
-
-              unless pending_user_content.empty?
-                messages << user(Crig::OneOrMany(UserContent).many(pending_user_content))
-              end
-
-              messages
-            in .system?
-              text = message.content.compact_map do |entry|
-                entry.as?(Crig::Completion::UserContent).try(&.text.try(&.text))
-              end.join('\n')
-              text.empty? ? ([] of self) : [Message.system(text)]
-            in .assistant?
-              text_content = [] of AssistantContent
-              tool_calls = [] of ToolCall
-              reasoning_parts = [] of String
-              details = [] of Wire::Chat::ReasoningDetail
-
-              message.content.each do |entry|
-                next unless assistant_content = entry.as?(Crig::Completion::AssistantContent)
-                case assistant_content.kind
-                in .text?
-                  text = assistant_content.text || raise Crig::EncodeError.request("Missing assistant text content")
-                  text_content << AssistantContent.text(text.text)
-                in .tool_call?
-                  tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
-                  tool_calls << ToolCall.new(
-                    tool_call.id,
-                    Function.new(tool_call.function.name, tool_call.function.arguments),
-                  )
-                in .reasoning?
-                  # Only reasoning this dialect's issuers accept is replayed;
-                  # reasoning sealed to another service (or left unsealed) is
-                  # dropped.
-                  issuer = assistant_content.reasoning_issuer
-                  next unless issuer && issuers.any? { |name| Crig::Completion::Issuer.new(name).accepts(issuer) }
-
-                  reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
-                  if reasoning_details && !reasoning.content.empty?
-                    # Structured replay preserves signatures and encrypted
-                    # payloads; `index` numbers the entries across the whole
-                    # message, the way the provider numbered what it sent.
-                    id = reasoning.id.presence
-                    base = details.size
-                    reasoning.content.each_with_index do |part, offset|
-                      details << Wire::Chat::ReasoningDetail.from_content(part, id, base + offset)
-                    end
-                    next
-                  end
-
-                  display_text = reasoning.display_text
-                  reasoning_parts << display_text unless display_text.empty?
-                in .image?
-                  raise Crig::EncodeError.request("The OpenAI Completions API doesn't support image content in assistant messages!")
-                in .opaque?
-                  raise Crig::EncodeError.request("Opaque assistant content requires target-aware history replay")
-                end
-              end
-
-              return [] of self if text_content.empty? && tool_calls.empty? && details.empty?
-              reasoning_content = reasoning_parts.empty? ? nil : reasoning_parts.join('\n')
-              [assistant(text_content, tool_calls, reasoning_content: reasoning_content, reasoning_details: details)]
-            end
-          end
-
-          # ameba:enable Metrics/CyclomaticComplexity
-
-          def to_core_message(issuer : String = Crig::Providers::OpenAI::ISSUER) : Crig::Completion::Message # ameba:disable Metrics/CyclomaticComplexity
-            case @kind
-            in .user?
-              user_content = (@user_content || raise Crig::ProviderError.response("Response did not contain a valid user message")).map do |content|
-                case content.kind
-                in .text?
-                  Crig::Completion::UserContent.text(content.text || "")
-                in .image?
-                  image = content.image_url || raise Crig::ProviderError.response("Missing OpenAI image content")
-                  detail = Crig::Completion::ImageDetail.parse?(image.detail.capitalize) || Crig::Completion::ImageDetail::Auto
-                  Crig::Completion::UserContent.image_url(image.url, nil, detail)
-                in .audio?
-                  audio = content.input_audio || raise Crig::ProviderError.response("Missing OpenAI audio content")
-                  media_type = Crig::Completion::AudioMediaType.parse?(audio.format.upcase) || Crig::Completion::AudioMediaType::MP3
-                  Crig::Completion::UserContent.audio_base64(audio.data, media_type)
-                in .file?
-                  file = content.file || raise Crig::ProviderError.response("Missing OpenAI file content")
-                  if file_id = file.file_id
-                    Crig::Completion::UserContent.document_file_id(file_id)
-                  elsif data = file.file_data
-                    # OpenAI's chat `file_data` is a base64 data URL; the port keeps
-                    # it as text for now, as it did before #2685 (the decode path's
-                    # encoding is registered for Phase 8 in plans/v44.md).
-                    Crig::Completion::UserContent.document_text(data, Crig::Completion::DocumentMediaType::PDF)
-                  else
-                    raise Crig::ProviderError.response("OpenAI file content carries neither file_data nor file_id")
-                  end
-                in .video?
-                  video = content.video_url || raise Crig::ProviderError.response("Missing OpenAI video content")
-                  Crig::Completion::UserContent.video_url(video.url)
-                end
-              end
-              widened_content = user_content.map { |content| content.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) }
-              content_one_or_many = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(widened_content)
-              Crig::Completion::Message.new(Crig::Completion::Message::Role::User, content_one_or_many)
-            in .assistant?
-              content = [] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-              if refusal = self.class.assistant_refusal_fallback(@assistant_content, @refusal)
-                content << Crig::Completion::AssistantContent.text(refusal)
-              else
-                @assistant_content.each do |entry|
-                  content << entry.to_completion_content
-                end
-              end
-              @tool_calls.each do |tool_call|
-                content << Crig::Completion::AssistantContent.tool_call(
-                  tool_call.id,
-                  tool_call.function.name,
-                  tool_call.function.arguments,
-                )
-              end
-              if reasoning = @reasoning_content
-                content << Crig::Completion::AssistantContent.reasoning(reasoning, Crig::Completion::Issuer.new(issuer))
-              end
-              content_one_or_many = Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(content)
-              Crig::Completion::Message.new(Crig::Completion::Message::Role::Assistant, content_one_or_many)
-            in .tool_result?
-              text = (@tool_result_content || raise Crig::ProviderError.response("Missing OpenAI tool result content")).as_text
-              Crig::Completion::Message.tool_result(@tool_call_id || "", text)
-            in .system?
-              text = (@system_content || raise Crig::ProviderError.response("Missing OpenAI system content")).first.text
-              Crig::Completion::Message.user(text)
             end
           end
 
@@ -1323,7 +978,7 @@ module Crig
                   json.field "reasoning_content", @reasoning_content unless @reasoning_content.nil?
                   unless @reasoning_details.empty?
                     json.field "reasoning_details" do
-                      json.array { @reasoning_details.each(&.to_json_value.to_json(json)) }
+                      json.array { @reasoning_details.each(&.to_json(json)) }
                     end
                   end
                 end
@@ -1444,151 +1099,6 @@ module Crig
           end
         end
 
-        struct Choice
-          include JSON::Serializable
-
-          getter index : Int32
-          @[JSON::Field(ignore: true)]
-          getter message : Message
-          getter logprobs : JSON::Any?
-          @[JSON::Field(key: "finish_reason")]
-          getter finish_reason : String
-
-          def initialize(@index : Int32, @message : Message, @logprobs : JSON::Any? = nil, @finish_reason : String = "stop")
-          end
-
-          def self.from_json_value(value : JSON::Any) : self
-            hash = value.as_h
-            finish_reason = hash["finish_reason"]?.try(&.as_s?) || ""
-            message = Message.apply_tool_call_policy(Message.from_json_value(hash["message"]), finish_reason)
-            # Vendor Copilot fronts may omit the choice index and finish reason.
-            new(
-              hash["index"]?.try(&.as_i?) || 0,
-              message,
-              hash["logprobs"]?,
-              finish_reason,
-            )
-          end
-        end
-
-        struct CompletionResponse
-          include JSON::Serializable
-          include Crig::Telemetry::ProviderResponseExt(Choice, OpenAIUsage)
-
-          getter id : String
-          getter object : String
-          getter created : Int64
-          getter model : String
-          @[JSON::Field(key: "system_fingerprint")]
-          getter system_fingerprint : String?
-          @[JSON::Field(key: "service_tier")]
-          getter service_tier : String?
-          @[JSON::Field(ignore: true)]
-          getter choices : Array(Choice)
-          getter usage : OpenAIUsage?
-
-          def initialize(
-            @id : String,
-            @object : String,
-            @created : Int64,
-            @model : String,
-            @choices : Array(Choice),
-            @usage : OpenAIUsage? = nil,
-            @system_fingerprint : String? = nil,
-            @service_tier : String? = nil,
-          )
-          end
-
-          def response_id : String?
-            @id
-          end
-
-          def response_model_name : String?
-            @model
-          end
-
-          def output_messages : Array(Choice)
-            @choices
-          end
-
-          def text_response : String?
-            texts = @choices.compact_map do |choice|
-              case msg = choice.message
-              when Message
-                content = msg.assistant_content.map(&.text).reject(&.empty?)
-                if refusal = Message.assistant_refusal_fallback(msg.assistant_content, msg.refusal)
-                  content << refusal
-                end
-                content.join('\n')
-              end
-            end
-            joined = texts.join('\n')
-            joined.empty? ? nil : joined
-          end
-
-          def usage : OpenAIUsage?
-            @usage
-          end
-
-          def self.from_json_value(value : JSON::Any) : self
-            hash = value.as_h
-            # Copilot fronts may omit the envelope `object` and `created`.
-            new(
-              hash["id"].as_s,
-              hash["object"]?.try(&.as_s?) || "",
-              hash["created"]?.try(&.as_i64?) || 0_i64,
-              hash["model"].as_s,
-              hash["choices"].as_a.map { |choice| Choice.from_json_value(choice) },
-              hash["usage"]?.try { |usage| OpenAIUsage.from_json(usage.to_json) },
-              hash["system_fingerprint"]?.try(&.as_s?),
-              hash["service_tier"]?.try(&.as_s?),
-            )
-          end
-
-          def to_completion_response(raw_response : JSON::Any, provider : String = "openai", reliable_reasoning_count : Bool = true) : Crig::Completion::CompletionResponse(JSON::Any)
-            choice = @choices.first? || raise Crig::ProviderError.response("Response contained no choices")
-            message = choice.message
-            unless message.kind.assistant?
-              raise Crig::ProviderError.response("Response did not contain a valid message or tool call")
-            end
-
-            content = [] of Crig::Completion::AssistantContent
-            message.assistant_content.each do |entry|
-              text = case entry.kind
-                     in .text?
-                       entry.text
-                     in .refusal?
-                       entry.text
-                     end
-              content << Crig::Completion::AssistantContent.text(text) unless text.to_s.empty?
-            end
-            if refusal = Message.assistant_refusal_fallback(message.assistant_content, message.refusal)
-              content << Crig::Completion::AssistantContent.text(refusal)
-            end
-            message.tool_calls.each do |tool_call|
-              content << Crig::Completion::AssistantContent.tool_call(
-                tool_call.id,
-                tool_call.function.name,
-                tool_call.function.arguments,
-              )
-            end
-
-            if content.empty?
-              raise Crig::ProviderError.response("Response contained no message or tool call (empty)")
-            end
-
-            Crig::Completion::CompletionResponse(JSON::Any).new(
-              Crig::OneOrMany(Crig::Completion::AssistantContent).many(content),
-              @usage.try(&.to_crig_usage(reliable_reasoning_count)) || Crig::Completion::Usage.new,
-              raw_response,
-              response_id: @id,
-              model: @model,
-              finish_reason: choice.finish_reason.try { |reason| Crig::Completion::FinishReason.from_wire(reason) },
-              provider: provider,
-            )
-          end
-        end
-
         struct OpenAIRequestParams
           getter model : String
           getter request : Crig::Completion::Request::CompletionRequest
@@ -1601,12 +1111,6 @@ module Crig
           # tool result. When false, the format is deferred until a tool result
           # exists, so it never suppresses tool calls.
           getter? response_format_with_tools : Bool
-          # The dialect's gateway name, which owns the reasoning it decodes and
-          # replays (upstream #2580).
-          getter gateway : String
-          # Whether the dialect relays reasoning from the model's upstream
-          # family, as a gateway does (upstream #2580).
-          getter? upstream_reasoning_issuer : Bool
           # Whether `tools`/`tool_choice` reach the provider at all.
           getter? supports_tools : Bool
           # Whether a reasoning block replays as structured `reasoning_details`
@@ -1621,28 +1125,13 @@ module Crig
             @supports_image_tool_results : Bool = false,
             @supports_response_format : Bool = true,
             @response_format_with_tools : Bool = false,
-            @gateway : String = Crig::Providers::OpenAI::ISSUER,
-            @upstream_reasoning_issuer : Bool = false,
             @supports_tools : Bool = true,
             @reasoning_details : Bool = false,
           )
           end
-
-          # The issuers the request replays: the dialect's own, or for a gateway
-          # the requested model's upstream family plus its own stamp. A
-          # per-request model override decides the family.
-          def replay_issuers : Array(String)
-            Crig::Providers::OpenAI::Wire.replay_reasoning_issuers(
-              @gateway,
-              @request.model || @model,
-              @upstream_reasoning_issuer,
-            )
-          end
         end
 
         struct CompletionRequest
-          include Crig::Telemetry::ProviderRequestExt(Message)
-
           getter model : String
           getter messages : Array(Message)
           getter tools : Array(ToolDefinition)
@@ -1781,46 +1270,6 @@ module Crig
             end
           end
 
-          def self.from_openai_request_params(params : OpenAIRequestParams) : self
-            # Only reasoning this dialect's issuers accept is replayed here.
-            issuers = params.replay_issuers
-            request = params.request.replayable_to(issuers.map { |name| Crig::Completion::Issuer.new(name) })
-            partial_history = request.chat_history.to_a
-            # Document context lands after any leading system messages
-            # (upstream #2613).
-            if docs = request.normalized_documents
-              insert_at = partial_history.index { |message| !message.role.system? } || partial_history.size
-              partial_history.insert(insert_at, docs)
-            end
-
-            full_history = [] of Message
-            if preamble = request.preamble
-              full_history << Message.system(preamble)
-            end
-
-            # Every call and result of the request spells its id the wire's own
-            # way (upstream `message_with_tool_ids`, #2617): a provider's id as
-            # it is, an id rig issued as a request-local alias no provider id of
-            # this request uses, so the same history always encodes the same.
-            tool_ids = Crig::Providers::Internal::WireIds.new(partial_history)
-
-            partial_history.each_with_index do |message, position|
-              converted = Message.from_core_message(
-                message,
-                params.tool_result_array_content?,
-                params.supports_image_tool_results?,
-                issuers,
-                params.reasoning_details?,
-              )
-              Message.assign_wire_tool_ids(converted, tool_ids.spellings(position), position)
-              converted.each { |item| full_history << item }
-            end
-
-            raise Crig::EncodeError.request("OpenAI Chat Completions request has no provider-compatible messages after conversion") if full_history.empty?
-
-            from_converted_history(params, request, full_history, full_history.any?(&.kind.tool_result?))
-          end
-
           # Shared tool/schema body construction after history has one encoder.
           # The native Chat path supplies its JSON history directly to to_body.
           def self.from_converted_history(params : OpenAIRequestParams, request : Crig::Completion::Request::CompletionRequest, full_history : Array(Message), history_has_tool_result : Bool, *, native_tools : Bool = false, ignore_additional_params : Bool = false) : self
@@ -1913,210 +1362,6 @@ module Crig
         end
       end
 
-      module Chat
-        module Streaming
-          struct Function
-            include JSON::Serializable
-
-            getter name : String?
-            getter arguments : String?
-
-            def initialize(@name : String? = nil, @arguments : String? = nil)
-            end
-          end
-
-          struct ToolCall
-            include JSON::Serializable
-
-            getter index : Int32
-            getter id : String?
-            getter function : Function
-
-            def initialize(@index : Int32, @id : String? = nil, @function : Function = Function.new)
-            end
-
-            def initialize(pull : JSON::PullParser)
-              idx = 0
-              fid : String? = nil
-              func = Function.new
-              pull.read_object do |key|
-                case key
-                when "index"
-                  idx = pull.read_int.to_i
-                when "id"
-                  fid = pull.read_string_or_null
-                when "function"
-                  if pull.kind.null?
-                    pull.read_null
-                  else
-                    func = Function.new(pull)
-                  end
-                else
-                  pull.skip
-                end
-              end
-              @index = idx
-              @id = fid
-              @function = func
-            end
-
-            # Whether this fragment names a tool.
-            def has_nonempty_name? : Bool
-              name = function.name
-              !!name && !name.empty?
-            end
-
-            # Whether this one fragment opens a whole call: the shape
-            # llama.cpp-based servers emit.
-            def starts_new_tool_call? : Bool
-              has_nonempty_name? && !!(function.arguments.nil? || function.arguments.try(&.empty?))
-            end
-
-            # Whether this fragment belongs to a different call than the one
-            # open at its index (upstream #2617). Some gateways stream two
-            # distinct calls under one `index`: a new id plus either a
-            # different name or an argument-less opening fragment is a second
-            # call; anything else continues the call already open.
-            def evicts?(existing_id : String, existing_name : String) : Bool
-              return false if existing_id.empty? || existing_name.empty?
-
-              new_id = id
-              return false if new_id.nil? || new_id.empty? || existing_id == new_id
-              return false unless has_nonempty_name?
-
-              existing_name != function.name.as(String) || starts_new_tool_call?
-            end
-          end
-
-          struct Delta
-            include JSON::Serializable
-
-            getter content : String?
-            getter refusal : String?
-            @[JSON::Field(key: "reasoning_content")]
-            getter reasoning_content : String?
-            @[JSON::Field(ignore: true)]
-            getter tool_calls : Array(ToolCall)
-            # Structured reasoning details a gateway forwards from its
-            # upstream (upstream `ReasoningDetails`).
-            @[JSON::Field(ignore: true)]
-            getter reasoning_details : Array(Wire::Chat::ReasoningDetail)
-
-            def initialize(
-              @content : String? = nil,
-              @refusal : String? = nil,
-              @reasoning_content : String? = nil,
-              @tool_calls : Array(ToolCall) = [] of ToolCall,
-              @reasoning_details : Array(Wire::Chat::ReasoningDetail) = [] of Wire::Chat::ReasoningDetail,
-            )
-            end
-
-            # Chat Completions emits structured-output refusal text beside a
-            # null content delta. A real content delta remains authoritative;
-            # an empty opening refusal is a no-op frame.
-            def visible_text : String?
-              if content = @content
-                return content unless content.empty?
-              end
-
-              @refusal.try { |value| value.empty? ? @content : value } || @content
-            end
-
-            def self.from_json_value(value : JSON::Any) : self
-              hash = value.as_h
-              new(
-                hash["content"]?.try(&.as_s?),
-                hash["refusal"]?.try(&.as_s?),
-                hash["reasoning_content"]?.try(&.as_s?) || hash["reasoning"]?.try(&.as_s?),
-                hash["tool_calls"]?.try(&.as_a?).try(&.map { |entry| ToolCall.from_json(entry.to_json) }) || [] of ToolCall,
-                hash["reasoning_details"]?.try(&.as_a?).try { |raw| Wire::Chat::ReasoningDetail.details(raw) } || [] of Wire::Chat::ReasoningDetail,
-              )
-            end
-          end
-
-          struct FinishReason
-            enum Kind
-              ToolCalls
-              Stop
-              ContentFilter
-              Length
-              Other
-            end
-
-            getter kind : Kind
-            getter value : String
-
-            def initialize(@kind : Kind, @value : String)
-            end
-
-            def self.from_string(value : String) : self
-              case value
-              when "tool_calls"
-                new(Kind::ToolCalls, value)
-              when "stop"
-                new(Kind::Stop, value)
-              when "content_filter"
-                new(Kind::ContentFilter, value)
-              when "length"
-                new(Kind::Length, value)
-              else
-                new(Kind::Other, value)
-              end
-            end
-
-            def tool_calls? : Bool
-              @kind.tool_calls?
-            end
-          end
-
-          struct Choice
-            getter delta : Delta
-            getter finish_reason : FinishReason?
-
-            def initialize(@delta : Delta, @finish_reason : FinishReason? = nil)
-            end
-
-            def self.from_json_value(value : JSON::Any) : self
-              hash = value.as_h
-              new(
-                Delta.from_json_value(hash["delta"]),
-                hash["finish_reason"]?.try(&.as_s?).try { |reason| FinishReason.from_string(reason) },
-              )
-            end
-          end
-
-          struct CompletionChunk
-            getter choices : Array(Choice)
-            getter usage : OpenAIUsage?
-
-            def initialize(@choices : Array(Choice), @usage : OpenAIUsage? = nil)
-            end
-
-            def self.from_json_value(value : JSON::Any) : self
-              hash = value.as_h
-              new(
-                hash["choices"]?.try(&.as_a?).try(&.map { |entry| Choice.from_json_value(entry) }) || [] of Choice,
-                hash["usage"]?.try(&.as_h?).try { |usage| OpenAIUsage.from_json(usage.to_json) },
-              )
-            end
-          end
-
-          struct CompletionResponse
-            include JSON::Serializable
-            include Crig::Completion::GetTokenUsage
-
-            getter usage : OpenAIUsage
-
-            def initialize(@usage : OpenAIUsage = OpenAIUsage.new)
-            end
-
-            def token_usage : Crig::Completion::Usage?
-              @usage.to_crig_usage
-            end
-          end
-        end
-      end
-
       struct CompletionModel
         include Crig::Completion::CompletionModel
 
@@ -2204,75 +1449,6 @@ module Crig
 
       struct CompletionsClient
         include Crig::CompletionClient(Crig::Providers::OpenAI::CompletionModel)
-      end
-
-      module Chat
-        # Telemetry trait implementations
-
-        struct CompletionResponse
-          include Crig::Telemetry::ProviderResponseExt(Chat::Choice, OpenAIUsage)
-
-          def response_id : String?
-            @id
-          end
-
-          def response_model_name : String?
-            @model
-          end
-
-          def output_messages : Array(Chat::Choice)
-            @choices
-          end
-
-          def text_response : String?
-            texts = @choices.compact_map do |choice|
-              case msg = choice.message
-              when Chat::Message
-                content = msg.assistant_content.map(&.text).reject(&.empty?)
-                if refusal = Chat::Message.assistant_refusal_fallback(msg.assistant_content, msg.refusal)
-                  content << refusal
-                end
-                content.join('\n')
-              end
-            end
-            joined = texts.join('\n')
-            joined.empty? ? nil : joined
-          end
-
-          def usage : OpenAIUsage?
-            @usage
-          end
-        end
-
-        struct CompletionRequest
-          include Crig::Telemetry::ProviderRequestExt(Chat::Message)
-
-          def input_messages : Array(Chat::Message)
-            @messages
-          end
-
-          def system_prompt : String?
-            first = @messages.first?
-            return unless first
-            return unless first.kind.system?
-            first.system_content.try(&.first.try(&.text))
-          end
-
-          def model_name : String
-            @model
-          end
-
-          def prompt : String?
-            last = @messages.last?
-            return unless last
-            return unless last.kind.user?
-            last.user_content.try(&.first.try do |content|
-              case content.kind
-              in .text? then content.text
-              end
-            end)
-          end
-        end
       end
     end
   end

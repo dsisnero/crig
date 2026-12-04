@@ -9,7 +9,7 @@ describe "original indexed-writer ordering, routing and failure" do
     _, response = IWR.write do |writer|
       writer.open(0_u64, IRB.reasoning, JSON::Any.new(nil))
       writer.open(1_u64, IRB.text, JSON::Any.new(nil))
-      writer.open(2_u64, IRB.call("call_1", "lookup"), JSON::Any.new(nil))
+      writer.open(2_u64, IRB.call(Crig::Completion::CallId.from_wire("call_1"), "lookup"), JSON::Any.new(nil))
       writer.push(2_u64, "{}")
       writer.finish(2_u64)
       writer.push(1_u64, "answer")
@@ -42,7 +42,7 @@ describe "original indexed-writer ordering, routing and failure" do
       writer.fragment(0_u64, IWR.fragment("c3", "weather", %({"city":"Oslo"})))
       writer.fragment(0_u64, IWR.fragment("d4", "weather", %({"city":"Bern"})))
     end
-    response.tool_calls.map { |call| {call.id, call.function.arguments_value} }.should eq([
+    response.tool_calls.map { |call| {call.id.wire, call.function.arguments_value} }.should eq([
       {"a1", JSON.parse(%({"city":"Paris"}))},
       {"b2", JSON.parse(%({"city":"Rome"}))},
       {"c3", JSON.parse(%({"city":"Oslo"}))},
@@ -65,8 +65,8 @@ describe "original indexed-writer ordering, routing and failure" do
         writer.fragment(0_u64, IWR.fragment(stated, "lookup", "{}"))
       end
       call = response.tool_calls.first
-      call.local?.should be_true
-      call.provider.should be_nil
+      call.id.local?.should be_true
+      call.id.provider.should be_nil
     end
   end
 

@@ -36,7 +36,7 @@ module Crig::Providers::Anthropic::Wire
       id = N.str(item, "id") || ""
       name = N.str(item, "name") || ""
       if !name.empty?
-        writer.open(index, Block.call(id, name, local: id.empty?), item)
+        writer.open(index, Block.call(Crig::Completion::CallId.from_wire(id), name), item)
       else
         writer.fragment(index, Crig::Operation::CallFragment.new(id: id))
       end

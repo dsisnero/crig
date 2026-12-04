@@ -1,51 +1,34 @@
 require "../../spec_helper"
 
+private def deepseek_body(body : String) : JSON::Any
+  Crig::Providers::OpenAI::Wire::Chat::DeepSeekBody.apply(JSON.parse(body))
+end
+
 module Crig::Providers::DeepSeek
-  describe DeepseekCompletionRequest do
-    it "suppresses Required tool_choice when thinking is not disabled" do
-      req = Crig::Completion::Request::CompletionRequestBuilder.new("Use a tool.")
-        .tool(Crig::Completion::ToolDefinition.new("alpha", "Alpha tool", JSON.parse(%({"type":"object","properties":{},"required":[]}))))
-        .tool_choice(Crig::Completion::ToolChoice.required)
-        .build
-
-      ds_req = DeepseekCompletionRequest.from_request("deepseek-v4-flash", req)
-
-      ds_req.tool_choice.should be_nil
+  describe "the pinned Chat body finalizer" do
+    it "suppresses a forced tool_choice while the request thinks" do
+      body = deepseek_body(%({"model":"deepseek-v4-flash","messages":[],"tools":[],"tool_choice":"required"}))
+      body.as_h.has_key?("tool_choice").should be_false
     end
 
-    it "serializes Specific tool_choice when thinking is disabled" do
-      req = Crig::Completion::Request::CompletionRequestBuilder.new("Use a tool.")
-        .tool(Crig::Completion::ToolDefinition.new("alpha", "Alpha tool", JSON.parse(%({"type":"object","properties":{},"required":[]}))))
-        .tool(Crig::Completion::ToolDefinition.new("beta", "Beta tool", JSON.parse(%({"type":"object","properties":{},"required":[]}))))
-        .tool_choice(Crig::Completion::ToolChoice.specific(["beta"]))
-        .additional_params(JSON.parse(%({"thinking":{"type":"disabled"}})))
-        .build
-
-      ds_req = DeepseekCompletionRequest.from_request("deepseek-v4-flash", req)
-
-      ds_req.tool_choice.should_not be_nil
-      ds_req.tool_choice.to_json.should contain("beta")
+    it "keeps a forced tool_choice when thinking is disabled" do
+      body = deepseek_body(%({"model":"deepseek-v4-flash","messages":[],"thinking":{"type":"disabled"},"tool_choice":{"type":"function","function":{"name":"beta"}}}))
+      body["tool_choice"].to_json.should contain("beta")
     end
 
-    it "suppresses Specific tool_choice when thinking is not disabled" do
-      req = Crig::Completion::Request::CompletionRequestBuilder.new("Use a tool.")
-        .tool(Crig::Completion::ToolDefinition.new("beta", "Beta tool", JSON.parse(%({"type":"object","properties":{},"required":[]}))))
-        .tool_choice(Crig::Completion::ToolChoice.specific(["beta"]))
-        .build
-
-      ds_req = DeepseekCompletionRequest.from_request("deepseek-v4-flash", req)
-
-      ds_req.tool_choice.should be_nil
+    it "keeps the choice for the non-thinking chat model" do
+      body = deepseek_body(%({"model":"deepseek-chat","messages":[],"tool_choice":{"type":"function","function":{"name":"beta"}}}))
+      body["tool_choice"].to_json.should contain("beta")
     end
   end
 
   describe "usage with reasoning tokens" do
-    it "parses reasoning_tokens from completion_tokens_details" do
-      usage = Usage.from_json(%({"completion_tokens":8,"prompt_tokens":10,"total_tokens":18,"completion_tokens_details":{"reasoning_tokens":5},"prompt_tokens_details":{"cached_tokens":3},"prompt_cache_hit_tokens":0,"prompt_cache_miss_tokens":10}))
-      tu = usage.token_usage
-      tu.should_not be_nil
-      tu.not_nil!.reasoning_tokens.should eq(5)
-      tu.not_nil!.cached_input_tokens.should eq(3)
+    it "reads reasoning and cached tokens from the wire's own fields" do
+      usage = Crig::Providers::OpenAI::Wire::Chat::NativeFields.usage(JSON.parse(%({"completion_tokens":8,"prompt_tokens":10,"total_tokens":18,"completion_tokens_details":{"reasoning_tokens":5},"prompt_tokens_details":{"cached_tokens":3},"prompt_cache_hit_tokens":0,"prompt_cache_miss_tokens":10})), Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek, nil)
+      usage.reasoning_tokens.should eq(5)
+      usage.cached_input_tokens.should eq(3)
+      usage.input_tokens.should eq(10)
+      usage.output_tokens.should eq(8)
     end
   end
 

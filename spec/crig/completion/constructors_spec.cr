@@ -215,8 +215,7 @@ end
 
 describe Crig::Completion::Image do
   it "builds wrapper helpers for common source kinds" do
-    params = JSON.parse(%({"provider":"test"}))
-    url = Crig::Completion::Image.url("https://example.com/a.png", Crig::Completion::ImageMediaType::PNG, Crig::Completion::ImageDetail::High, params)
+    url = Crig::Completion::Image.url("https://example.com/a.png", Crig::Completion::ImageMediaType::PNG, Crig::Completion::ImageDetail::High)
     base64 = Crig::Completion::Image.base64("Zm9v", Crig::Completion::ImageMediaType::PNG, Crig::Completion::ImageDetail::Low)
     raw = Crig::Completion::Image.raw(Bytes[1_u8, 2_u8], Crig::Completion::ImageMediaType::PNG)
     string = Crig::Completion::Image.string("hello", Crig::Completion::ImageMediaType::PNG)
@@ -224,7 +223,6 @@ describe Crig::Completion::Image do
     url.data.kind.url?.should be_true
     url.media_type.should eq(Crig::Completion::ImageMediaType::PNG)
     url.detail.should eq(Crig::Completion::ImageDetail::High)
-    url.additional_params.should eq(params)
     base64.data.kind.base64?.should be_true
     base64.detail.should eq(Crig::Completion::ImageDetail::Low)
     raw.data.kind.raw?.should be_true
@@ -259,7 +257,7 @@ describe Crig::Completion::AssistantContent, tags: %w[completion content] do
     tool_call.kind.tool_call?.should be_true
     tool_call.tool_call.not_nil!.function.name.should eq("weather")
     reasoning.kind.reasoning?.should be_true
-    reasoning.reasoning.not_nil!.first_text.should eq("thinking")
+    reasoning.reasoning.not_nil!.text.should eq("thinking")
     image.kind.image?.should be_true
     image.image.should_not be_nil
   end
@@ -357,8 +355,12 @@ describe Crig::Completion::Message, tags: %w[completion message] do
 
   it "supports additional upstream-style message conversions" do
     string_message = Crig::Completion::Message.from("hello")
+    tool_call = Crig::Completion::ToolCall.from_wire(
+      "call_1",
+      Crig::Completion::ToolFunction.new("lookup", JSON.parse("{}")),
+    )
     tool_result_message = Crig::Completion::Message.from(
-      Crig::Completion::ToolResultContent.text("done")
+      tool_call.result([Crig::Completion::ToolResultContent.text("done")])
     )
     assistant_message = Crig::Completion::Message.from(
       Crig::OneOrMany(Crig::Completion::AssistantContent).one(
@@ -372,8 +374,8 @@ describe Crig::Completion::Message, tags: %w[completion message] do
     tool_result_message.role.user?.should be_true
     tool_result = tool_result_message.content.first.as(Crig::Completion::UserContent).tool_result
     tool_result.should_not be_nil
-    tool_result.as(Crig::Completion::ToolResult).id.should_not be_empty
-    tool_result.as(Crig::Completion::ToolResult).name.should eq("tool_result")
+    tool_result.as(Crig::Completion::ToolResult).call.should eq(tool_call.id)
+    tool_result.as(Crig::Completion::ToolResult).name.should eq("lookup")
     tool_result.as(Crig::Completion::ToolResult).content.first.kind.text?.should be_true
 
     assistant_message.role.assistant?.should be_true

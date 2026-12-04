@@ -68,7 +68,7 @@ describe "native Messages streaming originals" do
     response.choice[0].reasoning.not_nil!.text.should eq("Analyzing the request...")
     response.choice[0].native_item.not_nil!["signature"].as_s.should eq("test_signature")
     tool = response.choice[1].tool_call.not_nil!
-    tool.id.should eq("tool_123")
+    tool.id.wire.should eq("tool_123")
     tool.function.name.should eq("test_tool")
     tool.function.arguments.should eq(JSON.parse(%({"location":"Paris","temp":"20C"})))
   end

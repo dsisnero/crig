@@ -16,7 +16,7 @@ module Crig
     ) : InvalidToolCallContext
       InvalidToolCallContext.new(
         tool_name: invalid.tool_call.function.name,
-        tool_call_id: invalid.tool_call.id,
+        tool_call_id: invalid.tool_call.id.wire,
         args: invalid.args,
         available_tools: invalid.executable_tool_names.to_a,
         allowed_tools: invalid.allowed_tool_names.to_a,

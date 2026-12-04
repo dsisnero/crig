@@ -49,8 +49,7 @@ module Crig
       step = restored.next_step
       tc = step.calls.not_nil![0].tool_call
 
-      result = Completion::UserContent.tool_result(tc.id,
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("7")))
+      result = Crig.spec_tool_result(tc.id, "7")
       restored.tool_results([result])
 
       step3 = restored.next_step

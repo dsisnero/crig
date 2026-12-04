@@ -2,27 +2,25 @@ require "../../../spec_helper"
 
 module Crig::Providers::OpenAI
   describe "empty encrypted reasoning" do
-    it "non-streaming: omits empty encrypted content" do
+    it "non-streaming: an item with no summary and empty ciphertext is redacted reasoning" do
       reasoning = OutputReasoning.from_json(%({"id":"r_01","summary":[],"encrypted_content":""}))
       content = reasoning.to_completion_content
-      # Should have no reasoning content because encrypted is empty
-      content.reasoning.should be_truthy
-      content.reasoning.try { |r| r.content.size.should eq(0) }
+      content.reasoning.not_nil!.text.should eq("")
+      content.reasoning.not_nil!.redacted?.should be_true
     end
 
-    it "non-streaming: preserves non-empty encrypted content" do
+    it "non-streaming: preserves non-empty encrypted content in the provider item" do
       reasoning = OutputReasoning.from_json(%({"id":"r_01","summary":[],"encrypted_content":"encrypted-data"}))
       content = reasoning.to_completion_content
-      content.reasoning.should be_truthy
-      content.reasoning.try { |r| r.content.size.should eq(1) }
+      content.reasoning.not_nil!.text.should eq("")
+      content.native_item.not_nil!["encrypted_content"].should eq("encrypted-data")
     end
 
-    it "non-streaming: includes summary even when encrypted is empty" do
+    it "non-streaming: includes a summary as the reasoning text" do
       reasoning = OutputReasoning.from_json(%({"id":"r_01","summary":[{"text":"step 1"}],"encrypted_content":""}))
       content = reasoning.to_completion_content
-      content.reasoning.should be_truthy
-      content.reasoning.try { |r| r.content.size.should eq(1) }
-      content.reasoning.try { |r| r.content.first.kind.summary?.should be_true }
+      content.reasoning.not_nil!.text.should eq("step 1")
+      content.reasoning.not_nil!.redacted?.should be_false
     end
 
     it "serializes absent reasoning optionals as explicit nulls" do
@@ -41,11 +39,10 @@ module Crig::Providers::OpenAI
         %({"id":"rs_2","summary":[{"type":"summary_text","text":"only summary"}]}),
       )
 
-      value = reasoning.to_completion_content.reasoning || raise "the reply carries reasoning"
-      value.id.should eq("rs_2")
-      value.content.size.should eq(1)
-      value.content.first.kind.summary?.should be_true
-      value.content.first.summary.should eq("only summary")
+      block = reasoning.to_completion_content
+      value = block.reasoning || raise "the reply carries reasoning"
+      value.text.should eq("only summary")
+      block.native_item.not_nil!["id"].as_s.should eq("rs_2")
     end
   end
 end

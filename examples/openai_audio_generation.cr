@@ -4,6 +4,7 @@ module Crig::Examples::OpenAIAudioGeneration
   DEFAULT_PATH  = "./output.mp3"
   DEFAULT_TEXT  = "The quick brown fox jumps over the lazy dog"
   DEFAULT_VOICE = "alloy"
+
   # The driver model the client's factory returns (upstream
   # `Client::audio_generation`); there is no provider-specific model type.
   def self.build_model(

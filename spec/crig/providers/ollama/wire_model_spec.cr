@@ -32,8 +32,8 @@ describe "Ollama's model on its wire" do
     call.function.name.should eq("lookup_order")
     call.function.arguments["order_id"].as_s.should eq("A-1")
     # The daemon sent no id: rig mints one, and it is never the tool's name.
-    call.id.empty?.should be_false
-    call.id.should_not eq("lookup_order")
+    call.id.wire.empty?.should be_false
+    call.id.wire.should_not eq("lookup_order")
     response.usage.input_tokens.should eq(9)
     response.usage.output_tokens.should eq(2)
   end

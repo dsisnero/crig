@@ -25,7 +25,7 @@ describe "malformed streamed tool arguments" do
     events.size.should eq(1)
     events.first.kind.should eq(Crig::StreamedTurnEventKind::InvalidToolCall)
     invalid = events.first.invalid_tool_call.not_nil!
-    invalid.tool_call.id.should eq("tool_call_1")
+    invalid.tool_call.id.wire.should eq("tool_call_1")
     invalid.tool_call.function.name.should eq("add")
     # v0.44 keeps the readable prefix and the exact invalid source together.
     invalid.tool_call.function.arguments.should eq(JSON.parse(%({"x":2})))
@@ -33,7 +33,7 @@ describe "malformed streamed tool arguments" do
     # The raw text also survives on the typed recovery diagnostic.
     invalid.args.should eq(RAW_MALFORMED)
     # The provider identity survives so a recovery result can answer the call.
-    invalid.tool_call.provider.not_nil!.call_id.should eq("tool_call_1")
+    invalid.tool_call.id.provider.not_nil!.as_str.should eq("tool_call_1")
     invalid.reason.kind.malformed_arguments?.should be_true
     invalid.reason.error.should eq("expected value at line 1 column 15")
     invalid.executable_tool_names.should eq(allowed)
@@ -52,7 +52,7 @@ describe "malformed streamed tool arguments" do
   it "keeps the unknown-name reason for a disallowed call" do
     allowed = ["add"].to_set
     assembler = Crig::StreamedTurnAssembler.new(allowed, allowed)
-    call = Crig::Completion::ToolCall.new(
+    call = Crig::Completion::ToolCall.from_wire(
       "call_1",
       Crig::Completion::ToolFunction.new("subtract", JSON.parse(%({"x":1}))),
     )
@@ -70,7 +70,7 @@ describe "malformed streamed tool arguments" do
 
     context = Crig::InvalidToolCallContext.new(
       tool_name: invalid.tool_call.function.name,
-      tool_call_id: invalid.tool_call.id,
+      tool_call_id: invalid.tool_call.id.wire,
       args: invalid.args,
       available_tools: invalid.executable_tool_names.to_a,
       allowed_tools: invalid.allowed_tool_names.to_a,

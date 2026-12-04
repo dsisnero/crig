@@ -65,7 +65,7 @@ describe "Chat baseline-quirks adopters" do
   it "keeps a whole foreign call id and pairs its result" do
     long = "toolu_01ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij"
     BASELINE_ADOPTERS.each do |entry|
-      call = BaRC::ToolCall.new(long, BaRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
+      call = BaRC::ToolCall.from_wire(long, BaRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
       block = BaRC::AssistantContent.new(BaRC::AssistantContent::Kind::ToolCall, tool_call: call)
       result = BaRC::UserContent.new(BaRC::UserContent::Kind::ToolResult, tool_result: call.result([BaRC::ToolResultContent.text("found")]))
       body = baseline_body(entry[:dialect], entry[:model], [

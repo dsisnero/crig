@@ -109,7 +109,8 @@ module HistoryParity
   end
 
   def self.result(id : String, text : String) : C::UserContent
-    C::UserContent.new(C::UserContent::Kind::ToolResult, tool_result: C::ToolResult.new(id, "lookup", [C::ToolResultContent.text(text)]))
+    call = Crig::Completion::CallId.from_wire(id)
+    C::UserContent.new(C::UserContent::Kind::ToolResult, tool_result: C::ToolResult.new(call, "lookup", [C::ToolResultContent.text(text)]))
   end
 
   def self.parts(message : C::Message) : Array(C::AssistantContent)

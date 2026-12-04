@@ -47,9 +47,9 @@ describe "a completion response's plain values (v0.43)" do
     response = plain_value_response([
       Crig::Completion::AssistantContent.reasoning("first, "),
       Crig::Completion::AssistantContent.text("answer"),
-      plain_value_reasoning(Crig::Completion::Reasoning.summaries(["then ", "done"])),
-      plain_value_reasoning(Crig::Completion::Reasoning.encrypted("opaque")),
-      plain_value_reasoning(Crig::Completion::Reasoning.redacted("sealed")),
+      plain_value_reasoning(Crig::Completion::Reasoning.new(["then ", "done"].join(""))),
+      plain_value_reasoning(Crig::Completion::Reasoning.new("", redacted: true)),
+      plain_value_reasoning(Crig::Completion::Reasoning.new("", redacted: true)),
     ])
 
     # Upstream joins with no separator and takes no text from encrypted or

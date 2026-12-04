@@ -319,7 +319,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
 
     reasoning = finish.choice.compact_map { |part| part.kind.reasoning? ? part.reasoning : nil }
     reasoning.size.should eq(1)
-    reasoning[0].display_text.should eq("weighing it")
+    reasoning[0].text.should eq("weighing it")
     finish.choice.find(&.kind.reasoning?).try(&.native_item.try(&.["signature"]?.try(&.as_s?))).should eq("sig-1")
     finish.choice.last.text.not_nil!.text.should eq("an answer")
     finish.usage.output_tokens.should eq(4)
@@ -357,7 +357,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
 
     calls = finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
     calls.size.should eq(1)
-    calls[0].id.should eq("toolu_1")
+    calls[0].id.wire.should eq("toolu_1")
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     finish.finish_reason.try(&.kind.tool_calls?).should be_true
@@ -388,7 +388,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     calls.size.should eq(2)
     # An empty provider id is not an id: rig issues one per call, so two
     # id-less calls never collapse onto the empty string.
-    calls.each { |call| call.provider.should be_nil }
+    calls.each { |call| call.id.provider.should be_nil }
     calls[0].id.should_not eq(calls[1].id)
   end
 

@@ -38,7 +38,7 @@ module Crig::Completion::History
             next
           end
           @gap = false
-          @waiting = message.content.compact_map { |part| part.as(AssistantContent).tool_call }.uniq! { |call| {call.local?, call.id} }
+          @waiting = message.content.compact_map { |part| part.as(AssistantContent).tool_call }.uniq!(&.id)
           @shaped << message
         in .user?
           user(message.content.map(&.as(UserContent)))
@@ -62,10 +62,10 @@ module Crig::Completion::History
         @gap = false
         return
       end
-      answered = @pending.compact_map { |part| part.tool_result.try { |result| {result.local?, result.call} } }.to_set
+      answered = @pending.compact_map { |part| part.tool_result.try(&.call) }.to_set
       content = content.select do |part|
         if result = part.tool_result
-          (@stored || @waiting.any? { |call| call.id == result.call && call.local? == result.local? }) && !!answered.add?({result.local?, result.call})
+          (@stored || @waiting.any? { |call| call.id == result.call }) && !!answered.add?(result.call)
         else
           true
         end
@@ -75,7 +75,7 @@ module Crig::Completion::History
       @pending_gap = @gap if @pending.empty?
       @pending.concat(content)
       @gap = false
-      return if only_results && @waiting.any? { |call| !answered.includes?({call.local?, call.id}) }
+      return if only_results && @waiting.any? { |call| !answered.includes?(call.id) }
       close
     end
 
@@ -84,7 +84,7 @@ module Crig::Completion::History
       @pending = [] of UserContent
       @waiting.clear unless @answers
       @waiting.each do |call|
-        unless content.any? { |part| part.tool_result.try { |result| result.call == call.id && result.local? == call.local? } }
+        unless content.any? { |part| part.tool_result.try { |result| result.call == call.id } }
           content << UserContent.new(UserContent::Kind::ToolResult, tool_result: call.error_result([ToolResultContent.text(NO_RESULT_PROVIDED)]))
         end
       end

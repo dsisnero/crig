@@ -22,10 +22,7 @@ private def mistral_prompt(*content : Crig::Completion::UserContent) : Crig::Com
   Crig::Completion::Request::CompletionRequest.new(
     chat_history: [
       Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::User,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(
-          content.map(&.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-        ),
+        Crig::Completion::Message::Role::User, content.to_a.map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
       ),
     ],
   )
@@ -91,13 +88,12 @@ describe "OpenAI Chat wire Mistral rewrite" do
       chat_history: [
         Crig::Completion::Message.user("think first"),
         Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-            Crig::Completion::AssistantContent.reasoning("private", Crig::Completion::Issuer.new("mistral"))
-              .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-            Crig::Completion::AssistantContent.text("visible")
-              .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          ]),
+          Crig::Completion::Message::Role::Assistant, [
+          Crig::Completion::AssistantContent.reasoning("private")
+            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+          Crig::Completion::AssistantContent.text("visible")
+            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
         ),
       ],
     )

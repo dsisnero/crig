@@ -111,7 +111,7 @@ class RewritePatchModel
     @calls += 1
     choice = if @calls == 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id("add_1", "add_1", "add", JSON.parse(%({"x":1,"y":1})))
+                 Crig::Completion::AssistantContent.tool_call("add_1", "add", JSON.parse(%({"x":1,"y":1})))
                )
              else
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(

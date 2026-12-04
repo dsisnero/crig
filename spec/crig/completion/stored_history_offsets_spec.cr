@@ -23,7 +23,7 @@ end
 
 private def stored_offset_result
   text = StoredC::ToolResultContent.new(StoredC::ToolResultContent::Kind::Text, text: stored_offset_text)
-  StoredC::ToolResult.new("call_1", "lookup", [text], error: true)
+  StoredC::ToolResult.new(Crig::Completion::CallId.from_wire("call_1"), "lookup", [text], error: true)
 end
 
 private struct StoredOffsetSession
@@ -104,7 +104,7 @@ describe "full-width citation offsets in stored history" do
   end
 
   it "keeps adjacent non-text tool results and media unchanged" do
-    result = StoredC::ToolResult.new("call_1", "lookup", [StoredC::ToolResultContent.json(JSON::Any.new(nil)), StoredC::ToolResultContent.text("literal")])
+    result = StoredC::ToolResult.new(Crig::Completion::CallId.from_wire("call_1"), "lookup", [StoredC::ToolResultContent.json(JSON::Any.new(nil)), StoredC::ToolResultContent.text("literal")])
     StoredC::ToolResult.from_json(result.to_json).should eq(result)
     image = StoredC::Image.url("https://example.com/image.png", StoredC::ImageMediaType::PNG)
     assistant = StoredC::AssistantContent.new(StoredC::AssistantContent::Kind::Image, image: image)

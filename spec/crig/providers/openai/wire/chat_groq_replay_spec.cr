@@ -171,7 +171,7 @@ describe "Groq Chat target-aware replay" do
     response = Crig::Driver::Model.new(wire, transport).stream(GqRC::Request::CompletionRequest.new(chat_history: [GqRC::Message.user("q")])).finish
     calls = response.tool_calls
     calls.size.should eq(1)
-    calls[0].id.should eq("call_1")
+    calls[0].id.wire.should eq("call_1")
     calls[0].function.arguments.should eq(JSON.parse("{}"))
     calls[0].function.invalid_arguments.should eq("12")
   end

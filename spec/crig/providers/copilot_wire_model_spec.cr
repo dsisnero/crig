@@ -273,16 +273,10 @@ describe Crig::Providers::Copilot::CompletionModel do
       chat_history: [
         Crig::Completion::Message.user("look it up"),
         Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::Assistant,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-            Crig::Completion::AssistantContent.tool_call("call_1", "alpha", JSON.parse("{}")),
-          ),
+          Crig::Completion::Message::Role::Assistant, [Crig::Completion::AssistantContent.tool_call("call_1", "alpha", JSON.parse("{}")).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
         ),
         Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::User,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-            Crig::Completion::UserContent.tool_result("call_1", "done"),
-          ),
+          Crig::Completion::Message::Role::User, [Crig.spec_tool_result("call_1", "done").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
         ),
       ],
       tools: [copilot_wire_tool],

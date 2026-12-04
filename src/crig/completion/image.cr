@@ -7,15 +7,12 @@ module Crig
       getter data : DocumentSourceKind
       getter media_type : ImageMediaType?
       getter detail : ImageDetail?
-      getter additional_params : JSON::Any?
 
       def initialize(
         @data : DocumentSourceKind,
         @media_type : ImageMediaType? = nil,
         @detail : ImageDetail? = nil,
-        additional_params : JSON::Any? = nil,
       )
-        @additional_params = AdditionalParams.normalize(additional_params)
       end
 
       def try_into_url : String
@@ -30,20 +27,20 @@ module Crig
         end
       end
 
-      def self.url(url : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil, additional_params : JSON::Any? = nil) : self
-        new(DocumentSourceKind.url(url), media_type, detail, additional_params)
+      def self.url(url : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
+        new(DocumentSourceKind.url(url), media_type, detail)
       end
 
-      def self.base64(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil, additional_params : JSON::Any? = nil) : self
-        new(DocumentSourceKind.base64(data), media_type, detail, additional_params)
+      def self.base64(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
+        new(DocumentSourceKind.base64(data), media_type, detail)
       end
 
-      def self.raw(data : Bytes, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil, additional_params : JSON::Any? = nil) : self
-        new(DocumentSourceKind.raw(data), media_type, detail, additional_params)
+      def self.raw(data : Bytes, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
+        new(DocumentSourceKind.raw(data), media_type, detail)
       end
 
-      def self.string(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil, additional_params : JSON::Any? = nil) : self
-        new(DocumentSourceKind.string(data), media_type, detail, additional_params)
+      def self.string(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
+        new(DocumentSourceKind.string(data), media_type, detail)
       end
 
       def to_json(json : JSON::Builder) : Nil
@@ -55,7 +52,7 @@ module Crig
         data = object["data"]? || raise MessageError.new("Image requires data")
         media_type = object["media_type"]?.try(&.as_s?).try { |name| StoredMedia.parse(ImageMediaType, name) }
         detail = object["detail"]?.try(&.as_s?).try { |name| ImageDetail.parse(name.capitalize) }
-        image = new(DocumentSourceKind.from_json(data.to_json), media_type, detail, object["additional_params"]?)
+        image = new(DocumentSourceKind.from_json(data.to_json), media_type, detail)
         image.native = object["native"]?.try { |value| Native.lenient(value) }
         image
       end
@@ -71,9 +68,6 @@ module Crig
         end
         if detail = @detail
           json.field "detail", detail.to_s.downcase
-        end
-        if params = @additional_params
-          json.field "additional_params", params
         end
       end
     end

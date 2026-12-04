@@ -144,7 +144,7 @@ describe "Ollama's chat decoder" do
     ])
 
     reasoning = response.choice.find { |part| part.kind.reasoning? }.not_nil!
-    reasoning.reasoning.not_nil!.first_text.should eq("weigh it")
+    reasoning.reasoning.not_nil!.text.should eq("weigh it")
     response.origin.api.as_str.should eq("ollama.chat")
     reasoning.native_item.should eq(JSON.parse(%({"thinking":"weigh it"})))
     response.choice.find { |part| part.kind.text? }.not_nil!.text.not_nil!.text.should eq("hi")
@@ -160,7 +160,7 @@ describe "Ollama's chat decoder" do
     ])
 
     reasoning = response.choice.find { |part| part.kind.reasoning? }.not_nil!
-    reasoning.reasoning.not_nil!.first_text.should eq("weigh it")
+    reasoning.reasoning.not_nil!.text.should eq("weigh it")
     response.choice.find { |part| part.kind.text? }.not_nil!.text.not_nil!.text.should eq("the answer")
   end
 
@@ -188,8 +188,8 @@ describe "Ollama's chat decoder" do
     call.function.name.should eq("lookup_order")
     call.function.arguments["order_id"].as_s.should eq("A-1")
     # The daemon sent none, so rig minted one — never the tool's name.
-    call.id.should_not eq("lookup_order")
-    call.id.empty?.should be_false
+    call.id.wire.should_not eq("lookup_order")
+    call.id.wire.empty?.should be_false
   end
 
   it "treats a stream that ends without the done record as truncated" do

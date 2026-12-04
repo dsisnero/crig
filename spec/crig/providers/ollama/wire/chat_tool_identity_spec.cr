@@ -41,7 +41,7 @@ end
 describe Crig::Providers::Ollama::Wire::Chat do
   describe "tool-call identity on replay (upstream #2538)" do
     it "replays a daemon-issued call id on the call and on its result" do
-      issued = Crig::Completion::ToolCall.from_dual_wire("", "call_daemon_1", ollama_tool_function)
+      issued = Crig::Completion::ToolCall.from_wire("call_daemon_1", ollama_tool_function)
       messages = ollama_tool_messages([ollama_tool_asset(issued), ollama_tool_result(issued)])
 
       messages[0]["tool_calls"].as_a[0]["id"].as_s.should eq("call_daemon_1")
@@ -51,7 +51,7 @@ describe Crig::Providers::Ollama::Wire::Chat do
     end
 
     it "spells a local identity consistently on the call and result" do
-      minted = Crig::Completion::ToolCall.new("", ollama_tool_function)
+      minted = Crig::Completion::ToolCall.from_wire("", ollama_tool_function)
       messages = ollama_tool_messages([ollama_tool_asset(minted), ollama_tool_result(minted)])
 
       messages[0]["tool_calls"][0]["id"].should eq(messages[1]["tool_call_id"])

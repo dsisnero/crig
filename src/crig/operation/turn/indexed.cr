@@ -14,7 +14,7 @@ module Crig::Operation
     @indexed_next : UInt64 = AUTO_INDEX
     @indexed_run : UInt64? = nil
     @indexed_last_call : UInt64? = nil
-    @indexed_ids = Set({Bool, String}).new
+    @indexed_ids = Set(Crig::Completion::CallId).new
     @indexed_first_incomplete : Int32? = nil
     @indexed_unfinished_call = false
     property call_id_slot : String? = nil
@@ -59,7 +59,7 @@ module Crig::Operation
         unless image.data.kind.base64?
           raise Crig::ProviderError.response("the reply wrote data to the image item #{index}, which holds no base64 data")
         end
-        draft.image = Crig::Completion::Image.base64((image.data.string_value || "") + fragment, image.media_type, image.detail, image.additional_params)
+        draft.image = Crig::Completion::Image.base64((image.data.string_value || "") + fragment, image.media_type, image.detail)
       in .opaque?
         raise Crig::ProviderError.response("the reply wrote text to the opaque item #{index}")
       end
@@ -159,8 +159,7 @@ module Crig::Operation
         raise Crig::ProviderError.response("the reply sent a call fragment for item #{index}, which is not a call")
       end
       if indexed_stated?(fragment.id)
-        draft.id = fragment.id
-        draft.local = false
+        draft.id = Crig::Completion::CallId.from_wire(fragment.id.as(String))
       end
       draft.name = fragment.name || "" if draft.name.empty? && fragment.name.try { |name| !name.empty? }
       draft.arguments.push(fragment.arguments || "") if fragment.arguments
@@ -170,11 +169,11 @@ module Crig::Operation
     # Publish one already assembled block without discarding its native value.
     def write_content(items : Items, content : Crig::Completion::AssistantContent) : Nil
       if call = content.tool_call
-        if @indexed_ids.includes?({call.local?, call.id})
-          call = Crig::Completion::ToolCall.new("", call.function, call.signature, call.additional_params)
+        if @indexed_ids.includes?(call.id)
+          call = Crig::Completion::ToolCall.from_wire("", call.function)
           content = Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: call)
         end
-        @indexed_ids << {call.local?, call.id}
+        @indexed_ids << call.id
       end
       part = next_part
       kind = case content.kind
@@ -202,7 +201,7 @@ module Crig::Operation
         return index
       end
       if id
-        owner = @indexed_open.keys.sort!.find { |key| @indexed_open[key].block.kind.call? && @indexed_open[key].id == id }
+        owner = @indexed_open.keys.sort!.find { |key| @indexed_open[key].block.kind.call? && @indexed_open[key].id.try(&.wire) == id }
         return owner if owner
       elsif last = @indexed_last_call
         held = @indexed_open[last]?
@@ -213,7 +212,7 @@ module Crig::Operation
 
     private def indexed_reuse_call(items : Items, index : UInt64, id : String?, name : String?) : Nil
       held = @indexed_open[index]?
-      return unless held && held.block.kind.call? && held.id && id && held.id != id
+      return unless held && held.block.kind.call? && held.id && id && held.id.try(&.wire) != id
       complete = held.arguments.complete?
       return unless complete || name.try { |value| !value.empty? }
       moved = fresh_index
@@ -242,9 +241,7 @@ module Crig::Operation
     end
 
     private def indexed_reasoning(draft : IndexedDraft) : Crig::Completion::Reasoning
-      content = [Crig::Completion::ReasoningContent.text(draft.text)]
-      content << Crig::Completion::ReasoningContent.redacted("") if draft.block.redacted?
-      Crig::Completion::Reasoning.new(content)
+      Crig::Completion::Reasoning.new(draft.text, draft.block.redacted?)
     end
 
     private def indexed_call_content(draft : IndexedDraft, item : JSON::Any) : Crig::Completion::AssistantContent?
@@ -252,14 +249,14 @@ module Crig::Operation
       function = indexed_function(draft)
       id = draft.id
       keep = item
-      if id && @indexed_ids.includes?({draft.local?, id})
+      if id && @indexed_ids.includes?(id)
         id = nil
         keep = JSON::Any.new(nil)
       elsif id.nil? && @call_id_slot.nil?
         keep = JSON::Any.new(nil)
       end
-      call = Crig::Completion::ToolCall.new(id || "", function, local: id.nil? || draft.local?)
-      @indexed_ids << {call.local?, call.id}
+      call = Crig::Completion::ToolCall.new(id || Crig::Completion::CallId.from_wire(""), function)
+      @indexed_ids << call.id
       content = Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: call)
       keep.raw.nil? ? content : content.with_native(keep)
     end

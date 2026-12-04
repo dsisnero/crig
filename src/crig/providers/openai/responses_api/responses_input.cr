@@ -31,7 +31,7 @@ module Crig::Providers::OpenAI
 
     private def user(items : Array(JSON::Any), part : C::UserContent, ids : Ids) : Nil
       if result = part.tool_result
-        call_id = ids.spell(result)
+        call_id = ids.spell(result.call)
         custom = @calls.fetch(call_id) { @custom.includes?(result.name) }
         fields = {"type" => JSON::Any.new(custom ? "custom_tool_call_output" : "function_call_output"), "call_id" => JSON::Any.new(call_id), "output" => result_output(result.content)}
         fields["status"] = JSON::Any.new("completed") unless custom
@@ -141,7 +141,7 @@ module Crig::Providers::OpenAI
     end
 
     private def call_item(call : C::ToolCall, identity : Hash(String, JSON::Any), ids : Ids) : JSON::Any
-      call_id = ids.spell(call)
+      call_id = ids.spell(call.id)
       kind = identity["type"]?.try(&.as_s?)
       custom = kind == "custom_tool_call" || (kind.nil? && @custom.includes?(call.function.name))
       @calls[call_id] = custom

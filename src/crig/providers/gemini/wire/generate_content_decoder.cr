@@ -204,7 +204,7 @@ module Crig::Providers::Gemini::Wire
       end
       id = N.str(call, "id") || ""
       args = N.value(call, "args").try(&.to_json) || "{}"
-      open(Block.call(id, name, local: id.empty?), part, args, writer)
+      open(Block.call(Crig::Completion::CallId.from_wire(id), name), part, args, writer)
     end
 
     private def image(part : JSON::Any) : Crig::Completion::Image?

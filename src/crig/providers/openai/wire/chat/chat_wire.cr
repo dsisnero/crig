@@ -190,24 +190,9 @@ module Crig
               Dialects::COHERE.name,
             }
 
-            # The adopted dialect's policy. Upstream implements it for every
-            # `Chat`. A dialect adopts once both its preparation and native body
-            # policy are ready. Nontrivial typed branches and the explicit old
-            # Hyperbolic rewrite tag keep their registered compatibility path;
-            # Hyperbolic's configured dialect now inherits the pinned no-op.
-            def replay_target : ReplayTarget?
-              ReplayTarget.new(self) if native_history_ready? && ADOPTED_DIALECTS.includes?(provider_name)
-            end
-
-            # Whether preparation and the selected body policy support native
-            # history instead of a retained typed compatibility contract.
-            private def native_history_ready? : Bool
-              case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .mira?, .llama_cpp?, .moonshot?, .hugging_face_router?, .ollama?
-                true
-              in .groq_compound_tools?, .hyperbolic?
-                false
-              end
+            # Every Chat dialect prepares and replays canonical history.
+            def replay_target : ReplayTarget
+              ReplayTarget.new(self)
             end
 
             # The request to send for `request` in `mode`.
@@ -232,22 +217,15 @@ module Crig
                 quirks.supports_image_tool_results?,
                 quirks.supports_response_format?,
                 quirks.response_format_with_tools?,
-                gateway: provider_name,
-                upstream_reasoning_issuer: quirks.upstream_reasoning_issuer?,
                 supports_tools: quirks.supports_tools?,
                 reasoning_details: quirks.reasoning_details?,
               )
-              if target = replay_target
-                has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
-                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true, ignore_additional_params: quirks.rewrite.mira?)
-                typed = qualify_huggingface_model(typed) if quirks.rewrite.hugging_face_router?
-                messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?, encoded_model: typed.model)
-                body = typed.to_body(modern_output_cap?(typed.model), messages)
-              else
-                typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(params)
-                typed = prepare(typed)
-                body = typed.to_body(modern_output_cap?(typed.model))
-              end
+              target = replay_target
+              has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
+              typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true, ignore_additional_params: quirks.rewrite.mira?)
+              typed = qualify_huggingface_model(typed) if quirks.rewrite.hugging_face_router?
+              messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?, encoded_model: typed.model)
+              body = typed.to_body(modern_output_cap?(typed.model), messages)
               body = stream_body(body) if mode.streaming?
               body = finalize_body(body)
               if {"cohere", "ollama"}.includes?(provider_name)

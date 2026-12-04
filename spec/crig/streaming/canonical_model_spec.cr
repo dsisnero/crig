@@ -95,7 +95,7 @@ describe "v0.42 canonical streaming model" do
       Crig::Completion::AssistantContent::Kind::Reasoning,
       Crig::Completion::AssistantContent::Kind::ToolCall,
     ])
-    assembled[1].reasoning.not_nil!.id.should eq("rs_1")
+    assembled[1].reasoning.not_nil!.text.should eq("thought")
   end
 
   it "applies the adapter's malformed-tool-input policy without losing correlation" do
@@ -139,7 +139,7 @@ describe "v0.42 canonical streaming model" do
     parts.reasoning_delta(id, nil, "second")
     parts.reasoning_end(id).should_not be_nil
 
-    parts.finish.compact_map(&.reasoning).map(&.display_text).should eq(["first", "second"])
+    parts.finish.compact_map(&.reasoning).map(&.text).should eq(["first", "second"])
   end
 
   it "surfaces unknown provider frames without adding them to assistant history" do

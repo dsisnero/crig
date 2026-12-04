@@ -61,7 +61,7 @@ describe "original indexed-writer native lifecycle parity" do
     item = JSON.parse(%({"type":"function_call","call_id":"call_1"}))
     response = lifecycle_response do |writer, _shared|
       2.times do |index|
-        writer.open(index.to_u64, LB.call("call_1", "lookup"), item)
+        writer.open(index.to_u64, LB.call(Crig::Completion::CallId.from_wire("call_1"), "lookup"), item)
         writer.push(index.to_u64, "{}")
         writer.finish(index.to_u64)
       end
@@ -69,12 +69,12 @@ describe "original indexed-writer native lifecycle parity" do
     calls = response.tool_calls
     calls.size.should eq(2)
     first, second = calls
-    first.id.should eq("call_1")
-    first.local?.should be_false
+    first.id.wire.should eq("call_1")
+    first.id.local?.should be_false
     first.native.should_not be_nil
     first.native.try(&.item).should eq(item)
-    second.local?.should be_true
-    second.id.should_not be_empty
+    second.id.local?.should be_true
+    second.id.wire.should_not be_empty
     second.id.should_not eq(first.id)
     second.native.should be_nil
   end
@@ -107,7 +107,7 @@ describe "original indexed-writer native lifecycle parity" do
       end
       response.choice.size.should eq(1)
       call = response.choice.first.tool_call.should_not be_nil
-      call.local?.should be_true
+      call.id.local?.should be_true
       call.function.name.should eq("lookup")
       call.function.arguments.should eq(JSON.parse("{}"))
       response.choice.first.native_item.should eq(slot ? item : nil)

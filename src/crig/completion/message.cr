@@ -1,11 +1,12 @@
+require "./message_error"
 require "./tool_result"
 require "./message/message"
 require "./assistant_content"
 require "./image"
 require "./reasoning"
-require "./reasoning_content"
 require "./tool_call"
 require "./provider_call_id"
+require "./call_id"
 require "./tool_function"
 require "./text"
 require "./stored_media"
@@ -15,9 +16,6 @@ module Crig
     # The response error a provider that reported success while returning
     # nothing gets (upstream `completion::message::EMPTY_RESPONSE_ERROR`).
     EMPTY_RESPONSE_ERROR = "Response contained no message or tool call (empty)"
-
-    class MessageError < Exception
-    end
 
     module AdditionalParams
       def self.normalize(value : JSON::Any?) : JSON::Any?

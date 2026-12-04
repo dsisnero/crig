@@ -6,7 +6,7 @@ require "../../spec_helper"
 # one order, a streamed choice is regrouped the same way, and a user turn of
 # tool results is one message.
 private def helper_reasoning(text : String) : Crig::Completion::AssistantContent
-  Crig::Completion::AssistantContent.reasoning(text, Crig::Completion::Issuer.new("test"))
+  Crig::Completion::AssistantContent.reasoning(text)
 end
 
 private def helper_text(text : String) : Crig::Completion::AssistantContent
@@ -19,7 +19,7 @@ end
 
 private def helper_result(id : String, text : String) : Crig::Completion::ToolResult
   Crig::Completion::ToolResult.new(
-    id,
+    Crig::Completion::CallId.from_wire(id),
     "lookup",
     [Crig::Completion::ToolResultContent.text(text)],
   )
@@ -44,7 +44,7 @@ describe "the message helpers (v0.43)" do
       Crig::Completion::AssistantContent::Kind::Text,
       Crig::Completion::AssistantContent::Kind::ToolCall,
     ])
-    assembled.first.reasoning.not_nil!.content.first.text.should eq("think")
+    assembled.first.reasoning.not_nil!.text.should eq("think")
   end
 
   it "regroups an interleaved streamed choice as reasoning, text, calls, then images" do
@@ -70,8 +70,8 @@ describe "the message helpers (v0.43)" do
     # Order within each group is the stream's own.
     regrouped[1].text.not_nil!.text.should eq("one")
     regrouped[2].text.not_nil!.text.should eq("two")
-    regrouped[3].tool_call.not_nil!.id.should eq("c1")
-    regrouped[4].tool_call.not_nil!.id.should eq("c2")
+    regrouped[3].tool_call.not_nil!.id.wire.should eq("c1")
+    regrouped[4].tool_call.not_nil!.id.wire.should eq("c2")
   end
 
   it "leaves a choice with no reasoning or calls in the order the stream sent it" do
@@ -94,7 +94,7 @@ describe "the message helpers (v0.43)" do
     message.content.size.should eq(2)
     # Each result is a tool-result part of the same message, answered under its
     # own call id.
-    message.content.map { |part| part.as(Crig::Completion::UserContent).tool_result.not_nil!.wire_call_id }
+    message.content.map { |part| part.as(Crig::Completion::UserContent).tool_result.not_nil!.call.wire }
       .should eq(["call_1", "call_2"])
   end
 end

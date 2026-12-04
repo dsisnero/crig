@@ -15,9 +15,8 @@ end
 
 private def adapter_pairs_call(id : String, provider : String? = nil) : Crig::Completion::Message
   call = Crig::Completion::ToolCall.new(
-    id,
+    provider ? Crig.spec_call_id(provider) : Crig.spec_local_call_id(id),
     adapter_pairs_function,
-    provider: provider.try { |value| Crig::Completion::ProviderCallId.new(value) },
   )
   part = Crig::Completion::AssistantContent.new(
     Crig::Completion::AssistantContent::Kind::ToolCall,
@@ -31,10 +30,9 @@ end
 
 private def adapter_pairs_result(id : String, provider : String? = nil) : Crig::Completion::Message
   result = Crig::Completion::ToolResult.new(
-    id,
+    provider ? Crig.spec_call_id(provider) : Crig.spec_local_call_id(id),
     "possibly_repaired",
     [Crig::Completion::ToolResultContent.text("")],
-    provider.try { |value| Crig::Completion::ProviderCallId.new(value) },
   )
   part = Crig::Completion::UserContent.new(
     Crig::Completion::UserContent::Kind::ToolResult,

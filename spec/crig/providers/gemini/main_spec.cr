@@ -144,7 +144,7 @@ describe Crig::Providers::Gemini::Content do
 
   it "converts an assistant tool call into a gemini function call part" do
     message = Crig::Completion::Message.from(
-      Crig::Completion::ToolCall.new(
+      Crig::Completion::ToolCall.from_wire(
         "test_tool",
         Crig::Completion::ToolFunction.new("test_function", JSON.parse(%({"arg1":"value1"}))),
       )
@@ -212,14 +212,15 @@ describe Crig::Providers::Gemini::Content do
         Crig::Completion::UserContent.new(
           Crig::Completion::UserContent::Kind::ToolResult,
           tool_result: Crig::Completion::ToolResult.new(
+            Crig::Completion::CallId.from_wire("test_tool"),
             "test_tool",
-            Crig::OneOrMany(Crig::Completion::ToolResultContent).many([
+            [
               Crig::Completion::ToolResultContent.text(%({"status":"success"})),
               Crig::Completion::ToolResultContent.image_base64(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
                 Crig::Completion::ImageMediaType::PNG,
               ),
-            ])
+            ] of Crig::Completion::ToolResultContent
           ),
         )
       )
@@ -239,13 +240,12 @@ describe Crig::Providers::Gemini::Content do
       Crig::Completion::UserContent.new(
         Crig::Completion::UserContent::Kind::ToolResult,
         tool_result: Crig::Completion::ToolResult.new(
+          Crig::Completion::CallId.from_wire("screenshot_tool"),
           "screenshot_tool",
-          Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-            Crig::Completion::ToolResultContent.image_url(
-              "https://example.com/image.png",
-              Crig::Completion::ImageMediaType::PNG,
-            )
-          )
+          [Crig::Completion::ToolResultContent.image_url(
+            "https://example.com/image.png",
+            Crig::Completion::ImageMediaType::PNG,
+          )] of Crig::Completion::ToolResultContent
         ),
       )
     )
@@ -279,7 +279,7 @@ describe Crig::Providers::Gemini::GenerateContentResponse do
 
     converted = gemini_unary(response.to_json)
     reasoning = converted.choice.first.reasoning.not_nil!
-    reasoning.first_text.should eq("thinking text")
+    reasoning.text.should eq("thinking text")
     converted.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("thought_sig_123"))
   end
 

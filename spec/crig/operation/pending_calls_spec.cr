@@ -55,8 +55,8 @@ describe Crig::Operation::Turn do
 
     calls = pending_calls(pending_finish(turn))
     calls.size.should eq(1)
-    calls[0].id.should eq("call_late")
-    calls[0].provider.try(&.call_id).should eq("call_late")
+    calls[0].id.wire.should eq("call_late")
+    calls[0].id.provider.try(&.as_str).should eq("call_late")
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
   end
@@ -73,11 +73,11 @@ describe Crig::Operation::Turn do
 
     calls = pending_calls(pending_finish(turn))
     calls.size.should eq(2)
-    calls[0].id.empty?.should be_false
-    calls[1].id.empty?.should be_false
+    calls[0].id.wire.empty?.should be_false
+    calls[1].id.wire.empty?.should be_false
     calls[0].id.should_not eq(calls[1].id)
-    calls[0].provider.should be_nil
-    calls[1].provider.should be_nil
+    calls[0].id.provider.should be_nil
+    calls[1].id.provider.should be_nil
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     calls[1].function.arguments.should eq(JSON.parse(%({"a":2})))
   end
@@ -94,7 +94,7 @@ describe Crig::Operation::Turn do
     pending_absorb(turn, items)
 
     calls = pending_calls(pending_finish(turn))
-    calls.map { |call| call.provider.try(&.call_id) }.should eq(["call_1", "call_2"])
+    calls.map { |call| call.id.provider.try(&.as_str) }.should eq(["call_1", "call_2"])
   end
 
   it "assembles the arguments of interleaved indices" do
@@ -111,7 +111,7 @@ describe Crig::Operation::Turn do
     pending_absorb(turn, items)
 
     assembled = pending_calls(pending_finish(turn)).map do |call|
-      {call.provider.try(&.call_id), call.function.arguments}
+      {call.id.provider.try(&.as_str), call.function.arguments}
     end
     assembled.should eq([
       {"call_a", JSON.parse(%({"a":1}))},
@@ -152,7 +152,7 @@ describe Crig::Operation::Turn do
     pending_absorb(turn, items)
 
     response = pending_finish(turn)
-    pending_calls(response).map { |call| call.provider.try(&.call_id) }.should eq(["call_whole"])
+    pending_calls(response).map { |call| call.id.provider.try(&.as_str) }.should eq(["call_whole"])
     response.choice.any? { |part| part.kind.text? && part.text.try(&.text) == "noting" }.should be_true
     turn.pending_calls.should be_empty
   end
@@ -207,25 +207,7 @@ describe Crig::Operation::Turn do
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
   end
 
-  it "keeps the signature and metadata a buffered call already has" do
-    items = pending_items
-    turn = Crig::Operation::Turn.new("openai")
-
-    turn.call_fragment(0, pending_fragment(id: "call_1", name: "add", arguments: %({"a":1})))
-    turn.decorate_pending("call_1", "sig-1", JSON.parse(%({"p":1})))
-    turn.decorate_pending("call_1", "sig-2", JSON.parse(%({"p":2})))
-    # A decoration by position states the incoming values.
-    turn.decorate_pending_at(0, "sig-3", JSON.parse(%({"q":2})))
-    turn.close_pending(items, 0)
-    pending_absorb(turn, items)
-
-    calls = pending_calls(pending_finish(turn))
-    calls.size.should eq(1)
-    calls[0].signature.should eq("sig-3")
-    calls[0].additional_params.should eq(JSON.parse(%({"q":2})))
-  end
-
-  it "carries a dual-identifier wire's item id onto the call" do
+  it "keeps one tagged identity when the wire names its own item id" do
     items = pending_items
     turn = Crig::Operation::Turn.new("openai")
 
@@ -235,8 +217,9 @@ describe Crig::Operation::Turn do
 
     calls = pending_calls(pending_finish(turn))
     calls.size.should eq(1)
-    calls[0].provider.try(&.call_id).should eq("call_1")
-    calls[0].provider.try(&.item_id).should eq("fc_1")
+    calls[0].id.provider.try(&.as_str).should eq("call_1")
+    calls[0].id.local?.should be_false
+    calls[0].function.name.should eq("add")
   end
 
   it "leaves a probed call open until more input arrives" do

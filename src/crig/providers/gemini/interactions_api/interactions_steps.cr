@@ -56,14 +56,14 @@ module Crig::Providers::Gemini::Interactions
                JSON.parse({"type" => "thought", "summary" => [text(reasoning.text)]}.to_json)
              in .tool_call?
                call = block.tool_call || return
-               JSON.parse({"type" => "function_call", "name" => call.function.name.to_s, "arguments" => call.function.arguments_value, "id" => ids.spell(call)}.to_json)
+               JSON.parse({"type" => "function_call", "name" => call.function.name.to_s, "arguments" => call.function.arguments_value, "id" => ids.spell(call.id)}.to_json)
              in .image?  then output(media("image", block.image || raise C::MessageError.new("Missing image")))
              in .opaque? then return block.opaque.try(&.item)
              end
       if identity = replay.identity
         step.as_h.merge!(identity)
         if call = block.tool_call
-          step.as_h["id"] = JSON::Any.new(ids.spell(call))
+          step.as_h["id"] = JSON::Any.new(ids.spell(call.id))
         end
       end
       step
@@ -120,7 +120,7 @@ module Crig::Providers::Gemini::Interactions
               else
                 JSON::Any.new(values.map { |entry| result_content(entry) })
               end
-      fields = {"type" => JSON::Any.new("function_result"), "name" => JSON::Any.new(result.name), "call_id" => JSON::Any.new(ids.spell(result)), "result" => value}
+      fields = {"type" => JSON::Any.new("function_result"), "name" => JSON::Any.new(result.name), "call_id" => JSON::Any.new(ids.spell(result.call)), "result" => value}
       fields["is_error"] = JSON::Any.new(true) if result.error?
       JSON::Any.new(fields)
     end

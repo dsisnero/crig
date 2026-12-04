@@ -94,7 +94,7 @@ module Crig::Providers::Ollama::Wire
       texts = result.content.map do |part|
         part.text.try(&.text) || part.json_value.try(&.to_json) || self.class.unsendable("an image in a tool result")
       end
-      JSON.parse({"role" => "tool", "content" => texts.join('\n'), "tool_name" => result.name.to_s, "tool_call_id" => ids.spell(result)}.to_json)
+      JSON.parse({"role" => "tool", "content" => texts.join('\n'), "tool_name" => result.name.to_s, "tool_call_id" => ids.spell(result.call)}.to_json)
     end
 
     def self.unsendable(what : String) : NoReturn

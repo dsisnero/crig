@@ -1,11 +1,18 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
-> Phase 6 feature 6B.5 (2026-12-03): Gemini native Interactions new/stored/resumed
-> HTTP/agent/history/options, exact originals/corpus and typed reader retirement.
+> Phase 6 feature 6C.1 (2026-12-04): one `CallId` identity everywhere with its
+> consumers, canonical text/reasoning/tool-item storage with provider items, and
+> the retirement of `ReasoningContent`, `Issuer`, `SealedReasoning`, `Thoughts`,
+> the dead typed provider converters (DeepSeek/OpenRouter/Mistral/Perplexity/
+> Venice typed replies, the typed Responses model, OpenRouter's legacy stream)
+> and their specs. Added `spec/crig/provider_replay_adoption_spec.cr`, the global
+> provider-reader guard (one registered entry: the typed Responses encoder).
 > Inventory: 3,551 ported / 167 divergences / 348 missing; ceiling 342.
-> Four gates and no-codegen build pass: 789 lint files, 5,700 examples, 4,066 rows.
-> Next: feature 6C — core storage/identity retirement and global adoption signoff.
-> Full-width Usage/media replies stay Phase 9; phase signoff is still open.
+> Four gates and the no-codegen build pass: 791 lint files, 5,447 examples,
+> 4,066 rows. Next: 6C.2 — retire that encoder (websocket onto the native
+> `ResponsesInput`/`ResponsesBody`) and the `message_id` axis
+> (`ResponseIdentity`/`Finish`/`CompletionResponse`), then audit the Phase 6
+> rows and sign the phase off. Full-width Usage/media replies stay Phase 9.
 
 > **Status: in progress (opened 2026-11-23).** Split out of
 > [`plans/parity.md`](../parity.md), which keeps the **Where we are** block

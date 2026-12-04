@@ -88,20 +88,20 @@ describe "replay identity boundaries" do
   it "distinguishes local and provider identities with the same spelling" do
     target = PP::Target.new
     function = PC::ToolFunction.new("lookup", JSON.parse("{}"))
-    provider = PC::ToolCall.new("same", function)
-    local = PC::ToolCall.new("same", function, local: true)
+    provider = PC::ToolCall.from_wire("same", function)
+    local = PC::ToolCall.from_wire("", function)
     parts = [provider, local].map { |call| PC::AssistantContent.new(PC::AssistantContent::Kind::ToolCall, tool_call: call) }
     results = [provider, local].map { |call| PC::UserContent.new(PC::UserContent::Kind::ToolResult, tool_result: call.result([PC::ToolResultContent.text("ok")])) }
     history = [PP.turn(parts), PC::Message.user(results)]
     ids = Crig::Providers::Internal::WireIds.for_target(history, target, "model-a")
-    ids.of(provider).should eq("same")
-    ids.of(local).should eq("tool-0")
-    ids.spell(provider).should eq("same")
-    ids.spell(local).should eq("tool-0")
-    ids.spell(PC::ToolCall.new("outside", function)).should eq("outside")
+    ids.of(provider.id).should eq("same")
+    ids.of(local.id).should eq("tool-0")
+    ids.spell(provider.id).should eq("same")
+    ids.spell(local.id).should eq("tool-0")
+    ids.spell(PC::ToolCall.from_wire("outside", function).id).should eq("outside")
     adapted = PH.adapt(history, target)
     adapted.last.content.size.should eq(2)
-    adapted.last.content.map(&.as(PC::UserContent).tool_result.try(&.local?)).should eq([false, true])
+    adapted.last.content.map(&.as(PC::UserContent).tool_result.try(&.call.local?)).should eq([false, true])
   end
   it "turns an empty normalized provider id into a local identity and pairs its result" do
     target = PP::Target.new
@@ -109,9 +109,9 @@ describe "replay identity boundaries" do
     history = [PP.turn([PP.call("bad")], "model-b"), PC::Message.user([PP.result("bad", "ok")])]
     adapted = PH.adapt(history, target)
     call = PP.parts(adapted[0]).first.tool_call || raise "call"
-    call.local?.should be_true
+    call.id.local?.should be_true
     result = adapted[1].content.first.as(PC::UserContent).tool_result || raise "result"
     result.call.should eq(call.id)
-    result.local?.should be_true
+    result.call.local?.should be_true
   end
 end

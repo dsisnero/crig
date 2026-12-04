@@ -79,7 +79,7 @@ class RunnerMockModel
         choices << Crig::RawStreamingChoice(String).message(text.text)
       elsif tool_call = content.tool_call
         choices << Crig::RawStreamingChoice(String).tool_call(
-          Crig::RawStreamingToolCall.new(tool_call.id, tool_call.function.name, tool_call.function.arguments))
+          Crig::RawStreamingToolCall.new(tool_call.id.wire, tool_call.function.name, tool_call.function.arguments))
       end
     end
     final = Crig::StreamFinal.new("mock", JSON.parse("{}"), response.usage)

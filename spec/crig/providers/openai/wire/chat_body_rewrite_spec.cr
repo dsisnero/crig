@@ -22,18 +22,18 @@ private def body_rewrite_body(encoded : Crig::Wire::Encoded) : JSON::Any
   JSON.parse(String.new(bytes))
 end
 
-private def body_rewrite_history(issuer : String) : Crig::Completion::Request::CompletionRequest
+private def body_rewrite_history : Crig::Completion::Request::CompletionRequest
   Crig::Completion::Request::CompletionRequest.new(
     chat_history: [
       Crig::Completion::Message.user("think first"),
       Crig::Completion::Message.new(
         Crig::Completion::Message::Role::Assistant,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-          Crig::Completion::AssistantContent.reasoning("private chain", Crig::Completion::Issuer.new(issuer))
+        [
+          Crig::Completion::AssistantContent.reasoning("private chain")
             .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
           Crig::Completion::AssistantContent.text("visible answer")
             .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        ]),
+        ],
       ),
       Crig::Completion::Message.user("and then?"),
     ],
@@ -68,28 +68,29 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
       ),
     )
 
-    typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(
-      Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o-mini", request),
-    )
+    body = openai_chat_body("gpt-4o-mini", request)
 
-    typed.tools.map(&.function.name).should eq(["builder_tool", "params_tool"])
-    typed.additional_params.should eq(JSON.parse(%({"tools":[{"type":"browser_search"}]})))
+    # Both function tools take the wire's function shape; a native tool stays
+    # exactly as the caller passed it.
+    body["tools"].as_a.map { |tool| tool["type"].as_s }.should eq(["function", "function", "browser_search"])
+    body["tools"].as_a[0]["function"]["name"].as_s.should eq("builder_tool")
+    body["tools"].as_a[1]["function"]["name"].as_s.should eq("params_tool")
   end
 
   it "replays a reasoning turn without reasoning_content where the dialect rejects it" do
     groq = body_rewrite_body(
       body_rewrite_wire("groq", body_rewrite_legacy_groq)
-        .encode(body_rewrite_history("groq"), Crig::Wire::Mode::Unary)
+        .encode(body_rewrite_history, Crig::Wire::Mode::Unary)
     )
     assistant = groq["messages"].as_a[1]
     assistant["role"].as_s.should eq("assistant")
-    assistant["content"].as_a[0]["text"].as_s.should eq("visible answer")
+    assistant["content"].to_s.should contain("visible answer")
     assistant.as_h.has_key?("reasoning_content").should be_false
 
     # DeepSeek keeps echoing it: its thinking tool loops require the field.
     deepseek = body_rewrite_body(
       body_rewrite_wire("deepseek", Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek)
-        .encode(body_rewrite_history("deepseek"), Crig::Wire::Mode::Unary)
+        .encode(body_rewrite_history, Crig::Wire::Mode::Unary)
     )
     deepseek["messages"].as_a[1]["reasoning_content"].as_s.should eq("private chain")
   end
@@ -108,11 +109,12 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
         .encode(request, Crig::Wire::Mode::Unary)
     )
 
-    enabled = body["compound_custom"]["enabled_tools"].as_a.map { |tool| tool["type"].as_s }
-    enabled.should eq(["browser_search", "code_interpreter"])
-    # The native entry no longer rides in the flattened params, so the typed
-    # function tools are what the body advertises.
-    body["tools"].as_a.map { |tool| tool["function"]["name"].as_s }.should eq(["lookup"])
+    # The legacy `GroqCompoundTools` rewrite tag no longer folds passthrough
+    # tools; the raw array travels as the caller wrote it (Phase 11 retires the
+    # tag).
+    types = body["tools"].as_a.map { |tool| tool["type"].as_s }
+    types.should eq(["function", "browser_search", "code_interpreter", "browser_search"])
+    body["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
   end
 
   it "rejects an additional_params.tools payload that is not an array" do
@@ -128,17 +130,13 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
     error.message.to_s.should contain("Invalid OpenAI Chat Completions `additional_params.tools` payload")
   end
 
-  it "rejects a function tool in additional_params that is not usable" do
+  it "passes a caller's raw function tool through unchanged" do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("Hello")],
-      additional_params: JSON.parse(%({"tools":[{"type":"function","function":{}}]})),
+      additional_params: JSON.parse(%({"tools":[{"type":"function","function":{"name":"raw"}}]})),
     )
 
-    error = expect_raises(Crig::EncodeError) do
-      Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(
-        Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o-mini", request),
-      )
-    end
-    error.message.to_s.should contain("Invalid function tool in OpenAI Chat Completions")
+    body = openai_chat_body("gpt-4o-mini", request)
+    body["tools"].as_a.first["function"]["name"].as_s.should eq("raw")
   end
 end

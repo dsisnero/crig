@@ -184,14 +184,14 @@ module Crig
     getter executable_tool_names : Set(String)
     getter allowed_tool_names : Set(String)
     getter head : Completion::AssistantMessage?
-    getter internal_call_ids : Array(Tuple(String, String))
+    getter internal_call_ids : Array(Tuple(Completion::CallId, String))
 
     def initialize(
       @message_id : String? = nil,
       @choice : Array(Completion::AssistantContent) = [] of Completion::AssistantContent,
       @executable_tool_names : Set(String) = Set(String).new,
       @allowed_tool_names : Set(String) = Set(String).new,
-      @internal_call_ids : Array(Tuple(String, String)) = [] of Tuple(String, String),
+      @internal_call_ids : Array(Tuple(Completion::CallId, String)) = [] of Tuple(Completion::CallId, String),
       @head : Completion::AssistantMessage? = nil,
     )
     end
@@ -239,7 +239,7 @@ module Crig
     getter reasoning_deltas : Hash(String?, String)
     # Calls an `Ignored` resolution dropped: the reply's own response still
     # carries them, and `finish` leaves them out (upstream `ignored_calls`).
-    getter ignored_call_ids : Array(String)
+    getter ignored_call_ids : Array(Completion::CallId)
     # Stable per-part correlators, minted for the parts the reply never named.
     getter reasoning_correlators : Hash(String?, String)
 
@@ -253,7 +253,7 @@ module Crig
       @pending_invalid = nil
       @reasoning_deltas = {} of String? => String
       @reasoning_correlators = {} of String? => String
-      @ignored_call_ids = [] of String
+      @ignored_call_ids = [] of Completion::CallId
     end
 
     def aggregated_text : String
@@ -285,12 +285,12 @@ module Crig
         [StreamedTurnEvent.emit_ingested]
       in .reasoning?
         if r = item.reasoning
-          Crig.merge_reasoning_blocks(@accumulated_reasoning, r)
+          @accumulated_reasoning << r
         end
         [StreamedTurnEvent.emit_ingested]
       in .reasoning_delta?
         delta = item.reasoning_delta || ""
-        id = item.reasoning.try(&.id)
+        id = item.reasoning_id
         @reasoning_deltas[id] = aggregated_reasoning(id) + delta
         @pending_reasoning_delta_text += delta
         if @pending_reasoning_delta_id.nil?
@@ -334,10 +334,9 @@ module Crig
     def surface_malformed_input(detail : Crig::Operation::MalformedToolInput) : Array(StreamedTurnEvent)
       return [] of StreamedTurnEvent if detail.tool_name.empty?
 
-      tool_call = Completion::ToolCall.new(
+      tool_call = Completion::ToolCall.from_wire(
         detail.call_id,
         Completion::ToolFunction.parse(detail.tool_name, detail.raw),
-        provider: detail.call_id.empty? ? nil : Completion::ProviderCallId.new(detail.call_id),
       )
       @pending_invalid = PendingInvalid.new(PendingInvalidKind::MalformedArgs, tool_call, "")
       [StreamedTurnEvent.invalid_tool_call(StreamedInvalidToolCall.new(
@@ -432,17 +431,6 @@ module Crig
         allowed_tool_names: @allowed_tool_names,
         internal_call_ids: internal_call_ids,
       )
-    end
-  end
-end
-
-module Crig
-  def self.merge_reasoning_blocks(accumulated : Array(Completion::Reasoning), incoming : Completion::Reasoning)
-    existing = accumulated.reverse_each.find { |reasoning| reasoning.id == incoming.id && reasoning.id && incoming.id }
-    if existing
-      existing.content.concat(incoming.content)
-    else
-      accumulated << incoming
     end
   end
 end

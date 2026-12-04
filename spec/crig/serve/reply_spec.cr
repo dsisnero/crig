@@ -196,18 +196,15 @@ describe Crig::Serve::Reply do
       local = (0..2).map do |index|
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::ToolCall,
-          tool_call: Crig::Completion::ToolCall.new(
+          tool_call: Crig::Completion::ToolCall.from_wire(
             "",
             Crig::Completion::ToolFunction.new("local", JSON.parse(%({"id":#{index}}))),
           ),
         )
       end
-      provider_call = Crig::Completion::ToolCall.new(
-        "wire-item",
+      provider_call = Crig::Completion::ToolCall.from_wire(
+        "wire-call",
         Crig::Completion::ToolFunction.new("provider", JSON.parse(%({"x":1}))),
-        "signature",
-        JSON.parse(%({"metadata":true})),
-        provider: Crig::Completion::ProviderCallId.new("wire-call"),
       )
       calls = local + [
         Crig::Completion::AssistantContent.new(

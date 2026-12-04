@@ -6,7 +6,7 @@ module Crig::Completion
       if item = native_item
         if @kind.tool_call? && (slot = target.call_id_slot) && (call = @tool_call)
           copied = JSON.parse(item.to_json)
-          if id = ids.of(call)
+          if id = ids.of(call.id)
             copied = History.set_pointer(copied, slot, JSON::Any.new(id))
           end
           return History::Replay.new(History::Replay::Kind::Item, copied)

@@ -71,7 +71,6 @@ module Crig
     property name : String
     property arguments : JSON::Any
     getter signature : String?
-    getter additional_params : JSON::Any?
 
     def initialize(
       @id : String,
@@ -80,7 +79,6 @@ module Crig
       @internal_call_id : String = Random::Secure.hex(8),
       @call_id : String? = nil,
       @signature : String? = nil,
-      @additional_params : JSON::Any? = nil,
     )
     end
 
@@ -89,29 +87,21 @@ module Crig
     end
 
     def with_internal_call_id(internal_call_id : String) : self
-      self.class.new(@id, @name, @arguments, internal_call_id, @call_id, @signature, @additional_params)
+      self.class.new(@id, @name, @arguments, internal_call_id, @call_id, @signature)
     end
 
     def with_call_id(call_id : String) : self
-      self.class.new(@id, @name, @arguments, @internal_call_id, call_id, @signature, @additional_params)
+      self.class.new(@id, @name, @arguments, @internal_call_id, call_id, @signature)
     end
 
     def with_signature(signature : String?) : self
-      self.class.new(@id, @name, @arguments, @internal_call_id, @call_id, signature, @additional_params)
-    end
-
-    def with_additional_params(additional_params : JSON::Any?) : self
-      self.class.new(@id, @name, @arguments, @internal_call_id, @call_id, @signature, additional_params)
+      self.class.new(@id, @name, @arguments, @internal_call_id, @call_id, signature)
     end
 
     def to_tool_call : Crig::Completion::ToolCall
-      provider = @call_id.try { |call_id| Crig::Completion::ProviderCallId.new(call_id) }
-      Crig::Completion::ToolCall.new(
-        @id,
+      Crig::Completion::ToolCall.from_wire(
+        @call_id.presence || @id,
         Crig::Completion::ToolFunction.new(@name, @arguments),
-        @signature,
-        @additional_params,
-        provider: provider,
       )
     end
   end
@@ -127,7 +117,6 @@ module Crig
       MessageId
       TextStart
       TextEnd
-      TextAdditionalParams
       ToolInputEnd
       ReasoningStart
       ReasoningEnd
@@ -140,15 +129,11 @@ module Crig
     getter id : String?
     getter internal_call_id : String?
     getter content : ToolCallDeltaContent?
-    getter reasoning_content : Crig::Completion::ReasoningContent?
-    # Every block a whole reasoning part states, in order (summaries, visible
-    # text, encrypted payload). `reasoning_content` is the one-block shorthand.
-    getter reasoning_contents : Array(Crig::Completion::ReasoningContent)?
+    getter reasoning : Crig::Completion::Reasoning?
     getter reasoning_id : String?
     getter reasoning_delta : String?
     getter final_response : R?
     getter message_id : String?
-    getter additional_params : JSON::Any?
     getter part_id : StreamPartId?
     getter provider_id : WireId?
     getter tool_input_end : ToolInputEnd?
@@ -161,13 +146,11 @@ module Crig
       @id : String? = nil,
       @internal_call_id : String? = nil,
       @content : ToolCallDeltaContent? = nil,
-      @reasoning_content : Crig::Completion::ReasoningContent? = nil,
-      @reasoning_contents : Array(Crig::Completion::ReasoningContent)? = nil,
+      @reasoning : Crig::Completion::Reasoning? = nil,
       @reasoning_id : String? = nil,
       @reasoning_delta : String? = nil,
       @final_response : R? = nil,
       @message_id : String? = nil,
-      @additional_params : JSON::Any? = nil,
       @part_id : StreamPartId? = nil,
       @provider_id : WireId? = nil,
       @tool_input_end : ToolInputEnd? = nil,
@@ -191,13 +174,8 @@ module Crig
       new(Kind::ToolCallDelta, part_id: id, content: content)
     end
 
-    def self.reasoning(id : String?, content : Crig::Completion::ReasoningContent) : self
-      new(Kind::Reasoning, reasoning_id: id, reasoning_content: content)
-    end
-
-    # One whole reasoning part, with every block it states.
-    def self.reasoning(id : String?, contents : Array(Crig::Completion::ReasoningContent)) : self
-      new(Kind::Reasoning, reasoning_id: id, reasoning_contents: contents)
+    def self.reasoning(reasoning : Crig::Completion::Reasoning, id : String? = nil) : self
+      new(Kind::Reasoning, reasoning_id: id, reasoning: reasoning)
     end
 
     def self.reasoning_delta(id : String?, reasoning : String) : self
@@ -212,20 +190,12 @@ module Crig
       new(Kind::MessageId, message_id: id)
     end
 
-    def self.text_start(additional_params : JSON::Any? = nil) : self
-      new(Kind::TextStart, additional_params: additional_params)
-    end
-
-    def self.text_start(id : StreamPartId, additional_params : JSON::Any? = nil) : self
-      new(Kind::TextStart, additional_params: additional_params, part_id: id)
+    def self.text_start(id : StreamPartId? = nil) : self
+      new(Kind::TextStart, part_id: id)
     end
 
     def self.text_end(id : StreamPartId) : self
       new(Kind::TextEnd, part_id: id)
-    end
-
-    def self.text_additional_params(params : JSON::Any, part_id : StreamPartId? = nil) : self
-      new(Kind::TextAdditionalParams, additional_params: params, part_id: part_id)
     end
 
     def self.tool_input_end(end_event : ToolInputEnd) : self
@@ -273,6 +243,7 @@ module Crig
     getter internal_call_id : String?
     getter content : ToolCallDeltaContent?
     getter reasoning : Crig::Completion::Reasoning?
+    getter reasoning_id : String?
     getter reasoning_delta : String?
     getter final : R?
     getter unknown : JSON::Any?
@@ -285,6 +256,7 @@ module Crig
       @internal_call_id : String? = nil,
       @content : ToolCallDeltaContent? = nil,
       @reasoning : Crig::Completion::Reasoning? = nil,
+      @reasoning_id : String? = nil,
       @reasoning_delta : String? = nil,
       @final : R? = nil,
       @unknown : JSON::Any? = nil,
@@ -303,12 +275,12 @@ module Crig
       new(Kind::ToolCallDelta, tool_call_id: id, internal_call_id: internal_call_id, content: content)
     end
 
-    def self.reasoning(reasoning : Crig::Completion::Reasoning) : self
-      new(Kind::Reasoning, reasoning: reasoning)
+    def self.reasoning(reasoning : Crig::Completion::Reasoning, id : String? = nil) : self
+      new(Kind::Reasoning, reasoning: reasoning, reasoning_id: id)
     end
 
     def self.reasoning_delta(id : String?, reasoning : String) : self
-      new(Kind::ReasoningDelta, reasoning: Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.text(reasoning)], id), reasoning_delta: reasoning)
+      new(Kind::ReasoningDelta, reasoning: Crig::Completion::Reasoning.new(reasoning), reasoning_id: id, reasoning_delta: reasoning)
     end
 
     def self.final_response(response : R) : self
@@ -321,15 +293,11 @@ module Crig
 
     # The call's id: a whole call's own, or a delta's correlator.
     def id : String?
-      @tool_call.try(&.id) || @tool_call_id
+      @tool_call.try(&.id.wire) || @tool_call_id
     end
 
     def message : String?
       @text.try(&.text)
-    end
-
-    def reasoning_content : Crig::Completion::ReasoningContent?
-      @reasoning.try(&.content.first?)
     end
   end
 
@@ -596,27 +564,11 @@ module Crig
       in .text_start?
         @reasoning_item_index = nil
         @text_item_index = nil
-        @canonical_parts.text_start(choice.part_id || @legacy_text_ids.mint, choice.additional_params)
-        if params = choice.additional_params
-          append_text_additional_params(params)
-        end
+        @canonical_parts.text_start(choice.part_id || @legacy_text_ids.mint)
         next_item
       in .text_end?
         @canonical_parts.text_end(choice.part_id || @legacy_text_ids.mint)
         finalize_choice
-        next_item
-      in .text_additional_params?
-        if params = choice.additional_params
-          # A named part carries the extras itself, so a driver can attach them
-          # after the part ended (a reply whose items are only known once all
-          # statements were read).
-          if part_id = choice.part_id
-            @canonical_parts.text_additional_params(part_id, params)
-          else
-            @canonical_parts.text_additional_params(params)
-            append_text_additional_params(params)
-          end
-        end
         next_item
       in .tool_call_delta?
         finalize_choice
@@ -655,17 +607,14 @@ module Crig
       in .reasoning?
         @text_item_index = nil
         @reasoning_item_index = nil
-        reasoning = Crig::Completion::Reasoning.new(
-          choice.reasoning_contents || [choice.reasoning_content || Crig::Completion::ReasoningContent.text("")],
-          choice.reasoning_id
-        )
+        reasoning = choice.reasoning || Crig::Completion::Reasoning.new("")
         @canonical_parts.reasoning_whole(legacy_reasoning_id(choice.reasoning_id), reasoning)
         @assistant_items << Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,
           reasoning: reasoning
         )
         finalize_choice
-        StreamedAssistantContent(R).reasoning(reasoning)
+        StreamedAssistantContent(R).reasoning(reasoning, choice.reasoning_id)
       in .reasoning_start?
         if id = choice.part_id
           @canonical_parts.reasoning_start(id, choice.provider_id)
@@ -724,10 +673,9 @@ module Crig
           existing_text = existing.text
           if existing_text
             combined_text = "#{existing_text.text}#{text}"
-            params = existing_text.additional_params
             @assistant_items[index] = Crig::Completion::AssistantContent.new(
               Crig::Completion::AssistantContent::Kind::Text,
-              text: Crig::Completion::Text.new(combined_text, params),
+              text: Crig::Completion::Text.new(combined_text),
             )
             return
           end
@@ -738,48 +686,13 @@ module Crig
       @text_item_index = @assistant_items.size - 1
     end
 
-    private def append_text_additional_params(additional_params : JSON::Any) : Nil
-      return if additional_params.raw.nil?
-
-      index = if idx = @text_item_index
-                existing = @assistant_items[idx]?
-                existing && existing.kind.text? ? idx : nil
-              end
-
-      unless index
-        @assistant_items << Crig::Completion::AssistantContent.text("")
-        index = @assistant_items.size - 1
-        @text_item_index = index
-      end
-
-      existing = @assistant_items[index]?
-      return unless existing && existing.kind.text?
-
-      text = existing.text
-      return unless text
-
-      if current = text.additional_params
-        Crig::JSONUtils.merge_text_additional_params(current, additional_params)
-      else
-        # Keep a copy: the caller's object may also be a part's params in the
-        # canonical accumulator, and a later merge into either must not mutate
-        # the other.
-        @assistant_items[index] = Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Text,
-          text: Crig::Completion::Text.new(text.text, JSON.parse(additional_params.to_json)),
-        )
-      end
-    end
-
     private def append_reasoning_chunk(id : String?, text : String) : Nil
       if index = @reasoning_item_index
         existing = @assistant_items[index]?
         if existing && existing.kind.reasoning?
           reasoning = existing.reasoning
-          if reasoning && (content = reasoning.content.last?) && content.kind.text?
-            new_content = reasoning.content.dup
-            new_content[-1] = Crig::Completion::ReasoningContent.text("#{content.text}#{text}", content.signature)
-            updated = Crig::Completion::Reasoning.new(new_content, reasoning.id)
+          if reasoning
+            updated = Crig::Completion::Reasoning.new(reasoning.text + text, reasoning.redacted?)
             @assistant_items[index] = Crig::Completion::AssistantContent.new(
               Crig::Completion::AssistantContent::Kind::Reasoning,
               reasoning: updated
@@ -791,10 +704,7 @@ module Crig
 
       @assistant_items << Crig::Completion::AssistantContent.new(
         Crig::Completion::AssistantContent::Kind::Reasoning,
-        reasoning: Crig::Completion::Reasoning.new(
-          [Crig::Completion::ReasoningContent.text(text)],
-          id
-        )
+        reasoning: Crig::Completion::Reasoning.new(text)
       )
       @reasoning_item_index = @assistant_items.size - 1
     end
@@ -831,13 +741,11 @@ module Crig
           tool_call = item.tool_call
           if tool_call
             raw_tool_call = RawStreamingToolCall.new(
-              tool_call.id,
+              tool_call.id.wire,
               tool_call.function.name,
               tool_call.function.arguments,
-              tool_call.provider.try(&.call_id) || tool_call.id,
-              tool_call.provider.try(&.call_id),
-              tool_call.signature,
-              tool_call.additional_params
+              tool_call.id.wire,
+              tool_call.id.provider.try(&.as_str)
             )
             [RawStreamingChoice(R).tool_call(raw_tool_call)]
           else
@@ -846,9 +754,7 @@ module Crig
         in .reasoning?
           reasoning = item.reasoning
           if reasoning
-            reasoning.content.map do |content|
-              RawStreamingChoice(R).reasoning(reasoning.id, content)
-            end
+            [RawStreamingChoice(R).reasoning(reasoning)]
           else
             [] of RawStreamingChoice(R)
           end
@@ -874,7 +780,7 @@ module Crig
         end
       in .reasoning?
         if reasoning = item.reasoning
-          io.print(reasoning.display_text)
+          io.print(reasoning.text)
           io.flush
         end
       in .tool_call?

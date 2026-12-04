@@ -21,13 +21,12 @@ private def hyperbolic_wire_tool_history : Crig::Completion::Request::Completion
     chat_history: [
       Crig::Completion::Message.user("look it up"),
       Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::Assistant,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-          Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({"q":1})))
-            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        ]),
+        Crig::Completion::Message::Role::Assistant, [
+        Crig::Completion::AssistantContent.tool_call("call_1", "lookup", JSON.parse(%({"q":1})))
+          .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
       ),
-      Crig::Completion::Message.tool_result("call_1", "the answer"),
+      Crig::Completion::Message.tool_result(Crig::Completion::CallId.from_wire("call_1"), "lookup", "the answer"),
       Crig::Completion::Message.user("thanks"),
     ],
     tools: [
@@ -59,7 +58,7 @@ describe Crig::Providers::Hyperbolic::CompletionModel do
     posted["messages"].should eq(JSON.parse(%([
       {"role":"user","content":"look it up"},
       {"role":"assistant","content":"[called tool lookup with {\\"q\\":1}]"},
-      {"role":"user","content":[{"type":"text","text":"[tool call_1 result] the answer"},{"type":"text","text":"thanks"}]}
+      {"role":"user","content":[{"type":"text","text":"[tool lookup result] the answer"},{"type":"text","text":"thanks"}]}
     ])))
     posted.as_h.has_key?("tools").should be_false
     response.choice.first.text.not_nil!.text.should eq("plain answer")

@@ -20,8 +20,7 @@ class StreamingAddModel
 
     choice = if turn == 0
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "add_1", "add_1", "add",
+                 Crig::Completion::AssistantContent.tool_call("add_1", "add",
                    JSON.parse(%({"x":17,"y":25})),
                  )
                )

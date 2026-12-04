@@ -15,9 +15,7 @@ class ZeroArgPingModel
     @calls += 1
     choice = if @calls == 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "call_1",
-                   "call_1",
+                 Crig::Completion::AssistantContent.tool_call("call_1",
                    "ping",
                    JSON.parse(%({})),
                  )

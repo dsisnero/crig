@@ -58,17 +58,19 @@ describe "v0.42 response metadata through AgentRun" do
   end
 
   it "labels OpenAI normalized responses at the provider boundary" do
-    raw = JSON.parse(%({"id":"chatcmpl_123","object":"chat.completion","created":1,"model":"gpt-test","choices":[{"index":0,"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}]}))
-    response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(raw).to_completion_response(raw)
+    raw = %({"id":"chatcmpl_123","object":"chat.completion","created":1,"model":"gpt-test","choices":[{"index":0,"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}]})
+    response = ChatNativeHistory.decode(ChatNativeHistory.wire(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "gpt-test"), [raw])
 
+    response.origin.provider.should eq("openai")
+    response.origin.api.as_str.should eq("openai.chat")
     response.provider.should eq("openai")
-    response.metadata.raw.should eq(raw)
-    response.response_id.should eq("chatcmpl_123")
+    response.raw.should eq(JSON.parse(raw))
+    response.origin.response_id.should eq("chatcmpl_123")
     response.message_id.should be_nil
-    response.metadata.model.should eq("gpt-test")
-    response.metadata.finish_reason.not_nil!.kind.stop?.should be_true
+    response.origin.response_model.should eq("gpt-test")
+    response.finish_reason.not_nil!.kind.stop?.should be_true
 
-    compatible_response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(raw).to_completion_response(raw, "together")
+    compatible_response = ChatNativeHistory.decode(ChatNativeHistory.wire(Crig::Providers::OpenAI::Wire::Dialects::TOGETHER, "gpt-test"), [raw])
     compatible_response.provider.should eq("together")
   end
 

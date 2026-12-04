@@ -14,8 +14,8 @@ describe "Gemini function-call responses" do
   it "preserves the provider correlation ID on normalized tool calls" do
     tool_call = gemini_unary(gemini_function_call_response("call-123").to_json).choice.first.tool_call.not_nil!
 
-    tool_call.id.should eq("call-123")
-    tool_call.local?.should be_false
+    tool_call.id.wire.should eq("call-123")
+    tool_call.id.local?.should be_false
     tool_call.native.try(&.item).try(&.["functionCall"]).try(&.["id"]).should eq(JSON::Any.new("call-123"))
   end
 

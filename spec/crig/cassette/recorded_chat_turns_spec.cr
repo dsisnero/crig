@@ -132,11 +132,11 @@ describe "Crig::Cassette recorded OpenAI Chat turns" do
       {call, "openai/raw_capture_matrix/chat_tool_call_raw_round_trips_typed"},
       {streamed_call, "openai/raw_stream_capture_matrix/chat_tool_call_stream_raw_round_trips_typed"},
     }.each do |recorded_call, cassette|
-      recorded_call.local?.should be_false
+      recorded_call.id.local?.should be_false
       call_id = recorded_call.id
-      recorded_call.native.try(&.item["id"]).should eq(call_id)
-      recorded_reply_body(cassette).should contain(%("id":"#{call_id}"))
-      recorded_call.wire_call_id.should eq(call_id)
+      recorded_call.native.try(&.item["id"]).should eq(call_id.wire)
+      recorded_reply_body(cassette).should contain(%("id":"#{call_id.wire}"))
+      recorded_call.id.wire.should eq(call_id.wire)
     end
 
     call.function.name.should eq("ping")

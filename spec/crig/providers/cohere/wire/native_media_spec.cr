@@ -28,7 +28,7 @@ describe "Cohere native history and media originals" do
   end
 
   it "user_content_and_results_are_cohere_messages" do
-    call = CM::ToolCall.new("call_1", CM::ToolFunction.new("lookup", JSON.parse(%({"q":"rig"}))))
+    call = CM::ToolCall.from_wire("call_1", CM::ToolFunction.new("lookup", JSON.parse(%({"q":"rig"}))))
     history = [CM::Message.system("be brief"), CM::Message.user([CM::UserContent.text("look"), CM::UserContent.image_base64("aGk=", CM::ImageMediaType::PNG), CM::UserContent.image_url("https://rig.rs/a.png"), CM::UserContent.document_text("notes", CM::DocumentMediaType::TXT)]),
                CM::Message.from(call), CM::Message.user([CM::UserContent.new(CM::UserContent::Kind::ToolResult, tool_result: call.result([CM::ToolResultContent.text("found"), CM::ToolResultContent.json(JSON.parse(%({"n":1})))])), CM::UserContent.text("thanks")]), CM::Message.user("next")]
     wire = MN::W::NativeChat.new(MN::W::CohereConfig.new("key"), "command-a-vision-07-2025")
@@ -47,7 +47,7 @@ describe "Cohere native history and media originals" do
 
   it "images_are_downgraded_for_what_each_model_reads" do
     image = CM::Image.base64("iVBORw0KGgo=", CM::ImageMediaType::PNG)
-    call = CM::ToolCall.new("call_1", CM::ToolFunction.new("shot", JSON.parse("{}")))
+    call = CM::ToolCall.from_wire("call_1", CM::ToolFunction.new("shot", JSON.parse("{}")))
     history = [CM::Message.user([CM::UserContent.text("look"), CM::UserContent.new(CM::UserContent::Kind::Image, image: image)]),
                CM::Message.assistant(CM::AssistantMessage.new([CM::AssistantContent.new(CM::AssistantContent::Kind::Image, image: image), CM::AssistantContent.new(CM::AssistantContent::Kind::ToolCall, tool_call: call)], CM::Origin.new("gemini.generate_content", "gemini", "gemini-3"), CM::StopReason.tool_use)),
                CM::Message.from(call.result([CM::ToolResultContent.new(CM::ToolResultContent::Kind::Image, image: image)])), CM::Message.user("next")]

@@ -11,8 +11,7 @@ class OptionalRepeatModel
     @calls += 1
     choice = if @calls == 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "rep_1", "rep_1", "repeat_text",
+                 Crig::Completion::AssistantContent.tool_call("rep_1", "repeat_text",
                    JSON.parse(%({"text":"banana","times":3}))
                  )
                )

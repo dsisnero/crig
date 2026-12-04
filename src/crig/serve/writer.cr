@@ -79,7 +79,7 @@ module Crig
 
         @turn.write_call(
           @items,
-          Crig::Completion::ToolCall.new(
+          Crig::Completion::ToolCall.from_wire(
             "",
             Crig::Completion::ToolFunction.new(name, arguments),
           ),

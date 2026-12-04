@@ -183,18 +183,6 @@ crig/providers/openai/wire/transcription_wire.cr | TranscriptionResponse.from_js
 crig/providers/openai/wire/transcription_wire.cr | OpenAIConfig.from_json_value(value["provider"]), value["model"].as_s) | Stored provider configuration read-back, not a reply frame.
 crig/providers/openai/wire/transcription_wire.cr | JSON.parse(string) | The transcription wire's own stored form (`from_json` of the wire), not a reply.
 
-# --- crig/providers/openrouter/streaming.cr
-crig/providers/openrouter/streaming.cr | JSON.parse(combined_args) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
-crig/providers/openrouter/streaming.cr | StreamingDelta.from_json_value(hash["delta"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openrouter/streaming.cr | JSON.parse(raw_arguments) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
-crig/providers/openrouter/streaming.cr | StreamingCompletionChunk.from_json_value(JSON.parse(data)) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
-crig/providers/openrouter/streaming.cr | StreamingChoice.from_json_value(entry) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openrouter/streaming.cr | ErrorResponse.from_json(error.to_json) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openrouter/streaming.cr | ReasoningDetails.from_json_value(entry) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openrouter/streaming.cr | StreamingToolCall.from_json(entry.to_json) }) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openrouter/streaming.cr | Usage.from_json(usage.to_json) }, | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openrouter/streaming.cr | JSON.parse("null") | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
-crig/providers/openrouter/streaming.cr | JSON.parse(data) | OpenRouter's classifier: a `data:` payload becomes a chunk, and the call arguments it carries are the call's own.
 
 # --- crig/providers/voyageai/wire/embeddings.cr
 crig/providers/voyageai/wire/embeddings.cr | EmbeddingReply.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
@@ -204,7 +192,6 @@ crig/providers/voyageai/wire/rerank_decoder.cr | VoyageAI::RerankApiResponse.fro
 
 # --- crig/streaming.cr
 crig/streaming.cr | JSON.parse("null")) | The stream vocabulary's own literal (or a typed param re-encoded): no provider bytes cross here.
-crig/streaming.cr | JSON.parse(additional_params.to_json)), | The stream vocabulary's own literal (or a typed param re-encoded): no provider bytes cross here.
 
 # --- crig/wire/json_decoder.cr
 crig/wire/json_decoder.cr | EndT.from_json(text) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.

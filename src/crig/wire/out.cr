@@ -42,11 +42,7 @@ module Crig
         @shared.fold.record_message_id(id)
       end
 
-      # Name the issuer of the reply's reasoning, for a fold that keeps one (a
       # completion's reply). Another operation's decoder never calls it.
-      def issued_by(issuer : Crig::Completion::Issuer) : Nil
-        @shared.fold.issued_by(issuer)
-      end
 
       # The completion writer (upstream `Out<'id, Completion>`).
       #
@@ -59,10 +55,6 @@ module Crig
 
       def write_text(slot : Int32, text : String) : Nil
         @shared.fold.write_text(@shared.items, slot, text)
-      end
-
-      def text_params(slot : Int32, additional_params : JSON::Any) : Nil
-        @shared.fold.text_params(@shared.items, slot, additional_params)
       end
 
       def end_text(slot : Int32) : Nil
@@ -123,15 +115,9 @@ module Crig
 
       # Attach a signature and metadata to the buffered call the provider
       # names `provider_id`; what it already has wins.
-      def decorate_pending(provider_id : String, signature : String?, additional_params : JSON::Any?) : Nil
-        @shared.fold.decorate_pending(provider_id, signature, additional_params)
-      end
 
       # Attach a signature and metadata to the buffered call at `index`; the
       # incoming values win.
-      def decorate_pending_at(index : Int32, signature : String?, additional_params : JSON::Any?) : Nil
-        @shared.fold.decorate_pending_at(index, signature, additional_params)
-      end
 
       # Close the buffered call at `index`: it becomes visible.
       def close_pending(index : Int32, if_malformed : Crig::Operation::IfMalformed = Crig::Operation::IfMalformed::Fail) : Nil
@@ -145,10 +131,6 @@ module Crig
 
       def push_arguments(slot : Int32, fragment : String) : Nil
         @shared.fold.push_arguments(slot, fragment)
-      end
-
-      def decorate_call(slot : Int32, signature : String?, additional_params : JSON::Any?) : Nil
-        @shared.fold.decorate_call(slot, signature, additional_params)
       end
 
       def close_call(slot : Int32) : Nil

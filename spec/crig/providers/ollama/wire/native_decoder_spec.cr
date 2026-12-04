@@ -105,7 +105,7 @@ describe "Ollama native streaming originals" do
     end
     records = calls.map { |call| ON.record(JSON::Any.new({"tool_calls" => JSON::Any.new([call])})) } + [ON.done]
     response = ON.decode(records, true)
-    response.tool_calls.map(&.id).should eq(%w[call_a call_b])
+    response.tool_calls.map(&.id.wire).should eq(%w[call_a call_b])
     response.tool_calls[0].function.name.should eq("weather")
     response.tool_calls[1].function.arguments["city"].as_s.should eq("Rome")
     response.finish_reason.try(&.kind.tool_calls?).should be_true
@@ -121,7 +121,7 @@ describe "Ollama native streaming originals" do
     response.tool_calls.size.should eq(2)
     response.tool_calls[0].function.arguments.should eq(JSON.parse(%({"x":1})))
     response.tool_calls[1].function.arguments.as_h.should be_empty
-    response.tool_calls.all?(&.local?).should be_true
+    response.tool_calls.all?(&.id.local?).should be_true
   end
 
   it "maps stop and length and preserves unknown reasons as failed turns" do

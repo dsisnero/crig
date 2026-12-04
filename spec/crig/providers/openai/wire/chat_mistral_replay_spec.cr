@@ -112,7 +112,7 @@ describe "Mistral Chat target-aware replay" do
 
   it "keeps a whole foreign call id and refuses video" do
     long = "toolu_01ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij"
-    call = MiRC::ToolCall.new(long, MiRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
+    call = MiRC::ToolCall.from_wire(long, MiRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
     block = MiRC::AssistantContent.new(MiRC::AssistantContent::Kind::ToolCall, tool_call: call)
     result = MiRC::UserContent.new(MiRC::UserContent::Kind::ToolResult, tool_result: call.result([MiRC::ToolResultContent.text("found")]))
     body = mistral_replay_body([

@@ -21,7 +21,7 @@ describe "pinned Interactions native history originals" do
   end
 
   it "keeps stored results without a declared tool and drops orphans otherwise" do
-    result = IN::C::Message.from(IN::C::ToolResult.new("c_1", "add", [IN::C::ToolResultContent.text("18")], IN::C::ProviderCallId.new("c_1")))
+    result = IN::C::Message.from(IN::C::ToolResult.new(Crig::Completion::CallId.from_wire("c_1"), "add", [IN::C::ToolResultContent.text("18")]))
     body = IN.sent(IN.request([result], JSON.parse(%({"previous_interaction_id":"int_0"}))))
     body["input"].should eq(JSON.parse(%([{"type":"function_result","name":"add","call_id":"c_1","result":"18"}])))
     IN.sent(IN.request([result, IN::C::Message.user("next")]))["input"].as_a.none? { |step| step["type"].as_s == "function_result" }.should be_true

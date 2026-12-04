@@ -26,20 +26,20 @@ private def cohere_messages(body : CohereBody) : Array(JSON::Any)
 end
 
 private def cohere_call_message(id : String, provider : String? = nil) : Crig::Completion::Message
+  identity = provider ? Crig::Completion::CallId.from_wire(provider) : Crig.spec_local_call_id(id)
   call = Crig::Completion::ToolCall.new(
-    provider || id,
+    identity,
     Crig::Completion::ToolFunction.new("add", JSON.parse(%({"a":1}))),
-    local: provider.nil?,
   )
   Crig::Completion::Message.from(call)
 end
 
 private def cohere_result_message(id : String, provider : String? = nil) : Crig::Completion::Message
+  identity = provider ? Crig::Completion::CallId.from_wire(provider) : Crig.spec_local_call_id(id)
   result = Crig::Completion::ToolResult.new(
-    provider || id,
+    identity,
     "add",
     [Crig::Completion::ToolResultContent.text("5")],
-    local: provider.nil?,
   )
   Crig::Completion::Message.from(result)
 end

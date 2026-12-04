@@ -31,15 +31,13 @@ class StreamingStructuredModel
 
     choice = if turn == 0
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "add_1", "add_1", "add",
+                 Crig::Completion::AssistantContent.tool_call("add_1", "add",
                    JSON.parse(%({"x":19,"y":23})),
                  )
                )
              else
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "out_1", "out_1", "final_result",
+                 Crig::Completion::AssistantContent.tool_call("out_1", "final_result",
                    JSON.parse(%({"answer":42,"explanation":"short"})),
                  )
                )

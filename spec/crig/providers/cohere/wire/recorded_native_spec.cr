@@ -49,7 +49,7 @@ describe "pinned Cohere recorded acceptance corpus" do
           encoded.should_not be_nil
           response.choice.each do |part|
             if call = part.tool_call
-              encoded.as(JSON::Any)["tool_calls"].as_a.any? { |item| item["id"].as_s == ids.spell(call) }.should be_true
+              encoded.as(JSON::Any)["tool_calls"].as_a.any? { |item| item["id"].as_s == ids.spell(call.id) }.should be_true
             elsif part.kind.text? && (native = part.native_item)
               item = native.as_h.dup
               item.delete("citations")

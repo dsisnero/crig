@@ -143,7 +143,7 @@ module Crig::Providers::OpenAI
         ])
 
         text.try(&.text).should eq("hi")
-        text.try(&.additional_params).should be_nil
+        ResponsesCitationFixtures.annotations_of(text).should eq([] of JSON::Any)
       end
 
       it "publishes a message stated only by snapshots, with its annotations" do

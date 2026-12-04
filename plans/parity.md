@@ -6,15 +6,22 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 6B.5 — Gemini native Interactions round trips
-  (2026-12-03): new/stored/resumed public HTTP, native indexed history/options,
-  real agent feedback, originals/corpus and typed reader/converter retirement.
+- **Last landed:** feature 6C.1 — canonical identity and reasoning storage
+  (2026-12-04): tagged `CallId` migration finished with its consumers, the
+  reasoning `ReasoningContent`/`Issuer`/`SealedReasoning` stack and the dead
+  typed converters retired, canonical text/reasoning/tool-item storage with
+  provider items, the typed Responses chat re-pointed at the pinned `WireIds`,
+  and the provider-replay guard `spec/crig/provider_replay_adoption_spec.cr`.
 - **Current focus:** Phase 6 — canonical storage and global adoption signoff.
-  The 6B family queue is complete; core storage/identity retirement and the
-  provider-reader guard remain 6C.
-- **Next up:** **6C — Canonical storage and Phase 6 signoff**: finish current
-  native message/response shapes and identities with actual consumers, retire
-  obsolete metadata/issuer/positional paths and pass both global adoption guards.
+  6C.1 landed; the remaining 6C slices are the typed Responses encoder
+  retirement, `ResponseIdentity`/`Finish` `message_id` retirement and the
+  Phase 6 ledger/deferred-row audit before signoff.
+- **Next up:** **6C.2 — retire the typed Responses encoder and the message-id
+  axis**: move the websocket session onto the native `ResponsesInput`/`ResponsesBody`,
+  drop `message_id` from `ResponseIdentity`/`Finish`/`CompletionResponse` with
+  their consumers, then audit every Phase 6 ledger/deferred row, update all three
+  live plans and inventory, run the four gates and both global guards, and only
+  then activate Phase 7.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -30,7 +37,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **not started** — whole 6C feature: canonical storage/identity retirement, actual consumers and global guards |
+| [Next: Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **in progress** — 6C.1 landed (identity/reasoning storage, typed-converter retirement, provider guard); 6C.2 and signoff remain |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
@@ -50,20 +57,28 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Checkpoint — 2026-12-03:** feature 6B.5 is complete. Both Interactions wires
-use native preparation/replay and a raw indexed decoder; create maps portable
-options and resume refuses unsendable fields. New/stored/resumed public HTTP,
-real agent tool feedback, saved native history, cursor encoding, citations and
-partial recovery pass exact originals and all 13 applicable recording files.
-The duplicate typed request/step/content/delta/event readers, issuer, metadata
-envelope and positional helper are retired. Both examples use raw JSON.
-Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
+**Active checkpoint — 2026-12-04:** 6C.1 is complete and committed. The tree
+holds one call identity (`CallId` provider/local) everywhere, reasoning stores
+text/redaction with its provider item, the retired `ReasoningContent`,
+`Issuer`, `SealedReasoning`, `Thoughts` and dead typed converters are gone, and
+`spec/crig/provider_replay_adoption_spec.cr` guards that no provider encoder
+reads a stored provider item outside `replay` (one registered entry: the typed
+Responses encoder in `responses_api.cr`). Read
+[the 6C handoff](parity/next/core-storage-phase6-signoff.md) for the remaining
+6C.2 work: retire that encoder (websocket onto the native `ResponsesInput`/
+`ResponsesBody`), then retire `message_id` from `ResponseIdentity`/`Finish`/
+`CompletionResponse` with their consumers.
+
+**History — 2026-12-03:** feature 6B.5 landed native Interactions
+new/stored/resumed HTTP, indexed history/options, real agent feedback, exact
+originals/corpus and the typed reader retirement. Preserve unrelated
+`.env.enc.json` and `shard.lock`; never stage either.
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 6C — Canonical storage and Phase 6 signoff.**
+**Pick up next: 6C.2 — typed Responses encoder and message-id retirement.**
 Follow [the complete handoff](parity/next/core-storage-phase6-signoff.md).
 Audit the actual core storage and provider readers against the pin, complete
 native message/response serde and identities, retire the remaining old paths
@@ -73,14 +88,11 @@ planning. Full-width provider JSON/Usage and independent strict media replies
 remain Phase 9; nested effect history remains Phase 14; missing SDKs remain
 Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
-All four gates and no-codegen build pass: 789 lint files, 5,700 examples,
-4,066 inventory rows. Logs: `temp/verification/gemini-interactions-gates-2026-12-03.log`
-and `gemini-interactions-build-2026-12-03.log` in that directory. System-disk
-exhaustion required an off-volume temporary RAM cache with debug symbols
-disabled; all tests/probes ran unchanged. The RAM disk is removed after checks.
-Inventory: 3,551 ported / 167 divergences / 348 missing; ceiling 342.
-Twenty exact rows close; the bounded usage projection is characterized and
-registered without claiming the full-width row.
+All four gates and the no-codegen build pass: 791 lint files, 5,447 examples,
+4,066 inventory rows (3,551 ported / 167 divergences / 348 missing; ceiling
+342). System-disk exhaustion keeps the compiler cache on an off-volume RAM disk
+with debug symbols disabled; every test and probe ran unchanged, and the RAM
+volume is detached after the gates.
 
 ### Work size and execution rule
 
@@ -109,7 +121,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **789 lint files; 5,700 examples; 4,066 inventory rows**.
+Last measured green: **791 lint files; 5,447 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

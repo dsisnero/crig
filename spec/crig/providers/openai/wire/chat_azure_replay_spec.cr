@@ -64,7 +64,7 @@ describe "Azure OpenAI Chat target-aware replay" do
 
   it "pairs a foreign long call id with its result untouched" do
     long = "toolu_01ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij"
-    call = AzRC::ToolCall.new(long, AzRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
+    call = AzRC::ToolCall.from_wire(long, AzRC::ToolFunction.new("lookup", JSON.parse(%({"q":1}))))
     block = AzRC::AssistantContent.new(AzRC::AssistantContent::Kind::ToolCall, tool_call: call)
     result = AzRC::UserContent.new(AzRC::UserContent::Kind::ToolResult, tool_result: call.result([AzRC::ToolResultContent.text("found")]))
     body = azure_replay_body([AzRC::Message.user("q"), azure_replay_turn([block], "other", AzRC::StopReason.tool_use), AzRC::Message.user([result])])

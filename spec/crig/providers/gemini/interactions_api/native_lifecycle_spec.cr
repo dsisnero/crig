@@ -54,7 +54,7 @@ describe "Interactions lifecycle and stored-history originals" do
   end
 
   it "sends multipart results to Gemini 2 as one string" do
-    call = IL::C::ToolCall.new("c_1", IL::C::ToolFunction.new("read", JSON.parse("{}")), provider: IL::C::ProviderCallId.new("c_1"))
+    call = IL::C::ToolCall.from_wire("c_1", IL::C::ToolFunction.new("read", JSON.parse("{}")))
     [[IL::C::ToolResultContent.text("line one"), IL::C::ToolResultContent.text("line two")], [IL::C::ToolResultContent.text("line one"), IL::C::ToolResultContent.image_base64("aW1n", IL::C::ImageMediaType::PNG)]].each do |parts|
       request = IL.request([IL::C::Message.user("q"), IL::C::Message.from(call), IL::C::Message.from(call.result(parts)), IL::C::Message.user("next")])
       request.tools << IL::C::ToolDefinition.new("read", "read", JSON.parse("{}"))

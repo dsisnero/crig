@@ -213,8 +213,8 @@ describe Crig::Providers::Cohere::NativeChat do
 
     calls = finish.choice.compact_map { |part| part.kind.tool_call? ? part.tool_call : nil }
     calls.size.should eq(1)
-    calls[0].id.should eq("call_1")
-    calls[0].local?.should be_false
+    calls[0].id.wire.should eq("call_1")
+    calls[0].id.local?.should be_false
     calls[0].function.name.should eq("add")
     calls[0].function.arguments.should eq(JSON.parse(%({"a":1})))
     finish.finish_reason.try(&.kind.tool_calls?).should be_true
@@ -291,7 +291,7 @@ describe Crig::Providers::Cohere::NativeChat do
     finish = stream.finish
 
     finish.tool_calls.size.should eq(1)
-    finish.tool_calls.first.local?.should be_true
+    finish.tool_calls.first.id.local?.should be_true
     finish.tool_calls.first.function.arguments_value.should eq(JSON.parse(%({"a":1})))
     finish.response_id.should eq("reply-nameless")
   end

@@ -55,13 +55,12 @@ describe "OpenAI Chat wire OpenRouter finalization and compatibility" do
     history = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::User,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-            Crig::Completion::UserContent.image_url(
-              "https://x.invalid/a.png",
-              detail: Crig::Completion::ImageDetail::High,
-            ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          ]),
+          Crig::Completion::Message::Role::User, [
+          Crig::Completion::UserContent.image_url(
+            "https://x.invalid/a.png",
+            detail: Crig::Completion::ImageDetail::High,
+          ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
         ),
       ],
     )
@@ -76,13 +75,12 @@ describe "OpenAI Chat wire OpenRouter finalization and compatibility" do
     history = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::User,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-            Crig::Completion::UserContent.image_url(
-              "https://x.invalid/a.png",
-              detail: Crig::Completion::ImageDetail::High,
-            ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          ]),
+          Crig::Completion::Message::Role::User, [
+          Crig::Completion::UserContent.image_url(
+            "https://x.invalid/a.png",
+            detail: Crig::Completion::ImageDetail::High,
+          ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
         ),
       ],
     )

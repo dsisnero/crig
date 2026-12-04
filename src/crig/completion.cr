@@ -407,13 +407,7 @@ module Crig
     def self.reasoning_text(reasoning : Reasoning?) : String
       return "" unless reasoning
 
-      reasoning.content.compact_map do |content|
-        case content.kind
-        in .text?                  then content.text
-        in .summary?               then content.summary
-        in .encrypted?, .redacted? then nil
-        end
-      end.join
+      reasoning.text
     end
 
     # Whether a turn delivered an answer: real text, a tool call or an image
@@ -471,7 +465,6 @@ require "./completion/wire_response_metadata"
 require "./completion/provider_capabilities"
 require "./completion/message"
 require "./completion/message_helpers"
-require "./completion/issuer"
 require "./completion/native/api"
 require "./completion/native/origin"
 require "./completion/native/fingerprint"
@@ -480,7 +473,6 @@ require "./completion/native/opaque"
 require "./completion/native/stop_reason"
 require "./completion/assistant_message"
 require "./completion/turn_failure"
-require "./completion/sealed_reasoning"
 require "./completion/request"
 require "./completion/cache_rates"
 require "./completion/cache_cost"

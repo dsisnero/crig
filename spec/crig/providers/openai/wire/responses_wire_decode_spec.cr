@@ -122,8 +122,8 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
       streamed.choice.first.tool_call.try(&.function.name).should eq("lookup")
       streamed.choice.first.tool_call.try(&.function.arguments)
         .should eq(unary.choice.first.tool_call.try(&.function.arguments))
-      streamed.choice.first.tool_call.try(&.provider).try(&.call_id)
-        .should eq(unary.choice.first.tool_call.try(&.provider).try(&.call_id))
+      streamed.choice.first.tool_call.try(&.id.wire)
+        .should eq(unary.choice.first.tool_call.try(&.id.wire))
       streamed.usage.should eq(unary.usage)
       streamed.response_id.should eq(unary.response_id)
     end
@@ -282,7 +282,7 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
 
       reasoning = response.choice.first.reasoning
       reasoning.try(&.native).try(&.item["id"].as_s).should eq("rs_1")
-      reasoning.try(&.content.compact_map(&.text)).should eq(["thinking"])
+      reasoning.try(&.text).should eq("thinking")
     end
   end
 end
@@ -400,8 +400,8 @@ describe "the Responses stream's restatements (upstream #2639)" do
     choices.any? { |choice| choice.event.try(&.content).try(&.tool_call).try(&.function.name) == "sum" }.should be_true
 
     # A closed reasoning part reaches the legacy surface as its whole block.
-    blocks = choices.compact_map { |choice| choice.event.try(&.content).try(&.reasoning).try(&.content) }
+    blocks = choices.compact_map { |choice| choice.event.try(&.content).try(&.reasoning) }
     blocks.size.should eq(1)
-    blocks.first.first.text.should eq("step 1")
+    blocks.first.text.should eq("step 1")
   end
 end

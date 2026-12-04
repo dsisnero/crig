@@ -47,7 +47,7 @@ describe Crig::Providers::OpenAI::CompletionModel do
     reasoning = response.choice.find(&.kind.reasoning?)
 
     reasoning.should_not be_nil
-    reasoning.not_nil!.reasoning.not_nil!.display_text.should eq("private chain")
+    reasoning.not_nil!.reasoning.not_nil!.text.should eq("private chain")
     response.choice.any?(&.kind.text?).should be_true
     http.close
     server.requests.size.should eq(1)

@@ -18,7 +18,7 @@ describe "an out-of-tree completion decoder" do
 
     response.text.should eq("Adding and multiplying.")
     response.tool_calls.map do |call|
-      {call.id, call.function.name.to_s, call.function.arguments}
+      {call.id.wire, call.function.name.to_s, call.function.arguments}
     end.should eq([
       {"call_a", "add", JSON.parse(%({"a":1,"b":2}))},
       {"call_b", "multiply", JSON.parse(%({"x":2,"y":3}))},

@@ -12,29 +12,16 @@ module Crig
       include JSON::Serializable
 
       property text : String
-      getter additional_params : JSON::Any?
 
-      def initialize(@text : String, additional_params : JSON::Any? = nil)
-        @additional_params = AdditionalParams.normalize(additional_params)
+      def initialize(@text : String)
       end
 
       def self.new(pull : JSON::PullParser)
-        text = ""
-        add_params = nil.as(JSON::Any?)
-        native = nil.as(Native?)
-        citations = nil.as(Citations?)
-
-        pull.read_object do |key|
-          case key
-          when "citations"         then citations = Citations.lenient(pull.read_raw)
-          when "native"            then native = Native.lenient(pull.read_raw)
-          when "text"              then text = pull.read_string
-          when "additional_params" then add_params = JSON::Any.new(pull)
-          else                          pull.skip
-          end
-        end
-
-        value = new(text, add_params)
+        object = StoredObject.new(pull, "Text must be a JSON object")
+        text = object.required("text", String, "Text requires text")
+        native = object.raw("native").try { |raw| Native.lenient(raw) }
+        citations = object.raw("citations").try { |raw| Citations.lenient(raw) }
+        value = new(text)
 
         value.native = native
         value.stored_citations = citations
@@ -57,9 +44,6 @@ module Crig
         end
         json.field "text", @text
         json.field "citations", @stored_citations if @stored_citations
-        if params = @additional_params
-          json.field "additional_params", params
-        end
       end
     end
   end

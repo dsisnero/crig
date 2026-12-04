@@ -155,7 +155,7 @@ describe "Custom Responses native replay" do
   it "uses configured strict wire tools and normalizes foreign call/result pairs" do
     wire = custom_responses_config(CURContract::Openai).responses("gpt-4o").with_tool(Crig::Providers::OpenAI::ResponsesToolDefinition.function("lookup", "lookup", JSON.parse(%({"type":"object","properties":{"q":{"type":"string"}}}))))
     call = CURC::AssistantContent.tool_call("bad id|item!", "lookup", JSON.parse(%({"q":"hi"})))
-    result = CURC::UserContent.tool_result("bad id|item!", "done")
+    result = Crig.spec_tool_result("bad id|item!", "done")
     request = CURC::Request::CompletionRequest.new(chat_history: [CURC::Message.user("q"), custom_responses_turn([call], "foreign"), CURC::Message.user([result])])
     body = custom_responses_body(request, wire)
     body["input"][1]["call_id"].as_s.should eq("bad_id_item")
@@ -163,7 +163,7 @@ describe "Custom Responses native replay" do
     body["tools"][0]["strict"].as_bool.should be_true
     body["tools"][0]["parameters"]["additionalProperties"].as_bool.should be_false
     body["tools"][0]["parameters"]["required"].should eq(JSON.parse(%(["q"])))
-    continuation = CURC::Request::CompletionRequest.new(chat_history: [CURC::Message.user([CURC::UserContent.tool_result("call_1", "done")])], additional_params: JSON.parse(%({"previous_response_id":"resp_0","input":[{"type":"future","raw":true}],"model":"raw","stream":true})))
+    continuation = CURC::Request::CompletionRequest.new(chat_history: [CURC::Message.user([Crig.spec_tool_result("call_1", "done")])], additional_params: JSON.parse(%({"previous_response_id":"resp_0","input":[{"type":"future","raw":true}],"model":"raw","stream":true})))
     raw = custom_responses_body(continuation, wire)
     raw["input"].should eq(JSON.parse(%([{"type":"future","raw":true}])))
     raw["model"].as_s.should eq("raw")

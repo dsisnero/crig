@@ -70,7 +70,11 @@ describe Crig::Completion::Request::CompletionRequestBuilder do
 
     request.record_telemetry_content.should be_true
 
-    replay = request.replayable_to([Crig::Completion::Issuer.new("openai")])
+    target = Crig::Providers::OpenAI::OpenAIConfig.with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "k")
+      .with_base_url("https://example.invalid")
+      .chat("m-1")
+      .replay_target
+    replay = request.replayable_to(target)
     replay.record_telemetry_content.should be_true
   end
 

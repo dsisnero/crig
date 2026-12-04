@@ -55,7 +55,7 @@ describe "xAI native Responses API" do
   end
 
   it "replays call handles for stored user tool results" do
-    request = XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.tool_result("tool_1", "result payload")], additional_params: JSON.parse(%({"previous_response_id":"resp_1"})))
+    request = XAC::Request::CompletionRequest.new(chat_history: [XAC::Message.tool_result(Crig::Completion::CallId.from_wire("tool_1"), "tool", "result payload")], additional_params: JSON.parse(%({"previous_response_id":"resp_1"})))
     item = xai_api_body(request)["input"][0]
     item["type"].as_s.should eq("function_call_output")
     item["call_id"].as_s.should_not be_empty
@@ -73,7 +73,7 @@ describe "xAI native Responses API" do
   end
 
   it "sends results before user text while preserving the user text order" do
-    result = XAC::ToolResult.new("call-id", "tool", [XAC::ToolResultContent.json(JSON.parse(%({"ok":true})))])
+    result = XAC::ToolResult.new(Crig::Completion::CallId.from_wire("call-id"), "tool", [XAC::ToolResultContent.json(JSON.parse(%({"ok":true})))])
     user = XAC::Message.user([XAC::UserContent.text("before"), XAC::UserContent.new(XAC::UserContent::Kind::ToolResult, tool_result: result), XAC::UserContent.text("after")])
     input = xai_api_body(XAC::Request::CompletionRequest.new(chat_history: [user], additional_params: JSON.parse(%({"conversation":"conv_1"}))))["input"].as_a
     # Pinned history.rs::close sends results first, before the user text.

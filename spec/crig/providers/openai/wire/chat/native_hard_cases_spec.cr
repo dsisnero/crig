@@ -44,9 +44,9 @@ describe "Chat native hard cases (pinned hard_case_tests.rs)" do
     response = CNHard.decode(CNHard.wire, frames + [CNHard.chunk(JSON.parse("{}"), "tool_calls"), "[DONE]"], true)
     calls = response.choice.compact_map(&.tool_call)
     calls.size.should eq(2)
-    calls[0].id.should eq("call_same")
-    calls[0].local?.should be_false
-    calls[1].local?.should be_true
+    calls[0].id.wire.should eq("call_same")
+    calls[0].id.local?.should be_false
+    calls[1].id.local?.should be_true
     calls[1].id.should_not eq(calls[0].id)
   end
 end

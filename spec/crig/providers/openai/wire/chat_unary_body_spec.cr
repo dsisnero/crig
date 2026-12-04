@@ -79,7 +79,7 @@ describe "OpenAI Chat wire unary replies" do
     calls.size.should eq(1)
     calls.first.function.name.should eq("ping")
     calls.first.function.arguments.should eq(JSON.parse("{}"))
-    calls.first.id.should eq("call_1")
+    calls.first.id.wire.should eq("call_1")
     chat_calls(streamed).first.function.name.should eq("ping")
     buffered.finish_reason.should eq(Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::ToolCalls))
   end

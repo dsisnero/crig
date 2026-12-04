@@ -1007,17 +1007,12 @@ class FakeStreamingAgentModel
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
                  Crig::Completion::AssistantContent.new(
                    Crig::Completion::AssistantContent::Kind::Reasoning,
-                   reasoning: Crig::Completion::Reasoning.new(
-                     [Crig::Completion::ReasoningContent.summary("step one")],
-                     "r1",
-                   ),
+                   reasoning: Crig::Completion::Reasoning.new("step one"),
                  )
                )
              in .tool_call?
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "tool-1",
-                   "call_1",
+                 Crig::Completion::AssistantContent.tool_call("call_1",
                    "weather",
                    JSON.parse(%({"city":"Denver"})),
                  )
@@ -1058,8 +1053,7 @@ class FakeMultiTurnStreamingModel
 
     choice = if turn < @tool_call_turns
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "tool_call_1",
+                 Crig::Completion::AssistantContent.tool_call(
                    "call_1",
                    "missing_tool",
                    JSON.parse(%({"input":"value"})),
@@ -1107,14 +1101,12 @@ class FakeConcurrentToolTurnStreamingModel
 
     choice = if turn.zero?
                Crig::OneOrMany(Crig::Completion::AssistantContent).many([
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "tool_call_1",
+                 Crig::Completion::AssistantContent.tool_call(
                    "call_1",
                    "tool_one",
                    JSON.parse(%({"input":"one"})),
                  ),
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "tool_call_2",
+                 Crig::Completion::AssistantContent.tool_call(
                    "call_2",
                    "tool_two",
                    JSON.parse(%({"input":"two"})),
@@ -1157,8 +1149,7 @@ class FakeMultiTurnPromptModel
 
     choice = if turn < @tool_call_turns
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "tool_call_1",
+                 Crig::Completion::AssistantContent.tool_call(
                    "call_1",
                    "missing_tool",
                    JSON.parse(%({"input":"value"})),

@@ -19,7 +19,7 @@ describe "OpenAI Responses top-level reasoning" do
       Crig::Completion::AssistantContent::Kind::Reasoning,
       Crig::Completion::AssistantContent::Kind::Text,
     ])
-    choice.first.reasoning.not_nil!.display_text.should eq("thinking through the answer")
+    choice.first.reasoning.not_nil!.text.should eq("thinking through the answer")
   end
 
   it "accepts a reasoning-only response" do

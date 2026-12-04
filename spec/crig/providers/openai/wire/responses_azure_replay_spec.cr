@@ -137,7 +137,7 @@ describe "Azure Responses native replay" do
 
   it "keeps leading tool results for stored continuation and reads the Chat-only Azure options" do
     %w[previous_response_id conversation].each do |key|
-      request = AZRC::Request::CompletionRequest.new(chat_history: [AZRC::Message.user([AZRC::UserContent.tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::Azure::AzureOptions.new.logprobs(true))
+      request = AZRC::Request::CompletionRequest.new(chat_history: [AZRC::Message.user([Crig.spec_tool_result("call_1", "done")])], additional_params: JSON.parse({key => "stored"}.to_json)).provider_option(Crig::Providers::Azure::AzureOptions.new.logprobs(true))
       body = azure_responses_body(request)
       body["input"][0]["type"].as_s.should eq("function_call_output")
       body["input"][0]["call_id"].as_s.should eq("call_1")

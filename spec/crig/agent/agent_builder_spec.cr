@@ -66,10 +66,7 @@ describe Crig::Agent(FakeCompletionClientModel), tags: %w[agent] do
       .build
 
     prompt = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.text("How can I help?")
-      ),
+      Crig::Completion::Message::Role::Assistant, [Crig::Completion::AssistantContent.text("How can I help?").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
     history = [Crig::Completion::Message.user("Please use weather retrieval for Denver")]
 
@@ -463,8 +460,7 @@ describe Crig::StreamingPromptRequest(FakeStreamingAgentModel) do
     result.items.size.should eq(3)
     result.items[0].kind.stream_assistant_item?.should be_true
     result.items[0].assistant_item.try(&.kind.reasoning_delta?).should be_true
-    result.items[0].assistant_item.try(&.reasoning).try(&.id).should eq("r1")
-    result.items[0].assistant_item.try(&.reasoning).try(&.display_text).should eq("step one")
+    result.items[0].assistant_item.try(&.reasoning).try(&.text).should eq("step one")
     result.items[1].kind.completion_call?.should be_true
     result.items[1].completion_call.try(&.usage).try(&.total_tokens).should eq(1)
     result.items[2].kind.final_response?.should be_true
@@ -638,79 +634,18 @@ describe Crig::StreamingPromptRequest(FakeDeltaStreamingModel) do
     assistant_content = assistant_message.try(&.content.first).try(&.as(Crig::Completion::AssistantContent))
     assistant_content.should_not be_nil
     assistant_content.try(&.kind.reasoning?).should be_true
-    assistant_content.try(&.reasoning).try(&.content.first.text).should eq("step one")
+    assistant_content.try(&.reasoning).try(&.text).should eq("step one")
   end
 end
 
 describe "Crig streaming helpers" do
-  it "merges reasoning blocks preserving order and signatures for matching ids" do
-    accumulated = [] of Crig::Completion::Reasoning
-    first = Crig::Completion::Reasoning.new(
-      [Crig::Completion::ReasoningContent.text("step-1", "sig-1")],
-      "rs_1",
-    )
-    second = Crig::Completion::Reasoning.new(
-      [
-        Crig::Completion::ReasoningContent.text("step-2", "sig-2"),
-        Crig::Completion::ReasoningContent.summary("summary"),
-      ],
-      "rs_1",
-    )
+  it "builds a tool result from the call it answers" do
+    call = Crig::Completion::ToolCall.from_wire("call-1", Crig::Completion::ToolFunction.new("lookup", JSON.parse("{}")))
+    result = call.result([Crig::Completion::ToolResultContent.text("done")])
 
-    Crig.merge_reasoning_blocks(accumulated, first)
-    Crig.merge_reasoning_blocks(accumulated, second)
-
-    accumulated.size.should eq(1)
-    merged = accumulated.first
-    merged.id.should eq("rs_1")
-    merged.content.size.should eq(3)
-    merged.content[0].text.should eq("step-1")
-    merged.content[0].signature.should eq("sig-1")
-    merged.content[1].text.should eq("step-2")
-    merged.content[1].signature.should eq("sig-2")
-  end
-
-  it "keeps distinct reasoning ids as separate items" do
-    accumulated = [
-      Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.text("step-1")], "rs_a"),
-    ]
-    incoming = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.text("step-2")], "rs_b")
-
-    Crig.merge_reasoning_blocks(accumulated, incoming)
-
-    accumulated.size.should eq(2)
-    accumulated[0].id.should eq("rs_a")
-    accumulated[1].id.should eq("rs_b")
-  end
-
-  it "keeps nil reasoning ids as separate items" do
-    accumulated = [
-      Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.text("first")]),
-    ]
-    incoming = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.text("second")])
-
-    Crig.merge_reasoning_blocks(accumulated, incoming)
-
-    accumulated.size.should eq(2)
-    accumulated[0].id.should be_nil
-    accumulated[1].id.should be_nil
-    accumulated[0].content[0].text.should eq("first")
-    accumulated[1].content[0].text.should eq("second")
-  end
-
-  it "converts tool results to user messages with optional call ids" do
-    message = Crig.tool_result_to_user_message("tool-1", "call-1", "done")
-
-    message.role.user?.should be_true
-    content = message.content.first
-    content.should be_a(Crig::Completion::UserContent)
-    user_content = content.as(Crig::Completion::UserContent)
-    user_content.kind.tool_result?.should be_true
-    result = user_content.tool_result
-    result.should_not be_nil
-    result.try(&.id).should eq("tool-1")
-    result.try(&.call_id).should eq("call-1")
-    result.try(&.content.first.text).try(&.text).should eq("done")
+    result.call.should eq(call.id)
+    result.name.should eq("lookup")
+    result.content.first.text.try(&.text).should eq("done")
   end
 
   it "streams assistant chunks to an io and returns the final response" do

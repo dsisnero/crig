@@ -112,7 +112,7 @@ describe "OpenAI Responses native replay" do
   end
 
   it "preserves leading results only for non-null stored continuations including typed options" do
-    result = RNC::UserContent.tool_result("call_1", "done")
+    result = Crig.spec_tool_result("call_1", "done")
     ["previous_response_id", "conversation"].each do |key|
       body = responses_native_body([RNC::Message.user([result])], JSON.parse({key => "stored"}.to_json), tools: [RNC::ToolDefinition.new("f", "A tool", JSON.parse(%({"type":"object"})))])
       body["input"][0]["type"].as_s.should eq("function_call_output")
@@ -151,7 +151,7 @@ describe "OpenAI Responses native replay" do
 
   it "rebuilds edited reasoning with ciphertext and edited calls with only valid item ids" do
     original = RNC::AssistantContent.reasoning("plan").with_native(JSON.parse(%({"type":"reasoning","id":"rs_1","encrypted_content":"cipher","vendor":"drop"}))).reasoning || raise "reasoning"
-    edited = RNC::Reasoning.new([RNC::ReasoningContent.summary("changed")])
+    edited = RNC::Reasoning.new("changed")
     edited.native = original.native
     reasoning = RNC::AssistantContent.new(RNC::AssistantContent::Kind::Reasoning, reasoning: edited)
     text = RNC::AssistantContent.text("answer").with_native(JSON.parse(%({"type":"message","id":"msg_1"})))
@@ -159,7 +159,7 @@ describe "OpenAI Responses native replay" do
     body["input"][1].should eq(JSON.parse(%({"type":"reasoning","id":"rs_1","encrypted_content":"cipher","summary":[{"type":"summary_text","text":"changed"}]})))
     ["fc_valid", "wrong_prefix", "fc_#{"x" * 64}"].each do |item_id|
       original_call = RNC::AssistantContent.tool_call("call_1", "lookup", JSON.parse("{}")).with_native(JSON.parse({"type" => "function_call", "id" => item_id, "vendor" => "drop"}.to_json)).tool_call || raise "call"
-      edited_call = RNC::ToolCall.new("call_1", RNC::ToolFunction.new("lookup", JSON.parse(%({"edited":true}))))
+      edited_call = RNC::ToolCall.from_wire("call_1", RNC::ToolFunction.new("lookup", JSON.parse(%({"edited":true}))))
       edited_call.native = original_call.native
       block = RNC::AssistantContent.new(RNC::AssistantContent::Kind::ToolCall, tool_call: edited_call)
       result = RNC::UserContent.new(RNC::UserContent::Kind::ToolResult, tool_result: edited_call.result([RNC::ToolResultContent.text("ok")]))
@@ -224,7 +224,7 @@ describe "OpenAI Responses native replay" do
   # Pinned responses_api/tests.rs::a_stored_continuation_keeps_the_results_of_the_stored_calls.
   it "rejects a lone stored result once its continuation is removed" do
     tool = RNC::ToolDefinition.new("lookup", "Look something up", JSON.parse(%({"type":"object"})))
-    history = [RNC::Message.user([RNC::UserContent.tool_result("call_1", "sunny")])]
+    history = [RNC::Message.user([Crig.spec_tool_result("call_1", "sunny")])]
     body = responses_native_body(history, JSON.parse(%({"previous_response_id":"resp_1","store":true})), tools: [tool])
     body["input"][0]["type"].as_s.should eq("function_call_output")
     body["input"][0]["call_id"].as_s.should eq("call_1")

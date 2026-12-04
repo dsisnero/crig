@@ -42,8 +42,8 @@ module Crig
       def initialize(@kind : Kind, @text : Text? = nil, @image : Image? = nil, @json_value : JSON::Any? = nil)
       end
 
-      def self.text(text : String, additional_params : JSON::Any? = nil) : self
-        new(Kind::Text, text: Text.new(text, additional_params))
+      def self.text(text : String) : self
+        new(Kind::Text, text: Text.new(text))
       end
 
       def self.json(value : JSON::Any) : self
@@ -81,7 +81,7 @@ module Crig
           data = object.required("data", DocumentSourceKind, "Tool-result image content requires data")
           media_type = object.optional("media_type", String).try { |name| StoredMedia.parse(ImageMediaType, name) }
           detail = object.optional("detail", String).try { |name| ImageDetail.parse(name.capitalize) }
-          new(Kind::Image, image: Image.new(data, media_type, detail, object.optional("additional_params", JSON::Any)))
+          new(Kind::Image, image: Image.new(data, media_type, detail))
         else
           raise MessageError.new("Unknown tool-result content type: #{type}")
         end

@@ -48,8 +48,8 @@ module Crig
     it "aggregates reasoning content from raw streaming choices" do
       response = StreamingCompletionResponse(FinalCompletionResponse).from_raw_choices([
         RawStreamingChoice(FinalCompletionResponse).reasoning(
-          "rs_1",
-          Completion::ReasoningContent.text("step one", "sig_1")
+          Completion::Reasoning.new("step one"),
+          "rs_1"
         ),
         RawStreamingChoice(FinalCompletionResponse).message("final answer"),
         RawStreamingChoice(FinalCompletionResponse).final_response(
@@ -60,9 +60,7 @@ module Crig
       choice_items = response.choice.to_a
       choice_items.size.should eq(2)
       choice_items[0].kind.reasoning?.should be_true
-      choice_items[0].reasoning.try(&.id).should eq("rs_1")
-      choice_items[0].reasoning.try(&.content.first.text).should eq("step one")
-      choice_items[0].reasoning.try(&.content.first.signature).should eq("sig_1")
+      choice_items[0].reasoning.try(&.text).should eq("step one")
       choice_items[1].kind.text?.should be_true
       choice_items[1].text.try(&.text).should eq("final answer")
     end
@@ -70,8 +68,8 @@ module Crig
     it "does not inject empty text into reasoning-only streams" do
       response = StreamingCompletionResponse(FinalCompletionResponse).from_raw_choices([
         RawStreamingChoice(FinalCompletionResponse).reasoning(
-          "rs_only",
-          Completion::ReasoningContent.summary("hidden summary")
+          Completion::Reasoning.new("hidden summary"),
+          "rs_only"
         ),
         RawStreamingChoice(FinalCompletionResponse).final_response(
           FinalCompletionResponse.new(Completion::Usage.new(total_tokens: 2))
@@ -81,14 +79,14 @@ module Crig
       choice_items = response.choice.to_a
       choice_items.size.should eq(1)
       choice_items[0].kind.reasoning?.should be_true
-      choice_items[0].reasoning.try(&.id).should eq("rs_only")
+      choice_items[0].reasoning.try(&.text).should eq("hidden summary")
     end
 
     it "keeps assistant items in arrival order across reasoning text and tool calls" do
       response = StreamingCompletionResponse(FinalCompletionResponse).from_raw_choices([
         RawStreamingChoice(FinalCompletionResponse).reasoning(
-          "rs_interleaved",
-          Completion::ReasoningContent.text("chain-of-thought")
+          Completion::Reasoning.new("chain-of-thought"),
+          "rs_interleaved"
         ),
         RawStreamingChoice(FinalCompletionResponse).message("final-text"),
         RawStreamingChoice(FinalCompletionResponse).tool_call(
@@ -106,11 +104,11 @@ module Crig
       choice_items = response.choice.to_a
       choice_items.size.should eq(3)
       choice_items[0].kind.reasoning?.should be_true
-      choice_items[0].reasoning.try(&.id).should eq("rs_interleaved")
+      choice_items[0].reasoning.try(&.text).should eq("chain-of-thought")
       choice_items[1].kind.text?.should be_true
       choice_items[1].text.try(&.text).should eq("final-text")
       choice_items[2].kind.tool_call?.should be_true
-      choice_items[2].tool_call.try(&.id).should eq("tool_1")
+      choice_items[2].tool_call.try(&.id.wire).should eq("tool_1")
     end
 
     it "keeps non contiguous text chunks split by tool calls" do
@@ -134,7 +132,7 @@ module Crig
       choice_items[0].kind.text?.should be_true
       choice_items[0].text.try(&.text).should eq("first")
       choice_items[1].kind.tool_call?.should be_true
-      choice_items[1].tool_call.try(&.id).should eq("tool_split")
+      choice_items[1].tool_call.try(&.id.wire).should eq("tool_split")
       choice_items[2].kind.text?.should be_true
       choice_items[2].text.try(&.text).should eq("second")
     end
@@ -151,9 +149,7 @@ module Crig
       choice_items = response.choice.to_a
       choice_items.size.should eq(1)
       choice_items[0].kind.reasoning?.should be_true
-      choice_items[0].reasoning.try(&.id).should eq("rs_delta")
-      choice_items[0].reasoning.try(&.content.first.text).should eq("step one")
-      choice_items[0].reasoning.try(&.content.first.signature).should be_nil
+      choice_items[0].reasoning.try(&.text).should eq("step one")
     end
 
     it "captures message ids and final responses from raw choices" do
@@ -205,7 +201,7 @@ module Crig
 
       response.choice.to_a.size.should eq(1)
       response.choice.first.kind.reasoning?.should be_true
-      response.choice.first.reasoning.try(&.content.first.text).should eq("step one")
+      response.choice.first.reasoning.try(&.text).should eq("step one")
       response.response.try(&.usage).try(&.total_tokens).should eq(9)
     end
 
@@ -321,22 +317,19 @@ module Crig
   end
 
   describe RawStreamingToolCall, tags: %w[streaming tool_call] do
-    it "supports builder-style metadata setters and conversion to tool calls" do
+    it "converts a fragmented wire call into one tagged identity" do
       tool_call = RawStreamingToolCall.new(
         "tool-1",
         "weather",
         JSON.parse(%({"city":"Denver"}))
       ).with_internal_call_id("internal-1")
         .with_call_id("call-1")
-        .with_signature("sig")
-        .with_additional_params(JSON.parse(%({"source":"test"})))
 
       converted = tool_call.to_tool_call
 
       converted.should be_a(Completion::ToolCall)
-      converted.provider.try(&.call_id).should eq("call-1")
-      converted.signature.should_not be_nil
-      converted.additional_params.should_not be_nil
+      converted.id.provider.try(&.as_str).should eq("call-1")
+      converted.function.name.should eq("weather")
     end
   end
 
@@ -358,7 +351,7 @@ module Crig
       message = RawStreamingChoice(String).message("hello")
       tool = RawStreamingChoice(String).tool_call(tool_call)
       delta = RawStreamingChoice(String).tool_call_delta("tool-1", "internal-1", ToolCallDeltaContent.delta("{}"))
-      reasoning = RawStreamingChoice(String).reasoning("r1", Completion::ReasoningContent.summary("step"))
+      reasoning = RawStreamingChoice(String).reasoning(Completion::Reasoning.new("step"), "r1")
       reasoning_delta = RawStreamingChoice(String).reasoning_delta("r1", "step")
       final_response = RawStreamingChoice(String).final_response("done")
       message_id = RawStreamingChoice(String).message_id("msg-1")
@@ -366,7 +359,7 @@ module Crig
       message.kind.message?.should be_true
       tool.tool_call.try(&.name).should eq("weather")
       delta.content.try(&.value).should eq("{}")
-      reasoning.reasoning_content.try(&.summary).should eq("step")
+      reasoning.reasoning.try(&.text).should eq("step")
       reasoning_delta.reasoning_delta.should eq("step")
       final_response.final_response.should eq("done")
       message_id.message_id.should eq("msg-1")
@@ -375,11 +368,11 @@ module Crig
 
   describe StreamedAssistantContent(FinalCompletionResponse), tags: %w[streaming assistant] do
     it "supports text, tool-call, reasoning, delta, and final variants" do
-      tool_call = Completion::ToolCall.new(
+      tool_call = Completion::ToolCall.from_wire(
         "tool-1",
         Completion::ToolFunction.new("weather", JSON.parse(%({"city":"Denver"})))
       )
-      reasoning = Completion::Reasoning.new([Completion::ReasoningContent.summary("step")], "r1")
+      reasoning = Completion::Reasoning.new("step")
 
       text = StreamedAssistantContent(FinalCompletionResponse).text("hello")
       tool = StreamedAssistantContent(FinalCompletionResponse).tool_call(tool_call, "internal-1")
@@ -393,7 +386,7 @@ module Crig
       text.text.try(&.text).should eq("hello")
       tool.kind.tool_call?.should be_true
       delta.content.try(&.value).should eq("{}")
-      reasoning_item.reasoning.try(&.id).should eq("r1")
+      reasoning_item.reasoning.try(&.text).should eq("step")
       reasoning_delta.reasoning_delta.should eq("step")
       final_response.final.try(&.usage).try(&.total_tokens).should eq(2)
     end
@@ -402,14 +395,14 @@ module Crig
   describe StreamedUserContent, tags: %w[streaming user] do
     it "supports tool-result streaming items" do
       tool_result = Completion::ToolResult.new(
-        "tool-1",
-        OneOrMany(Completion::ToolResultContent).one(Completion::ToolResultContent.text("done")),
-        "call-1",
+        Crig::Completion::CallId.from_wire("tool-1"),
+        "tool",
+        [Completion::ToolResultContent.text("done")] of Completion::ToolResultContent,
       )
       content = StreamedUserContent.tool_result(tool_result, "internal-1")
 
       content.kind.tool_result?.should be_true
-      content.tool_result.try(&.id).should eq("tool-1")
+      content.tool_result.try(&.call.wire).should eq("tool-1")
       content.internal_call_id.should eq("internal-1")
     end
   end

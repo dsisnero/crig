@@ -47,7 +47,7 @@ describe "original indexed writer restatement and independent read-back" do
       writer.open(1_u64, WRB.text, JSON.parse(%({"type":"text","text":"hi"})))
       writer.push(1_u64, "hi")
       writer.unknown(Crig::Streaming::UnknownPayload.new(JSON.parse(%({"type":"web_search_call","id":"ws_1"}))))
-      writer.open(2_u64, WRB.call("call_1", "write_file"), JSON.parse(%({"type":"function_call","call_id":"call_1"})))
+      writer.open(2_u64, WRB.call(Crig::Completion::CallId.from_wire("call_1"), "write_file"), JSON.parse(%({"type":"function_call","call_id":"call_1"})))
       writer.push(2_u64, %({"path":"a.md",))
       writer.push(2_u64, %q("content":"line\n"}))
       writer.finish(2_u64)

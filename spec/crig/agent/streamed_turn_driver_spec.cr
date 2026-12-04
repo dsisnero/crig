@@ -282,7 +282,7 @@ describe "streamed turn driver" do
     requests.size.should eq(2)
     feedback = driver_tool_results(requests[1].chat_history)
     feedback.size.should eq(1)
-    feedback.first.call.should eq(DRIVER_CALL_ID)
+    feedback.first.call.wire.should eq(DRIVER_CALL_ID)
     feedback.first.content.first.text.not_nil!.text.should contain("not JSON")
   end
 
@@ -299,7 +299,7 @@ describe "streamed turn driver" do
     requests.size.should eq(2)
     results = driver_tool_results(requests[1].chat_history)
     results.size.should eq(1)
-    results.first.call.should eq(DRIVER_CALL_ID)
+    results.first.call.wire.should eq(DRIVER_CALL_ID)
     results.first.content.first.text.not_nil!.text.should_not contain(DRIVER_RAW_ARGS)
   end
 

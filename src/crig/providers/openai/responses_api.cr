@@ -11,17 +11,28 @@ module Crig
       # no item id. A call rig issued has no provider id to name, and the API
       # pairs a call with its output by `call_id` alone, so replaying one must
       # not require an identity it never had.
-      def self.function_call_identity(tool_call : Crig::Completion::ToolCall) : Tuple(String, String)
-        provider = tool_call.provider
-        call_id = provider.try(&.call_id) || tool_call.wire_call_id
-        item_id = provider.try(&.item_id) || ""
-        {call_id, item_id}
+      def self.function_call_identity(tool_call : Crig::Completion::ToolCall, item : JSON::Any? = nil) : Tuple(String, String)
+        # `id` is a native `fc_…` item id and nothing else: the API rejects an
+        # id minted elsewhere, so any other id travels paired by `call_id` alone.
+        raw = item.try(&.as_h?).try(&.["id"]?).try(&.as_s?)
+        item_id = raw && raw.starts_with?("fc_") ? raw : ""
+        {tool_call.id.wire, item_id}
       end
 
       def self.build_json_any(& : JSON::Builder ->) : JSON::Any
         JSON.parse(JSON.build do |json|
           yield json
         end)
+      end
+
+      # The Responses-owned extras a decoded text block's provider item states.
+      def self.native_text_extras(text : Crig::Completion::Text) : JSON::Any?
+        item = text.native.try(&.item)
+        return unless item
+        fields = item.as_h?
+        return unless fields
+        retained = fields.reject { |key, _| key == "type" || key == "text" }
+        retained.empty? ? nil : JSON.parse(retained.to_json)
       end
 
       def self.output_text_extras(additional_params : JSON::Any?) : JSON::Any?
@@ -943,32 +954,6 @@ module Crig
         end
       end
 
-      # Builds a reasoning item's blocks in summary, text, signature and
-      # encrypted-content order (upstream `reasoning_content_blocks`). Empty
-      # encrypted content contributes no block, and the signature signs the last
-      # text block — or an empty one when the item carried no text.
-      def self.reasoning_content_blocks(
-        summary : Array(String),
-        content : Array(String),
-        encrypted_content : String?,
-        signature : String?,
-      ) : Array(Crig::Completion::ReasoningContent)
-        blocks = summary.map { |text| Crig::Completion::ReasoningContent.summary(text) }
-        blocks.concat(content.map { |text| Crig::Completion::ReasoningContent.text(text) })
-        if signature
-          last_text = blocks.rindex(&.kind.text?)
-          if last_text
-            blocks[last_text] = Crig::Completion::ReasoningContent.text(blocks[last_text].text || "", signature)
-          else
-            blocks << Crig::Completion::ReasoningContent.text("", signature)
-          end
-        end
-        if encrypted_content && !encrypted_content.empty?
-          blocks << Crig::Completion::ReasoningContent.encrypted(encrypted_content)
-        end
-        blocks
-      end
-
       def self.finish_reason_for(
         status : ResponseStatus,
         incomplete_details : IncompleteDetailsReason?,
@@ -1163,10 +1148,7 @@ module Crig
           text = block.text
           return block unless text
 
-          inner = text.additional_params.try do |params|
-            params.as_h?.try { |fields| fields[OPENAI_RESPONSES_EXTRAS_KEY]?.try(&.as_h?) }
-          end || {} of String => JSON::Any
-          inner = inner.dup
+          inner = OpenAI.native_text_extras(text).try(&.as_h?).try(&.dup) || {} of String => JSON::Any
           if phase = message.phase
             inner["phase"] = JSON::Any.new(phase)
           end
@@ -1175,12 +1157,9 @@ module Crig
           end
           return block if inner.empty?
 
-          merged = text.additional_params.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
-          merged[OPENAI_RESPONSES_EXTRAS_KEY] = JSON.parse(inner.to_json)
-          Crig::Completion::AssistantContent.new(
-            Crig::Completion::AssistantContent::Kind::Text,
-            text: Crig::Completion::Text.new(text.text, JSON.parse(merged.to_json)),
-          )
+          item = {"type" => JSON::Any.new("output_text"), "text" => JSON::Any.new(text.text)}
+          inner.each { |key, value| item[key] = value }
+          block.with_native(JSON::Any.new(item))
         end
       end
 
@@ -1380,19 +1359,26 @@ module Crig
         )
         end
 
+        # The pinned canonical block: the item's summaries and visible text are
+        # its reasoning text, and the provider item itself is kept verbatim so
+        # its ciphertext, signatures and id replay unchanged.
         def to_completion_content : Crig::Completion::AssistantContent
-          Crig::Completion::AssistantContent.new(
+          text = (@summary.map(&.text) + @content.map(&.text))
+            .map(&.strip)
+            .reject(&.empty?)
+            .join("\n\n")
+          block = Crig::Completion::AssistantContent.new(
             Crig::Completion::AssistantContent::Kind::Reasoning,
-            reasoning: Crig::Completion::Reasoning.new(
-              OpenAI.reasoning_content_blocks(
-                @summary.map(&.text),
-                @content.map(&.text),
-                @encrypted_content,
-                @signature,
-              ),
-              @id,
-            ),
+            reasoning: Crig::Completion::Reasoning.new(text, redacted: text.empty?),
           )
+          block.with_native(native_item)
+        end
+
+        # This item in the wire's own shape, `type` included.
+        private def native_item : JSON::Any
+          fields = JSON.parse(to_json).as_h
+          fields["type"] = JSON::Any.new("reasoning")
+          JSON::Any.new(fields)
         end
       end
 
@@ -1525,9 +1511,7 @@ module Crig
             arguments = parsed_function_arguments(function_call.arguments)
             return [] of Crig::Completion::AssistantContent unless arguments
 
-            [Crig::Completion::AssistantContent.tool_call_with_call_id(
-              function_call.id,
-              function_call.call_id,
+            [Crig::Completion::AssistantContent.tool_call(function_call.call_id,
               function_call.name,
               arguments,
             )]
@@ -1653,31 +1637,27 @@ module Crig
           )
         end
 
-        def self.from_core(reasoning : Crig::Completion::Reasoning) : self?
-          # Reasoning without a provider item id cannot be replayed.
-          id = reasoning.id
+        def self.from_core(reasoning : Crig::Completion::Reasoning, item : JSON::Any? = nil) : self?
+          # Reasoning without a provider item cannot be replayed: its id and
+          # ciphertext are the item's own fields.
+          fields = item.try(&.as_h?)
+          return unless fields
+          id = fields["id"]?.try(&.as_s?).presence
           return unless id
 
           summary = [] of ReasoningSummary
           content = [] of String
-          encrypted_content = nil.as(String?)
-          text_signature = nil.as(String?)
-          reasoning.content.each do |block|
-            case block.kind
-            in .text?
-              text = block.text || ""
-              signature = block.signature
-              # An empty block that only carries the signature adds no text.
-              content << text unless text.empty? && signature
-              # A signature covers the reasoning before it, so the last one is
-              # the item's, matching where decoding puts it.
-              text_signature = signature if signature
-            in .summary?
-              summary << ReasoningSummary.new(block.summary || "")
-            in .encrypted?, .redacted?
-              encrypted_content ||= block.data
-            end
-          end
+          encrypted_content = fields["encrypted_content"]?.try(&.as_s?).presence
+          text_signature = fields["signature"]?.try(&.as_s?).presence
+          fields["summary"]?.try(&.as_a?).try(&.each do |entry|
+            text = entry["text"]?.try(&.as_s?)
+            summary << ReasoningSummary.new(text) if text
+          end)
+          fields["content"]?.try(&.as_a?).try(&.each do |entry|
+            text = entry.as_s? || entry["text"]?.try(&.as_s?)
+            content << text if text
+          end)
+          content << reasoning.text if content.empty? && !reasoning.text.empty?
 
           new(id, summary, content, encrypted_content, text_signature)
         end
@@ -2013,10 +1993,13 @@ module Crig
         def to_completion_content : Crig::Completion::AssistantContent
           case @kind
           in .output_text?
-            additional_params = @extras.try do |extras|
-              JSON.parse({OPENAI_RESPONSES_EXTRAS_KEY => extras}.to_json)
+            block = Crig::Completion::AssistantContent.text(@text)
+            if extras = @extras
+              item = {"type" => JSON::Any.new("output_text"), "text" => JSON::Any.new(@text)}
+              extras.as_h?.try(&.each { |key, value| item[key] = value })
+              block = block.with_native(JSON::Any.new(item))
             end
-            Crig::Completion::AssistantContent.text(@text, additional_params)
+            block
           in .refusal?
             Crig::Completion::AssistantContent.text(@text)
           end
@@ -2288,7 +2271,7 @@ module Crig
               entry = tool_result.content.first
               output = entry.text.try(&.text) || raise Crig::EncodeError.request("This API only currently supports text tool results")
               tool_result(
-                tool_result.wire_call_id,
+                tool_result.call.wire,
                 output,
               )
             end
@@ -2315,7 +2298,7 @@ module Crig
               items << assistant([content_type], assistant_id)
             in .tool_call?
               tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
-              call_id, item_id = OpenAI.function_call_identity(tool_call)
+              call_id, item_id = OpenAI.function_call_identity(tool_call, assistant_content.native.try(&.item))
               items << assistant([
                 AssistantContentType.tool_call(
                   OutputFunctionCall.new(
@@ -2328,7 +2311,7 @@ module Crig
               ], assistant_id)
             in .reasoning?
               reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
-              if openai_reasoning = OpenAIReasoning.from_core(reasoning)
+              if openai_reasoning = OpenAIReasoning.from_core(reasoning, assistant_content.native.try(&.item))
                 items << assistant([AssistantContentType.reasoning(openai_reasoning)], assistant_id)
               end
             in .image?
@@ -2493,7 +2476,9 @@ module Crig
         ) : Nil
           slots = items.sum(&.tool_slot_count)
           if slots != spellings.size
-            raise Crig::Providers::Internal::WireSlotCount.new(message_index, spellings.size, slots)
+            raise Crig::EncodeError.request(
+              "message #{message_index} states #{spellings.size} tool ids for #{slots} wire slots"
+            )
           end
 
           offset = 0
@@ -2600,7 +2585,7 @@ module Crig
                 pending_user_content = [] of Crig::Completion::UserContent
               end
               tool_result = content.tool_result || raise Crig::EncodeError.request("Missing tool result content")
-              call_id = tool_result.wire_call_id
+              call_id = tool_result.call.wire
               blocks = tool_result.content.to_a
               if blocks.size == 1 && (single = blocks.first.text)
                 items << new(InputContent.function_call_output(ToolResult.new(call_id, output: single.text)))
@@ -2622,7 +2607,7 @@ module Crig
         end
 
         private def self.from_assistant_message(message : Crig::Completion::Message) : Array(self)
-          assistant_id = message.id
+          assistant_id = message.origin.try(&.response_id)
           items = [] of self
           # Each message item's position, by id. Text blocks of one item join
           # it as more content parts, because duplicate input item ids are
@@ -2648,7 +2633,7 @@ module Crig
               end
             in .tool_call?
               tool_call = assistant_content.tool_call || raise Crig::EncodeError.request("Missing assistant tool call content")
-              call_id, item_id = OpenAI.function_call_identity(tool_call)
+              call_id, item_id = OpenAI.function_call_identity(tool_call, assistant_content.native.try(&.item))
               items << new(
                 InputContent.function_call(
                   OutputFunctionCall.new(
@@ -2661,7 +2646,7 @@ module Crig
               )
             in .reasoning?
               reasoning = assistant_content.reasoning || raise Crig::EncodeError.request("Missing assistant reasoning content")
-              if openai_reasoning = OpenAIReasoning.from_core(reasoning)
+              if openai_reasoning = OpenAIReasoning.from_core(reasoning, assistant_content.native.try(&.item))
                 items << new(InputContent.reasoning(openai_reasoning))
               end
             in .image?
@@ -2680,7 +2665,7 @@ module Crig
         # has an id and owned extras. Without an id the text replays id-less:
         # `phase` rides it, content-part extras do not.
         private def self.assistant_text_replay_message(assistant_id : String?, text : Crig::Completion::Text) : Message?
-          own_extras = OpenAI.output_text_extras(text.additional_params)
+          own_extras = OpenAI.native_text_extras(text)
           phase = own_extras.try { |extras| replay_message_field(extras, "phase") }
           item_id = own_extras.try { |extras| replay_message_field(extras, "message_id") } || assistant_id
           content_extras = own_extras.try do |extras|
@@ -3144,6 +3129,7 @@ module Crig
             @model,
             @system_instructions_placement,
             @strict_tools,
+            @client.config.responses(@model).replay_target,
           ).build(request)
         end
 

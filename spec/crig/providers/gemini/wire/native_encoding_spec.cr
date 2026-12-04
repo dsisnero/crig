@@ -49,7 +49,7 @@ describe "Gemini native request encoding" do
   it "rebuilds canonical reasoning, text and calls and omits redacted or blank reasoning" do
     ["gemini-2.5-flash", "gemini-3-flash-preview"].each do |model|
       wire = gn_wire(model)
-      blocks = [GNC::AssistantContent.reasoning("why"), GNC::AssistantContent.reasoning(""), GNC::AssistantContent.new(GNC::AssistantContent::Kind::Reasoning, reasoning: GNC::Reasoning.redacted("secret")), GNC::AssistantContent.text("answer"), GNC::AssistantContent.tool_call("call-1", "lookup", JSON.parse(%({"q":1})))]
+      blocks = [GNC::AssistantContent.reasoning("why"), GNC::AssistantContent.reasoning(""), GNC::AssistantContent.new(GNC::AssistantContent::Kind::Reasoning, reasoning: GNC::Reasoning.new("", redacted: true)), GNC::AssistantContent.text("answer"), GNC::AssistantContent.tool_call("call-1", "lookup", JSON.parse(%({"q":1})))]
       request = GNC::Request::CompletionRequest.new(chat_history: [gn_turn(wire, blocks)])
       body = JSON.parse(String.new(wire.encode(request, Crig::Wire::Mode::Unary).body.bytes || raise "body"))
       parts = body["contents"][0]["parts"].as_a

@@ -8,7 +8,7 @@ private alias HH = Crig::Completion::History
 describe "target-aware history (pinned completion/history/tests.rs)" do
   it "rebuilds only canonical fields for another model" do
     reason = HC::AssistantContent.reasoning("thinking").with_native(JSON.parse(%({"type":"thinking","signature":"sig"})))
-    redacted = HC::AssistantContent.new(HC::AssistantContent::Kind::Reasoning, reasoning: HC::Reasoning.redacted("x")).with_native(JSON.parse(%({"type":"redacted_thinking","data":"x"})))
+    redacted = HC::AssistantContent.new(HC::AssistantContent::Kind::Reasoning, reasoning: HC::Reasoning.new("", redacted: true)).with_native(JSON.parse(%({"type":"redacted_thinking","data":"x"})))
     text = HC::AssistantContent.text("answer").with_native(JSON.parse(%({"id":"msg_1"})))
     history = [HP.turn([reason, redacted, HC::AssistantContent.reasoning("  "), HP.hosted("web_search_call", "ws_1"), text, HP.call("c|1")], "model-b")]
     adapted = HH.adapt(history, HP::Target.new)
@@ -33,7 +33,7 @@ describe "target-aware history (pinned completion/history/tests.rs)" do
     ids = HP.parts(adapted[0]).compact_map(&.tool_call).map(&.id)
     ids.size.should eq(2)
     ids[0].should_not eq(ids[1])
-    ids.all? { |id| id.size == 3 }.should be_true
+    ids.all? { |id| id.wire.size == 3 }.should be_true
     adapted[1].content.map(&.as(HC::UserContent).tool_result.try(&.call)).should eq(ids)
   end
 
@@ -65,7 +65,7 @@ describe "target-aware history (pinned completion/history/tests.rs)" do
     adapted = HH.adapt(history, HP::Target.new)
     adapted[0].should eq(HC::Message.user([HC::UserContent.text("q"), HC::UserContent.text("next")]))
     missing = adapted.last.content.first.as(HC::UserContent).tool_result || raise "result"
-    missing.call.should eq("waiting")
+    missing.call.wire.should eq("waiting")
     missing.error?.should be_true
     missing.content.should eq([HC::ToolResultContent.text("No result provided")])
   end

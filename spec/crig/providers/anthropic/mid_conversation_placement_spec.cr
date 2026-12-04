@@ -23,18 +23,14 @@ module Crig::Providers::Anthropic
 
     it "defers a system message past tool results" do
       tool_call = Crig::Completion::Message.new(
-        Crig::Completion::Message::Role::Assistant,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-          Crig::Completion::AssistantContent.tool_call_with_call_id(
-            "toolu_1", "toolu_1", "lookup", JSON.parse(%({}))
-          ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-        ),
+        Crig::Completion::Message::Role::Assistant, [Crig::Completion::AssistantContent.tool_call("toolu_1", "lookup", JSON.parse(%({}))
+      ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
       )
       history = [
         Crig::Completion::Message.user("Look it up."),
         tool_call,
         Crig::Completion::Message.system("Answer in Spanish."),
-        Crig::Completion::Message.tool_result_with_call_id("toolu_1", "toolu_1", "ok"),
+        Crig::Completion::Message.tool_result(Crig::Completion::CallId.from_wire("toolu_1"), "tool", "ok"),
       ]
 
       system_texts, chat = Wire::MessagesHistory.split(history, true)

@@ -54,7 +54,7 @@ module Crig::Providers::Ollama::Wire
       @called = true
       id = ChatRecord.str(item, "id") || ""
       index = writer.fresh_index
-      writer.open(index, Crig::Operation::Block.call(id, name, local: id.empty?), item)
+      writer.open(index, Crig::Operation::Block.call(Crig::Completion::CallId.from_wire(id), name), item)
       writer.push(index, text)
       writer.finish(index)
     end

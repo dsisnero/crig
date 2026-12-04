@@ -45,9 +45,8 @@ describe "an outcome's wire form" do
     # struct variants nest theirs under the declared field name.
     Outcome.completion(answered_completion).to_json.should eq(
       %({"outcome":"completion","choice":[{"type":"text","text":"hi"}],"usage":{},) +
-      %("message_id":null,"response_id":null,"finish_reason":null,) +
-      %("origin":{"api":"mock","provider":"mock","model":""},"provider":"mock",) +
-      %("model":null,"raw":{},"api":"mock"}),
+      %("finish_reason":null,) +
+      %("origin":{"api":"mock","provider":"mock","model":""},"raw":{}}),
     )
 
     Outcome.tool_result(
@@ -126,27 +125,25 @@ describe "an outcome's wire form" do
   it "reads a completion's identifiers back, treating an empty one as absent" do
     payload = JSON.parse(
       %({"outcome":"completion","choice":[{"type":"text","text":"hi"}],"usage":{},) +
-      %("message_id":"msg-1","response_id":"","finish_reason":null,"provider":"mock",) +
-      %("model":"","raw":{"id":"msg-1"}}),
+      %("finish_reason":null,) +
+      %("origin":{"api":"mock","provider":"mock","model":"","response_id":"","response_model":""},"raw":{"id":"msg-1"}}),
     )
 
     response = Outcome.from_json(payload.to_json).completion
     response.should_not be_nil
     completion = response.as(CompletionResponse(JSON::Any))
-    completion.message_id.should eq("msg-1")
     # Upstream's `reported`: an empty identifier is no identifier.
-    completion.response_id.should be_nil
-    completion.model.should be_nil
+    completion.origin.response_id.should be_nil
+    completion.origin.response_model.should be_nil
     completion.provider.should eq("mock")
     completion.raw_response.should eq(JSON.parse(%({"id":"msg-1"})))
   end
 
   it "reconciles a stop reason with tool-call output on read-back" do
     payload = JSON.parse(
-      %({"outcome":"completion","choice":[{"type":"toolcall","id":"c1",) +
+      %({"outcome":"completion","choice":[{"type":"toolcall","id":{"provider":"c1"},) +
       %("function":{"name":"lookup","arguments":{}}}],"usage":{},) +
-      %("message_id":null,"response_id":null,) +
-      %("finish_reason":"stop","provider":"mock","model":null,"raw":{}}),
+      %("finish_reason":"stop","origin":{"api":"mock","provider":"mock","model":""},"raw":{}}),
     )
 
     completion = Outcome.from_json(payload.to_json).completion

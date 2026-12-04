@@ -11,37 +11,16 @@ module Crig
 
       getter role : Role
       getter content : Array(UserContent | AssistantContent)
-      getter id : String?
       getter origin : Origin?
       getter stop : StopReason?
 
-      def initialize(@role : Role, @content : Array(UserContent | AssistantContent), @id : String? = nil, @origin : Origin? = nil, @stop : StopReason? = nil)
+      def initialize(@role : Role, @content : Array(UserContent | AssistantContent), @origin : Origin? = nil, @stop : StopReason? = nil)
       end
 
       # Compatibility constructor for callers still building the pre-v0.42
       # non-empty wrapper. The canonical message contract is an ordered Array.
-      def initialize(role : Role, content : Crig::OneOrMany(UserContent | AssistantContent), id : String? = nil)
-        initialize(role, content.to_a, id)
-      end
-
-      # Whether a service replaying reasoning `issuers` issued has anything to
-      # read in this message: false only for an assistant message whose every
-      # part is reasoning none of them opens.
-      def replays_to(issuers : Enumerable(Issuer)) : Bool
-        return true unless @role.assistant?
-
-        @content.any? do |part|
-          content = part.as(AssistantContent)
-          if content.kind.reasoning?
-            if issuer = content.reasoning_issuer
-              issuers.any?(&.accepts(issuer))
-            else
-              false
-            end
-          else
-            true
-          end
-        end
+      def initialize(role : Role, content : Crig::OneOrMany(UserContent | AssistantContent))
+        initialize(role, content.to_a)
       end
 
       def self.user(text : String) : self
@@ -78,20 +57,8 @@ module Crig
         new(Role::Assistant, Crig::OneOrMany(UserContent | AssistantContent).one(AssistantContent.text(text)))
       end
 
-      def self.assistant_with_id(id : String, text : String) : self
-        new(Role::Assistant, Crig::OneOrMany(UserContent | AssistantContent).one(AssistantContent.text(text)), id)
-      end
-
-      def self.tool_result(id : String, content : String) : self
-        new(Role::User, Crig::OneOrMany(UserContent | AssistantContent).one(
-          UserContent.tool_result(id, Crig::OneOrMany(ToolResultContent).one(ToolResultContent.text(content)))
-        ))
-      end
-
-      def self.tool_result_with_call_id(id : String, call_id : String?, content : String) : self
-        result_content = Crig::OneOrMany(ToolResultContent).one(ToolResultContent.text(content))
-        user_content = call_id ? UserContent.tool_result_with_call_id(id, call_id, result_content) : UserContent.tool_result(id, result_content)
-        new(Role::User, Crig::OneOrMany(UserContent | AssistantContent).one(user_content))
+      def self.tool_result(call : CallId, name : String, content : String) : self
+        user(UserContent.tool_result(call, name, [ToolResultContent.text(content)]))
       end
 
       def self.from(text : Text) : self
@@ -138,13 +105,6 @@ module Crig
         from(UserContent.new(UserContent::Kind::ToolResult, tool_result: tool_result))
       end
 
-      def self.from(tool_result_content : ToolResultContent) : self
-        from(UserContent.new(
-          UserContent::Kind::ToolResult,
-          tool_result: ToolResult.new(Crig.generate_id, "tool_result", [tool_result_content]),
-        ))
-      end
-
       def rag_text : String?
         return unless @role.user? || @role.system?
         @content.each do |item|
@@ -166,9 +126,6 @@ module Crig
           in .system?
             json.field "content", system_text
           in .assistant?
-            if id = @id
-              json.field "id", id
-            end
             if origin = @origin
               json.field "origin", origin
             end
@@ -203,7 +160,6 @@ module Crig
           new(
             Role::Assistant,
             object.required("content", Array(AssistantContent), "An assistant message requires an array of content").map(&.as(UserContent | AssistantContent)),
-            object.optional("id", String),
             object.optional("origin", Origin),
             object.optional("stop", StopReason),
           )

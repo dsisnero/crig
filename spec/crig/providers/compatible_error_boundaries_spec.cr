@@ -87,53 +87,25 @@ describe "Phase 4 compatible adapter failures" do
     http_server.close
   end
 
-  it "reports a DeepSeek error envelope as the provider's words" do
-    http_server, base_url = phase_4_reply_server(200, %({"message":"upstream exploded"}))
-    client = Crig::Providers::DeepSeek::Client.new("key", base_url)
-
-    error = expect_raises(Crig::ProviderError, /upstream exploded/) do
-      client.completion_model("deepseek-chat").completion(phase_4_prompt)
-    end
-
-    error.kind.provider?.should be_true
-    error.provider_response_body.should be_nil
-    http_server.close
-  end
-
-  it "preserves a DeepSeek streamed reply the provider refused" do
-    http_server, base_url = phase_4_failed_reply_server
-    client = Crig::Providers::DeepSeek::Client.new("key", base_url)
-
-    error = expect_raises(Crig::ProviderError) do
-      client.completion_model("deepseek-chat").stream(phase_4_prompt)
-    end
-
-    expect_phase_4_preserved_reply(error)
-    http_server.close
-  end
-
   it "classifies a DeepSeek reply that does not answer the request as a response failure" do
     no_choices = expect_raises(Crig::ProviderError, /Response contained no choices/) do
-      Crig::Providers::DeepSeek::CompletionResponse.from_json_value(JSON.parse(%({
-        "choices":[],
-        "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}
-      }))).to_crig_response
+      chat_unary(
+        %({"id":"resp_1","object":"chat.completion","model":"deepseek-chat","choices":[],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}),
+        quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek,
+        name: "deepseek",
+      )
     end
     no_choices.kind.response?.should be_true
 
-    empty = expect_raises(Crig::ProviderError, /no message or tool call/) do
-      Crig::Providers::DeepSeek::CompletionResponse.from_json_value(JSON.parse(%({
-        "choices":[{"finish_reason":"stop","index":0,"logprobs":null,"message":{"role":"assistant","content":""}}],
-        "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}
-      }))).to_crig_response
-    end
-    empty.kind.response?.should be_true
-    empty.message.not_nil!.should contain(Crig::Completion::EMPTY_RESPONSE_ERROR)
-
-    tool_type = expect_raises(Crig::ProviderError, /Unknown DeepSeek tool type: search/) do
-      Crig::Providers::DeepSeek::ToolType.from_wire("search")
-    end
-    tool_type.kind.response?.should be_true
+    # An empty answer decodes as a turn with no text; the runtime is what
+    # refuses to take it as a completion.
+    empty = chat_unary(
+      %({"id":"resp_1","object":"chat.completion","model":"deepseek-chat","choices":[{"finish_reason":"stop","index":0,"logprobs":null,"message":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}),
+      quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.deepseek,
+      name: "deepseek",
+    )
+    empty.text.should eq("")
+    Crig::Completion.turn_delivered_no_answer(empty.choice).should be_true
   end
 
   it "classifies a Hyperbolic reply with nothing in it as the shared empty-response failure" do
@@ -151,24 +123,14 @@ describe "Phase 4 compatible adapter failures" do
   end
 
   it "refuses a Groq request it cannot build" do
-    unsupported_format = Crig::Completion::Request::CompletionRequest.new(
-      Crig::OneOrMany(Crig::Completion::Message).one(Crig::Completion::Message.user("hello")),
-      additional_params: JSON.parse(%({"reasoning_format":"verbose"})),
-    )
-
     format_error = expect_raises(Crig::ProviderError, /Unsupported Groq reasoning format: verbose/) do
-      Crig::Providers::Groq::GroqCompletionRequest.from_request("openai/gpt-oss-120b", unsupported_format)
+      Crig::Providers::Groq::GroqAdditionalParameters.from_json_value(JSON.parse(%({"reasoning_format":"verbose"})))
     end
     format_error.kind.request?.should be_true
 
-    specific = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
-      .tool_choice(Crig::Completion::ToolChoice.specific(["add"]))
-      .build
-
-    choice_error = expect_raises(Crig::ProviderError, /Groq does not support specific function tool choice/) do
-      Crig::Providers::Groq::GroqCompletionRequest.from_request("openai/gpt-oss-120b", specific)
-    end
-    choice_error.kind.request?.should be_true
+    parsed = Crig::Providers::Groq::GroqAdditionalParameters.from_json_value(JSON.parse(%({"reasoning_format":"parsed","include_reasoning":true})))
+    parsed.reasoning_format.should eq(Crig::Providers::Groq::ReasoningFormat::Parsed)
+    parsed.include_reasoning.should be_true
   end
 
   it "preserves a Copilot Responses refusal with the editor envelope's request id" do

@@ -12,15 +12,13 @@ class SequentialCalcModel
     choice = case @calls
              when 1
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "add_1", "add_1", "add",
+                 Crig::Completion::AssistantContent.tool_call("add_1", "add",
                    JSON.parse(%({"a":4,"b":6}))
                  )
                )
              when 2
                Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-                 Crig::Completion::AssistantContent.tool_call_with_call_id(
-                   "mul_1", "mul_1", "multiply",
+                 Crig::Completion::AssistantContent.tool_call("mul_1", "multiply",
                    JSON.parse(%({"a":10,"b":2}))
                  )
                )

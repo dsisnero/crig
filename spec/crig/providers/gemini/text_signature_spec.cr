@@ -4,8 +4,7 @@ describe "Gemini native text signatures" do
   it "stores the complete signed text item without a legacy extras sidecar" do
     item = JSON.parse(%({"text":"signed answer","thoughtSignature":"c2ln"}))
     response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")])
-    text = response.choice.first.text.not_nil!
-    text.additional_params.should be_nil
+    response.choice.first.text.not_nil!.text.should eq("signed answer")
     response.choice.first.native_item.should eq(item)
     saved = GeminiNative::C::Message.from_json(response.message.not_nil!.to_json)
     request = GeminiNative.request

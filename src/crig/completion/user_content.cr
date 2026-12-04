@@ -35,20 +35,8 @@ module Crig
         new(Kind::Text, text: Text.new(text))
       end
 
-      def self.tool_result(id : String, content : Crig::OneOrMany(ToolResultContent)) : self
-        new(Kind::ToolResult, tool_result: ToolResult.new(id, content))
-      end
-
-      def self.tool_result(id : String, text : String) : self
-        tool_result(id, OneOrMany(ToolResultContent).one(ToolResultContent.text(text)))
-      end
-
-      def self.tool_result_with_call_id(id : String, call_id : String, content : Crig::OneOrMany(ToolResultContent)) : self
-        new(Kind::ToolResult, tool_result: ToolResult.new(id, content, call_id))
-      end
-
-      def self.tool_result_with_call_id(id : String, call_id : String, text : String) : self
-        tool_result_with_call_id(id, call_id, OneOrMany(ToolResultContent).one(ToolResultContent.text(text)))
+      def self.tool_result(call : CallId, name : String, content : Array(ToolResultContent)) : self
+        new(Kind::ToolResult, tool_result: ToolResult.new(call, name, content))
       end
 
       def self.image_base64(data : String, media_type : ImageMediaType? = nil, detail : ImageDetail? = nil) : self
@@ -154,12 +142,7 @@ module Crig
         when "toolresult"
           new(Kind::ToolResult, tool_result: object.decode(ToolResult))
         when "image"
-          new(Kind::Image, image: Image.new(
-            user_data_source(object),
-            object.optional("media_type", String).try { |name| StoredMedia.parse(ImageMediaType, name) },
-            object.optional("detail", String).try { |name| ImageDetail.parse(name.capitalize) },
-            object.optional("additional_params", JSON::Any),
-          ))
+          new(Kind::Image, image: object.decode(Image))
         when "audio"
           new(Kind::Audio, audio: Audio.new(
             user_data_source(object),

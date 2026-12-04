@@ -113,10 +113,7 @@ describe Crig::Providers::OpenAI::Wire::Chat::ChatWire do
       temperature: 0.1,
       additional_params: JSON.parse(%({"temperature": 0.9, "top_p": 0.5})),
     )
-    params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new("gpt-4o-mini", request)
-    body = Crig::Providers::OpenAI::Chat::CompletionRequest
-      .from_openai_request_params(params)
-      .to_body(false)
+    body = openai_chat_body("gpt-4o-mini", request)
 
     body["temperature"].as_f.should eq(0.9)
     body["top_p"].as_f.should eq(0.5)
@@ -126,11 +123,10 @@ describe Crig::Providers::OpenAI::Wire::Chat::ChatWire do
     with_file_id = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [
         Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::User,
-          Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-            Crig::Completion::UserContent.document_file_id("file-abc")
-              .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-          ]),
+          Crig::Completion::Message::Role::User, [
+          Crig::Completion::UserContent.document_file_id("file-abc")
+            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
         ),
       ],
     )

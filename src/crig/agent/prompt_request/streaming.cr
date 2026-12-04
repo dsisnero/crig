@@ -195,7 +195,7 @@ module Crig
         content = StreamedAssistantContent(PromptResponse).tool_call_delta(item.tool_call_id, item.tool_call_id, ToolCallDeltaContent.delta(item.arguments))
         items << MultiTurnStreamItem(PromptResponse).stream_item(content)
       when StreamToolCall
-        content = StreamedAssistantContent(PromptResponse).tool_call(item.call, item.call.id)
+        content = StreamedAssistantContent(PromptResponse).tool_call(item.call, item.call.id.wire)
         items << MultiTurnStreamItem(PromptResponse).stream_item(content)
       when StreamToolResult
         append_tool_result(items, item)
@@ -210,7 +210,7 @@ module Crig
 
     private def append_tool_result(items : Array(MultiTurnStreamItem(PromptResponse)), item : StreamToolResult) : Nil
       id = item.tool_call_id || ""
-      result = Completion::ToolResult.new(id, item.tool_name, [Completion::ToolResultContent.text(item.result)])
+      result = Completion::ToolResult.new(Completion::CallId.from_wire(id), item.tool_name, [Completion::ToolResultContent.text(item.result)])
       items << MultiTurnStreamItem(PromptResponse).stream_user_item(StreamedUserContent.tool_result(result, id))
     end
 
@@ -230,21 +230,6 @@ module Crig
     end
   end
 
-  def self.tool_result_to_user_message(
-    id : String,
-    call_id : String?,
-    tool_result : String,
-  ) : Crig::Completion::Message
-    content = Crig::Completion::ToolResultContent.from_tool_output(tool_result)
-    user_content = if call_id
-                     Crig::Completion::UserContent.tool_result_with_call_id(id, call_id, content)
-                   else
-                     Crig::Completion::UserContent.tool_result(id, content)
-                   end
-
-    Crig::Completion::Message.from(user_content)
-  end
-
   def self.stream_to_stdout(stream : Crig::MultiTurnStreamingResult(R), io : IO = STDOUT) : Crig::PromptResponse forall R
     final_res = Crig::PromptResponse.empty
     io.print("Response: ")
@@ -262,7 +247,7 @@ module Crig
           in .tool_call_delta?
           in .reasoning?
             if reasoning = assistant_item.reasoning
-              io.print(reasoning.display_text)
+              io.print(reasoning.text)
               io.flush
             end
           in .reasoning_delta?

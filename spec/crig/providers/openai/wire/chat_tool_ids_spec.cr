@@ -41,10 +41,10 @@ describe "OpenAI Chat request-local tool ids (v0.43)" do
     function = tool_ids_function
     # A call rig issued: no provider handle, so its spelling is the request's
     # own. `tool-0` is taken by the provider id below, so the alias must skip.
-    generated = Crig::Completion::ToolCall.new("", function)
-    real = Crig::Completion::ToolCall.from_dual_wire("", "tool-0", function)
+    generated = Crig::Completion::ToolCall.from_wire("", function)
+    real = Crig::Completion::ToolCall.from_wire("tool-0", function)
     # A later turn's call rig issued its own id for.
-    later = Crig::Completion::ToolCall.new("", function)
+    later = Crig::Completion::ToolCall.from_wire("", function)
 
     blank = Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
       Crig::Completion::ToolResultContent.text("")

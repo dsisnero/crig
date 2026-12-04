@@ -25,7 +25,7 @@ module Crig::Providers::Ollama::Wire
 
     private def self.call_item(call : C::ToolCall, replay : C::History::Replay, ids : Crig::Providers::Internal::WireIds) : JSON::Any
       item = replay.item.try(&.as_h?).try(&.dup) || replay.identity.dup
-      item["id"] = JSON::Any.new(ids.spell(call))
+      item["id"] = JSON::Any.new(ids.spell(call.id))
       function = item["function"]?.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
       function["name"] = JSON::Any.new(call.function.name)
       function["arguments"] = call.function.arguments_value

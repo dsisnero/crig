@@ -53,7 +53,7 @@ module ChatNativeHistory
   end
 
   def self.result(id = "call_1", name = "f", text = "ok")
-    call = C::ToolCall.new(id, C::ToolFunction.new(name, JSON.parse("{}")))
+    call = C::ToolCall.from_wire(id, C::ToolFunction.new(name, JSON.parse("{}")))
     C::Message.user([C::UserContent.new(C::UserContent::Kind::ToolResult, tool_result: call.result([C::ToolResultContent.text(text)]))])
   end
 

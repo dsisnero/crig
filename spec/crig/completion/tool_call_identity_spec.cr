@@ -1,54 +1,55 @@
 require "../../spec_helper"
 
 # A tool call's one identity and the result that answers it (ported from
-# `completion/message/tests.rs`, upstream `completion/message/identity.rs` and
+# `completion/message/tests.rs`, `completion/message/identity.rs` and
 # `ToolCall::result`, #2613): a call carries the provider's id, or a fresh one
 # rig issued; a result is built from the call it answers so the two can never
-# drift; and a dual-identifier wire keeps its output-item id in its own slot.
+# drift; and a dual-identifier wire keeps its output-item id in the provider
+# item it was decoded from.
 private def identity_function(name : String = "add") : Crig::Completion::ToolFunction
   Crig::Completion::ToolFunction.new(name, JSON.parse("{}"))
 end
 
 describe "a tool call's identity (v0.43)" do
   it "carries the provider's id, or a fresh one rig issued" do
-    provider = Crig::Completion::ToolCall.new("call_1", identity_function)
-    provider.wire_call_id.should eq("call_1")
-    provider.provider.should be_nil
+    provider = Crig::Completion::ToolCall.from_wire("call_1", identity_function)
+    provider.id.wire.should eq("call_1")
+    provider.id.provider.try(&.as_str).should eq("call_1")
 
-    first = Crig::Completion::ToolCall.new("", identity_function)
-    second = Crig::Completion::ToolCall.new("", identity_function)
+    first = Crig::Completion::ToolCall.from_wire("", identity_function)
+    second = Crig::Completion::ToolCall.from_wire("", identity_function)
 
     # An absent id is not an id: rig issues one, and the two differ.
-    first.id.should_not be_empty
+    first.id.wire.should_not be_empty
     first.id.should_not eq(second.id)
-    first.provider.should be_nil
-    second.provider.should be_nil
-    first.wire_call_id.should eq(first.id)
+    first.id.local?.should be_true
+    second.id.local?.should be_true
   end
 
-  it "keeps a dual-wire identity's output item in its own slot" do
-    dual = Crig::Completion::ToolCall.from_dual_wire("fc_1", "call_1", identity_function)
+  it "keeps a dual-wire identity's output item in its provider item" do
+    block = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::ToolCall,
+      tool_call: Crig::Completion::ToolCall.from_wire("call_1", identity_function),
+    ).with_native(JSON.parse(%({"id":"fc_1"})))
+    dual = block.tool_call.not_nil!
 
-    provider = dual.provider
-    provider.should_not be_nil
-    provider = provider.not_nil!
-    provider.call_id.should eq("call_1")
-    provider.item_id.should eq("fc_1")
-    dual.wire_call_id.should eq("call_1")
+    dual.id.provider.try(&.as_str).should eq("call_1")
+    block.native_item.not_nil!["id"].as_s.should eq("fc_1")
+    dual.id.wire.should eq("call_1")
 
     # An empty correlator is no provider identity at all.
-    Crig::Completion::ToolCall.from_dual_wire("fc_1", "", identity_function).provider.should be_nil
+    Crig::Completion::ToolCall.from_wire("", identity_function).id.provider.should be_nil
   end
 
   it "round-trips a rig-issued id as local" do
-    call = Crig::Completion::ToolCall.new("", identity_function)
+    call = Crig::Completion::ToolCall.from_wire("", identity_function)
 
     roundtrip = Crig::Completion::ToolCall.from_json(call.to_json)
     roundtrip.id.should eq(call.id)
     roundtrip.function.name.should eq("add")
     # The round trip never turns a rig-issued id into a provider's.
-    roundtrip.provider.should be_nil
-    roundtrip.wire_call_id.should eq(call.id)
+    roundtrip.id.provider.should be_nil
+    roundtrip.id.wire.should eq(call.id.wire)
   end
 
   it "refuses an empty tool name on the call side, as the result side does" do
@@ -58,7 +59,7 @@ describe "a tool call's identity (v0.43)" do
       Crig::Completion::ToolFunction.new("", JSON.parse("{}"))
     end
     expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
-      Crig::Completion::ToolResult.new("call-1", "", [Crig::Completion::ToolResultContent.text("ok")])
+      Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire("call-1"), "", [Crig::Completion::ToolResultContent.text("ok")])
     end
   end
 
@@ -70,7 +71,7 @@ describe "a tool call's identity (v0.43)" do
     end
     expect_raises(Crig::Completion::MessageError, /tool name cannot be empty/) do
       Crig::Completion::ToolResult.from_json(
-        %({"call":"call_1","name":"","content":[{"type":"text","text":"ok"}]}),
+        %({"call":{"provider":"call_1"},"name":"","content":[{"type":"text","text":"ok"}]}),
       )
     end
   end
@@ -96,7 +97,7 @@ describe "a tool call's identity (v0.43)" do
     # Upstream's identity is a tagged enum, so the pre-v0.43 shape names nothing
     # that can be recovered: it fails to load (upstream
     # `legacy_call_id_key_cannot_recover_an_untagged_identity`).
-    expect_raises(Crig::Completion::MessageError, /call_id/) do
+    expect_raises(Crig::Completion::MessageError, /tagged id/) do
       Crig::Completion::ToolCall.from_json(
         %({"id":"fc_123","call_id":"call_abc","function":{"name":"add","arguments":{"x":1}}}),
       )
@@ -116,23 +117,23 @@ describe "a tool call's identity (v0.43)" do
   end
 
   it "builds the result that answers it, under the same id and name" do
-    call = Crig::Completion::ToolCall.new("call_1", identity_function)
+    call = Crig::Completion::ToolCall.from_wire("call_1", identity_function)
     result = call.result([Crig::Completion::ToolResultContent.text("42")])
 
     result.call.should eq(call.id)
     result.name.should eq(call.function.name)
     result.content.first.text.not_nil!.text.should eq("42")
-    result.wire_call_id.should eq(call.wire_call_id)
+    result.call.wire.should eq(call.id.wire)
 
     # A provider-issued pair keeps its identity through the result too.
-    shared = Crig::Completion::ToolCall.new(
-      "generated",
-      identity_function("lookup"),
-      provider: Crig::Completion::ProviderCallId.new("call_shared", item_id: "fc_1"),
-    )
+    shared_block = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::ToolCall,
+      tool_call: Crig::Completion::ToolCall.from_wire("call_shared", identity_function("lookup")),
+    ).with_native(JSON.parse(%({"id":"fc_1"})))
+    shared = shared_block.tool_call.not_nil!
     shared_result = shared.result([Crig::Completion::ToolResultContent.text("done")])
-    shared_result.wire_call_id.should eq("call_shared")
-    shared_result.provider.try(&.item_id).should eq("fc_1")
+    shared_result.call.wire.should eq("call_shared")
+    shared_block.native_item.try(&.["id"]).should eq("fc_1")
     shared_result.name.should eq("lookup")
   end
 end

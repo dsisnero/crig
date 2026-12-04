@@ -3,7 +3,7 @@ require "../../spec_helper"
 module Crig
   describe MultiTurnStreamItem do
     it "tool_execution_committed carries tool results" do
-      results = [Completion::UserContent.tool_result("tc1", "result1")]
+      results = [Crig.spec_tool_result("tc1", "result1")]
       item = MultiTurnStreamItem(Crig::PromptResponse).tool_execution_committed(results)
       item.kind.tool_execution_committed?.should be_true
       item.tool_results.should be_truthy

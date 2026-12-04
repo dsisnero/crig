@@ -43,7 +43,7 @@ describe "Messages native request encoding (pinned completion.rs)" do
   it "keeps signed thinking, falls back to text without an item and omits redaction" do
     wire = Crig::Providers::Anthropic::AnthropicConfig.new("k").completion("claude-sonnet-4-6")
     item = JSON.parse(%({"type":"thinking","thinking":"plan","signature":"sig"}))
-    blocks = [ANC::AssistantContent.reasoning("plan").with_native(item), ANC::AssistantContent.reasoning("plain"), ANC::AssistantContent.new(ANC::AssistantContent::Kind::Reasoning, reasoning: ANC::Reasoning.redacted("secret"))]
+    blocks = [ANC::AssistantContent.reasoning("plan").with_native(item), ANC::AssistantContent.reasoning("plain"), ANC::AssistantContent.new(ANC::AssistantContent::Kind::Reasoning, reasoning: ANC::Reasoning.new("", redacted: true))]
     content = an_body(wire, blocks)["messages"][1]["content"]
     content.should eq(JSON.parse(%([{"type":"thinking","thinking":"plan","signature":"sig"},{"type":"text","text":"plain"}])))
   end
@@ -66,7 +66,7 @@ describe "Messages native request encoding (pinned completion.rs)" do
     text = JSON.parse(%({"type":"text","text":"Two.","citations":[{"type":"char_location","cited_text":"2","document_index":0,"start_char_index":0,"end_char_index":1}]}))
     blocks = [
       ANC::AssistantContent.reasoning("step one").with_native(thinking),
-      ANC::AssistantContent.new(ANC::AssistantContent::Kind::Reasoning, reasoning: ANC::Reasoning.redacted("hidden")).with_native(redacted),
+      ANC::AssistantContent.new(ANC::AssistantContent::Kind::Reasoning, reasoning: ANC::Reasoning.new("", redacted: true)).with_native(redacted),
       ANC::AssistantContent.tool_call("toolu_1", "add", JSON.parse(%({"x":1}))).with_native(call),
       ANC::AssistantContent.text("Two.").with_native(text),
     ]
@@ -75,7 +75,7 @@ describe "Messages native request encoding (pinned completion.rs)" do
     value = edited.text || raise "text"
     value.text = "after"
     edited = ANC::AssistantContent.new(ANC::AssistantContent::Kind::Text, text: value)
-    fallback = [ANC::AssistantContent.reasoning("thought"), ANC::AssistantContent.new(ANC::AssistantContent::Kind::Reasoning, reasoning: ANC::Reasoning.redacted("hidden")), edited]
+    fallback = [ANC::AssistantContent.reasoning("thought"), ANC::AssistantContent.new(ANC::AssistantContent::Kind::Reasoning, reasoning: ANC::Reasoning.new("", redacted: true)), edited]
     fallback.compact_map { |block| ANW::MessagesContent.assistant(block, target, ids) }.should eq(JSON.parse(%([{"type":"text","text":"thought"},{"type":"text","text":"after"}])).as_a)
   end
 end

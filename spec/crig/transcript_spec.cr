@@ -7,7 +7,7 @@ end
 private def transcript_result(id : String) : Crig::Completion::UserContent
   Crig::Completion::UserContent.new(
     Crig::Completion::UserContent::Kind::ToolResult,
-    tool_result: Crig::Completion::ToolResult.new(id, "add", [Crig::Completion::ToolResultContent.text("3")]),
+    tool_result: Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire(id), "add", [Crig::Completion::ToolResultContent.text("3")]),
   )
 end
 
@@ -92,15 +92,14 @@ describe Crig::Transcript do
   end
 
   it "shapes real and synthetic tool results" do
-    output = Crig::Transcript.tool_result_output(
-      "c1", "add", Crig::Tool::ToolOutput.json(JSON.parse(%({"sum":3}))))
+    output = Crig::Transcript.tool_result_output(Crig::Completion::CallId.from_wire("c1"), "add", Crig::Tool::ToolOutput.json(JSON.parse(%({"sum":3}))))
     result = output.tool_result.not_nil!
-    result.call.should eq("c1")
+    result.call.wire.should eq("c1")
     result.name.should eq("add")
     result.content.first.kind.json?.should be_true
     result.content.first.json_value.should eq(JSON.parse(%({"sum":3})))
 
-    verbatim = Crig::Transcript.tool_result_message("c2", "add", %({"sum":3}))
+    verbatim = Crig::Transcript.tool_result_message(Crig::Completion::CallId.from_wire("c2"), "add", %({"sum":3}))
     content = verbatim.tool_result.not_nil!.content.first
     content.kind.text?.should be_true
     content.text.not_nil!.text.should eq(%({"sum":3}))

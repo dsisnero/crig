@@ -16,9 +16,6 @@ module Crig
           # on. The OpenAI *dialect* is the one exception: it is the endpoint
           # the modern output cap was observed on.
           struct Quirks
-            # The gateway forwards its upstream's own finish reason and
-            # reasoning family (OpenRouter).
-            getter? upstream_reasoning_issuer : Bool
             getter? native_finish_reason : Bool
             getter? done_without_finish_reason : Bool
             getter finishes : Hash(String, Crig::Completion::FinishReason)
@@ -69,7 +66,6 @@ module Crig
             getter rewrite : BodyRewrite
 
             def initialize(
-              @upstream_reasoning_issuer : Bool = false,
               @native_finish_reason : Bool = false,
               @done_without_finish_reason : Bool = false,
               @finishes : Hash(String, Crig::Completion::FinishReason) = {} of String => Crig::Completion::FinishReason,
@@ -217,7 +213,6 @@ module Crig
 
             def self.openrouter : self
               new(
-                upstream_reasoning_issuer: true,
                 native_finish_reason: true,
                 reasoning_details: true,
                 stream_include_usage: false,

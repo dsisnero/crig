@@ -169,8 +169,8 @@ module Crig
       scenario : String,
       messages : Array(Crig::Completion::Message),
     ) : Nil
-      calls = [] of {String, String?}
-      results = [] of {String, String?}
+      calls = [] of Crig::Completion::CallId
+      results = [] of Crig::Completion::CallId
 
       messages.each do |message|
         if message.role.assistant?
@@ -179,7 +179,7 @@ module Crig
             if content && content.kind.tool_call?
               call = content.tool_call
               if call
-                calls << {call.id, call.provider.try(&.call_id)}
+                calls << call.id
               end
             end
           end
@@ -189,7 +189,7 @@ module Crig
             if content && content.kind.tool_result?
               result = content.tool_result
               if result
-                results << {result.id, result.call_id}
+                results << result.call
               end
             end
           end
@@ -198,10 +198,10 @@ module Crig
 
       raise "history has no assistant tool calls" if calls.empty?
 
-      calls.each do |(id, call_id)|
-        matches = results.count { |(result_id, result_call_id)| result_id == id && call_id == result_call_id }
+      calls.each do |id|
+        matches = results.count { |result_call| result_call == id }
         if matches != 1
-          raise "tool call id=#{id} call_id=#{call_id} has #{matches} correlated results"
+          raise "tool call id=#{id} has #{matches} correlated results"
         end
       end
 

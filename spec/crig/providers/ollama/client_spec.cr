@@ -209,9 +209,7 @@ describe Crig::Providers::Ollama do
   it "rejects unsupported video content instead of dropping it" do
     video = Crig::Completion::UserContent.video_url("https://example.com/clip.mp4", Crig::Completion::VideoMediaType::MP4)
     message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(video.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-    )
+      Crig::Completion::Message::Role::User, [video.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)])
 
     expect_raises(Crig::EncodeError) do
       ollama_unprepared_messages(message)
@@ -224,9 +222,7 @@ describe Crig::Providers::Ollama do
       Crig::Completion::ImageMediaType::PNG,
     )
     message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(image.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-    )
+      Crig::Completion::Message::Role::User, [image.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)])
 
     expect_raises(Crig::EncodeError, /base64/) do
       ollama_unprepared_messages(message)
@@ -235,16 +231,14 @@ describe Crig::Providers::Ollama do
 
   it "preserves mixed user-content order around tool results" do
     before = Crig::Completion::UserContent.text("before")
-    result = Crig::Completion::UserContent.tool_result("lookup", "ok")
+    result = Crig.spec_tool_result("lookup", "ok")
     after = Crig::Completion::UserContent.text("after")
     message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
-        before.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        after.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-      ])
-    )
+      Crig::Completion::Message::Role::User, [
+      before.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      after.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+    ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) })
 
     converted = ollama_unprepared_messages(message)
     converted.map { |message| message["content"].as_s }.should eq(["before", "ok", "after"])
@@ -252,30 +246,24 @@ describe Crig::Providers::Ollama do
 
   it "preserves JSON tool-result payloads" do
     result = Crig::Completion::UserContent.tool_result(
+      Crig::Completion::CallId.from_wire("lookup"),
       "lookup",
-      Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-        Crig::Completion::ToolResultContent.json(JSON.parse(%({"ok":true})))
-      )
+      [Crig::Completion::ToolResultContent.json(JSON.parse(%({"ok":true})))] of Crig::Completion::ToolResultContent
     )
     message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-    )
+      Crig::Completion::Message::Role::User, [result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)])
 
     ollama_unprepared_messages(message).first["content"].as_s.should eq(%({"ok":true}))
   end
 
   it "rejects image tool-result content" do
     result = Crig::Completion::UserContent.tool_result(
+      Crig::Completion::CallId.from_wire("lookup"),
       "lookup",
-      Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-        Crig::Completion::ToolResultContent.image_base64("aGVsbG8=", Crig::Completion::ImageMediaType::PNG)
-      )
+      [Crig::Completion::ToolResultContent.image_base64("aGVsbG8=", Crig::Completion::ImageMediaType::PNG)] of Crig::Completion::ToolResultContent
     )
     message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent))
-    )
+      Crig::Completion::Message::Role::User, [result.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)])
 
     expect_raises(Crig::EncodeError, /image in a tool result/) do
       ollama_unprepared_messages(message)

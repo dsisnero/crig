@@ -36,7 +36,7 @@ describe "Chat native history (pinned v0.44 history_tests.rs)" do
   end
 
   it "renders a Perplexity tool exchange as text" do
-    call = CNC::ToolCall.new("call_1", CNC::ToolFunction.new("lookup", JSON.parse(%q({"q":"rig"}))))
+    call = CNC::ToolCall.from_wire("call_1", CNC::ToolFunction.new("lookup", JSON.parse(%q({"q":"rig"}))))
     turn = CNC::AssistantMessage.new([CNC::AssistantContent.new(CNC::AssistantContent::Kind::ToolCall, tool_call: call)], CNC::Origin.new("openai.chat", "openai", "gpt-4.1"), CNC::StopReason.tool_use)
     body = CNH.sent(CNH.wire(CND::PERPLEXITY, "sonar-pro"), [CNC::Message.user("look it up"), CNC::Message.assistant(turn), CNH.result("call_1", "lookup", "crimson")])
     body["messages"].should eq(JSON.parse(%q([{"role":"user","content":"look it up"},{"role":"assistant","content":"[called tool lookup with {\"q\":\"rig\"}]"},{"role":"user","content":"[tool lookup result] crimson\nnext"}])))
@@ -68,7 +68,7 @@ describe "Chat native history (pinned v0.44 history_tests.rs)" do
     response = CNH.decode(wire, frames, true)
     response.choice.map(&.kind.to_s).should eq(%w[Text ToolCall])
     response.choice[0].text.try(&.text).should eq("looking")
-    response.choice[1].tool_call.try(&.id).should eq("42")
+    response.choice[1].tool_call.try(&.id.wire).should eq("42")
     response.choice[1].tool_call.try(&.function.arguments_value).should eq(JSON.parse(%q({"x":1})))
   end
 
@@ -93,7 +93,7 @@ describe "Chat native history (pinned v0.44 history_tests.rs)" do
       response = CNH.decode(wire, [CNH.whole(message, "tool_calls")])
       turn = JSON.parse(CNH.turn(response).to_json)
       turn["content"].as_a.each do |block|
-        block["content"].as_a[0]["content"].as_h["text"] = JSON::Any.new("plan (edited)") if block["type"].as_s == "reasoning"
+        block.as_h["text"] = JSON::Any.new("plan (edited)") if block["type"].as_s == "reasoning"
       end
       body = CNH.sent(wire, [CNC::Message.user("q"), CNC::Message.from_json(turn.to_json), CNH.result(id)])
       body["messages"][1]["reasoning_content"].should eq("plan (edited)")

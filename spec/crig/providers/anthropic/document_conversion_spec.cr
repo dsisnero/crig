@@ -27,7 +27,8 @@ end
 
 private def conversion_error(message : Crig::Completion::Message) : String
   expect_raises(Crig::EncodeError) do
-    Crig::Providers::Anthropic::Wire::MessagesContent.user(message.content.first.as(Crig::Completion::UserContent), Crig::Providers::Internal::WireIds.new([message]))
+    ids = Crig::Providers::Internal::WireIds.for_target([message], AnthropicNative.wire.replay_target, "claude-sonnet-4-5")
+    Crig::Providers::Anthropic::Wire::MessagesContent.user(message.content.first.as(Crig::Completion::UserContent), ids)
   end.message.to_s
 end
 

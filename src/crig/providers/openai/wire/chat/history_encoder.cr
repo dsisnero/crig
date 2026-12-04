@@ -1,3 +1,5 @@
+require "./user_encoder"
+
 module Crig::Providers::OpenAI::Wire::Chat
   # Rebuild prepared OpenAI Chat history; provider items leave only via replay.
   class HistoryEncoder
@@ -26,26 +28,26 @@ module Crig::Providers::OpenAI::Wire::Chat
           pending = [] of C::UserContent
           message.content.each do |part|
             content = part.as(C::UserContent)
-            if tool = content.tool_result
-              flush_user(result, pending)
-              converted = Message.from_core_message(C::Message.user([content]), @target.result_parts?(model), @target.accepts(model).tool_result_images?)
-              converted.each { |entry| result << entry.with_tool_ids([ids.spell(tool)]).to_json_value }
+            if content.tool_result
+              flush_user(result, pending, ids)
+              converted = UserEncoder.messages([content], ids, @target.result_parts?(model), @target.accepts(model).tool_result_images?)
+              converted.each { |entry| result << entry.to_json_value }
             else
               pending << content
             end
           end
-          flush_user(result, pending)
+          flush_user(result, pending, ids)
         end
       end
       raise Crig::EncodeError.request("OpenAI Chat Completions request has no provider-compatible messages after conversion") if result.empty?
       JSON::Any.new(result)
     end
 
-    private def flush_user(messages : Array(JSON::Any), pending : Array(C::UserContent)) : Nil
+    private def flush_user(messages : Array(JSON::Any), pending : Array(C::UserContent), ids : Crig::Providers::Internal::WireIds) : Nil
       return if pending.empty?
       # The native user-part contract includes linked PDFs on fetching dialects;
       # the adapter has already applied the target's encodes/media policy.
-      Message.from_core_message(C::Message.user(pending), allow_linked_pdfs: true).each { |entry| messages << entry.to_json_value }
+      UserEncoder.messages(pending, ids, allow_linked_pdfs: true).each { |entry| messages << entry.to_json_value }
       pending.clear
     end
 
@@ -137,7 +139,7 @@ module Crig::Providers::OpenAI::Wire::Chat
       item = native.dup
       kind = item["type"]?.try(&.as_s?) || (custom.includes?(call.function.name) ? "custom" : "function")
       item["type"] = JSON::Any.new(kind)
-      item["id"] = JSON::Any.new(ids.spell(call))
+      item["id"] = JSON::Any.new(ids.spell(call.id))
       slot = kind == "custom" ? "custom" : "function"
       fields = item[slot]?.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
       fields["name"] = JSON::Any.new(call.function.name)

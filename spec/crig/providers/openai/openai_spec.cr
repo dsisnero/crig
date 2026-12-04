@@ -273,30 +273,6 @@ SSE
       client.completion_model(Crig::Providers::OpenAI::GPT_4O).completion(request)
     end
   end
-
-  it "rebuilds foreign reasoning as canonical text without an OpenAI id" do
-    client = Crig::Providers::OpenAI::Client.new("test-key")
-    assistant_message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: Crig::Completion::Reasoning.new("thought"),
-        )
-      ),
-      "assistant_message_id",
-    )
-    request = Crig::Completion::Request::CompletionRequest.new(
-      chat_history: Crig::OneOrMany(Crig::Completion::Message).one(assistant_message),
-    )
-
-    # Pinned history.rs rebuilds foreign reasoning from its canonical text.
-    wire = client.config.responses(Crig::Providers::OpenAI::GPT_4O)
-    prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
-    body = wire.responses_request(prepared, false)
-    body["input"].as_a.size.should eq(1)
-    body["input"][0].should eq(JSON.parse(%({"type":"message","role":"assistant","id":"msg_rig_0","status":"completed","content":[{"type":"output_text","text":"thought","annotations":[]}]})))
-  end
 end
 
 describe Crig::Providers::OpenAI::ResponsesCompletionModel do
@@ -308,43 +284,29 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
     model.model.should eq("gpt-test")
   end
 
-  it "emits summary then encrypted reasoning items from a completed reasoning output" do
-    model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(
-      Crig::Providers::OpenAI::Client.new("test-key"),
-      Crig::Providers::OpenAI::GPT_4O,
-    )
-
+  it "emits the item's summaries as reasoning text and keeps the item for replay" do
     summary = [
       Crig::Providers::OpenAI::ReasoningSummary.new("step 1"),
       Crig::Providers::OpenAI::ReasoningSummary.new("step 2"),
     ]
 
     reasoning = Crig::Providers::OpenAI::OutputReasoning.new("rs_1", summary, encrypted_content: "enc_blob")
-    choices = model.reasoning_choices_from_done_item(reasoning)
+    block = reasoning.to_completion_content
 
-    # One whole part, carrying every block it states.
-    choices.size.should eq(1)
-    choices[0].reasoning_id.should eq("rs_1")
-    blocks = choices[0].reasoning_contents.not_nil!
-    blocks.size.should eq(3)
-    blocks[0].summary.should eq("step 1")
-    blocks[1].summary.should eq("step 2")
-    blocks[2].data.should eq("enc_blob")
+    # One canonical block, carrying the item's text and the item itself.
+    block.kind.reasoning?.should be_true
+    block.reasoning.not_nil!.text.should eq("step 1\n\nstep 2")
+    block.native_item.not_nil!["id"].as_s.should eq("rs_1")
+    block.native_item.not_nil!["encrypted_content"].as_s.should eq("enc_blob")
   end
 
-  it "emits summary-only reasoning items when encrypted content is absent" do
-    model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(
-      Crig::Providers::OpenAI::Client.new("test-key"),
-      Crig::Providers::OpenAI::GPT_4O,
-    )
-
+  it "emits summary-only reasoning when encrypted content is absent" do
     summary = [Crig::Providers::OpenAI::ReasoningSummary.new("only summary")]
     reasoning = Crig::Providers::OpenAI::OutputReasoning.new("rs_2", summary)
-    choices = model.reasoning_choices_from_done_item(reasoning)
+    block = reasoning.to_completion_content
 
-    choices.size.should eq(1)
-    choices[0].reasoning_id.should eq("rs_2")
-    choices[0].reasoning_contents.not_nil!.first.summary.should eq("only summary")
+    block.reasoning.not_nil!.text.should eq("only summary")
+    block.native_item.not_nil!["id"].as_s.should eq("rs_2")
   end
 
   it "deserializes response chunk kinds from wire values" do
@@ -525,101 +487,6 @@ describe Crig::Providers::OpenAI::CompletionRequest do
   end
 end
 
-describe Crig::Providers::OpenAI::Message do
-  it "builds system messages with input_text content" do
-    message = Crig::Providers::OpenAI::Message.system("Be precise.")
-    json = message.to_json_value
-
-    json["role"].as_s.should eq("system")
-    json["content"].as_a.first["type"].as_s.should eq("input_text")
-    json["content"].as_a.first["text"].as_s.should eq("Be precise.")
-  end
-
-  it "converts mixed user tool-result content into tool-result messages only" do
-    tool_result = Crig::Completion::ToolResult.new(
-      "tool_result_id",
-      Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-        Crig::Completion::ToolResultContent.text("done")
-      ),
-      call_id: "call_1",
-    )
-    contents = [
-      Crig::Completion::UserContent.text("ignored"),
-      Crig::Completion::UserContent.new(
-        Crig::Completion::UserContent::Kind::ToolResult,
-        tool_result: tool_result,
-      ),
-    ] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent)
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many(contents)
-    )
-
-    converted = Crig::Providers::OpenAI::Message.from_core_message(message)
-
-    converted.size.should eq(1)
-    converted.first.kind.tool_result?.should be_true
-    converted.first.to_json_value["type"].as_s.should eq("tool")
-    converted.first.to_json_value["tool_call_id"].as_s.should eq("call_1")
-    converted.first.to_json_value["output"].as_s.should eq("done")
-  end
-
-  it "converts assistant reasoning into an assistant message with reasoning content" do
-    reasoning = Crig::Completion::Reasoning.new("thought").with_id("rs_1")
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-        )
-      ),
-      "assistant_message_id",
-    )
-
-    converted = Crig::Providers::OpenAI::Message.from_core_message(message)
-
-    converted.size.should eq(1)
-    converted.first.kind.assistant?.should be_true
-    converted.first.to_json_value["content"].as_a.first["type"].as_s.should eq("reasoning")
-    converted.first.to_json_value["content"].as_a.first["id"].as_s.should eq("rs_1")
-  end
-
-  it "parses developer-role message JSON as a system message" do
-    message = Crig::Providers::OpenAI::Message.from_json_value(
-      JSON.parse(%({
-        "type":"message",
-        "role":"developer",
-        "content":[{"type":"input_text","text":"Be strict."}]
-      }))
-    )
-
-    message.kind.system?.should be_true
-    message.to_json_value["role"].as_s.should eq("system")
-    message.to_json_value["content"].as_a.first["text"].as_s.should eq("Be strict.")
-  end
-
-  it "parses string content for system and user messages like upstream" do
-    system_message = Crig::Providers::OpenAI::Message.from_json_value(
-      JSON.parse(%({
-        "type":"message",
-        "role":"system",
-        "content":"Be strict."
-      }))
-    )
-    user_message = Crig::Providers::OpenAI::Message.from_json_value(
-      JSON.parse(%({
-        "type":"message",
-        "role":"user",
-        "content":"hello"
-      }))
-    )
-
-    system_message.to_json_value["content"].as_a.first["text"].as_s.should eq("Be strict.")
-    user_message.to_json_value["content"].as_a.first["text"].as_s.should eq("hello")
-  end
-end
-
 describe Crig::Providers::OpenAI::SystemContent do
   it "builds input_text content from strings" do
     content = Crig::Providers::OpenAI::SystemContent.from_string("Be precise.")
@@ -697,13 +564,10 @@ describe Crig::Providers::OpenAI::InputItem do
   it "skips assistant reasoning when missing an OpenAI reasoning id" do
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: Crig::Completion::Reasoning.new("thought"),
-        )
-      ),
-      "assistant_message_id",
+      [Crig::Completion::AssistantContent.new(
+        Crig::Completion::AssistantContent::Kind::Reasoning,
+        reasoning: Crig::Completion::Reasoning.new("thought"),
+      ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
 
     items = Crig::Providers::OpenAI::InputItem.from_completion_message(message)
@@ -711,16 +575,13 @@ describe Crig::Providers::OpenAI::InputItem do
   end
 
   it "serializes encrypted-only reasoning content without adding summaries" do
-    reasoning = Crig::Completion::Reasoning.new([Crig::Completion::ReasoningContent.encrypted("encrypted_blob")], "rs_1")
+    reasoning = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::Reasoning,
+      reasoning: Crig::Completion::Reasoning.new("", redacted: true),
+    ).with_native(JSON.parse(%({"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"encrypted_blob"})))
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-        )
-      ),
-      "assistant_message_id",
+      [reasoning.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
 
     items = Crig::Providers::OpenAI::InputItem.from_completion_message(message)
@@ -733,21 +594,13 @@ describe Crig::Providers::OpenAI::InputItem do
   end
 
   it "serializes mixed reasoning content using only text-like summaries and first opaque payload" do
-    reasoning = Crig::Completion::Reasoning.new([
-      Crig::Completion::ReasoningContent.text("step-1", "sig-1"),
-      Crig::Completion::ReasoningContent.summary("summary-2"),
-      Crig::Completion::ReasoningContent.encrypted("ciphertext"),
-      Crig::Completion::ReasoningContent.redacted("redacted"),
-    ], "rs_2")
+    reasoning = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::Reasoning,
+      reasoning: Crig::Completion::Reasoning.new("step-1"),
+    ).with_native(JSON.parse(%({"type":"reasoning","id":"rs_2","summary":[{"type":"summary_text","text":"summary-2"}],"content":[{"type":"reasoning_text","text":"step-1"}],"signature":"sig-1","encrypted_content":"ciphertext"})))
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-        )
-      ),
-      "assistant_message_id",
+      [reasoning.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
 
     items = Crig::Providers::OpenAI::InputItem.from_completion_message(message)
@@ -761,18 +614,13 @@ describe Crig::Providers::OpenAI::InputItem do
   end
 
   it "serializes redacted-only reasoning as encrypted content" do
-    reasoning = Crig::Completion::Reasoning.new([
-      Crig::Completion::ReasoningContent.redacted("opaque-redacted"),
-    ], "rs_redacted")
+    reasoning = Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::Reasoning,
+      reasoning: Crig::Completion::Reasoning.new("", redacted: true),
+    ).with_native(JSON.parse(%({"type":"reasoning","id":"rs_redacted","summary":[],"encrypted_content":"opaque-redacted"})))
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-        )
-      ),
-      "assistant_message_id",
+      [reasoning.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
 
     items = Crig::Providers::OpenAI::InputItem.from_completion_message(message)
@@ -783,19 +631,15 @@ describe Crig::Providers::OpenAI::InputItem do
 
   it "answers a rig-issued tool result by the wire id rig gave it" do
     tool_result = Crig::Completion::ToolResult.new(
-      "tool_result_id",
-      Crig::OneOrMany(Crig::Completion::ToolResultContent).one(
-        Crig::Completion::ToolResultContent.text("done")
-      ),
+      Crig::Completion::CallId.from_wire("tool_result_id"),
+      "tool",
+      [Crig::Completion::ToolResultContent.text("done")] of Crig::Completion::ToolResultContent,
     )
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::User,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::UserContent.new(
-          Crig::Completion::UserContent::Kind::ToolResult,
-          tool_result: tool_result,
-        )
-      ),
+    message = Crig::Completion::Message.from(
+      Crig::Completion::UserContent.new(
+        Crig::Completion::UserContent::Kind::ToolResult,
+        tool_result: tool_result,
+      )
     )
 
     # Upstream `input_items` names a result by `tool_result.call.wire()`, which
@@ -803,21 +647,18 @@ describe Crig::Providers::OpenAI::InputItem do
     # pairs with its call instead of being refused.
     json = Crig::Providers::OpenAI::InputItem.from_completion_message(message).first.to_json_value
     json["type"].as_s.should eq("function_call_output")
-    json["call_id"].as_s.should eq(tool_result.wire_call_id)
+    json["call_id"].as_s.should eq(tool_result.call.wire)
     json["call_id"].as_s.should eq("tool_result_id")
   end
 
   it "replays an assistant tool call by its wire id, omitting an id the service never issued" do
     message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.tool_call(
-          "tool_1",
-          "my_tool",
-          JSON.parse(%({"arg":"value"}))
-        )
-      ),
-      "assistant_message_id",
+      [Crig::Completion::AssistantContent.tool_call(
+        "tool_1",
+        "my_tool",
+        JSON.parse(%({"arg":"value"}))
+      ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
 
     json = Crig::Providers::OpenAI::InputItem.from_completion_message(message).first.to_json_value
@@ -831,28 +672,26 @@ describe Crig::Providers::OpenAI::InputItem do
   it "writes a provider's fc_ item id, and omits one the service would reject" do
     native = Crig::Completion::AssistantContent.new(
       Crig::Completion::AssistantContent::Kind::ToolCall,
-      tool_call: Crig::Completion::ToolCall.new(
-        "generated-id",
+      tool_call: Crig::Completion::ToolCall.from_wire(
+        "call_shared",
         Crig::Completion::ToolFunction.new("my_tool", JSON.parse(%({"arg":"value"}))),
-        provider: Crig::Completion::ProviderCallId.new("call_shared", item_id: "fc_item"),
       ),
-    )
+    ).with_native(JSON.parse(%({"id":"fc_item"})))
     foreign = Crig::Completion::AssistantContent.new(
       Crig::Completion::AssistantContent::Kind::ToolCall,
-      tool_call: Crig::Completion::ToolCall.new(
-        "generated-id",
+      tool_call: Crig::Completion::ToolCall.from_wire(
+        "call_other",
         Crig::Completion::ToolFunction.new("my_tool", JSON.parse(%({"arg":"value"}))),
-        provider: Crig::Completion::ProviderCallId.new("call_other", item_id: "msg_item"),
       ),
-    )
+    ).with_native(JSON.parse(%({"id":"msg_item"})))
 
     [native, foreign].each do |part|
       message = Crig::Completion::Message.new(
         Crig::Completion::Message::Role::Assistant,
-        Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(part),
+        [part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
       )
       json = Crig::Providers::OpenAI::InputItem.from_completion_message(message).first.to_json_value
-      case part.tool_call.not_nil!.provider.not_nil!.item_id
+      case part.native.not_nil!.item["id"].as_s
       when "fc_item"
         json["id"].as_s.should eq("fc_item")
       else
@@ -871,15 +710,11 @@ describe Crig::Providers::OpenAI::InputItem do
     )
 
     reasoning = output.to_assistant_content.first.reasoning.not_nil!
-    message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.new(
-          Crig::Completion::AssistantContent::Kind::Reasoning,
-          reasoning: reasoning,
-        )
-      ),
-      "assistant_message_id",
+    message = Crig::Completion::Message.from(
+      Crig::Completion::AssistantContent.new(
+        Crig::Completion::AssistantContent::Kind::Reasoning,
+        reasoning: reasoning,
+      )
     )
 
     items = Crig::Providers::OpenAI::InputItem.from_completion_message(message)
@@ -987,10 +822,12 @@ describe Crig::Providers::OpenAI::Output do
       }))
     )
 
-    reasoning = output.to_assistant_content.first.reasoning.not_nil!
-    reasoning.id.should eq("rs_1")
-    reasoning.content.first.summary.should eq("step 1")
-    reasoning.content.last.data.should eq("enc_blob")
+    block = output.to_assistant_content.first
+    reasoning = block.reasoning.not_nil!
+    reasoning.text.should eq("step 1")
+    reasoning.redacted?.should be_false
+    block.native_item.not_nil!["id"].as_s.should eq("rs_1")
+    block.native_item.not_nil!["encrypted_content"].as_s.should eq("enc_blob")
   end
 
   it "does not drop reasoning output when the summary is empty" do
@@ -1005,8 +842,9 @@ describe Crig::Providers::OpenAI::Output do
     content = output.to_assistant_content
     content.size.should eq(1)
     reasoning = content.first.reasoning.not_nil!
-    reasoning.id.should eq("rs_empty")
-    reasoning.content.should be_empty
+    reasoning.text.should eq("")
+    reasoning.redacted?.should be_true
+    content.first.native_item.not_nil!["id"].as_s.should eq("rs_empty")
   end
 end
 
@@ -1019,10 +857,11 @@ describe Crig::Providers::OpenAI::OutputReasoning do
       status: Crig::Providers::OpenAI::ToolStatus::Completed,
     )
 
-    reasoning = output.to_completion_content.reasoning.not_nil!
-    reasoning.id.should eq("rs_2")
-    reasoning.content.first.summary.should eq("step 2")
-    reasoning.content.last.data.should eq("enc_2")
+    block = output.to_completion_content
+    reasoning = block.reasoning.not_nil!
+    reasoning.text.should eq("step 2")
+    block.native_item.not_nil!["id"].as_s.should eq("rs_2")
+    block.native_item.not_nil!["encrypted_content"].as_s.should eq("enc_2")
   end
 end
 
@@ -1234,26 +1073,21 @@ describe Crig::Providers::OpenAI::CompletionsClient do
       "Look up a value",
       JSON.parse(%({"type":"object","properties":{"query":{"type":"string"}}}))
     )
-    request = Crig::Providers::OpenAI::Chat::CompletionRequest.from_openai_request_params(
-      Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
-        Crig::Providers::OpenAI::GPT_4O,
-        Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
-          .tool(core_tool)
-          .build,
-        strict_tools: true,
-        tool_result_array_content: true,
-      )
+    body = openai_chat_body(
+      Crig::Providers::OpenAI::GPT_4O,
+      Crig::Completion::Request::CompletionRequestBuilder.from_prompt("hello")
+        .tool(core_tool)
+        .build,
     )
 
-    request.model.should eq(Crig::Providers::OpenAI::GPT_4O)
-    request.messages.first.kind.system?.should be_false
-    request.messages.first.kind.user?.should be_true
-    request.tools.first.function.strict?.should eq(true)
-    request.tools.first.function.parameters["additionalProperties"].as_bool.should be_false
+    body["model"].as_s.should eq(Crig::Providers::OpenAI::GPT_4O)
+    body["messages"].as_a.first["role"].as_s.should_not eq("system")
+    body["messages"].as_a.first["role"].as_s.should eq("user")
+    body["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
   end
 
-  it "converts typed chat completion responses into core completion responses" do
-    response = Crig::Providers::OpenAI::Chat::CompletionResponse.from_json_value(JSON.parse(%({
+  it "decodes a chat reply into the canonical folded response" do
+    response = chat_unary(%({
       "id":"chatcmpl-typed",
       "object":"chat.completion",
       "created":1,
@@ -1271,16 +1105,14 @@ describe Crig::Providers::OpenAI::CompletionsClient do
         }
       ],
       "usage":{"prompt_tokens":2,"total_tokens":5}
-    })))
+    }))
 
-    converted = response.to_completion_response(JSON.parse(response.to_json))
-
-    converted.choice.first.text.not_nil!.text.should eq("typed answer")
-    converted.usage.total_tokens.should eq(5)
-    # Rig v0.42 normalizes the chat-completions envelope ID as a response ID;
-    # only the Responses API exposes an assistant message ID separately.
-    converted.response_id.should eq("chatcmpl-typed")
-    converted.message_id.should be_nil
+    response.choice.first.text.not_nil!.text.should eq("typed answer")
+    response.usage.total_tokens.should eq(5)
+    # The chat-completions envelope id is the reply's response id; a chat reply
+    # states no separate assistant message id.
+    response.origin.response_id.should eq("chatcmpl-typed")
+    response.message_id.should be_nil
   end
 
   it "supports completion model class and builder helpers" do
@@ -1381,7 +1213,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
     http_server.close
   end
 
-  it "replays foreign reasoning as text while preserving assistant text and tool calls" do
+  it "drops unbound reasoning while preserving assistant text and tool calls" do
     server = FakeOpenAIChatServer.new do |_request|
       {
         content_type: "application/json",
@@ -1406,18 +1238,18 @@ describe Crig::Providers::OpenAI::CompletionsClient do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    reasoning = Crig::Completion::Reasoning.new("think").with_id("rs_1")
+    reasoning = Crig::Completion::Reasoning.new("think")
     assistant_message = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).many([
+      [
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,
           reasoning: reasoning,
-        ),
-        Crig::Completion::AssistantContent.text("visible text"),
-        Crig::Completion::AssistantContent.tool_call("tool_1", "subtract", JSON.parse(%({"x":2,"y":5}))),
-      ] of (Crig::Completion::UserContent | Crig::Completion::AssistantContent)),
-      "assistant_message_id",
+        ).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.text("visible text").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+        Crig::Completion::AssistantContent.tool_call("tool_1", "subtract", JSON.parse(%({"x":2,"y":5}))).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
+      ],
+      Crig::Completion::Origin.new("openai.chat", "openai", Crig::Providers::OpenAI::GPT_4O),
     )
 
     client = Crig::Providers::OpenAI::CompletionsClient.new("test-key", "http://127.0.0.1:#{address.port}/v1")
@@ -1431,7 +1263,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
 
     posted = server.requests.first["messages"].as_a.first
     posted["role"].as_s.should eq("assistant")
-    posted["content"].as_s.should eq("thinkvisible text")
+    posted["content"].as_s.should eq("visible text")
     posted["reasoning_content"]?.should be_nil
     posted["tool_calls"].as_a.size.should eq(1)
     posted["tool_calls"].as_a.first["function"]["name"].as_s.should eq("subtract")
@@ -1440,7 +1272,7 @@ describe Crig::Providers::OpenAI::CompletionsClient do
   end
 
   it "rejects same-model reasoning-only history when target adaptation leaves no message" do
-    reasoning = Crig::Completion::Reasoning.new("think").with_id("rs_1")
+    reasoning = Crig::Completion::Reasoning.new("think")
     assistant_message = Crig::Completion::Message.assistant(
       Crig::Completion::AssistantMessage.new(
         [Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning)],
@@ -1539,25 +1371,6 @@ describe Crig::Providers::OpenAI::Client do
     assistant_message3.tool_calls.first.function.arguments.should eq(JSON.parse(%({"x":2,"y":5})))
     user_message.user_content.not_nil!.first.text.should eq("What's in this image?")
     user_message.user_content.not_nil!.to_a[1].image_url.not_nil!.url.should contain("Gfp-wisconsin-madison")
-  end
-
-  it "round-trips between core messages and openai chat messages" do
-    user_message = Crig::Completion::Message.user("Hello")
-    assistant_message = Crig::Completion::Message.new(
-      Crig::Completion::Message::Role::Assistant,
-      Crig::OneOrMany(Crig::Completion::UserContent | Crig::Completion::AssistantContent).one(
-        Crig::Completion::AssistantContent.text("Hi there!")
-      )
-    )
-
-    converted_user_message = Crig::Providers::OpenAI::Chat::Message.from_core_message(user_message)
-    converted_assistant_message = Crig::Providers::OpenAI::Chat::Message.from_core_message(assistant_message)
-
-    converted_user_message.first.user_content.not_nil!.first.text.should eq("Hello")
-    converted_assistant_message.first.assistant_content.first.text.should eq("Hi there!")
-
-    converted_user_message.first.to_core_message.should eq(user_message)
-    converted_assistant_message.first.to_core_message.should eq(assistant_message)
   end
 
   it "serializes single-text user messages as strings" do

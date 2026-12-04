@@ -84,7 +84,7 @@ describe "Ollama's native raw parameter placement" do
     ollama_placed_body(request).as_h.has_key?("format").should be_false
     result = Crig::Completion::Message.new(
       Crig::Completion::Message::Role::User,
-      [Crig::Completion::UserContent.tool_result("typed", "ok").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
+      [Crig.spec_tool_result("typed", "ok").as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
     )
     answered = Crig::Completion::Request::CompletionRequest.new(
       [Crig::Completion::Message.user("hi"), result], tools: [ollama_placed_tool], output_schema: schema)

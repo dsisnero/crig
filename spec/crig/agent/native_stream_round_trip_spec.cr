@@ -133,7 +133,7 @@ describe "native stream interruption and rollback" do
       blocks.map(&.kind.to_s).should eq(%w[Text ToolCall ToolCall])
       blocks.all? { |block| block.native_item.nil? }.should be_true
       results = history.flat_map(&.content.to_a).compact_map { |content| content.as?(NRC::UserContent).try(&.tool_result) }
-      results.map(&.call).should eq(%w[peer bad])
+      results.map(&.call.wire).should eq(%w[peer bad])
       results[0].content[0].text.try(&.text).should eq(Crig::Transcript::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER)
       results[1].content[0].text.try(&.text).should eq("call lookup instead")
       results.all?(&.error?).should be_true

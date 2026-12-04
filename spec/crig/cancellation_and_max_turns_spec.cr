@@ -29,7 +29,7 @@ class AlwaysAddModel
   def completion(request : Crig::Completion::Request::CompletionRequest) : Crig::Completion::CompletionResponse(String)
     @calls += 1
     choice = Crig::OneOrMany(Crig::Completion::AssistantContent).one(
-      Crig::Completion::AssistantContent.tool_call_with_call_id("add_1", "add_1", "add", JSON.parse(%({"x":20,"y":22})))
+      Crig::Completion::AssistantContent.tool_call("add_1", "add", JSON.parse(%({"x":20,"y":22})))
     )
     Crig::Completion::CompletionResponse(String).new(choice, Crig::Completion::Usage.new, "raw")
   end

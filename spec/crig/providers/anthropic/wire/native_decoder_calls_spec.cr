@@ -9,7 +9,7 @@ describe "Messages native tool input lifecycle" do
     response = MDC.decode(MDC.reply([MDC.block(0, item, deltas)], "tool_use"))
     response.choice.size.should eq(1)
     call = response.choice[0].tool_call || raise "call"
-    call.id.should eq("toolu_1")
+    call.id.wire.should eq("toolu_1")
     call.function.arguments_value.should eq(JSON.parse(%({"location":"Paris"})))
     expected = item.as_h.dup
     expected["input"] = JSON.parse(%({"location":"Paris"}))

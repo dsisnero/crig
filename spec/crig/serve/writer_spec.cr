@@ -196,11 +196,11 @@ describe "a written reply" do
     choice.size.should eq(3)
     choice[0].text.not_nil!.text.should eq("hello")
     choice[1].kind.reasoning?.should be_true
-    choice[1].reasoning.not_nil!.content.first.text.should eq("why")
+    choice[1].reasoning.not_nil!.text.should eq("why")
     call = choice[2].tool_call.not_nil!
     call.function.name.should eq("add")
     call.function.arguments.should eq(writer_json(%({"a":1})))
-    call.id.should_not be_empty
+    call.id.wire.should_not be_empty
   end
 
   it "carries an in-band error as the last item the consumer takes" do
