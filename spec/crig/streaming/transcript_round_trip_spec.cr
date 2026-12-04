@@ -7,14 +7,14 @@ require "../../spec_helper"
 private def transcript_round_trip_items : Array(Crig::Streaming::Item(Crig::Streaming::StreamEvent))
   [
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-      Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.new(0), Crig::Streaming::PartKind::Reasoning),
+      Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.of(0), Crig::Streaming::PartKind::Reasoning),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-      Crig::Streaming::StreamEvent.reasoning(Crig::Streaming::Part.new(0), "weigh it"),
+      Crig::Streaming::StreamEvent.reasoning(Crig::Streaming::Part.of(0), "weigh it"),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
       Crig::Streaming::StreamEvent.ended(
-        Crig::Streaming::Part.new(0),
+        Crig::Streaming::Part.of(0),
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::Reasoning,
           reasoning: Crig::Completion::Reasoning.new("weigh it"),
@@ -22,14 +22,14 @@ private def transcript_round_trip_items : Array(Crig::Streaming::Item(Crig::Stre
       ),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-      Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.new(1), Crig::Streaming::PartKind::ToolCall, "lookup_order"),
+      Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.of(1), Crig::Streaming::PartKind::ToolCall, "lookup_order"),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-      Crig::Streaming::StreamEvent.arguments(Crig::Streaming::Part.new(1), %({"order_id":"A-1"})),
+      Crig::Streaming::StreamEvent.arguments(Crig::Streaming::Part.of(1), %({"order_id":"A-1"})),
     ),
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
       Crig::Streaming::StreamEvent.ended(
-        Crig::Streaming::Part.new(1),
+        Crig::Streaming::Part.of(1),
         Crig::Completion::AssistantContent.new(
           Crig::Completion::AssistantContent::Kind::ToolCall,
           tool_call: Crig::Completion::ToolCall.from_wire(

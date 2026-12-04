@@ -89,12 +89,12 @@ private class LayerStreamer < Crig::Serve::Serve
     steps = [] of LayerRelayed | Crig::ProviderError
     steps << LayerRelayed.item(
       Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-        Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), "hel"),
+        Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), "hel"),
       ),
     )
     steps << LayerRelayed.item(
       Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-        Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), "lo"),
+        Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), "lo"),
       ),
     )
     steps << LayerRelayed.done(response)

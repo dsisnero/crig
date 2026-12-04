@@ -29,7 +29,7 @@ end
 private def serve_reply_text(text : String) : ServeRelayed
   ServeRelayed.item(
     Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-      Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), text),
+      Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), text),
     ),
   )
 end

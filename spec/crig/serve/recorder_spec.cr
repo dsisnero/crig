@@ -72,11 +72,11 @@ describe "a recorder" do
     journal.begin(id, recorder_key("streamer"), recorder_custom(JSON.parse(%({}))), RecorderOrigin.new)
 
     started = Crig::Streaming::StreamEvent.start(
-      Crig::Streaming::Part.new(0),
+      Crig::Streaming::Part.of(0),
       Crig::Streaming::PartKind::Text,
     )
-    first = Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), "he")
-    second = Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), "llo")
+    first = Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), "he")
+    second = Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), "llo")
     journal.event(id, RecorderRelayedItem.event(started))
     journal.event(id, RecorderRelayedItem.event(first))
     journal.event(id, RecorderRelayedItem.event(second))

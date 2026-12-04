@@ -642,7 +642,7 @@ module Crig
       # The signature and metadata a decoration leaves on a buffered call.
 
       private def next_part : Crig::Streaming::Part
-        part = Crig::Streaming::Part.new(@next_part)
+        part = Crig::Streaming::Part.of(@next_part)
         @next_part += 1
         part
       end

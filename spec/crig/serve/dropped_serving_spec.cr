@@ -87,7 +87,7 @@ private class DroppedStreamer < Crig::Serve::Serve
     events = [] of DroppedRelayed
     events << DroppedRelayed.item(
       Crig::Streaming::Item(Crig::Streaming::StreamEvent).event(
-        Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), "hello"),
+        Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), "hello"),
       ),
     )
     events << DroppedRelayed.done(response)

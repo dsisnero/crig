@@ -363,7 +363,16 @@ module Crig
           raise Crig::ProviderError.provider("No OpenAI websocket response is currently in flight on this session") unless @in_flight
           loop do
             payload = receive_payload
-            event = Crig::Providers::OpenAI.parse_server_event(payload)
+            event = begin
+              Crig::Providers::OpenAI.parse_server_event(payload)
+            rescue error : JSON::ParseException
+              # A frame that is not JSON ends the turn as the unified decode
+              # failure, and the session cannot be read again (upstream
+              # `fail_session`).
+              @failed = true
+              @in_flight = false
+              raise Crig::ProviderError.json(error)
+            end
             next unless event
             if event.kind.done?
               done = event.done

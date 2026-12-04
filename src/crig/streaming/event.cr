@@ -44,11 +44,20 @@ module Crig
     end
 
     # A part's position in the response's `choice`. Only the writer
-    # constructs one; the field is opaque to every consumer.
+    # constructs one, through `for_writer`; the field is opaque to every
+    # consumer (upstream keeps the constructor crate-private, which Crystal
+    # cannot express — the door is the recorded divergence).
     struct Part
       getter index : Int32
 
-      def initialize(@index : Int32)
+      # The crate's own door: the writer assigns each opened part its
+      # position, and a serialized part reads back through it (upstream keeps
+      # `Part::new` crate-private).
+      def self.of(index : Int32) : self
+        new(index)
+      end
+
+      private def initialize(@index : Int32)
       end
 
       def self.new(pull : JSON::PullParser) : self
@@ -152,7 +161,7 @@ module Crig
         event = object["event"]?.try(&.as_s?) || raise SequenceError.shape("event requires an `event` tag")
         raw_part = object["part"]?.try(&.as_i?)
         raise SequenceError.shape("event requires a part") if raw_part.nil? || raw_part < 0
-        part = Part.new(raw_part.to_i)
+        part = Part.of(raw_part.to_i)
         case event
         when "start"
           start(part, part_kind(object["kind"]?.try(&.as_s?)), object["name"]?.try(&.as_s?))

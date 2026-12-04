@@ -42,7 +42,7 @@ module PreparedParity
     end
 
     def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(Crig::Streaming::StreamEvent)
-      event = Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), frame.as_str)
+      event = Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), frame.as_str)
       Crig::Wire::WireEvent(Crig::Streaming::StreamEvent).known(event)
     end
 

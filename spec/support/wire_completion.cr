@@ -34,9 +34,9 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
   def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(Crig::Streaming::StreamEvent)
     event = case frame.as_str
             when "start"
-              Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.new(0), Crig::Streaming::PartKind::Text)
+              Crig::Streaming::StreamEvent.start(Crig::Streaming::Part.of(0), Crig::Streaming::PartKind::Text)
             else
-              Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), frame.as_str)
+              Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), frame.as_str)
             end
     Crig::Wire::WireEvent(Crig::Streaming::StreamEvent).known(event)
   end

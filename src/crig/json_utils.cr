@@ -1,4 +1,5 @@
 require "./json_utils/partial_object"
+require "./json_utils/partial_arguments"
 
 module Crig
   module JSONUtils

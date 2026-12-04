@@ -384,7 +384,9 @@ require "../spec_helper"
 # Then 363 -> 342 with Gemini native Interactions feature 6B.5.
 # Then 342 -> 324 with feature 6D: structured output, transcript helpers and
 # the history restatement matrix.
-private LEDGER_UNTRIAGED_LIMIT = 324
+# Then 324 -> 317 with feature 7A: the stream/transcript contract, delivered
+# and the websocket conformance cells.
+private LEDGER_UNTRIAGED_LIMIT = 317
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

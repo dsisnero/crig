@@ -99,7 +99,7 @@ end
 private def serve_observed_item(text : String) : ServeRelayedItem
   ServeRelayedItem.item(
     ServeStreamItem.event(
-      Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.new(0), text),
+      Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), text),
     ),
   )
 end
