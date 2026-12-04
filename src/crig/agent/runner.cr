@@ -499,7 +499,7 @@ module Crig
     private def call_model(model : M, request)
       retries = 0
       loop do
-        return model.completion(request)
+        return model.responds_to?(:completion) ? model.completion(request) : model.call(request)
       rescue ex : Crig::ProviderError
         raise ex unless ex.retryable?
 

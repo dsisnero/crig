@@ -79,12 +79,10 @@ module Crig::Providers::Gemini
         second.kind.response?.should be_true
       end
 
-      it "reports an unknown interaction content tag as a response failure" do
-        error = expect_raises(Crig::ProviderError, /Unknown Gemini interactions content type/) do
-          Interactions::Content.from_json(%({"type":"bogus"}))
-        end
-
-        error.kind.response?.should be_true
+      it "keeps an unknown interaction content tag as a replayable opaque block" do
+        response = gemini_interactions_unary(%({"status":"completed","steps":[{"type":"model_output","content":[{"type":"bogus"}]}]}))
+        response.choice.first.opaque.not_nil!.replay?.should be_true
+        response.choice.first.opaque.not_nil!.item["content"][0]["type"].as_s.should eq("bogus")
       end
 
       it "folds an interaction with no content to an empty reply, not an invented error" do
@@ -150,7 +148,7 @@ module Crig::Providers::Gemini
           .build
 
         error = expect_raises(Crig::EncodeError, /response_mime_type is required/) do
-          Interactions.create_request_body("gemini-2.5-flash", request, false)
+          Interactions::InteractionsBody.new(Crig::Providers::Gemini::GeminiConfig.new("k").interactions("gemini-2.5-flash")).build(request, false)
         end
 
         error.provider_error.kind.request?.should be_true

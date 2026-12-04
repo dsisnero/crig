@@ -6,12 +6,9 @@ require "../../../../spec_helper"
 # one conversion whose value shape is not simply its input, because the wire
 # reads a text block as a multimodal response.
 private def content_conversion_body(history : Array(Crig::Completion::Message)) : JSON::Any
-  body = Crig::Providers::Gemini::Interactions.create_request_body(
-    "gemini-2.5-flash",
-    Crig::Completion::Request::CompletionRequest.new(chat_history: history),
-    nil,
-  )
-  JSON.parse(body.to_json)
+  wire = Crig::Providers::Gemini::GeminiConfig.new("k").interactions("gemini-3-flash-preview")
+  JSON.parse(Crig::Providers::Gemini::Interactions::InteractionsBody.new(wire).build(
+    Crig::Completion::Request::CompletionRequest.new(chat_history: history)))
 end
 
 private def content_conversion_result(
@@ -19,15 +16,14 @@ private def content_conversion_result(
   name : String = "get_weather",
   call : String = "call-123",
   provider : Crig::Completion::ProviderCallId? = nil,
-) : Crig::Providers::Gemini::Interactions::FunctionResultContent
+) : JSON::Any
   message = Crig::Completion::Message.user(
     Crig::Completion::UserContent.new(
       Crig::Completion::UserContent::Kind::ToolResult,
       tool_result: Crig::Completion::ToolResult.new(call, name, content, provider),
     ),
   )
-  steps = Crig::Providers::Gemini::Interactions::Step.from_message(message)
-  steps.first.item.not_nil!.function_result.not_nil!
+  content_conversion_body([message])["input"][0]
 end
 
 private def content_conversion_call(item_id : String?, call_id : String, name : String) : Crig::Completion::Message
@@ -82,7 +78,7 @@ describe "Gemini's Interactions content conversion" do
     content_conversion_visit(body["input"], names, call_ids)
 
     names.should eq(["sum", "get_weather", "get_time"])
-    call_ids.should eq(["call_1", "call_abc", "call_9"])
+    call_ids.should eq(["call_1", "call_abc", "fc_1"])
   end
 
   it "preserves text and json types across several result items" do
@@ -95,9 +91,9 @@ describe "Gemini's Interactions content conversion" do
       { "type": "text", "text": "{\\"status\\":\\"literal\\"}" },
       { "type": "text", "text": "{\\"status\\":\\"structured\\"}" }
     ]))
-    result.result.should eq(expected)
-    result.name.should eq("get_weather")
-    result.call_id.should eq("call-123")
+    result["result"].should eq(expected)
+    result["name"].should eq("get_weather")
+    result["call_id"].should eq("call-123")
   end
 
   it "keeps a single text or json item scalar" do
@@ -112,7 +108,7 @@ describe "Gemini's Interactions content conversion" do
     ]
 
     cases.each do |(item, expected)|
-      content_conversion_result([item]).result.should eq(expected)
+      content_conversion_result([item])["result"].should eq(expected)
     end
   end
 
@@ -123,7 +119,7 @@ describe "Gemini's Interactions content conversion" do
       nil,
     )
 
-    content_conversion_result([image]).result.should eq(
+    content_conversion_result([image])["result"].should eq(
       JSON.parse(%([{ "type": "image", "data": "image-data", "mime_type": "image/png" }])),
     )
   end
@@ -149,7 +145,7 @@ describe "Gemini's Interactions content conversion" do
       call: "call-image",
     )
 
-    result.result.should eq(JSON.parse(%([
+    result["result"].should eq(JSON.parse(%([
       { "type": "image", "data": "first-image", "mime_type": "image/png" },
       { "type": "text", "text": "between-images" },
       { "type": "image", "uri": "https://example.com/second.jpg", "mime_type": "image/jpeg" }

@@ -56,6 +56,21 @@ too: when `/private/tmp` fills up, three probe-building cells in `evals_spec` an
 `examples_spec` fail with `No space left on device` — clear the stale
 `/private/tmp/crig-*-cache` directories and re-run.
 
+**System-volume exhaustion (6B.5, 2026-12-03).** The full suite reached all
+5,700 examples with zero assertion failures but temporary-file/link/probe errors
+when the system volume ran out of space. Clearing this project's disposable
+caches was insufficient while other work continued. Verification passed using a
+new 1 GiB RAM-backed HFS+ volume for both CRYSTAL_CACHE_DIR and
+CRIG_PROBE_CACHE_DIR, debug symbols disabled in a temporary compiler wrapper,
+and completed compiler/probe object directories removed after compilation.
+Every test and probe still ran. The temporary volume was detached afterwards;
+the successful log lives at
+`temp/verification/gemini-interactions-gates-2026-12-03.log`.
+A RAM cache is an off-repo-volume alternative when system space is exhausted:
+create a fresh RAM device, format only that newly returned device, and detach
+that same device after all compiler/test processes finish. Do not reuse a saved
+device number from a prior session.
+
 Two artifacts of a past outage are expected and are **not** problems: a
 `temp.broken/` directory at the checkout root (a filesystem-damaged
 `temp/crystal-cache`, renamed and excluded through `.git/info/exclude` until a

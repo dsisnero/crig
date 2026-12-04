@@ -6,22 +6,22 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 6B.4 — Gemini public GenerateContent round trips
-  (2026-12-03): native options, actual public unary/SSE/agent/cache/history/recovery,
-  original/corpus tests and duplicate typed request/converter retirement.
-- **Current focus:** Phase 6 — history replay, native provenance and citations.
-  Cohere, Ollama, Anthropic and Gemini GenerateContent public adoption is complete.
-  Interactions and global core storage/provider-reader signoff retain owners.
-- **Next up:** **6B.5 — Gemini native Interactions round trips**: complete native
-  new/stored/resumed interactions, portable options, actual consumers and affected
-  typed-reader retirement with exact original/corpus coverage.
+- **Last landed:** feature 6B.5 — Gemini native Interactions round trips
+  (2026-12-03): new/stored/resumed public HTTP, native indexed history/options,
+  real agent feedback, originals/corpus and typed reader/converter retirement.
+- **Current focus:** Phase 6 — canonical storage and global adoption signoff.
+  The 6B family queue is complete; core storage/identity retirement and the
+  provider-reader guard remain 6C.
+- **Next up:** **6C — Canonical storage and Phase 6 signoff**: finish current
+  native message/response shapes and identities with actual consumers, retire
+  obsolete metadata/issuer/positional paths and pass both global adoption guards.
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,531 ported / 167 intentional divergences /
-  368 missing; triage ceiling 363. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,551 ported / 167 intentional divergences /
+  348 missing; triage ceiling 342. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -30,7 +30,8 @@ small test batches are checkpoints within a feature, not separate work stages.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Gemini native Interactions](parity/next/gemini-interactions-round-trip.md) | **not started** — whole API-family adoption 6B.5, new/stored/resumed interactions and typed retirement |
+| [Next: Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **not started** — whole 6C feature: canonical storage/identity retirement, actual consumers and global guards |
+| [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama family record](parity/next/ollama-native-round-trip.md) | **complete** — feature 6B.2 evidence, retirement and registered numeric debt |
@@ -49,33 +50,37 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Checkpoint — 2026-12-03:** feature 6B.4 is complete. Gemini's existing native
-public driver now maps portable options and has actual unary/SSE/agent/storage/
-recovery coverage. The duplicate typed completion request/config/schema and
-core converter/signature helpers are deleted; live types have focused files.
-Media requests and cache resource builders use raw pinned JSON. All 80 applicable
-GenerateContent recording files pass; all 108 Gemini recording files are inventoried.
+**Checkpoint — 2026-12-03:** feature 6B.5 is complete. Both Interactions wires
+use native preparation/replay and a raw indexed decoder; create maps portable
+options and resume refuses unsendable fields. New/stored/resumed public HTTP,
+real agent tool feedback, saved native history, cursor encoding, citations and
+partial recovery pass exact originals and all 13 applicable recording files.
+The duplicate typed request/step/content/delta/event readers, issuer, metadata
+envelope and positional helper are retired. Both examples use raw JSON.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either.
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 6B.5 — Gemini native Interactions round trips.**
-Follow [the whole-family handoff](parity/next/gemini-interactions-round-trip.md).
-Adopt native target/preparation/indexed decoding through new/stored/resumed public
-interactions and actual agent feedback; finish options and affected typed retirement
-with exact originals/corpus tests. The remaining positional helper now lives in
-`gemini/interactions_api/interaction_parts.cr`. Global core storage/provider-reader
-signoff remains 6C. Full-width provider JSON/Usage and independent strict media
-reply retirement stay Phase 9; missing Vertex/gRPC implementations stay Phase 15.
+**Pick up next: 6C — Canonical storage and Phase 6 signoff.**
+Follow [the complete handoff](parity/next/core-storage-phase6-signoff.md).
+Audit the actual core storage and provider readers against the pin, complete
+native message/response serde and identities, retire the remaining old paths
+with their callers and pass the provider-reader and runtime-fold guards.
+Older Phase 6 deferrals can name paths already retired by 6B; sweep before
+planning. Full-width provider JSON/Usage and independent strict media replies
+remain Phase 9; nested effect history remains Phase 14; missing SDKs remain
+Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
-All four gates and no-codegen build pass: 781 lint files, 5,680 examples,
-4,066 inventory rows. Logs: `temp/verification/gemini-generate-content-gates-2026-12-03.log`
-and `gemini-generate-content-build-2026-12-03.log` in that directory. Cache is
-off-volume; no gate process is running.
-Inventory: 3,531 ported / 167 divergences / 368 missing; ceiling 363.
-Fifteen exact rows close in this feature.
+All four gates and no-codegen build pass: 789 lint files, 5,700 examples,
+4,066 inventory rows. Logs: `temp/verification/gemini-interactions-gates-2026-12-03.log`
+and `gemini-interactions-build-2026-12-03.log` in that directory. System-disk
+exhaustion required an off-volume temporary RAM cache with debug symbols
+disabled; all tests/probes ran unchanged. The RAM disk is removed after checks.
+Inventory: 3,551 ported / 167 divergences / 348 missing; ceiling 342.
+Twenty exact rows close; the bounded usage projection is characterized and
+registered without claiming the full-width row.
 
 ### Work size and execution rule
 
@@ -92,7 +97,7 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | Chunk | Complete capability / exit condition |
 | --- | --- |
 | **6A — Native completion streams and history** | **complete** — indexed public streams, feedback, folded runtime history, rollback/continuation and runtime guard |
-| **6B — Remaining native provider round trips** | Each remaining protocol adopted through target/preparation, request encoding, unary/streamed decoding, actual history replay and retirement of its affected legacy consumers; one whole API family per feature |
+| **6B — Remaining native provider round trips** | **complete through 6B.5** — Cohere, Ollama, Anthropic Messages and both Gemini protocols adopted with actual consumers, options, originals/corpus and affected retirement; global reader audit remains 6C |
 | **6C — Canonical storage and Phase 6 signoff** | Core native message/response serde and identities finished, obsolete issuer/metadata/positional paths retired, remaining Phase 6 debt reconciled and both global adoption guards passing |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
@@ -104,7 +109,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **781 lint files; 5,680 examples; 4,066 inventory rows**.
+Last measured green: **789 lint files; 5,700 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

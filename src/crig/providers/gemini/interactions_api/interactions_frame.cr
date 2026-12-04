@@ -1,7 +1,6 @@
 require "json"
 require "../../../wire"
 require "../../internal/wire"
-require "./interaction_sse_event"
 require "./interactions_event"
 require "../interactions_api"
 
@@ -99,7 +98,9 @@ module Crig
               "event_type",
               ->(event_type : String) { KNOWN_EVENT_TYPES.includes?(event_type) },
             ) do |json|
-              InteractionsEvent.sse(InteractionSseEvent.from_json(json))
+              value = JSON.parse(json)
+              raise JSON::ParseException.new("Interactions event requires event_type", 0, 0) unless value.as_h?.try(&.["event_type"]?).try(&.as_s?)
+              InteractionsEvent.new(InteractionsEvent::Kind::Sse, value)
             end
           end
 
@@ -109,7 +110,7 @@ module Crig
               data,
               INTERACTION_MARKER_KEYS,
             ) do |json|
-              InteractionsEvent.whole(Interaction.from_json(json))
+              InteractionsEvent.new(InteractionsEvent::Kind::Whole, JSON.parse(json))
             end
           end
 

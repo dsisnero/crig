@@ -16,9 +16,9 @@ module Crig::Providers::Gemini::Interactions
     })
   end
 
-  describe InteractionUsage do
-    it "maps thinking tokens as output and keeps the provider's total" do
-      usage = InteractionUsage.from_json(recorded_interaction_usage_json).token_usage
+  describe InteractionsFields do
+    it "maps thinking tokens as output and computes the normalized total" do
+      usage = InteractionsFields.usage(JSON.parse(recorded_interaction_usage_json))
 
       usage.input_tokens.should eq(14)
       usage.output_tokens.should eq(34 + 222)
@@ -27,43 +27,43 @@ module Crig::Providers::Gemini::Interactions
     end
 
     it "maps cached tokens" do
-      wire = InteractionUsage.from_json(%({
+      wire = InteractionsFields.usage(JSON.parse(%({
         "total_input_tokens":14,"total_output_tokens":34,"total_tokens":270,
         "total_cached_tokens":9000,"total_thought_tokens":222,"total_tool_use_tokens":0
-      }))
+      })))
 
-      wire.token_usage.cached_input_tokens.should eq(9_000)
+      wire.cached_input_tokens.should eq(9_000)
     end
 
     it "maps tool-use tokens as input" do
-      wire = InteractionUsage.from_json(%({
+      wire = InteractionsFields.usage(JSON.parse(%({
         "total_input_tokens":14,"total_output_tokens":34,"total_tokens":270,
         "total_cached_tokens":0,"total_thought_tokens":222,"total_tool_use_tokens":77
-      }))
+      })))
 
-      usage = wire.token_usage
+      usage = wire
       usage.tool_use_prompt_tokens.should eq(77)
       usage.input_tokens.should eq(14 + 77)
     end
 
     it "counts thinking and tool use in the total without a provider total" do
-      wire = InteractionUsage.from_json(%({
+      wire = InteractionsFields.usage(JSON.parse(%({
         "total_input_tokens":14,"total_output_tokens":34,
         "total_tool_use_tokens":5,"total_thought_tokens":222
-      }))
+      })))
 
-      wire.token_usage.total_tokens.should eq(14 + 34 + 222 + 5)
+      wire.total_tokens.should eq(14 + 34 + 222 + 5)
     end
 
     it "still maps the older three-field shape" do
-      wire = InteractionUsage.from_json(%({
+      wire = InteractionsFields.usage(JSON.parse(%({
         "total_input_tokens":3,"total_output_tokens":4,"total_tokens":7
-      }))
+      })))
 
-      usage = wire.token_usage
+      usage = wire
       usage.total_tokens.should eq(7)
-      usage.reasoning_tokens.should eq(0)
-      usage.cached_input_tokens.should eq(0)
+      usage.reasoning_tokens.should be_nil
+      usage.cached_input_tokens.should be_nil
     end
   end
 end

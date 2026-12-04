@@ -100,8 +100,6 @@ def gemini_interactions_shape(response : Crig::Completion::CompletionResponse(JS
     in .opaque?    then "opaque"
     end
   end
-  signature = response.choice.compact_map(&.reasoning).first?
-    .try(&.content.first?)
-    .try(&.signature)
+  signature = response.choice.find(&.kind.reasoning?).try(&.native_item).try(&.as_h?).try(&.["signature"]?).try(&.as_s?)
   {kinds, signature}
 end

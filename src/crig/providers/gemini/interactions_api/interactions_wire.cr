@@ -11,6 +11,9 @@ require "../config"
 require "../interactions_api"
 require "./interactions_decoder"
 require "./interactions_document"
+require "./interactions_options"
+require "./interactions_replay_target"
+require "./interactions_body"
 
 module Crig
   module Providers
@@ -32,13 +35,12 @@ module Crig
             include Crig::Wire::Wire
             include Crig::Completion::Options::Mapper
 
-            # Every option is refused until this wire's provider phase maps it
-            # (Guarantee 1: no wire drops an option silently).
+            # Endpoint-specific mapping; a resumed read refuses every set option.
             def map_options(
               request : Crig::Completion::Request::CompletionRequest,
               fields : Crig::Completion::Options::OptionFields,
             ) : Crig::Completion::Options::OptionMap
-              refuse_unmapped_options(fields, describe.name)
+              InteractionsOptions.map(request.model || @model, fields)
             end
 
             alias Op = Crig::Operation::Completion
@@ -71,22 +73,19 @@ module Crig
               Crig::Wire::Descriptor.new(Gemini::PROVIDER_NAME)
                 .model(@model)
                 .api("gemini.interactions")
+                .replay(replay_target)
                 .telemetry(
-                  ->(mode : Crig::Wire::Mode) do
-                    if mode.streaming?
-                      Crig::Telemetry::GenAiOperation::InteractionsStreaming
-                    else
-                      Crig::Telemetry::GenAiOperation::Interactions
-                    end
-                  end
+                  ->(_mode : Crig::Wire::Mode) { Crig::Telemetry::GenAiOperation::Chat }
                 )
             end
 
+            def replay_target : InteractionsReplayTarget
+              InteractionsReplayTarget.new(self)
+            end
+
             def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
-              request = request.replayable_to([Crig::Completion::Issuer.new(Gemini::ISSUER)])
               streaming = mode.streaming?
-              body = Crig::Providers::Gemini::Interactions.create_request_body(@model, request, streaming)
-              json = body.to_json
+              json = InteractionsBody.new(self).build(request, streaming)
               Crig::Providers::Internal.trace_json(
                 streaming ? Crig::Providers::Internal::LogTarget::Streaming : Crig::Providers::Internal::LogTarget::Completions,
                 "Gemini interactions completion request",
@@ -108,89 +107,6 @@ module Crig
                 framing,
                 route: "/v1beta/interactions",
                 body: Crig::Wire::Body.new(json.to_slice),
-              )
-            end
-
-            def decoder : InteractionsDecoder
-              InteractionsDecoder.new
-            end
-          end
-
-          # The wire that reads an existing interaction, or resumes its event
-          # stream (upstream `interactions_api::InteractionResume`, #2538).
-          #
-          # Unary mode retrieves the resource once. Streaming mode resumes after
-          # `last_event_id`, or from the beginning if no event id is supplied. The
-          # request contributes nothing: what to read is this wire's own data.
-          class InteractionResume
-            include Crig::Wire::Wire
-            include Crig::Completion::Options::Mapper
-
-            # Every option is refused until this wire's provider phase maps it
-            # (Guarantee 1: no wire drops an option silently).
-            def map_options(
-              request : Crig::Completion::Request::CompletionRequest,
-              fields : Crig::Completion::Options::OptionFields,
-            ) : Crig::Completion::Options::OptionMap
-              refuse_unmapped_options(fields, describe.name)
-            end
-
-            alias Op = Crig::Operation::Completion
-            alias Frame = Crig::HttpClient::WireFrame
-
-            # The interaction resource this wire's frames rebuild (upstream
-            # `Wire::Reassembler`), so a streamed reply's `raw` is the resource
-            # a unary reply states.
-            def reassembler : Crig::Wire::Document::Reassemble(Frame)
-              InteractionsDocument.new
-            end
-
-            alias Payload = Crig::Wire::Encoded
-
-            # The key and the API root.
-            getter provider : GeminiConfig
-            # The interaction to read.
-            getter interaction_id : String
-            # The last event the consumer saw, so a resumed stream does not
-            # redeliver it. `nil` resumes from the beginning, as the API defaults.
-            getter last_event_id : String?
-
-            def initialize(@provider : GeminiConfig, @interaction_id : String, @last_event_id : String? = nil)
-            end
-
-            # Resume a streamed read after the event `last_event_id`.
-            def after_event(last_event_id : String) : self
-              self.class.new(@provider, @interaction_id, last_event_id)
-            end
-
-            # The interaction names its own model, so this wire addresses none.
-            def describe : Crig::Wire::Descriptor
-              Crig::Wire::Descriptor.new(Gemini::PROVIDER_NAME)
-                .telemetry(
-                  ->(mode : Crig::Wire::Mode) do
-                    if mode.streaming?
-                      Crig::Telemetry::GenAiOperation::InteractionsStreaming
-                    else
-                      Crig::Telemetry::GenAiOperation::Interactions
-                    end
-                  end
-                )
-            end
-
-            def encode(_request : Op::Request, mode : Crig::Wire::Mode) : Payload
-              path, framing = if mode.streaming?
-                                {"#{Crig::Providers::Gemini::Interactions.build_interaction_stream_path(@interaction_id, @last_event_id)}&alt=sse", Crig::HttpClient::Framing::Sse}
-                              else
-                                {"/v1beta/interactions/#{@interaction_id}", Crig::HttpClient::Framing::Whole}
-                              end
-              http_request = HTTP::Request.new("GET", URI.parse(@provider.interactions_uri(path)).request_target)
-              http_request.headers[GeminiConfig::INTERACTIONS_KEY_HEADER] = @provider.api_key.expose
-
-              Crig::Wire::Encoded.new(
-                http_request,
-                framing,
-                route: "/v1beta/interactions/:id",
-                body: Crig::Wire::Body.empty,
               )
             end
 

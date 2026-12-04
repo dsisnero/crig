@@ -39,12 +39,8 @@ private def adapter_pairs_cohere_body : JSON::Any
 end
 
 private def adapter_pairs_gemini_body : JSON::Any
-  body = Crig::Providers::Gemini::Interactions.create_request_body(
-    "test",
-    adapter_pairs_request,
-    false,
-  )
-  JSON.parse(body.to_json)
+  wire = Crig::Providers::Gemini::GeminiConfig.new("k").interactions("test")
+  adapter_pairs_encoded_body(wire.encode(adapter_pairs_request, Crig::Wire::Mode::Unary))
 end
 
 private def adapter_pairs_responses_body : JSON::Any
@@ -67,15 +63,8 @@ describe "the adapter request boundary's typed tool pairs (v0.43)" do
 
   it "pairs every call with its result on Gemini's Interactions route, unary and streamed" do
     assert_adapter_pairs(adapter_pairs_gemini_body)
-    assert_adapter_pairs(
-      JSON.parse(
-        Crig::Providers::Gemini::Interactions.create_request_body(
-          "test",
-          adapter_pairs_request,
-          true,
-        ).to_json,
-      ),
-    )
+    wire = Crig::Providers::Gemini::GeminiConfig.new("k").interactions("test")
+    assert_adapter_pairs(adapter_pairs_encoded_body(wire.encode(adapter_pairs_request, Crig::Wire::Mode::Streaming)))
   end
 
   it "pairs every call with its result on OpenAI's Responses wire" do

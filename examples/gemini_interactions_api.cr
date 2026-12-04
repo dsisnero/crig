@@ -33,46 +33,38 @@ module Crig::Examples::GeminiInteractionsAPI
   end
 
   def self.basic_request : Crig::Completion::Request::CompletionRequest
-    params = Crig::Providers::Gemini::Interactions::AdditionalParameters.new(store: true)
+    params = JSON.parse(%({"store":true}))
     Crig::Completion::Request::CompletionRequestBuilder.new(BASIC_PROMPT)
       .preamble("Be concise.")
-      .additional_params(JSON.parse(params.to_json))
+      .additional_params(params)
       .build
   end
 
   def self.follow_request(interaction_id : String) : Crig::Completion::Request::CompletionRequest
-    params = Crig::Providers::Gemini::Interactions::AdditionalParameters.new(
-      previous_interaction_id: interaction_id
-    )
+    params = JSON.parse({"previous_interaction_id" => interaction_id}.to_json)
     Crig::Completion::Request::CompletionRequestBuilder.new(FOLLOW_PROMPT)
-      .additional_params(JSON.parse(params.to_json))
+      .additional_params(params)
       .build
   end
 
   def self.search_request : Crig::Completion::Request::CompletionRequest
-    params = Crig::Providers::Gemini::Interactions::AdditionalParameters.new(
-      tools: [Crig::Providers::Gemini::Interactions::Tool.google_search]
-    )
+    params = JSON.parse(%({"tools":[{"type":"google_search"}]}))
     Crig::Completion::Request::CompletionRequestBuilder.new(SEARCH_PROMPT)
-      .additional_params(JSON.parse(params.to_json))
+      .additional_params(params)
       .build
   end
 
   def self.url_request : Crig::Completion::Request::CompletionRequest
-    params = Crig::Providers::Gemini::Interactions::AdditionalParameters.new(
-      tools: [Crig::Providers::Gemini::Interactions::Tool.url_context]
-    )
+    params = JSON.parse(%({"tools":[{"type":"url_context"}]}))
     Crig::Completion::Request::CompletionRequestBuilder.new(URL_PROMPT)
-      .additional_params(JSON.parse(params.to_json))
+      .additional_params(params)
       .build
   end
 
   def self.code_request : Crig::Completion::Request::CompletionRequest
-    params = Crig::Providers::Gemini::Interactions::AdditionalParameters.new(
-      tools: [Crig::Providers::Gemini::Interactions::Tool.code_execution]
-    )
+    params = JSON.parse(%({"tools":[{"type":"code_execution"}]}))
     Crig::Completion::Request::CompletionRequestBuilder.new(CODE_PROMPT)
-      .additional_params(JSON.parse(params.to_json))
+      .additional_params(params)
       .build
   end
 
@@ -89,11 +81,11 @@ module Crig::Examples::GeminiInteractionsAPI
   end
 
   def self.tool_request : Crig::Completion::Request::CompletionRequest
-    params = Crig::Providers::Gemini::Interactions::AdditionalParameters.new(store: true)
+    params = JSON.parse(%({"store":true}))
     Crig::Completion::Request::CompletionRequestBuilder.new(TOOL_PROMPT)
       .tool(add_tool)
       .tool_choice(Crig::Completion::ToolChoice.required)
-      .additional_params(JSON.parse(params.to_json))
+      .additional_params(params)
       .build
   end
 end

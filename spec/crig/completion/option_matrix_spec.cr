@@ -196,7 +196,6 @@ OPENAI_MATRIX_CONFIG  = Crig::Providers::OpenAI::OpenAIConfig.with_key(
 )
 
 private MATRIX_WIRES = [
-  {"gcp.gemini interactions", GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")},
   {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
   {"openai", OPENAI_MATRIX_CONFIG.responses("gpt-5.5")},
   {"openai chat", OPENAI_MATRIX_CONFIG.chat("gpt-5.5")},
@@ -211,6 +210,14 @@ describe "the option matrix (v0.44 #2750)" do
     MATRIX_WIRES.each do |(name, wire)|
       matrix_check(name, wire, {} of String => JSON::Any, requests, expectations)
     end
+  end
+
+  it "maps Interactions options on its actual create route" do
+    wire = GEMINI_MATRIX_CONFIG.interactions("gemini-2.5-flash")
+    baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [matrix_refuse, matrix_omit, matrix_merge(%({"service_tier":"standard"})), matrix_refuse, matrix_refuse, matrix_refuse,
+                    matrix_merge(%({"generation_config":{"seed":7}})), matrix_merge(%({"generation_config":{"stop_sequences":["END"]}}))]
+    matrix_check("gemini Interactions", wire, baseline, matrix_requests, expectations)
   end
 
   it "maps Gemini GenerateContent options on the actual REST route" do

@@ -30,10 +30,6 @@ module Crig
 
       # The variable a Gemini configuration reads its credential from.
       API_KEY_ENV = "GEMINI_API_KEY"
-
-      # The remaining legacy Interactions issuer; retired with that API's native
-      # adoption in 6B.5. GenerateContent uses Origin and native-item provenance.
-      ISSUER = PROVIDER_NAME
     end
   end
 end

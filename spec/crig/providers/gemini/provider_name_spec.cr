@@ -7,9 +7,9 @@ require "../../../spec_helper"
 # (`completion/tests.rs::converted.provider == PROVIDER_NAME` and
 # `interactions_api/tests.rs::response.provider == PROVIDER_NAME`).
 describe "Gemini's provider name (upstream PROVIDER_NAME)" do
-  it "is gcp.gemini, and the reasoning issuer is that name" do
+  it "is gcp.gemini on the native replay target" do
     Crig::Providers::Gemini::PROVIDER_NAME.should eq("gcp.gemini")
-    Crig::Providers::Gemini::ISSUER.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
+    Crig::Providers::Gemini::GeminiConfig.new("k").interactions("gemini-3-flash-preview").replay_target.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
   end
 
   it "labels a completion response with it" do

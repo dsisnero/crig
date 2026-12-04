@@ -53,11 +53,10 @@ crig/providers/gemini/caching/caching_transport.cr | FinalReply.from_json(frame.
 crig/providers/gemini/caching/caching_transport.cr | CreatedResource.from_json(body) | The cache transport decodes its HTTP resource or failure envelope, not completion-stream triage.
 
 # --- crig/providers/gemini/interactions_api/interactions_decoder.cr
-crig/providers/gemini/interactions_api/interactions_decoder.cr | JSON.parse( | The decoder re-encodes a content item it already decoded into the raw-content slot.
+crig/providers/gemini/interactions_api/interactions_decoder.cr | JSON.parse( | The indexed decoder creates empty/implied native steps from already classified fields; it does not parse transport bytes.
 
 # --- crig/providers/gemini/interactions_api/interactions_frame.cr
-crig/providers/gemini/interactions_api/interactions_frame.cr | InteractionSseEvent.from_json(json)) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
-crig/providers/gemini/interactions_api/interactions_frame.cr | Interaction.from_json(json)) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
+crig/providers/gemini/interactions_api/interactions_frame.cr | JSON.parse(json) | The shared classifier supplies the frame to its raw field projection; policy stays in classify_or_untagged.
 crig/providers/gemini/interactions_api/interactions_frame.cr | JSON.parse(data) | The Interactions shape door: what a frame *is*, which is this file's one job (it decodes nothing).
 
 # --- crig/providers/gemini/verify_decoder.cr

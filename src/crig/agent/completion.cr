@@ -193,17 +193,22 @@ module Crig
                                additional_params
                              end
 
+      # Native operation models expose call/stream; older model adapters also
+      # state structured-output capabilities. No capability is inferred from a wire.
+      rejects_forced = model.responds_to?(:rejects_forced_tool_choice?) ? model.rejects_forced_tool_choice? : false
+      composes_native = model.responds_to?(:composes_native_output_with_tools?) ? model.composes_native_output_with_tools? : false
+
       # Rig's own structured-output flow (the extractor) forces its output
       # tool. A model that answers a forced tool choice with an error cannot
       # take that force, so drop it and tell the model how to answer instead
       # (upstream #2632, `unforce_output_tool`).
       unforced_native = false
       if (output_tool = committed_output_tool) &&
-         model.rejects_forced_tool_choice? &&
+         rejects_forced &&
          Crig.forced_tool_choice?(effective_choice) &&
          output_schema
         effective_choice = nil
-        if model.composes_native_output_with_tools?
+        if composes_native
           unforced_native = true
           line = "The `#{output_tool}` tool is not available for this model. " \
                  "Reply with only the JSON object you would have passed to it."
@@ -226,7 +231,7 @@ module Crig
         has_schema,
         has_executable_tools,
         choice_permits || committed_callable,
-        model.composes_native_output_with_tools?,
+        composes_native,
         output_mode,
       )
       resolved_mode = OutputMode::Native if unforced_native
@@ -247,9 +252,8 @@ module Crig
       end
 
       # Build the request builder
-      builder = model.completion_request(prompt)
-        .messages(chat_history)
-        .tools(effective_tool_defs)
+      builder = model.responds_to?(:completion_request) ? model.completion_request(prompt) : Completion::Request::CompletionRequestBuilder.new(prompt)
+      builder = builder.messages(chat_history).tools(effective_tool_defs)
       builder = builder.preamble(effective_preamble) if effective_preamble
       builder = builder.temperature(effective_temp) if effective_temp
       builder = builder.max_tokens(effective_tokens.to_i64) if effective_tokens

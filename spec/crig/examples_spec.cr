@@ -2031,33 +2031,31 @@ describe Crig::Examples::GeminiDeepResearch, tags: %w[examples gemini_deep_resea
     params = Crig::Examples::GeminiDeepResearch.deep_research_params
     request = Crig::Examples::GeminiDeepResearch.build_request
 
-    params.agent.should eq(Crig::Examples::GeminiDeepResearch::DEEP_RESEARCH_AGENT)
-    params.background.should be_true
-    params.store.should be_true
-    params.agent_config.not_nil!.kind.deep_research?.should be_true
+    params["agent"].as_s.should eq(Crig::Examples::GeminiDeepResearch::DEEP_RESEARCH_AGENT)
+    params["background"].as_bool.should be_true
+    params["store"].as_bool.should be_true
+    params["agent_config"]["type"].as_s.should eq("deep-research")
     request.additional_params.not_nil!["agent"].as_s.should eq(Crig::Examples::GeminiDeepResearch::DEEP_RESEARCH_AGENT)
     model.should_not be_nil
   end
 
   it "extracts text and tracks stream state across interaction events" do
     outputs = [
-      Crig::Providers::Gemini::Interactions::Content.text(
-        Crig::Providers::Gemini::Interactions::TextContent.new("Hello")
-      ),
+      JSON.parse(%({"type":"text","text":"Hello"})),
     ]
     state = Crig::Examples::GeminiDeepResearch::StreamState.new
-    start_event = Crig::Providers::Gemini::Interactions::InteractionSseEvent.from_json(%({
+    start_event = JSON.parse(%({
       "event_type":"interaction.created",
       "interaction":{"id":"interaction-1","steps":[]},
       "event_id":"event-1"
     }))
-    delta_event = Crig::Providers::Gemini::Interactions::InteractionSseEvent.from_json(%({
+    delta_event = JSON.parse(%({
       "event_type":"step.delta",
       "index":0,
       "delta":{"type":"text","text":"Hello"},
       "event_id":"event-2"
     }))
-    complete_event = Crig::Providers::Gemini::Interactions::InteractionSseEvent.from_json(%({
+    complete_event = JSON.parse(%({
       "event_type":"interaction.completed",
       "interaction":{"id":"interaction-1","steps":[{"type":"model_output","content":[{"type":"text","text":"Hello"}]}]},
       "event_id":"event-3"

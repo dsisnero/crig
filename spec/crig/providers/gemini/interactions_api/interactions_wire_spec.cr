@@ -37,14 +37,14 @@ describe Interactions::Wire::Interactions do
     body["stream"].should eq(JSON.parse("true"))
   end
 
-  it "keeps the span names this wire has always recorded" do
+  it "uses the pinned Chat operation for both modes" do
     descriptor = interactions_config.interactions("gemini-2.5-flash").describe
     telemetry = descriptor.telemetry.not_nil!
 
     telemetry.call(Crig::Wire::Mode::Unary)
-      .should eq(Crig::Telemetry::GenAiOperation::Interactions)
+      .should eq(Crig::Telemetry::GenAiOperation::Chat)
     telemetry.call(Crig::Wire::Mode::Streaming)
-      .should eq(Crig::Telemetry::GenAiOperation::InteractionsStreaming)
+      .should eq(Crig::Telemetry::GenAiOperation::Chat)
     descriptor.model.should eq("gemini-2.5-flash")
     descriptor.name.should eq("gcp.gemini")
   end
@@ -79,7 +79,7 @@ describe Interactions::Wire::InteractionResume do
 
     descriptor.model.should be_nil
     descriptor.telemetry.not_nil!.call(Crig::Wire::Mode::Unary)
-      .should eq(Crig::Telemetry::GenAiOperation::Interactions)
+      .should eq(Crig::Telemetry::GenAiOperation::Chat)
   end
 
   it "ignores the request it is given" do
