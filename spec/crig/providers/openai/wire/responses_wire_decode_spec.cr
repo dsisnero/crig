@@ -91,7 +91,7 @@ describe Crig::Providers::OpenAI::ResponsesDecoder do
       streamed.usage.should eq(unary.usage)
       streamed.usage.total_tokens.should eq(13)
       streamed.response_id.should eq(unary.response_id)
-      streamed.message_id.should eq(unary.message_id)
+      streamed.origin.response_id.should eq(unary.origin.response_id)
       streamed.finish_reason.should eq(unary.finish_reason)
     end
 

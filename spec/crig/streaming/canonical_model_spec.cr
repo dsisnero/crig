@@ -19,14 +19,12 @@ describe "v0.42 canonical streaming model" do
       provider: "openai",
       raw: JSON.parse(%({"id":"chatcmpl_1","tier":"priority"})),
       usage: Crig::Completion::Usage.new(total_tokens: 3),
-      message_id: "",
       response_id: "chatcmpl_1",
       provider_request_id: "",
       model: "gpt-test",
       finish_reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
     )
 
-    terminal.message_id.should be_nil
     terminal.response_id.should eq("chatcmpl_1")
     terminal.provider_request_id.should be_nil
     terminal.raw["tier"].as_s.should eq("priority")

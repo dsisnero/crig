@@ -24,22 +24,22 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .message(Crig::Completion::Message.system("Be concise."))
       .build
 
-    payload = model.create_completion_request(request).to_json_value
+    payload = model.create_completion_request(request)
     payload["instructions"].as_s.should eq("Be concise.")
     payload["input"].as_a.none? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
   end
 
-  {"System only", "   "}.each do |instruction|
-    it "rejects system-only #{instruction.inspect} input after lifting instructions" do
-      model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
-      request = Crig::Completion::Request::CompletionRequest.new([
-        Crig::Completion::Message.system(instruction),
-      ])
+  it "keeps a system-only request's system message in input, so the input is not empty" do
+    model = Crig::Providers::OpenAI::ResponsesCompletionModel.new(Crig::Providers::OpenAI::Client.new("test-key"), "gpt")
+    request = Crig::Completion::Request::CompletionRequest.new([
+      Crig::Completion::Message.system("System only"),
+    ])
 
-      expect_raises(Crig::EncodeError, /non-system item/) do
-        model.create_completion_request(request)
-      end
-    end
+    # The pinned lift leaves the whole-request system run in `input`, because
+    # lifting it would state an empty request.
+    payload = model.create_completion_request(request)
+    payload["instructions"]?.should be_nil
+    payload["input"].as_a.first["role"].as_s.should eq("system")
   end
 
   it "keeps system messages in input when configured for compatibility" do
@@ -49,7 +49,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .message(Crig::Completion::Message.system("Be concise."))
       .build
 
-    payload = model.create_completion_request(request).to_json_value
+    payload = model.create_completion_request(request)
     payload["instructions"]?.should be_nil
     payload["input"].as_a.any? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
   end
@@ -62,7 +62,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .message(Crig::Completion::Message.system("Mid-conversation"))
       .build
 
-    payload = model.create_completion_request(request).to_json_value
+    payload = model.create_completion_request(request)
     payload["instructions"].as_s.should eq("Mid-conversation")
     payload["input"].as_a.none? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
   end
@@ -75,8 +75,8 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .message(Crig::Completion::Message.system("Be concise."))
       .build
 
-    existing.create_completion_request(request).to_json_value["instructions"].as_s.should eq("Be concise.")
-    configured.create_completion_request(request).to_json_value["input"].as_a
+    existing.create_completion_request(request)["instructions"].as_s.should eq("Be concise.")
+    configured.create_completion_request(request)["input"].as_a
       .any? { |item| item["role"]?.try(&.as_s?) == "system" }.should be_true
   end
 
@@ -86,7 +86,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .tool_choice(Crig::Completion::ToolChoice.specific(["weather"]))
       .build
 
-    model.create_completion_request(request).to_json_value["tool_choice"].to_json.should eq(%({"type":"function","name":"weather"}))
+    model.create_completion_request(request)["tool_choice"].to_json.should eq(%({"type":"function","name":"weather"}))
   end
 
   it "serializes multiple specific tools as required allowed tools" do
@@ -95,7 +95,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
       .tool_choice(Crig::Completion::ToolChoice.specific(["add", "subtract"]))
       .build
 
-    model.create_completion_request(request).to_json_value["tool_choice"].to_json.should eq(%({"type":"allowed_tools","mode":"required","tools":[{"type":"function","name":"add"},{"type":"function","name":"subtract"}]}))
+    model.create_completion_request(request)["tool_choice"].to_json.should eq(%({"type":"allowed_tools","mode":"required","tools":[{"type":"function","name":"add"},{"type":"function","name":"subtract"}]}))
   end
 
   it "rejects an empty specific tool choice" do

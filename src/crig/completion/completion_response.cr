@@ -9,7 +9,6 @@ module Crig
       getter choice : Array(AssistantContent)
       getter usage : Usage
       getter raw_response : T
-      getter message_id : String?
       getter response_id : String?
       getter provider_request_id : String?
       getter provider : String
@@ -31,7 +30,6 @@ module Crig
         @choice : Array(AssistantContent),
         @usage : Usage,
         @raw_response : T,
-        @message_id : String? = nil,
         @response_id : String? = nil,
         @model : String? = nil,
         @finish_reason : FinishReason? = nil,
@@ -67,7 +65,6 @@ module Crig
         choice : Crig::OneOrMany(AssistantContent),
         usage : Usage,
         raw_response : T,
-        message_id : String? = nil,
         response_id : String? = nil,
         model : String? = nil,
         finish_reason : FinishReason? = nil,
@@ -82,11 +79,11 @@ module Crig
         aborted : String? = nil,
         accepts_unknown_finish_reasons : Bool = false,
       )
-        initialize(choice.to_a, usage, raw_response, message_id, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw, api, origin, error, aborted, accepts_unknown_finish_reasons)
+        initialize(choice.to_a, usage, raw_response, response_id, model, finish_reason, provider_request_id, provider, response_headers, raw_body, normalized_raw, api, origin, error, aborted, accepts_unknown_finish_reasons)
       end
 
       def identity : ResponseIdentity
-        ResponseIdentity.new(@message_id, @response_id, @provider_request_id)
+        ResponseIdentity.new(@response_id, @provider_request_id)
       end
 
       # The text parts of [`#choice`], concatenated in order (upstream
@@ -212,7 +209,6 @@ module Crig
           @choice,
           @usage,
           raw,
-          @message_id,
           @response_id,
           @model,
           @finish_reason,
@@ -267,7 +263,6 @@ module Crig
           @choice,
           @usage,
           @raw_response,
-          @message_id,
           @response_id,
           @model,
           @finish_reason,
@@ -312,7 +307,6 @@ module Crig
         choice,
         usage,
         raw,
-        nil,
         nil,
         nil,
         finish_reason,

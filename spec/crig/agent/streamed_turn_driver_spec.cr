@@ -50,7 +50,7 @@ private def driver_text_reply(text : String, message_id : String? = "msg_2", tot
     "mock",
     JSON.parse(%({"total_tokens": 6})),
     Crig::Completion::Usage.new(total_tokens: total_tokens),
-    message_id: message_id,
+    response_id: message_id,
   )
   Crig::StreamingCompletionResponse(String).stream_raw_choices(
     [Crig::RawStreamingChoice(String).message(text)], final)

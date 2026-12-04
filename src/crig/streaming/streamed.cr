@@ -141,15 +141,6 @@ module Crig
         {% end %}
       end
 
-      # The assistant message id the reply recorded so far (upstream
-      # `Streamed::message_id`).
-      def message_id : String?
-        if response = stored_response
-          return response.as(Op::Response).message_id
-        end
-        @shared.fold.message_id
-      end
-
       # This stream as a bus carries it (upstream `Streamed::into_relay`): its
       # items, then the response it folds into. A reply the provider cut short
       # closes the relay without a response; any other error is raised, which

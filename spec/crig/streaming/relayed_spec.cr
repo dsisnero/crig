@@ -35,11 +35,11 @@ describe Crig::Streaming::RelayedStream do
     relay_text(response).should eq("relayed")
     response.usage.total_tokens.should eq(3)
     response.provider.should eq("completion-spec")
-    response.message_id.should eq("msg_1")
+    response.origin.response_id.should eq("msg_1")
 
     # The origin's response stands once it arrived.
     relay_text(relayed.partial).should eq("relayed")
-    relayed.message_id.should eq("msg_1")
+    relayed.finish.provider.should eq("completion-spec")
   end
 
   it "truncates a relay the origin cut short" do

@@ -510,7 +510,6 @@ class FakeReasoningRoundtripModel
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_turn_1", "step"),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_turn_1", " one"),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("First answer."),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message_id("msg_turn_1"),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
                         Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 7))
                       ),
@@ -522,7 +521,6 @@ class FakeReasoningRoundtripModel
                         "rs_turn_2",
                       ),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("Second answer with context."),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message_id("msg_turn_2"),
                       Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
                         Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 9))
                       ),
@@ -1708,7 +1706,7 @@ describe Crig::Examples::ReasoningRoundtripTest, tags: %w[examples reasoning_rou
     turn_1.reasoning_count.should eq(1)
     turn_1.reasoning_delta_count.should eq(2)
     turn_1.streamed_text.should eq("First answer.")
-    turn_1.message_id.should eq("msg_turn_1")
+    turn_1.response_id.should be_nil
     turn_2.streamed_text.should eq("Second answer with context.")
 
     second_request = model.requests[1]

@@ -15,7 +15,7 @@ private def disallowed_turn : Crig::ModelTurn
     )
   )
   Crig::ModelTurn.new(
-    message_id: "msg-1",
+    response_id: "msg-1",
     choice: choice,
     usage: Crig::Completion::Usage.new(input_tokens: 5, output_tokens: 2, total_tokens: 7),
     executable_tool_names: ["add", "sum"],

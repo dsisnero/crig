@@ -467,7 +467,7 @@ module Crig
       # the provider after agent, runner, and RequestPatch resolution.
       executable, allowed = tool_name_sets(prepared, request)
       turn_data = ModelTurn.new(
-        message_id: response.message_id,
+        response_id: response.origin.response_id,
         choice: response.choice,
         usage: response.usage,
         executable_tool_names: executable.to_a,

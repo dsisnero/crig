@@ -107,7 +107,7 @@ describe Crig::Operation::Traced do
     end
   end
 
-  it "falls back to the message id when no response id was reported" do
+  it "records the reply's own id as the response id" do
     subscriber = with_span_capture do |_capture|
       call = CrigWire::Call.new(traced_descriptor, CrigWire::Mode::Unary)
       request = Crig::Completion::Request::CompletionRequest.new(
@@ -115,7 +115,7 @@ describe Crig::Operation::Traced do
       )
       fold = CrigOperation::Completion.new.fold(request, call)
       fold.finish(
-        CrigOperation::Finish.new(message_id: "msg-1", model: "chat-model"),
+        CrigOperation::Finish.new(response_id: "msg-1", model: "chat-model"),
         traced_reply,
       )
     end

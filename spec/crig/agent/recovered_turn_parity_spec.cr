@@ -36,7 +36,7 @@ private class BufferedRecoveredModel
         Crig::OneOrMany(Crig::Completion::AssistantContent).many(contents),
         Crig::Completion::Usage.new(total_tokens: 1),
         "raw-1",
-        message_id: "msg_1",
+        response_id: "msg_1",
         provider: "mock",
       )
     end
@@ -46,7 +46,7 @@ private class BufferedRecoveredModel
         Crig::Completion::AssistantContent.text("the answer is 5")),
       Crig::Completion::Usage.new(total_tokens: 2),
       "raw-2",
-      message_id: "msg_2",
+      response_id: "msg_2",
       provider: "mock",
     )
   end
@@ -92,7 +92,7 @@ end
 
 private def parity_reply(choices : Array(Crig::RawStreamingChoice(String)), message_id : String)
   final = Crig::StreamFinal.new(
-    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1), message_id: message_id)
+    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1), response_id: message_id)
   Crig::StreamingCompletionResponse(String).stream_raw_choices(choices, final)
 end
 

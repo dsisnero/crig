@@ -6,22 +6,23 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 6C.1 — canonical identity and reasoning storage
-  (2026-12-04): tagged `CallId` migration finished with its consumers, the
-  reasoning `ReasoningContent`/`Issuer`/`SealedReasoning` stack and the dead
-  typed converters retired, canonical text/reasoning/tool-item storage with
-  provider items, the typed Responses chat re-pointed at the pinned `WireIds`,
-  and the provider-replay guard `spec/crig/provider_replay_adoption_spec.cr`.
-- **Current focus:** Phase 6 — canonical storage and global adoption signoff.
-  6C.1 landed; the remaining 6C slices are the typed Responses encoder
-  retirement, `ResponseIdentity`/`Finish` `message_id` retirement and the
-  Phase 6 ledger/deferred-row audit before signoff.
-- **Next up:** **6C.2 — retire the typed Responses encoder and the message-id
-  axis**: move the websocket session onto the native `ResponsesInput`/`ResponsesBody`,
-  drop `message_id` from `ResponseIdentity`/`Finish`/`CompletionResponse` with
-  their consumers, then audit every Phase 6 ledger/deferred row, update all three
-  live plans and inventory, run the four gates and both global guards, and only
-  then activate Phase 7.
+- **Last landed:** feature 6C.2 — native Responses socket turns and the
+  message-id axis (2026-12-04). 6C.1 had already landed canonical identity and
+  reasoning storage (tagged `CallId` with its consumers, `Reasoning` as
+  text/redaction/provider item, `ReasoningContent`/`Issuer`/`SealedReasoning`
+  and the dead typed converters retired, the provider-replay guard). 6C.2 moved
+  the websocket session onto the native `ResponsesBody`/`decode_terminal_response`
+  fold, deleted the typed Responses request encoder with its remaining cells, and
+  retired `message_id` from `ResponseIdentity`/`Finish`/`CompletionResponse`/
+  `StreamFinal`/`Streamed` and the agent/runner/serve consumers — the reply's
+  origin is the one place a turn says where it came from.
+- **Current focus:** Phase 6 signoff. Core storage, identities and both global
+  adoption guards are complete; the typed Chat wire vehicle (Phase 8) and the
+  full-width Usage/document readers (Phase 9) remain registered in their phases.
+- **Next up:** **Phase 6 signoff audit** — re-read every Phase 6 ledger row and
+  registered deferral, close the ones this feature satisfied, keep the registered
+  Phase 8/9/14/15 debt listed, then activate Phase 7 (public streams and provider
+  features).
 - **Phase status:** Phases 0–5 are complete with their registered deferrals;
   Phase 6 is in progress; Phases 7–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
@@ -37,7 +38,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | File | Status / read when |
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **in progress** — feature checklist and registered deferrals; read the Phase 6 item being worked on |
-| [Next: Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **in progress** — 6C.1 landed (identity/reasoning storage, typed-converter retirement, provider guard); 6C.2 and signoff remain |
+| [Next: Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **in progress** — 6C.1 and 6C.2 landed; the signoff audit and the registered Phase 8/9 debt remain |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
@@ -57,17 +58,17 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-04:** 6C.1 is complete and committed. The tree
-holds one call identity (`CallId` provider/local) everywhere, reasoning stores
-text/redaction with its provider item, the retired `ReasoningContent`,
-`Issuer`, `SealedReasoning`, `Thoughts` and dead typed converters are gone, and
-`spec/crig/provider_replay_adoption_spec.cr` guards that no provider encoder
-reads a stored provider item outside `replay` (one registered entry: the typed
-Responses encoder in `responses_api.cr`). Read
-[the 6C handoff](parity/next/core-storage-phase6-signoff.md) for the remaining
-6C.2 work: retire that encoder (websocket onto the native `ResponsesInput`/
-`ResponsesBody`), then retire `message_id` from `ResponseIdentity`/`Finish`/
-`CompletionResponse` with their consumers.
+**Active checkpoint — 2026-12-04:** 6C.1 and 6C.2 are complete and committed.
+The tree holds one call identity (`CallId` provider/local) everywhere, reasoning
+stores text/redaction with its provider item, the retired
+`ReasoningContent`/`Issuer`/`SealedReasoning`/`Thoughts`/typed converters are
+gone, the websocket session drives the native `ResponsesBody` and folds its
+terminal document through the wire, and no core identity carries a message id
+(`Origin.response_id` is the one provenance). Both global guards pass with an
+empty pending list: `spec/crig/provider_replay_adoption_spec.cr` and
+`spec/crig/runtime_fold_adoption_spec.cr`. Read
+[the 6C handoff](parity/next/core-storage-phase6-signoff.md) for the signoff
+audit and the registered Phase 8/9 debt.
 
 **History — 2026-12-03:** feature 6B.5 landed native Interactions
 new/stored/resumed HTTP, indexed history/options, real agent feedback, exact
@@ -78,7 +79,7 @@ originals/corpus and the typed reader retirement. Preserve unrelated
 interfaces in the same feature; compatibility-retention notes describe debt.
 See [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 6C.2 — typed Responses encoder and message-id retirement.**
+**Pick up next: Phase 6 signoff audit.**
 Follow [the complete handoff](parity/next/core-storage-phase6-signoff.md).
 Audit the actual core storage and provider readers against the pin, complete
 native message/response serde and identities, retire the remaining old paths
@@ -88,7 +89,7 @@ planning. Full-width provider JSON/Usage and independent strict media replies
 remain Phase 9; nested effect history remains Phase 14; missing SDKs remain
 Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
-All four gates and the no-codegen build pass: 791 lint files, 5,447 examples,
+All four gates and the no-codegen build pass: 790 lint files, 5,410 examples,
 4,066 inventory rows (3,551 ported / 167 divergences / 348 missing; ceiling
 342). System-disk exhaustion keeps the compiler cache on an off-volume RAM disk
 with debug symbols disabled; every test and probe ran unchanged, and the RAM
@@ -121,7 +122,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **791 lint files; 5,447 examples; 4,066 inventory rows**.
+Last measured green: **790 lint files; 5,410 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

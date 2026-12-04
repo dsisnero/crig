@@ -114,7 +114,6 @@ module Crig
       Reasoning
       ReasoningDelta
       FinalResponse
-      MessageId
       TextStart
       TextEnd
       ToolInputEnd
@@ -133,7 +132,6 @@ module Crig
     getter reasoning_id : String?
     getter reasoning_delta : String?
     getter final_response : R?
-    getter message_id : String?
     getter part_id : StreamPartId?
     getter provider_id : WireId?
     getter tool_input_end : ToolInputEnd?
@@ -150,7 +148,6 @@ module Crig
       @reasoning_id : String? = nil,
       @reasoning_delta : String? = nil,
       @final_response : R? = nil,
-      @message_id : String? = nil,
       @part_id : StreamPartId? = nil,
       @provider_id : WireId? = nil,
       @tool_input_end : ToolInputEnd? = nil,
@@ -184,10 +181,6 @@ module Crig
 
     def self.final_response(response : R) : self
       new(Kind::FinalResponse, final_response: response)
-    end
-
-    def self.message_id(id : String) : self
-      new(Kind::MessageId, message_id: id)
     end
 
     def self.text_start(id : StreamPartId? = nil) : self
@@ -328,7 +321,6 @@ module Crig
     getter choice : Crig::OneOrMany(Crig::Completion::AssistantContent)
     getter response : R?
     property stream_final : StreamFinal?
-    getter message_id : String?
     getter pause_control : PauseControl
     # ameba:disable Naming/QueryBoolMethods
     getter cancelled : Bool
@@ -350,7 +342,6 @@ module Crig
       @chunks : Array(String),
       @response : R? = nil,
       choice : Crig::OneOrMany(Crig::Completion::AssistantContent)? = nil,
-      @message_id : String? = nil,
       @pause_control : PauseControl = PauseControl.new,
       @cancelled : Bool = false,
       @stream_final : StreamFinal? = nil,
@@ -449,7 +440,6 @@ module Crig
         Crig::Completion::AssistantContent.text("")
       )
       @position = 0
-      @message_id = nil
       @response = nil
       @stream_final = nil
       @final_response_yielded = false
@@ -472,7 +462,6 @@ module Crig
         Crig::Completion::AssistantContent.text("")
       )
       @position = 0
-      @message_id = nil
       @response = nil
       @stream_final = nil
       @final_response_yielded = false
@@ -532,13 +521,13 @@ module Crig
       if terminal = @stream_final || @response.as?(StreamFinal)
         return Crig::Completion::CompletionResponse(R?).new(
           @choice, terminal.usage, @response,
-          @message_id || terminal.message_id, terminal.response_id, terminal.model,
+          terminal.response_id, terminal.model,
           terminal.finish_reason, terminal.provider_request_id, terminal.provider,
           raw_body: terminal.raw.to_json, normalized_raw: terminal.raw,
         )
       end
       Crig::Completion::CompletionResponse(R?).new(
-        @choice, canonical_usage, @response, @message_id)
+        @choice, canonical_usage, @response)
     end
 
     private def canonical_usage : Crig::Completion::Usage
@@ -658,9 +647,6 @@ module Crig
         @final_response_yielded = true
         finalize_choice
         StreamedAssistantContent(R).final_response(choice.final_response.as(R))
-      in .message_id?
-        @message_id = choice.message_id
-        next_item
       end
     end
 

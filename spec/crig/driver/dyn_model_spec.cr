@@ -41,7 +41,7 @@ describe "an erased model" do
       .should eq(direct.choice.map(&.as(Crig::Completion::AssistantContent).text.try(&.text)))
     erased.usage.should eq(direct.usage)
     erased.provider.should eq(direct.provider)
-    erased.message_id.should eq(direct.message_id)
+    erased.origin.response_id.should eq(direct.origin.response_id)
     erased.finish_reason.should eq(direct.finish_reason)
   end
 

@@ -8,17 +8,16 @@ require "../support/serde_wall"
 # `native` slot itself bypasses that decision.
 #
 # A decoder may *build* a native item from the payload it decodes, so a
-# definition or a `with_native` call is not a read. The list below is the
-# remaining debt and only shrinks: `responses_api.cr` holds the typed Responses
-# encoder the websocket session still drives, and its retirement is registered
-# in Phase 6C of `plans/v44.md`.
+# definition or a `with_native` call is not a read. The pending list below is the
+# remaining debt and only shrinks; it is empty since feature 6C.2 moved the last
+# encoder (the typed Responses one) onto the wire's own `ResponsesInput`.
 module ProviderReplayAdoption
   ROOT = "crig/providers/"
 
-  # Provider files that still read a stored block's provider item directly.
-  PENDING_REPLAY_ADOPTION = [
-    "crig/providers/openai/responses_api.cr",
-  ]
+  # Provider files that still read a stored block's provider item directly. The
+  # list only shrinks: 6C.2 moved the last one (the typed Responses encoder) onto
+  # the wire's own `ResponsesInput`, so it is empty.
+  PENDING_REPLAY_ADOPTION = [] of String
 
   # `code`, with every string literal blanked so text inside quotes is no code.
   def self.without_literals(code : String) : String

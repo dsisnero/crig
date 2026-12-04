@@ -18,14 +18,12 @@ module Crig
     end
 
     getter kind : Kind
-    getter message_id : String?
     getter choice : Array(Completion::AssistantContent)
     getter usage : Completion::Usage
     getter metadata : Completion::ResponseMetadata?
 
     def initialize(
       @kind : Kind,
-      @message_id : String? = nil,
       @choice : Array(Completion::AssistantContent) = [] of Completion::AssistantContent,
       @usage : Completion::Usage = Completion::Usage.new,
       @metadata : Completion::ResponseMetadata? = nil,
@@ -33,21 +31,19 @@ module Crig
     end
 
     def self.committed(
-      message_id : String?,
       choice : Array(Completion::AssistantContent),
       usage : Completion::Usage,
       metadata : Completion::ResponseMetadata?,
     ) : self
-      new(Kind::Committed, message_id, choice, usage, metadata)
+      new(Kind::Committed, choice, usage, metadata)
     end
 
     def self.recovered(
-      message_id : String?,
       choice : Array(Completion::AssistantContent),
       usage : Completion::Usage,
       metadata : Completion::ResponseMetadata?,
     ) : self
-      new(Kind::Recovered, message_id, choice, usage, metadata)
+      new(Kind::Recovered, choice, usage, metadata)
     end
 
     def self.abandoned(usage : Completion::Usage? = nil) : self
@@ -63,7 +59,7 @@ module Crig
   # fragment by fragment.
   #
   # The stream it consumes is whatever the model returned from `stream`, so the
-  # only contract is `next_item`, `message_id` and `finish`.
+  # only contract is `next_item` and `finish`.
   class StreamedTurnDriver
     def initialize(
       @run : AgentRun,
@@ -229,7 +225,7 @@ module Crig
       partial = if stream.responds_to?(:partial)
                   @assembler.partial_turn(stream.partial)
                 else
-                  @assembler.partial_turn(stream.message_id)
+                  @assembler.partial_turn
                 end
       resolution = @resolve_invalid.call(partial, invalid)
       case resolution.kind
@@ -276,9 +272,9 @@ module Crig
 
       choice = turn.choice.to_a
       if @recovered
-        StreamedTurnOutcome.recovered(turn.message_id, choice, response.usage, metadata)
+        StreamedTurnOutcome.recovered(choice, response.usage, metadata)
       else
-        StreamedTurnOutcome.committed(turn.message_id, choice, response.usage, metadata)
+        StreamedTurnOutcome.committed(choice, response.usage, metadata)
       end
     end
 
@@ -287,10 +283,6 @@ module Crig
     # `Streamed::finish` on a reply the provider cut short).
     private struct EndedReply
       def next_item : Crig::StreamedAssistantContent(String)?
-        nil
-      end
-
-      def message_id : String?
         nil
       end
 

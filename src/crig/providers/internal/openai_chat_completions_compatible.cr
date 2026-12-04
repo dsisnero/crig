@@ -83,13 +83,11 @@ module Crig
         end
 
         struct CompatibleChunk(U)
-          getter response_id : String?
           getter response_model : String?
           getter choice : CompatibleChoice?
           getter usage : U?
 
           def initialize(
-            @response_id : String? = nil,
             @response_model : String? = nil,
             @choice : CompatibleChoice? = nil,
             @usage : U? = nil,
@@ -195,7 +193,6 @@ module Crig
         # Intermediate items produced by the SSE stream processor.  Callers
         # convert these to their specific RawStreamingChoice(T) variant.
         struct StreamItem
-          getter message_id : String?
           getter text : String?
           getter reasoning : String?
           getter tool_call_delta_id : String?
@@ -204,7 +201,6 @@ module Crig
           getter tool_call : Crig::RawStreamingToolCall?
 
           def initialize(
-            @message_id : String? = nil,
             @text : String? = nil,
             @reasoning : String? = nil,
             @tool_call_delta_id : String? = nil,
@@ -246,7 +242,6 @@ module Crig
           items = [] of StreamItem
           tool_calls = Hash(Int32, Crig::RawStreamingToolCall).new
           final_usage = nil
-          seen_response_id = false
 
           text.each_line do |line|
             stripped = line.strip
@@ -269,13 +264,8 @@ module Crig
 
             next unless chunk
 
-            if rid = chunk.response_id
-              unless seen_response_id
-                seen_response_id = true
-                items << StreamItem.new(message_id: rid)
-              end
-            end
-
+            # A reply id is not a stream item: the fold reads it from the
+            # reply's origin, so nothing is emitted for it.
             if usage = chunk.usage
               final_usage = usage
               next unless chunk.choice
@@ -359,9 +349,7 @@ module Crig
         # Convert a StreamItem into a RawStreamingChoice(T).  Callers use
         # raw_choices = items.map { |item| OpenAICompatible.convert(item) }
         def self.convert_to_raw_choice(item : StreamItem, return_type : T.class) : Crig::RawStreamingChoice(T) forall T
-          if mid = item.message_id
-            Crig::RawStreamingChoice(T).message_id(mid)
-          elsif content = item.text
+          if content = item.text
             Crig::RawStreamingChoice(T).message(content)
           elsif content = item.reasoning
             Crig::RawStreamingChoice(T).reasoning_delta(nil, content)

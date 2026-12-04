@@ -137,30 +137,27 @@ module Crig
         end
       end
 
-      struct ResponsesStreamingCompletionResponse
-        include JSON::Serializable
-
-        getter usage : ResponsesUsage
-        # The terminal `response.completed` payload the reply folded, when one
-        # arrived: a gateway that always streams states its reply document
-        # there, so a unary call over the stream captures it as the turn's raw.
-        @[JSON::Field(ignore: true)]
-        getter terminal : CompletionResponsePayload?
-
-        def initialize(@usage : ResponsesUsage, @terminal : CompletionResponsePayload? = nil)
-        end
-      end
-
+      # One `response.*` frame: its kind, the whole response document it states,
+      # and its sequence number. The document stays the provider's own JSON — the
+      # wire decodes it, so a socket turn and an HTTP turn fold the same way.
       struct ResponseChunk
-        include JSON::Serializable
-
-        @[JSON::Field(key: "type", converter: Crig::Providers::OpenAI::ResponseChunkKindConverter)]
         getter kind : ResponseChunkKind
-        getter response : CompletionResponsePayload
-        @[JSON::Field(key: "sequence_number")]
+        getter response : JSON::Any
         getter sequence_number : Int64
 
-        def initialize(@kind : ResponseChunkKind, @response : CompletionResponsePayload, @sequence_number : Int64)
+        def initialize(@kind : ResponseChunkKind, @response : JSON::Any, @sequence_number : Int64)
+        end
+
+        def self.from_json_value(value : JSON::Any) : self
+          new(
+            ResponseChunkKind.from_wire(value["type"].as_s),
+            value["response"],
+            value["sequence_number"].as_i64,
+          )
+        end
+
+        def self.from_json(text : String) : self
+          from_json_value(JSON.parse(text))
         end
       end
 

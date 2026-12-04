@@ -13,9 +13,8 @@ module Crig::Providers::OpenAI
         Crig::Completion::ToolResultContent.text("plain result")
       )
       msg = make_tool_msg("call_1", text.to_a)
-      items = InputItem.from_completion_message(msg)
-      items.size.should eq(1)
-      json = items.first.to_json_value
+      json = responses_input_items([msg]).find { |item| item["type"] == "function_call_output" } ||
+             raise "the turn states no function_call_output"
       json["type"].as_s.should eq("function_call_output")
       json["call_id"].as_s.should eq("call_1")
       json["output"].as_s.should eq("plain result")
@@ -27,9 +26,8 @@ module Crig::Providers::OpenAI
         Crig::Completion::ToolResultContent.text("second block"),
       ])
       msg = make_tool_msg("call_2", blocks.to_a)
-      items = InputItem.from_completion_message(msg)
-      items.size.should eq(1)
-      json = items.first.to_json_value
+      json = responses_input_items([msg]).find { |item| item["type"] == "function_call_output" } ||
+             raise "the turn states no function_call_output"
       json["type"].as_s.should eq("function_call_output")
       json["call_id"].as_s.should eq("call_2")
       output = json["output"]

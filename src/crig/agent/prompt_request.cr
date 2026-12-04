@@ -84,7 +84,6 @@ module Crig
 
     getter call_index : Int32
     getter usage : Crig::Completion::Usage?
-    getter message_id : String?
     getter response_id : String?
     getter provider_request_id : String?
     getter finish_reason : Crig::Completion::FinishReason?
@@ -93,7 +92,6 @@ module Crig
     def initialize(
       @call_index : Int32,
       @usage : Crig::Completion::Usage?,
-      @message_id : String? = nil,
       @response_id : String? = nil,
       @provider_request_id : String? = nil,
       @finish_reason : Crig::Completion::FinishReason? = nil,
@@ -106,7 +104,6 @@ module Crig
       new(
         call_index,
         metadata.usage,
-        identity.message_id,
         identity.response_id,
         identity.provider_request_id,
         metadata.finish_reason,

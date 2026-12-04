@@ -41,7 +41,7 @@ describe "v0.42 response metadata through AgentRun" do
     metadata = Crig::Completion::ResponseMetadata.new(
       "openai",
       JSON.parse(%({"id":"chatcmpl_123","model":"gpt-test"})),
-      Crig::Completion::ResponseIdentity.new("msg_123", "chatcmpl_123", "req_123"),
+      Crig::Completion::ResponseIdentity.new("chatcmpl_123", "req_123"),
     )
     run.model_response(Crig::ModelTurn.new(
       choice: [Crig::Completion::AssistantContent.text("hello")],
@@ -66,7 +66,7 @@ describe "v0.42 response metadata through AgentRun" do
     response.provider.should eq("openai")
     response.raw.should eq(JSON.parse(raw))
     response.origin.response_id.should eq("chatcmpl_123")
-    response.message_id.should be_nil
+    response.origin.response_id.should eq("chatcmpl_123")
     response.origin.response_model.should eq("gpt-test")
     response.finish_reason.not_nil!.kind.stop?.should be_true
 
@@ -78,7 +78,7 @@ describe "v0.42 response metadata through AgentRun" do
     metadata = Crig::Completion::ResponseMetadata.new(
       "anthropic",
       JSON.parse(%({"id":"msg_123"})),
-      Crig::Completion::ResponseIdentity.new(message_id: "msg_123", provider_request_id: "req_123"),
+      Crig::Completion::ResponseIdentity.new(response_id: "msg_123", provider_request_id: "req_123"),
     )
 
     event = Crig::StepEvent.completion_response("hello", metadata, "hello")

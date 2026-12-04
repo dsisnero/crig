@@ -370,7 +370,6 @@ describe Crig::Serve::ErasedHandler do
         ],
         Crig::Completion::Usage.new,
         JSON.parse(%({})),
-        message_id: "message",
         response_id: "response",
         model: "image-model",
         provider_request_id: "request",
@@ -391,7 +390,7 @@ describe Crig::Serve::ErasedHandler do
       seen.outcomes.size.should eq(1)
       recorded = seen.outcomes.first.as(Crig::Effect::Outcome).completion
       recorded.should_not be_nil
-      recorded.try(&.message_id).should eq("message")
+      recorded.try(&.origin).try(&.response_id).should eq("response")
       recorded.try(&.response_id).should eq("response")
       recorded.try(&.model).should eq("image-model")
       recorded.try(&.provider_request_id).should eq("request")

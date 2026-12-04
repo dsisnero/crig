@@ -108,13 +108,11 @@ describe "v0.42 completion message compatibility" do
       choice,
       Crig::Completion::Usage.new,
       "raw-provider-response",
-      message_id: "msg_123",
       response_id: "resp_123",
       provider_request_id: "req_123",
       finish_reason: Crig::Completion::FinishReason.from_wire("stop"),
     )
 
-    response.identity.message_id.should eq("msg_123")
     response.identity.response_id.should eq("resp_123")
     response.identity.provider_request_id.should eq("req_123")
     response.finish_reason.not_nil!.kind.tool_calls?.should be_true

@@ -21,7 +21,7 @@ module Crig::Providers::Anthropic::Wire
     @started = Set(UInt64).new
     @opened = false
     @start = MessagesCounts.new
-    @message_id : String? = nil
+    @response_id : String? = nil
     @response_model : String? = nil
     @container : JSON::Any? = nil
 
@@ -59,7 +59,7 @@ module Crig::Providers::Anthropic::Wire
 
     private def metadata(message : JSON::Any) : Nil
       @start = MessagesCounts.new(N.value(message, "usage"))
-      @message_id = N.str(message, "id")
+      @response_id = N.str(message, "id")
       @response_model = N.str(message, "model")
       note_container(N.value(message, "container"))
     end
@@ -91,7 +91,7 @@ module Crig::Providers::Anthropic::Wire
         writer.whole(writer.fresh_index, Block.opaque(true), item, "")
       end
       finish, error = finish_of(reason, details)
-      writer.end(Crig::Operation::Finish.new(usage: counts.usage, reason: finish, response_id: @message_id, model: @response_model, error: error))
+      writer.end(Crig::Operation::Finish.new(usage: counts.usage, reason: finish, response_id: @response_id, model: @response_model, error: error))
     end
 
     private def object_input?(json : String) : Bool

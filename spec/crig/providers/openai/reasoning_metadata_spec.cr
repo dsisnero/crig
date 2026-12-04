@@ -60,7 +60,6 @@ module Crig::Providers::OpenAI
       payload.reasoning_metadata.not_nil!.to_json.should eq(metadata)
       payload.provider_reasoning.should be_nil
       payload.to_json_value["reasoning"].to_json.should eq(metadata)
-      payload.to_completion_response.choice.map(&.kind).should eq([Crig::Completion::AssistantContent::Kind::Text])
     end
 
     it "drops unsupported top-level reasoning shapes on response serialization" do
@@ -86,7 +85,7 @@ module Crig::Providers::OpenAI
         ],"tools":[]
       }))
 
-      payload.to_completion_response.choice.count(&.kind.reasoning?).should eq(1)
+      payload.output.count(&.kind.reasoning?).should eq(1)
     end
   end
 end

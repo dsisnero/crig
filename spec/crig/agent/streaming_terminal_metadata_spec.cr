@@ -16,7 +16,6 @@ class StreamTerminalMetadataModel
       provider: "scripted",
       raw: JSON.parse(%({"id":"resp_stream"})),
       usage: Crig::Completion::Usage.new(output_tokens: 3),
-      message_id: "msg_stream",
       response_id: "resp_stream",
       provider_request_id: "req_stream",
       model: "scripted-model",
@@ -46,7 +45,6 @@ module Crig
       metadata = response.response_metadata.not_nil!
 
       metadata.provider.should eq("scripted")
-      metadata.identity.message_id.should eq("msg_stream")
       metadata.identity.response_id.should eq("resp_stream")
       metadata.identity.provider_request_id.should eq("req_stream")
       metadata.model.should eq("scripted-model")

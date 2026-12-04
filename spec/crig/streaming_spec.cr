@@ -152,17 +152,16 @@ module Crig
       choice_items[0].reasoning.try(&.text).should eq("step one")
     end
 
-    it "captures message ids and final responses from raw choices" do
+    it "captures final responses from raw choices" do
       response = StreamingCompletionResponse(FinalCompletionResponse).from_raw_choices([
-        RawStreamingChoice(FinalCompletionResponse).message_id("msg-raw-1"),
         RawStreamingChoice(FinalCompletionResponse).message("hello"),
         RawStreamingChoice(FinalCompletionResponse).final_response(
           FinalCompletionResponse.new(Completion::Usage.new(total_tokens: 7))
         ),
       ])
 
-      response.message_id.should eq("msg-raw-1")
       response.response.try(&.usage).try(&.total_tokens).should eq(7)
+      response.choice.to_a.first.text.try(&.text).should eq("hello")
     end
 
     it "yields tool call delta and reasoning delta items while aggregating state" do
@@ -205,9 +204,8 @@ module Crig
       response.response.try(&.usage).try(&.total_tokens).should eq(9)
     end
 
-    it "captures message ids silently during stateful iteration" do
+    it "yields statefully without an id item" do
       response = StreamingCompletionResponse(FinalCompletionResponse).stream_raw_choices([
-        RawStreamingChoice(FinalCompletionResponse).message_id("msg-live-1"),
         RawStreamingChoice(FinalCompletionResponse).message("hello"),
       ])
 
@@ -218,7 +216,6 @@ module Crig
       first.try(&.kind.text?).should be_true
       first.try(&.text).try(&.text).should eq("hello")
       done.should be_nil
-      response.message_id.should eq("msg-live-1")
     end
 
     it "stops yielding after cancellation" do
@@ -286,9 +283,8 @@ module Crig
       response.response.try(&.usage).try(&.total_tokens).should eq(3)
     end
 
-    it "converts into a completion response preserving raw response and message id" do
+    it "converts into a completion response preserving its raw response" do
       response = StreamingCompletionResponse(FinalCompletionResponse).from_raw_choices([
-        RawStreamingChoice(FinalCompletionResponse).message_id("msg-convert-1"),
         RawStreamingChoice(FinalCompletionResponse).message("hello"),
         RawStreamingChoice(FinalCompletionResponse).final_response(
           FinalCompletionResponse.new(Completion::Usage.new(total_tokens: 5))
@@ -300,7 +296,6 @@ module Crig
       converted.choice.first.text.try(&.text).should eq("hello")
       converted.usage.total_tokens.should eq(5)
       converted.raw_response.try(&.usage).try(&.total_tokens).should eq(5)
-      converted.message_id.should eq("msg-convert-1")
     end
   end
 
@@ -346,7 +341,7 @@ module Crig
   end
 
   describe RawStreamingChoice(String), tags: %w[streaming choice] do
-    it "supports message, tool-call, reasoning, final-response, and message-id variants" do
+    it "supports message, tool-call, reasoning, and final-response variants" do
       tool_call = RawStreamingToolCall.new("tool-1", "weather", JSON.parse(%({"city":"Denver"})))
       message = RawStreamingChoice(String).message("hello")
       tool = RawStreamingChoice(String).tool_call(tool_call)
@@ -354,7 +349,6 @@ module Crig
       reasoning = RawStreamingChoice(String).reasoning(Completion::Reasoning.new("step"), "r1")
       reasoning_delta = RawStreamingChoice(String).reasoning_delta("r1", "step")
       final_response = RawStreamingChoice(String).final_response("done")
-      message_id = RawStreamingChoice(String).message_id("msg-1")
 
       message.kind.message?.should be_true
       tool.tool_call.try(&.name).should eq("weather")
@@ -362,7 +356,6 @@ module Crig
       reasoning.reasoning.try(&.text).should eq("step")
       reasoning_delta.reasoning_delta.should eq("step")
       final_response.final_response.should eq("done")
-      message_id.message_id.should eq("msg-1")
     end
   end
 

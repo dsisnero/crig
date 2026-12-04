@@ -21,13 +21,13 @@ end
 
 private def plain_value_response(
   choice : Array(Crig::Completion::AssistantContent),
-  message_id : String? = nil,
+  response_id : String? = nil,
 ) : Crig::Completion::CompletionResponse(JSON::Any)
   Crig::Completion::CompletionResponse(JSON::Any).new(
     choice,
     Crig::Completion::Usage.new,
     JSON::Any.new(nil),
-    message_id: message_id,
+    response_id: response_id,
   )
 end
 
@@ -74,7 +74,7 @@ describe "a completion response's plain values (v0.43)" do
       Crig::Completion::AssistantContent.text("hi"),
       plain_value_call("c1", "a"),
     ]
-    response = plain_value_response(choice, message_id: "msg_1")
+    response = plain_value_response(choice, response_id: "resp_1")
 
     message = response.message
     message.should_not be_nil

@@ -25,7 +25,7 @@ describe "OpenAI Responses prompt caching controls" do
       .additional_params(JSON.parse(%({"prompt_cache_key":"changed-task-key","prompt_cache_retention":"24h"})))
       .build
 
-    payload = model.create_completion_request(request).to_json_value
+    payload = model.create_completion_request(request)
     payload["prompt_cache_key"].as_s.should eq("changed-task-key")
     payload["prompt_cache_retention"].as_s.should eq("24h")
   end

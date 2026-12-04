@@ -51,8 +51,8 @@ describe WebSocketScript::Script do
 
     completed = session.next_event
     completed.kind.response?.should be_true
-    completed.response.not_nil!.response.id.should eq("resp_1")
-    completed.response.not_nil!.response.status.completed?.should be_true
+    completed.response.not_nil!.response["id"].as_s.should eq("resp_1")
+    completed.response.not_nil!.response["status"].as_s.should eq("completed")
 
     session.close
     script.closed?.should be_true
@@ -170,7 +170,7 @@ describe "a Responses websocket session's turns" do
     session = scripted_session(script)
 
     session.send(scripted_request)
-    session.wait_for_completed_response.id.should eq("resp_1")
+    session.wait_for_completed_response["id"].as_s.should eq("resp_1")
     session.previous_response_id.should eq("resp_1")
 
     session.send(scripted_request)
@@ -215,7 +215,7 @@ describe "a Responses websocket session's turns" do
     session = scripted_session(script)
 
     session.send(scripted_request)
-    session.wait_for_completed_response.id.should eq("resp_1")
+    session.wait_for_completed_response["id"].as_s.should eq("resp_1")
 
     session.send(scripted_request)
     event = session.next_event

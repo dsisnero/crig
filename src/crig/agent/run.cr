@@ -19,36 +19,36 @@ module Crig
 
   struct ModelTurn
     include JSON::Serializable
-    getter message_id : String?
+    getter response_id : String?
     getter choice : Array(Completion::AssistantContent)
     getter usage : Completion::Usage
     getter executable_tool_names : Array(String)
     getter allowed_tool_names : Array(String)
     getter response_metadata : Completion::ResponseMetadata?
 
-    def initialize(@message_id : String? = nil, @choice : Array(Completion::AssistantContent) = [Completion::AssistantContent.text("")],
+    def initialize(@response_id : String? = nil, @choice : Array(Completion::AssistantContent) = [Completion::AssistantContent.text("")],
                    @usage : Completion::Usage = Completion::Usage.new, @executable_tool_names : Array(String) = [] of String,
                    @allowed_tool_names : Array(String) = [] of String, @response_metadata : Completion::ResponseMetadata? = nil)
     end
 
-    def initialize(message_id : String?, choice : OneOrMany(Completion::AssistantContent),
+    def initialize(response_id : String?, choice : OneOrMany(Completion::AssistantContent),
                    usage : Completion::Usage = Completion::Usage.new, executable_tool_names : Array(String) = [] of String,
                    allowed_tool_names : Array(String) = [] of String)
-      initialize(message_id, choice.to_a, usage, executable_tool_names, allowed_tool_names)
+      initialize(response_id, choice.to_a, usage, executable_tool_names, allowed_tool_names)
     end
 
-    def initialize(*, message_id : String? = nil, choice : OneOrMany(Completion::AssistantContent),
+    def initialize(*, response_id : String? = nil, choice : OneOrMany(Completion::AssistantContent),
                    usage : Completion::Usage = Completion::Usage.new, executable_tool_names : Array(String) = [] of String,
                    allowed_tool_names : Array(String) = [] of String)
-      initialize(message_id, choice.to_a, usage, executable_tool_names, allowed_tool_names)
+      initialize(response_id, choice.to_a, usage, executable_tool_names, allowed_tool_names)
     end
 
     # Named-argument constructor for ergonomic use
-    def self.new(*, message_id : String? = nil, choice : (Array(Completion::AssistantContent) | OneOrMany(Completion::AssistantContent))? = nil,
+    def self.new(*, response_id : String? = nil, choice : (Array(Completion::AssistantContent) | OneOrMany(Completion::AssistantContent))? = nil,
                  usage : Completion::Usage? = nil, executable_tool_names : Array(String)? = nil,
                  allowed_tools : Array(String)? = nil, response_metadata : Completion::ResponseMetadata? = nil)
       new(
-        message_id: message_id,
+        response_id: response_id,
         choice: choice ? choice.to_a : [Completion::AssistantContent.text("")],
         usage: usage || Completion::Usage.new,
         executable_tool_names: executable_tool_names || (allowed_tools || [] of String),
@@ -365,7 +365,7 @@ module Crig
       @st_rec = true
       @items = choice.to_a
       @has_tc = @items.any?(&.tool_call)
-      @msg_id = turn.message_id
+      @msg_id = turn.head.try(&.origin).try(&.response_id)
       @orig_choice = choice.empty? ? nil : OneOrMany(Completion::AssistantContent).many(choice)
       @turn_head = turn.head
       @response_metadata = response_metadata if response_metadata
@@ -426,7 +426,7 @@ module Crig
       @completion_calls << cc; @usage = @usage + turn.usage
       @items = turn.choice
       @has_tc = @items.any?(&.tool_call)
-      @msg_id = turn.message_id
+      @msg_id = turn.response_id
       # An empty turn is legal when the provider cut it short (upstream keeps
       # `TurnState.items` empty); the non-empty wrapper must not raise on it.
       @orig_choice = turn.choice.empty? ? nil : OneOrMany(Completion::AssistantContent).many(turn.choice)

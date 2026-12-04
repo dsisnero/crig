@@ -54,8 +54,8 @@ module Crig
     end
 
     def finish(response : Completion::CompletionResponse) : StreamedTurn
-      turn = assembled_turn(response.message_id, response.choice)
-      StreamedTurn.new(turn.message_id, turn.choice, turn.executable_tool_names, turn.allowed_tool_names, turn.internal_call_ids, response.head)
+      turn = assembled_turn(response.choice)
+      StreamedTurn.new(turn.choice, turn.executable_tool_names, turn.allowed_tool_names, turn.internal_call_ids, response.head)
     end
   end
 end

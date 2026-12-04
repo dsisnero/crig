@@ -110,7 +110,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
         ))
         .build
 
-      payload = model.create_completion_request(request).to_json_value
+      payload = model.create_completion_request(request)
       tool = payload["tools"].as_a.first
 
       tool["strict"].should eq(JSON::Any.new(false))
@@ -128,7 +128,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
         ))
         .build
 
-      payload = model.create_completion_request(request).to_json_value
+      payload = model.create_completion_request(request)
       tool = payload["tools"].as_a.first
 
       tool["strict"].should eq(JSON::Any.new(true))
@@ -176,7 +176,7 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
         ))
         .build
 
-      tool = model.create_completion_request(request).to_json_value["tools"].as_a.first
+      tool = model.create_completion_request(request)["tools"].as_a.first
       tool["strict"].should eq(JSON::Any.new(true))
 
       hosted = Crig::Providers::OpenAI::ResponsesToolDefinition.web_search

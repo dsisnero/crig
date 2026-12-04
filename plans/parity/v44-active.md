@@ -1,18 +1,23 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
-> Phase 6 feature 6C.1 (2026-12-04): one `CallId` identity everywhere with its
-> consumers, canonical text/reasoning/tool-item storage with provider items, and
-> the retirement of `ReasoningContent`, `Issuer`, `SealedReasoning`, `Thoughts`,
-> the dead typed provider converters (DeepSeek/OpenRouter/Mistral/Perplexity/
-> Venice typed replies, the typed Responses model, OpenRouter's legacy stream)
-> and their specs. Added `spec/crig/provider_replay_adoption_spec.cr`, the global
-> provider-reader guard (one registered entry: the typed Responses encoder).
+> Phase 6 features 6C.1 and 6C.2 (2026-12-04): one `CallId` identity everywhere
+> with its consumers; canonical text/reasoning/tool-item storage with provider
+> items; `ReasoningContent`/`Issuer`/`SealedReasoning`/`Thoughts` and the dead
+> typed converters retired with their specs; `spec/crig/provider_replay_adoption_spec.cr`
+> added as the global provider-reader guard, now with an empty pending list.
+> 6C.2 moved the Responses websocket session onto the native `ResponsesBody` and
+> a wire-side `decode_terminal_response` fold, deleted the typed Responses
+> request encoder (`ResponsesRequestBuilder`, `InputItem`, the typed input
+> message/content cluster) with its remaining cells, and retired `message_id`
+> from `ResponseIdentity`/`Finish`/`CompletionResponse`/`StreamFinal`/`Streamed`
+> plus the operation/agent/runner/serve consumers: `Origin.response_id` is the
+> one provenance a reply states.
 > Inventory: 3,551 ported / 167 divergences / 348 missing; ceiling 342.
-> Four gates and the no-codegen build pass: 791 lint files, 5,447 examples,
-> 4,066 rows. Next: 6C.2 — retire that encoder (websocket onto the native
-> `ResponsesInput`/`ResponsesBody`) and the `message_id` axis
-> (`ResponseIdentity`/`Finish`/`CompletionResponse`), then audit the Phase 6
-> rows and sign the phase off. Full-width Usage/media replies stay Phase 9.
+> Four gates and the no-codegen build pass: 790 lint files, 5,410 examples,
+> 4,066 rows. Next: the Phase 6 signoff audit (close the rows this feature
+> satisfied, keep the registered Phase 8 typed-Chat, Phase 9 full-width Usage/
+> document, Phase 14 nested-history and Phase 15 SDK debt listed), then activate
+> Phase 7.
 
 > **Status: in progress (opened 2026-11-23).** Split out of
 > [`plans/parity.md`](../parity.md), which keeps the **Where we are** block

@@ -67,7 +67,6 @@ describe "AgentRun streamed turn support" do
     run.next_step
 
     turn = Crig::StreamedTurn.new(
-      message_id: nil,
       choice: [Crig::Completion::AssistantContent.tool_call("tc_1", "unknown", JSON.parse(%({"x":1})))],
       executable_tool_names: allowed,
       allowed_tool_names: allowed,

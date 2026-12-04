@@ -271,7 +271,7 @@ describe Crig::Providers::Anthropic::Wire::Messages do
     streamed.usage.should eq(buffered.usage)
     streamed.model.should eq(buffered.model)
     streamed.finish_reason.should eq(buffered.finish_reason)
-    streamed.message_id.should eq(buffered.message_id)
+    streamed.origin.response_id.should eq(buffered.origin.response_id)
 
     streamed.choice.first.text.not_nil!.text.should eq("parity probe")
     streamed.usage.output_tokens.should eq(6)

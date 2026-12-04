@@ -143,13 +143,13 @@ describe Crig::Completion::CompletionResponse do
       Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text("hello")),
       Crig::Completion::Usage.new(input_tokens: 1, output_tokens: 2, total_tokens: 3),
       "raw",
-      "msg-1",
+      "resp-1",
     )
 
     response.choice.first.kind.text?.should be_true
     response.usage.total_tokens.should eq(3)
     response.raw_response.should eq("raw")
-    response.message_id.should eq("msg-1")
+    response.origin.response_id.should eq("resp-1")
   end
 end
 

@@ -21,21 +21,6 @@ module Crig::Providers::OpenAI
     end
   end
 
-  describe InputItem do
-    it "round-trips a compaction input item verbatim" do
-      wire = JSON.parse(%({
-        "type":"compaction",
-        "id":"cmp_123",
-        "encrypted_content":"opaque-bytes"
-      }))
-
-      item = InputItem.from_json_value(wire)
-
-      item.input.kind.compaction?.should be_true
-      item.to_json_value.should eq(wire)
-    end
-  end
-
   describe CompletionResponsePayload do
     it "decodes a compacted window with every item typed" do
       payload = CompletionResponsePayload.from_json(%({

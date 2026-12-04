@@ -70,7 +70,7 @@ describe "streamed invalid tool call recovery" do
     assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(reasoning))
     assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).text("thinking "))
     invalid = recovery_ingest_invalid(assembler, recovery_call)
-    partial = assembler.partial_turn("msg_1")
+    partial = assembler.partial_turn
 
     partial.text.should eq("thinking ")
     context = run.streamed_invalid_tool_call_context(partial, invalid)
@@ -119,7 +119,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_invalid(assembler, recovery_call)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn("msg_1"), invalid,
+      assembler.partial_turn, invalid,
       Crig::InvalidToolCallHookAction.retry("use add instead"))
     run.record_streamed_completion_call(Crig::Completion::Usage.new)
 
@@ -136,7 +136,7 @@ describe "streamed invalid tool call recovery" do
     run = recovery_run(retries: 0)
     assembler = recovery_assembler
     invalid = recovery_ingest_malformed(assembler)
-    partial = assembler.partial_turn(nil)
+    partial = assembler.partial_turn
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(partial, invalid, Crig::InvalidToolCallHookAction.fail)
@@ -156,7 +156,7 @@ describe "streamed invalid tool call recovery" do
     assembler = recovery_assembler
     invalid = recovery_ingest_malformed(assembler)
 
-    context = run.streamed_invalid_tool_call_context(assembler.partial_turn(nil), invalid)
+    context = run.streamed_invalid_tool_call_context(assembler.partial_turn, invalid)
 
     context.tool_name.should eq("add")
     context.tool_call_id.should eq("tool_call_1")
@@ -177,7 +177,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_malformed(assembler)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn(nil), invalid,
+      assembler.partial_turn, invalid,
       Crig::InvalidToolCallHookAction.retry("arguments were not JSON; try again"))
 
     resolution.kind.turn_abandoned?.should be_true
@@ -195,7 +195,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn(nil), invalid,
+        assembler.partial_turn, invalid,
         Crig::InvalidToolCallHookAction.retry("try again"))
     end
 
@@ -210,7 +210,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_malformed(assembler)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn(nil), invalid,
+      assembler.partial_turn, invalid,
       Crig::InvalidToolCallHookAction.skip("add: arguments were not valid JSON"))
 
     resolution.kind.turn_abandoned?.should be_true
@@ -236,7 +236,7 @@ describe "streamed invalid tool call recovery" do
     invalid.args.should eq(%({"x":1}))
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn(nil), invalid, Crig::InvalidToolCallHookAction.repair("add"))
+      assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.repair("add"))
 
     resolution.kind.repaired?.should be_true
     resolution.tool_name.should eq("add")
@@ -257,7 +257,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn(nil), invalid, Crig::InvalidToolCallHookAction.repair("add"))
+        assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.repair("add"))
     end
 
     # Repair rewrites a name, never argument bytes: fail closed with the report.
@@ -272,7 +272,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn(nil), invalid, Crig::InvalidToolCallHookAction.repair("subtract"))
+        assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.repair("subtract"))
     end
 
     error.kind.unknown_tool_call?.should be_true
@@ -286,7 +286,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn(nil), invalid, Crig::InvalidToolCallHookAction.fail)
+        assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.fail)
     end
 
     error.message.not_nil!.should contain("without a pending CallModel step")
@@ -298,7 +298,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_invalid(assembler, recovery_call)
 
     run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn(nil), invalid, Crig::InvalidToolCallHookAction.retry("use add"))
+      assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.retry("use add"))
     run.record_streamed_completion_call(Crig::Completion::Usage.new(input_tokens: 4))
     run.next_step
 
@@ -315,7 +315,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_invalid(assembler, recovery_call)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn(nil), invalid, Crig::InvalidToolCallHookAction.retry("use add"))
+      assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.retry("use add"))
     resolution.kind.turn_abandoned?.should be_true
 
     error = expect_raises(Crig::Completion::PromptError) { run.next_step }
@@ -328,7 +328,7 @@ describe "streamed invalid tool call recovery" do
     reasoning = Crig::Completion::Reasoning.new("because")
     assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(reasoning))
 
-    partial = assembler.partial_turn(nil)
+    partial = assembler.partial_turn
 
     partial.reasoning.size.should eq(1)
     partial.reasoning.first.text.should eq("because")

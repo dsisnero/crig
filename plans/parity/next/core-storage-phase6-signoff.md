@@ -1,91 +1,71 @@
-# Next feature: canonical storage and Phase 6 signoff (6C)
+# Feature record: canonical storage and Phase 6 signoff (6C)
 
-**Status: in progress — 6C.1 landed (2026-12-04); 6C.2 and signoff remain.** Finish native core
-storage and retire obsolete identities, issuer/metadata and positional readers with their actual
-consumers. Pin: rig-core v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
+**Status: 6C.1 and 6C.2 landed (2026-12-04); the Phase 6 signoff audit remains.** Pin: rig-core
+v0.44.0 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
-## Resume and scope
+## Resume
 
-Read `../../parity.md`, Phase 6's live deferrals in `../../v44.md` (especially the canonical
-reasoning/identity rows and `CompletionResponseRepr` retirement), and the Phase 6 rows of
-`../../inventory/v44_phase5_reconciliation.tsv`. Run all four baseline gates with the cache
-off-volume and localhost access. Never stage the unrelated `.env.enc.json` or `shard.lock`
-changes.
+Read `../../parity.md` **Where we are** / **Pick up here**, then audit Phase 6 in `../../v44.md`:
+close the ledger/deferred rows this feature satisfied and keep the registered Phase 8/9/14/15 debt
+listed. Run all four gates with `CRYSTAL_CACHE_DIR` off the repo volume. Never stage the unrelated
+`.env.enc.json` or `shard.lock` changes.
 
-The 6B family queue is complete through Gemini Interactions (6B.5); 6C.1 landed the core
-identity/reasoning storage half. Older backlog paragraphs may still name already-retired provider
-paths: semantic-search the actual source and inspect every referenced caller before planning
-replacements.
+## 6C.1 — canonical identity and reasoning storage
 
-## What 6C.1 landed (2026-12-04)
+- One tagged `CallId` (`Provider`/`Local`) everywhere with its consumers: `ToolCall#id`,
+  `ToolResult#call`, `WireIds`, `Block.call`, history/runtime/agent callers. `from_dual_wire`,
+  `wire_call_id`, `ToolCall#provider` and every `local:`/`provider:` wire kwarg are gone.
+- `Reasoning` is `{text, redacted, native}`; signatures, ciphertext and ids live in the provider
+  item. `ReasoningContent`, `Issuer`, `SealedReasoning`, `providers/internal/thoughts.cr` and the
+  typed `ReasoningDetail` retired with their specs and callers.
+- `Text` keeps no portable `additional_params`: provider extras ride the block's provider item.
+- Dead typed converters retired (DeepSeek/Mistral/OpenRouter/Perplexity/Venice typed replies and
+  requests, the typed Responses completion model, OpenRouter's legacy stream,
+  `reasoning_content_blocks`) with their specs; the surviving typed Responses chat spells ids
+  through the pinned target-aware `WireIds`.
+- Global guard `spec/crig/provider_replay_adoption_spec.cr` ports
+  `tests/driver_adoption.rs::encoders_read_provider_items_only_through_replay`.
 
-- **One call identity.** `CallId` (tagged `Provider(ProviderCallId)` / `Local(LocalCallId)`)
-  everywhere: `ToolCall#id`, `ToolResult#call`, `WireIds` keyed by it, `Block.call(CallId, name)`,
-  `AssistantContent.tool_call(id, name, args)`. `from_dual_wire`, `wire_call_id`, `ToolCall#provider`
-  and every `local:`/`provider:` wire kwarg are gone.
-- **Canonical reasoning storage.** `Reasoning` is `{text, redacted, native}`; signatures, ciphertext
-  and provider ids live in the provider item. `ReasoningContent`, `Issuer`, `SealedReasoning`,
-  `providers/internal/thoughts.cr` and the typed `ReasoningDetail` are retired with their specs;
-  the Responses decoder builds canonical `Reasoning` + item, and telemetry reads `text`.
-- **Canonical text/items.** `Text` keeps no portable `additional_params`: provider extras ride the
-  item it was decoded from (`native`), which the Responses/chat decoders stamp.
-- **Typed-converter retirement.** Dead typed completion/perplexity/venice/DeepSeek/Mistral/OpenRouter
-  reply+request structs, the typed Responses completion model, `OpenRouter`'s legacy stream and
-  `reasoning_content_blocks` are deleted with their specs; the surviving typed Responses chat now
-  spell ids through the pinned `WireIds` (target-aware).
-- **Global guard.** `spec/crig/provider_replay_adoption_spec.cr` ports
-  `tests/driver_adoption.rs::encoders_read_provider_items_only_through_replay`: no provider file may
-  read `native_item`/`stale_item`/`.native` outside `replay`. One registered entry remains — the
-  typed Responses encoder in `responses_api.cr` (websocket session) — and the spec fails if that
-  entry goes stale.
+## 6C.2 — native Responses socket turns and the message-id axis
 
-## Remaining: 6C.2 (next) and signoff
+- `ResponsesCompletionModel#responses_wire` is the one wire a socket turn and an HTTP turn share;
+  `#create_completion_request`/`#build_request` return the native body (`JSON::Any`).
+- `ResponsesWebSocketSession` writes `response.create` from `ResponsesBody` (chaining
+  `previous_response_id`), reads events as before, and folds the terminal document with
+  `Crig::Providers::OpenAI.decode_terminal_response` — the wire's own decoder and fold through a
+  one-frame transport — so both transports produce the same canonical reply.
+- The typed Responses request encoder is deleted with its cells: `ResponsesRequestBuilder`,
+  `InputItem`, `InputContent`, the typed input `Message`/`UserContent`/`SystemContent`/`ToolResult`/
+  `InputAudio`/`AssistantContentType`/`OpenAIReasoning`/`CompletionRequest`, and the dead reply
+  conversions (`to_completion_response`, `stamp_message_phase`, `native_text_extras`,
+  `parse_completion_response`, `as_completion_response`, `finish_reason_for`).
+- `message_id` retired everywhere: `ResponseIdentity` is `{response_id, provider_request_id}`,
+  `Finish` states only its `response_id`, `CompletionResponse`/`StreamFinal`/`Streamed`/
+  `StreamedTurn`/`PartialStreamedTurn`/`StreamedTurnOutcome` and the operation/agent/runner/serve
+  consumers read `Origin.response_id`. `RawStreamingChoice`'s id event and `Out#message_id` are
+  gone; decoders state the id in their `Finish`.
+- Both global guards pass with an empty pending list (`provider_replay_adoption_spec.cr`,
+  `runtime_fold_adoption_spec.cr`).
+- Retirement of the typed *reply document* cluster (`CompletionResponsePayload`, `Output*`,
+  `ResponsesUsage`, the typed request-option helpers) is registered in Phase 9 with full-width
+  Usage; it is spec-pinned document decode today, not a live encoder or reader.
 
-1. **Retire the typed Responses encoder.** Move `ResponsesWebSocketSession` onto the pinned native
-  `ResponsesInput`/`ResponsesBody` (the wire's own doors), then delete
-  `ResponsesRequestBuilder`/`InputItem`/`OutputReasoning`/`AssistantContent`(typed) and their
-  remaining cells. Delete the guard entry in the same commit; the guard must fail if it stays.
-2. **Retire the `message_id` axis.** `ResponseIdentity` holds `message_id`, and
-  `Finish`/`CompletionResponse`/`Streamed`/`StreamedTurn` carry it. The pin keeps only
-  `origin.response_id` + `provider_request_id`; migrate `spec/crig/completion/v42_message_compatibility_spec.cr`
-  and the operation/agent/serve callers, then drop the field.
-3. **Audit and sign off.** Re-read every Phase 6 ledger/deferred row (both Gemini `usage_of` rows stay
-   missing for Phase 9's numeric boundary), update all three live plans and inventory, run the four
-   gates plus the no-codegen build and both global guards, then activate Phase 7.
+## Remaining for Phase 6 signoff
 
-## Concrete source and original tests
+1. Audit every Phase 6 ledger row and `v44_phase5_reconciliation.tsv` `phase = 6` row: close the
+   ones this feature satisfied, keep the rest `missing` with their owning phases.
+2. Keep these registered debts visible rather than claiming them: the OpenAI typed Chat wire
+   vehicle and its cells (Phase 8), full-width provider JSON/Usage and the Responses document
+   readers (Phase 9), nested effect-history numbers (Phase 14), missing Vertex/gRPC SDK consumers
+   (Phase 15). Both Gemini `usage_of` rows stay missing.
+3. Then activate Phase 7 (public streams and provider features), whose chunks already name their
+   exit conditions.
 
-- Pinned `completion/message.rs`, `message/{identity,native}.rs`,
-  `completion/request.rs::CompletionResponseRepr`, `operation/completion.rs` and
-  `tests/driver_adoption.rs::{runtime_turns_come_from_folds, encoders_read_provider_items_only_through_replay}`.
-- Port-side: `src/crig/completion/{call_id,provider_call_id,local_call_id,reasoning,tool_call,tool_result,text,completion_response}.cr`,
-  `completion/message/`, `completion/history/`, `operation/turn/`, `wire/out.cr`,
-  `providers/openai/wire/chat/{history_encoder,user_encoder}.cr`.
-- Keep green: `spec/crig/completion/{message_round_trip,v42_message_compatibility,tool_call_identity,
-  folded_response,stored_history_offsets,canonical_storage,call_id}_spec.cr`, native
-  lifecycle/history specs, `operation/fragment_reconciliation_spec.cr`,
-  `agent/{folded_history,native_stream_round_trip,native_stream_history}_spec.cr`,
-  `effect/outcome_spec.cr`, `phase_2_response_metadata_spec.cr`, every provider
-  native/public/history test, `serde_wall_spec.cr`, `runtime_fold_adoption_spec.cr` and
-  `provider_replay_adoption_spec.cr`.
+## Evidence
 
-## Exit and remaining phase ownership
-
-Store/read/replay current native messages and responses with exact original
-shape/identity/fingerprint/failure assertions. Retire every affected old reader and writer,
-keep both global adoption guards passing, audit all Phase 6 ledger/deferred rows, update all three
-live plans and inventory, run four gates/no-codegen build, and commit one atomic feature. Activate
-Phase 7 only after the actual Phase 6 exit holds.
-
-Full-width provider JSON/Usage is Phase 9 (both Gemini `usage_of` rows stay missing); independent
-GenerateContent media reply readers also stay there. Nested effect-history numeric storage stays
-Phase 14; missing Vertex/gRPC SDK consumers stay Phase 15. This feature does not waive those
-registered assertions.
-
-## Live checkpoint (inside the same feature)
-
-Baseline at the 6C.1 commit: all four gates green — 791 lint files / 5,447 examples / 4,066 rows;
-loopback mock servers only, no credentials. Compiler caches and new logs stay on the CrigCoreCache
-RAM volume (the system disk is full); `CRYSTAL_CACHE_DIR` never points at the repo volume, and the
-wrapper in `/Volumes/CrigCoreCache/bin` disables debug symbols without skipping assertions, and the
-RAM volume is detached once the gates finish.
+- Gates at the 6C.2 commit: `make format`, `make lint` (790 files), `make test` (5,410 examples),
+  `make inventory` (4,066 rows), plus `crystal build --no-codegen`.
+- Key specs: `spec/crig/completion/{canonical_storage,call_id,message_round_trip,v42_message_compatibility,tool_call_identity,folded_response,stored_history_offsets}_spec.cr`,
+  `spec/crig/providers/openai/responses_api/{websocket_script,websocket}_spec.cr`,
+  `spec/crig/providers/openai/responses_terminal_spec.cr`,
+  `spec/crig/{provider_replay_adoption,runtime_fold_adoption,serde_wall}_spec.cr`.

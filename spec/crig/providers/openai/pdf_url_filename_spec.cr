@@ -5,9 +5,9 @@ module Crig::Providers::OpenAI
     it "omits filename for URL-backed PDF" do
       doc = Crig::Completion::UserContent.document_url("https://example.com/doc.pdf", Crig::Completion::DocumentMediaType::PDF)
       msg = Crig::Completion::Message.user(doc)
-      items = InputItem.from_completion_message(msg)
+      items = responses_input_items([msg])
       items.size.should eq(1)
-      json = items.first.to_json_value
+      json = items.first
       content = json["input"]?.try(&.["content"]?.try(&.[0]?)) || json["content"]?.try(&.[0]?) || json
       content["type"].as_s.should eq("input_file")
       content["file_url"].as_s.should eq("https://example.com/doc.pdf")
@@ -20,8 +20,8 @@ module Crig::Providers::OpenAI
         Crig::Completion::UserContent::Kind::Document,
         document: doc,
       )
-      items = InputItem.from_completion_message(Crig::Completion::Message.from(content))
-      json = items.first.to_json_value
+      items = responses_input_items([Crig::Completion::Message.from(content)])
+      json = items.first
       input_file = json["content"].as_a.first
 
       input_file["file_data"].as_s.should eq("data:application/pdf;base64,dGVzdA==")
@@ -31,8 +31,8 @@ module Crig::Providers::OpenAI
 
     it "serializes file-ID documents as input-file content" do
       content = Crig::Completion::UserContent.document_file_id("file_abc")
-      items = InputItem.from_completion_message(Crig::Completion::Message.from(content))
-      json = items.first.to_json_value
+      items = responses_input_items([Crig::Completion::Message.from(content)])
+      json = items.first
       input_file = json["content"].as_a.first
 
       json["type"].as_s.should eq("message")

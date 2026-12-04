@@ -66,12 +66,6 @@ module Crig
         def response_id : String?
           @response["id"]?.try(&.as_s?)
         end
-
-        def as_completion_response : CompletionResponsePayload?
-          CompletionResponsePayload.from_json(@response.to_json)
-        rescue
-          nil
-        end
       end
 
       enum ResponsesWebSocketEventKind
@@ -114,7 +108,7 @@ module Crig
         end
 
         def response_id : String?
-          @response.try(&.response.id) || @done.try(&.response_id)
+          @response.try { |chunk| chunk.response["id"]?.try(&.as_s?) } || @done.try(&.response_id)
         end
 
         def terminal? : Bool
@@ -185,6 +179,7 @@ module Crig
 
         @previous_response_id : String?
         @pending_done_response_id : String?
+        @in_flight_request : Crig::Completion::Request::CompletionRequest?
         @in_flight = false
         @closed = false
         @failed = false
@@ -333,26 +328,34 @@ module Crig
         def send_with_options(completion_request : Crig::Completion::Request::CompletionRequest, options : ResponsesWebSocketCreateOptions) : Nil
           ensure_open
           raise Crig::ProviderError.provider("An OpenAI websocket response is already in flight on this session") if @in_flight
-          request = @model.build_request(completion_request)
-            .for_websocket_turn(@previous_response_id)
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "type", "response.create"
-              request.to_json_value.as_h.each do |entry|
-                json.field entry[0] { entry[1].to_json(json) }
-              end
-              if generate = options.generate
-                json.field "generate", generate
-              end
-            end
-          end
+          payload = websocket_turn(completion_request, options)
           Crig::Providers::Internal.trace_json(
             Crig::Providers::Internal::LogTarget::Completions,
             "OpenAI websocket request",
             payload,
           )
           @connection.send(payload.to_json)
+          @in_flight_request = completion_request
           @in_flight = true
+        end
+
+        # One turn's `response.create` frame: the pinned Responses body, chained
+        # to the last completed turn unless the caller stated its own.
+        private def websocket_turn(
+          completion_request : Crig::Completion::Request::CompletionRequest,
+          options : ResponsesWebSocketCreateOptions,
+        ) : JSON::Any
+          body = @model.responses_wire.responses_request(completion_request, streaming: false).as_h
+          body.delete("stream")
+          if previous = @previous_response_id
+            body["previous_response_id"] = JSON::Any.new(previous) unless body.has_key?("previous_response_id")
+          end
+          payload = {"type" => JSON::Any.new("response.create")}
+          body.each { |key, value| payload[key] = value }
+          if generate = options.generate
+            payload["generate"] = JSON::Any.new(generate)
+          end
+          JSON::Any.new(payload)
         end
 
         def next_event : ResponsesWebSocketEvent
@@ -376,15 +379,16 @@ module Crig
 
         def warmup(completion_request : Crig::Completion::Request::CompletionRequest) : String
           send_with_options(completion_request, ResponsesWebSocketCreateOptions.warmup)
-          wait_for_completed_response.id
+          wait_for_completed_response["id"].as_s
         end
 
-        def completion(completion_request : Crig::Completion::Request::CompletionRequest)
+        def completion(completion_request : Crig::Completion::Request::CompletionRequest) : Crig::Completion::CompletionResponse(JSON::Any)
           send(completion_request)
-          wait_for_completed_response.to_completion_response
+          decoded_turn
         end
 
-        def wait_for_completed_response : CompletionResponsePayload
+        # The turn's terminal Responses document, once it states a terminal state.
+        def wait_for_completed_response : JSON::Any
           loop do
             event = next_event
             case event.kind
@@ -396,11 +400,10 @@ module Crig
               next unless chunk.kind.response_completed? || chunk.kind.response_failed? ||
                           chunk.kind.response_incomplete?
 
-              return Crig::Providers::OpenAI.terminal_response_result(chunk.response)
+              return Crig::Providers::OpenAI.terminal_response_document(chunk.response)
             when .done?
               done = event.done
-              response = done.try(&.as_completion_response)
-              return response if response
+              return Crig::Providers::OpenAI.terminal_response_document(done.response) if done
               raise Crig::ProviderError.provider("OpenAI websocket turn ended before a terminal response body was available")
             when .error?
               error = event.error
@@ -409,6 +412,15 @@ module Crig
             else
             end
           end
+        end
+
+        # The turn's reply, folded by the wire's own decoder: a socket turn and an
+        # HTTP turn produce the same canonical response.
+        private def decoded_turn : Crig::Completion::CompletionResponse(JSON::Any)
+          document = wait_for_completed_response
+          request = @in_flight_request ||
+                    raise Crig::ProviderError.provider("No OpenAI websocket response is currently in flight on this session")
+          Crig::Providers::OpenAI.decode_terminal_response(@model.responses_wire, request, document)
         end
 
         def close : Nil
@@ -450,13 +462,14 @@ module Crig
           when .response?
             response = event.response
             return unless response
+            id = response.response["id"]?.try(&.as_s?)
             if response.kind.response_completed?
-              @previous_response_id = response.response.id
-              @pending_done_response_id = response.response.id
+              @previous_response_id = id
+              @pending_done_response_id = id
               @in_flight = false
             elsif response.kind.response_failed? || response.kind.response_incomplete?
               @previous_response_id = nil
-              @pending_done_response_id = response.response.id
+              @pending_done_response_id = id
               @in_flight = false
             end
           when .done?
@@ -476,19 +489,70 @@ module Crig
         end
       end
 
-      def self.terminal_response_result(response : CompletionResponsePayload) : CompletionResponsePayload
-        case response.status
-        when .completed?
+      # One terminal Responses document as the single frame of a reply: the wire's
+      # own classifier, decoder and fold then produce the canonical response an
+      # HTTP turn would, with its provider items and usage.
+      #
+      # Nothing travels over a socket here — the socket *was* the transport, and
+      # the session has already read the document it stated.
+      private class TerminalResponsesTransport
+        include Crig::Wire::Transport
+
+        def initialize(@document : JSON::Any)
+        end
+
+        def send(
+          _payload : Crig::Wire::Encoded,
+          _exchange : Crig::Wire::Exchange,
+        ) : Crig::Wire::Opening(Crig::HttpClient::WireFrame)
+          # The event an SSE reply ends with, carrying the same document.
+          event = Crig::Providers::OpenAI.build_json_any do |json|
+            json.object do
+              json.field "type", "response.completed"
+              json.field "response" { @document.to_json(json) }
+            end
+          end
+          frame = Crig::HttpClient::WireFrame.text(event.to_json)
+          Crig::Wire::Opening(Crig::HttpClient::WireFrame).ready(
+            Crig::Wire::Opened(Crig::HttpClient::WireFrame).new([frame], document: @document)
+          )
+        end
+      end
+
+      # Fold one terminal Responses document into the canonical response, through
+      # the wire's own decoder and fold: a host holding a whole reply (a
+      # websocket turn, a stored document) reads it exactly as an HTTP turn's
+      # frames are read.
+      def self.decode_terminal_response(
+        wire : Responses,
+        request : Crig::Completion::Request::CompletionRequest,
+        document : JSON::Any,
+      ) : Crig::Completion::CompletionResponse(JSON::Any)
+        Crig::Driver::Model.new(wire, TerminalResponsesTransport.new(document)).call(request)
+      end
+
+      # The document a terminal turn states, or the failure it states instead.
+      def self.terminal_response_document(response : JSON::Any) : JSON::Any
+        fields = response.as_h? || raise Crig::ProviderError.provider("OpenAI websocket terminal response is not a document")
+        case fields["status"]?.try(&.as_s?)
+        when "completed"
           response
-        when .failed?
-          error = response.error
-          message = error ? (error.code.empty? ? error.message : "#{error.code}: #{error.message}") : "OpenAI websocket returned a failed response"
-          raise Crig::ProviderError.provider(message)
-        when .incomplete?
-          reason = response.incomplete_details.try(&.reason) || "unknown reason"
+        when "failed"
+          error = fields["error"]?.try(&.as_h?)
+          code = error.try(&.["code"]?).try(&.as_s?)
+          message = error.try(&.["message"]?).try(&.as_s?)
+          raise Crig::ProviderError.provider(
+            if code && message
+              "#{code}: #{message}"
+            else
+              message || "OpenAI websocket returned a failed response"
+            end
+          )
+        when "incomplete"
+          reason = fields["incomplete_details"]?.try(&.as_h?).try(&.["reason"]?).try(&.as_s?) || "unknown reason"
           raise Crig::ProviderError.response("OpenAI websocket response was incomplete: #{reason}")
         else
-          raise Crig::ProviderError.provider("OpenAI websocket response ended with status #{response.status}")
+          raise Crig::ProviderError.provider("OpenAI websocket response ended with status #{fields["status"]?.try(&.as_s?) || "unknown"}")
         end
       end
 

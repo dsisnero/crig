@@ -17,7 +17,7 @@ class CompletionSpecOut
 end
 
 # A completion wire whose frames are commands: `start` opens a text part,
-# `end` closes it with a recorded message id, a usage count, and `Finish`,
+# `end` closes it with a usage count and `Finish`,
 # `boom` fails the decode with a plain failure, `fail` with the unified
 # provider error (upstream `MockStreamEvent::error`), and any other frame is a
 # text fragment.
@@ -42,7 +42,6 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
   end
 
   def decode(event : Crig::Streaming::StreamEvent, writer : CompletionSpecOut::Type) : Crig::Wire::Flow
-    writer.message_id("msg_1")
     case event.event
     in .start?
       @slot = writer.open_text
@@ -55,6 +54,7 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
         writer.end(Crig::Operation::Finish.new(
           usage: Crig::Completion::Usage.new(total_tokens: 3_i64),
           reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
+          response_id: "msg_1",
         ))
         return Crig::Wire::Flow::Ended
       when "boom"

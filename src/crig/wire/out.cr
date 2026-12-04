@@ -36,12 +36,6 @@ module Crig
         @shared.items << Streaming::Item(E).event(event)
       end
 
-      # Record the provider's assistant message id, for a fold that keeps one
-      # (a completion's reply). Another operation's decoder never calls it.
-      def message_id(id : String) : Nil
-        @shared.fold.record_message_id(id)
-      end
-
       # completion's reply). Another operation's decoder never calls it.
 
       # The completion writer (upstream `Out<'id, Completion>`).

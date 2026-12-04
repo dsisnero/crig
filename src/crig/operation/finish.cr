@@ -12,10 +12,7 @@ module Crig
       getter usage : Crig::Completion::Usage
       # Why the model stopped, when the provider said.
       getter reason : Crig::Completion::FinishReason?
-      # The assistant message id, for replay. A message id the decoder
-      # recorded while the reply was open outranks it.
-      getter message_id : String?
-      # The response id. Never replayed as a message id.
+      # The response id: the envelope id the provider issued for this turn.
       getter response_id : String?
       # The model the provider reports.
       getter model : String?
@@ -24,7 +21,6 @@ module Crig
       def initialize(
         @usage : Crig::Completion::Usage = Crig::Completion::Usage.new,
         @reason : Crig::Completion::FinishReason? = nil,
-        @message_id : String? = nil,
         @response_id : String? = nil,
         @model : String? = nil,
         @error : String? = nil,

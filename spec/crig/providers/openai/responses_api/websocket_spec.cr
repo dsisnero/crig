@@ -110,23 +110,32 @@ describe Crig::Providers::OpenAI do
   end
 
   it "rejects non-completed terminal responses" do
-    failed = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(%({
+    failed = JSON.parse(%({
       "id":"resp_failed_1",
       "object":"response",
       "created_at":0,
       "status":"failed",
       "error":{"code":"server_error","message":"failed response"},
-      "incomplete_details":null,
-      "instructions":null,
-      "max_output_tokens":null,
       "model":"gpt-5.4",
-      "usage":null,
-      "output":[],
-      "tools":[]
+      "output":[]
     }))
 
     expect_raises(Crig::ProviderError, /failed response/) do
-      Crig::Providers::OpenAI.terminal_response_result(failed)
+      Crig::Providers::OpenAI.terminal_response_document(failed)
     end
+  end
+
+  it "states an incomplete terminal response's own reason" do
+    incomplete = JSON.parse(%({
+      "id":"resp_incomplete_1",
+      "status":"incomplete",
+      "incomplete_details":{"reason":"max_output_tokens"},
+      "output":[]
+    }))
+
+    error = expect_raises(Crig::ProviderError, /incomplete: max_output_tokens/) do
+      Crig::Providers::OpenAI.terminal_response_document(incomplete)
+    end
+    error.kind.response?.should be_true
   end
 end

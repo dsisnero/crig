@@ -13,7 +13,7 @@ private def delta_reply(choices : Array(Crig::RawStreamingChoice(String)), total
     "mock",
     JSON.parse("{}"),
     Crig::Completion::Usage.new(total_tokens: total),
-    message_id: "msg_1",
+    response_id: "msg_1",
   )
   Crig::StreamingCompletionResponse(String).stream_raw_choices(choices, final)
 end

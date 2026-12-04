@@ -45,7 +45,6 @@ describe Crig::Operation::Turn do
       Crig::Operation::Finish.new(
         usage: Crig::Completion::Usage.new(total_tokens: 7_i64),
         reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
-        message_id: "msg_1",
         response_id: "resp_1",
         model: "gpt-4o",
       ),
@@ -55,7 +54,7 @@ describe Crig::Operation::Turn do
     completion_text(response).should eq("Hello world")
     response.usage.total_tokens.should eq(7)
     response.finish_reason.try(&.kind.stop?).should be_true
-    response.message_id.should eq("msg_1")
+    response.origin.response_id.should eq("resp_1")
     response.response_id.should eq("resp_1")
     response.model.should eq("gpt-4o")
     response.provider_request_id.should eq("req-1")
@@ -174,16 +173,15 @@ describe Crig::Operation::Turn do
     call.function.arguments.should eq(JSON.parse("{}"))
   end
 
-  it "lets the message id the writer recorded outrank the end's" do
+  it "reads the reply id the end states into its origin" do
     turn = Crig::Operation::Turn.new("openai")
-    turn.record_message_id("msg_recorded")
 
     response = turn.finish(
-      Crig::Operation::Finish.new(message_id: "msg_end"),
+      Crig::Operation::Finish.new(response_id: "resp_end"),
       completion_reply,
     )
 
-    response.message_id.should eq("msg_recorded")
+    response.origin.response_id.should eq("resp_end")
   end
 
   it "closes every part still open, in the order it opened" do
@@ -201,7 +199,7 @@ describe Crig::Operation::Turn do
 end
 
 describe "Crig::Streaming::Streamed for a completion" do
-  it "reports the partial response and the recorded message id" do
+  it "reports the partial response and the reply's request id" do
     transport = WireSpecStreamTransport.new(stream_frames("start", "hello", "bye", "end"), request_id: "req_9")
     stream = Crig::Driver::Model.new(CompletionSpecWire.new, transport).stream(
       Crig::Completion::Request::CompletionRequest.new(
@@ -212,7 +210,6 @@ describe "Crig::Streaming::Streamed for a completion" do
     stream.next_item.not_nil!.event.try(&.text).should be_nil
     stream.next_item.not_nil!.event.try(&.text).should eq("hello")
     stream.partial.choice.size.should eq(1)
-    stream.message_id.should eq("msg_1")
 
     stream.next_item.not_nil!.event.try(&.text).should eq("bye")
     stream.next_item.not_nil!.event.not_nil!.event.end?.should be_true
@@ -220,7 +217,6 @@ describe "Crig::Streaming::Streamed for a completion" do
 
     response = stream.finish
     completion_text(response).should eq("hellobye")
-    response.message_id.should eq("msg_1")
     response.provider_request_id.should eq("req_9")
     response.usage.total_tokens.should eq(3)
   end

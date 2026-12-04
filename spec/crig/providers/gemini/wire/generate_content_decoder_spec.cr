@@ -98,7 +98,7 @@ describe GeminiDecoder do
       response.provider.should eq(Crig::Providers::Gemini::PROVIDER_NAME)
       response.model.should eq("gemini-2.0-flash-001")
       response.response_id.should eq("resp-meta")
-      response.message_id.should be_nil
+      response.origin.response_id.should eq("resp-meta")
       response.finish_reason.try(&.kind.length?).should be_true
     end
 

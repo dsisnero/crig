@@ -26,7 +26,7 @@ end
 # The reply a model gives when it calls a tool the turn does not allow.
 private def decline_unknown_reply
   Crig::StreamFinal.new(
-    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1), message_id: "msg_1")
+    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1), response_id: "msg_1")
 end
 
 # A unary model that calls an unknown tool, then answers.
@@ -42,7 +42,7 @@ private class DecliningBufferedModel
         Crig::OneOrMany(Crig::Completion::AssistantContent).one(decline_unknown_call),
         Crig::Completion::Usage.new(total_tokens: 1),
         "raw-1",
-        message_id: "msg_1",
+        response_id: "msg_1",
       )
     end
 
@@ -51,7 +51,7 @@ private class DecliningBufferedModel
         Crig::Completion::AssistantContent.text("the answer is 5")),
       Crig::Completion::Usage.new(total_tokens: 2),
       "raw-2",
-      message_id: "msg_2",
+      response_id: "msg_2",
     )
   end
 

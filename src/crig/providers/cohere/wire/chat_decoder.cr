@@ -14,7 +14,7 @@ module Crig::Providers::Cohere::Wire
     alias B = Crig::Operation::Block
     @open = {} of UInt64 => {Symbol, String}
     @started = {} of UInt64 => Symbol
-    @message_id : String?
+    @response_id : String?
 
     def self.checked(index : UInt64) : UInt64
       raise Crig::ProviderError.response("Cohere stated index #{index}, past the #{CALLS} parts or calls a reply may hold") if index >= CALLS
@@ -39,7 +39,7 @@ module Crig::Providers::Cohere::Wire
     def decode(event : ChatEvent, writer : Writer) : Crig::Wire::Flow
       case event.kind
       when ""                                                                       then return whole(event.document, writer)
-      when "message-start"                                                          then @message_id = N.str(event.document, "id")
+      when "message-start"                                                          then @response_id = N.str(event.document, "id")
       when "content-start", "content-delta", "content-end"                          then content_event(event, writer)
       when "tool-plan-delta", "tool-call-start", "tool-call-delta", "tool-call-end" then tool_event(event, writer)
       when "citation-start"                                                         then cite(event.message("citations"), writer)
@@ -156,7 +156,7 @@ module Crig::Providers::Cohere::Wire
       if billed = N.billed(usage)
         counts = counts.cost(writer.catalog_cost(billed))
       end
-      writer.end(Crig::Operation::Finish.new(usage: counts, reason: reason.try { |value| N.finish(value) }, response_id: @message_id, error: error))
+      writer.end(Crig::Operation::Finish.new(usage: counts, reason: reason.try { |value| N.finish(value) }, response_id: @response_id, error: error))
     end
 
     private def object?(text : String) : Bool
@@ -166,7 +166,7 @@ module Crig::Providers::Cohere::Wire
     end
 
     private def whole(reply : JSON::Any, writer : Writer) : Crig::Wire::Flow
-      @message_id = N.str(reply, "id")
+      @response_id = N.str(reply, "id")
       message = reply["message"]?
       raise Crig::ProviderError.from_provider_body(reply.to_json) if message.try(&.as_s?)
       if text = N.str(message, "tool_plan").presence

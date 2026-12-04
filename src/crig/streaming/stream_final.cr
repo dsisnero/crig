@@ -39,7 +39,6 @@ module Crig
     getter raw : JSON::Any
     getter usage : Completion::Usage
     getter finish_reason : Completion::FinishReason?
-    getter message_id : String?
     getter response_id : String?
     getter provider_request_id : String?
     getter model : String?
@@ -48,19 +47,17 @@ module Crig
       @provider : String,
       @raw : JSON::Any,
       @usage : Completion::Usage = Completion::Usage.new,
-      message_id : String? = nil,
       response_id : String? = nil,
       provider_request_id : String? = nil,
       @model : String? = nil,
       @finish_reason : Completion::FinishReason? = nil,
     )
-      @message_id = message_id.presence
       @response_id = response_id.presence
       @provider_request_id = provider_request_id.presence
     end
 
     def identity : Completion::ResponseIdentity
-      Completion::ResponseIdentity.new(@message_id, @response_id, @provider_request_id)
+      Completion::ResponseIdentity.new(@response_id, @provider_request_id)
     end
   end
 end

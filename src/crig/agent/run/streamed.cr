@@ -108,7 +108,6 @@ module Crig
 
   # Snapshot of a streamed turn at the moment an invalid tool call appeared.
   struct PartialStreamedTurn
-    getter message_id : String?
     getter text : String?
     getter reasoning : Array(Completion::Reasoning)
     getter pending_tool_calls : Array(Completion::ToolCall)
@@ -116,7 +115,6 @@ module Crig
     getter content : Array(Completion::AssistantContent)?
 
     def initialize(
-      @message_id : String? = nil,
       @text : String? = nil,
       @reasoning : Array(Completion::Reasoning) = [] of Completion::Reasoning,
       @pending_tool_calls : Array(Completion::ToolCall) = [] of Completion::ToolCall,
@@ -148,7 +146,7 @@ module Crig
         items << Completion::AssistantContent.new(Completion::AssistantContent::Kind::ToolCall, tool_call: call)
       end
       return if items.empty?
-      head = @head || Crig::Operation::Completion.relayed_response(items, @message_id).continued([] of Completion::AssistantContent)
+      head = @head || Crig::Operation::Completion.relayed_response(items).continued([] of Completion::AssistantContent)
       Completion::Message.assistant(head.with_content(items))
     end
 
@@ -179,7 +177,6 @@ module Crig
 
   # The assembled streamed turn, fed to AgentRun#streamed_turn.
   struct StreamedTurn
-    getter message_id : String?
     getter choice : Array(Completion::AssistantContent)
     getter executable_tool_names : Set(String)
     getter allowed_tool_names : Set(String)
@@ -187,7 +184,6 @@ module Crig
     getter internal_call_ids : Array(Tuple(Completion::CallId, String))
 
     def initialize(
-      @message_id : String? = nil,
       @choice : Array(Completion::AssistantContent) = [] of Completion::AssistantContent,
       @executable_tool_names : Set(String) = Set(String).new,
       @allowed_tool_names : Set(String) = Set(String).new,
@@ -354,9 +350,8 @@ module Crig
     # rebuilds the reasoning parts from what the stream folded so far, the
     # assembler already retains the ended reasoning, so no ended choice is
     # needed.
-    def partial_turn(message_id : String?) : PartialStreamedTurn
+    def partial_turn : PartialStreamedTurn
       PartialStreamedTurn.new(
-        message_id: message_id,
         text: @text.empty? ? nil : @text,
         reasoning: @accumulated_reasoning.dup,
         pending_tool_calls: @pending_tool_calls.map(&.[0]),
@@ -408,7 +403,7 @@ module Crig
       end
     end
 
-    private def assembled_turn(message_id : String?, final_choice : Array(Completion::AssistantContent)) : StreamedTurn
+    private def assembled_turn(final_choice : Array(Completion::AssistantContent)) : StreamedTurn
       internal_call_ids = @pending_tool_calls.map { |tool_call, icid| {tool_call.id, icid} }
 
       accepted = without_ignored_calls(final_choice)
@@ -425,7 +420,6 @@ module Crig
       end
 
       StreamedTurn.new(
-        message_id: message_id,
         choice: choice,
         executable_tool_names: @executable_tool_names,
         allowed_tool_names: @allowed_tool_names,

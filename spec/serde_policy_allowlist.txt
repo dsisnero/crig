@@ -136,7 +136,6 @@ crig/providers/openai/responses_api/streaming.cr | SummaryPartChunkPart.from_jso
 crig/providers/openai/responses_api/streaming.cr | JSON.parse(text)) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
 
 # --- crig/providers/openai/responses_api/websocket.cr
-crig/providers/openai/responses_api/websocket.cr | CompletionResponsePayload.from_json(@response.to_json) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
 crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketDoneEvent.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
 crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketErrorEvent.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
 crig/providers/openai/responses_api/websocket.cr | ItemChunk.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.

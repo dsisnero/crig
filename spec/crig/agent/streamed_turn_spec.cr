@@ -59,6 +59,6 @@ describe "StreamedTurnAssembler" do
 
     turn = t1.finish(Crig::Operation::Completion.relayed_response(final_choice.to_a, "msg_1"))
     turn.choice.to_a.should eq(final_choice.to_a)
-    turn.message_id.should eq("msg_1")
+    turn.head.try(&.origin).try(&.response_id).should eq("msg_1")
   end
 end

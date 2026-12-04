@@ -20,7 +20,7 @@ module Crig::Examples::ReasoningRoundtripTest
     reasoning_delta_count : Int32,
     text_chunks : Int32,
     streamed_text : String,
-    message_id : String?
+    response_id : String?
 
   def self.build_anthropic(
     client : Crig::Providers::Anthropic::Client = Crig::Providers::Anthropic::Client.from_env,
@@ -133,7 +133,7 @@ module Crig::Examples::ReasoningRoundtripTest
       reasoning_delta_count,
       text_chunks,
       streamed_text,
-      stream.message_id,
+      stream.finish.origin.response_id,
     )
   end
 

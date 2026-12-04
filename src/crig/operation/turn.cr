@@ -98,7 +98,6 @@ module Crig
 
       @drafts : Array(Draft)
       @next_part : Int32
-      @recorded_message_id : String?
       @choice : Array(Crig::Completion::AssistantContent?)
       @open_text : Hash(Int32, String)
       @open_reasoning = Set(Int32).new
@@ -124,7 +123,6 @@ module Crig
         @accept_unknown_finish = false
         @drafts = [] of Draft
         @next_part = 0
-        @recorded_message_id = nil
         @choice = [] of Crig::Completion::AssistantContent?
         @open_text = {} of Int32 => String
         @pending = {} of Int32 => Pending
@@ -137,16 +135,6 @@ module Crig
         @wire = wire
         @call_id_slot = call_id_slot
         @accept_unknown_finish = accept_unknown_finish
-      end
-
-      # Record the assistant message id. It outranks the one the end names.
-      def record_message_id(id : String) : Nil
-        @recorded_message_id = id unless id.empty?
-      end
-
-      # The assistant message id the decoder recorded, if any.
-      def message_id : String?
-        @recorded_message_id
       end
 
       # The parts taken so far, in their position; a part that has not ended
@@ -510,7 +498,7 @@ module Crig
         response = response(snapshot, end_value, reply)
         @span.try do |span|
           span.record_response(
-            response.response_id || response.message_id,
+            response.response_id,
             response.model,
             response.usage,
           )
@@ -545,7 +533,6 @@ module Crig
           choice,
           Priced.usage(end_value.usage, provider, model),
           reply.raw,
-          message_id: @recorded_message_id || end_value.message_id,
           response_id: end_value.response_id,
           model: end_value.model,
           finish_reason: end_value.reason,
