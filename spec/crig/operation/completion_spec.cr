@@ -32,6 +32,26 @@ private def completion_text(response : Crig::Completion::CompletionResponse(JSON
 end
 
 describe Crig::Operation::Turn do
+  it "answers the origin it folds under through the writer door" do
+    # A decoder asks the writer which wire, provider and model it is folding a
+    # reply under (upstream `Out::origin`) before it decides what a stored item
+    # means.
+    origin = Crig::Completion::Origin.new("completion-spec", "completion-spec", "spec-1")
+    writer = Crig::Wire::Out(Crig::Operation::Completion,
+                             Crig::Streaming::StreamEvent,
+                             Crig::Operation::Finish,
+                             Crig::Operation::Turn).new(
+      Crig::Wire::Shared(Crig::Operation::Completion,
+                         Crig::Streaming::StreamEvent,
+                         Crig::Operation::Finish,
+                         Crig::Operation::Turn).new(Crig::Operation::Turn.new(origin))
+    )
+
+    writer.origin.provider.should eq("completion-spec")
+    writer.origin.model.should eq("spec-1")
+    writer.origin.api.should eq(origin.api)
+  end
+
   it "folds the parts with the provider's end" do
     items = completion_items
     turn = Crig::Operation::Turn.new("openai")

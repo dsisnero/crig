@@ -36,9 +36,15 @@ module Crig
         @shared.items << Streaming::Item(E).event(event)
       end
 
-      # completion's reply). Another operation's decoder never calls it.
-
       # The completion writer (upstream `Out<'id, Completion>`).
+
+      # The wire, provider and model the reply is being folded under (upstream
+      # `Out::origin`): what a decoder needs to decide whether a stored item
+      # belongs to this reply. Another operation's fold states none.
+      def origin : Crig::Completion::Origin
+        @shared.fold.origin
+      end
+
       #
       # Upstream hands out move-only part handles so a fragment cannot precede
       # its part's start; Crystal returns the part's slot instead, and the

@@ -50,10 +50,28 @@ listed. Run all four gates with `CRYSTAL_CACHE_DIR` off the repo volume. Never s
   `ResponsesUsage`, the typed request-option helpers) is registered in Phase 9 with full-width
   Usage; it is spec-pinned document decode today, not a live encoder or reader.
 
+## Signoff audit (2026-12-04)
+
+- Every `v44_phase5_reconciliation.tsv` `phase = 6` row is now `ported`, including
+  `operation/completion.rs::func::origin` (the writer door `Wire::Out#origin`).
+- The Phase 6 checklist still owns three un-triaged groups, and they are **not** storage or
+  identity work, so Phase 6 cannot be signed off until they are implemented or reassigned:
+  1. `src/structured_output.rs` (12 ledger rows): the shared output-tool policy
+     (`OUTPUT_TOOL_NAME`, augmentation/reprompt builders, `output_tool_name(is_taken)`,
+     `output_tool_callable`, missing-required-field check) used by the agent and ECS halves.
+     Stand-in: `src/crig/agent/completion.cr`'s `DEFAULT_OUTPUT_TOOL_NAME`.
+  2. `src/test_utils/history/tests.rs` (3 rows): the whole-reply/stream-fold agreement and
+     position-compared rig-issued ids. Stand-in: `spec/support/history_parity.cr`,
+     `spec/crig/completion/history_spec.cr`.
+  3. `src/transcript.rs` (4 rows): `not_executed`, `is_empty_assistant_turn`,
+     `assistant_text_from_choice` and the not-executed constant. Stand-in:
+     `src/crig/transcript.cr`.
+
 ## Remaining for Phase 6 signoff
 
-1. Audit every Phase 6 ledger row and `v44_phase5_reconciliation.tsv` `phase = 6` row: close the
-   ones this feature satisfied, keep the rest `missing` with their owning phases.
+1. Implement or reassign those three groups above (each is small and independent), then close
+   their ledger rows with exact cells. Keep every row they do not cover `missing` with its owning
+   phase.
 2. Keep these registered debts visible rather than claiming them: the OpenAI typed Chat wire
    vehicle and its cells (Phase 8), full-width provider JSON/Usage and the Responses document
    readers (Phase 9), nested effect-history numbers (Phase 14), missing Vertex/gRPC SDK consumers

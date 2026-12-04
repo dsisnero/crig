@@ -89,7 +89,7 @@ planning. Full-width provider JSON/Usage and independent strict media replies
 remain Phase 9; nested effect history remains Phase 14; missing SDKs remain
 Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
-All four gates and the no-codegen build pass: 790 lint files, 5,410 examples,
+All four gates and the no-codegen build pass: 790 lint files, 5,411 examples,
 4,066 inventory rows (3,551 ported / 167 divergences / 348 missing; ceiling
 342). System-disk exhaustion keeps the compiler cache on an off-volume RAM disk
 with debug symbols disabled; every test and probe ran unchanged, and the RAM
@@ -122,7 +122,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **790 lint files; 5,410 examples; 4,066 inventory rows**.
+Last measured green: **790 lint files; 5,411 examples; 4,066 inventory rows**.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
