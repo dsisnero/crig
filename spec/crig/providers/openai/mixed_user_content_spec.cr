@@ -28,6 +28,36 @@ describe "OpenAI Chat mixed user content replay" do
     replay[2]["content"].as_s.should eq("after")
   end
 
+  it "joins a result's parts into one string on a string-format wire" do
+    # `request_tests.rs::a_result_is_a_string_or_its_parts`: without array
+    # content, the parts are one string joined by a newline.
+    result = Crig::Completion::ToolResult.new(
+      Crig::Completion::CallId.from_wire("call-id"),
+      "tool",
+      [
+        Crig::Completion::ToolResultContent.text("first"),
+        Crig::Completion::ToolResultContent.json(JSON.parse(%({"status":"ok"}))),
+      ] of Crig::Completion::ToolResultContent,
+    )
+    assistant = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::Assistant,
+      [Crig::Completion::AssistantContent.tool_call("call-id", "tool", JSON.parse("{}"))
+        .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
+    )
+    message = Crig::Completion::Message.new(
+      Crig::Completion::Message::Role::User,
+      [Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: result)
+        .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
+    )
+
+    request = Crig::Completion::Request::CompletionRequest.new(
+      chat_history: [assistant, message],
+      tools: [Crig::Completion::ToolDefinition.new("tool", "tool", JSON.parse(%({"type":"object"})))],
+    )
+    sent = openai_chat_body("gpt-4o-mini", request)
+    sent["messages"][1]["content"].should eq(%(first\n{"status":"ok"}))
+  end
+
   it "preserves individual text and JSON blocks for array-format tool results" do
     result = Crig::Completion::ToolResult.new(
       Crig::Completion::CallId.from_wire("call-id"),

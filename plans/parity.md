@@ -6,30 +6,29 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 8B — the shared Chat fragment merge corpus and the
-  shared finish vocabulary (2026-12-04): the ten `dto/tests.rs` rules pass on
-  `Chat::Fragments.merge`, the compat module now owns
-  `CHAT_FINISHES`/`NATIVE_FINISHES` with `finish_reason`/
-  `native_finish_reason` and the Chat decoder calls them, and the terminal
-  document's merge helpers were confirmed against the pin (they stay).
+- **Last landed:** feature 8C — the typed Chat request carrier retired
+  (2026-12-04): `ChatWire#encode` builds its body through the new
+  `Chat::Body.build` (the pinned `chat.rs::base`), and the typed
+  `CompletionRequest`/`OpenAIRequestParams`/`from_converted_history`/
+  `merge_function_tools`/`refuse_tools_on_reasoning_chat!` are gone with their
+  cells migrated to the vendor API. 8B landed the shared merge/finish corpus;
   8A reconciled the family's config/auth/modality/route surface.
-- **Current focus:** Phase 8 — the OpenAI family. Surface and shared-vocabulary
-  work is reconciled; what remains is the corpus with the typed Chat carrier's
-  retirement, then the registered deferrals (user-part bridge, legacy model
-  stream API, typed Responses API, Copilot storage).
-- **Next up:** **8C — retire the typed Chat request carrier.** Follow the Phase 8
-  checklist. Replace `from_openai_request_params`/`from_converted_history`
-  (with its `refuse_tools_on_reasoning_chat!` guard and `merge_function_tools`
-  default) by a native body builder in `ChatWire#encode`, migrate
-  `spec/crig/providers/openai/gpt6_chat_tools_spec.cr` to the vendor API, and
-  port the `wire/chat/{request,tests,reported}` cells on the native path.
+- **Current focus:** Phase 8 — the OpenAI family. The typed Chat carrier is
+  retired and its request corpus is signed off; what remains is the
+  `wire/chat/{reported,tests}` corpus, then the registered deferrals (legacy
+  model stream API, typed Responses API, Copilot storage).
+- **Next up:** **8D — the Chat wire corpus.** Follow the Phase 8 checklist: the
+  12 `wire/chat/reported/tests.rs` recorded/both-route cells and the 11
+  `wire/chat/tests.rs` cells on the native body builder, then the family's
+  registered deferrals (legacy model stream API, typed Responses API, Copilot
+  storage).
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
   Phase 8 is in progress; Phases 9–16 wait. Fixture extraction belongs to the
   phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,609 ported / 167 intentional divergences /
-  290 missing; triage ceiling 285. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,614 ported / 167 intentional divergences /
+  285 missing; triage ceiling 280. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -74,13 +73,13 @@ interfaces in the same feature; compatibility-retention notes describe debt.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 8C — retire the typed Chat request carrier** (see above). Full-width
+**Pick up next: 8D — the Chat wire corpus** (see above). Full-width
 provider JSON/Usage and strict media replies remain Phase 9; nested effect
 history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay missing.
 
 All four gates and the no-codegen build pass: 791 lint files, 5,463 examples,
-4,066 inventory rows (3,609 ported / 167 divergences / 290 missing; ceiling
-285). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
+4,066 inventory rows (3,614 ported / 167 divergences / 285 missing; ceiling
+280). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
 temp directory); see [Environment](parity/reference/environment.md).
 
 ### Work size and execution rule
@@ -107,6 +106,7 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **7E — Runtime envelope and malformed dispatch** | **complete** — the pinned `RUN_FORMAT` 2 envelope with raw-token dispatch, the invalid-call hook for malformed calls and the consecutive-malformed cap |
 | **8A — OpenAI family surface reconciliation** | **complete** — auth/config/modality/route declarations triaged to their existing port, `[DONE]` quirk and gateway user agent confirmed |
 | **8B — Shared Chat merge and finish vocabulary** | **complete** — the ten `dto` merge rules and the two compat finish cells pass; the compat module owns the shared vocabulary |
+| **8C — Typed Chat carrier retirement** | **complete** — native `Chat::Body.build` in the wire, the typed carrier and its GPT-6 guard deleted, and the request corpus signed off |
 | **8 — OpenAI family** | Next: retire the typed Chat request carrier with its corpus, then the registered deferrals |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |

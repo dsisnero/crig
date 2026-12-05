@@ -12,6 +12,7 @@ require "./content_array_body"
 require "./projection"
 require "./replay_target"
 require "./history_encoder"
+require "./body"
 require "../sub_route"
 require "../dialects"
 require "../../completion"
@@ -209,23 +210,20 @@ module Crig
 
               self.class.refuse_file_ids!(request) unless quirks.accepts_file_ids?
 
-              params = Crig::Providers::OpenAI::Chat::OpenAIRequestParams.new(
-                @model,
-                request,
-                @strict_tools,
-                @tool_result_array_content,
-                quirks.supports_image_tool_results?,
-                quirks.supports_response_format?,
-                quirks.response_format_with_tools?,
-                supports_tools: quirks.supports_tools?,
-                reasoning_details: quirks.reasoning_details?,
-              )
               target = replay_target
               has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
-              typed = Crig::Providers::OpenAI::Chat::CompletionRequest.from_converted_history(params, request, ([] of Crig::Providers::OpenAI::Chat::Message), has_result, native_tools: true, ignore_additional_params: quirks.rewrite.mira?)
-              typed = qualify_huggingface_model(typed) if quirks.rewrite.hugging_face_router?
-              messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?, encoded_model: typed.model)
-              body = typed.to_body(modern_output_cap?(typed.model), messages)
+              model = prepare_model(request.model.presence || @model)
+              messages = HistoryEncoder.new(target).messages(request, ignore_raw_tools: quirks.rewrite.mira?, encoded_model: model)
+              body = Body.build(
+                model,
+                request,
+                quirks,
+                messages,
+                strict_tools: @strict_tools,
+                modern_output_cap: modern_output_cap?(model),
+                ignore_additional_params: quirks.rewrite.mira?,
+                history_has_tool_result: has_result,
+              )
               body = stream_body(body) if mode.streaming?
               body = finalize_body(body)
               if {"cohere", "ollama"}.includes?(provider_name)
@@ -330,19 +328,12 @@ module Crig
               copy(envelope: envelope)
             end
 
-            # Apply the dialect's typed rewrite before the body is built
-            # (upstream `Chat::prepare`): a field the dialect renames or
-            # rejects is changed here, while the request is still typed.
-            private def prepare(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Crig::Providers::OpenAI::Chat::CompletionRequest
-              case quirks.rewrite
-              in .none?, .mistral?, .deep_seek?, .open_router?, .perplexity?, .hyperbolic?, .mira?, .llama_cpp?, .moonshot?, .ollama?
-                typed
-              in .groq_compound_tools?
-                fold_groq_native_tools(typed)
-                strip_assistant_reasoning(typed)
-              in .hugging_face_router?
-                qualify_huggingface_model(typed)
-              end
+            # The model the request addresses: a Hugging Face router backend
+            # is named through the sub-route (upstream `Chat::prepare`'s model
+            # qualification).
+            private def prepare_model(model : String) : String
+              return model unless quirks.rewrite.hugging_face_router?
+              sub_route.model_identifier(model)
             end
 
             # Apply the dialect's body rewrite after the streaming parameters
@@ -386,23 +377,6 @@ module Crig
               end
             end
 
-            # Legacy Groq custom policy; configured v0.44 Groq replays native
-            # reasoning unchanged. Phase 11 retires this compatibility helper.
-            private def strip_assistant_reasoning(
-              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
-            ) : Crig::Providers::OpenAI::Chat::CompletionRequest
-              messages = typed.messages.map(&.without_reasoning)
-              Crig::Providers::OpenAI::Chat::CompletionRequest.new(
-                typed.model,
-                messages,
-                typed.tools,
-                typed.tool_choice,
-                typed.temperature,
-                typed.max_tokens,
-                typed.additional_params,
-              )
-            end
-
             # `llama-server` accepts only `auto`, `none` or `required` for
             # `tool_choice` and silently treats anything else as `auto`, so a
             # request forcing one function would answer with whichever tool the
@@ -439,67 +413,6 @@ module Crig
                 messages << JSON::Any.new({"role" => JSON::Any.new("user"), "content" => JSON::Any.new("Please select a tool to handle the current issue.")})
               end
               body
-            end
-
-            # Some sub-providers behind the Hugging Face router (Fireworks)
-            # address models through a qualified identifier in the body. The
-            # rewrite reads the resolved model, so a per-request override is
-            # qualified too, and only once.
-            private def qualify_huggingface_model(
-              typed : Crig::Providers::OpenAI::Chat::CompletionRequest,
-            ) : Crig::Providers::OpenAI::Chat::CompletionRequest
-              model = sub_route.model_identifier(typed.model)
-              return typed if model == typed.model
-
-              Crig::Providers::OpenAI::Chat::CompletionRequest.new(
-                model,
-                typed.messages,
-                typed.tools,
-                typed.tool_choice,
-                typed.temperature,
-                typed.max_tokens,
-                typed.additional_params,
-              )
-            end
-
-            # Legacy Groq custom policy (not the configured v0.44 default).
-            # Compound-system native tools arrive through
-            # `additional_params.tools`; left there they would clobber the
-            # function-tool array on serialization, so they are folded into
-            # `compound_custom.enabled_tools`, a set keyed by tool type.
-            private def fold_groq_native_tools(typed : Crig::Providers::OpenAI::Chat::CompletionRequest) : Nil
-              params = typed.additional_params.try(&.as_h?)
-              return unless params
-              return unless params.has_key?("tools")
-
-              raw = params["tools"]? || return
-              params.delete("tools")
-              native = raw.as_a? || raise Crig::EncodeError.request(
-                "Groq `additional_params.tools` must be an array of native tool objects"
-              )
-
-              # A caller's `compound_custom` is extended, not replaced; a
-              # value of the wrong shape leaves the native tools out, as
-              # upstream's entry/as-object probes do.
-              if existing_custom = params["compound_custom"]?
-                custom = existing_custom.as_h? || return
-              else
-                custom = {} of String => JSON::Any
-                params["compound_custom"] = JSON::Any.new(custom)
-              end
-
-              if existing_enabled = custom["enabled_tools"]?
-                enabled = existing_enabled.as_a? || return
-              else
-                enabled = [] of JSON::Any
-                custom["enabled_tools"] = JSON::Any.new(enabled)
-              end
-
-              native.each do |tool|
-                kind = tool["type"]?.try(&.as_s?)
-                already_enabled = enabled.any? { |existing| existing["type"]?.try(&.as_s?) == kind }
-                enabled << tool unless already_enabled
-              end
             end
 
             # A dialect that takes only plain text turns drops the tool

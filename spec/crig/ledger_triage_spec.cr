@@ -390,7 +390,9 @@ require "../spec_helper"
 # route declarations triaged against their existing port.
 # Then 297 -> 285 with feature 8B: the shared Chat fragment merge corpus and the
 # shared finish vocabulary cells.
-private LEDGER_UNTRIAGED_LIMIT = 285
+# Then 285 -> 280 with feature 8C: the Chat request-corpus cells on the native
+# body builder.
+private LEDGER_UNTRIAGED_LIMIT = 280
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
