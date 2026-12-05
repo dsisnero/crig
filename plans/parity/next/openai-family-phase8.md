@@ -1,6 +1,6 @@
 # Phase 8 record: the OpenAI family
 
-**Status: 8A–8E complete (2026-12-05). The phase's registered deferrals
+**Status: 8A–8F complete (2026-12-05). The phase's registered deferrals
 remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
@@ -124,16 +124,43 @@ The pinned `providers/copilot/wire.rs` surface replaces the client/model stand-i
   `copilot_headers_spec.cr`, `copilot_credential_redaction_spec.cr`,
   `copilot/auth_spec.cr`).
 
+## 8F — the legacy model stream API and the WebSocket parser (complete)
+
+The deferral's two halves:
+
+- **The public wrappers already returned the native core stream.** The OpenAI Chat and
+  Responses models, ChatGPT's `ResponsesCompletionModel` and Copilot's `CompletionModel`
+  each delegate `stream` to the wire's `Driver::Model#stream`: the `Streamed` whose items
+  are the operation's events and whose `finish` is the folded response. The plan's note
+  that they "still return the legacy choice adapter" was stale — nothing in `src/` builds
+  one — so no wrapper changed. Correction recorded like 8A's user-agent note.
+- **The typed WebSocket parser is retired.** `responses_api/streaming.cr` and its typed
+  chunk vocabulary (`ResponseChunk`, `ItemChunk`, the part structs,
+  `StreamingCompletionChunk`) are gone with `ResponsesFrames.parse_chunk`: the pin removed
+  those symbols (v0.44 delta triage, `phase_08`). `parse_server_event` now delegates to the
+  wire's one classifier (`ResponsesClassifier.classify` + `Driver.triage`), and
+  `ResponsesWebSocketEvent` carries the pinned raw shape — `Response{kind, response}`,
+  `Item(payload)`, `Error`, `Done`, `Unknown` for an unmodelled payload (the port used to
+  skip one; the pin passes it through). `terminal?`/`response_id` read the kind alone, so a
+  sparse terminal event still ends the turn, and the session's turn state reads the same raw
+  fields.
+- Cells: `a_terminal_without_its_response_object_still_ends_the_turn`
+  (`websocket_spec.cr`) and `a_turn_records_the_response_its_events_rebuild`
+  (`websocket_conformance_spec.cr`), beside the migrated websocket/script/conformance
+  cells; the serde wall names the one parse left (the event envelope's `type`).
+- **Registered, not claimed: the agent's item adoption.** `StreamedTurnDriver`
+  (`src/crig/agent/run/streamed_driver.cr`) still ingests `StreamedAssistantContent`, and
+  `StreamAssistantItem`'s payload stays the port's typed item until the agent stream yields
+  core `Item(StreamEvent)`s (Phase 7D's note). Retiring the shared accumulator
+  (`Crig::StreamingCompletionResponse`, `RawStreamingChoice`, `StreamedAssistantContent` in
+  `src/crig/streaming.cr`) belongs to that agent-runtime change; keep
+  `spec/crig/streaming_spec.cr`, `spec/crig/streaming/canonical_model_spec.cr`,
+  `spec/crig/agent/streamed_delta_dispatch_spec.cr` and the agent suites green when it
+  lands.
+
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
-1. **Legacy model stream API** (Phase 6 slice 29): pinned shared `Model<Responses>::stream`
-   is the native core stream; the ChatGPT/OpenAI/Copilot public wrappers still return the
-   legacy choice adapter. Migrate constructors/model returns and real callers together;
-   keep the native driver parity, header/auth/request captures and
-   `spec/crig/providers/openai/responses_api/websocket_spec.cr` green. The typed WebSocket
-   parser (`responses_api/frames.cr`/`streaming.cr`) adopts the raw classifier and indexed
-   decoder here, not a growing typed enum.
-2. **Remaining typed Responses API** (Phase 6 slice 21): pinned
+1. **Remaining typed Responses API** (Phase 6 slice 21): pinned
    `responses_api/mod.rs::{input,base,responses_request}` replaces
    `InputItem`'s issuer/positional serialization, `responses_api/request_builder.cr` and the
    public typed `CompletionRequest`/WebSocket request path. Keep the native wire/media/tool
@@ -144,6 +171,11 @@ The pinned `providers/copilot/wire.rs` surface replaces the client/model stand-i
 
 ## Evidence
 
+- Gates at the 8F commit: `make format`, `make lint` (792 files), `make test` (5,476
+  examples), `make inventory` (4,066 rows; 3,640 ported / 167 divergences / 259 missing;
+  ceiling 255), plus `crystal build src/crig.cr --no-codegen`.
+- 8F specs: `spec/crig/providers/openai/responses_api/{websocket,websocket_conformance,
+  websocket_script}_spec.cr`; `responses_content_part_spec.cr` keeps the decoder cell.
 - Gates at the 8E commit: `make format`, `make lint` (793 files), `make test` (5,487
   examples), `make inventory` (4,066 rows; 3,638 ported / 167 divergences / 261 missing;
   ceiling 257), plus `crystal build src/crig.cr --no-codegen`.

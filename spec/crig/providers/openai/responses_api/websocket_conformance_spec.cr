@@ -143,7 +143,7 @@ describe "OpenAI Responses websocket streaming conformance" do
     frames = [ws_conformance_text_delta("hi"), ws_conformance_terminal(ws_conformance_usage)]
     drained = ws_conformance_drain(frames)
     drained[:failure].should be_nil
-    drained[:events].first.item.try(&.item_id).should eq("msg_1")
+    drained[:events].first.item.try(&.["item_id"]?).try(&.as_s?).should eq("msg_1")
 
     _, reported = responses_wire_items(frames)
     reported.usage.total_tokens.should eq(15)
@@ -163,7 +163,7 @@ describe "OpenAI Responses websocket streaming conformance" do
     ])
     session = WsConformanceSession.from_connection(ws_conformance_model, script.connection)
     session.send(ws_conformance_request)
-    session.next_event.item.try(&.item_id).should eq("msg_1")
+    session.next_event.item.try(&.["item_id"]?).try(&.as_s?).should eq("msg_1")
     error = expect_raises(Crig::ProviderError) { session.next_event }
     error.kind.json?.should be_true
     # The failed turn ends the session: no later read succeeds on it.
@@ -234,5 +234,49 @@ describe "OpenAI Responses websocket streaming conformance" do
     _, response = responses_wire_items(frames)
     response.error.should be_nil
     response.choice.compact_map { |part| part.text.try(&.text) }.join.should eq("I cannot help with that.")
+  end
+end
+
+# Ported from `responses_api/websocket/tests.rs`
+# (`a_turn_records_the_response_its_events_rebuild`): a socket turn's `raw` is
+# the response object its events add up to — the terminal document with the
+# items the item events stated, in output order.
+describe "OpenAI Responses websocket turn document" do
+  it "records the response the turn's events rebuild" do
+    item = JSON.parse(<<-JSON)
+      {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
+       "content": [{"type": "output_text", "text": "pong", "annotations": []}]}
+      JSON
+    response = ->(status : String) do
+      JSON.parse({
+        "id"         => "resp_123",
+        "object"     => "response",
+        "created_at" => 0,
+        "status"     => status,
+        "model"      => "gpt-5.4",
+        "usage"      => {
+          "input_tokens"          => 1,
+          "output_tokens"         => 2,
+          "output_tokens_details" => {"reasoning_tokens" => 0},
+          "total_tokens"          => 3,
+        },
+        "output" => [] of JSON::Any,
+        "tools"  => [] of JSON::Any,
+      }.to_json)
+    end
+
+    folded = responses_wire_fold([
+      JSON.parse({"type" => "response.created", "response" => response.call("in_progress")}.to_json),
+      JSON.parse({"type" => "response.output_item.added", "output_index" => 0,
+                  "item" => {"type" => "message", "id" => "msg_1", "role" => "assistant", "content" => [] of JSON::Any}}.to_json),
+      JSON.parse({"type" => "response.output_text.delta", "output_index" => 0, "content_index" => 0,
+                  "item_id" => "msg_1", "delta" => "pong"}.to_json),
+      JSON.parse({"type" => "response.output_item.done", "output_index" => 0, "item" => item}.to_json),
+      JSON.parse({"type" => "response.completed", "response" => response.call("completed")}.to_json),
+    ])
+
+    expected = response.call("completed").as_h
+    expected["output"] = JSON::Any.new([item])
+    folded.raw.should eq(JSON::Any.new(expected))
   end
 end

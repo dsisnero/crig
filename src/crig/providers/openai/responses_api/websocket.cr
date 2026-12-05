@@ -73,30 +73,44 @@ module Crig
         Item
         Error
         Done
+        Unknown
       end
 
+      # A server event emitted by OpenAI WebSocket mode (upstream
+      # `ResponsesWebSocketEvent`): the event's raw kind and payload, decided by
+      # the wire's one classifier, so a socket turn and an HTTP turn read the
+      # same frames the same way.
       struct ResponsesWebSocketEvent
         getter kind : ResponsesWebSocketEventKind
-        getter response : ResponseChunk?
-        getter item : ItemChunk?
+        # The event's `type` for a response lifecycle event
+        # (`response.completed`), as the provider sent it.
+        getter response_kind : String?
+        # The response object a lifecycle event carries, as the provider sent it.
+        getter response : JSON::Any?
+        # A streaming item or delta event, as the provider sent it.
+        getter item : JSON::Any?
         getter error : ResponsesWebSocketErrorEvent?
         getter done : ResponsesWebSocketDoneEvent?
+        # An event this client does not model, retained for passthrough.
+        getter unknown : Crig::Streaming::UnknownPayload?
 
         def initialize(
           @kind : ResponsesWebSocketEventKind,
-          @response : ResponseChunk? = nil,
-          @item : ItemChunk? = nil,
+          @response_kind : String? = nil,
+          @response : JSON::Any? = nil,
+          @item : JSON::Any? = nil,
           @error : ResponsesWebSocketErrorEvent? = nil,
           @done : ResponsesWebSocketDoneEvent? = nil,
+          @unknown : Crig::Streaming::UnknownPayload? = nil,
         )
         end
 
-        def self.response(chunk : ResponseChunk) : self
-          new(ResponsesWebSocketEventKind::Response, response: chunk)
+        def self.response(kind : String, response : JSON::Any) : self
+          new(ResponsesWebSocketEventKind::Response, response_kind: kind, response: response)
         end
 
-        def self.item(chunk : ItemChunk) : self
-          new(ResponsesWebSocketEventKind::Item, item: chunk)
+        def self.item(payload : JSON::Any) : self
+          new(ResponsesWebSocketEventKind::Item, item: payload)
         end
 
         def self.error(event : ResponsesWebSocketErrorEvent) : self
@@ -107,20 +121,32 @@ module Crig
           new(ResponsesWebSocketEventKind::Done, done: event)
         end
 
-        def response_id : String?
-          @response.try { |chunk| chunk.response["id"]?.try(&.as_s?) } || @done.try(&.response_id)
+        def self.unknown(payload : Crig::Streaming::UnknownPayload) : self
+          new(ResponsesWebSocketEventKind::Unknown, unknown: payload)
         end
 
+        # Whether a lifecycle event of `kind` ends the turn.
+        def self.terminal_kind?(kind : String?) : Bool
+          case kind
+          when "response.completed", "response.failed", "response.incomplete" then true
+          else                                                                     false
+          end
+        end
+
+        def response_id : String?
+          case @kind
+          in .response?                 then @response.try { |value| value["id"]?.try(&.as_s?) }
+          in .done?                     then @done.try(&.response_id)
+          in .item?, .error?, .unknown? then nil
+          end
+        end
+
+        # Whether this event ends the turn in flight.
         def terminal? : Bool
           case @kind
-          when .done?, .error?
-            true
-          when .response?
-            response = @response
-            return false unless response
-            response.kind.response_completed? || response.kind.response_failed? || response.kind.response_incomplete?
-          else
-            false
+          when .done?, .error? then true
+          when .response?      then self.class.terminal_kind?(@response_kind)
+          else                      false
           end
         end
 
@@ -402,14 +428,13 @@ module Crig
             event = next_event
             case event.kind
             when .response?
-              chunk = event.response
-              next unless chunk
-              # Only a terminal chunk answers the turn; a created or in-progress
-              # one is the turn starting.
-              next unless chunk.kind.response_completed? || chunk.kind.response_failed? ||
-                          chunk.kind.response_incomplete?
+              # Only a terminal lifecycle event answers the turn; a created or
+              # in-progress one is the turn starting.
+              next unless ResponsesWebSocketEvent.terminal_kind?(event.response_kind)
 
-              return Crig::Providers::OpenAI.terminal_response_document(chunk.response)
+              response = event.response ||
+                         raise Crig::ProviderError.provider("OpenAI websocket terminal event carried no response body")
+              return Crig::Providers::OpenAI.terminal_response_document(response)
             when .done?
               done = event.done
               return Crig::Providers::OpenAI.terminal_response_document(done.response) if done
@@ -471,12 +496,13 @@ module Crig
           when .response?
             response = event.response
             return unless response
-            id = response.response["id"]?.try(&.as_s?)
-            if response.kind.response_completed?
+            id = response["id"]?.try(&.as_s?)
+            case event.response_kind
+            when "response.completed"
               @previous_response_id = id
               @pending_done_response_id = id
               @in_flight = false
-            elsif response.kind.response_failed? || response.kind.response_incomplete?
+            when "response.failed", "response.incomplete"
               @previous_response_id = nil
               @pending_done_response_id = id
               @in_flight = false
@@ -565,57 +591,47 @@ module Crig
         end
       end
 
-      def self.known_streaming_event?(kind : String) : Bool
-        {
-          "response.created",
-          "response.in_progress",
-          "response.completed",
-          "response.failed",
-          "response.incomplete",
-          "response.output_item.added",
-          "response.output_item.done",
-          "response.content_part.added",
-          "response.content_part.done",
-          "response.output_text.delta",
-          "response.output_text.done",
-          "response.refusal.delta",
-          "response.refusal.done",
-          "response.function_call_arguments.delta",
-          "response.function_call_arguments.done",
-          "response.reasoning_summary_part.added",
-          "response.reasoning_summary_part.done",
-          "response.reasoning_summary_text.delta",
-          "response.reasoning_summary_text.done",
-        }.includes?(kind)
-      end
-
-      # ameba:disable Naming/PredicateName
-      def self.is_known_streaming_event(kind : String) : Bool
-        known_streaming_event?(kind)
-      end
-
-      # ameba:enable Naming/PredicateName
-
+      # Decode WebSocket error and done events, or delegate to the wire's one
+      # classifier (upstream `parse_server_event`): a modelled frame becomes the
+      # lifecycle response object or the item payload the provider sent, an
+      # unmodelled one is retained for passthrough, and the provider's failure
+      # is raised as its own body. A frame with no protocol payload returns nil.
       def self.parse_server_event(payload : String) : ResponsesWebSocketEvent?
         value = JSON.parse(payload)
-        kind = value["type"].as_s
+        kind = value["type"]?.try(&.as_s?) || raise Crig::ProviderError.json(
+          JSON::ParseException.new("an OpenAI websocket event names its type", 0, 0)
+        )
         case kind
         when "error"
           ResponsesWebSocketEvent.error(ResponsesWebSocketErrorEvent.from_json_value(value))
         when "response.done"
           ResponsesWebSocketEvent.done(ResponsesWebSocketDoneEvent.from_json_value(value))
         else
-          return unless known_streaming_event?(kind)
-          chunk = if value["response"]?
-                    StreamingResponseChunk.new(ResponseChunk.from_json(payload))
-                  else
-                    StreamingDeltaChunk.new(ItemChunk.from_json_value(value))
-                  end
-          case chunk
-          when StreamingResponseChunk
-            ResponsesWebSocketEvent.response(chunk.chunk)
-          when StreamingDeltaChunk
-            ResponsesWebSocketEvent.item(chunk.chunk)
+          item = Crig::Driver.triage(ResponsesClassifier.classify(payload))
+          unless item.kind.event?
+            return ResponsesWebSocketEvent.unknown(item.unknown.as(Crig::Streaming::UnknownPayload))
+          end
+
+          event = item.event.as(ResponsesEvent)
+          case event.kind
+          in .frame?
+            frame = event.frame || raise Crig::ProviderError.response("an OpenAI websocket frame carries no payload")
+            if ResponsesFrames.lifecycle_event?(kind)
+              # The response object a lifecycle event carries, as the provider
+              # sent it (upstream `frame.shift_remove("response")`).
+              response = frame.as_h?.try(&.delete("response")) || JSON::Any.new({} of String => JSON::Any)
+              ResponsesWebSocketEvent.response(kind, response)
+            else
+              ResponsesWebSocketEvent.item(frame)
+            end
+          in .whole?
+            ResponsesWebSocketEvent.unknown(
+              Crig::Streaming::UnknownPayload.new(event.response || JSON::Any.new(nil))
+            )
+          in .failure?
+            raise Crig::ProviderError.from_provider_body(event.raw || "")
+          in .sentinel?
+            nil
           end
         end
       end

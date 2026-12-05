@@ -4,10 +4,9 @@ module Crig
   module Providers
     module OpenAI
       # The frame vocabulary of the Responses wire (upstream
-      # `responses_api/streaming.rs`): which event types rig decodes, how one
-      # frame decodes into its legacy typed chunk, and how a replayed frame is
-      # repaired. The wire shares the vocabulary and classifies raw JSON;
-      # typed chunk/repair consumers retire with the public WebSocket API in P8.
+      # `responses_api/streaming.rs`): which event types rig decodes and how a
+      # replayed frame is repaired. The classifier, the decoder and the public
+      # WebSocket API all route by this one vocabulary, over raw JSON.
       module ResponsesFrames
         # The frame types rig decodes: the reply's lifecycle events and the
         # item events the decoder assembles the turn from. An invented type is
@@ -60,24 +59,6 @@ module Crig
         # object under `response`.
         def self.lifecycle_event?(kind : String) : Bool
           LIFECYCLE_TYPES.includes?(kind)
-        end
-
-        # Decode one known frame into its typed chunk. Any shape this client
-        # cannot decode is a corrupt frame, never an unmodeled one: the
-        # classifier only calls this for a type rig claims to model.
-        def self.parse_chunk(data : String) : StreamingCompletionChunk
-          value = JSON.parse(data)
-          if value["response"]?
-            StreamingResponseChunk.new(ResponseChunk.from_json(data))
-          else
-            StreamingDeltaChunk.new(ItemChunk.from_json_value(value))
-          end
-        rescue error : JSON::ParseException
-          raise error
-        rescue error
-          # A missing envelope field or an unmodeled payload surfaces as a
-          # corrupt frame too (upstream's serde errors are all `Corrupt`).
-          raise JSON::ParseException.new(error.message || "undecodable Responses frame", 0, 0)
         end
 
         # Fill the envelope fields a frame may omit with the only value that

@@ -51,8 +51,8 @@ describe WebSocketScript::Script do
 
     completed = session.next_event
     completed.kind.response?.should be_true
-    completed.response.not_nil!.response["id"].as_s.should eq("resp_1")
-    completed.response.not_nil!.response["status"].as_s.should eq("completed")
+    completed.response.not_nil!["id"].as_s.should eq("resp_1")
+    completed.response.not_nil!["status"].as_s.should eq("completed")
 
     session.close
     script.closed?.should be_true
@@ -100,9 +100,9 @@ describe WebSocketScript::Script do
     # The frame arrived with no read pending; it is still there to be read.
     event = session.next_event
     event.kind.item?.should be_true
-    chunk = event.item.not_nil!.data
-    chunk.is_a?(Crig::Providers::OpenAI::OutputTextDelta).should be_true
-    chunk.as(Crig::Providers::OpenAI::OutputTextDelta).chunk.delta.should eq("kept")
+    payload = event.item.not_nil!
+    payload["type"].as_s.should eq("response.output_text.delta")
+    payload["delta"].as_s.should eq("kept")
   end
 
   it "stalls instead of ending, so only the event timeout gets out" do
@@ -203,7 +203,7 @@ describe "a Responses websocket session's turns" do
     # The late done is skipped, so the first event is the next turn's own.
     event = session.next_event
     event.kind.response?.should be_true
-    event.response.not_nil!.kind.response_created?.should be_true
+    event.response_kind.should eq("response.created")
     written_response_id(session, script).should be_nil
   end
 
@@ -220,7 +220,7 @@ describe "a Responses websocket session's turns" do
     session.send(scripted_request)
     event = session.next_event
     event.kind.response?.should be_true
-    event.response.not_nil!.kind.response_created?.should be_true
+    event.response_kind.should eq("response.created")
   end
 
   it "keeps the late-done filter when the chain is cleared" do
@@ -239,6 +239,6 @@ describe "a Responses websocket session's turns" do
     # The chain is gone from the request, but the late done is still skipped.
     written_response_id(session, script).should be_nil
     event = session.next_event
-    event.response.not_nil!.kind.response_created?.should be_true
+    event.response_kind.should eq("response.created")
   end
 end

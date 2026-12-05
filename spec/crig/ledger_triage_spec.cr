@@ -394,7 +394,9 @@ require "../spec_helper"
 # body builder.
 # Then 280 -> 257 with feature 8D: the 12 Chat `reported` cells and the 11
 # remaining Chat `tests.rs` cells.
-private LEDGER_UNTRIAGED_LIMIT = 257
+# Then 257 -> 255 with feature 8F: the two Responses WebSocket cells the raw
+# parser made portable.
+private LEDGER_UNTRIAGED_LIMIT = 255
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

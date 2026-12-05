@@ -125,29 +125,9 @@ crig/providers/openai/responses_api/projection.cr | Crig::Observe::ObservedError
 crig/providers/openai/responses_api/projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 crig/providers/openai/responses_api/projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
-# --- crig/providers/openai/responses_api/streaming.cr
-crig/providers/openai/responses_api/streaming.cr | JSON.parse("{}") | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
-crig/providers/openai/responses_api/streaming.cr | ContentPartChunk.from_json_value(value)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | ContentPartChunkPart.from_json_value(value["part"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | DeltaTextChunkWithItemId.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | ArgsTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | JSON.parse({"type" => "output_text", "text" => @text}.to_json) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
-crig/providers/openai/responses_api/streaming.cr | JSON.parse({"type" => "summary_text", "text" => @text}.to_json) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
-crig/providers/openai/responses_api/streaming.cr | StreamingItemDoneOutput.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | DeltaTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | OutputTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | SummaryPartChunk.from_json_value(value)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | SummaryTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | SummaryTextDoneChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | RefusalTextChunk.from_json(value.to_json)) | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | SummaryPartChunkPart.from_json_value(value["part"]), | Typed content within the event vocabulary: the classifier selects the event before interpretation, including nested usage and arguments.
-crig/providers/openai/responses_api/streaming.cr | JSON.parse(text)) | A built event or a sub-payload the classifier already returned `Known`; the decode reads its fields.
-
 # --- crig/providers/openai/responses_api/websocket.cr
 crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketDoneEvent.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
 crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketErrorEvent.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
-crig/providers/openai/responses_api/websocket.cr | ItemChunk.from_json_value(value)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
-crig/providers/openai/responses_api/websocket.cr | ResponseChunk.from_json(payload)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
 crig/providers/openai/responses_api/websocket.cr | ResponsesWebSocketErrorPayload.from_json(value["error"].to_json)) | Websocket event classification or typed content of an already classified event; the driver owns unknown/corrupt policy.
 crig/providers/openai/responses_api/websocket.cr | JSON.parse(payload) | The websocket transport's own frame text, which its classifier then routes.
 

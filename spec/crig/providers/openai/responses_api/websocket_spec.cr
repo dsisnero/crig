@@ -99,14 +99,19 @@ describe Crig::Providers::OpenAI do
       .should eq("The OpenAI websocket connection closed without a close reason")
   end
 
-  it "skips unknown websocket events" do
-    Crig::Providers::OpenAI.parse_server_event(%({"type":"response.some_future_event","data":"hello"})).should be_nil
+  it "passes an unmodeled websocket event through as unknown" do
+    event = Crig::Providers::OpenAI.parse_server_event(%({"type":"response.some_future_event","data":"hello"}))
+    event.not_nil!.kind.unknown?.should be_true
+    event.not_nil!.unknown.not_nil!.value.should eq(JSON.parse(%({"type":"response.some_future_event","data":"hello"})))
   end
 
-  it "raises on malformed known websocket events" do
-    expect_raises(Exception) do
-      Crig::Providers::OpenAI.parse_server_event(%({"type":"response.completed"}))
-    end
+  # A sparse terminal event still classifies and still ends the turn: the wire
+  # reads the `type` alone, so an absent response object is no reason to drop it.
+  it "ends the turn on a terminal event that states no response object" do
+    event = Crig::Providers::OpenAI.parse_server_event(%({"type":"response.completed"}))
+    event.not_nil!.kind.response?.should be_true
+    event.not_nil!.is_terminal.should be_true
+    event.not_nil!.response_id.should be_nil
   end
 
   it "rejects non-completed terminal responses" do

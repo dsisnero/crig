@@ -6,30 +6,29 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 8E — Copilot configuration and wire storage
-  (2026-12-05): `CopilotConfig` and `CopilotWire` are the stored configuration
-  and completion wire, `CompletionModel` holds its wire instead of rebuilding it
-  per call, the auth context carries the exchanged `api_base`, and the
-  manual-wrapper serde cell passes. 8D ported the whole Chat wire corpus and
-  retired the v0.43 `refuse_file_ids` refusal; 8C retired the typed Chat request
-  carrier; 8B landed the shared merge/finish vocabulary; 8A reconciled the
-  family's config/auth/modality/route surface.
-- **Current focus:** Phase 8 — the OpenAI family. Checklist, corpus and Copilot
-  storage are closed; what remains is the three registered deferrals (legacy
-  model stream API, typed Responses API, the `chatgpt`/`copilot` auth collapse +
-  `llamacpp` wiring).
-- **Next up:** **8F — the legacy model stream API** ([v44.md Phase
-  8](v44.md#phase-8--openai-family), Phase 6 slice 29): the pinned shared
-  `Model<Responses>::stream` is the native core stream, but the
-  ChatGPT/OpenAI/Copilot wrappers still return the legacy choice adapter; migrate
-  the constructors, model returns and callers, and move the typed WebSocket
-  parser onto the raw classifier and indexed decoder.
+- **Last landed:** feature 8F — the legacy model stream API and the WebSocket
+  parser (2026-12-05): the wrappers already returned the native core stream (the
+  plan was stale), and the typed WebSocket chunk vocabulary is retired in favour
+  of the wire's one classifier, with the pinned raw event shape. 8E stored
+  Copilot's configuration and wire; 8D ported the whole Chat wire corpus; 8C
+  retired the typed Chat request carrier; 8B landed the shared merge/finish
+  vocabulary; 8A reconciled the family's config/auth/modality/route surface.
+- **Current focus:** Phase 8 — the OpenAI family. Checklist, corpus, Copilot
+  storage and the stream API are closed; what remains is the typed Responses API,
+  the `chatgpt`/`copilot` auth collapse and `llamacpp` wiring, plus the agent's
+  item adoption registered in the Phase 8 record.
+- **Next up:** **8G — the remaining typed Responses API** ([v44.md Phase
+  8](v44.md#phase-8--openai-family), Phase 6 slice 21): pinned
+  `responses_api/mod.rs::{input,base,responses_request}` replaces `InputItem`'s
+  issuer/positional serialization, `responses_api/request_builder.cr` and the
+  public typed `CompletionRequest`/WebSocket request path, with the native
+  wire/media/tool suites green.
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
   Phase 8's checklist is complete and three deferrals remain; Phases 9–16 wait.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,638 ported / 167 intentional divergences /
-  261 missing; triage ceiling 257. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,640 ported / 167 intentional divergences /
+  259 missing; triage ceiling 255. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -79,15 +78,15 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 8F — the legacy model stream API** (see above). Full-width
+**Pick up next: 8G — the remaining typed Responses API** (see above). Full-width
 provider JSON/Usage and strict media replies remain Phase 9; nested effect
 history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay
 missing.
 
-All four gates and the no-codegen build pass: 793 lint files, 5,487 examples,
-4,066 inventory rows (3,638 ported / 167 divergences / 261 missing; ceiling
-257). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
-temp directory); see [Environment](parity/reference/environment.md).
+All four gates and the no-codegen build pass: 792 lint files, 4,066 inventory
+rows (3,640 ported / 167 divergences / 259 missing; ceiling 255). Keep the
+compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a temp
+directory); see [Environment](parity/reference/environment.md).
 
 ### Work size and execution rule
 
@@ -125,8 +124,9 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **793 lint files; 5,487 examples; 4,066 inventory rows**
-(3,638 ported / 167 divergences / 261 missing; triage ceiling 257).
+Last measured green: **792 lint files; 4,066 inventory rows**
+(3,640 ported / 167 divergences / 259 missing; triage ceiling 255), with
+`make test` green beside them.
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
