@@ -246,22 +246,16 @@ module Crig::Providers::OpenAI::Wire::Chat
       end_reply(writer)
     end
 
+    # The shared Chat finish vocabulary, plus whatever the dialect states
+    # (upstream `compatible::finish_reason`).
     private def finish_reason(reason : String) : C::FinishReason
-      @quirks.finishes[reason]? || case reason
-      when "end", "eos", "stop_sequence" then C::FinishReason.new(C::FinishReason::Kind::Stop)
-      else                                    C::FinishReason.from_wire(reason)
-      end
+      Crig::Providers::Internal::OpenAICompatible.finish_reason(reason, @quirks)
     end
 
+    # A gateway's upstream-native reason (upstream
+    # `compatible::native_finish_reason`).
     private def native_finish_reason(reason : String) : C::FinishReason
-      kind = case reason.downcase
-             when "stop", "end_turn", "stop_sequence", "complete", "completed"          then C::FinishReason::Kind::Stop
-             when "length", "max_tokens", "max_output_tokens", "model_length"           then C::FinishReason::Kind::Length
-             when "tool_calls", "function_call", "tool_use"                             then C::FinishReason::Kind::ToolCalls
-             when "content_filter", "safety", "blocklist", "prohibited_content", "spii" then C::FinishReason::Kind::ContentFilter
-             else                                                                            C::FinishReason::Kind::Other
-             end
-      C::FinishReason.new(kind, kind.other? ? reason.downcase : nil)
+      Crig::Providers::Internal::OpenAICompatible.native_finish_reason(reason)
     end
   end
 end

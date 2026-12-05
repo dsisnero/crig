@@ -388,7 +388,9 @@ require "../spec_helper"
 # and the websocket conformance cells.
 # Then 317 -> 297 with feature 8A: the OpenAI family's auth/config/modality/
 # route declarations triaged against their existing port.
-private LEDGER_UNTRIAGED_LIMIT = 297
+# Then 297 -> 285 with feature 8B: the shared Chat fragment merge corpus and the
+# shared finish vocabulary cells.
+private LEDGER_UNTRIAGED_LIMIT = 285
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
