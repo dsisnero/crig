@@ -3,8 +3,8 @@ require "./responses_tool_choice"
 
 module Crig::Providers::OpenAI
   # Responses' native base and layered request body (pinned mod.rs::base and
-  # responses_request). Every configured Responses wire uses this encoder;
-  # public typed model/WebSocket retirement is tracked in P8.
+  # responses_request). Every configured Responses wire uses this encoder, and
+  # the public model and WebSocket request paths build through it.
   class ResponsesBody
     alias C = Crig::Completion
 

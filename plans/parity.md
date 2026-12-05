@@ -6,29 +6,27 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 8F — the legacy model stream API and the WebSocket
-  parser (2026-12-05): the wrappers already returned the native core stream (the
-  plan was stale), and the typed WebSocket chunk vocabulary is retired in favour
-  of the wire's one classifier, with the pinned raw event shape. 8E stored
-  Copilot's configuration and wire; 8D ported the whole Chat wire corpus; 8C
-  retired the typed Chat request carrier; 8B landed the shared merge/finish
-  vocabulary; 8A reconciled the family's config/auth/modality/route surface.
+- **Last landed:** feature 8G — the remaining typed Responses API (2026-12-05):
+  the stand-ins were already gone and the pinned `input`/`base`/`responses_request`
+  are `ResponsesInput#items` and `ResponsesBody#build`/`#base`, which the model and
+  socket build through; the files' last two cells are ported. 8F retired the
+  typed WebSocket parser; 8E stored Copilot's configuration and wire; 8D ported
+  the Chat wire corpus; 8C retired the typed Chat carrier; 8B/8A landed the
+  shared merge/finish vocabulary and the config/auth/modality/route surface.
 - **Current focus:** Phase 8 — the OpenAI family. Checklist, corpus, Copilot
-  storage and the stream API are closed; what remains is the typed Responses API,
-  the `chatgpt`/`copilot` auth collapse and `llamacpp` wiring, plus the agent's
-  item adoption registered in the Phase 8 record.
-- **Next up:** **8G — the remaining typed Responses API** ([v44.md Phase
-  8](v44.md#phase-8--openai-family), Phase 6 slice 21): pinned
-  `responses_api/mod.rs::{input,base,responses_request}` replaces `InputItem`'s
-  issuer/positional serialization, `responses_api/request_builder.cr` and the
-  public typed `CompletionRequest`/WebSocket request path, with the native
-  wire/media/tool suites green.
+  storage and both stream/Responses items are closed; the options/body-check
+  corpus, the auth collapse, `llamacpp` and the agent item adoption remain.
+- **Next up:** **8H — OpenAI provider options and body checks** ([v44.md Phase
+  8](v44.md#phase-8--openai-family)): `providers/openai/options.rs::{check_body,
+  body_refusals}` and `completion/options/merge.rs::catalog_refusals` are not
+  ported, and their 80 cells are still `missing`.
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
-  Phase 8's checklist is complete and three deferrals remain; Phases 9–16 wait.
+  Phase 8's checklist is complete, its options corpus and checklist deferrals
+  remain; Phases 9–16 wait.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,640 ported / 167 intentional divergences /
-  259 missing; triage ceiling 255. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,642 ported / 167 intentional divergences /
+  257 missing; triage ceiling 253. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -60,14 +58,16 @@ small test batches are checkpoints within a feature, not separate work stages.
 ### Pick up here (next session)
 
 **Active checkpoint — 2026-12-05:** Phases 6 and 7 are complete and Phase 8 has
-landed 8A–8E: surface reconciliation, the shared merge/finish vocabulary, the
-typed Chat carrier retirement, the whole Chat wire corpus and Copilot's stored
-configuration and wire. The tree holds one `CallId` identity, canonical reasoning
+landed 8A–8G: surface reconciliation, the shared merge/finish vocabulary, the
+typed Chat carrier retirement, the whole Chat wire corpus, Copilot's stored
+configuration and wire, the typed WebSocket retirement and the typed Responses
+API close-out. The tree holds one `CallId` identity, canonical reasoning
 storage, the native Responses socket fold, one structured-output policy, a
 writer-only `Streaming::Part`, a fold-owned bus writer, one indexed writer
 protocol, the agent stream's pinned item vocabulary and JSON door, the pinned run
 envelope and the malformed-call policy, the Chat wire's native body builder and
-its citation/cost corpus, and a Copilot wire stored rather than rebuilt; both
+its citation/cost corpus, a Copilot wire stored rather than rebuilt, and one raw
+Responses classifier behind the HTTP stream, the document and the socket; both
 global guards pass with empty pending lists. Read
 [the Phase 8 record](parity/next/openai-family-phase8.md) first, then the
 [Phase 7](parity/next/stream-transcript-phase7.md) and
@@ -78,13 +78,13 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 8G — the remaining typed Responses API** (see above). Full-width
-provider JSON/Usage and strict media replies remain Phase 9; nested effect
-history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay
+**Pick up next: 8H — OpenAI provider options and body checks** (see above).
+Full-width provider JSON/Usage and strict media replies remain Phase 9; nested
+effect history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay
 missing.
 
 All four gates and the no-codegen build pass: 792 lint files, 4,066 inventory
-rows (3,640 ported / 167 divergences / 259 missing; ceiling 255). Keep the
+rows (3,642 ported / 167 divergences / 257 missing; ceiling 253). Keep the
 compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a temp
 directory); see [Environment](parity/reference/environment.md).
 
@@ -125,7 +125,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 ### Gate baseline
 
 Last measured green: **792 lint files; 4,066 inventory rows**
-(3,640 ported / 167 divergences / 259 missing; triage ceiling 255), with
+(3,642 ported / 167 divergences / 257 missing; triage ceiling 253), with
 `make test` green beside them.
 Run all four gates before editing, with the cache off the external repo volume:
 
