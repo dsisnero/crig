@@ -1,35 +1,36 @@
 module Crig
   module Providers
     module Copilot
+      # A Copilot completion model: the route's wire, wrapped in Copilot's
+      # envelope, stored once on the client's transport (upstream
+      # `Model<CopilotWire>`).
+      #
+      # The wire is held, not rebuilt: a host that stored its configuration gets
+      # the wire that configuration describes, and every option setter returns a
+      # new model around a new wire rather than mutating a shared one.
       struct CompletionModel
         include Crig::Completion::CompletionModel
 
         getter client : Client
-        getter model : String
-        getter intent : Intent
-        # Whether tool schemas are sanitized for strict mode on the Chat route
-        # (upstream `CopilotWire::with_strict_tools`; the Responses route's
-        # dialect already asks for it).
-        getter? strict_tools : Bool
-        # Whether tool-result content serializes as arrays on the Chat route
-        # (upstream `CopilotWire::with_tool_result_array_content`).
-        getter? tool_result_array_content : Bool
+        # The wire this model sends: Copilot's intent and editor envelope around
+        # the route's own wire.
+        getter wire : CopilotWire
 
-        def initialize(
-          @client : Client,
-          @model : String,
-          @intent : Intent = Intent::Panel,
-          @strict_tools : Bool = false,
-          @tool_result_array_content : Bool = false,
-        )
+        def initialize(@client : Client, @wire : CopilotWire)
         end
 
-        def self.make(client : Client, model : String) : self
-          new(client, model)
+        # The model this wire addresses.
+        def model : String
+          @wire.model
+        end
+
+        # The conversation intent this turn declares.
+        def intent : Intent
+          @wire.intent
         end
 
         def with_intent(intent : Intent) : self
-          self.class.new(@client, @model, intent, @strict_tools, @tool_result_array_content)
+          self.class.new(@client, @wire.with_intent(intent))
         end
 
         def with_panel_intent : self
@@ -40,21 +41,21 @@ module Crig
           with_intent(Intent::Edits)
         end
 
-        # Sanitize tool schemas for strict mode on the Chat route (upstream
-        # `CopilotWire::with_strict_tools`).
+        # Sanitize tool schemas for strict mode on the Chat route (the Responses
+        # route's dialect already asks for it).
         def with_strict_tools : self
-          self.class.new(@client, @model, @intent, true, @tool_result_array_content)
+          self.class.new(@client, @wire.with_strict_tools)
         end
 
-        # Serialize tool-result content as arrays on the Chat route (upstream
-        # `CopilotWire::with_tool_result_array_content`); the Responses route
-        # has one content encoding, so the flag does not reach it.
+        # Serialize tool-result content as arrays on the Chat route; the
+        # Responses route has one content encoding, so the flag does not reach
+        # it.
         def with_tool_result_array_content : self
-          self.class.new(@client, @model, @intent, @strict_tools, true)
+          self.class.new(@client, @wire.with_tool_result_array_content)
         end
 
         def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
-          Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(@model)
+          Crig::Completion::Request::CompletionRequestBuilder.from_prompt(prompt).model(model)
         end
 
         def completion(request : Crig::Completion::Request::CompletionRequest)
@@ -69,27 +70,15 @@ module Crig
           Crig::AgentBuilder(self).new(self)
         end
 
-        # One driver owns both routes. The host envelope sees the prepared
-        # request, including native/media/history adaptation, at encoding time.
+        # The stored wire on this client's transport. The envelope is stamped
+        # per request — its `x-request-id` is fresh each turn — but the wire
+        # itself is the one this model holds.
         private def wire_model : Crig::Driver::Model(
-          Crig::Providers::OpenAI::Wire::OpenAiWire,
+          CopilotWire,
           Crig::Driver::HttpTransport(Crig::HttpClient::Native),
         )
-          wire = @client.config.completion(@model)
-          wire = wire.with_strict_tools if @strict_tools
-          wire = wire.with_tool_result_array_content if @tool_result_array_content
-          intent = @intent
-          wire = wire.with_headers do |provider, request, headers|
-            provider.headers.each { |name, value| headers[name] = value }
-            Copilot.default_headers(
-              provider.api_key.expose,
-              Copilot.request_initiator(request),
-              Copilot.request_has_vision(request),
-              intent,
-            ).each { |name, value| headers[name] = value }
-          end
           Crig::Driver::Model.new(
-            wire,
+            @wire,
             Crig::Driver::HttpTransport.new(
               Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
             ),

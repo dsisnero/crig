@@ -182,15 +182,24 @@ module Crig
           end
         end
 
-        # What the authenticator resolved: the session token and the account it
-        # belongs to. The token is a `Wire::Secret`, so every rendering of this
-        # value — and of the field itself — is the sentinel; `expose` is the one
-        # way to reach it (upstream #2546).
+        # What the authenticator resolved: the session token, the account it
+        # belongs to, and the API base GitHub assigned it. The token is a
+        # `Wire::Secret`, so every rendering of this value — and of the field
+        # itself — is the sentinel; `expose` is the one way to reach it
+        # (upstream #2546).
         struct AuthContext
           getter access_token : Crig::Wire::Secret
           getter account_id : String?
+          # The per-account API base the exchange named, when it named one:
+          # GitHub assigns a host per account, so the context carries it rather
+          # than the build.
+          getter api_base : String?
 
-          def initialize(access_token : String | Crig::Wire::Secret, @account_id : String? = nil)
+          def initialize(
+            access_token : String | Crig::Wire::Secret,
+            @account_id : String? = nil,
+            @api_base : String? = nil,
+          )
             @access_token = access_token.is_a?(Crig::Wire::Secret) ? access_token : Crig::Wire::Secret.from(access_token)
           end
         end
@@ -209,14 +218,14 @@ module Crig
             # Return cached key if still valid
             if token = record.token
               unless token_expired?(record.expires_at)
-                return AuthContext.new(token)
+                return AuthContext.new(token, api_base: record.api_base)
               end
             end
 
             # Full device code flow
             fresh = login_device_flow
             write_api_key_record(fresh)
-            AuthContext.new(fresh.token)
+            AuthContext.new(fresh.token, api_base: fresh.endpoints.try(&.api))
           rescue ex : AuthError
             raise ex
           end

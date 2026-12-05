@@ -135,6 +135,15 @@ module Crig
             self.class.of(on_chat(&.with_tool_result_array_content))
           end
 
+          # This wire with `api_key` as its credential: a stored wire reloads
+          # without one, so a host supplies it again.
+          def with_api_key(api_key : String | Crig::Wire::Secret) : self
+            case wire = @wire
+            in Chat::ChatWire then self.class.of(wire.with_api_key(api_key))
+            in Responses      then self.class.of(wire.with_api_key(api_key))
+            end
+          end
+
           # Ask the provider to cache the prompt: an OpenRouter `cache_control`
           # on the chat body, so a no-op on the Responses route.
           def with_prompt_caching : self

@@ -1,3 +1,5 @@
+require "./copilot/config"
+require "./copilot/wire"
 require "./copilot/completion_model"
 require "http/client"
 require "./copilot/oauth"
@@ -66,6 +68,16 @@ module Crig
 
         def to_header : String
           panel? ? "conversation-panel" : "conversation-edits"
+        end
+
+        # The name a stored wire states (upstream `#[serde(rename_all =
+        # "snake_case")]`).
+        def to_stored : String
+          panel? ? "panel" : "edits"
+        end
+
+        def self.from_stored(value : String) : self
+          value == "edits" ? Edits : Panel
         end
       end
 
@@ -178,23 +190,34 @@ module Crig
       # rendering of the client states it; `access_token` and `secret` are the
       # accessors, and only the envelope (or the wire's configuration) reads
       # them.
+      #
+      # The client is a [`CopilotConfig`] on a transport (upstream
+      # `client/copilot.rs`): every model it builds sends through the wire that
+      # configuration names.
       struct Client
-        getter base_url : String
-        getter secret : Crig::Wire::Secret
+        # The stored configuration: the exchanged session token and the
+        # endpoint every path resolves against.
+        getter copilot : CopilotConfig
 
-        def initialize(
-          access_token : String | Crig::Wire::Secret,
-          base_url : String? = nil,
-        )
-          secret = access_token.is_a?(Crig::Wire::Secret) ? access_token : Crig::Wire::Secret.from(access_token)
-          resolved = base_url || self.class.base_url_from_token(secret.expose) || GITHUB_COPILOT_API_BASE_URL
-          @secret = secret
-          @base_url = resolved
+        def initialize(access_token : String | Crig::Wire::Secret, base_url : String? = nil)
+          config = CopilotConfig.new(access_token)
+          @copilot = base_url ? config.with_base_url(base_url) : config
+        end
+
+        private def initialize(@copilot : CopilotConfig)
+        end
+
+        def base_url : String
+          @copilot.base_url
         end
 
         # The credential itself, for the editor envelope and the wire.
+        def secret : Crig::Wire::Secret
+          @copilot.api_key
+        end
+
         def access_token : String
-          @secret.expose
+          @copilot.api_key.expose
         end
 
         def self.base_url_from_token(token : String) : String?
@@ -207,40 +230,38 @@ module Crig
 
         # The pin reads exchanged session keys; this does not perform OAuth.
         def self.from_env : self
-          token = first_env(%w[GITHUB_COPILOT_API_KEY COPILOT_API_KEY]) || raise Crig::Client::ProviderClientError.environment_variable("GITHUB_COPILOT_API_KEY", "not set")
-          base_url = first_env(%w[GITHUB_COPILOT_API_BASE COPILOT_BASE_URL])
-          new(token, base_url)
-        end
-
-        private def self.first_env(names : Array(String)) : String?
-          names.each do |name|
-            value = Crig::Client.env_optional(name)
-            return value if value && !value.strip.empty?
-          end
-          nil
+          new(CopilotConfig.from_env)
         end
 
         def self.from_val(token : String) : self
           new(token)
         end
 
-        # Trigger the OAuth device-code flow. Resolves when user authorizes.
-        def oauth_authenticate(authenticator : OAuth::Authenticator) : Nil
+        # The signed-in client: the authenticator's exchanged context replaces
+        # the credential, and its API base replaces the endpoint unless this
+        # client's was set explicitly.
+        def authenticate(authenticator : OAuth::Authenticator) : self
           context = authenticator.auth_context
-          @secret = context.access_token
+          signed_in = CopilotConfig.from_auth(context)
+          explicit = @copilot.base_url != CopilotConfig.new(@copilot.api_key).base_url
+          self.class.new(explicit ? signed_in.with_base_url(@copilot.base_url) : signed_in)
         end
 
+        # Trigger the OAuth device-code flow and keep the signed-in client.
+        def oauth_authenticate(authenticator : OAuth::Authenticator) : Nil
+          @copilot = authenticate(authenticator).copilot
+        end
+
+        # The completion model for `model`, on whichever route answers it.
         def completion_model(model : String) : CompletionModel
-          CompletionModel.new(self, model)
+          CompletionModel.new(self, @copilot.completion(model))
         end
 
         # This client as the storable OpenAI configuration its wires are built
         # from: the Copilot dialect, the session token as the credential, and
         # the token-derived endpoint the client resolved.
         def config : Crig::Providers::OpenAI::OpenAIConfig
-          Crig::Providers::OpenAI::OpenAIConfig
-            .with_key(Crig::Providers::OpenAI::Wire::Dialects::COPILOT, @secret)
-            .with_base_url(@base_url)
+          @copilot.openai
         end
 
         # The editor envelope every Copilot route carries. A non-conversational
@@ -284,7 +305,7 @@ module Crig
         end
 
         def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
+          "#{base_url.rstrip('/')}/#{path.lstrip('/')}"
         end
       end
 

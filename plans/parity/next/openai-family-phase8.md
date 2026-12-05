@@ -1,6 +1,6 @@
 # Phase 8 record: the OpenAI family
 
-**Status: 8A–8D complete (2026-12-05). The phase's registered deferrals
+**Status: 8A–8E complete (2026-12-05). The phase's registered deferrals
 remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
@@ -91,6 +91,39 @@ previous `prepare(request, wire)` call discarded the prepared copy and every
 cell using the helper encoded an unprepared request. The OpenRouter file-id cell
 is the one that noticed.
 
+## 8E — Copilot configuration and wire storage (complete)
+
+The pinned `providers/copilot/wire.rs` surface replaces the client/model stand-ins:
+
+- `src/crig/providers/copilot/config.cr::CopilotConfig` is the storable
+  configuration upstream describes: `api_key: Secret` plus `base_url`, with `new`,
+  `from_auth(context)`, `from_env`, `with_base_url`, `completion`, `embedding`,
+  `models`, `uri` and a stored form whose credential is the redacted sentinel.
+- `src/crig/providers/copilot/wire.cr::CopilotWire` is the route's `OpenAiWire`
+  plus the conversation intent, implementing the wire protocol itself: `encode`
+  stamps the editor envelope after the shared authentication step (replacing the
+  credential header, never appending a second), `describe`/`decoder`/`reassembler`
+  delegate to the stored route wire, and the value round-trips through JSON with
+  its intent (`panel`/`edits`, upstream's serde rename).
+- `CompletionModel` now **holds** one `CopilotWire`; `Copilot::Client#completion_model`
+  builds it once from `CopilotConfig#completion`, so a host's stored configuration
+  is the one that sends instead of being rebuilt per call (the divergence this
+  deferral existed to close).
+- `OAuth::AuthContext` carries the `api_base` the exchange named, and
+  `CopilotConfig.from_auth` prefers it; `Client#authenticate` keeps an explicitly
+  named base, as upstream's `authenticate` does. `oauth_authenticate` keeps the
+  prior name and stores the signed-in configuration.
+- `OpenAiWire`/`ChatWire`/`Responses` gained `with_api_key`, the immutable
+  equivalent of upstream's stored `provider.api_key` field: a wire reloads
+  without its credential, so a host supplies it again.
+- The cell `a_manual_copilot_wrapper_keeps_its_envelope_after_deserialization`
+  passes in `spec/crig/providers/copilot/wire_spec.cr` (both routes, one
+  `Authorization`, the edits intent), beside the `CopilotConfig` storage cell.
+  The six provider specs stay green (`copilot_wire_model_spec.cr`,
+  `responses_native_model_spec.cr`, `session_env_spec.cr`,
+  `copilot_headers_spec.cr`, `copilot_credential_redaction_spec.cr`,
+  `copilot/auth_spec.cr`).
+
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
 1. **Legacy model stream API** (Phase 6 slice 29): pinned shared `Model<Responses>::stream`
@@ -105,16 +138,17 @@ is the one that noticed.
    `InputItem`'s issuer/positional serialization, `responses_api/request_builder.cr` and the
    public typed `CompletionRequest`/WebSocket request path. Keep the native wire/media/tool
    suites and the listed `responses_*` specs green.
-3. **Copilot configuration/wire API storage** (Phase 6 slice 24): pinned
-   `providers/copilot/wire.rs::{CopilotConfig,CopilotWire,from_auth}` and the manual-wrapper
-   serde cell replace the public Client/CompletionModel/builder stand-ins; rebuilding the
-   model per call is not an accepted divergence. Keep the `copilot/*_spec.cr` set green.
-4. **Remaining checklist items**: `chatgpt`/`copilot` auth collapse (#2667, record the wasm
+3. **Remaining checklist items**: `chatgpt`/`copilot` auth collapse (#2667, record the wasm
    fork divergence and move the device records to `internal/auth/device.rs`), and
    `llamacpp` extension/options wiring with its folded `completion/tests.rs`.
 
 ## Evidence
 
+- Gates at the 8E commit: `make format`, `make lint` (793 files), `make test` (5,487
+  examples), `make inventory` (4,066 rows; 3,638 ported / 167 divergences / 261 missing;
+  ceiling 257), plus `crystal build src/crig.cr --no-codegen`.
+- 8E specs: `spec/crig/providers/copilot/wire_spec.cr`; the six Copilot provider
+  specs and `small_providers_spec.cr` stay green.
 - Gates at the 8D commit: `make format`, `make lint` (791 files), `make test` (5,485
   examples), `make inventory` (4,066 rows; 3,637 ported / 167 divergences / 262 missing;
   ceiling 257; the ratchet in `ledger_triage_spec.cr` moved with it), plus `crystal build src/crig.cr --no-codegen`.

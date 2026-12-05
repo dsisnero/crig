@@ -478,6 +478,13 @@ module Crig
               )
             end
 
+            # This wire with `api_key` as its credential: a stored wire reloads
+            # without one, so a host supplies it again (upstream stores the
+            # provider's `api_key` field, which a reload replaces).
+            def with_api_key(api_key : String | Crig::Wire::Secret) : self
+              copy(provider: @provider.with_api_key(api_key))
+            end
+
             # The stored form (upstream's derive): the configuration, the model
             # and the wire's three options. A wrapping host's headers are not
             # part of it — a session token is a credential and upstream's
