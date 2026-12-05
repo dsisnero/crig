@@ -197,18 +197,12 @@ module Crig
             end
 
             # The request to send for `request` in `mode`.
-            #
-            # A request into a dialect that does not accept provider file ids
-            # is refused here, before anything is sent: dropping the document
-            # would turn a legible local error into an opaque gateway 400.
             def encode(request : Op::Request, mode : Crig::Wire::Mode) : Payload
               # Crystal's request carries the request target; the host lives
               # with the transport that opens the connection.
               http_request = HTTP::Request.new("POST", URI.parse(uri).request_target)
               http_request.headers["Content-Type"] = "application/json"
               apply_envelope(request, http_request.headers)
-
-              self.class.refuse_file_ids!(request) unless quirks.accepts_file_ids?
 
               target = replay_target
               has_result = request.chat_history.any? { |message| message.content.any? { |part| part.is_a?(Crig::Completion::UserContent) && part.kind.tool_result? } }
@@ -261,36 +255,6 @@ module Crig
             # The decoder for one reply from this dialect.
             def decoder : Crig::Wire::Decoder(Op, ChatEvent, Frame, Writer)
               StreamDecoder.new(quirks)
-            end
-
-            # Refuse a document or image that is only a provider file id
-            # (upstream `refuse_file_ids`). The message names OpenRouter, the
-            # dialect the refusal was written for; it is the only dialect on
-            # this wire that rejects file ids.
-            def self.refuse_file_ids!(request : Crig::Operation::Completion::Request) : Nil
-              request.chat_history.each do |message|
-                next unless message.role.user?
-
-                message.content.each do |part|
-                  next unless content = part.as?(Crig::Completion::UserContent)
-
-                  case content.kind
-                  in .document?
-                    document = content.document
-                    refuse_file_id! if document && document.data.kind.file_id?
-                  in .image?
-                    image = content.image
-                    refuse_file_id! if image && image.data.kind.file_id?
-                  in .text?, .audio?, .video?, .tool_result?
-                  end
-                end
-              end
-            end
-
-            private def self.refuse_file_id! : Nil
-              raise Crig::EncodeError.request(
-                "Provider file IDs are not supported for OpenRouter document inputs"
-              )
             end
 
             # Sanitize tool schemas for strict mode and send `strict: true`.

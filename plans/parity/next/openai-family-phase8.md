@@ -1,15 +1,15 @@
 # Phase 8 record: the OpenAI family
 
-**Status: 8A–8C complete (2026-12-04). 8D (the Chat wire corpus) and the phase's
-registered deferrals remain.** Pin: rig-core v0.44.0
+**Status: 8A–8D complete (2026-12-05). The phase's registered deferrals
+remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
 
 Read `../../parity.md` **Where we are** / **Pick up here**, run the four gates with
-`CRYSTAL_CACHE_DIR` off the repo volume, then execute 8D. Never stage the unrelated
-`.env.enc.json` or `shard.lock` changes. The family's checklist and deferrals live in
-`../../v44.md` Phase 8.
+`CRYSTAL_CACHE_DIR` off the repo volume, then start the first registered deferral.
+Never stage the unrelated `.env.enc.json` or `shard.lock` changes. The family's
+checklist and deferrals live in `../../v44.md` Phase 8.
 
 ## 8A — surface reconciliation (complete)
 
@@ -53,55 +53,43 @@ stale, so no behavior changed.
   `user_parts_take_their_wire_shapes`; `mixed_user_content_spec.cr` has the string-form
   result cell; the five `wire/chat/request_tests.rs` rows are `ported`.
 
-## 8D — the Chat wire corpus (next)
+## 8D — the Chat wire corpus (complete)
 
-Both groups exercise the native path built in 8C. Port implementation to check first:
-`wire/chat/reported.cr` (whole-block citations and reported USD costs), `wire/chat/decoder.cr`
-and `wire/chat/stream_decoder.cr`; reply frames go through the production wire, request
-bodies through `openai_chat_body` / a driver encode.
+Both pinned test files are ported on the native path, in
+`spec/crig/providers/openai/wire/{chat_reported,chat_wire_corpus}_spec.cr`.
 
-**A. `providers/openai/wire/chat/reported/tests.rs` — 12 cells** (all `missing`):
-`perplexity_cites_its_url_list_and_reports_its_cost`,
-`a_perplexity_stream_cites_its_url_list_once`,
-`a_cited_turn_replays_unchanged`, `venice_cites_its_web_search_and_reports_its_cost`,
-`a_venice_stream_reports_its_cost`,
-`openrouter_reports_its_cost_on_both_reply_shapes`,
-`url_citations_cite_the_whole_text_on_both_reply_shapes`,
-`mistral_references_cite_the_text_before_them`, `zai_cites_its_web_search`,
-`xai_cost_ticks_are_dollars`, `a_gateways_cost_chunk_is_the_turns_cost`,
-`a_top_level_cost_reads_as_a_string_or_a_number`.
+**A. `providers/openai/wire/chat/reported/tests.rs` — 12 cells.** The recorded
+cells read the pin's corpus in place through `Crig::Cassette` (Perplexity,
+Venice, OpenRouter); the shapes no recording carries are hand-built frames. Every
+cell that can be checked both ways folds the stream, refolds the unary document
+it rebuilds, and asserts both give the same citations and cost. Cost coverage:
+Perplexity's split `usage.cost`, Venice's top-level `cost.usd` (both shapes),
+OpenRouter's `usage.cost` (both shapes), xAI's `cost_in_usd_ticks`, a gateway's
+string `cost` chunk, and `Reported.cost`'s string/number/absent top-level reads.
 
-- Recorded replies/streams: the pin's corpus at
-  `vendor/rig/crates/rig-cassette/fixtures/cassettes/{perplexity,venice,openrouter}/…`
-  (e.g. `perplexity/agent/completion_smoke`,
-  `perplexity/raw_stream_capture_matrix/stream_raw_exposes_terminal_usage_and_object`).
-  The port reads the vendor corpus in place through `Crig::Cassette`
-  (`spec/support/cassette/corpus.cr`; `Crig::Cassette.load(name)`, and
-  `Crig::Cassette.replay` for a client). A recording the pin stops carrying gets a local
-  copy under `spec/cassettes/` (see its README) — do not delete the cell.
-- The cells without a recording (the url_citation shapes, Mistral `reference` chunks,
-  Z.AI `web_search`, xAI `cost_in_usd_ticks`, a gateway's top-level `cost`) are hand-built
-  frames, like the existing `spec/support/openai_chat_stream.cr` helpers
-  (`chat_text`/`chat_call`/`chat_finish`).
-- Each cell checks the streamed fold and the unary document it rebuilds give the same
-  citations and cost.
+**B. `providers/openai/wire/chat/tests.rs` — the 10 unported cells plus
+`an_invented_call_field_replays_and_an_invented_message_field_does_not`.** The
+`[DONE]` finish policy (five cells) builds its gateway with the pinned
+`Chat::Quirks#done_without_finish_reason`, added here because the pinned cell
+constructs the dialect that way. `a_gateway_may_answer_with_a_bare_string` was
+already `ported` (`chat_unary_body_spec.cr`, `chat_mira_replay_spec.cr`), so it
+is not restated. The rebuilt-document cell reads the recorded stream rather than
+a hand-built one, and the replays of invented fields adapt the history without
+tools, as the pinned cell does.
 
-**B. `providers/openai/wire/chat/tests.rs` — 11 cells** (all `missing`):
-`the_done_sentinel_without_a_finish_fails`, `the_done_quirk_ends_a_text_turn_as_a_stop`,
-`the_done_quirk_ends_a_tool_call_turn_as_tool_calls`,
-`the_done_quirk_still_fails_a_stream_with_no_chunk`,
-`the_done_quirk_does_not_end_a_stream_without_the_sentinel`,
-`a_gateway_may_answer_with_a_bare_string`, `the_streamed_raw_reads_back_as_the_unary_document`,
-`openrouter_gets_a_placeholder_for_a_file_id_document`,
-`a_streamed_reasoning_detail_keeps_its_id_format_and_kind`,
-`foreign_call_ids_are_normalized_the_way_pi_does`,
-`malformed_and_unknown_calls_are_never_dropped_silently`.
+**Retirement: `refuse_file_ids`.** The pinned cell
+`openrouter_gets_a_placeholder_for_a_file_id_document` proves v0.44 leaves an
+unsendable document as the history placeholder
+(`completion::history::DOCUMENT_UNSENDABLE`) instead of refusing the request.
+`v44_delta_symbols.tsv` already records the symbol `removed`, so `ChatWire` no
+longer raises `Crig::EncodeError`: the refusal and the `chat_encode_spec.cr`
+cell that pinned it are deleted.
 
-- The done-quirk family is partly covered already (`spec/crig/providers/openai/wire/chat/
-  native_decoder_spec.cr` builds `Quirks.new(done_without_finish_reason: true)`), so start
-  from what exists and close each row only with a cell that asserts the pinned behavior.
-- The recorded pairs come from the same vendor corpus; the rest are the
-  `openai_chat_stream.cr` frame helpers.
+**Harness fix.** `extension_encoded_body` now encodes the value
+`Operation::Completion#prepare` returns. `CompletionRequest` is a struct, so the
+previous `prepare(request, wire)` call discarded the prepared copy and every
+cell using the helper encoded an unprepared request. The OpenRouter file-id cell
+is the one that noticed.
 
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
@@ -127,6 +115,13 @@ bodies through `openai_chat_body` / a driver encode.
 
 ## Evidence
 
+- Gates at the 8D commit: `make format`, `make lint` (791 files), `make test` (5,485
+  examples), `make inventory` (4,066 rows; 3,637 ported / 167 divergences / 262 missing;
+  ceiling 257; the ratchet in `ledger_triage_spec.cr` moved with it), plus `crystal build src/crig.cr --no-codegen`.
+- 8D specs: `spec/crig/providers/openai/wire/chat_reported_spec.cr` (the 12
+  `reported/tests.rs` cells) and
+  `spec/crig/providers/openai/wire/chat_wire_corpus_spec.cr` (the 11 remaining
+  `chat/tests.rs` cells); `chat_encode_spec.cr` lost the retired refusal cell.
 - Gates at the 8C commit: `make format`, `make lint` (791 files), `make test` (5,463
   examples), `make inventory` (4,066 rows; 3,614 ported / 167 divergences / 285 missing;
   ceiling 280), plus `crystal build src/crig.cr --no-codegen`.

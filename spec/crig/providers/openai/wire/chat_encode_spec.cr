@@ -119,31 +119,6 @@ describe Crig::Providers::OpenAI::Wire::Chat::ChatWire do
     body["top_p"].as_f.should eq(0.5)
   end
 
-  it "refuses a document that is only a provider file id where the dialect does not accept one" do
-    with_file_id = Crig::Completion::Request::CompletionRequest.new(
-      chat_history: [
-        Crig::Completion::Message.new(
-          Crig::Completion::Message::Role::User, [
-          Crig::Completion::UserContent.document_file_id("file-abc")
-            .as(Crig::Completion::UserContent | Crig::Completion::AssistantContent),
-        ].map { |part| part.as(Crig::Completion::UserContent | Crig::Completion::AssistantContent) },
-        ),
-      ],
-    )
-
-    error = expect_raises(Crig::EncodeError) do
-      chat_wire(
-        model: "openai/gpt-4o",
-        quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.openrouter,
-      ).encode(with_file_id, Crig::Wire::Mode::Unary)
-    end
-    error.message.to_s.should contain("Provider file IDs are not supported for OpenRouter document inputs")
-
-    # Every other dialect on this wire accepts them, so the refusal is
-    # OpenRouter's and not the wire's.
-    chat_wire(model: "gpt-4.1-nano").encode(with_file_id, Crig::Wire::Mode::Unary)
-  end
-
   it "reports the endpoint it addresses" do
     wire = chat_wire(model: "gpt-4.1-nano")
     encoded = wire.encode(chat_prompt, Crig::Wire::Mode::Unary)

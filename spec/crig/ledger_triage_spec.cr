@@ -392,7 +392,9 @@ require "../spec_helper"
 # shared finish vocabulary cells.
 # Then 285 -> 280 with feature 8C: the Chat request-corpus cells on the native
 # body builder.
-private LEDGER_UNTRIAGED_LIMIT = 280
+# Then 280 -> 257 with feature 8D: the 12 Chat `reported` cells and the 11
+# remaining Chat `tests.rs` cells.
+private LEDGER_UNTRIAGED_LIMIT = 257
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

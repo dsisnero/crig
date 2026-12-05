@@ -41,14 +41,15 @@ def extension_body(
 end
 
 # The JSON body `wire` itself encodes for `request` in `mode`, as the driver
-# prepares and encodes it.
+# prepares and encodes it (upstream `encoded_body`). A prepared request is a
+# value, so the prepared copy is what gets encoded.
 def extension_encoded_body(
   wire,
   request : Crig::Completion::Request::CompletionRequest,
   mode : Crig::Wire::Mode,
 ) : JSON::Any
-  Crig::Operation::Completion.new.prepare(request, wire)
-  encoded = wire.encode(request, mode).as(Crig::Wire::Encoded)
+  prepared = Crig::Operation::Completion.new.prepare(request, wire)
+  encoded = wire.encode(prepared, mode).as(Crig::Wire::Encoded)
   bytes = encoded.body.bytes
   raise "a completion wire's request carries a multipart body" if bytes.nil?
 
@@ -97,10 +98,50 @@ def extension_streamed_reply(
   stream.finish
 end
 
-# The frames a hand-built chat stream states, one chunk per entry (upstream
-# `chat_stream`).
+# The frames a hand-built chat stream states, one chunk per entry. Upstream's
+# `chat_stream` appends the `[DONE]` terminator to the body it builds; here the
+# caller states it, because a cell may pin a stream that stops without it.
 def extension_chat_stream(chunks : Array(String)) : Array(Crig::HttpClient::WireFrame)
   chunks.map { |chunk| Crig::HttpClient::WireFrame.text(chunk) }
+end
+
+# A Chat Completions reply holding one assistant text, with `extra` merged over
+# it, for a provider no recording covers (upstream `chat_reply`). The usage is
+# the reply's own counter, so a cell that reports only a cost keeps the tokens
+# beside it.
+def extension_chat_reply(extra : JSON::Any) : String
+  reply = JSON.parse(<<-JSON)
+    {"id":"reply-1","object":"chat.completion","created":0,"model":"model",
+     "choices":[{"index":0,"finish_reason":"stop",
+                 "message":{"role":"assistant","content":"pong"}}],
+     "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}
+    JSON
+  extension_merge(reply, extra)
+  reply.to_json
+end
+
+# Upstream's test merge: an object merges key by key, an array merges by index
+# with the entries past its end appended, and any other value replaces the one
+# it is merged over. Returns the merged value, which a parent stores back.
+private def extension_merge(into : JSON::Any, over : JSON::Any) : JSON::Any
+  if (into_fields = into.as_h?) && (over_fields = over.as_h?)
+    over_fields.each do |key, value|
+      existing = into_fields[key]?
+      into_fields[key] = existing ? extension_merge(existing, value) : value
+    end
+    into
+  elsif (into_items = into.as_a?) && (over_items = over.as_a?)
+    over_items.each_with_index do |value, index|
+      if existing = into_items[index]?
+        into_items[index] = extension_merge(existing, value)
+      else
+        into_items << value
+      end
+    end
+    into
+  else
+    over
+  end
 end
 
 # The request the reply cells send: the reply is what they read, so it only has

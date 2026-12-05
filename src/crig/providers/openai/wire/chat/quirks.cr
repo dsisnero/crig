@@ -237,6 +237,22 @@ module Crig
             def self.azure : self
               new(routing: Routing::AzureDeployment)
             end
+
+            # These quirks for a gateway whose streams omit `finish_reason`: a
+            # `[DONE]` after at least one chunk ends the turn as a tool call
+            # when the reply holds one and a stop otherwise. A cut-off stream
+            # that still sends `[DONE]` then reads as complete, so set this only
+            # for a gateway known to omit the field (upstream
+            # `Quirks::done_without_finish_reason`).
+            def done_without_finish_reason : self
+              copy = self
+              copy.done_without_finish_reason = true
+              copy
+            end
+
+            protected def done_without_finish_reason=(value : Bool) : Nil
+              @done_without_finish_reason = value
+            end
           end
         end
       end

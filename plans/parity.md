@@ -6,29 +6,30 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 8C — the typed Chat request carrier retired
-  (2026-12-04): `ChatWire#encode` builds its body through the new
-  `Chat::Body.build` (the pinned `chat.rs::base`), and the typed
-  `CompletionRequest`/`OpenAIRequestParams`/`from_converted_history`/
-  `merge_function_tools`/`refuse_tools_on_reasoning_chat!` are gone with their
-  cells migrated to the vendor API. 8B landed the shared merge/finish corpus;
-  8A reconciled the family's config/auth/modality/route surface.
-- **Current focus:** Phase 8 — the OpenAI family. The typed Chat carrier is
-  retired and its request corpus is signed off; what remains is the
-  `wire/chat/{reported,tests}` corpus, then the registered deferrals (legacy
-  model stream API, typed Responses API, Copilot storage).
-- **Next up:** **8D — the Chat wire corpus.** Follow the Phase 8 checklist: the
-  12 `wire/chat/reported/tests.rs` recorded/both-route cells and the 11
-  `wire/chat/tests.rs` cells on the native body builder, then the family's
-  registered deferrals (legacy model stream API, typed Responses API, Copilot
-  storage).
+- **Last landed:** feature 8D — the Chat wire corpus (2026-12-05): the 12
+  `wire/chat/reported/tests.rs` and the 11 remaining `wire/chat/tests.rs` cells
+  are ported, the pinned `Chat::Quirks#done_without_finish_reason` builder
+  landed with the lenient gateway cells, and the v0.43 `refuse_file_ids`
+  refusal (removed upstream in v0.44) is retired with the cell that pinned it.
+  8C retired the typed Chat request carrier; 8B landed the shared merge/finish
+  vocabulary; 8A reconciled the family's config/auth/modality/route surface.
+- **Current focus:** Phase 8 — the OpenAI family. Its checklist and corpus are
+  closed; what remains is the four registered deferrals (legacy model stream
+  API, typed Responses API, Copilot storage, `chatgpt`/`copilot` auth collapse +
+  `llamacpp` wiring).
+- **Next up:** **8E — the Copilot configuration/wire API storage** ([v44.md
+  Phase 8](v44.md#phase-8--openai-family), Phase 6 slice 24): adopt
+  `providers/copilot/wire.rs::{CopilotConfig,CopilotWire,from_auth}` and the
+  manual-wrapper serde cell over the public Client/CompletionModel/builder
+  stand-ins, keeping the `copilot/*_spec.cr` set green.
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
-  Phase 8 is in progress; Phases 9–16 wait. Fixture extraction belongs to the
-  phase needing each fixture. The detailed phase roll-up is linked below.
+  Phase 8's checklist is complete and its deferrals are in progress; Phases
+  9–16 wait. Fixture extraction belongs to the phase needing each fixture. The
+  detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,614 ported / 167 intentional divergences /
-  285 missing; triage ceiling 280. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,637 ported / 167 intentional divergences /
+  262 missing; triage ceiling 257. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -38,7 +39,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
-| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8C landed; 8D (the Chat wire corpus) and the registered deferrals remain |
+| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8D landed (checklist and Chat corpus closed); the four registered deferrals remain |
 | [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **complete** — 7A–7E: stream/transcript contract, bus writer, slot retirement, agent items, runtime envelope + malformed dispatch |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
@@ -59,30 +60,32 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-04:** Phases 6 and 7 are complete and Phase 8 has
-landed 8A–8C (surface reconciliation, shared merge/finish vocabulary, typed Chat
-carrier retirement). The tree holds one `CallId` identity, canonical reasoning
-storage, the native Responses socket fold, one structured-output policy, a
-writer-only `Streaming::Part`, a fold-owned bus writer, one indexed writer
-protocol, the agent stream's pinned item vocabulary and JSON door, the pinned run
-envelope and the malformed-call policy, and the Chat wire's native body builder;
-both global guards pass with empty pending lists. Read
-[the Phase 8 record](parity/next/openai-family-phase8.md) first, then
-[the Phase 7 record](parity/next/stream-transcript-phase7.md) and
-[the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for evidence and
-the registered Phase 9 debt.
+**Active checkpoint — 2026-12-05:** Phases 6 and 7 are complete and Phase 8 has
+landed 8A–8D: surface reconciliation, the shared merge/finish vocabulary, the
+typed Chat carrier retirement and the whole Chat wire corpus (`reported` and
+`tests`), which retired the v0.43 file-id refusal the pin removed. The tree holds
+one `CallId` identity, canonical reasoning storage, the native Responses socket
+fold, one structured-output policy, a writer-only `Streaming::Part`, a fold-owned
+bus writer, one indexed writer protocol, the agent stream's pinned item
+vocabulary and JSON door, the pinned run envelope and the malformed-call policy,
+the Chat wire's native body builder and its citation/cost corpus; both global
+guards pass with empty pending lists. Read
+[the Phase 8 record](parity/next/openai-family-phase8.md) first, then the
+[Phase 7](parity/next/stream-transcript-phase7.md) and
+[Phase 6](parity/next/core-storage-phase6-signoff.md) records.
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
 interfaces in the same feature; compatibility-retention notes describe debt.
 Preserve unrelated `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 8D — the Chat wire corpus** (see above). Full-width
-provider JSON/Usage and strict media replies remain Phase 9; nested effect
-history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay missing.
+**Pick up next: the Phase 8 deferrals, starting with Copilot storage** (see
+above). Full-width provider JSON/Usage and strict media replies remain Phase 9;
+nested effect history Phase 14; missing SDKs Phase 15; both Gemini `usage_of`
+rows stay missing.
 
-All four gates and the no-codegen build pass: 791 lint files, 5,463 examples,
-4,066 inventory rows (3,614 ported / 167 divergences / 285 missing; ceiling
+All four gates and the no-codegen build pass: 791 lint files, 5,485 examples,
+4,066 inventory rows (3,637 ported / 167 divergences / 262 missing; ceiling
 280). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
 temp directory); see [Environment](parity/reference/environment.md).
 
@@ -111,7 +114,7 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8A — OpenAI family surface reconciliation** | **complete** — auth/config/modality/route declarations triaged to their existing port, `[DONE]` quirk and gateway user agent confirmed |
 | **8B — Shared Chat merge and finish vocabulary** | **complete** — the ten `dto` merge rules and the two compat finish cells pass; the compat module owns the shared vocabulary |
 | **8C — Typed Chat carrier retirement** | **complete** — native `Chat::Body.build` in the wire, the typed carrier and its GPT-6 guard deleted, and the request corpus signed off |
-| **8D — Chat wire corpus** | **next** — the 12 `wire/chat/reported/tests.rs` recorded/both-route cells and the 11 `wire/chat/tests.rs` cells on the native path, then the registered deferrals (legacy model stream API, typed Responses API, Copilot storage, auth collapse, llamacpp wiring) |
+| **8D — Chat wire corpus** | **complete** — the 12 `wire/chat/reported/tests.rs` cells and the 11 remaining `wire/chat/tests.rs` cells; the `[DONE]`-quirk builder landed and the v0.43 file-id refusal retired |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 
@@ -122,8 +125,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **791 lint files; 5,463 examples; 4,066 inventory rows**
-(3,614 ported / 167 divergences / 285 missing; triage ceiling 280).
+Last measured green: **791 lint files; 5,485 examples; 4,066 inventory rows**
+(3,637 ported / 167 divergences / 262 missing; triage ceiling 257).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
