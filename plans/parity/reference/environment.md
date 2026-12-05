@@ -12,7 +12,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (3,172 ported / 724 missing)
+make inventory               # green: 4,066 rows (3,614 ported / 285 missing)
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on

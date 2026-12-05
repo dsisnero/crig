@@ -38,6 +38,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
+| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8C landed; 8D (the Chat wire corpus) and the registered deferrals remain |
 | [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **complete** — 7A–7E: stream/transcript contract, bus writer, slot retirement, agent items, runtime envelope + malformed dispatch |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
@@ -59,14 +60,17 @@ small test batches are checkpoints within a feature, not separate work stages.
 ### Pick up here (next session)
 
 **Active checkpoint — 2026-12-04:** Phases 6 and 7 are complete and Phase 8 has
-begun. The tree holds one `CallId` identity, canonical reasoning storage, the
-native Responses socket fold, one structured-output policy, a writer-only
-`Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, the
-agent stream's pinned item vocabulary and JSON door, the pinned run envelope and
-the malformed-call policy; both global guards pass with empty pending lists.
-Read [the Phase 7 record](parity/next/stream-transcript-phase7.md) and
-[the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for evidence
-and the registered Phase 9 debt.
+landed 8A–8C (surface reconciliation, shared merge/finish vocabulary, typed Chat
+carrier retirement). The tree holds one `CallId` identity, canonical reasoning
+storage, the native Responses socket fold, one structured-output policy, a
+writer-only `Streaming::Part`, a fold-owned bus writer, one indexed writer
+protocol, the agent stream's pinned item vocabulary and JSON door, the pinned run
+envelope and the malformed-call policy, and the Chat wire's native body builder;
+both global guards pass with empty pending lists. Read
+[the Phase 8 record](parity/next/openai-family-phase8.md) first, then
+[the Phase 7 record](parity/next/stream-transcript-phase7.md) and
+[the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for evidence and
+the registered Phase 9 debt.
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
 interfaces in the same feature; compatibility-retention notes describe debt.
@@ -107,7 +111,7 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8A — OpenAI family surface reconciliation** | **complete** — auth/config/modality/route declarations triaged to their existing port, `[DONE]` quirk and gateway user agent confirmed |
 | **8B — Shared Chat merge and finish vocabulary** | **complete** — the ten `dto` merge rules and the two compat finish cells pass; the compat module owns the shared vocabulary |
 | **8C — Typed Chat carrier retirement** | **complete** — native `Chat::Body.build` in the wire, the typed carrier and its GPT-6 guard deleted, and the request corpus signed off |
-| **8 — OpenAI family** | Next: retire the typed Chat request carrier with its corpus, then the registered deferrals |
+| **8D — Chat wire corpus** | **next** — the 12 `wire/chat/reported/tests.rs` recorded/both-route cells and the 11 `wire/chat/tests.rs` cells on the native path, then the registered deferrals (legacy model stream API, typed Responses API, Copilot storage, auth collapse, llamacpp wiring) |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 
@@ -118,7 +122,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **790 lint files; 5,411 examples; 4,066 inventory rows**.
+Last measured green: **791 lint files; 5,463 examples; 4,066 inventory rows**
+(3,614 ported / 167 divergences / 285 missing; triage ceiling 280).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -149,18 +154,16 @@ current code or a compiler failure calls for it.
 Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
 [release-maintenance reference](parity/reference/release-maintenance.md).
 
-### Last landed (recent; the full history is `git log --oneline`)
+### Last landed
 
-Codex Responses landed in slice 26; Azure Responses in slice 25.
-Copilot Responses/public-driver adoption landed in slice 24; OpenAI Responses
-started the queue in slice 21.
-Completed-slice evidence is in Phase 6 of [v44.md](v44.md); older evidence is in
-the [history index](parity/history/README.md).
+`git log --oneline` is the history. The live feature is named in **Pick up here**
+and in [the Phase 8 record](parity/next/openai-family-phase8.md).
 
 ## Session continuity
 
 1. Read **Where we are**, **Pick up here**, and **Gate baseline**. Open the
-   current Phase 6 checklist/deferrals in `v44.md`; follow other links as needed.
+   current phase's record (Phase 8 today) and its checklist/deferrals in
+   `v44.md`; follow other links as needed.
 2. Check `git status` and `git log --oneline -10`. Preserve unrelated
    `.env.enc.json` and `shard.lock` changes; never stage them.
 3. Sweep the feature with `chiasmus_search`, read the hits and the ledger's
