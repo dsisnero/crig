@@ -6,26 +6,28 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 7E — the persisted runtime envelope and the
-  malformed-dispatch policy (2026-12-04), which completes Phase 7. `AgentRun`
-  writes and reads the pinned `RUN_FORMAT` 2 envelope with raw-token dispatch
-  (full-width stored offsets survive), and a known-name malformed call reaches
-  the invalid-call hook and the consecutive-malformed cap before it is answered
-  — never executed. 7A–7D landed the same day.
-- **Current focus:** Phase 7 is signed off. Public streams, the bus writer, the
-  one indexed protocol and the runtime contract are complete; the next phase is
-  the OpenAI family (Phase 8).
-- **Next up:** **Phase 8 — OpenAI family.** Read the Phase 8 checklist in
-  `plans/v44.md`: the family's remaining request/auth/quirk work, the typed Chat
-  wire vehicle's cells, and this phase's registered deferrals (the shared native
-  user-part bridge, the legacy model stream API, the typed Responses API).
-- **Phase status:** Phases 0–6 are complete with their registered deferrals;
-  Phase 7 is complete with its registered deferrals; Phases 8–16 wait. Fixture
-  extraction belongs to the phase needing each fixture. The detailed phase roll-up is linked below.
+- **Last landed:** feature 8A — the OpenAI family's config/auth/modality/route
+  reconciliation (2026-12-04): twenty declaration rows triaged as already
+  ported with their files and cells, the `[DONE]` quirk and the gateway user
+  agent confirmed against the pin. Feature 7E (the run envelope and the
+  malformed-call dispatch policy) completed Phase 7 the same day.
+- **Current focus:** Phase 8 — the OpenAI family. Its config/auth/modality/route
+  surface is reconciled; what remains is the corpus with the typed Chat
+  carrier's retirement, then the registered deferrals (user-part bridge, legacy
+  model stream API, typed Responses API, Copilot storage, compat-wire thoughts).
+- **Next up:** **8B — retire the typed Chat request carrier.** Follow the Phase 8
+  checklist. Replace `from_openai_request_params`/`from_converted_history`
+  (with its `refuse_tools_on_reasoning_chat!` guard and `merge_function_tools`
+  default) by the native `ChatWire` request path, migrate
+  `spec/crig/providers/openai/gpt6_chat_tools_spec.cr` to the vendor API, and
+  port the `wire/chat/{reported,request_tests}` cells on the native path.
+- **Phase status:** Phases 0–7 are complete with their registered deferrals;
+  Phase 8 is in progress; Phases 9–16 wait. Fixture extraction belongs to the
+  phase needing each fixture. The detailed phase roll-up is linked below.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**,
   `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,577 ported / 167 intentional divergences /
-  322 missing; triage ceiling 317. Generated manifests: 2,688 API items and
+- **Inventory:** 4,066 rows — 3,597 ported / 167 intentional divergences /
+  302 missing; triage ceiling 297. Generated manifests: 2,688 API items and
   1,378 tests. Missing rows can lag implementation; read their source/spec refs.
 - **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
 
@@ -55,16 +57,15 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-04:** Phases 6 and 7 are complete (7A–7E): one
-`CallId` identity everywhere, canonical reasoning storage, the native Responses
-socket fold, no message-id axis, one structured-output policy, a writer-only
-`Streaming::Part`, a fold-owned bus writer carrying the reply's origin, one
-indexed writer protocol with the legacy slot API retired, the agent stream's
-pinned item vocabulary and JSON door, the pinned run envelope and the
-malformed-call dispatch policy. Both global guards pass with an empty pending
-list. Read [the Phase 7 record](parity/next/stream-transcript-phase7.md) and
-[the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for the
-evidence and the registered Phase 8/9 debt.
+**Active checkpoint — 2026-12-04:** Phases 6 and 7 are complete and Phase 8 has
+begun. The tree holds one `CallId` identity, canonical reasoning storage, the
+native Responses socket fold, one structured-output policy, a writer-only
+`Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, the
+agent stream's pinned item vocabulary and JSON door, the pinned run envelope and
+the malformed-call policy; both global guards pass with empty pending lists.
+Read [the Phase 7 record](parity/next/stream-transcript-phase7.md) and
+[the Phase 6 record](parity/next/core-storage-phase6-signoff.md) for evidence
+and the registered Phase 9 debt.
 
 **History — 2026-12-03:** feature 6B.5 landed native Interactions
 new/stored/resumed HTTP, indexed history/options, real agent feedback, exact
@@ -84,8 +85,8 @@ replies remain Phase 9; nested effect history remains Phase 14; missing SDKs
 remain Phase 15. Both Gemini usage_of rows stay missing for the numeric boundary.
 
 All four gates and the no-codegen build pass: 790 lint files, 5,451 examples,
-4,066 inventory rows (3,577 ported / 167 divergences / 322 missing; ceiling
-317). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
+4,066 inventory rows (3,597 ported / 167 divergences / 302 missing; ceiling
+297). Keep the compiler cache off the repo volume (`CRYSTAL_CACHE_DIR` under a
 temp directory); see [Environment](parity/reference/environment.md).
 
 ### Work size and execution rule
@@ -110,7 +111,8 @@ resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **7C — Slot writer retirement** | **complete** — the slot/pending writer, its `Wire::Out` doors and the v0.43-only `Pending`/`Seal`/`IfMalformed` types deleted; spec decoders on the indexed protocol |
 | **7D — Agent stream item contracts** | **complete** — pinned item members with their JSON door, `PromptResponse`/`StreamedAssistantContent` wire forms, runner call/result/retry reporting and the non-exhaustive guards |
 | **7E — Runtime envelope and malformed dispatch** | **complete** — the pinned `RUN_FORMAT` 2 envelope with raw-token dispatch, the invalid-call hook for malformed calls and the consecutive-malformed cap |
-| **8 — OpenAI family** | Next: see the Phase 8 checklist and the family's registered deferrals |
+| **8A — OpenAI family surface reconciliation** | **complete** — auth/config/modality/route declarations triaged to their existing port, `[DONE]` quirk and gateway user agent confirmed |
+| **8 — OpenAI family** | Next: retire the typed Chat request carrier with its corpus, then the registered deferrals |
 | **7–11 — Public stream/provider features** | Complete public stream/runtime contracts and whole provider-family options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — Retrieval/runtime/release features** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 

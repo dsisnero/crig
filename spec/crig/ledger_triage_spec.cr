@@ -386,7 +386,9 @@ require "../spec_helper"
 # the history restatement matrix.
 # Then 324 -> 317 with feature 7A: the stream/transcript contract, delivered
 # and the websocket conformance cells.
-private LEDGER_UNTRIAGED_LIMIT = 317
+# Then 317 -> 297 with feature 8A: the OpenAI family's auth/config/modality/
+# route declarations triaged against their existing port.
+private LEDGER_UNTRIAGED_LIMIT = 297
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
