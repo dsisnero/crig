@@ -1,6 +1,9 @@
 module Crig
   module Providers
     module Together
+      # Together AI's embedding model identifiers (upstream
+      # `providers/together/embedding.rs`, v0.44). The vectors themselves come
+      # back through the shared OpenAI-compatible embedding wire.
       BGE_BASE_EN_V1_5                = "BAAI/bge-base-en-v1.5"
       BGE_LARGE_EN_V1_5               = "BAAI/bge-large-en-v1.5"
       BERT_BASE_UNCASED               = "bert-base-uncased"
@@ -11,38 +14,10 @@ module Crig
       SENTENCE_BERT                   = "sentence-transformers/msmarco-bert-base-dot-v5"
       UAE_LARGE_V1                    = "WhereIsAI/UAE-Large-V1"
 
-      struct EmbeddingData
-        include JSON::Serializable
-
-        getter object : String
-        getter embedding : Array(Float64)
-        getter index : Int32
-
-        def initialize(@object : String, @embedding : Array(Float64), @index : Int32)
-        end
-      end
-
-      struct Usage
-        include JSON::Serializable
-
-        getter prompt_tokens : Int32
-        getter total_tokens : Int32
-
-        def initialize(@prompt_tokens : Int32, @total_tokens : Int32)
-        end
-      end
-
-      struct EmbeddingResponse
-        include JSON::Serializable
-
-        getter model : String
-        getter object : String
-        getter data : Array(EmbeddingData)
-
-        def initialize(@model : String, @object : String, @data : Array(EmbeddingData))
-        end
-      end
-
+      # Together's public embedding model: the shared OpenAI-compatible
+      # embedding wire on the client's transport. The reply's vectors are paired
+      # with the texts that were sent, and its usage comes from the reply's own
+      # counters.
       struct EmbeddingModel
         include Crig::Embeddings::EmbeddingModel
 
@@ -64,33 +39,7 @@ module Crig
         end
 
         def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          docs = texts.to_a
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "input" do
-                json.array do
-                  docs.each { |document| json.string(document) }
-                end
-              end
-            end
-          end
-
-          response = @client.post_json("/v1/embeddings", payload.to_json)
-          body = response.body
-          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(body)
-          envelope = ApiResponse(EmbeddingResponse).from_json_value(parsed) { |value| EmbeddingResponse.from_json(value.to_json) }
-          if error = envelope.error
-            raise Crig::Embeddings::EmbeddingError.new(error.message)
-          end
-          result = envelope.ok || raise Crig::Embeddings::EmbeddingError.new("Together response did not include a success payload")
-          raise Crig::Embeddings::EmbeddingError.new("Response data length does not match input length") unless result.data.size == docs.size
-
-          result.data.zip(docs).map do |embedding, document|
-            Crig::Embeddings::Embedding.new(document, embedding.embedding)
-          end
+          @client.embedding(@model, @ndims > 0 ? @ndims : nil).call(texts.to_a).embeddings
         end
       end
 

@@ -13,7 +13,7 @@ private def together_wire_body(
     provider: "together",
     base_url: Crig::Providers::Together::TOGETHER_AI_BASE_URL,
     quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.together,
-  ).chat(Crig::Providers::Together::LLAMA_3_70B_INSTRUCT_TURBO)
+  ).chat(Crig::Providers::Together::LLAMA_3_1_70B_INSTRUCT_TURBO)
   encoded = wire.encode(request, Crig::Wire::Mode::Unary)
   bytes = encoded.body.bytes || raise "a chat request body is bytes"
   JSON.parse(String.new(bytes))

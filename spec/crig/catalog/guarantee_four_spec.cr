@@ -59,12 +59,6 @@ private GUARANTEE4_UNCATALOGUED = %w[internal mira registry typesafeai]
 # fails until it is catalogued or this record says why not, and a constant that
 # becomes catalogued fails until the record shrinks.
 private GUARANTEE4_REGISTERED = {
-  # #2656: upstream deleted Together's 90 hand-written mirror constants in
-  # favour of the OpenAI-compatible wire. `plans/v44.md` Phase 11 retires them.
-  "together/completion.cr" => {
-    count:  90,
-    reason: "retired by #2656; plans/v44.md Phase 11 retires them",
-  },
   "mistral/completion.cr" => {
     count:  3,
     reason: "legacy ids upstream dropped; plans/v44.md Phase 11 re-points them",

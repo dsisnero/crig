@@ -3,43 +3,8 @@ require "http/client"
 module Crig
   module Providers
     module Together
-      struct TogetherExt
-      end
-
-      struct TogetherExtBuilder
-      end
-
-      struct ApiErrorResponse
-        include JSON::Serializable
-
-        getter error : String
-        getter code : String
-
-        def initialize(@error : String, @code : String)
-        end
-
-        def message : String
-          "Code `#{@code}`: #{@error}"
-        end
-      end
-
-      struct ApiResponse(T)
-        getter ok : T?
-        getter error : ApiErrorResponse?
-
-        def initialize(@ok : T? = nil, @error : ApiErrorResponse? = nil)
-        end
-
-        def self.from_json_value(value : JSON::Any, & : JSON::Any -> T) : self
-          hash = value.as_h
-          if hash["error"]? && hash["code"]?
-            new(error: ApiErrorResponse.from_json(value.to_json))
-          else
-            new(ok: yield value)
-          end
-        end
-      end
-
+      # The client builder (upstream `openai_vendor!`'s `new`/`from_env`): the
+      # credential and the base URL, then the client.
       struct ClientBuilder
         getter api_key : String?
         getter base_url : String
@@ -61,11 +26,17 @@ module Crig
         end
       end
 
+      # Together AI: its `TOGETHER` dialect configuration on the shared OpenAI
+      # client (upstream `openai_vendor!(openai::wire::TOGETHER, "Together AI")`).
+      # Every model it builds sends through the OpenAI-compatible wire; the
+      # provider-specific request rules live in the dialect's quirks.
       struct Client
         getter api_key : Crig::BearerAuth
         getter base_url : String
+        @inner : Crig::Providers::OpenAI::CompletionsClient
 
         def initialize(@api_key : Crig::BearerAuth, @base_url : String = TOGETHER_AI_BASE_URL)
+          @inner = Crig::Providers::OpenAI::CompletionsClient.new(config)
         end
 
         def self.new(api_key : String, base_url : String = TOGETHER_AI_BASE_URL) : self
@@ -85,19 +56,41 @@ module Crig
           new(input)
         end
 
-        def completion_model(model : String) : CompletionModel
-          CompletionModel.new(self, model)
-        end
-
-        # The configuration every wire this client builds comes from
-        # (upstream `OpenAIConfig`): the Together dialect, the credential and
-        # the base URL the client holds. It is data a host may store, and the
-        # credential is never written out.
+        # The configuration every wire this client builds comes from (upstream
+        # `OpenAIConfig`): the Together dialect, the credential and the base URL
+        # the client holds. It is data a host may store, and the credential is
+        # never written out.
         def config : Crig::Providers::OpenAI::OpenAIConfig
           Crig::Providers::OpenAI::OpenAIConfig.with_key(
             Crig::Providers::OpenAI::Wire::Dialects::TOGETHER,
             @api_key.token,
           ).with_base_url(@base_url)
+        end
+
+        # The chat-completions model for `model` on the dialect's wire (upstream
+        # `OpenAI::chat`).
+        def chat(model : String)
+          @inner.chat(model)
+        end
+
+        # The legacy completions model for `model` (upstream
+        # `OpenAI::completion`).
+        def completion(model : String)
+          @inner.completion(model)
+        end
+
+        # The embedding model for `model` (upstream `OpenAI::embedding`).
+        def embedding(model : String, ndims : Int32? = nil)
+          @inner.embedding(model, ndims)
+        end
+
+        # The models Together AI serves (upstream `OpenAI::list_models`).
+        def list_models : Crig::ModelList
+          @inner.list_models
+        end
+
+        def completion_model(model : String) : CompletionModel
+          CompletionModel.new(self, model)
         end
 
         def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
@@ -106,20 +99,6 @@ module Crig
 
         def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
           EmbeddingModel.new(self, model, ndims)
-        end
-
-        def post_json(path : String, body : String, headers : Hash(String, String) = {} of String => String) : HTTP::Client::Response
-          all_headers = HTTP::Headers{
-            "Authorization" => "Bearer #{@api_key.token}",
-            "Content-Type"  => "application/json",
-            "Accept"        => headers["Accept"]? || "application/json",
-          }
-          headers.each { |key, value| all_headers[key] = value }
-          HTTP::Client.exec("POST", build_uri(path), headers: all_headers, body: body)
-        end
-
-        def build_uri(path : String) : String
-          "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
         end
       end
     end

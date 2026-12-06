@@ -213,13 +213,6 @@ describe "Gemini native content encoding" do
   end
 end
 
-describe Crig::Providers::Together::ApiErrorResponse do
-  it "formats provider errors with the upstream code prefix" do
-    Crig::Providers::Together::ApiErrorResponse.new("bad request", "invalid_request_error").message
-      .should eq("Code `invalid_request_error`: bad request")
-  end
-end
-
 describe Crig::Providers::Together::Client do
   it "initializes directly and from the builder" do
     direct = Crig::Providers::Together::Client.new("dummy-key")

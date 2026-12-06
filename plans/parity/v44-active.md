@@ -1,5 +1,17 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 11: feature 11A retires Together's mirror surface. The provider keeps
+> exactly upstream's 8 completion and 9 embedding constants; its client is the
+> `TOGETHER` dialect on the shared `OpenAI::CompletionsClient`
+> (`chat`/`completion`/`embedding`/`list_models`), and the hand-written reply and
+> error DTOs are gone. The public `CompletionModel`/`EmbeddingModel` adapters are
+> thin views over the wires (kept for the embeddings builder until Phase 13).
+> Guarantee 4's `together/completion.cr` record is removed (all 17 constants are
+> catalogued). Cells: `spec/crig/providers/together/client_spec.cr`. Gates: 780
+> lint files, 5,524 examples, 4,066 rows (3,741 ported / 158 missing; ceiling
+> 157). Next: the three registered extension cells, the Mistral/DeepSeek
+> constants, then the read-through.
+>
 > Phase 10: feature 10A reconciles the non-chat embedding and model-listing
 > surface. The pinned Ollama `/api/embed`/`/api/tags` and Cohere `/v1/embed`
 > declarations all name their wires, and the public clients bind them
@@ -287,7 +299,7 @@ Phases 7–14.
 | 8 | OpenAI family | **complete** — 8A reconciled the config/auth/modality/route surface, 8B the shared Chat merge/finish vocabulary, 8C retired the typed Chat request carrier with its request corpus, 8D ported the whole Chat wire corpus (both pinned test files) and retired the file-id refusal the pin removed, 8E adopted Copilot's stored configuration/wire, 8F retired the typed WebSocket parser onto the wire's classifier, 8G closed the typed Responses API with the raw-capture and media-matrix cells, 8H landed the catalog body checks, 8I the OpenAI dialect's option mapping, 8J Azure's, the ChatGPT backend's and Copilot's, 8K xAI's, 8L every dialect's option table (llama.cpp, DeepSeek, MiMo, Mira at the first slice; then OpenRouter on both routes, Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity and MiniMax), 8M the auth collapse and the checklist close-out, 8N the agent's `Item(StreamEvent)` adoption (the v0.43 accumulator retired). Its one registered deferral, the typed provider-option/streaming cells, closed in Phase 9 (9D/9E) |
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
-| 11 | Remaining providers and the OpenAI-compatible read-through | not activated as a phase; Cohere/Ollama dialect registry prerequisites complete, Cohere/Ollama public Chat migration complete in 6B.1/6B.2; remaining obligations open |
+| 11 | Remaining providers and the OpenAI-compatible read-through | **in progress** — 11A retired Together's mirror surface (8+9 constants, shared client, adapter views); still open: the three registered extension cells, the Mistral/DeepSeek legacy constants, the OpenRouter/DeepSeek/Mistral read-through and compatibility retirement, the remaining dialects' wiring, and the embedding/rerank deltas |
 | 12 | Tools, media contents, errors and JSON utilities | not started |
 | 13 | Vector stores, embeddings and loaders | not started |
 | 14 | Observe, telemetry, serve and effect | not started |
