@@ -11,6 +11,7 @@ private alias OmReasoning = Crig::Completion::Options::Reasoning
 private alias OmEffort = Crig::Completion::Options::Effort
 private alias OmCache = Crig::Completion::Options::CacheRetention
 private alias OmVerbosity = Crig::Completion::Options::Verbosity
+private alias OmFields = Crig::Completion::Options::OptionFields
 
 private def om_verbosity(name : String, verbosity : OmVerbosity) : OmMapping
   OmOptions.verbosity(name, verbosity, ->(value : OmVerbosity) { OmMapping.send(JSON.parse({verbosity: value.to_wire}.to_json)) })
@@ -94,5 +95,61 @@ describe "OpenAI's option mapping" do
     OmOptions.off_refusal("gpt-5.5-pro").should_not be_nil
     # A model that does not reason is answered before this door is asked.
     OmOptions.off_refusal("gpt-4o").should_not be_nil
+  end
+end
+
+describe "the OpenAI family's remaining contracts" do
+  it "refuses on Azure what its default api-version predates" do
+    dated = OmOptions.chat_options(
+      "gpt-5.5",
+      OmFields.new(verbosity: OmVerbosity::Low),
+      Crig::Providers::OpenAI::Wire::Dialects::AZURE_DEFAULT_API_VERSION,
+    )
+    dated.verbosity.reason.to_s.should contain("unverified on Azure `api-version`")
+
+    # A later version maps it, and Azure takes no `max` effort on Chat.
+    later = OmOptions.chat_options(
+      "gpt-5.5",
+      OmFields.new(reasoning: OmReasoning.effort(OmEffort::Max)),
+      "2025-11-01",
+    )
+    later.reasoning.reason.to_s.should contain("only on Responses")
+  end
+
+  it "maps the ChatGPT backend's options" do
+    fields = OmFields.new(
+      reasoning: OmReasoning.off,
+      cache: OmCache::Long,
+      service_tier: Crig::Completion::Options::ServiceTier::Flex,
+      verbosity: OmVerbosity::High,
+      parallel_tool_calls: true,
+      top_p: 0.5,
+      seed: 7_u64,
+      stop: ["END"],
+    )
+    map = OmOptions.codex_options(fields)
+    om_sent(map.reasoning).should eq(JSON.parse(%({"reasoning":{"effort":"none"}})))
+    map.cache.kind.omit?.should be_true
+    om_sent(map.service_tier).should eq(JSON.parse(%({"service_tier":"flex"})))
+    om_sent(map.verbosity).should eq(JSON.parse(%({"text":{"verbosity":"high"}})))
+    map.top_p.reason.to_s.should contain("does not take it")
+    map.seed.reason.to_s.should contain("does not take it")
+    map.stop.reason.to_s.should contain("does not take it")
+  end
+
+  it "maps Copilot's codex options" do
+    fields = OmFields.new(
+      reasoning: OmReasoning.effort(OmEffort::Minimal),
+      cache: OmCache::Long,
+      top_p: 0.5,
+      seed: 7_u64,
+      stop: ["END"],
+    )
+    map = OmOptions.copilot_responses_options(fields)
+    map.reasoning.reason.to_s.should contain("no `minimal` effort")
+    map.cache.kind.omit?.should be_true
+    om_sent(map.top_p).should eq(JSON.parse(%({"top_p":0.5})))
+    map.seed.reason.to_s.should contain("no seed")
+    map.stop.reason.to_s.should contain("no stop")
   end
 end

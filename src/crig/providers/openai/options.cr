@@ -259,14 +259,42 @@ module Crig::Providers::OpenAI
       Mapping.unsupported("this model has no `#{effort.to_wire}` effort level")
     end
 
-    # How the Chat Completions wire answers `fields` for the OpenAI dialect.
-    def self.chat_options(model : String, fields : C::Options::OptionFields) : OptionMap
+    # How the Chat Completions wire answers `fields` for the OpenAI dialect (and
+    # Azure's, which passes its `api-version`).
+    def self.chat_options(model : String, fields : C::Options::OptionFields, api_version : String? = nil) : OptionMap
       spec = spec(model)
+      azure = !api_version.nil?
+      # rig's default Azure `api-version` predates these fields.
+      dated = false
+      if version = api_version
+        dated = version <= Crig::Providers::OpenAI::Wire::Dialects::AZURE_DEFAULT_API_VERSION
+      end
+      refuse_dated = -> { Mapping.unsupported("unverified on Azure `api-version` #{Crig::Providers::OpenAI::Wire::Dialects::AZURE_DEFAULT_API_VERSION}; set a later one") }
       OptionMap.new(
-        reasoning: Mapping.of(fields.reasoning) { |reasoning| chat_reasoning(model, spec, reasoning) },
-        cache: Mapping.of(fields.cache) { |cache| cache(model, cache, Mapping.unsupported("Chat Completions has no longer retention from GPT-5.6 on")) },
-        service_tier: Mapping.of(fields.service_tier) { |tier| send("service_tier", tier.to_wire) },
-        verbosity: Mapping.of(fields.verbosity) { |verbosity| verbosity(model, verbosity, ->(value : C::Options::Verbosity) { send("verbosity", value.to_wire) }) },
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          if dated
+            refuse_dated.call
+          else
+            chat_reasoning(model, spec, reasoning, azure)
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          if dated
+            refuse_dated.call
+          else
+            cache(model, cache, Mapping.unsupported("Chat Completions has no longer retention from GPT-5.6 on"))
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) do |tier|
+          azure ? Mapping.unsupported("unverified for azure.openai") : send("service_tier", tier.to_wire)
+        end,
+        verbosity: Mapping.of(fields.verbosity) do |verbosity|
+          if dated
+            refuse_dated.call
+          else
+            verbosity(model, verbosity, ->(value : C::Options::Verbosity) { send("verbosity", value.to_wire) })
+          end
+        end,
         parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
         top_p: Mapping.of(fields.top_p) { |top_p| top_p(model, top_p, fields.reasoning) },
         seed: Mapping.of(fields.seed) { |seed| send("seed", seed) },
@@ -274,7 +302,73 @@ module Crig::Providers::OpenAI
       )
     end
 
-    private def self.chat_reasoning(model : String, spec : Crig::Catalog::ModelSpec?, reasoning : C::Options::Reasoning) : Mapping
+    # The ChatGPT backend's answers: an effort level only, a 24 hour cache, the
+    # two service tiers it takes, and no `top_p`, `seed` or `stop`.
+    def self.codex_options(fields : C::Options::OptionFields) : OptionMap
+      unsupported = "the ChatGPT backend does not take it"
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .budget? then Mapping.unsupported("the ChatGPT backend takes an effort level, not a budget")
+          in .off?    then reasoning_object("none")
+          in .effort? then reasoning_object(reasoning.effort.try(&.to_wire) || "none")
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          if cache.long?
+            Mapping.omit("the backend keeps prompts for 24 hours")
+          else
+            Mapping.unsupported("the ChatGPT backend keeps prompts for 24 hours")
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) do |tier|
+          case tier
+          in .flex?, .priority? then send("service_tier", tier.to_wire)
+          in .auto?, .default?  then Mapping.unsupported(unsupported)
+          end
+        end,
+        verbosity: Mapping.of(fields.verbosity) { |verbosity| send_object("text", {"verbosity" => verbosity.to_wire}) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |_| Mapping.unsupported(unsupported) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported(unsupported) },
+        stop: Mapping.of_stop(fields.stop) { |_| Mapping.unsupported(unsupported) },
+      )
+    end
+
+    # Copilot's codex models: an effort level (no `minimal`, no `none`), a
+    # 24 hour cache it echoes, `top_p`, and nothing else.
+    def self.copilot_responses_options(fields : C::Options::OptionFields) : OptionMap
+      unverified = "unverified for copilot"
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .budget? then Mapping.unsupported("Copilot takes an effort level, not a budget")
+          in .off?    then Mapping.unsupported("Copilot's codex models cannot turn reasoning off")
+          in .effort?
+            if reasoning.effort.try(&.minimal?)
+              Mapping.unsupported("Copilot's codex models have no `minimal` effort")
+            else
+              reasoning_object(reasoning.effort.try(&.to_wire) || "")
+            end
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          if cache.long?
+            Mapping.omit("Copilot echoes a 24 hour retention")
+          else
+            Mapping.unsupported(unverified)
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(unverified) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unverified) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported("Responses has no seed parameter") },
+        stop: Mapping.of_stop(fields.stop) { |_| Mapping.unsupported("Responses has no stop parameter") },
+      )
+    end
+
+    private def self.chat_reasoning(model : String, spec : Crig::Catalog::ModelSpec?, reasoning : C::Options::Reasoning, azure : Bool = false) : Mapping
       case reasoning.kind
       in .budget?
         Mapping.unsupported("Chat Completions takes an effort level, not a budget")
@@ -288,7 +382,11 @@ module Crig::Providers::OpenAI
         if reasons(model) == false
           Mapping.unsupported("the model does not reason")
         elsif effort = reasoning.effort
-          effort_refusal(model, effort) || send("reasoning_effort", effort.to_wire)
+          if azure && effort.max?
+            Mapping.unsupported("Azure takes `max` effort only on Responses")
+          else
+            effort_refusal(model, effort) || send("reasoning_effort", effort.to_wire)
+          end
         else
           Mapping.unsupported("the reasoning option names no effort level")
         end

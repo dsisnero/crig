@@ -41,9 +41,15 @@ module Crig
           request : Crig::Completion::Request::CompletionRequest,
           fields : Crig::Completion::Options::OptionFields,
         ) : Crig::Completion::Options::OptionMap
+          if contract.codex?
+            return Crig::Providers::OpenAI::Options.codex_options(fields)
+          end
           if provider_name == Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
             model = request.model.presence || @model
             return Crig::Providers::OpenAI::Options.responses_options(model, fields)
+          end
+          if provider_name == Crig::Providers::OpenAI::Wire::Dialects::COPILOT.name
+            return Crig::Providers::OpenAI::Options.copilot_responses_options(fields)
           end
           refuse_unmapped_options(fields, describe.name)
         end

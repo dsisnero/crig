@@ -399,7 +399,8 @@ require "../spec_helper"
 # Then 255 -> 253 with feature 8G: the raw-capture and media-matrix cells.
 # Then 253 -> 241 with feature 8H: the OpenAI body-check cells.
 # Then 241 -> 235 with feature 8I: the OpenAI option-mapping cells.
-private LEDGER_UNTRIAGED_LIMIT = 235
+# Then 235 -> 234 with feature 8J: Azure's dated-version refusals.
+private LEDGER_UNTRIAGED_LIMIT = 234
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
