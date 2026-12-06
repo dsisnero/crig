@@ -188,7 +188,7 @@ module Crig
           end
 
           private def index_of(fields : JSON::Any) : Int32?
-            Crig::JSONUtils.lenient_u64(fields["index"]?).try(&.to_i32)
+            Crig::JSONUtils::Lenient.u64(fields, "index").try(&.to_i32)
           end
         end
       end

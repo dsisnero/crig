@@ -11,7 +11,7 @@ module Crig::Providers::Cohere::Wire
     end
 
     def index : UInt64
-      index = ChatFields.offset(@document, "index") || raise Crig::ProviderError.response("Cohere `#{kind}` names no index")
+      index = Crig::JSONUtils::Lenient.u64(@document, "index") || raise Crig::ProviderError.response("Cohere `#{kind}` names no index")
       ChatDecoder.checked(index)
     end
 

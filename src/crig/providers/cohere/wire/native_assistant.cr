@@ -24,7 +24,7 @@ module Crig::Providers::Cohere::Wire
 
     private def append(block : C::AssistantContent, target : NativeReplayTarget, ids : Crig::Providers::Internal::WireIds) : Nil
       replay = block.replay(target, ids)
-      kind = replay.item.try { |item| ChatFields.str(item, "type") } || replay.identity["type"]?.try(&.as_s?)
+      kind = replay.item.try { |item| Crig::JSONUtils::Lenient.str(item, "type") } || replay.identity["type"]?.try(&.as_s?)
       item = replay.item.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
       cited = item.delete("citations").try(&.as_a?) || [] of JSON::Any
       if call = block.tool_call

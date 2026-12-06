@@ -10,10 +10,10 @@ module Crig::Providers::Ollama::Wire
         sink.emit(Crig::Observe::AdapterEvent.usage(Crig::Observe::AdapterUsage.new(input_tokens: counts.input_tokens,
           output_tokens: counts.output_tokens, total_tokens: counts.total_tokens, cached_input_tokens: counts.cached_input_tokens)))
       end
-      reason = ChatRecord.str(record, "done_reason")
-      verdict = reason ? Crig::Observe::AdapterVerdict.new(finish_reason: sink.scrub(reason), model: ChatRecord.str(record, "model").try { |model| sink.scrub(model) }) : Crig::Observe::AdapterVerdict.new
+      reason = Crig::JSONUtils::Lenient.str(record, "done_reason")
+      verdict = reason ? Crig::Observe::AdapterVerdict.new(finish_reason: sink.scrub(reason), model: Crig::JSONUtils::Lenient.str(record, "model").try { |model| sink.scrub(model) }) : Crig::Observe::AdapterVerdict.new
       sink.provider(verdict, nil)
-      if message = ChatRecord.str(record, "error")
+      if message = Crig::JSONUtils::Lenient.str(record, "error")
         Crig::Observe::ObservedError.new(message: message).emit(sink)
       end
     rescue JSON::ParseException

@@ -1,5 +1,3 @@
-require "./messages_fields"
-
 module Crig::Providers::Anthropic::Wire
   # Messages usage counters: cache counters live beside the uncached input.
   struct MessagesCounts
@@ -10,18 +8,20 @@ module Crig::Providers::Anthropic::Wire
     getter thinking : UInt64?
 
     def initialize(usage : JSON::Any? = nil)
-      @input = count(usage, "input_tokens")
-      @output = count(usage, "output_tokens")
-      @cache_read = count(usage, "cache_read_input_tokens")
-      @cache_creation = count(usage, "cache_creation_input_tokens")
-      @thinking = count(MessagesFields.value(usage, "output_tokens_details"), "thinking_tokens")
+      @input = count(usage, "/input_tokens")
+      @output = count(usage, "/output_tokens")
+      @cache_read = count(usage, "/cache_read_input_tokens")
+      @cache_creation = count(usage, "/cache_creation_input_tokens")
+      @thinking = count(usage, "/output_tokens_details/thinking_tokens")
     end
 
     def initialize(@input : UInt64?, @output : UInt64?, @cache_read : UInt64?, @cache_creation : UInt64?, @thinking : UInt64?)
     end
 
-    private def count(usage : JSON::Any?, key : String) : UInt64?
-      Crig::JSONUtils.lenient_u64(MessagesFields.value(usage, key))
+    # A counter the provider may spell as a number or a numeric string
+    # (upstream `Counts::of`'s pointer reads).
+    private def count(usage : JSON::Any?, pointer : String) : UInt64?
+      Crig::JSONUtils::Lenient.as_u64_lenient(Crig::JSONUtils::Lenient.at(usage, pointer))
     end
 
     def terminal(usage : JSON::Any?) : self

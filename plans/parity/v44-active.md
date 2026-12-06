@@ -1,5 +1,25 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 12: feature 12C gives every provider reply one lenient read vocabulary.
+> `Crig::JSONUtils::Lenient` (`get`, `str`, `u64`, `i64`, `f64`, `bool`, `obj`,
+> `arr`, `at`, `as_u64_lenient`) replaces the per-family copies in the Cohere,
+> Ollama, Gemini, Anthropic and OpenAI wires (`MessagesFields` is deleted;
+> `GenerateContentFields` keeps only the strict `as_u64` reader and the finish
+> vocabulary), `JSONUtils.merge_params` is the one passthrough merge the request,
+> audio/image/transcription and agent builders route through (key by key, not a
+> deep merge, and an earlier non-object is kept), the last two hand-written JSON
+> pointer walks read through `Lenient.at`, and `StringOrVecConverter` reads a
+> bare object as one element and `null` as an empty list. Cells:
+> `spec/crig/json_utils/{lenient,partial_object,string_or_vec,json_string_or_value}_spec.cr`
+> (the ten `json_utils/tests.rs` cells plus the pinned doc example and the
+> pointer cases), the no-deep-merge cell in
+> `spec/crig/completion/shadowed_typed_fields_spec.cr` and the corrected
+> `constructors_spec.cr` merge cell. Ledger: 11 rows closed, missing 140 -> 129,
+> ceiling 139 -> 128. Gates: 779 lint files, 5,524 examples, 4,066 rows
+> (3,770 ported / 129 missing).
+> Next: **12D, the tool context/output/portable shapes**, then the media
+> constructor suites.
+>
 > Phase 12: feature 12B makes `ToolName` the one tool-name type. `ToolFunction#name`,
 > `ToolResult#name`, `ToolChoice#function_names` and `StreamEvent#tool_name` hold
 > it beside `ToolDefinition#name`; their constructors normalize a string, so a
@@ -355,7 +375,7 @@ Phases 7–14.
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
-| 12 | Tools, media contents, errors and JSON utilities | **in progress** — `Tool::Result` and the error vocabulary (12A) and the `ToolName` carriers (12B) are complete; open: the shared JSON helpers (12C: `json_utils/tests.rs`'s 10 cells + `Lenient`), the media constructor suites, and the one remaining tool-context cell |
+| 12 | Tools, media contents, errors and JSON utilities | **in progress** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B) and the shared JSON helpers (12C: `Lenient`, `merge_params`, the string-or-vector shapes and the ten `json_utils/tests.rs` cells) are complete; open: the tool context/output/portable shapes, the media constructor suites, and the one remaining tool-context cell |
 | 13 | Vector stores, embeddings and loaders | not started |
 | 14 | Observe, telemetry, serve and effect | not started |
 | 15 | Non-core companion crates: scope decisions | not started |

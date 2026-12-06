@@ -4,7 +4,7 @@ require "./generate_content_answer"
 module Crig::Providers::Gemini::Wire
   # Candidate grounding and recitation metadata projected onto indexed text.
   module GenerateContentCitations
-    alias N = GenerateContentFields
+    alias N = Crig::JSONUtils::Lenient
     alias C = Crig::Completion
     alias Placed = Array({UInt64, UInt64}?)
     alias Citation = {UInt64, Crig::Wire::WireCitation}
@@ -14,10 +14,10 @@ module Crig::Providers::Gemini::Wire
     end
 
     def self.grounding(metadata : JSON::Any, placed : Placed, answer : GenerateContentAnswer, streamed : Bool) : Array(Citation)
-      chunks = N.array(metadata, "groundingChunks")
-      N.array(metadata, "groundingSupports").compact_map do |support|
-        scores = N.array(support, "confidenceScores")
-        sources = N.array(support, "groundingChunkIndices").each_with_index.compact_map do |chunk, position|
+      chunks = N.arr(metadata, "groundingChunks")
+      N.arr(metadata, "groundingSupports").compact_map do |support|
+        scores = N.arr(support, "confidenceScores")
+        sources = N.arr(support, "groundingChunkIndices").each_with_index.compact_map do |chunk, position|
           index = chunk.as_i64?
           next unless index && index >= 0 && index < chunks.size
           source = chunk_source(chunks[index.to_i]) || next
@@ -25,18 +25,18 @@ module Crig::Providers::Gemini::Wire
           score ? source.confidence(score.to_f32) : source
         end.to_a
         next if sources.empty?
-        segment = N.value(support, "segment") || next
+        segment = N.get(support, "segment") || next
         position = segment(segment, placed, answer, streamed) || next
         {position[0], Crig::Wire::WireCitation.new(position[1], sources)}
       end
     end
 
     private def self.segment(segment : JSON::Any, placed : Placed, answer : GenerateContentAnswer, streamed : Bool) : {UInt64, Crig::Wire::WireSpan}?
-      start = N.offset(segment, "startIndex") || 0_u64
-      stop = N.offset(segment, "endIndex") || 0_u64
+      start = N.u64(segment, "startIndex") || 0_u64
+      stop = N.u64(segment, "endIndex") || 0_u64
       return if stop < start
       size = stop - start
-      part = N.offset(segment, "partIndex") || 0_u64
+      part = N.u64(segment, "partIndex") || 0_u64
       in_part = in_part(placed, part, start)
       in_answer = answer.locate(start)
       quoted = N.str(segment, "text").presence
@@ -63,8 +63,8 @@ module Crig::Providers::Gemini::Wire
     end
 
     private def self.chunk_source(chunk : JSON::Any) : C::Source?
-      kind = %w[web retrievedContext maps].find { |key| !N.value(chunk, key).nil? } || return
-      fields = N.value(chunk, kind)
+      kind = %w[web retrievedContext maps].find { |key| !N.get(chunk, key).nil? } || return
+      fields = N.get(chunk, kind)
       location = if uri = N.str(fields, "uri")
                    C::SourceLocation.url(uri)
                  elsif kind == "retrievedContext"
@@ -83,9 +83,9 @@ module Crig::Providers::Gemini::Wire
     end
 
     def self.recitations(metadata : JSON::Any, answer : GenerateContentAnswer) : Array(Citation)
-      gemini = N.array(metadata, "citationSources").compact_map do |citation|
-        start = N.offset(citation, "startIndex") || 0_u64
-        stop = N.offset(citation, "endIndex") || next
+      gemini = N.arr(metadata, "citationSources").compact_map do |citation|
+        start = N.u64(citation, "startIndex") || 0_u64
+        stop = N.u64(citation, "endIndex") || next
         next if stop < start
         index, position = answer.locate(start) || next
         finish = add(position, stop - start) || next
@@ -93,7 +93,7 @@ module Crig::Providers::Gemini::Wire
         {index, Crig::Wire::WireCitation.new(Crig::Wire::WireSpan.new(position, finish, Crig::Wire::SpanUnit::Bytes), [source])}
       end
       first = answer.blocks.first?.try(&.[0])
-      vertex = N.array(metadata, "citations").compact_map do |citation|
+      vertex = N.arr(metadata, "citations").compact_map do |citation|
         next unless first
         source = recitation_source(citation) || next
         {first, Crig::Wire::WireCitation.new(nil, [source])}

@@ -6,16 +6,17 @@ module Crig::Providers::OpenAI
   module ResponsesNative
     alias C = Crig::Completion
 
+    # The item's field reads are the shared `JSONUtils::Lenient` vocabulary.
     def self.value(item : JSON::Any, key : String) : JSON::Any?
-      item.as_h?.try(&.[key]?)
+      Crig::JSONUtils::Lenient.get(item, key)
     end
 
     def self.str(item : JSON::Any, key : String) : String?
-      value(item, key).try(&.as_s?)
+      Crig::JSONUtils::Lenient.str(item, key)
     end
 
     def self.array(item : JSON::Any, key : String) : Array(JSON::Any)
-      value(item, key).try(&.as_a?) || [] of JSON::Any
+      Crig::JSONUtils::Lenient.arr(item, key)
     end
 
     def self.id(item : JSON::Any) : String?
@@ -93,22 +94,26 @@ module Crig::Providers::OpenAI
     end
 
     def self.usage(usage : JSON::Any) : C::Usage
-      input = value(usage, "input_tokens_details") || JSON::Any.new(nil)
-      output = value(usage, "output_tokens_details") || JSON::Any.new(nil)
       C::Usage.new(
-        input_tokens: Crig::JSONUtils.lenient_u64(value(usage, "input_tokens")),
-        output_tokens: Crig::JSONUtils.lenient_u64(value(usage, "output_tokens")),
-        total_tokens: Crig::JSONUtils.lenient_u64(value(usage, "total_tokens")),
-        cached_input_tokens: Crig::JSONUtils.lenient_u64(value(input, "cached_tokens")),
-        cache_creation_input_tokens: Crig::JSONUtils.lenient_u64(value(input, "cache_write_tokens")),
-        reasoning_tokens: Crig::JSONUtils.lenient_u64(value(output, "reasoning_tokens")),
+        input_tokens: count(usage, "/input_tokens"),
+        output_tokens: count(usage, "/output_tokens"),
+        total_tokens: count(usage, "/total_tokens"),
+        cached_input_tokens: count(usage, "/input_tokens_details/cached_tokens"),
+        cache_creation_input_tokens: count(usage, "/input_tokens_details/cache_write_tokens"),
+        reasoning_tokens: count(usage, "/output_tokens_details/reasoning_tokens"),
         cost: reported_cost(usage),
       )
     end
 
+    # A counter the reply may spell as a number or a numeric string (upstream
+    # `usage_of`'s pointer reads).
+    private def self.count(usage : JSON::Any, pointer : String) : UInt64?
+      Crig::JSONUtils::Lenient.as_u64_lenient(Crig::JSONUtils::Lenient.at(usage, pointer))
+    end
+
     private def self.reported_cost(usage : JSON::Any) : C::Cost?
-      ticks = Crig::JSONUtils.lenient_u64(value(usage, "cost_in_usd_ticks"))
-      total = ticks ? ticks.to_f64 / 1e10 : Crig::JSONUtils.lenient_f64(value(usage, "cost"))
+      ticks = Crig::JSONUtils::Lenient.u64(usage, "cost_in_usd_ticks")
+      total = ticks ? ticks.to_f64 / 1e10 : Crig::JSONUtils::Lenient.f64(usage, "cost")
       C::Cost.from_total(total) if total && total.finite?
     end
   end

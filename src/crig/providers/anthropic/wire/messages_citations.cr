@@ -1,10 +1,8 @@
-require "./messages_fields"
-
 module Crig::Providers::Anthropic::Wire
   # Anthropic cites whole text blocks; document offsets retain their own unit.
   module MessagesCitations
     alias C = Crig::Completion
-    alias N = MessagesFields
+    alias N = Crig::JSONUtils::Lenient
 
     def self.of(citation : JSON::Any) : Crig::Wire::WireCitation?
       location = location(citation) || return
@@ -19,7 +17,7 @@ module Crig::Providers::Anthropic::Wire
     end
 
     private def self.number(item : JSON::Any, key : String) : UInt32?
-      N.number(item, key).try { |count| count <= UInt32::MAX ? count.to_u32 : nil }
+      N.u64(item, key).try { |count| count <= UInt32::MAX ? count.to_u32 : nil }
     end
 
     private def self.range(item : JSON::Any, first : String, last : String) : Range(UInt32, UInt32)?
@@ -31,8 +29,8 @@ module Crig::Providers::Anthropic::Wire
     private def self.within(item : JSON::Any, kind : String) : C::DocumentRange?
       case kind
       when "char_location"
-        start = N.number(item, "start_char_index")
-        finish = N.number(item, "end_char_index")
+        start = N.u64(item, "start_char_index")
+        finish = N.u64(item, "end_char_index")
         C::DocumentRange.chars(start...finish) if start && finish
       when "page_location"
         range(item, "start_page_number", "end_page_number").try { |bounds| C::DocumentRange.pages(bounds) }

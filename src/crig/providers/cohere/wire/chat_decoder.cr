@@ -10,7 +10,7 @@ module Crig::Providers::Cohere::Wire
     CALLS = 1_u64 << 20
     PLAN  = 1_u64 << 21
     TAGS  = %w[message-start content-start content-delta content-end tool-plan-delta tool-call-start tool-call-delta tool-call-end citation-start citation-end message-end debug]
-    alias N = ChatFields
+    alias N = Crig::JSONUtils::Lenient
     alias B = Crig::Operation::Block
     @open = {} of UInt64 => {Symbol, String}
     @started = {} of UInt64 => Symbol
@@ -152,11 +152,11 @@ module Crig::Providers::Cohere::Wire
         end
       end
       error = error.presence || (reason == "ERROR" ? "Cohere ended the reply with an error" : nil)
-      counts = N.usage(usage)
-      if billed = N.billed(usage)
+      counts = ChatFields.usage(usage)
+      if billed = ChatFields.billed(usage)
         counts = counts.cost(writer.catalog_cost(billed))
       end
-      writer.end(Crig::Operation::Finish.new(usage: counts, reason: reason.try { |value| N.finish(value) }, response_id: @response_id, error: error))
+      writer.end(Crig::Operation::Finish.new(usage: counts, reason: reason.try { |value| ChatFields.finish(value) }, response_id: @response_id, error: error))
     end
 
     private def object?(text : String) : Bool
@@ -173,22 +173,22 @@ module Crig::Providers::Cohere::Wire
         plan(text, writer)
         stop(PLAN, writer)
       end
-      N.array(message, "content").each_with_index do |part, index|
+      N.arr(message, "content").each_with_index do |part, index|
         next unless part.as_h?
         content(index.to_u64, part, writer)
         stop(index.to_u64, writer)
       end
-      N.array(message, "tool_calls").each_with_index do |part, index|
+      N.arr(message, "tool_calls").each_with_index do |part, index|
         next unless part.as_h?
         call(index.to_u64, part, writer)
         stop(CALLS + index.to_u64, writer)
       end
-      N.array(message, "citations").each { |citation| cite(citation, writer) }
+      N.arr(message, "citations").each { |citation| cite(citation, writer) }
       end_reply(reply["usage"]?, N.str(reply, "finish_reason"), nil, writer)
     end
 
     private def cite(citation : JSON::Any, writer : Writer) : Nil
-      index = N.str(citation, "type") == "PLAN" ? PLAN : self.class.checked(N.offset(citation, "content_index") || 0_u64)
+      index = N.str(citation, "type") == "PLAN" ? PLAN : self.class.checked(N.u64(citation, "content_index") || 0_u64)
       kind = @started[index]? || return
       if kind == :text && (wire_citation = ChatCitations.of(citation))
         writer.cite(index, wire_citation)

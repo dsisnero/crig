@@ -25,7 +25,7 @@ module Crig::Providers::Anthropic::Wire
       @open[index] = {kind, ""}
       writer.open(index, block, item)
       if kind == "text"
-        N.array(item, "citations").each { |raw| MessagesCitations.of(raw).try { |citation| writer.cite(index, citation) } }
+        N.arr(item, "citations").each { |raw| MessagesCitations.of(raw).try { |citation| writer.cite(index, citation) } }
       end
       text = kind == "text" ? N.str(item, "text") : kind == "thinking" ? N.str(item, "thinking") : nil
       writer.push(index, text || "")
@@ -40,7 +40,7 @@ module Crig::Providers::Anthropic::Wire
       else
         writer.fragment(index, Crig::Operation::CallFragment.new(id: id))
       end
-      writer.announce(index, N.value(item, "input") || JSON::Any.new(nil))
+      writer.announce(index, N.get(item, "input") || JSON::Any.new(nil))
     end
 
     private def delta(index : UInt64, delta : JSON::Any, writer : Writer) : Nil
@@ -53,10 +53,10 @@ module Crig::Providers::Anthropic::Wire
         input_delta(index, fragment(delta, "partial_json"), writer)
         return
       when "citations_delta"
-        citation = N.value(delta, "citation") || JSON::Any.new(nil)
+        citation = N.get(delta, "citation") || JSON::Any.new(nil)
         writer.edit(index) do |item|
           if fields = item.as_h?
-            citations = N.array(item, "citations").dup
+            citations = N.arr(item, "citations").dup
             citations << citation
             fields["citations"] = JSON::Any.new(citations)
           end
@@ -111,7 +111,7 @@ module Crig::Providers::Anthropic::Wire
     end
 
     private def settled_input(item : JSON::Any, kind : String, json : String) : {JSON::Any, Bool}
-      input = json.empty? ? N.value(item, "input") : Crig::JSONUtils.parse_tool_arguments(json)
+      input = json.empty? ? N.get(item, "input") : Crig::JSONUtils.parse_tool_arguments(json)
       return {item, true} if kind == "opaque" && input.nil?
       if kind == "tool_use" && (input.nil? || input.raw.nil?)
         input = JSON.parse("{}")

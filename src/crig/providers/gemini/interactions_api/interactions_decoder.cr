@@ -12,7 +12,7 @@ module Crig::Providers::Gemini::Interactions
 
   # Pinned raw indexed reader: completed steps alone supply replayable items.
   class InteractionsDecoder < Crig::Wire::Decoder(Crig::Operation::Completion, InteractionsEvent, Crig::HttpClient::WireFrame, Writer)
-    alias N = Gemini::Wire::GenerateContentFields
+    alias N = Crig::JSONUtils::Lenient
     alias Block = Crig::Operation::Block
     @steps = {} of UInt64 => OpenStep
     @model : String? = nil
@@ -25,7 +25,7 @@ module Crig::Providers::Gemini::Interactions
     def decode(event : InteractionsEvent, writer : Writer) : Crig::Wire::Flow
       fields = event.fields
       if event.kind.whole?
-        N.array(fields, "steps").each_with_index do |step, index|
+        N.arr(fields, "steps").each_with_index do |step, index|
           start(index.to_u64, step, writer)
           stop(index.to_u64, writer)
         end
@@ -35,11 +35,11 @@ module Crig::Providers::Gemini::Interactions
       case kind
       when "step.start", "step.delta", "step.stop" then step_event(fields, kind, writer)
       when "interaction.created"
-        interaction = N.value(fields, "interaction")
+        interaction = N.get(fields, "interaction")
         @model = N.str(interaction, "model") || N.str(interaction, "agent")
         @status = N.str(interaction, "status")
       when "interaction.status_update" then @status = N.str(fields, "status") || @status
-      when "interaction.completed"     then return complete(N.value(fields, "interaction") || JSON.parse("{}"), writer)
+      when "interaction.completed"     then return complete(N.get(fields, "interaction") || JSON.parse("{}"), writer)
       when "error"                     then raise Crig::ProviderError.from_provider_body(fields.to_json)
       end
       Crig::Wire::Flow::More
@@ -48,12 +48,12 @@ module Crig::Providers::Gemini::Interactions
     private def step_event(fields : JSON::Any, kind : String, writer : Writer) : Nil
       case kind
       when "step.start"
-        if step = N.value(fields, "step")
+        if step = N.get(fields, "step")
           raise malformed(kind, "step") unless step.as_h?
           start(index(fields, kind), step, writer)
         end
       when "step.delta"
-        delta = N.value(fields, "delta")
+        delta = N.get(fields, "delta")
         raise malformed(kind, "delta") unless delta && delta.as_h?
         delta(index(fields, kind), delta, writer)
       when "step.stop" then stop(index(fields, kind), writer)
@@ -61,7 +61,7 @@ module Crig::Providers::Gemini::Interactions
     end
 
     private def index(fields : JSON::Any, kind : String) : UInt64
-      N.offset(fields, "index") || raise Crig::ProviderError.response("an Interactions `#{kind}` event names no step index")
+      N.u64(fields, "index") || raise Crig::ProviderError.response("an Interactions `#{kind}` event names no step index")
     end
 
     private def malformed(kind : String, field : String) : Crig::ProviderError
@@ -74,11 +74,11 @@ module Crig::Providers::Gemini::Interactions
       case kind
       when "thought"
         writer.open(index, Block.reasoning, step)
-        N.array(step, "summary").each do |summary|
+        N.arr(step, "summary").each do |summary|
           writer.push(index, N.str(summary, "text") || "") if N.str(summary, "type") == "text"
         end
       when "model_output"
-        N.array(step, "content").each { |item| open.items << open_content(item.clone, writer) }
+        N.arr(step, "content").each { |item| open.items << open_content(item.clone, writer) }
         open.step.as_h?.try { |fields| fields["content"] = JSON::Any.new([] of JSON::Any) }
       when "function_call"
         call_fields(index, step, writer)
@@ -91,7 +91,7 @@ module Crig::Providers::Gemini::Interactions
 
     private def call_fields(index : UInt64, step : JSON::Any, writer : Writer) : Nil
       writer.fragment(index, Crig::Operation::CallFragment.new(id: N.str(step, "id"), name: N.str(step, "name")))
-      if arguments = N.value(step, "arguments")
+      if arguments = N.get(step, "arguments")
         writer.announce(index, arguments)
       end
     end
@@ -145,14 +145,14 @@ module Crig::Providers::Gemini::Interactions
 
     private def thought_delta(index : UInt64, delta : JSON::Any, kind : String, writer : Writer) : Nil
       return edit(index, delta, writer) unless kind == "thought_summary"
-      content = N.value(delta, "content") || JSON::Any.new(nil)
+      content = N.get(delta, "content") || JSON::Any.new(nil)
       writer.push(index, N.str(content, "text") || "") if N.str(content, "type") == "text"
       writer.edit(index) { |item| Crig::Operation::Completion.merge(item, {"summary" => JSON::Any.new([content])}) }
     end
 
     private def call_delta(index : UInt64, delta : JSON::Any, kind : String, open : OpenStep, writer : Writer) : Nil
       if kind == "arguments_delta"
-        value = N.value(delta, "arguments")
+        value = N.get(delta, "arguments")
         fragment = value && !value.raw.nil? ? value.as_s? || value.to_json : ""
         open.arguments += fragment
         writer.fragment(index, Crig::Operation::CallFragment.new(arguments: fragment))
@@ -164,7 +164,7 @@ module Crig::Providers::Gemini::Interactions
 
     private def edit(index : UInt64, delta : JSON::Any, writer : Writer) : Nil
       writer.edit(index) do |item|
-        if N.value(item, "type") == N.value(delta, "type") && (fields = item.as_h?)
+        if N.get(item, "type") == N.get(delta, "type") && (fields = item.as_h?)
           JSON::Any.new(fields.merge(delta.as_h))
         else
           Crig::Operation::Completion.merge(item, delta.as_h)
@@ -203,7 +203,7 @@ module Crig::Providers::Gemini::Interactions
           writer.finish(block)
         else
           open.items.each do |block, item|
-            N.array(item, "annotations").each { |entry| InteractionsCitations.of(entry).try { |citation| writer.cite(block, citation) } }
+            N.arr(item, "annotations").each { |entry| InteractionsCitations.of(entry).try { |citation| writer.cite(block, citation) } }
             step = open.step.clone
             step.as_h["content"] = JSON::Any.new([item])
             writer.edit(block) { step }
@@ -218,8 +218,8 @@ module Crig::Providers::Gemini::Interactions
     private def complete(interaction : JSON::Any, writer : Writer) : Crig::Wire::Flow
       model = N.str(interaction, "model") || N.str(interaction, "agent") || @model
       status = N.str(interaction, "status") || @status
-      reason, error = InteractionsFields.ending(status, N.array(interaction, "errors"))
-      writer.end(Crig::Operation::Finish.new(usage: InteractionsFields.usage(N.value(interaction, "usage")), reason: reason,
+      reason, error = InteractionsFields.ending(status, N.arr(interaction, "errors"))
+      writer.end(Crig::Operation::Finish.new(usage: InteractionsFields.usage(N.get(interaction, "usage")), reason: reason,
         response_id: N.str(interaction, "id"), model: model, error: error))
     end
   end

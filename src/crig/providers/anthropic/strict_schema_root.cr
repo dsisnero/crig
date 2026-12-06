@@ -39,19 +39,7 @@ module Crig::Providers::Anthropic
     end
 
     private def self.pointer(value : JSON::Any, path : String) : JSON::Any?
-      return value if path.empty?
-      return unless path.starts_with?('/')
-      path.lchop('/').split('/').each do |token|
-        key = token.gsub("~1", "/").gsub("~0", "~")
-        found = if fields = value.as_h?
-                  fields[key]?
-                elsif entries = value.as_a?
-                  key.to_i?.try { |index| entries[index]? if index >= 0 }
-                end
-        return unless found
-        value = found
-      end
-      value
+      Crig::JSONUtils::Lenient.at(value, path)
     end
 
     private def self.definitions(root : JSON::Any, local : JSON::Any?) : JSON::Any

@@ -19,22 +19,22 @@ module Crig::Providers::Ollama::Wire
       if (error = record["error"]?) && !error.raw.nil?
         raise Crig::ProviderError.from_provider_body(JSON::Any.new({"error" => error}).to_json)
       end
-      if (model = ChatRecord.str(record, "model")) && !model.empty?
+      if (model = Crig::JSONUtils::Lenient.str(record, "model")) && !model.empty?
         @model = model
       end
       message = record["message"]?
-      if (thinking = ChatRecord.str(message, "thinking")) && !thinking.empty?
+      if (thinking = Crig::JSONUtils::Lenient.str(message, "thinking")) && !thinking.empty?
         @split.release(writer)
         InlineThinking.reason(thinking, writer)
       end
-      if (content = ChatRecord.str(message, "content")) && !content.empty?
+      if (content = Crig::JSONUtils::Lenient.str(message, "content")) && !content.empty?
         @split.content(content, writer)
       end
       message.try(&.as_h?).try(&.["tool_calls"]?).try(&.as_a?).try(&.each { |item| call(item, writer) })
       return Crig::Wire::Flow::More unless record["done"]?.try(&.as_bool?) == true
       @split.release(writer)
       writer.end_run
-      reason = ChatRecord.str(record, "done_reason").try { |value| finish(value) }
+      reason = Crig::JSONUtils::Lenient.str(record, "done_reason").try { |value| finish(value) }
       writer.end(Crig::Operation::Finish.new(usage: ChatRecord.usage(record), reason: reason, model: @model))
     end
 
@@ -45,14 +45,14 @@ module Crig::Providers::Ollama::Wire
 
     private def call(item : JSON::Any, writer : Writer) : Nil
       function = item.as_h?.try(&.["function"]?)
-      name = ChatRecord.str(function, "name") || ""
+      name = Crig::JSONUtils::Lenient.str(function, "name") || ""
       return if name.empty?
       arguments = function.try(&.as_h?).try(&.["arguments"]?)
       text = arguments.nil? || arguments.raw.nil? ? "{}" : arguments.as_s? || arguments.to_json
       @split.release(writer)
       writer.end_run
       @called = true
-      id = ChatRecord.str(item, "id") || ""
+      id = Crig::JSONUtils::Lenient.str(item, "id") || ""
       index = writer.fresh_index
       writer.open(index, Crig::Operation::Block.call(Crig::Completion::CallId.from_wire(id), name), item)
       writer.push(index, text)

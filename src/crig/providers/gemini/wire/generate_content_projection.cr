@@ -70,7 +70,7 @@ module Crig
           end
 
           private def self.reported_count(usage : Hash(String, JSON::Any), key : String) : UInt64?
-            GenerateContentFields.offset(JSON::Any.new(usage), key)
+            Crig::JSONUtils::Lenient.u64(JSON::Any.new(usage), key)
           end
         end
       end

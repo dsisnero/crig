@@ -606,7 +606,7 @@ module Crig
             ],
           ).each { |key| warn_shadowed(key) }
 
-          merged = @additional_params ? merge_json(@additional_params.as(JSON::Any), value) : value
+          merged = Crig::JSONUtils.merge_params(@additional_params, value)
           self.class.new(@prompt, @request_model, @preamble, @earlier_preambles, @chat_history, @documents, @tools, provider_tools_after(value), @temperature, @max_tokens, @tool_choice, merged, @output_schema, @record_telemetry_content)
         end
 
@@ -733,23 +733,6 @@ module Crig
           else
             Log.warn { "additional_params overrides the typed `#{key}` field set on the same request" }
           end
-        end
-
-        private def merge_json(left : JSON::Any, right : JSON::Any) : JSON::Any
-          left_hash = left.as_h?
-          right_hash = right.as_h?
-          return right unless left_hash && right_hash
-
-          merged = left_hash.dup
-          right_hash.each do |key, value|
-            merged[key] = if existing = merged[key]?
-                            merge_json(existing, value)
-                          else
-                            value
-                          end
-          end
-
-          JSON.parse(merged.to_json)
         end
       end
     end

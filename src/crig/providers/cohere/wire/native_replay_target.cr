@@ -43,7 +43,7 @@ module Crig::Providers::Cohere::Wire
     end
 
     def identity(item : JSON::Any) : Hash(String, JSON::Any)
-      ChatFields.str(item, "type") == "tool_plan" ? {"type" => JSON::Any.new("tool_plan")} : {} of String => JSON::Any
+      Crig::JSONUtils::Lenient.str(item, "type") == "tool_plan" ? {"type" => JSON::Any.new("tool_plan")} : {} of String => JSON::Any
     end
 
     def call_id_slot : String?
@@ -60,7 +60,7 @@ module Crig::Providers::Cohere::Wire
       in .reasoning?
         ids = Crig::Providers::Internal::WireIds.for_target(([] of C::Message), self, model)
         replay = block.replay(self, ids)
-        kind = replay.item.try { |item| ChatFields.str(item, "type") } || replay.identity["type"]?.try(&.as_s?)
+        kind = replay.item.try { |item| Crig::JSONUtils::Lenient.str(item, "type") } || replay.identity["type"]?.try(&.as_s?)
         kind != "tool_plan" && (block.reasoning.try { |reasoning| !reasoning.text.empty? } || false)
       in .opaque?    then block.opaque.try(&.item.as_h?).try(&.has_key?("type")) || false
       in .tool_call? then true

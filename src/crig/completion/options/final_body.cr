@@ -66,16 +66,7 @@ module Crig
 
         # The value at the JSON pointer `pointer` (`/a/b`), or nil.
         def pointer(pointer : String) : JSON::Any?
-          path = pointer.lstrip('/')
-          return if path.empty?
-
-          value = nil.as(JSON::Any?)
-          path.split('/').each do |segment|
-            key = segment.gsub("~1", "/").gsub("~0", "~")
-            value = value.nil? ? @body[key]? : value.try(&.as_h?).try { |object| object[key]? }
-            return if value.nil?
-          end
-          value
+          Crig::JSONUtils::Lenient.at(@body, pointer)
         end
 
         # The request bytes of an HTTP completion wire: the body as compact JSON.

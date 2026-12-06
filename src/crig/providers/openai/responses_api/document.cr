@@ -115,7 +115,7 @@ module Crig
         # The index an item event names, from a number or a numeric string
         # (upstream `Lenient::u64`).
         private def output_index(frame : JSON::Any) : UInt64?
-          Crig::JSONUtils.lenient_u64(frame["output_index"]?)
+          Crig::JSONUtils::Lenient.u64(frame, "output_index")
         end
 
         # The index one past the last item the stream stated.

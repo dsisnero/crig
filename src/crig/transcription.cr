@@ -99,8 +99,7 @@ module Crig
     end
 
     def additional_params(additional_params : JSON::Any) : self
-      merged = @additional_params_value ? Crig::JSONUtils.merge(@additional_params_value.as(JSON::Any), additional_params) : additional_params
-      self.class.new(@data_value, @filename_value, @language_value, @prompt_value, @temperature_value, merged)
+      self.class.new(@data_value, @filename_value, @language_value, @prompt_value, @temperature_value, Crig::JSONUtils.merge_params(@additional_params_value, additional_params))
     end
 
     def additional_params_opt(additional_params : JSON::Any?) : self

@@ -86,7 +86,7 @@ module Crig
           # A frame of each kind the wire models, folded into its slot.
           # ameba:disable Metrics/CyclomaticComplexity
           private def absorb_fields(fields : JSON::Any) : Nil
-            index = Crig::JSONUtils.lenient_u64(fields["index"]?) || 0_u64
+            index = Crig::JSONUtils::Lenient.u64(fields, "index") || 0_u64
             case fields["type"]?.try(&.as_s?) || ""
             when ""
               @whole = fields

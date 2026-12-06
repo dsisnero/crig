@@ -4,7 +4,7 @@ module Crig::Providers::Gemini::Interactions
   # Lenient wire facts: every count is read through the shared unsigned reader,
   # so an interaction's widest counter keeps its value.
   module InteractionsFields
-    alias N = Gemini::Wire::GenerateContentFields
+    alias N = Crig::JSONUtils::Lenient
 
     def self.usage(value : JSON::Any?) : Crig::Completion::Usage
       tools = count(value, "total_tool_use_tokens")
@@ -17,7 +17,7 @@ module Crig::Providers::Gemini::Interactions
     end
 
     private def self.count(value : JSON::Any?, key : String) : UInt64?
-      N.offset(value, key)
+      N.u64(value, key)
     end
 
     private def self.add(left : UInt64, right : UInt64) : UInt64

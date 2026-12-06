@@ -75,8 +75,7 @@ module Crig
     # Merges provider-specific parameters over earlier ones, key by key
     # (upstream #2583).
     def additional_params(params : JSON::Any) : self
-      merged = @additional_params_value ? Crig::JSONUtils.merge(@additional_params_value.as(JSON::Any), params) : params
-      self.class.new(@text_value, @voice_value, @speed_value, merged)
+      self.class.new(@text_value, @voice_value, @speed_value, Crig::JSONUtils.merge_params(@additional_params_value, params))
     end
 
     # Replaces the whole parameter object; `nil` clears it.

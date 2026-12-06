@@ -125,6 +125,10 @@ describe Crig::Completion::Request::CompletionRequestBuilder, tags: %w[completio
     model.last_request.should_not be_nil
   end
 
+  # The merge is key by key, as the pin's `json_utils::merge_params` is: a
+  # later call's keys land beside the earlier ones, and a key both name is
+  # replaced whole rather than merged key by key (the pin has no deep merge
+  # here).
   it "merges additional params objects" do
     request = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("Who are you?")
       .additional_params(JSON.parse(%({"outer":{"a":1}})))
@@ -133,8 +137,7 @@ describe Crig::Completion::Request::CompletionRequestBuilder, tags: %w[completio
 
     request.additional_params.should_not be_nil
     params = request.additional_params.as(JSON::Any)
-    params["outer"]["a"].as_i.should eq(1)
-    params["outer"]["b"].as_i.should eq(2)
+    params["outer"].should eq(JSON.parse(%({"b":2})))
     params["other"].as_i.should eq(3)
   end
 

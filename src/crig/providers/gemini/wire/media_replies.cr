@@ -26,7 +26,7 @@ module Crig::Providers::Gemini::Wire
   # does not fail it. They share the wire's frame marker classification with
   # `GenerateContent`, but not its typed body: a media reply has no decoded parts.
   module MediaReplies
-    alias N = GenerateContentFields
+    alias N = Crig::JSONUtils::Lenient
 
     # The markers a media reply's frame states about itself.
     MARKERS = ["candidates", "promptFeedback", "usageMetadata"]
@@ -37,7 +37,7 @@ module Crig::Providers::Gemini::Wire
       value = Crig::JSONUtils.parse_full_width(text)
       raise JSON::ParseException.new("Gemini media reply is not an object", 0, 0) unless value.as_h?
 
-      MediaReply.new(value, N.usage_of(text) || Crig::Completion::Usage.new)
+      MediaReply.new(value, GenerateContentFields.usage_of(text) || Crig::Completion::Usage.new)
     end
 
     # The first non-thought `inlineData` part whose MIME type is an image
@@ -46,12 +46,12 @@ module Crig::Providers::Gemini::Wire
     def self.image_of(reply : MediaReply) : Crig::ImageGenerationResponse
       value = reply.value
       data = nil.as(String?)
-      N.array(value, "candidates").each do |candidate|
-        content = N.value(candidate, "content") || next
-        N.array(content, "parts").each do |part|
-          next if N.value(part, "thought").try(&.as_bool?) == true
+      N.arr(value, "candidates").each do |candidate|
+        content = N.get(candidate, "content") || next
+        N.arr(content, "parts").each do |part|
+          next if N.get(part, "thought").try(&.as_bool?) == true
 
-          inline = N.value(part, "inlineData") || next
+          inline = N.get(part, "inlineData") || next
           mime = N.str(inline, "mimeType") || next
           next unless mime.starts_with?("image/")
 
@@ -74,13 +74,13 @@ module Crig::Providers::Gemini::Wire
     # thought part is not transcript, and a reply with no text is an error.
     def self.transcript_of(reply : MediaReply) : Crig::TranscriptionResponse
       value = reply.value
-      candidate = N.array(value, "candidates").first? ||
+      candidate = N.arr(value, "candidates").first? ||
                   raise Crig::ProviderError.response("No response candidates in response")
 
       parts = [] of String
-      if content = N.value(candidate, "content")
-        N.array(content, "parts").each do |part|
-          next if N.value(part, "thought").try(&.as_bool?) == true
+      if content = N.get(candidate, "content")
+        N.arr(content, "parts").each do |part|
+          next if N.get(part, "thought").try(&.as_bool?) == true
 
           if text = N.str(part, "text")
             parts << text

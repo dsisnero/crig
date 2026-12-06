@@ -15,7 +15,7 @@ module Crig::Providers::Gemini::Wire
 
   # Indexed native parts for both REST reply modes (pinned streaming.rs).
   class GenerateContentDecoder < Crig::Wire::Decoder(Crig::Operation::Completion, GenerateContentChunk, Crig::HttpClient::WireFrame, Writer)
-    alias N = GenerateContentFields
+    alias N = Crig::JSONUtils::Lenient
     alias Block = Crig::Operation::Block
     @finish : String? = nil
     @usage : Crig::Completion::Usage? = nil
@@ -41,7 +41,7 @@ module Crig::Providers::Gemini::Wire
         # The usage report is read from the frame's own tokens, so a count past
         # the signed range keeps its exact value; a frame that states none
         # leaves the earlier report in place (upstream keeps the last one).
-        @usage = N.usage_of(json) || @usage
+        @usage = GenerateContentFields.usage_of(json) || @usage
         GenerateContentChunk.new(fields)
       end
     end
@@ -49,18 +49,18 @@ module Crig::Providers::Gemini::Wire
     def decode(event : GenerateContentChunk, writer : Writer) : Crig::Wire::Flow
       data = event.fields
       metadata(data)
-      if (error = N.value(data, "error")) && !error.raw.nil?
+      if (error = N.get(data, "error")) && !error.raw.nil?
         raise in_band_error(error)
       end
-      if blocked = N.blocked(N.value(data, "promptFeedback"))
+      if blocked = GenerateContentFields.blocked(N.get(data, "promptFeedback"))
         raise blocked
       end
       candidate = candidate(data) || return Crig::Wire::Flow::More
-      reason = N.value(candidate, "finishReason")
+      reason = N.get(candidate, "finishReason")
       record_reason(reason)
       write_parts(candidate, writer)
       record_citations(candidate)
-      finish = @finish.try { |name| N.finish(name) }
+      finish = @finish.try { |name| GenerateContentFields.finish(name) }
       reason && finish && !finish.kind.stop? && !finish.kind.length? ? end_reply(writer) : Crig::Wire::Flow::More
     end
 
@@ -85,10 +85,10 @@ module Crig::Providers::Gemini::Wire
     end
 
     private def record_citations(candidate : JSON::Any) : Nil
-      if metadata = N.value(candidate, "groundingMetadata")
+      if metadata = N.get(candidate, "groundingMetadata")
         @grounding = GenerateContentCitations.grounding(metadata, @placed, @answer, @chunks > 1)
       end
-      if metadata = N.value(candidate, "citationMetadata")
+      if metadata = N.get(candidate, "citationMetadata")
         @recitations.concat(GenerateContentCitations.recitations(metadata, @answer))
       end
     end
@@ -107,7 +107,7 @@ module Crig::Providers::Gemini::Wire
     end
 
     private def candidate(data : JSON::Any) : JSON::Any?
-      candidates = N.value(data, "candidates")
+      candidates = N.get(data, "candidates")
       return if candidates.nil? || candidates.raw.nil?
       list = candidates.as_a? || raise malformed("candidates that are not a list")
       first = list.first? || return
@@ -116,10 +116,10 @@ module Crig::Providers::Gemini::Wire
     end
 
     private def parts(candidate : JSON::Any) : Array(JSON::Any)?
-      content = N.value(candidate, "content")
+      content = N.get(candidate, "content")
       return if content.nil? || content.raw.nil?
       raise malformed("candidate content that is not an object") unless content.as_h?
-      parts = N.value(content, "parts")
+      parts = N.get(content, "parts")
       return if parts.nil? || parts.raw.nil?
       parts.as_a? || raise malformed("candidate parts that are not a list")
     end
@@ -131,7 +131,7 @@ module Crig::Providers::Gemini::Wire
       (@grounding + @recitations).each { |index, citation| writer.cite(index, citation) }
       @grounding.clear
       @recitations.clear
-      writer.end(Crig::Operation::Finish.new(usage: @usage || Crig::Completion::Usage.new, reason: N.finish(reason), response_id: @response_id, model: @model))
+      writer.end(Crig::Operation::Finish.new(usage: @usage || Crig::Completion::Usage.new, reason: GenerateContentFields.finish(reason), response_id: @response_id, model: @model))
     end
 
     private def close(writer : Writer) : Nil
@@ -168,13 +168,13 @@ module Crig::Providers::Gemini::Wire
     private def part(part : JSON::Any, writer : Writer) : Nil
       fields = part.as_h?
       return open(Block.opaque(false), part, "", writer) unless fields
-      thought = N.value(part, "thought").try(&.as_bool?) == true
+      thought = N.get(part, "thought").try(&.as_bool?) == true
       signature = N.str(part, "thoughtSignature").presence
       if text = N.str(part, "text")
         return if text.empty? && signature.nil?
         return text_part(part, text, thought, signature, writer)
       end
-      if call = N.value(part, "functionCall").try(&.as_h?)
+      if call = N.get(part, "functionCall").try(&.as_h?)
         return call_part(part, JSON::Any.new(call), writer)
       end
       if !thought && (image = image(part))
@@ -204,12 +204,12 @@ module Crig::Providers::Gemini::Wire
         return
       end
       id = N.str(call, "id") || ""
-      args = N.value(call, "args").try(&.to_json) || "{}"
+      args = N.get(call, "args").try(&.to_json) || "{}"
       open(Block.call(Crig::Completion::CallId.from_wire(id), name), part, args, writer)
     end
 
     private def image(part : JSON::Any) : Crig::Completion::Image?
-      inline = N.value(part, "inlineData")
+      inline = N.get(part, "inlineData")
       mime = N.str(inline, "mimeType") || return
       data = N.str(inline, "data") || return
       type = Crig::Completion::MimeType.image_from_mime_type(mime) || return
@@ -230,7 +230,7 @@ module Crig::Providers::Gemini::Wire
 
     private def in_band_error(error : JSON::Any) : Crig::ProviderError
       body = JSON::Any.new({"error" => error}).to_json
-      status = N.number(error, "code")
+      status = GenerateContentFields.number(error, "code")
       if status && status >= 400 && status <= 599
         Crig::ProviderError.from_http_response(status.to_i, body)
       else

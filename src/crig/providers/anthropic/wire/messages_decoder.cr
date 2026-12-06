@@ -13,7 +13,7 @@ module Crig::Providers::Anthropic::Wire
 
   # One indexed native state machine for whole and streamed Messages replies.
   class MessagesDecoder < Crig::Wire::Decoder(Crig::Operation::Completion, MessagesEvent, Crig::HttpClient::WireFrame, Writer)
-    alias N = MessagesFields
+    alias N = Crig::JSONUtils::Lenient
     alias Block = Crig::Operation::Block
     KNOWN_EVENT_TYPES = %w[message message_start content_block_start content_block_delta content_block_stop message_delta message_stop ping error]
 
@@ -41,27 +41,27 @@ module Crig::Providers::Anthropic::Wire
       case event.kind
       when "message" then return whole(fields, writer)
       when "message_start"
-        if message = N.value(fields, "message").try(&.as_h?)
+        if message = N.get(fields, "message").try(&.as_h?)
           metadata(JSON::Any.new(message))
         end
       when "content_block_start" then start(event.index, event.item("content_block"), writer)
       when "content_block_delta" then delta(event.index, event.item("delta"), writer)
       when "content_block_stop"  then stop(event.index, writer)
       when "message_delta"
-        delta = N.value(fields, "delta")
-        note_container(N.value(delta, "container"))
+        delta = N.get(fields, "delta")
+        note_container(N.get(delta, "container"))
         reason = N.str(delta, "stop_reason") || return Crig::Wire::Flow::More
-        return end_reply(@start.terminal(N.value(fields, "usage")), reason, N.value(delta, "stop_details"), writer)
+        return end_reply(@start.terminal(N.get(fields, "usage")), reason, N.get(delta, "stop_details"), writer)
       when "error" then raise Crig::ProviderError.from_provider_body(event.raw || "")
       end
       Crig::Wire::Flow::More
     end
 
     private def metadata(message : JSON::Any) : Nil
-      @start = MessagesCounts.new(N.value(message, "usage"))
+      @start = MessagesCounts.new(N.get(message, "usage"))
       @response_id = N.str(message, "id")
       @response_model = N.str(message, "model")
-      note_container(N.value(message, "container"))
+      note_container(N.get(message, "container"))
     end
 
     private def note_container(container : JSON::Any?) : Nil
@@ -70,14 +70,14 @@ module Crig::Providers::Anthropic::Wire
 
     private def whole(message : JSON::Any, writer : Writer) : Crig::Wire::Flow
       metadata(message)
-      N.array(message, "content").each_with_index do |block, index|
+      N.arr(message, "content").each_with_index do |block, index|
         unless N.str(block, "type")
           raise Crig::ProviderError.response("Anthropic content block #{index} has no string `type`")
         end
         start(index.to_u64, block, writer)
         stop(index.to_u64, writer)
       end
-      end_reply(@start, N.str(message, "stop_reason"), N.value(message, "stop_details"), writer)
+      end_reply(@start, N.str(message, "stop_reason"), N.get(message, "stop_details"), writer)
     end
 
     private def end_reply(counts : MessagesCounts, reason : String?, details : JSON::Any?, writer : Writer) : Crig::Wire::Flow

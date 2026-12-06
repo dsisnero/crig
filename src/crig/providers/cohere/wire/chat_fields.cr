@@ -1,29 +1,9 @@
 module Crig::Providers::Cohere::Wire
-  # Lenient native field/usage projection, shared with observation.
+  # Lenient native usage projection, shared with observation. Field reads are
+  # the shared `JSONUtils::Lenient` vocabulary.
   module ChatFields
-    def self.str(value : JSON::Any?, key : String) : String?
-      value.try(&.as_h?).try(&.[key]?).try(&.as_s?)
-    end
-
-    def self.array(value : JSON::Any?, key : String) : Array(JSON::Any)
-      value.try(&.as_h?).try(&.[key]?).try(&.as_a?) || [] of JSON::Any
-    end
-
-    def self.offset(value : JSON::Any?, key : String) : UInt64?
-      held = value.try(&.as_h?).try(&.[key]?) || return
-      return held.as_s?.try(&.strip.to_u64?) if held.as_s?
-      integer = held.as_i64?
-      return integer >= 0 ? integer.to_u64 : nil if integer
-      number = held.as_f?
-      return unless number && number.finite? && number >= 0 && number.trunc == number
-      number >= UInt64::MAX.to_f64 ? UInt64::MAX : number.to_u64
-    end
-
     def self.count(value : JSON::Any?, pointer : String) : UInt64?
-      parts = pointer.split('/')
-      held = value
-      parts.each { |key| held = held.try(&.as_h?).try(&.[key]?) }
-      offset(JSON::Any.new({"value" => (held || JSON::Any.new(nil))}), "value")
+      Crig::JSONUtils::Lenient.as_u64_lenient(Crig::JSONUtils::Lenient.at(value, "/#{pointer}"))
     end
 
     def self.usage(value : JSON::Any?) : Crig::Completion::Usage

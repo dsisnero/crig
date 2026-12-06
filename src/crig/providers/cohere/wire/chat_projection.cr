@@ -12,8 +12,8 @@ module Crig::Providers::Cohere::Wire
           input_tokens: counts.input_tokens, output_tokens: counts.output_tokens, total_tokens: counts.total_tokens,
           cached_input_tokens: counts.cached_input_tokens, reasoning_tokens: counts.reasoning_tokens)))
       end
-      reason = ChatFields.str(ending, "finish_reason").try { |text| sink.scrub(text) }
-      id = ChatFields.str(fields, "id").try { |text| sink.scrub(text) }
+      reason = Crig::JSONUtils::Lenient.str(ending, "finish_reason").try { |text| sink.scrub(text) }
+      id = Crig::JSONUtils::Lenient.str(fields, "id").try { |text| sink.scrub(text) }
       sink.provider(Crig::Observe::AdapterVerdict.new(finish_reason: reason), id)
     rescue JSON::ParseException
       nil

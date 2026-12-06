@@ -84,6 +84,23 @@ describe "a request's shadowed typed fields (v0.43)" do
     cleared.temperature.should be_nil
   end
 
+  # The merge is key by key, not a deep merge: a later value replaces an
+  # earlier one whole, and a later parameter that is not an object keeps what
+  # the earlier calls set (upstream `json_utils::merge_params`).
+  it "replaces a shared key whole and keeps an earlier object beside a non-object" do
+    nested = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("p")
+      .additional_params(JSON.parse(%({"a":{"x":1}})))
+      .additional_params(JSON.parse(%({"a":{"y":2}})))
+      .build
+    nested.additional_params.should eq(JSON.parse(%({"a":{"y":2}})))
+
+    kept = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("p")
+      .additional_params(JSON.parse(%({"a":1})))
+      .additional_params(JSON.parse(%("text")))
+      .build
+    kept.additional_params.should eq(JSON.parse(%({"a":1})))
+  end
+
   it "warns once for a batch of tools, when the batch first adds them" do
     Log.capture do |logs|
       builder = Crig::Completion::Request::CompletionRequestBuilder.from_prompt("p")

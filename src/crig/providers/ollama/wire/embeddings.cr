@@ -45,9 +45,9 @@ module Crig
               value["embeddings"].as_a.map do |vector|
                 vector.as_a.map(&.as_f)
               end,
-              Crig::JSONUtils.lenient_u64(value["total_duration"]?),
-              Crig::JSONUtils.lenient_u64(value["load_duration"]?),
-              Crig::JSONUtils.lenient_u64(value["prompt_eval_count"]?),
+              Crig::JSONUtils::Lenient.u64(value, "total_duration"),
+              Crig::JSONUtils::Lenient.u64(value, "load_duration"),
+              Crig::JSONUtils::Lenient.u64(value, "prompt_eval_count"),
             )
           end
         end

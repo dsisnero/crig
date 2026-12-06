@@ -1,16 +1,17 @@
 module Crig::Providers::OpenAI::Wire::Chat
   # Lenient projections of the classified raw Chat frame (pinned chat.rs).
   module NativeFields
+    # The frame's field reads are the shared `JSONUtils::Lenient` vocabulary.
     def self.value(item : JSON::Any?, key : String) : JSON::Any?
-      item.try(&.as_h?).try(&.[key]?)
+      Crig::JSONUtils::Lenient.get(item, key)
     end
 
     def self.str(item : JSON::Any?, key : String) : String?
-      value(item, key).try(&.as_s?)
+      Crig::JSONUtils::Lenient.str(item, key)
     end
 
     def self.array(item : JSON::Any?, key : String) : Array(JSON::Any)
-      value(item, key).try(&.as_a?) || [] of JSON::Any
+      Crig::JSONUtils::Lenient.arr(item, key)
     end
 
     def self.at(item : JSON::Any?, *keys : String) : JSON::Any?

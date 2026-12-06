@@ -6,22 +6,21 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 12's feature 12B — the `ToolName` carriers**
-  (2026-12-05): `ToolFunction#name`, `ToolResult#name`,
-  `ToolChoice#function_names` and `StreamEvent#tool_name` hold `ToolName` beside
-  `ToolDefinition#name`, each normalizing a string in its constructor; internal
-  lookups convert with `.to_s` once and the wire structs keep string fields.
-  Before it: 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
-  **Phase 8's checklist is closed with no remaining registration**: 8A surface,
-  8B merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot
-  storage, 8F WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K
-  option mapping, 8L every dialect table, 8M auth, 8N agent items.
-- **Current focus:** Phase 12 — its `Tool::Result`, error vocabulary and
-  `ToolName` carriers are complete.
-- **Next up:** **12C — the shared JSON helpers** (`json_utils/tests.rs`: 10
-  cells + `Lenient`): partial-object repair and stringified reads in
-  `src/crig/json_utils.cr`, cells in `spec/crig/json_utils_spec.cr`; then the
-  media constructor suites, then §13–16 (retrieval, runtime, release).
+- **Last landed:** **Phase 12's feature 12C — the shared JSON helpers**
+  (2026-12-06): one `Crig::JSONUtils::Lenient` reply vocabulary (`get`, `str`,
+  `u64`, `i64`, `f64`, `bool`, `obj`, `arr`, `at`, `as_u64_lenient`) replaces
+  the per-family copies in the Cohere, Ollama, Gemini, Anthropic and OpenAI
+  wires; `JSONUtils.merge_params` is the one passthrough merge every builder
+  routes through; `StringOrVecConverter` reads a bare object as one element and
+  `null` as an empty list. Before it: 12B (the `ToolName` carriers), 12A, 11D,
+  11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N. Phases 8–11 are closed with
+  their registered deferrals.
+- **Current focus:** Phase 12 — `Tool::Result`, the error vocabulary, the
+  `ToolName` carriers and the shared JSON helpers are complete.
+- **Next up:** **12D — the tool context/output/portable shapes**
+  (`tool/{context,contextual,output,portable}` follow the typed output and
+  result shapes, plus the one remaining tool-context cell); then the media
+  constructor suites (12E), then §13–16 (retrieval, runtime, release).
 - **Phase status:** Phases 0–11 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; Phase 10/11 debts live in Phase 13); Phase 12 is
   in progress; Phases 13–16 wait.
@@ -54,7 +53,7 @@ checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-05:** Phases 6–10 are complete. Phase 8's
+**Active checkpoint — 2026-12-06:** Phases 6–11 are complete. Phase 8's
 checklist landed 8A–8N: surface reconciliation, the shared merge/finish
 vocabulary, the typed Chat carrier retirement, the whole Chat wire corpus,
 Copilot's stored configuration and wire, the typed WebSocket retirement, the typed
@@ -69,7 +68,8 @@ Phase 11 retired Together's mirror surface, closed the remaining provider
 surfaces (the last extension cells, provider names, legacy constants) and removed
 the last Chat compatibility seams, guarded the layering, closed the error
 vocabulary and tool-report round trip, and made `ToolName` the one tool-name
-type. The tree holds one `CallId` identity, canonical reasoning storage, the
+type; Phase 12 added the shared `Lenient` reply vocabulary and the one
+passthrough merge. The tree holds one `CallId` identity, canonical reasoning storage, the
 native Responses socket fold, one structured-output policy, a writer-only
 `Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, one
 stream vocabulary from the wire to the agent's consumer items, the pinned run
@@ -86,12 +86,12 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 12C, the shared JSON helpers** (see above). Nested effect
-history Phase 14; missing SDKs Phase 15.
+**Pick up next: 12D, the tool context/output/portable shapes** (see above).
+Nested effect history Phase 14; missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 779 lint files, 5,512 examples,
-4,066 inventory rows (3,759 ported / 167 divergences / 140 missing; triage
-ceiling 139).
+All four gates and the no-codegen build pass: 779 lint files, 5,524 examples,
+4,066 inventory rows (3,770 ported / 167 divergences / 129 missing; triage
+ceiling 128).
 Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
@@ -115,7 +115,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
 | **9–11 — provider families** | **Phases 9–11 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A), the remaining provider surfaces (11B), the Chat compatibility-seam retirement (11C) and the embedding-reply plumbing plus dependency guard (11D) landed |
-| **12–16 — retrieval/runtime/release** | **Phase 12 in progress** — `Tool::Result` and the error vocabulary landed (12A); next the `ToolName` carriers, tool shapes, media constructors and JSON helpers, then retrieval, observation/serve/effect, companion contracts and release signoff |
+| **12–16 — retrieval/runtime/release** | **Phase 12 in progress** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B) and the shared JSON helpers (12C) landed; next the tool context/output/portable shapes, the media constructors, then retrieval, observation/serve/effect, companion contracts and release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
 boundaries. Keep distinct full UInt64 provider JSON/Usage work in Phase 9 and
@@ -124,8 +124,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **779 lint files; 5,512 examples; 4,066 inventory rows**
-(3,759 ported / 167 divergences / 140 missing; triage ceiling 139).
+Last measured green: **779 lint files; 5,524 examples; 4,066 inventory rows**
+(3,770 ported / 167 divergences / 129 missing; triage ceiling 128).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

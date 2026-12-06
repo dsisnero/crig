@@ -114,15 +114,15 @@ describe "Crig::JSONUtils.parse_full_width" do
 
   it "reads a full-width digit string back as an unsigned integer" do
     huge = Crig::JSONUtils.parse_full_width(%({"count":#{UInt64::MAX}})).as_h["count"]
-    Crig::JSONUtils.lenient_u64(huge).should eq(UInt64::MAX)
+    Crig::JSONUtils::Lenient.as_u64_lenient(huge).should eq(UInt64::MAX)
     # A value a provider literally spelled as a string is read the same way,
     # as the pinned lenient reader does.
-    Crig::JSONUtils.lenient_u64(JSON.parse(%(" #{UInt64::MAX - 1} "))).should eq(UInt64::MAX - 1)
+    Crig::JSONUtils::Lenient.as_u64_lenient(JSON.parse(%(" #{UInt64::MAX - 1} "))).should eq(UInt64::MAX - 1)
     # Negative, fractional and non-numeric values are not counts.
-    Crig::JSONUtils.lenient_u64(JSON.parse("-1")).should be_nil
-    Crig::JSONUtils.lenient_u64(JSON.parse("1.5")).should be_nil
-    Crig::JSONUtils.lenient_u64(JSON.parse(%("none"))).should be_nil
+    Crig::JSONUtils::Lenient.as_u64_lenient(JSON.parse("-1")).should be_nil
+    Crig::JSONUtils::Lenient.as_u64_lenient(JSON.parse("1.5")).should be_nil
+    Crig::JSONUtils::Lenient.as_u64_lenient(JSON.parse(%("none"))).should be_nil
     # An integral float past the range saturates, as the pinned cast does.
-    Crig::JSONUtils.lenient_u64(JSON.parse((UInt64::MAX.to_f64 * 2).to_s)).should eq(UInt64::MAX)
+    Crig::JSONUtils::Lenient.as_u64_lenient(JSON.parse((UInt64::MAX.to_f64 * 2).to_s)).should eq(UInt64::MAX)
   end
 end

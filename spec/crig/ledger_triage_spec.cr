@@ -418,7 +418,10 @@ require "../spec_helper"
 # shared `OpenAIUsage` and its normalization.
 # Then 144 -> 139 with 12A: the error vocabulary's refused-option reader and the
 # tool report round trip.
-private LEDGER_UNTRIAGED_LIMIT = 139
+# Then 139 -> 128 with 12C: the `Lenient` reply vocabulary and the ten
+# `json_utils/tests.rs` cells (the partial reads, the string-or-value field and
+# the string-or-vector shapes), which now name the shared module and their cells.
+private LEDGER_UNTRIAGED_LIMIT = 128
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

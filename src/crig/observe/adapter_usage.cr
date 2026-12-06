@@ -44,7 +44,7 @@ module Crig
 
       def self.new(pull : JSON::PullParser) : self
         value = JSON::Any.new(pull).as_h
-        count = ->(key : String) { Crig::JSONUtils.lenient_u64(value[key]?) }
+        count = ->(key : String) { Crig::JSONUtils::Lenient.as_u64_lenient(value[key]?) }
         new(
           input_tokens: count.call("input_tokens"),
           output_tokens: count.call("output_tokens"),
