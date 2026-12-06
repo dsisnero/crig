@@ -6,30 +6,30 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 9's features 9D and 9E — the typed provider-option
-  and streaming cells** (2026-12-05): all 29 pinned `provider_options.rs` cells
-  (25 new, 4 already live) and all 19 pinned `streaming/tests.rs` cells are
-  ported. The Responses wire now takes a delivery (`websocket`) flag that refuses
-  a typed `background` by its dotted name and drops a raw one; the OpenAI/ChatGPT
-  extras read a null `reasoning` field as absent (the recorded pro-mode reply
-  states `"summary": null`); and a reported `cost` reads a numeric string. Before
-  it: 9C (the typed provider-document cluster retired), 9B (the Gemini media
-  reply readers), 9A (the provider JSON/Usage numeric boundary), 8L (every
-  dialect table) and 8N (the agent's `Item(StreamEvent)` adoption). **Phase 8's
-  checklist is closed with no remaining registration**: 8A surface, 8B
-  merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot
-  storage, 8F WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K
-  option mapping, 8L every dialect table, 8M auth, 8N agent items.
-- **Current focus:** Phase 9 is complete — its Gemini-family items, the numeric
-  boundary, the media readers, the typed-document retirement and the
-  provider-option/streaming cells all landed. Only Vertex/routed consumers wait
-  in Phase 15.
-- **Next up:** **Phase 10 — the Anthropic, Cohere and Ollama families**, then
-  Phase 11 (other providers and the catalog matrix).
-- **Then:** §12–16 (retrieval, runtime/observation, companion contracts,
-  adversarial corpus/release signoff).
-- **Phase status:** Phases 0–9 complete with their registered deferrals (Phase
-  9's routed consumers live in Phase 15); Phases 10–16 wait.
+- **Last landed:** **Phase 10's feature 10A — the non-chat embedding and
+  model-listing reconciliation** (2026-12-05): the pinned Ollama
+  `/api/embed`/`/api/tags` and Cohere `/v1/embed` declarations all name their
+  wires, the public clients bind them (`Ollama::Client#embedding`/`#list_models`,
+  `Cohere::Client#embedding`/`#image_embedding`) with real-HTTP cells, and the
+  27 rows are `ported` — the three families of the phase now have no non-ported
+  row. Before it: 9D/9E (every typed provider-option and streaming cell), 9C (the
+  typed provider-document cluster retired), 9B (the Gemini media reply readers),
+  9A (the provider JSON/Usage numeric boundary), 8L (every dialect table) and 8N
+  (the agent's `Item(StreamEvent)` adoption). **Phase 8's checklist is closed
+  with no remaining registration**: 8A surface, 8B merge/finish vocabulary, 8C
+  typed Chat carrier, 8D Chat corpus, 8E Copilot storage, 8F WebSocket parser,
+  8G typed Responses API, 8H body checks, 8I–8K option mapping, 8L every dialect
+  table, 8M auth, 8N agent items.
+- **Current focus:** Phase 10 is complete — Anthropic, Cohere and Ollama have no
+  non-ported ledger row; the retired public typed adapters live in Phase 13.
+- **Next up:** **Phase 11 — the remaining providers and the OpenAI-compatible
+  read-through** (OpenRouter/DeepSeek/Mistral read-through, the last legacy
+  constants, Together's mirror types, the remaining dialects' extension wiring).
+- **Then:** §12–16 (tools/media/errors, retrieval, runtime/observation,
+  companion contracts, adversarial corpus/release signoff).
+- **Phase status:** Phases 0–10 complete with their registered deferrals (Phase
+  9's routed consumers live in Phase 15; Phase 10's legacy embedding adapters
+  live in Phase 13); Phases 11–16 wait.
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
   (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
 
@@ -59,7 +59,7 @@ checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-05:** Phases 6–9 are complete. Phase 8's
+**Active checkpoint — 2026-12-05:** Phases 6–10 are complete. Phase 8's
 checklist landed 8A–8N: surface reconciliation, the shared merge/finish
 vocabulary, the typed Chat carrier retirement, the whole Chat wire corpus,
 Copilot's stored configuration and wire, the typed WebSocket retirement, the typed
@@ -68,7 +68,9 @@ Copilot/xAI option mappings, every remaining dialect's option table on its Chat
 and Responses routes, one shared OAuth vocabulary (with the native-auth record
 cells), and the agent's core item adoption; Phase 9 added the unsigned provider
 JSON/Usage boundary, the media reply readers, the typed-document retirement and
-the full typed provider-option/streaming cell corpus. The tree holds one `CallId` identity, canonical reasoning storage, the
+the full typed provider-option/streaming cell corpus, and Phase 10 closed the three
+provider families with the non-chat embeddings/model-listing reconciliation. The
+tree holds one `CallId` identity, canonical reasoning storage, the
 native Responses socket fold, one structured-output policy, a writer-only
 `Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, one
 stream vocabulary from the wire to the agent's consumer items, the pinned run
@@ -85,12 +87,13 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: Phase 10 (Anthropic, Cohere, Ollama)** (see above). Nested
-effect history Phase 14; missing SDKs Phase 15.
+**Pick up next: Phase 11 (remaining providers and the OpenAI-compatible
+read-through)** (see above). Nested effect history Phase 14; missing SDKs
+Phase 15.
 
-All four gates and the no-codegen build pass: 780 lint files, 5,511 examples,
-4,066 inventory rows (3,717 ported / 167 divergences / 182 missing; triage
-ceiling 181).
+All four gates and the no-codegen build pass: 780 lint files, 5,519 examples,
+4,066 inventory rows (3,741 ported / 167 divergences / 158 missing; triage
+ceiling 157).
 Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
@@ -113,7 +116,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8A–8M — Phase 8's checklist** | **complete** — surface reconciliation, merge/finish vocabulary, typed Chat carrier retired, the whole Chat corpus, Copilot's stored wire, the typed WebSocket parser retired, the typed Responses API closed, the catalog body checks, the OpenAI/Azure/ChatGPT/Copilot/xAI option mappings, four dialect tables and the shared auth |
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
-| **9–11 — provider families** | **Phase 9 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C) and the typed provider-option/streaming cells (9D/9E) landed; next Phase 10's provider families' options/API/storage/routes/corpus features |
+| **9–11 — provider families** | **Phases 9 and 10 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E) and the non-chat embeddings/model-listing reconciliation (10A) landed; next Phase 11's read-through and remaining providers |
 | **12–16 — retrieval/runtime/release** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
@@ -123,8 +126,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **780 lint files; 5,511 examples; 4,066 inventory rows**
-(3,717 ported / 167 divergences / 182 missing; triage ceiling 181).
+Last measured green: **780 lint files; 5,519 examples; 4,066 inventory rows**
+(3,741 ported / 167 divergences / 158 missing; triage ceiling 157).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

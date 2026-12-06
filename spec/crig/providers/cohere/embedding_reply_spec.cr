@@ -19,6 +19,18 @@ describe "Cohere's embedding model identifiers" do
     Crig::Providers::Cohere::EMBED_MULTILINGUAL_V3.should eq("embed-multilingual-v3.0")
     Crig::Providers::Cohere::EMBED_MULTILINGUAL_LIGHT_V3.should eq("embed-multilingual-light-v3.0")
   end
+
+  # upstream `embedding_dimensions_cover_every_live_embed_model`
+  it "covers every live embed model's published width" do
+    dimensions = ->(model : String) { Crig::Providers::Cohere.model_dimensions_from_identifier(model) }
+
+    dimensions.call(Crig::Providers::Cohere::EMBED_V4).should eq(1536)
+    dimensions.call(Crig::Providers::Cohere::EMBED_ENGLISH_V3).should eq(1024)
+    dimensions.call(Crig::Providers::Cohere::EMBED_MULTILINGUAL_V3).should eq(1024)
+    dimensions.call(Crig::Providers::Cohere::EMBED_ENGLISH_LIGHT_V3).should eq(384)
+    dimensions.call(Crig::Providers::Cohere::EMBED_MULTILINGUAL_LIGHT_V3).should eq(384)
+    dimensions.call("embed-unknown").should be_nil
+  end
 end
 
 describe "Cohere's embedding reply" do

@@ -5,9 +5,9 @@ require "../../../../spec_helper"
 # model's width reported as metadata, and vectors the operation's fold pairs
 # with the texts that were sent.
 #
-# The image-embedding half (upstream `ImageEmbeddings`) is registered in
-# `plans/v43.md`: it needs the image-embedding operation and response the port
-# has not built yet.
+# The image-embedding half (upstream `ImageEmbeddings`) is
+# `spec/crig/providers/cohere/wire/image_embeddings_spec.cr`, on the
+# image-embedding operation and response.
 private alias EmbeddingsWire = Crig::Providers::Cohere::Wire::Embeddings
 private alias EmbeddingsConfig = Crig::Providers::Cohere::CohereConfig
 

@@ -1,5 +1,15 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 10: feature 10A reconciles the non-chat embedding and model-listing
+> surface. The pinned Ollama `/api/embed`/`/api/tags` and Cohere `/v1/embed`
+> declarations all name their wires, and the public clients bind them
+> (`Ollama::Client#embedding`/`#list_models`, `Cohere::Client#embedding`/
+> `#image_embedding`) with real-HTTP cells. The Ollama reply carries the daemon's
+> durations at the unsigned width. 27 rows turn `ported`; the three families of
+> the phase have no non-ported row. Gates: 780 lint files, 5,519 examples, 4,066
+> rows (3,741 ported / 158 missing; ceiling 157). **Phase 10 is complete**; next
+> is Phase 11. The legacy `EmbeddingModel` adapters are registered in Phase 13.
+>
 > Phase 9: features 9D/9E close the typed provider-option and streaming cells.
 > All 25 pinned `responses_api/wire/tests/provider_options.rs` cells (plus the 4
 > already live) and all 19 `responses_api/streaming/tests.rs` cells are ported
@@ -276,7 +286,7 @@ Phases 7–14.
 | 7 | Streamed tool-argument deltas and the stream/transcript surface | **complete (2026-12-04)** — 7A stream/transcript contract, 7B origin-taking bus writer, 7C legacy slot retirement, 7D agent stream items with JSON door and non-exhaustive guards, 7E run envelope and malformed dispatch. Phase 8 (OpenAI family) opens next |
 | 8 | OpenAI family | **complete** — 8A reconciled the config/auth/modality/route surface, 8B the shared Chat merge/finish vocabulary, 8C retired the typed Chat request carrier with its request corpus, 8D ported the whole Chat wire corpus (both pinned test files) and retired the file-id refusal the pin removed, 8E adopted Copilot's stored configuration/wire, 8F retired the typed WebSocket parser onto the wire's classifier, 8G closed the typed Responses API with the raw-capture and media-matrix cells, 8H landed the catalog body checks, 8I the OpenAI dialect's option mapping, 8J Azure's, the ChatGPT backend's and Copilot's, 8K xAI's, 8L every dialect's option table (llama.cpp, DeepSeek, MiMo, Mira at the first slice; then OpenRouter on both routes, Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity and MiniMax), 8M the auth collapse and the checklist close-out, 8N the agent's `Item(StreamEvent)` adoption (the v0.43 accumulator retired). Its one registered deferral, the typed provider-option/streaming cells, closed in Phase 9 (9D/9E) |
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
-| 10 | Anthropic, Cohere and Ollama | not activated as a phase; Cohere Chat complete in 6B.1 and Ollama Chat complete in 6B.2; Anthropic Messages complete in 6B.3; independent non-chat obligations remain |
+| 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | not activated as a phase; Cohere/Ollama dialect registry prerequisites complete, Cohere/Ollama public Chat migration complete in 6B.1/6B.2; remaining obligations open |
 | 12 | Tools, media contents, errors and JSON utilities | not started |
 | 13 | Vector stores, embeddings and loaders | not started |

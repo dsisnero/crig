@@ -123,6 +123,19 @@ module Crig
           EmbeddingModel.new(self, model, input_type, ndims)
         end
 
+        # The text-embedding model for `model`, as the wire bound to this
+        # client's transport (upstream `Cohere::embedding`). `ndims` is the
+        # width the wire reports, defaulting to the model's published width.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(config.embedding(model, ndims), transport)
+        end
+
+        # The image-embedding model (upstream `Cohere::image_embedding`).
+        # Cohere embeds images with one fixed model, so it names none.
+        def image_embedding
+          Crig::Driver::Model.new(config.image_embedding, transport)
+        end
+
         def image_embedding_model : ImageEmbeddingModel
           ImageEmbeddingModel.new(self)
         end
@@ -155,12 +168,11 @@ module Crig
         # client's API root (upstream `Client::completion`): a caller drives the
         # wire directly, and `CompletionModel#stream` does.
         def completion(model : String) : Crig::Driver::Model(CohereChat, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
-          Crig::Driver::Model.new(
-            CohereChat.new(config, model),
-            Crig::Driver::HttpTransport.new(
-              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
-            ),
-          )
+          Crig::Driver::Model.new(CohereChat.new(config, model), transport)
+        end
+
+        private def transport
+          Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url)))
         end
       end
     end

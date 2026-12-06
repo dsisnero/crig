@@ -56,6 +56,18 @@ describe Crig::Providers::Ollama::Wire do
       response.usage.output_tokens.should be_nil
     end
 
+    it "reads the daemon's timings and token count at the unsigned width" do
+      reply = Crig::Providers::Ollama::Wire::OllamaEmbeddingResponse.from_json_value(JSON.parse(
+        %({"model":"all-minilm","embeddings":[],"total_duration":5000000000,) +
+        %("load_duration":10,"prompt_eval_count":6})
+      ))
+
+      # A duration the daemon reports past the signed 32-bit range still reads.
+      reply.total_duration.should eq(5_000_000_000_u64)
+      reply.load_duration.should eq(10_u64)
+      reply.prompt_eval_count.should eq(6_u64)
+    end
+
     it "keeps the reply's whole body as raw" do
       reply = %({"model":"all-minilm","embeddings":[[0.5,-0.25]],"prompt_eval_count":6,"unmodeled":"kept"})
 

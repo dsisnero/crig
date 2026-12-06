@@ -21,16 +21,20 @@ module Crig
         EMBED_MAX_DOCUMENTS = 1024
 
         # One `POST /api/embed` reply (upstream `OllamaEmbeddingResponse`): the
-        # vectors, the model that answered and the one token counter the daemon
-        # reports.
+        # vectors, the model that answered, the daemon's timings and the one
+        # token counter it reports.
         struct OllamaEmbeddingResponse
           getter model : String
           getter embeddings : Array(Array(Float64))
+          getter total_duration : UInt64?
+          getter load_duration : UInt64?
           getter prompt_eval_count : UInt64?
 
           def initialize(
             @model : String,
             @embeddings : Array(Array(Float64)) = [] of Array(Float64),
+            @total_duration : UInt64? = nil,
+            @load_duration : UInt64? = nil,
             @prompt_eval_count : UInt64? = nil,
           )
           end
@@ -41,7 +45,9 @@ module Crig
               value["embeddings"].as_a.map do |vector|
                 vector.as_a.map(&.as_f)
               end,
-              value["prompt_eval_count"]?.try(&.as_i64?).try { |count| count >= 0 ? count.to_u64 : nil },
+              Crig::JSONUtils.lenient_u64(value["total_duration"]?),
+              Crig::JSONUtils.lenient_u64(value["load_duration"]?),
+              Crig::JSONUtils.lenient_u64(value["prompt_eval_count"]?),
             )
           end
         end

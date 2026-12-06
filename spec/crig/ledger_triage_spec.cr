@@ -408,7 +408,10 @@ require "../spec_helper"
 # Then 226 -> 225 with Phase 9's media readers: the blocked-image-reply cell.
 # Then 225 -> 181 with Phase 9's typed provider-option/streaming cells (9D/9E):
 # the 44 rows the pin registered as untriaged now name their landed cells.
-private LEDGER_UNTRIAGED_LIMIT = 181
+# Then 181 -> 157 with Phase 10's non-chat reconciliation (10A): the Cohere and
+# Ollama embedding/model-listing declarations now name the wires and cells that
+# carry them.
+private LEDGER_UNTRIAGED_LIMIT = 157
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",
