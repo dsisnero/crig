@@ -67,3 +67,24 @@ describe "the shared auth vocabulary" do
     end
   end
 end
+
+describe "the native authenticators' records" do
+  it "accepts a numeric or string device-code interval" do
+    {"5", %q("5")}.each do |interval|
+      response = GptOAuth::DeviceCodeResponse.from_json(<<-JSON)
+        {"device_auth_id": "deviceauth_123", "user_code": "ABCD-EFGH", "interval": #{interval}}
+        JSON
+      response.interval.should eq(5)
+    end
+  end
+
+  it "refuses an API key exchange that states no token" do
+    error = expect_raises(CopilotOAuth::AuthError) do
+      CopilotOAuth::Authenticator.exchange_api_key(%({"token": "  "}))
+    end
+    error.message.to_s.should contain("did not include a token")
+
+    CopilotOAuth::Authenticator.exchange_api_key(%({"token": "session-token"}))
+      .token.should eq("session-token")
+  end
+end

@@ -172,11 +172,11 @@ The deferral's two halves:
 
 ## Evidence
 
-- Gates at the 8M commit: `make format`, `make lint` (796 files), `make test` (5,509 examples), `make inventory`
-  (4,066 rows; 3,663 ported / 167 divergences / 236 missing; ceiling 232), plus
+- Gates at the 8M commit: `make format`, `make lint` (796 files), `make test` (5,511 examples), `make inventory`
+  (4,066 rows; 3,665 ported / 167 divergences / 234 missing; ceiling 230), plus
   `crystal build src/crig.cr --no-codegen`.
 - Gates at the 8K commit: `make format`, `make lint` (794 files), `make test` (5,505 examples), `make inventory`
-  (4,066 rows; 3,663 ported / 167 divergences / 236 missing; ceiling 232), plus
+  (4,066 rows; 3,665 ported / 167 divergences / 234 missing; ceiling 230), plus
   `crystal build src/crig.cr --no-codegen`.
 - Gates at the 8J commit: `make format`, `make lint` (794 files), `make test` (5,502 examples), `make inventory`
   (4,066 rows; 3,661 ported / 167 divergences / 238 missing; ceiling 234), plus

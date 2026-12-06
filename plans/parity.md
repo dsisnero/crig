@@ -27,8 +27,8 @@ small test batches are checkpoints within a feature, not separate work stages.
   Phase 8's checklist is closed, its provider dialects' mappings and the agent
   adoption remain; Phases 9–16 wait.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**, `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,663 ported / 167 divergences / 236 missing; triage
-  232. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
+- **Inventory:** 4,066 rows — 3,665 ported / 167 divergences / 234 missing; triage
+  230. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
 - **v0.43:** complete and released as `0.43.0`; do not reopen it.
 
 ### Plan files (status, and what is being worked on)
@@ -86,7 +86,7 @@ history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay
 missing.
 
 All four gates and the no-codegen build pass: 796 lint files, 4,066 inventory
-rows (3,663 ported / 167 divergences / 236 missing; ceiling 232). Keep the cache
+rows (3,665 ported / 167 divergences / 234 missing; ceiling 230). Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
 
@@ -127,7 +127,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 ### Gate baseline
 
 Last measured green: **796 lint files; 4,066 inventory rows**
-(3,663 ported / 167 divergences / 236 missing; triage ceiling 232), with
+(3,665 ported / 167 divergences / 234 missing; triage ceiling 230), with
 `make test` green beside them.
 Run all four gates before editing, with the cache off the external repo volume:
 

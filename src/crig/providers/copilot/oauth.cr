@@ -235,18 +235,10 @@ module Crig
             CopilotApiKeyRecord.new
           end
 
-          private def write_api_key_record(record : CopilotApiKeyResponse) : Nil
+          private def write_api_key_record(record : CopilotApiKeyRecord) : Nil
             return unless @api_key_file
-            # ameba:disable Lint/NotNil
-            dir = File.dirname(@api_key_file.not_nil!)
-            Dir.mkdir_p(dir)
-            cache = CopilotApiKeyRecord.new(
-              token: record.token,
-              expires_at: record.expires_at,
-              endpoints: record.endpoints.try { |e| CopilotApiKeyRecord::Endpoints.new(api: e.api, gateway: e.gateway) },
-            )
-            # ameba:disable Lint/NotNil
-            File.write(@api_key_file.not_nil!, cache.to_json)
+
+            Crig::Providers::Internal::Auth::Device.write_json_record(@api_key_file, record)
           end
 
           private def token_expired?(expires_at : Int64?) : Bool
@@ -254,7 +246,7 @@ module Crig
             Crig::Providers::Internal::Auth::Device.token_expired?(expires_at, 0_i64)
           end
 
-          private def login_device_flow : CopilotApiKeyResponse
+          private def login_device_flow : CopilotApiKeyRecord
             # Step 1: Request device code
             code_client = HTTP::Client.new(URI.parse(GITHUB_DEVICE_CODE_URL))
             form = HTTP::Params.encode({"client_id" => GITHUB_CLIENT_ID, "scope" => "read:user"})
@@ -338,7 +330,20 @@ module Crig
             )
             raise AuthError.new("Copilot API key request failed: #{api_response.status_code} #{api_response.body}") unless api_response.success?
 
-            CopilotApiKeyResponse.from_json(api_response.body)
+            self.class.exchange_api_key(api_response.body)
+          end
+
+          # The exchanged key, refused when the endpoint states no token or a
+          # blank one (upstream `refresh_api_key`'s "did not include a token").
+          # The exchange states the same record the cache keeps, so a reply that
+          # omits a field still parses and is checked here.
+          def self.exchange_api_key(body : String) : CopilotApiKeyRecord
+            record = CopilotApiKeyRecord.from_json(body)
+            if record.token.nil? || record.token.as(String).strip.empty?
+              raise AuthError.new("GitHub Copilot API key response did not include a token")
+            end
+
+            record
           end
         end
 
