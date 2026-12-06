@@ -35,6 +35,25 @@ module Crig
       result.error.should be_truthy
     end
 
+    # Upstream v0.44 `DynamicTool::new(name: ToolName, …)`: a dynamic tool is
+    # built from the one tool-name type, and a name that names nothing is
+    # refused where the tool is built.
+    it "carries its name as a ToolName, refusing an empty one" do
+      tool = DynamicTool.new(Crig::Completion::ToolName.new("ping"), "Replies", JSON.parse(%({"type":"object"}))) do |args, ctx|
+        Tool::ToolResult.success(Tool::ToolOutput.text(args))
+      end
+
+      tool.tool_name.should eq(Crig::Completion::ToolName.new("ping"))
+      tool.name.should eq("ping")
+      tool.definition.name.should eq(tool.tool_name)
+
+      expect_raises(Crig::Completion::MessageError) do
+        DynamicTool.new("", "No name", JSON.parse(%({"type":"object"}))) do |args, ctx|
+          Tool::ToolResult.success(Tool::ToolOutput.text(args))
+        end
+      end
+    end
+
     it "forwards ToolContext to callback" do
       tool = DynamicTool.new("ctx", "Check context", JSON.parse(%({"type":"object"}))) do |args, ctx|
         val = ctx.get(UInt32)

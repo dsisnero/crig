@@ -1,5 +1,25 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 12: feature 12D closes the tool family's shapes.
+> `Crig::Tool::ToolContextError` (`Missing`, `Encode`, `Decode`, each carrying
+> the slot key and the failure as `#source`) replaces `MissingToolContext` and
+> the decoder's own errors: an unencodable value leaves the slot unwritten, a
+> displaced value that does not decode is replaced rather than undoing the
+> write, and `ToolResultContext#get` reports a slot of another shape the same
+> way. `ToolContext` is a document as the pin's derived serde is
+> (`{"inbound": …, "result": …}`, empty maps omitted, scopes never written),
+> `DynamicTool` is built from the one tool-name type, `Crig.tool_name(T)` is the
+> pin's type-level `tool_name::<T>()` (an empty `NAME` fails the build), and
+> `ToolOutput#as_text`/`#render` follow the pin's `native` guard and
+> content-list fallback. The v0.41 `MissingToolContext`, `MissingExtension`,
+> `ToolCallExtensions` and the duplicate `ToolResultExtensions` are retired.
+> Cells: `spec/crig/tool/{context,result_context,tool_name,dynamic_tool,output}_spec.cr`.
+> Ledger: the decode cell drained (missing 129 -> 128, ceiling 128 -> 127) and
+> three rows moved from divergence to ported; `Crig.tool_name` is recorded here
+> because the inventory parser does not see generic upstream functions. Gates:
+> 780 lint files, 5,537 examples, 4,066 rows (3,774 ported / 164 divergences /
+> 128 missing). Next: **12E, the media constructor suites**.
+>
 > Phase 12: feature 12C gives every provider reply one lenient read vocabulary.
 > `Crig::JSONUtils::Lenient` (`get`, `str`, `u64`, `i64`, `f64`, `bool`, `obj`,
 > `arr`, `at`, `as_u64_lenient`) replaces the per-family copies in the Cohere,
@@ -375,7 +395,7 @@ Phases 7–14.
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
-| 12 | Tools, media contents, errors and JSON utilities | **in progress** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B) and the shared JSON helpers (12C: `Lenient`, `merge_params`, the string-or-vector shapes and the ten `json_utils/tests.rs` cells) are complete; open: the tool context/output/portable shapes, the media constructor suites, and the one remaining tool-context cell |
+| 12 | Tools, media contents, errors and JSON utilities | **in progress** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C) and the tool context/output shapes (12D: `ToolContextError`, the document-shaped `ToolContext`, `Crig.tool_name`, the `ToolOutput` text/render rules) are complete; open: the media constructor suites |
 | 13 | Vector stores, embeddings and loaders | not started |
 | 14 | Observe, telemetry, serve and effect | not started |
 | 15 | Non-core companion crates: scope decisions | not started |

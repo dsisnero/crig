@@ -50,8 +50,12 @@ module Crig
         elsif value = as_json
           value.to_json
         else
-          "<structured tool output>"
+          # The content list itself, as upstream's `to_string(&self.content)`;
+          # the placeholder stands in only when the content cannot be written.
+          JSON.build { |json| to_json(json) }
         end
+      rescue Crig::Completion::MessageError
+        "<structured tool output>"
       end
 
       def to_s(io : IO) : Nil

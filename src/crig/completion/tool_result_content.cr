@@ -87,9 +87,12 @@ module Crig
         end
       end
 
+      # The literal text when this block is exactly one plain text block: a text
+      # block that carries a provider item is not plain, so it has no plain-text
+      # view (upstream `ToolOutput::as_text`).
       def as_text? : String?
         case @kind
-        in Kind::Text              then @text.try(&.text)
+        in Kind::Text              then @text.try { |text| text.native.nil? ? text.text : nil }
         in Kind::Image, Kind::Json then nil
         end
       end

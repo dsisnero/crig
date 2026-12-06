@@ -353,13 +353,16 @@ module Crig
   class DynamicTool
     include Crig::ToolDyn
 
-    getter name : String
     getter description : String
     getter parameters : JSON::Any
     getter callback : Proc(String, Tool::ToolContext, Tool::ToolResult)
+    # The name this tool answers to, as the one tool-name type (upstream
+    # `DynamicTool`'s `&ToolName`): a dynamic tool cannot be built with a name
+    # that names nothing. `#name` is the erased boundary's spelling of it.
+    getter tool_name : Completion::ToolName
 
     def initialize(
-      @name : String,
+      name : String | Completion::ToolName,
       @description : String,
       @parameters : JSON::Any,
       # `Tool::LivenessFn`, spelled out: an instance-variable type is resolved
@@ -368,6 +371,12 @@ module Crig
       @liveness : (Proc(Bool))? = nil,
       &@callback : String, Tool::ToolContext -> Tool::ToolResult
     )
+      @tool_name = Completion::ToolName.from(name)
+    end
+
+    # The tool's name, as the erased dispatch boundary carries it.
+    def name : String
+      @tool_name.to_s
     end
 
     def execute_in_context(args : String, context : Tool::ToolContext) : Tool::ToolResult
@@ -389,7 +398,7 @@ module Crig
     end
 
     def definition : Completion::ToolDefinition
-      Completion::ToolDefinition.new(@name, @description, @parameters)
+      Completion::ToolDefinition.new(@tool_name, @description, @parameters)
     end
   end
 
@@ -586,6 +595,21 @@ module Crig
       tool.description,
       tool.parameters,
     )
+  end
+
+  # A typed tool's `NAME` as a `ToolName` (upstream `tool_name::<T>()`), for a
+  # caller that has the tool's type but not an instance — a tool choice names
+  # the tool it answers. An empty `NAME` fails the build here, as the pin's
+  # `const` assertion does.
+  def self.tool_name(tool : T.class) : Crig::Completion::ToolName forall T
+    {% if T.has_constant?("NAME") %}
+      {% if T.constant("NAME") == "" %}
+        {% raise "#{T}'s Tool::NAME cannot be empty" %}
+      {% end %}
+      Crig::Completion::ToolName.new({{ T.constant("NAME") }})
+    {% else %}
+      {% raise "#{T} declares no Tool::NAME" %}
+    {% end %}
   end
 
   module Tool(Args, Output)

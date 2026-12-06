@@ -56,6 +56,19 @@ module Crig::Tool
       debug.should_not contain("secret-json-output")
     end
 
+    # Upstream `ToolOutput::as_text`: a text block that carries a provider item
+    # is not plain text, so the output has no plain-text view and renders as its
+    # structured content.
+    it "a text block carrying a native item has no plain-text view" do
+      block = Crig::Completion::ToolResultContent.text("hello")
+      item = JSON.parse(%({"type":"text","text":"hello"}))
+      block.text.not_nil!.native = Crig::Completion::Native.new(item, Crig::Completion::Fingerprint.of(item))
+
+      output = ToolOutput.one(block)
+      output.as_text.should be_nil
+      output.render.should eq([block].to_json)
+    end
+
     it "render_returns_text_for_text_output" do
       output = ToolOutput.text("hello world")
       output.render.should eq("hello world")

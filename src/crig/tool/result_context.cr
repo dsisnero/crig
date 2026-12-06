@@ -23,11 +23,13 @@ module Crig
       end
 
       # Read a published value, decoded as `T`. A slot that is absent reads as
-      # nil, as upstream's `Result<Option<T>, _>` does; one that does not decode
-      # raises, which is this port's spelling for its `Decode` error.
+      # nil, and one that does not decode raises `ToolContextError::Decode`
+      # (upstream's `Result<Option<T>, ToolContextError>`.
       def get(type : T.class, key : String) : T? forall T
         slot = @slots[key]?
         slot.try { |value| T.from_json(value.to_json) }
+      rescue error : Exception
+        raise ToolContextError::Decode.new(key, error)
       end
 
       # Whether nothing was published.

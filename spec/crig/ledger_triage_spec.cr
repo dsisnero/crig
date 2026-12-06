@@ -421,7 +421,9 @@ require "../spec_helper"
 # Then 139 -> 128 with 12C: the `Lenient` reply vocabulary and the ten
 # `json_utils/tests.rs` cells (the partial reads, the string-or-value field and
 # the string-or-vector shapes), which now name the shared module and their cells.
-private LEDGER_UNTRIAGED_LIMIT = 128
+# Then 128 -> 127 with 12D: the tool context's decode-source cell, which names
+# `ToolContextError::Decode` and its `#source`.
+private LEDGER_UNTRIAGED_LIMIT = 127
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

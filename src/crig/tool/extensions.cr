@@ -1,16 +1,8 @@
 require "./scopes"
+require "./context_error"
 
 module Crig
   module Tool
-    # A required typed value was missing from a ToolContext.
-    class MissingToolContext < Exception
-      getter type_name : String
-
-      def initialize(@type_name : String)
-        super("required tool context value of type `#{@type_name}` was not found")
-      end
-    end
-
     # Context passed to every tool execution.
     #
     # Callers insert typed inbound values with `#insert`. Tools read those
@@ -18,6 +10,12 @@ module Crig
     # with `#insert_result`. Result hooks inspect that metadata through
     # `#result`. Neither inbound values nor result metadata are sent to the
     # model.
+    #
+    # Every value is data: inserting serializes it and reading decodes it, and
+    # the whole context is a JSON document (`{"inbound": …, "result": …}`), so a
+    # host may serialize one for an explicit scene. A read or a write that fails
+    # raises `ToolContextError`, which names the slot and keeps the decoder's
+    # failure as its source.
     #
     # Dispatch clones inbound values once per call. Map-level mutations
     # (inserting, replacing, or removing typed slots) affect only that
@@ -39,27 +37,33 @@ module Crig
 
       # -- Inbound --
 
-      # Insert an inbound typed value, returning the displaced value if present.
+      # Insert an inbound typed value, returning the displaced value if it decodes
+      # as `T`. A differently shaped displaced value is replaced successfully and
+      # answers nil, and an unencodable value leaves the slot unchanged
+      # (upstream `ToolContext::insert`).
       def insert(val : T) : T? forall T
         key = {{ T.name.stringify }}
+        encoded = encode(key, val)
         map = @inbound ||= {} of String => String
         prev_json = map[key]?
-        map[key] = val.to_json
-        prev_json.try { |j| T.from_json(j) }
+        map[key] = encoded
+        prev_json.try { |j| decode?(key, T, j) }
       end
 
-      # Read an inbound typed value.
+      # Read an inbound typed value: nil when absent, a decode failure when the
+      # slot holds something that is not a `T`.
       def get(type : T.class) : T? forall T
         map = @inbound
         return unless map
         json = map[{{ T.name.stringify }}]?
-        json.try { |j| T.from_json(j) }
+        json.try { |j| decode({{ T.name.stringify }}, T, j) }
       end
 
-      # Require an inbound typed value, raising MissingToolContext if absent.
+      # Require an inbound typed value, raising `ToolContextError::Missing` when
+      # the slot is absent.
       def require(type : T.class) : T forall T
         val = get(T)
-        val || raise MissingToolContext.new({{ T.name.stringify }})
+        val || raise ToolContextError::Missing.new({{ T.name.stringify }})
       end
 
       # Mutably access an inbound typed value.
@@ -67,14 +71,15 @@ module Crig
         get(T)
       end
 
-      # Remove an inbound typed value.
+      # Remove an inbound typed value. The slot is gone even if decoding its
+      # former value fails (upstream `ToolContext::remove`).
       def remove(type : T.class) : T? forall T
         map = @inbound
         return unless map
         key = {{ T.name.stringify }}
         json = map.delete(key)
         @inbound = nil if map.empty?
-        json.try { |j| T.from_json(j) }
+        json.try { |j| decode(key, T, j) }
       end
 
       # Whether this context contains the inbound type T.
@@ -100,10 +105,11 @@ module Crig
       # Attach host-only metadata to this execution's result.
       def insert_result(val : T) : T? forall T
         key = {{ T.name.stringify }}
+        encoded = encode(key, val)
         map = @result ||= {} of String => String
         prev_json = map[key]?
-        map[key] = val.to_json
-        prev_json.try { |j| T.from_json(j) }
+        map[key] = encoded
+        prev_json.try { |j| decode?(key, T, j) }
       end
 
       # Read host-only result metadata.
@@ -111,13 +117,13 @@ module Crig
         map = @result
         return unless map
         json = map[{{ T.name.stringify }}]?
-        json.try { |j| T.from_json(j) }
+        json.try { |j| decode({{ T.name.stringify }}, T, j) }
       end
 
       # Require host-only result metadata.
       def require_result(type : T.class) : T forall T
         val = result(T)
-        val || raise MissingToolContext.new({{ T.name.stringify }})
+        val || raise ToolContextError::Missing.new({{ T.name.stringify }})
       end
 
       # -- Runtime scopes --
@@ -225,65 +231,71 @@ module Crig
         io << ">"
       end
 
+      # The context as a document (upstream's derived `Serialize`): the two slot
+      # maps, each omitted when empty, and never the runtime handles. Every
+      # value is data, so an explicit scene serialization contains the inbound
+      # values and is the host's to protect.
+      def to_json(json : JSON::Builder) : Nil
+        JSON::Any.new(document).to_json(json)
+      end
+
+      # A context read back from its document. Missing maps read as empty, so an
+      # empty context is `{}`.
+      def self.new(pull : JSON::PullParser) : self
+        value = JSON::Any.new(pull)
+        object = value.as_h? || raise Crig::ProviderError.response("A tool context must be a JSON object")
+        context = ToolContext.new
+        context.initialize_from_maps(serialized(object["inbound"]?), serialized(object["result"]?))
+        context
+      end
+
+      # Internal: construct with both slot maps pre-populated, as a document read
+      # hands them over.
+      def initialize_from_maps(@inbound : Hash(String, String)?, @result : Hash(String, String)?)
+      end
+
+      # Internal: decode a whole document into a context.
+      private def self.serialized(value : JSON::Any?) : Hash(String, String)?
+        object = value.try(&.as_h?)
+        return unless object
+
+        object.transform_values(&.to_json)
+      end
+
+      private def document : Hash(String, JSON::Any)
+        doc = {} of String => JSON::Any
+        if inbound = @inbound
+          doc["inbound"] = JSON::Any.new(inbound.transform_values { |text| JSON.parse(text) }) unless inbound.empty?
+        end
+        if results = @result
+          doc["result"] = JSON::Any.new(results.transform_values { |text| JSON.parse(text) }) unless results.empty?
+        end
+        doc
+      end
+
+      # A value's JSON form, or the encode failure that kept it out of the slot.
+      private def encode(key : String, value) : String
+        value.to_json
+      rescue error : Exception
+        raise ToolContextError::Encode.new(key, error)
+      end
+
+      private def decode(key : String, type : T.class, json : String) : T forall T
+        T.from_json(json)
+      rescue error : Exception
+        raise ToolContextError::Decode.new(key, error)
+      end
+
+      # A displaced slot's decode: a value that is not a `T` is replaced
+      # successfully and answers nil (upstream's `.ok()`), unlike a read.
+      private def decode?(key : String, type : T.class, json : String) : T? forall T
+        decode(key, T, json)
+      rescue ToolContextError::Decode
+        nil
+      end
+
       private def slot_types(map : Hash(String, String)?) : String
         map.try(&.keys.sort!.join(',')) || ""
-      end
-    end
-
-    # Legacy alias for backward compatibility.
-    MissingExtension = MissingToolContext
-
-    # Legacy aliases — deprecated, use ToolContext instead.
-    class ToolCallExtensions < ToolContext
-    end
-
-    class ToolResultExtensions
-      @inner : Hash(String, String)?
-
-      def initialize
-      end
-
-      def insert(val : T) : T? forall T
-        key = {{ T.name.stringify }}
-        map = @inner ||= {} of String => String
-        prev_json = map[key]?
-        map[key] = val.to_json
-        prev_json.try { |j| T.from_json(j) }
-      end
-
-      def get(type : T.class) : T? forall T
-        map = @inner
-        return unless map
-        json = map[{{ T.name.stringify }}]?
-        json.try { |j| T.from_json(j) }
-      end
-
-      def require(type : T.class) : T forall T
-        val = get(T)
-        val || raise MissingToolContext.new({{ T.name.stringify }})
-      end
-
-      def get_mut(type : T.class) : T? forall T
-        get(T)
-      end
-
-      def remove(type : T.class) : T? forall T
-        map = @inner
-        return unless map
-        json = map.delete({{ T.name.stringify }})
-        json.try { |j| T.from_json(j) }
-      end
-
-      def contains?(type : T.class) : Bool forall T
-        !!(@inner.try(&.has_key?({{ T.name.stringify }})))
-      end
-
-      def size : Int32
-        @inner.try(&.size) || 0
-      end
-
-      def empty? : Bool
-        size == 0
       end
     end
   end
