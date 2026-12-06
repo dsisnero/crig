@@ -4,10 +4,8 @@ require "../../../spec_helper"
 # one route section as the body its OpenAI-format wire merges, its reserved-leaf
 # walk, its field-setter law, and its extras on both routes.
 #
-# Three upstream cells stay `missing`: two read their extras off a response's
-# `ReplyExtras` door (**Phase 5**) and one reads the mapped `thinking` type beside
-# the typed field, which is this route's wire (**Phase 8**). Their reads are
-# pinned here meanwhile.
+# Two upstream cells read their extras off a response's `ReplyExtras` door
+# (**Phase 5**); their reads are pinned here meanwhile.
 private alias ZaiOptions = Crig::Providers::ZAI::ZaiOptions
 private alias ZaiChat = Crig::Providers::ZAI::ZaiChat
 private alias ZaiThinking = Crig::Providers::ZAI::ZaiThinking
@@ -58,9 +56,18 @@ describe "Z.AI's provider extension" do
     zai_body(ZaiChat.new.user_id("user-1"))["user_id"].not_nil!.as_s.should eq("user-1")
   end
 
-  # The mapped `thinking` type is this route's wire (Phase 8), so the field is
-  # pinned as the nested object the section carries: it sits beside the type,
-  # never on it.
+  # upstream `clear_thinking_joins_the_mapped_thinking`
+  it "joins clear_thinking to the mapped thinking" do
+    request = extension_request(ZaiOptions.new.chat(ZaiChat.new.clear_thinking(false)))
+      .options(Crig::Completion::Options::GenerationOptions.new.reasoning(
+        Crig::Completion::Options::Reasoning.off,
+      ))
+
+    extension_encoded_body(zai_chat_wire, request, Crig::Wire::Mode::Unary)["thinking"]
+      .should eq(JSON.parse(%({"type": "disabled", "clear_thinking": false})))
+  end
+
+  # The field sits beside the mapped type, never on it.
   it "nests clear_thinking under thinking" do
     zai_body(ZaiChat.new.clear_thinking(false))["thinking"].not_nil!.to_json
       .should eq(%({"clear_thinking":false}))

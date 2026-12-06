@@ -33,7 +33,7 @@ module Crig::Examples::DeepSeek::AgentOrchestrator
 
   def self.build_classify_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Extractor(Crig::Providers::DeepSeek::CompletionModel, Specification)
     client.extractor(Specification, model)
       .preamble("
@@ -56,7 +56,7 @@ module Crig::Examples::DeepSeek::AgentOrchestrator
 
   def self.build_content_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Extractor(Crig::Providers::DeepSeek::CompletionModel, TaskResults)
     client.extractor(TaskResults, model)
       .preamble(
@@ -70,7 +70,7 @@ module Crig::Examples::DeepSeek::AgentOrchestrator
 
   def self.build_judge_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Extractor(Crig::Providers::DeepSeek::CompletionModel, Specification)
     client.extractor(Specification, model)
       .preamble(

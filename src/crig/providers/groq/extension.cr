@@ -17,7 +17,7 @@ module Crig
         include Crig::Completion::Options::ProviderExtension
 
         # The provider key: the name Groq's wires report and stamp on a reply.
-        PROVIDER = Crig::Providers::OpenAI::Wire::Dialects::GROQ.name
+        PROVIDER = Crig::Providers::Groq::PROVIDER_NAME
         # The request options.
         alias Options = GroqOptions
         # The typed view of a reply.

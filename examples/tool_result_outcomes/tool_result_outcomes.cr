@@ -100,7 +100,7 @@ struct OutcomePolicy
 end
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 
 agent = client.agent(model)
   .preamble(

@@ -411,7 +411,10 @@ require "../spec_helper"
 # Then 181 -> 157 with Phase 10's non-chat reconciliation (10A): the Cohere and
 # Ollama embedding/model-listing declarations now name the wires and cells that
 # carry them.
-private LEDGER_UNTRIAGED_LIMIT = 157
+# Then 157 -> 150 with Phase 11's remaining surfaces (11B): OpenRouter's, Z.AI's
+# and Moonshot's extension cells, and the provider-name constants of OpenRouter,
+# Groq, Doubleword and Hyperbolic.
+private LEDGER_UNTRIAGED_LIMIT = 150
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

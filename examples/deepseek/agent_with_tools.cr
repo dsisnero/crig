@@ -140,7 +140,7 @@ module Crig::Examples::DeepSeekAgentWithTools
   # Build agent with DeepSeek
   def self.build_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Agent(Crig::Providers::DeepSeek::CompletionModel)
     client.agent(model)
       .preamble(PREAMBLE)

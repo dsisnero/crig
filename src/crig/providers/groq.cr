@@ -5,6 +5,9 @@ module Crig
     module Groq
       GROQ_API_BASE_URL = "https://api.groq.com/openai/v1"
 
+      # The provider key (upstream `providers/groq.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "groq"
+
       # Model ids follow https://console.groq.com/docs/models; retired ids are
       # listed at https://console.groq.com/docs/deprecations (upstream #2424).
       # `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` left the free and

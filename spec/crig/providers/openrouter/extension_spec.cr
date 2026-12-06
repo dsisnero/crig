@@ -4,11 +4,9 @@ require "../../../spec_helper"
 # OpenRouter's typed options as the bodies they encode to, its fallback list as
 # the request's own, and its extras read from recorded Chat and Responses replies.
 #
-# One upstream cell does not land here and stays registered in `plans/v44.md`:
-# `reasoning_exclude_joins_the_mapped_effort` merges the typed section with the
-# `reasoning.effort` that a generation option maps, and this provider's
-# `map_options` still refuses every option until the OpenAI-compatible
-# read-through (Phase 11). The streamed-extras parity is Phase 5's.
+# The streamed-extras parity is Phase 5's; every encoder cell runs against the
+# provider's own wire, so the typed section and the mapped generation option meet
+# in one body.
 private alias OrExtension = Crig::Providers::OpenRouter::Extension
 private alias OrOptions = Crig::Providers::OpenRouter::OpenRouterOptions
 private alias OrShared = Crig::Providers::OpenRouter::OpenRouterShared
@@ -130,6 +128,18 @@ describe "OpenRouter's request options" do
   it "writes an excluded reasoning as false rather than leaving it out" do
     or_body(OrOptions.new.reasoning_exclude(false))["reasoning"]
       .should eq(JSON.parse(%({"exclude": false})))
+  end
+
+  # upstream `reasoning_exclude_joins_the_mapped_effort`
+  it "joins the typed exclude to the mapped effort" do
+    request = extension_request(OrOptions.new.reasoning_exclude(true))
+      .options(Crig::Completion::Options::GenerationOptions.new.reasoning(
+        Crig::Completion::Options::Effort::High,
+      ))
+
+    or_encoded(request)["reasoning"].should eq(
+      JSON.parse(%({"effort": "high", "exclude": true})),
+    )
   end
 
   it "writes the sampling knobs at the top level" do

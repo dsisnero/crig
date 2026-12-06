@@ -144,7 +144,7 @@ struct ApprovalHook
 end
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 
 agent = client.agent(model)
   .preamble("You are an operations assistant. Use the available tools to carry out the user's request. Call one tool at a time and wait for its result before the next step.")

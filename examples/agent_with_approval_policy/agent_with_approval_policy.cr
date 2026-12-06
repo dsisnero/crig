@@ -116,7 +116,7 @@ struct ApprovalPolicy
 end
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 
 agent = client.agent(model)
   .preamble("You are a banking assistant. Use the tools to carry out the user's request. If a tool is denied by policy, explain the limit to the user instead of retrying.")

@@ -37,7 +37,7 @@ All operations should be O(1).
 "
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model_name = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model_name = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 
 generator_agent = client.agent(model_name)
   .preamble(

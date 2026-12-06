@@ -52,7 +52,7 @@ private def ask(prompt : String) : String?
 end
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 completion_model = client.completion_model(model)
 
 agent = client.agent(model)

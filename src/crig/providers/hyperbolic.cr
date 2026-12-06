@@ -3,6 +3,9 @@ module Crig
     module Hyperbolic
       HYPERBOLIC_API_BASE_URL = "https://api.hyperbolic.xyz"
 
+      # The provider key (upstream `providers/hyperbolic.rs::PROVIDER_NAME`).
+      PROVIDER_NAME = "hyperbolic"
+
       LLAMA_3_1_8B         = "meta-llama/Meta-Llama-3.1-8B-Instruct"
       LLAMA_3_3_70B        = "meta-llama/Llama-3.3-70B-Instruct"
       LLAMA_3_1_70B        = "meta-llama/Meta-Llama-3.1-70B-Instruct"

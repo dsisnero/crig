@@ -46,7 +46,7 @@ end
 
 if PROGRAM_NAME == __FILE__
   client = Crig::Providers::DeepSeek::Client.from_env
-  model = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+  model = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
   calculator = client.agent(model)
     .preamble(Crig::Examples::AgentWithAgentTool::CALCULATOR_PREAMBLE)
     .max_tokens(1024)

@@ -4,13 +4,9 @@ require "../../../spec_helper"
 # Moonshot's one option on its OpenAI-format route, its reserved-leaf walk, its
 # field-setter law, and its extras on both routes.
 #
-# Three upstream cells stay `missing`. `thinking_keep_joins_the_mapped_thinking`
-# needs the mapped `Reasoning` type — Phase 11's read-through — and is registered
-# there, with the merge half ported below as
-# `writes thinking_keep into the thinking the request also writes`. The other two
-# read their extras off a response's `ReplyExtras` door (the Messages one also
-# checks a foreign marker) and are registered in Phase 5, with their reads pinned
-# here.
+# Two upstream cells read their extras off a response's `ReplyExtras` door (the
+# Messages one also checks a foreign marker) and are registered in Phase 5, with
+# their reads pinned here.
 
 private alias MoonshotOptions = Crig::Providers::Moonshot::MoonshotOptions
 private alias MoonshotChat = Crig::Providers::Moonshot::MoonshotChat
@@ -40,16 +36,18 @@ describe "Moonshot's provider extension" do
     MoonshotExtension::Options.new.provider.should eq(MoonshotExtension::PROVIDER)
   end
 
-  # The typed `keep` joins the `thinking` object the request's own reasoning
-  # writes, which is what the merge's deep object merge gives. That the wire maps
-  # a `Reasoning` there is Phase 11's.
-  it "writes thinking_keep into the thinking the request also writes" do
-    options = moonshot_options(MoonshotChat.new.thinking_keep(ThinkingKeep::All))
-    body = Crig::Completion::Options::FinalBody.request_params(moonshot_chat_wire(Moonshot::KIMI_K2_6), extension_request(options)) do |_input|
-      # What the wire writes for `Reasoning::Off`.
-      {"thinking" => JSON.parse(%({"type": "disabled"}))}
-    end
-    body["thinking"].not_nil!.to_json.should eq(%({"type":"disabled","keep":"all"}))
+  # upstream `thinking_keep_joins_the_mapped_thinking`: the typed `keep` joins
+  # the `thinking` object the request's own reasoning maps, through the merge's
+  # deep object merge.
+  it "joins thinking_keep to the mapped thinking" do
+    request = extension_request(
+      moonshot_options(MoonshotChat.new.thinking_keep(ThinkingKeep::All)),
+    ).options(Crig::Completion::Options::GenerationOptions.new.reasoning(
+      Crig::Completion::Options::Reasoning.off,
+    ))
+
+    extension_encoded_body(moonshot_chat_wire(Moonshot::KIMI_K2_6), request, Crig::Wire::Mode::Unary)["thinking"]
+      .should eq(JSON.parse(%({"type": "disabled", "keep": "all"})))
   end
 
   it "lands prompt_cache_key at the top level" do

@@ -1159,7 +1159,7 @@ describe Crig::Examples::AgentWithDeepSeek, tags: %w[examples agent_with_deepsee
     client = Crig::Providers::DeepSeek::Client.new("test-key")
     agent = Crig::Examples::AgentWithDeepSeek.build_basic_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::DeepSeek::DEEPSEEK_CHAT)
+    agent.model.model.should eq(Crig::Providers::DeepSeek::DEEPSEEK_FLASH)
     agent.preamble.should eq(Crig::Examples::AgentWithDeepSeek::BASIC_PREAMBLE)
   end
 
@@ -1328,7 +1328,7 @@ describe Crig::Examples::DeepSeekStreaming, tags: %w[examples deepseek_streaming
     client = Crig::Providers::DeepSeek::Client.new("test-key")
     agent = Crig::Examples::DeepSeekStreaming.build_basic_agent(client)
 
-    agent.model.model.should eq(Crig::Providers::DeepSeek::DEEPSEEK_CHAT)
+    agent.model.model.should eq(Crig::Providers::DeepSeek::DEEPSEEK_FLASH)
     agent.preamble.should eq(Crig::Examples::DeepSeekStreaming::BASIC_PREAMBLE)
   end
 

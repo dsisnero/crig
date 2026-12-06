@@ -9,7 +9,7 @@ module Crig::Examples::DeepSeekStreaming
 
   def self.build_basic_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Agent(Crig::Providers::DeepSeek::CompletionModel)
     client.agent(model)
       .preamble(BASIC_PREAMBLE)
@@ -19,7 +19,7 @@ module Crig::Examples::DeepSeekStreaming
 
   def self.build_calculator_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Agent(Crig::Providers::DeepSeek::CompletionModel)
     client.agent(model)
       .preamble(CALCULATOR_PREAMBLE)

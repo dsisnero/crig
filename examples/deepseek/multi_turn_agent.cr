@@ -7,7 +7,7 @@ module Crig::Examples::DeepSeek::MultiTurnAgent
 
   def self.build_agent(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Agent(Crig::Providers::DeepSeek::CompletionModel)
     builder = client.agent(model)
       .preamble(PREAMBLE)

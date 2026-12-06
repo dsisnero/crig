@@ -63,7 +63,7 @@ puts "=== Part 1: Hand-driven AgentRun ==="
 puts
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model_name = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model_name = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 
 agent = client.agent(model_name)
   .preamble("You are a calculator. Always use the provided tools to compute results.")

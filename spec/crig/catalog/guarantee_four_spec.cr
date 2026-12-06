@@ -58,16 +58,10 @@ private GUARANTEE4_UNCATALOGUED = %w[internal mira registry typesafeai]
 # this guard landed. The count is a ratchet: a new constant in one of these files
 # fails until it is catalogued or this record says why not, and a constant that
 # becomes catalogued fails until the record shrinks.
-private GUARANTEE4_REGISTERED = {
-  "mistral/completion.cr" => {
-    count:  3,
-    reason: "legacy ids upstream dropped; plans/v44.md Phase 11 re-points them",
-  },
-  "deepseek.cr" => {
-    count:  2,
-    reason: "legacy ids upstream dropped; plans/v44.md Phase 11 re-points them",
-  },
-}
+# Empty: the ratchet reached zero (Phase 11's 11B closed Mistral's three and
+# DeepSeek's two legacy ids, and Together's 90 earlier). A new uncatalogued
+# constant fails until it is catalogued or a record says why not.
+private GUARANTEE4_REGISTERED = {} of String => NamedTuple(count: Int32, reason: String)
 
 # A name that names no model.
 private GUARANTEE4_NOT_MODEL = Regex.new(

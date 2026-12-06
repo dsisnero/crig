@@ -80,7 +80,7 @@ struct TurnCounterHook
 end
 
 client = Crig::Providers::DeepSeek::Client.from_env
-model = Crig::Providers::DeepSeek::DEEPSEEK_CHAT
+model = Crig::Providers::DeepSeek::DEEPSEEK_FLASH
 
 agent = client.agent(model)
   .preamble("You are a comedian here to entertain the user using humour and jokes.")

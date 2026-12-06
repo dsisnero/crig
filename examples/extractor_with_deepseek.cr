@@ -22,7 +22,7 @@ module Crig::Examples::ExtractorWithDeepSeek
 
   def self.build_extractor(
     client : Crig::Providers::DeepSeek::Client,
-    model : String = Crig::Providers::DeepSeek::DEEPSEEK_CHAT,
+    model : String = Crig::Providers::DeepSeek::DEEPSEEK_FLASH,
   ) : Crig::Extractor(Crig::Providers::DeepSeek::CompletionModel, Person)
     client.extractor(Person, model).build
   end

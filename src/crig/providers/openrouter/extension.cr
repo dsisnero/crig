@@ -20,7 +20,7 @@ module Crig
         include Crig::Completion::Options::ProviderExtension
 
         # The provider key: the name OpenRouter's wires report and stamp on a reply.
-        PROVIDER = Crig::Providers::OpenAI::Wire::Dialects::OPENROUTER.name
+        PROVIDER = Crig::Providers::OpenRouter::PROVIDER_NAME
         # The request options.
         alias Options = OpenRouterOptions
         # The typed view of a reply.
