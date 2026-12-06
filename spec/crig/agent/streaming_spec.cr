@@ -20,7 +20,7 @@ module Crig
       end
 
       errors.should be_empty
-      items.any? { |i| i.is_a?(StreamTextDelta) }.should be_true
+      SpecNative.texts(items).should contain("Hi there!")
       items.any? { |i| i.is_a?(StreamDone) }.should be_true
     end
 

@@ -24,10 +24,10 @@ module Crig::Examples::OpenAIStreamingWithToolsOtel
     agent : Crig::Agent(M),
     prompt : String = Crig::Examples::OpenAIStreamingWithTools::PROMPT,
   ) forall M
-    agent.stream_prompt(prompt).send
+    agent.stream_prompt(prompt).send_items
   end
 
-  def self.stream_to_stdout(stream : Crig::StreamingCompletionResponse(Crig::PromptResponse), io : IO = STDOUT) : Crig::PromptResponse
-    Crig.stream_to_stdout(stream, io)
+  def self.stream_to_stdout(result : Crig::MultiTurnStreamingResult, io : IO = STDOUT) : Crig::PromptResponse
+    Crig.stream_to_stdout(result, io)
   end
 end

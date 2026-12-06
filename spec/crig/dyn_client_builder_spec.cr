@@ -107,8 +107,8 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
 
     response = builder.stream_completion("openai", "gpt-4o", request)
 
-    response.chunks.should eq(["chunk:gpt-4o"])
-    response.response.try(&.usage).try(&.total_tokens).should eq(3)
+    SpecNative.streamed_texts(response).should eq(["chunk:gpt-4o"])
+    response.finish.usage.total_tokens.should eq(3)
   end
 
   it "streams one-shot prompts through the registered completion model" do
@@ -117,7 +117,7 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
 
     response = builder.stream_prompt("openai", "gpt-4o", "hello")
 
-    response.chunks.should eq(["chunk:gpt-4o"])
+    SpecNative.streamed_texts(response).should eq(["chunk:gpt-4o"])
   end
 
   it "streams chat history by appending the prompt to the existing messages" do
@@ -127,7 +127,7 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
 
     response = builder.stream_chat("openai", "gpt-4o", "hello", history)
 
-    response.chunks.should eq(["chunk:gpt-4o"])
+    SpecNative.streamed_texts(response).should eq(["chunk:gpt-4o"])
   end
 end
 

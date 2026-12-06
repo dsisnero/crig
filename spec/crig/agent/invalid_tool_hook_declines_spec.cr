@@ -19,14 +19,12 @@ private def decline_tool_definition : Crig::Completion::ToolDefinition
     DECLINE_TOOL, "adds two numbers", JSON::Any.new({} of String => JSON::Any))
 end
 
-private def decline_text_choice(text : String) : Crig::RawStreamingChoice(String)
-  Crig::RawStreamingChoice(String).message(text)
-end
-
-# The reply a model gives when it calls a tool the turn does not allow.
-private def decline_unknown_reply
-  Crig::StreamFinal.new(
-    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1), response_id: "msg_1")
+private def decline_reply(contents : Array(Crig::Completion::AssistantContent), message_id : String)
+  SpecNative.reply(
+    contents,
+    usage: Crig::Completion::Usage.new(total_tokens: 1),
+    response_id: message_id,
+  )
 end
 
 # A unary model that calls an unknown tool, then answers.
@@ -76,13 +74,13 @@ private class DecliningStreamedModel
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
     @requests << request
-    choices = if @requests.size == 1
-                [Crig::RawStreamingChoice(String).tool_call(
-                  Crig::RawStreamingToolCall.new("tc_1", DECLINE_UNKNOWN, JSON.parse(%({"x": 2, "y": 3}))))]
-              else
-                [decline_text_choice("the answer is 5")]
-              end
-    Crig::StreamingCompletionResponse(String).stream_raw_choices(choices, decline_unknown_reply)
+    contents = if @requests.size == 1
+                 [Crig::Completion::AssistantContent.tool_call(
+                   "tc_1", DECLINE_UNKNOWN, JSON.parse(%({"x": 2, "y": 3})))]
+               else
+                 [Crig::Completion::AssistantContent.text("the answer is 5")]
+               end
+    decline_reply(contents, @requests.size == 1 ? "msg_1" : "msg_2")
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder

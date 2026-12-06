@@ -6,30 +6,27 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** `8133cb2` — four provider dialects' option tables (llama.cpp,
-  DeepSeek, MiMo, Mira), after 8M's shared auth collapse and the native-auth
-  record cells. **Phase 8's checklist is closed**: 8A surface, 8B merge/finish
-  vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot storage, 8F
-  WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K option mapping
-  (OpenAI, Azure/ChatGPT/Copilot, xAI), 8L four dialects, 8M auth.
-- **Current focus:** the two remaining Phase 8 registrations — the agent's
-  `Item(StreamEvent)` adoption, and the ten provider dialects' option tables.
-- **Next up:** **the agent's `Item(StreamEvent)` adoption** (registered by 8F; see
-  [the Phase 8 record](parity/next/openai-family-phase8.md#8f--the-legacy-model-stream-api-and-the-websocket-parser-complete)):
-  `StreamedTurnDriver`/`StreamedTurnAssembler` (`src/crig/agent/run/streamed_driver.cr`,
-  `.../streamed_turn_assembler.cr`, `.../streamed.cr`) still ingest
-  `StreamedAssistantContent`; retiring `Crig::StreamingCompletionResponse`,
-  `RawStreamingChoice` and `StreamedAssistantContent` from `src/crig/streaming.cr`
-  touches 26 spec files plus `spec/support/{test_models,runner_helpers}.cr`. Keep
-  `spec/crig/streaming_spec.cr`, `spec/crig/streaming/canonical_model_spec.cr`,
-  `spec/crig/agent/streamed_delta_dispatch_spec.cr` and the agent suites green
-  through the move.
-- **Then:** **8L's remaining ten dialects** — `openrouter` (Chat and its Responses
-  contract), `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`, `cohere`,
-  `perplexity`, `minimax`. They belong to phases 9–11; for each, sweep its own
-  wire for an existing native mapper first (Ollama and Cohere have one).
+- **Last landed:** **8N — the agent's `Item(StreamEvent)` adoption** (2026-12-05):
+  the streamed driver and assembler ingest and forward the core item vocabulary,
+  `MultiTurnStreamItem::StreamAssistantItem` carries it, and the v0.43 accumulator
+  (`StreamingCompletionResponse`, `RawStreamingChoice`, `StreamedAssistantContent`,
+  the identity/parts stack, `PauseControl`, `StreamFinal`) is deleted. **Phase 8's
+  checklist is closed**: 8A surface, 8B merge/finish vocabulary, 8C typed Chat
+  carrier, 8D Chat corpus, 8E Copilot storage, 8F WebSocket parser, 8G typed
+  Responses API, 8H body checks, 8I–8K option mapping (OpenAI, Azure/ChatGPT/
+  Copilot, xAI), 8L four dialects, 8M auth, 8N agent items.
+- **Current focus:** 8L's remaining ten provider dialects' option tables — phases
+  9–11 work.
+- **Next up:** **8L's remaining ten dialects** — `openrouter` (Chat and its
+  Responses contract), `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`,
+  `cohere`, `perplexity`, `minimax`, with the `dialect_cells`/`openai_*_cells` rows,
+  the 25 in `responses_api/wire/tests/provider_options.rs` and the 19 in
+  `responses_api/streaming/tests.rs`. For each, sweep its own wire for an existing
+  native mapper first (Ollama and Cohere have one).
+- **Then:** the provider families of phases 9–11, then §12–16.
 - **Phase status:** Phases 0–7 complete with their registered deferrals; Phase 8's
-  checklist closed with those two registrations; Phases 9–16 wait.
+  checklist closed with one registration (the ten dialect tables); Phases 9–16
+  wait.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**, `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
 - **Inventory:** 4,066 rows — 3,665 ported / 167 divergences / 234 missing; triage
   230. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
@@ -63,19 +60,20 @@ small test batches are checkpoints within a feature, not separate work stages.
 ### Pick up here (next session)
 
 **Active checkpoint — 2026-12-05:** Phases 6 and 7 are complete and Phase 8's
-checklist has landed 8A–8M: surface reconciliation, the shared merge/finish
+checklist has landed 8A–8N: surface reconciliation, the shared merge/finish
 vocabulary, the typed Chat carrier retirement, the whole Chat wire corpus,
 Copilot's stored configuration and wire, the typed WebSocket retirement, the typed
 Responses API close-out, the catalog body checks, the OpenAI/Azure/ChatGPT/
-Copilot/xAI option mappings, four more dialect tables and one shared OAuth
-vocabulary (with the native-auth record cells). The tree holds one
-`CallId` identity, canonical reasoning storage, the native Responses socket fold,
-one structured-output policy, a writer-only `Streaming::Part`, a fold-owned bus
-writer, one indexed writer protocol, the agent stream's pinned item vocabulary and
-JSON door, the pinned run envelope and the malformed-call policy, the Chat wire's
-native body builder and its citation/cost corpus, a Copilot wire stored rather
-than rebuilt, and one raw Responses classifier behind the HTTP stream, the
-document and the socket; both global guards pass with empty pending lists. Read
+Copilot/xAI option mappings, four more dialect tables, one shared OAuth
+vocabulary (with the native-auth record cells), and the agent's core item
+adoption. The tree holds one `CallId` identity, canonical reasoning storage, the
+native Responses socket fold, one structured-output policy, a writer-only
+`Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, one
+stream vocabulary from the wire to the agent's consumer items, the pinned run
+envelope and the malformed-call policy, the Chat wire's native body builder and
+its citation/cost corpus, a Copilot wire stored rather than rebuilt, and one raw
+Responses classifier behind the HTTP stream, the document and the socket; both
+global guards pass with empty pending lists. Read
 [the Phase 8 record](parity/next/openai-family-phase8.md) first, then the
 [Phase 7](parity/next/stream-transcript-phase7.md) and
 [Phase 6](parity/next/core-storage-phase6-signoff.md) records.
@@ -85,12 +83,11 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: the agent's `Item(StreamEvent)` adoption** (see above), then 8L's
-ten dialect tables. Full-width provider JSON/Usage and strict media replies remain
-Phase 9; nested effect history Phase 14; missing SDKs Phase 15; both Gemini
-`usage_of` rows stay missing.
+**Pick up next: 8L's ten dialect tables** (see above). Full-width provider
+JSON/Usage and strict media replies remain Phase 9; nested effect history Phase 14;
+missing SDKs Phase 15; both Gemini `usage_of` rows stay missing.
 
-All four gates and the no-codegen build pass: 796 lint files, 5,515 examples,
+All four gates and the no-codegen build pass: 792 lint files, 5,469 examples,
 4,066 inventory rows (3,665 ported / 167 divergences / 234 missing; ceiling 230).
 Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
@@ -112,8 +109,8 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | --- | --- |
 | **6A–7E — Phases 6 and 7** | **complete** — canonical storage and both provider round-trip phases, the stream/transcript contract, the origin-taking bus writer, slot retirement, agent item contracts and the run envelope; evidence in their records |
 | **8A–8M — Phase 8's checklist** | **complete** — surface reconciliation, merge/finish vocabulary, typed Chat carrier retired, the whole Chat corpus, Copilot's stored wire, the typed WebSocket parser retired, the typed Responses API closed, the catalog body checks, the OpenAI/Azure/ChatGPT/Copilot/xAI option mappings, four dialect tables and the shared auth |
-| **8L (remaining) — ten dialect tables** | **next after the agent item** — `openrouter` (Chat + Responses), `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`, `cohere`, `perplexity`, `minimax`; phases 9–11 work, registered with their rows |
-| **Agent item adoption** | **next** — `Item(StreamEvent)` through `StreamedTurnDriver`/`StreamedTurnAssembler`, retiring the legacy choice accumulator; exit when `spec/crig/streaming.cr`'s types are gone and the agent suites are green |
+| **8L (remaining) — ten dialect tables** | **next** — `openrouter` (Chat + Responses), `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`, `cohere`, `perplexity`, `minimax`; phases 9–11 work, registered with their rows |
+| **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
 | **9–11 — provider families** | Complete each provider family's options/API/storage/routes/corpus features; follow the detailed chunks rather than individual checklist leaves |
 | **12–16 — retrieval/runtime/release** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 
@@ -124,7 +121,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **796 lint files; 5,515 examples; 4,066 inventory rows**
+Last measured green: **792 lint files; 5,469 examples; 4,066 inventory rows**
 (3,665 ported / 167 divergences / 234 missing; triage ceiling 230).
 Run all four gates before editing, with the cache off the external repo volume:
 

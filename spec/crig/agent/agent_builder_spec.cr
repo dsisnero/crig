@@ -351,9 +351,9 @@ describe Crig::PromptResponse do
   end
 end
 
-describe Crig::MultiTurnStreamItem(String) do
+describe Crig::MultiTurnStreamItem do
   it "builds final-response items without history" do
-    item = Crig::MultiTurnStreamItem(String).final_response(
+    item = Crig::MultiTurnStreamItem.final_response(
       "done",
       Crig::Completion::Usage.new(total_tokens: 1),
     )
@@ -365,7 +365,7 @@ describe Crig::MultiTurnStreamItem(String) do
 
   it "builds final-response items with history" do
     history = [Crig::Completion::Message.user("hello")]
-    item = Crig::MultiTurnStreamItem(String).final_response_with_history(
+    item = Crig::MultiTurnStreamItem.final_response_with_history(
       "done",
       Crig::Completion::Usage.new(total_tokens: 2),
       history,
@@ -419,11 +419,11 @@ describe Crig::StreamingPromptRequest(FakeCompletionClientModel) do
   it "streams prompts through the agent model and packages a final response" do
     agent = Crig::AgentBuilder(FakeCompletionClientModel).new(FakeCompletionClientModel.new("gpt-4o")).build
 
-    response = agent.stream_prompt("hello").send
+    result = agent.stream_prompt("hello").send_items
+    response = result.items.compact_map { |item| item.final_response }.first
 
-    response.chunks.should eq(["chunk:gpt-4o"])
-    response.response.try(&.output).should eq("chunk:gpt-4o")
-    response.response.try(&.messages).try(&.size).should eq(2)
+    response.output.should eq("chunk:gpt-4o")
+    response.messages.try(&.size).should eq(2)
   end
 
   it "builds stream items for the one-shot streaming path" do
@@ -431,23 +431,27 @@ describe Crig::StreamingPromptRequest(FakeCompletionClientModel) do
 
     result = agent.stream_prompt("hello").send_items
 
-    result.items.size.should eq(3)
-    result.items[0].kind.stream_assistant_item?.should be_true
-    result.items[0].assistant_item.try(&.text).try(&.text).should eq("chunk:gpt-4o")
-    result.items[1].kind.completion_call?.should be_true
-    result.items[1].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
-    result.items[2].kind.final_response?.should be_true
-    result.items[2].final_response.try(&.output).should eq("chunk:gpt-4o")
-    result.items[2].final_response.try(&.usage).try(&.total_tokens).should eq(3)
+    # The reply's part as its three events, then the completion call it
+    # recorded and the run's final response.
+    result.items.size.should eq(5)
+    result.items[0].assistant_item.try(&.event).try(&.event.start?).should be_true
+    result.items[1].assistant_item.try(&.event).try(&.text).should eq("chunk:gpt-4o")
+    result.items[2].assistant_item.try(&.event).try(&.content).try(&.text).try(&.text).should eq("chunk:gpt-4o")
+    result.items[3].kind.completion_call?.should be_true
+    result.items[3].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
+    result.items[4].kind.final_response?.should be_true
+    result.items[4].final_response.try(&.output).should eq("chunk:gpt-4o")
+    result.items[4].final_response.try(&.usage).try(&.total_tokens).should eq(3)
   end
 
   it "supports streaming chat history" do
     agent = Crig::AgentBuilder(FakeCompletionClientModel).new(FakeCompletionClientModel.new("gpt-4o")).build
     history = [Crig::Completion::Message.user("earlier")]
 
-    response = agent.stream_chat("hello", history).send
+    result = agent.stream_chat("hello", history).send_items
+    response = result.items.compact_map { |item| item.final_response }.first
 
-    response.response.try(&.messages).try(&.size).should eq(3)
+    response.messages.try(&.size).should eq(3)
   end
 end
 
@@ -459,14 +463,15 @@ describe Crig::StreamingPromptRequest(FakeStreamingAgentModel) do
 
     result = agent.stream_prompt("hello").send_items
 
-    result.items.size.should eq(3)
-    result.items[0].kind.stream_assistant_item?.should be_true
-    result.items[0].assistant_item.try(&.kind.reasoning_delta?).should be_true
-    result.items[0].assistant_item.try(&.reasoning).try(&.text).should eq("step one")
-    result.items[1].kind.completion_call?.should be_true
-    result.items[1].completion_call.try(&.usage).try(&.total_tokens).should eq(1)
-    result.items[2].kind.final_response?.should be_true
-    result.items[2].final_response.try(&.usage).try(&.total_tokens).should eq(1)
+    result.items.size.should eq(5)
+    result.items[0].assistant_item.try(&.event).try(&.event.start?).should be_true
+    result.items[1].assistant_item.try(&.event).try(&.event.reasoning?).should be_true
+    result.items[1].assistant_item.try(&.event).try(&.text).should eq("step one")
+    result.items[2].assistant_item.try(&.event).try(&.content).try(&.reasoning).try(&.text).should eq("step one")
+    result.items[3].kind.completion_call?.should be_true
+    result.items[3].completion_call.try(&.usage).try(&.total_tokens).should eq(1)
+    result.items[4].kind.final_response?.should be_true
+    result.items[4].final_response.try(&.usage).try(&.total_tokens).should eq(1)
   end
 end
 
@@ -489,13 +494,13 @@ describe Crig::StreamingPromptRequest(FakeMultiTurnStreamingModel) do
     result.items.each do |item|
       case item.kind
       in .stream_assistant_item?
-        assistant_item = item.assistant_item
-        next unless assistant_item
+        event = item.assistant_item.try(&.event)
+        next unless event
 
-        if assistant_item.kind.tool_call?
+        if event.event.end? && event.content.try(&.tool_call)
           saw_tool_call = true
-        elsif assistant_item.kind.text?
-          final_text += assistant_item.text.try(&.text) || ""
+        elsif event.event.text?
+          final_text += event.text || ""
         end
       in .tool_result?
         saw_tool_result = true if item.tool_result
@@ -610,28 +615,33 @@ describe Crig::StreamingPromptRequest(FakeDeltaStreamingModel) do
 
     # The provider's stream items, then the committed turn's model call, its
     # result and execution confirmation, then the answer's own items.
-    result.items.size.should eq(11)
-    result.items[0].assistant_item.try(&.kind.reasoning_delta?).should be_true
-    result.items[0].assistant_item.try(&.reasoning_delta).should eq("step")
-    result.items[1].assistant_item.try(&.kind.reasoning_delta?).should be_true
-    result.items[1].assistant_item.try(&.reasoning_delta).should eq(" one")
-    result.items[2].assistant_item.try(&.kind.tool_call_delta?).should be_true
-    result.items[2].assistant_item.try(&.content).try(&.value).should eq(%({"input":"value"}))
-    result.items[3].assistant_item.try(&.kind.tool_call?).should be_true
-    result.items[4].kind.completion_call?.should be_true
-    result.items[4].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
-    result.items[5].kind.tool_call?.should be_true
-    result.items[5].tool_call.try(&.function.name).should eq("missing_tool")
-    result.items[6].kind.tool_result?.should be_true
-    result.items[6].tool_result.try(&.name).should eq("missing_tool")
-    result.items[7].kind.tool_execution_committed?.should be_true
-    result.items[7].tool_call.try(&.function.name).should eq("missing_tool")
-    result.items[8].assistant_item.try(&.kind.text?).should be_true
-    result.items[8].assistant_item.try(&.text).try(&.text).should eq("done")
-    result.items[9].kind.completion_call?.should be_true
-    result.items[9].completion_call.try(&.usage).try(&.total_tokens).should eq(4)
-    result.items[10].kind.final_response?.should be_true
-    result.items[10].final_response.try(&.output).should eq("done")
+    result.items.size.should eq(16)
+    # The reasoning part: its start, its two fragments, and its end.
+    result.items[0].assistant_item.try(&.event).try(&.event.start?).should be_true
+    result.items[1].assistant_item.try(&.event).try(&.event.reasoning?).should be_true
+    result.items[1].assistant_item.try(&.event).try(&.text).should eq("step")
+    result.items[2].assistant_item.try(&.event).try(&.event.reasoning?).should be_true
+    result.items[2].assistant_item.try(&.event).try(&.text).should eq(" one")
+    result.items[3].assistant_item.try(&.event).try(&.content).try(&.reasoning).try(&.text).should eq("step one")
+    # The call's part: its start, its whole arguments, and its validated end.
+    result.items[4].assistant_item.try(&.event).try(&.tool_name).should eq("missing_tool")
+    result.items[5].assistant_item.try(&.event).try(&.json).should eq(%({"input":"value"}))
+    result.items[6].assistant_item.try(&.event).try(&.content).try(&.tool_call).try(&.id.wire).should eq("call_1")
+    result.items[7].kind.completion_call?.should be_true
+    result.items[7].completion_call.try(&.usage).try(&.total_tokens).should eq(3)
+    result.items[8].kind.tool_call?.should be_true
+    result.items[8].tool_call.try(&.function.name).should eq("missing_tool")
+    result.items[9].kind.tool_result?.should be_true
+    result.items[9].tool_result.try(&.name).should eq("missing_tool")
+    result.items[10].kind.tool_execution_committed?.should be_true
+    result.items[10].tool_call.try(&.function.name).should eq("missing_tool")
+    # The answer's text part, then the second completion call and the response.
+    result.items[11].assistant_item.try(&.event).try(&.event.start?).should be_true
+    result.items[12].assistant_item.try(&.event).try(&.text).should eq("done")
+    result.items[14].kind.completion_call?.should be_true
+    result.items[14].completion_call.try(&.usage).try(&.total_tokens).should eq(4)
+    result.items[15].kind.final_response?.should be_true
+    result.items[15].final_response.try(&.output).should eq("done")
     final_history = result.items.last.final_response.try(&.messages)
     final_history.should_not be_nil
     assistant_message = final_history.try(&.find do |message|
@@ -659,14 +669,12 @@ describe "Crig streaming helpers" do
   end
 
   it "streams assistant chunks to an io and returns the final response" do
-    items = Crig::MultiTurnStreamingResult(Crig::PromptResponse).new([
-      Crig::MultiTurnStreamItem(Crig::PromptResponse).stream_item(
-        Crig::StreamedAssistantContent(Crig::PromptResponse).text("hello ")
-      ),
-      Crig::MultiTurnStreamItem(Crig::PromptResponse).stream_item(
-        Crig::StreamedAssistantContent(Crig::PromptResponse).text("world")
-      ),
-      Crig::MultiTurnStreamItem(Crig::PromptResponse).final_response_with_history(
+    streamed = SpecNative.items([
+      Crig::Completion::AssistantContent.text("hello "),
+      Crig::Completion::AssistantContent.text("world"),
+    ]).map { |item| Crig::MultiTurnStreamItem.stream_item(item) }
+    items = Crig::MultiTurnStreamingResult.new(streamed + [
+      Crig::MultiTurnStreamItem.final_response_with_history(
         "hello world",
         Crig::Completion::Usage.new(total_tokens: 2),
         [Crig::Completion::Message.user("hello")],

@@ -67,13 +67,14 @@ describe "public Cohere native HTTP round trip" do
       handle = Crig::ToolServerHandle.with_resolver("tools", ->(_name : String, args : String) { executions << args; "found" })
       runner = Crig::AgentRunner.new(cohere_public_model(server.base_url)).static_tools([CP.tool]).tool_server_handle(handle).max_turns(2)
       result = nil.as(Crig::PromptResponse?)
-      fragments = [] of String
+      items = [] of Crig::DriveItem
       channel = runner.stream(CPC::Message.user("q"))
       while item = channel.receive?
         raise item.error if item.is_a?(Crig::StreamError)
-        fragments << item.arguments if item.is_a?(Crig::StreamToolCallDelta)
-        result = item.response if item.is_a?(Crig::StreamDone)
+        items << item.as(Crig::DriveItem)
       end
+      fragments = SpecNative.arguments(items)
+      result = items.compact_map { |item| item.as?(Crig::StreamDone).try(&.response) }.first?
       result.try(&.output).should eq("done")
       executions.should eq(["{}"])
       fragments.should eq(["{}"])

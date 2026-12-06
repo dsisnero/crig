@@ -31,11 +31,7 @@ class StreamingAddModel
              end
 
     usage = turn == 0 ? Crig::Completion::Usage.new(total_tokens: 4) : Crig::Completion::Usage.new(total_tokens: 6)
-    Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).new(
-      turn == 0 ? [] of String : ["42"],
-      Crig::Client::FinalCompletionResponse.new(usage),
-      choice: choice,
-    )
+    SpecNative.reply(choice.to_a, usage: usage)
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -78,10 +74,9 @@ module Crig
       result.items.each do |item|
         case item.kind
         in .stream_assistant_item?
-          if item.assistant_item.try(&.kind.tool_call?)
-            call = item.assistant_item.try(&.tool_call)
-            streamed_call_ids << call.not_nil!.id.wire if call
-          end
+          # A part's end carries the validated call the model emitted.
+          call = item.assistant_item.try(&.event).try(&.content).try(&.tool_call)
+          streamed_call_ids << call.id.wire if call
         in .tool_result?
           # The call's id is equal on its commit and its result.
           result = item.tool_result

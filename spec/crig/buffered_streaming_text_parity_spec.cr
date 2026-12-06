@@ -15,9 +15,9 @@ class ParisParityModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    Crig::StreamingCompletionResponse(Crig::MockResponse).stream(
-      ["Par", "is"],
-      Crig::MockResponse.new(5)
+    SpecNative.text_reply(
+      "Paris",
+      usage: Crig::Completion::Usage.new(input_tokens: 4, output_tokens: 1, total_tokens: 5),
     )
   end
 
@@ -39,21 +39,14 @@ module Crig
       buffered_text = buffered.choice.to_a.compact_map(&.text).map(&.text).join
 
       stream = model.stream(request)
-      streamed_usage = nil.as(Crig::Completion::Usage?)
       streamed_text = String.build do |io|
-        stream.each_item do |item|
-          case item.kind
-          in .text?
-            if text = item.text
-              io << text.text
-            end
-          in .final?
-            streamed_usage = item.final.try(&.token_usage)
-          in .tool_call?, .tool_call_delta?, .reasoning?, .reasoning_delta?
-          in .unknown?
+        while item = stream.next_item
+          if event = item.event
+            io << event.text if event.event.text?
           end
         end
       end
+      streamed_usage = stream.finish.usage
 
       normalize = ->(text : String) { text.strip.strip { |c| !c.alphanumeric? } }
       buffered_answer = normalize.call(buffered_text)

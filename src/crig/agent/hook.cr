@@ -437,13 +437,17 @@ module Crig
 
   # One streaming reasoning fragment. `id` is the run-local correlator; the
   # optional provider id is durable metadata and never substitutes for it.
+  # Streaming reasoning delta (upstream `ReasoningDelta`): the reasoning part,
+  # the fragment just received, and the text accumulated for that part.
   struct ReasoningDelta
-    getter id : String
-    getter provider_id : String?
+    # The reasoning part: stable across its deltas and its end.
+    getter part : Streaming::Part
+    # Newly received reasoning fragment.
     getter delta : String
+    # Reasoning text accumulated for this reasoning part through this delta.
     getter aggregated : String
 
-    def initialize(@id : String, @provider_id : String?, @delta : String, @aggregated : String)
+    def initialize(@part : Streaming::Part, @delta : String, @aggregated : String)
     end
   end
 
@@ -674,6 +678,9 @@ module Crig
     getter delta : String?
     getter aggregated : String?
     getter turn : Int32?
+    # The part a streaming fragment belongs to, on a reasoning or tool-call
+    # delta (upstream's `ReasoningDelta`/`ToolCallDelta` `part`).
+    getter part : Crig::Streaming::Part?
     getter raw_response : String?
     getter choice_text : String?
     getter response_metadata : Crig::Completion::ResponseMetadata?
@@ -696,6 +703,7 @@ module Crig
       @choice_text : String? = nil,
       @response_metadata : Crig::Completion::ResponseMetadata? = nil,
       @reason : Crig::InvalidToolCallReason? = nil,
+      @part : Crig::Streaming::Part? = nil,
     )
     end
 
@@ -762,14 +770,15 @@ module Crig
     def self.reasoning_delta(event : ReasoningDelta) : self
       new(
         Kind::ReasoningDelta,
-        internal_call_id: event.id,
+        internal_call_id: event.part.index.to_s,
+        part: event.part,
         delta: event.delta,
         aggregated: event.aggregated,
       )
     end
 
-    def self.tool_call_delta(tool_call_id : String?, internal_call_id : String, tool_name : String?, delta : String) : self
-      new(Kind::ToolCallDelta, tool_call_id: tool_call_id, internal_call_id: internal_call_id, tool_name: tool_name, delta: delta)
+    def self.tool_call_delta(tool_call_id : String?, internal_call_id : String, tool_name : String?, delta : String, aggregated : String = "", part : Crig::Streaming::Part? = nil) : self
+      new(Kind::ToolCallDelta, tool_call_id: tool_call_id, internal_call_id: internal_call_id, tool_name: tool_name, delta: delta, aggregated: aggregated, part: part)
     end
 
     def completion_call? : Bool

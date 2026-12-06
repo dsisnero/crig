@@ -63,13 +63,16 @@ describe "the agent non-exhaustive guard (v0.44 #2735)" do
     ])
   end
 
-  it "has no StreamedTurnEvent counterpart to walk" do
-    # Upstream's `StreamedTurnEvent` is the streamed driver's own enum. The port's
-    # streamed driver reports through the `StreamItem` vocabulary
-    # (`Crig::StreamTextDelta` and siblings) instead, so there is no enum member
-    # set to walk; introducing one means deciding its consumers here first.
-    Crig::StreamTextDelta.new("a").delta.should eq("a")
-    Crig::StreamModelTurnRetried.new(1).turn.should eq(1)
-    Crig::StreamToolCalls.new([] of Crig::Completion::ToolCall).calls.should be_empty
+  it "walks every action the streamed driver can report" do
+    # Upstream's `StreamedTurnEvent` is the streamed driver's own enum; the port
+    # spells it as a kind beside its payload, and a new member fails to compile
+    # at the driver's exhaustive case.
+    Crig::StreamedTurnEventKind.values.map(&.to_s).sort.should eq([
+      "EmitIngested",
+      "EmitToolCall",
+      "EmitToolCallDelta",
+      "HoldToolCall",
+      "InvalidToolCall",
+    ])
   end
 end

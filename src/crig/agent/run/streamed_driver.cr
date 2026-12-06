@@ -53,24 +53,30 @@ module Crig
 
   # Drives one streamed model turn through a sans-IO `StreamedTurnAssembler`
   # (upstream `StreamingTurnSource::run_model_turn`): every item updates the
-  # assembly, text and reasoning are observed as they arrive, and an invalid
-  # tool call is resolved through the run's recovery before it can enter the
-  # turn. A validated call is released once its arguments are whole, never
-  # fragment by fragment.
+  # assembly and is forwarded to the consumer, text and reasoning are observed
+  # as they arrive, and an invalid tool call is resolved through the run's
+  # recovery before it can enter the turn. A validated call's held items are
+  # released when it ends, never fragment by fragment.
   #
   # The stream it consumes is whatever the model returned from `stream`, so the
-  # only contract is `next_item` and `finish`.
+  # only contract is `next_item`, `partial` and `finish`.
   class StreamedTurnDriver
+    alias Item = Streaming::Item(Streaming::StreamEvent)
+    alias Event = Streaming::StreamEvent
+
+    # The item each disallowed call held back, by its part, until its end
+    # resolves the call (upstream `held`).
+    alias Held = Hash(Int32, Array(Event))
+
     def initialize(
       @run : AgentRun,
       @assembler : StreamedTurnAssembler,
       @emit : Proc(DriveItem, Nil),
       @on_text : Proc(String, String, Nil),
       @on_reasoning_delta : Proc(ReasoningDelta, Nil),
-      @on_tool_call_delta : Proc(StreamToolCallDelta, Nil),
+      @on_tool_call_delta : Proc(Streaming::Part, String, String, String, Nil),
       @resolve_invalid : Proc(PartialStreamedTurn, StreamedInvalidToolCall, StreamedResolution),
     )
-      @native_protocol = false
       @ended = false
       @recovered = false
     end
@@ -78,6 +84,7 @@ module Crig
     # Consume a reply the driver can iterate. A malformed tool call raised by
     # the reply itself still takes the same recovery seam as an unknown name.
     def drive(stream) : StreamedTurnOutcome
+      held = Held.new
       loop do
         item = nil
         begin
@@ -92,7 +99,7 @@ module Crig
           @ended = true
           events = @assembler.surface_malformed_input(detail)
         end
-        outcome = process(stream, events, item)
+        outcome = process(stream, events, item, held)
         return outcome if outcome
         break if @ended
       end
@@ -105,7 +112,8 @@ module Crig
     # on a reply the provider cut short.
     def drive_malformed(detail : Crig::Operation::MalformedToolInput) : StreamedTurnOutcome
       @ended = true
-      outcome = process(EndedReply.new, @assembler.surface_malformed_input(detail), nil)
+      held = Held.new
+      outcome = process(EndedReply.new, @assembler.surface_malformed_input(detail), nil, held)
       return outcome if outcome
 
       finish_turn(EndedReply.new)
@@ -113,124 +121,104 @@ module Crig
 
     # Apply one item's events in order. A repaired call's events join the queue,
     # so its release is handled like any other call's end.
-    private def process(stream, events : Array(StreamedTurnEvent), item) : StreamedTurnOutcome?
+    private def process(stream, events : Array(StreamedTurnEvent), item : Item?, held : Held) : StreamedTurnOutcome?
       queue = events.dup
       while event = queue.shift?
         case event.kind
         in .emit_ingested?
           emit_ingested(item) if item
+        in .emit_tool_call_delta?
+          emit_arguments(item) if item
+        in .hold_tool_call?
+          hold(item, held) if item
         in .emit_tool_call?
           if call = event.call
-            emit_tool_call(call)
+            emit_tool_call(call, item, held)
           end
         in .invalid_tool_call?
           if invalid = event.invalid_tool_call
-            outcome = resolve(stream, invalid, queue)
+            outcome = resolve(stream, invalid, queue, item, held)
             return outcome if outcome
           end
-        in .emit_tool_call_delta?
-          emit_native_arguments(item) if item
-        in .completed?
         end
       end
       nil
     end
 
-    # Text and reasoning are observed before they are forwarded, so a stopping
-    # observation leaves nothing of the fragment on the stream.
-    private def emit_ingested(item) : Nil
-      return unless item
-      case item.kind
-      in .text?
-        text = item.message || ""
-        return if text.empty?
-
-        @on_text.call(text, @assembler.aggregated_text)
-        @emit.call(StreamTextDelta.new(text, @assembler.aggregated_text))
-      in .reasoning_delta?
-        delta = item.reasoning_delta || ""
-        return if delta.empty?
-
-        id = item.reasoning_id
-        correlator = @assembler.reasoning_correlator(id)
-        aggregated = @assembler.aggregated_reasoning(id)
-        @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, delta, aggregated))
-        @emit.call(StreamReasoningDelta.new(delta, aggregated, correlator))
-      in .reasoning?
-        if reasoning = item.reasoning
-          id = item.reasoning_id
-          unless @assembler.reasoning_deltas.has_key?(id)
-            text = reasoning.text
-            unless text.empty?
-              correlator = @assembler.reasoning_correlator(id)
-              @on_reasoning_delta.call(ReasoningDelta.new(correlator, id, text, text))
-              @emit.call(StreamReasoningDelta.new(text, text, correlator))
-            end
-          end
+    # Text and reasoning are observed before the item reaches the consumer, so
+    # a stopping observation leaves nothing of the fragment on the stream.
+    private def emit_ingested(item : Item) : Nil
+      if event = item.event
+        case event.event
+        in .text?
+          @on_text.call(event.text || "", @assembler.aggregated_text)
+        in .reasoning?
+          part = event.part.index
+          @on_reasoning_delta.call(ReasoningDelta.new(
+            event.part, event.text || "", @assembler.aggregated_reasoning(part)))
+        in .start?, .arguments?, .end?
+          # A call's own items wait for its validated end.
         end
-      in .tool_call_delta?, .tool_call?, .final?, .unknown?
-        # Reasoning that arrived whole is assembled, not streamed; a call's
-        # fragments wait for its validated end.
       end
+      @emit.call(item)
     end
 
-    private def emit_ingested(item : Streaming::Item(Streaming::StreamEvent)) : Nil
-      @native_protocol = true
-      if payload = item.unknown
-        @emit.call(StreamUnknown.new(payload))
-      end
-      event = item.event
-      return unless event
-      if event.event.text? && (text = event.text)
-        @on_text.call(text, @assembler.aggregated_text)
-        @emit.call(StreamTextDelta.new(text, @assembler.aggregated_text))
-      elsif event.event.reasoning? && (text = event.text)
-        id = event.part.index.to_s
-        aggregated = @assembler.aggregated_reasoning(id)
-        @on_reasoning_delta.call(ReasoningDelta.new(id, id, text, aggregated))
-        @emit.call(StreamReasoningDelta.new(text, aggregated, id))
-      end
-    end
-
-    private def emit_native_arguments(item : Streaming::Item(Streaming::StreamEvent)) : Nil
+    # One argument fragment of a call to an allowed tool, observed before it
+    # reaches the consumer.
+    private def emit_arguments(item : Item) : Nil
       event = item.event || return
-      part = event.part.index
-      name = @assembler.streaming_tool_name(part) || return
-      delta = StreamToolCallDelta.new(part.to_s, name, event.json || "")
-      @on_tool_call_delta.call(delta)
-      @emit.call(delta)
+      name = @assembler.streaming_tool_name(event.part.index) || return
+      @on_tool_call_delta.call(event.part, name, event.json || "", @assembler.aggregated_arguments(event.part.index))
+      @emit.call(item)
     end
 
-    private def emit_native_arguments(item) : Nil
+    private def hold(item : Item, held : Held) : Nil
+      event = item.event || return
+      (held[event.part.index] ||= [] of Event) << event
     end
 
-    # Core events already delivered their argument fragments. Canonical model
-    # streams announce whole arguments once; both release the validated call.
-    private def emit_tool_call(call : Completion::ToolCall) : Nil
-      unless @native_protocol
-        delta = StreamToolCallDelta.new(call.id.wire, call.function.name, call.function.arguments.to_json, call.id.provider.try(&.as_str))
-        @on_tool_call_delta.call(delta)
-        @emit.call(delta)
+    # Forward the held items of the call that just ended, then its end carrying
+    # the validated call (under a repaired name, when the turn accepted one).
+    private def emit_tool_call(call : Completion::ToolCall, item : Item?, held : Held) : Nil
+      end_part = item.try(&.event).try { |event| event.event.end? ? event.part.index : nil }
+      replay = end_part.try { |part| held.delete(part) } || [] of Event
+
+      aggregated = String.new
+      replay.each do |event|
+        if event.event.start?
+          # A repaired call's held start streams under its replacement name.
+          event = Event.start(event.part, Streaming::PartKind::ToolCall, call.function.name)
+        elsif event.event.arguments?
+          aggregated += event.json || ""
+          @on_tool_call_delta.call(event.part, call.function.name, event.json || "", aggregated)
+        end
+        @emit.call(Item.event(event))
       end
-      @emit.call(StreamToolCall.new(call))
+
+      if part = end_part
+        content = Completion::AssistantContent.new(
+          Completion::AssistantContent::Kind::ToolCall, tool_call: call)
+        @emit.call(Item.event(Event.ended(Streaming::Part.of(part), content)))
+      end
     end
 
     private def resolve(
       stream,
       invalid : StreamedInvalidToolCall,
       queue : Array(StreamedTurnEvent),
+      item : Item?,
+      held : Held,
     ) : StreamedTurnOutcome?
-      # The partial turn carries the id the reply reported so far, as upstream
-      # reads it at the rejected call.
-      partial = if stream.responds_to?(:partial)
-                  @assembler.partial_turn(stream.partial)
-                else
-                  @assembler.partial_turn
-                end
+      # The partial turn carries what the reply folded so far, including the
+      # call under inspection.
+      partial = @assembler.partial_turn(stream.partial)
       resolution = @resolve_invalid.call(partial, invalid)
       case resolution.kind
       in .ignored?
         @assembler.resolve_pending_invalid(resolution)
+        if event = item.try(&.event)
+          held.delete(event.part.index)
+        end
         nil
       in .repaired?
         @recovered = true
@@ -270,7 +258,7 @@ module Crig
       metadata = response.metadata
       @run.streamed_turn(turn, response_metadata: metadata, recovered: @recovered)
 
-      choice = turn.choice.to_a
+      choice = turn.choice
       if @recovered
         StreamedTurnOutcome.recovered(choice, response.usage, metadata)
       else
@@ -282,8 +270,12 @@ module Crig
     # left to read, and no terminal record can be folded (upstream
     # `Streamed::finish` on a reply the provider cut short).
     private struct EndedReply
-      def next_item : Crig::StreamedAssistantContent(String)?
+      def next_item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)?
         nil
+      end
+
+      def partial : Crig::Completion::CompletionResponse(JSON::Any)
+        Crig::Operation::Completion.relayed_response([] of Crig::Completion::AssistantContent)
       end
 
       def finish : Crig::Completion::CompletionResponse(String)

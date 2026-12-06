@@ -23,19 +23,31 @@ private def recovery_call(id : String = "tc_1", name : String = "default_api", a
   )
 end
 
-# A validated peer call: the model emitted it in the same turn, so it is held
-# as a pending tool call.
-private def recovery_ingest_valid(assembler : Crig::StreamedTurnAssembler, call : Crig::Completion::ToolCall)
-  assembler.ingest(
-    Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(call, "internal_#{call.id}")
-  )
+# The item a call's part ends with, carrying the call the model emitted.
+private def recovery_call_item(call : Crig::Completion::ToolCall, part : Int32 = 0)
+  SpecNative.item(Crig::Streaming::StreamEvent.ended(
+    SpecNative.part(part),
+    Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: call)))
 end
 
-private def recovery_ingest_invalid(assembler : Crig::StreamedTurnAssembler, call : Crig::Completion::ToolCall) : Crig::StreamedInvalidToolCall
-  events = assembler.ingest(
-    Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(call, "internal_#{call.id}")
-  )
+# A validated peer call: the model emitted it in the same turn, so it is held
+# as a pending tool call.
+private def recovery_ingest_valid(assembler : Crig::StreamedTurnAssembler, call : Crig::Completion::ToolCall, part : Int32 = 0)
+  assembler.ingest(recovery_call_item(call, part))
+end
+
+private def recovery_ingest_invalid(assembler : Crig::StreamedTurnAssembler, call : Crig::Completion::ToolCall, part : Int32 = 0) : Crig::StreamedInvalidToolCall
+  events = assembler.ingest(recovery_call_item(call, part))
   events.first.invalid_tool_call.not_nil!
+end
+
+# The partial turn the assembler reports once the given items have folded.
+private def recovery_partial(assembler : Crig::StreamedTurnAssembler, items : Array(Crig::Streaming::Item(Crig::Streaming::StreamEvent)) = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)) : Crig::PartialStreamedTurn
+  reply = SpecNativeReply.new(items)
+  while reply.next_item
+  end
+  assembler.partial_turn(reply.partial)
 end
 
 private def recovery_ingest_malformed(
@@ -67,12 +79,21 @@ describe "streamed invalid tool call recovery" do
     run = recovery_run
     assembler = recovery_assembler
     reasoning = Crig::Completion::Reasoning.new("thinking")
-    assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(reasoning))
-    assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).text("thinking "))
-    invalid = recovery_ingest_invalid(assembler, recovery_call)
-    partial = assembler.partial_turn
+    items = [
+      SpecNative.item(Crig::Streaming::StreamEvent.start(SpecNative.part(0), SpecNative::PartKind::Reasoning)),
+      SpecNative.item(Crig::Streaming::StreamEvent.reasoning(SpecNative.part(0), "thinking")),
+      SpecNative.item(Crig::Streaming::StreamEvent.ended(SpecNative.part(0),
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning))),
+      SpecNative.item(Crig::Streaming::StreamEvent.start(SpecNative.part(1), SpecNative::PartKind::Text)),
+      SpecNative.item(Crig::Streaming::StreamEvent.text(SpecNative.part(1), "thinking ")),
+    ]
+    items.each { |item| assembler.ingest(item) }
+    invalid = recovery_ingest_invalid(assembler, recovery_call, part: 2)
+    partial = recovery_partial(assembler, items)
 
-    partial.text.should eq("thinking ")
+    partial.content.not_nil!.compact_map { |content| content.text.try(&.text) }.should eq(["thinking "])
+    partial.assistant_message(invalid.tool_call).should_not be_nil
     context = run.streamed_invalid_tool_call_context(partial, invalid)
     context.is_streaming?.should be_true
     context.tool_name.should eq("default_api")
@@ -115,11 +136,11 @@ describe "streamed invalid tool call recovery" do
   it "answers validated peers with a not-executed result when a sibling invalidates the turn" do
     run = recovery_run
     assembler = recovery_assembler
-    recovery_ingest_valid(assembler, recovery_call(id: "tc_ok", name: "add"))
-    invalid = recovery_ingest_invalid(assembler, recovery_call)
+    recovery_ingest_valid(assembler, recovery_call(id: "tc_ok", name: "add"), part: 0)
+    invalid = recovery_ingest_invalid(assembler, recovery_call, part: 1)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn, invalid,
+      recovery_partial(assembler), invalid,
       Crig::InvalidToolCallHookAction.retry("use add instead"))
     run.record_streamed_completion_call(Crig::Completion::Usage.new)
 
@@ -136,7 +157,7 @@ describe "streamed invalid tool call recovery" do
     run = recovery_run(retries: 0)
     assembler = recovery_assembler
     invalid = recovery_ingest_malformed(assembler)
-    partial = assembler.partial_turn
+    partial = recovery_partial(assembler)
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(partial, invalid, Crig::InvalidToolCallHookAction.fail)
@@ -156,7 +177,7 @@ describe "streamed invalid tool call recovery" do
     assembler = recovery_assembler
     invalid = recovery_ingest_malformed(assembler)
 
-    context = run.streamed_invalid_tool_call_context(assembler.partial_turn, invalid)
+    context = run.streamed_invalid_tool_call_context(recovery_partial(assembler), invalid)
 
     context.tool_name.should eq("add")
     context.tool_call_id.should eq("tool_call_1")
@@ -177,7 +198,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_malformed(assembler)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn, invalid,
+      recovery_partial(assembler), invalid,
       Crig::InvalidToolCallHookAction.retry("arguments were not JSON; try again"))
 
     resolution.kind.turn_abandoned?.should be_true
@@ -195,7 +216,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn, invalid,
+        recovery_partial(assembler), invalid,
         Crig::InvalidToolCallHookAction.retry("try again"))
     end
 
@@ -210,7 +231,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_malformed(assembler)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn, invalid,
+      recovery_partial(assembler), invalid,
       Crig::InvalidToolCallHookAction.skip("add: arguments were not valid JSON"))
 
     resolution.kind.turn_abandoned?.should be_true
@@ -236,7 +257,7 @@ describe "streamed invalid tool call recovery" do
     invalid.args.should eq(%({"x":1}))
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.repair("add"))
+      recovery_partial(assembler), invalid, Crig::InvalidToolCallHookAction.repair("add"))
 
     resolution.kind.repaired?.should be_true
     resolution.tool_name.should eq("add")
@@ -257,7 +278,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.repair("add"))
+        recovery_partial(assembler), invalid, Crig::InvalidToolCallHookAction.repair("add"))
     end
 
     # Repair rewrites a name, never argument bytes: fail closed with the report.
@@ -272,7 +293,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.repair("subtract"))
+        recovery_partial(assembler), invalid, Crig::InvalidToolCallHookAction.repair("subtract"))
     end
 
     error.kind.unknown_tool_call?.should be_true
@@ -286,7 +307,7 @@ describe "streamed invalid tool call recovery" do
 
     error = expect_raises(Crig::Completion::PromptError) do
       run.resolve_streamed_invalid_tool_call(
-        assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.fail)
+        recovery_partial(assembler), invalid, Crig::InvalidToolCallHookAction.fail)
     end
 
     error.message.not_nil!.should contain("without a pending CallModel step")
@@ -298,7 +319,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_invalid(assembler, recovery_call)
 
     run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.retry("use add"))
+      recovery_partial(assembler), invalid, Crig::InvalidToolCallHookAction.retry("use add"))
     run.record_streamed_completion_call(Crig::Completion::Usage.new(input_tokens: 4))
     run.next_step
 
@@ -315,7 +336,7 @@ describe "streamed invalid tool call recovery" do
     invalid = recovery_ingest_invalid(assembler, recovery_call)
 
     resolution = run.resolve_streamed_invalid_tool_call(
-      assembler.partial_turn, invalid, Crig::InvalidToolCallHookAction.retry("use add"))
+      recovery_partial(assembler), invalid, Crig::InvalidToolCallHookAction.retry("use add"))
     resolution.kind.turn_abandoned?.should be_true
 
     error = expect_raises(Crig::Completion::PromptError) { run.next_step }
@@ -326,13 +347,19 @@ describe "streamed invalid tool call recovery" do
   it "carries the reasoning parts that ended so far" do
     assembler = recovery_assembler
     reasoning = Crig::Completion::Reasoning.new("because")
-    assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).reasoning(reasoning))
+    items = [
+      SpecNative.item(Crig::Streaming::StreamEvent.start(SpecNative.part(0), SpecNative::PartKind::Reasoning)),
+      SpecNative.item(Crig::Streaming::StreamEvent.reasoning(SpecNative.part(0), "because")),
+      SpecNative.item(Crig::Streaming::StreamEvent.ended(SpecNative.part(0),
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning))),
+    ]
+    items.each { |item| assembler.ingest(item) }
 
-    partial = assembler.partial_turn
+    partial = recovery_partial(assembler, items)
 
-    partial.reasoning.size.should eq(1)
-    partial.reasoning.first.text.should eq("because")
-    partial.text.should be_nil
+    partial.content.not_nil!.compact_map(&.reasoning).map(&.text).should eq(["because"])
+    partial.content.not_nil!.compact_map { |content| content.text.try(&.text) }.should be_empty
   end
 
   it "is no assistant message when the turn produced nothing" do

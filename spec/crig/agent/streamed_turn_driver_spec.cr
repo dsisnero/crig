@@ -28,15 +28,12 @@ end
 
 # A reply that streams text and then a call the turn does not allow.
 private def driver_unknown_call_reply
-  final = Crig::StreamFinal.new(
-    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1))
-  Crig::StreamingCompletionResponse(String).stream_raw_choices(
+  SpecNative.reply(
     [
-      Crig::RawStreamingChoice(String).message("let me compute that"),
-      Crig::RawStreamingChoice(String).tool_call(
-        Crig::RawStreamingToolCall.new("tc_1", "default_api", JSON.parse(%({"x": 2, "y": 3})))),
+      Crig::Completion::AssistantContent.text("let me compute that"),
+      Crig::Completion::AssistantContent.tool_call("tc_1", "default_api", JSON.parse(%({"x": 2, "y": 3}))),
     ],
-    final,
+    usage: Crig::Completion::Usage.new(total_tokens: 1),
   )
 end
 
@@ -46,14 +43,12 @@ private def driver_recovered_reply
 end
 
 private def driver_text_reply(text : String, message_id : String? = "msg_2", total_tokens : Int64 = 6)
-  final = Crig::StreamFinal.new(
-    "mock",
-    JSON.parse(%({"total_tokens": 6})),
-    Crig::Completion::Usage.new(total_tokens: total_tokens),
+  SpecNative.text_reply(
+    text,
+    usage: Crig::Completion::Usage.new(total_tokens: total_tokens),
     response_id: message_id,
+    raw: JSON.parse(%({"total_tokens": 6})),
   )
-  Crig::StreamingCompletionResponse(String).stream_raw_choices(
-    [Crig::RawStreamingChoice(String).message(text)], final)
 end
 
 # A model whose first reply ends with the malformed call's error.
@@ -85,17 +80,20 @@ private class InBandMalformedStream
     @position = 0
   end
 
-  def next_item : Crig::StreamedAssistantContent(String)?
+  def next_item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)?
     if @position.zero?
       @position += 1
-      return Crig::StreamedAssistantContent(String).text(@text)
+      return SpecNative.item(Crig::Streaming::StreamEvent.text(SpecNative.part(0), @text))
     end
 
     raise driver_malformed_input
   end
 
-  def message_id : String?
-    "msg_1"
+  # What the reply folded before the error: the text it already streamed.
+  def partial : Crig::Completion::CompletionResponse(JSON::Any)
+    Crig::Operation::Completion.relayed_response([
+      Crig::Completion::AssistantContent.text(@text),
+    ] of Crig::Completion::AssistantContent)
   end
 
   def finish : Crig::Completion::CompletionResponse(String)
@@ -362,7 +360,7 @@ describe "streamed turn driver" do
       model: InBandMalformedModel.new)
 
     observed[:error].should be_nil
-    deltas = observed[:items].compact_map { |item| item.as?(Crig::StreamTextDelta).try(&.delta) }
+    deltas = SpecNative.texts(observed[:items])
     deltas.should eq(["thinking ", "recovered"])
 
     requests = observed[:requests]

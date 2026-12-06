@@ -34,22 +34,18 @@ describe "native tool stream commit and next prepared request" do
       handle = Crig::ToolServerHandle.with_resolver("tools", ->(_name : String, args : String) { executions << args; "found" })
       tool = NTC::ToolDefinition.new("lookup", "lookup", JSON.parse(%({"type":"object"})))
       runner = Crig::AgentRunner.new(model).max_turns(2).static_tools([tool]).tool_server_handle(handle)
-      unknown = [] of JSON::Any
-      deltas = [] of String
-      calls = [] of NTC::ToolCall
-      committed = 0
-      result = nil.as(Crig::PromptResponse?)
+      items = [] of Crig::DriveItem
       channel = runner.stream(NTC::Message.user("q"))
       while item = channel.receive?
-        case item
-        when Crig::StreamUnknown                then unknown << item.payload.value
-        when Crig::StreamError                  then raise item.error
-        when Crig::StreamToolCallDelta          then deltas << item.arguments
-        when Crig::StreamToolCall               then calls << item.call
-        when Crig::StreamToolExecutionCommitted then committed += 1
-        when Crig::StreamDone                   then result = item.response
-        end
+        raise item.error if item.is_a?(Crig::StreamError)
+
+        items << item.as(Crig::DriveItem)
       end
+      unknown = SpecNative.unknowns(items)
+      deltas = SpecNative.arguments(items)
+      calls = SpecNative.calls(items)
+      committed = items.count { |item| item.is_a?(Crig::StreamToolExecutionCommitted) }
+      result = items.compact_map { |item| item.as?(Crig::StreamDone).try(&.response) }.first?
       unknown.should eq([JSON.parse(%({"type":"response.unmodeled","marker":1}))])
       deltas.should eq([%({"q":), "1}"])
       calls.size.should eq(1)

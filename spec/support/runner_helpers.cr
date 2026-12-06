@@ -69,21 +69,11 @@ class RunnerMockModel
   end
 
   # The streamed surface drives the provider stream itself, so the mock's
-  # stream mirrors its unary reply: one item per assistant content, then the
-  # terminal record.
+  # stream mirrors its unary reply: the choice's parts as the events a wire
+  # writes, then the terminal record.
   def stream(request : Crig::Completion::Request::CompletionRequest)
     response = completion(request)
-    choices = [] of Crig::RawStreamingChoice(String)
-    response.choice.each do |content|
-      if text = content.text
-        choices << Crig::RawStreamingChoice(String).message(text.text)
-      elsif tool_call = content.tool_call
-        choices << Crig::RawStreamingChoice(String).tool_call(
-          Crig::RawStreamingToolCall.new(tool_call.id.wire, tool_call.function.name, tool_call.function.arguments))
-      end
-    end
-    final = Crig::StreamFinal.new("mock", JSON.parse("{}"), response.usage)
-    Crig::StreamingCompletionResponse(String).stream_raw_choices(choices, final)
+    SpecNative.reply(response.choice.to_a, usage: response.usage)
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder

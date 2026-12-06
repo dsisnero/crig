@@ -261,10 +261,7 @@ class FakeCompletionClientModel
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
     @last_request = request
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      ["chunk:#{@name}"],
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 3)),
-    )
+    SpecNative.text_reply("chunk:#{@name}", usage: Crig::Completion::Usage.new(total_tokens: 3))
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1019,11 +1016,7 @@ class FakeStreamingAgentModel
                )
              end
 
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).new(
-      [] of String,
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 1)),
-      choice: choice,
-    )
+    SpecNative.reply(choice.to_a, usage: Crig::Completion::Usage.new(total_tokens: 1))
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1066,11 +1059,7 @@ class FakeMultiTurnStreamingModel
              end
 
     usage = turn < @tool_call_turns ? Crig::Completion::Usage.new(total_tokens: 4) : Crig::Completion::Usage.new(total_tokens: 6)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).new(
-      turn < @tool_call_turns ? [] of String : ["done"],
-      Crig::FinalCompletionResponse.new(usage),
-      choice: choice,
-    )
+    SpecNative.reply(choice.to_a, usage: usage)
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1119,11 +1108,7 @@ class FakeConcurrentToolTurnStreamingModel
              end
 
     usage = turn.zero? ? Crig::Completion::Usage.new(total_tokens: 4) : Crig::Completion::Usage.new(total_tokens: 6)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).new(
-      turn.zero? ? [] of String : ["done"],
-      Crig::FinalCompletionResponse.new(usage),
-      choice: choice,
-    )
+    SpecNative.reply(choice.to_a, usage: usage)
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1171,10 +1156,7 @@ class FakeMultiTurnPromptModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      ["unused"],
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 1)),
-    )
+    SpecNative.text_reply("unused", usage: Crig::Completion::Usage.new(total_tokens: 1))
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1211,74 +1193,39 @@ class FakeDeltaStreamingModel
   def stream(request : Crig::Completion::Request::CompletionRequest)
     turn = @turn_counter
     @turn_counter += 1
-    raw_choices = case @mode
-                  in .reasoning_delta?
-                    [
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_delta", "step"),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_delta", " one"),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                        Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 2))
-                      ),
-                    ]
-                  in .reasoning_delta_and_tool_call?
-                    if turn == 0
-                      [
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_delta", "step"),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_delta", " one"),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).tool_call(
-                          Crig::RawStreamingToolCall.new(
-                            "tool_call_1",
-                            "missing_tool",
-                            JSON.parse(%({"input":"value"})),
-                          ).with_internal_call_id("internal_1").with_call_id("call_1")
-                        ),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                          Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 3))
-                        ),
-                      ]
-                    else
-                      [
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("done"),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                          Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 4))
-                        ),
-                      ]
-                    end
-                  in .tool_call_delta_and_tool_call?
-                    if turn == 0
-                      [
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).tool_call_delta(
-                          "tool_call_1",
-                          "internal_1",
-                          Crig::ToolCallDeltaContent.name("missing_tool")
-                        ),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).tool_call_delta(
-                          "tool_call_1",
-                          "internal_1",
-                          Crig::ToolCallDeltaContent.delta("{\"input\":\"value\"}")
-                        ),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).tool_call(
-                          Crig::RawStreamingToolCall.new(
-                            "tool_call_1",
-                            "missing_tool",
-                            JSON.parse(%({"input":"value"})),
-                          ).with_internal_call_id("internal_1").with_call_id("call_1")
-                        ),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                          Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 3))
-                        ),
-                      ]
-                    else
-                      [
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("done"),
-                        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                          Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 4))
-                        ),
-                      ]
-                    end
-                  end
+    part = SpecNative.part(0)
+    reasoning = [
+      SpecNative.item(SpecNative::Event.start(part, SpecNative::PartKind::Reasoning)),
+      SpecNative.item(SpecNative::Event.reasoning(part, "step")),
+      SpecNative.item(SpecNative::Event.reasoning(part, " one")),
+      SpecNative.item(SpecNative::Event.ended(part, Crig::Completion::AssistantContent.reasoning("step one"))),
+    ]
+    call = Crig::Completion::ToolCall.from_wire(
+      "call_1", Crig::Completion::ToolFunction.new("missing_tool", JSON.parse(%({"input":"value"}))))
+    call_part = SpecNative.part(1)
+    call_events = [
+      SpecNative.item(SpecNative::Event.start(call_part, SpecNative::PartKind::ToolCall, "missing_tool")),
+      SpecNative.item(SpecNative::Event.arguments(call_part, %({"input":"value"}))),
+      SpecNative.item(SpecNative::Event.ended(call_part,
+        Crig::Completion::AssistantContent.new(Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: call))),
+    ]
+    done = SpecNative.items([Crig::Completion::AssistantContent.text("done")])
 
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream_raw_choices(raw_choices)
+    events = case @mode
+             in .reasoning_delta?
+               reasoning
+             in .reasoning_delta_and_tool_call?
+               turn == 0 ? reasoning + call_events : done
+             in .tool_call_delta_and_tool_call?
+               turn == 0 ? call_events : done
+             end
+    usage = case @mode
+            in .reasoning_delta?
+              Crig::Completion::Usage.new(total_tokens: 2)
+            in .reasoning_delta_and_tool_call?, .tool_call_delta_and_tool_call?
+              Crig::Completion::Usage.new(total_tokens: turn == 0 ? 3 : 4)
+            end
+    SpecNative.event_reply(events, usage: usage)
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1427,14 +1374,7 @@ class FakeCliChatbotCompletionModel
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
     @last_request = request
-    raw_choices = @stream_chunks.map do |chunk|
-      Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).message(chunk)
-    end
-    raw_choices << Crig::RawStreamingChoice(Crig::Client::FinalCompletionResponse).final_response(
-      Crig::Client::FinalCompletionResponse.new(@usage)
-    )
-
-    Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).stream_raw_choices(raw_choices)
+    SpecNative.text_reply(@stream_chunks.join, usage: @usage)
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder

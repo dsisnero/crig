@@ -38,7 +38,8 @@ describe "malformed streamed tool arguments" do
     invalid.reason.error.should eq("expected value at line 1 column 15")
     invalid.executable_tool_names.should eq(allowed)
 
-    assembler.pending_invalid.not_nil!.kind.should eq(Crig::PendingInvalidKind::MalformedArgs)
+    # The call is held for resolution with its raw bytes intact.
+    assembler.pending_invalid.not_nil!.tool_call.function.invalid_arguments.should eq(RAW_MALFORMED)
   end
 
   it "ignores a malformed call the provider never named" do
@@ -57,7 +58,10 @@ describe "malformed streamed tool arguments" do
       Crig::Completion::ToolFunction.new("subtract", JSON.parse(%({"x":1}))),
     )
 
-    events = assembler.ingest(Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(call, "internal_1"))
+    events = assembler.ingest(SpecNative.item(Crig::Streaming::StreamEvent.ended(
+      SpecNative.part(0),
+      Crig::Completion::AssistantContent.new(
+        Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: call))))
     invalid = events.first.invalid_tool_call.not_nil!
     invalid.reason.kind.unknown_tool?.should be_true
     invalid.reason.error.should be_nil

@@ -44,10 +44,7 @@ class TypedOnlySelectionModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      ["chunk:typed"],
-      Crig::FinalCompletionResponse.new,
-    )
+    SpecNative.text_reply("chunk:typed")
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -122,15 +119,15 @@ module Crig
       stream = AgentRunner(ModelHandle).new(default_model)
         .add_hook(hook)
         .stream(Completion::Message.user("hello"))
-      deltas = [] of String
+      items = [] of DriveItem
 
       while item = stream.receive?
         case item
-        when StreamTextDelta then deltas << item.delta
-        when StreamError     then raise item.error
-        else
+        when StreamError then raise item.error
+        else                  items << item.as(DriveItem)
         end
       end
+      deltas = SpecNative.texts(items)
 
       # The streamed surface drives the selected model's own stream (upstream
       # `StreamingTurnSource`), so the delta is the routed model's chunk, not a

@@ -12,23 +12,15 @@ class StreamTerminalMetadataModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    final = Crig::StreamFinal.new(
-      provider: "scripted",
-      raw: JSON.parse(%({"id":"resp_stream"})),
+    SpecNative.text_reply(
+      "streamed",
       usage: Crig::Completion::Usage.new(output_tokens: 3),
       response_id: "resp_stream",
-      provider_request_id: "req_stream",
+      provider: "scripted",
       model: "scripted-model",
       finish_reason: Crig::Completion::FinishReason.from_wire("length"),
-    )
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream_raw_choices(
-      [
-        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("streamed"),
-        Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-          Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(output_tokens: 3))
-        ),
-      ],
-      final,
+      raw: JSON.parse(%({"id":"resp_stream"})),
+      request_id: "req_stream",
     )
   end
 
@@ -39,7 +31,7 @@ end
 
 module Crig
   describe "streaming prompt terminal metadata" do
-    it "retains the canonical StreamFinal metadata on the final prompt response" do
+    it "retains the reply's terminal metadata on the final prompt response" do
       agent = AgentBuilder(StreamTerminalMetadataModel).new(StreamTerminalMetadataModel.new).build
       response = agent.stream_prompt("hello").send_items.items.last.final_response.not_nil!
       metadata = response.response_metadata.not_nil!

@@ -73,12 +73,12 @@ private class StreamedRecoveredModel
   def stream(request : Crig::Completion::Request::CompletionRequest)
     @requests << request
     return parity_reply([
-      parity_text_choice("let me compute that"),
-      Crig::RawStreamingChoice(String).tool_call(
-        Crig::RawStreamingToolCall.new("tc_1", PARITY_UNKNOWN, JSON.parse(%({"x": 2, "y": 3})))),
+      Crig::Completion::AssistantContent.text("let me compute that"),
+      Crig::Completion::AssistantContent.tool_call(
+        "tc_1", PARITY_UNKNOWN, JSON.parse(%({"x": 2, "y": 3}))),
     ], "msg_1") if @requests.size == 1
 
-    parity_reply([parity_text_choice("the answer is 5")], "msg_2")
+    parity_reply([Crig::Completion::AssistantContent.text("the answer is 5")], "msg_2")
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -86,14 +86,13 @@ private class StreamedRecoveredModel
   end
 end
 
-private def parity_text_choice(text : String) : Crig::RawStreamingChoice(String)
-  Crig::RawStreamingChoice(String).message(text)
-end
-
-private def parity_reply(choices : Array(Crig::RawStreamingChoice(String)), message_id : String)
-  final = Crig::StreamFinal.new(
-    "mock", JSON.parse("{}"), Crig::Completion::Usage.new(total_tokens: 1), response_id: message_id)
-  Crig::StreamingCompletionResponse(String).stream_raw_choices(choices, final)
+private def parity_reply(contents : Array(Crig::Completion::AssistantContent), message_id : String)
+  SpecNative.reply(
+    contents,
+    usage: Crig::Completion::Usage.new(total_tokens: 1),
+    response_id: message_id,
+    provider: "mock",
+  )
 end
 
 # Records one run's hook sequence, repairing the invalid call it is given.

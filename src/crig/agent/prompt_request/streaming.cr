@@ -47,10 +47,10 @@ module Crig
     end
   end
 
-  struct MultiTurnStreamingResult(R)
-    getter items : Array(Crig::MultiTurnStreamItem(R))
+  struct MultiTurnStreamingResult
+    getter items : Array(Crig::MultiTurnStreamItem)
 
-    def initialize(@items : Array(Crig::MultiTurnStreamItem(R)))
+    def initialize(@items : Array(Crig::MultiTurnStreamItem))
     end
   end
 
@@ -60,11 +60,10 @@ module Crig
   # response.
   #
   # Crystal has no enum with payloads, so the kind and its payload live side by
-  # side. The pinned member names and the `type` tag follow upstream; the
-  # `StreamAssistantItem` payload is the port's typed stream item (upstream
-  # carries the core `Item(StreamEvent)`), which migrates with the agent
-  # stream's core-item adoption registered in Phase 8.
-  struct MultiTurnStreamItem(R)
+  # side. The pinned member names and the `type` tag follow upstream, and the
+  # `StreamAssistantItem` payload is the core `Item(StreamEvent)` the reply
+  # yielded.
+  struct MultiTurnStreamItem
     enum Kind
       StreamAssistantItem
       ToolCall
@@ -76,7 +75,7 @@ module Crig
     end
 
     getter kind : Kind
-    getter assistant_item : Crig::StreamedAssistantContent(R)?
+    getter assistant_item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)?
     getter tool_call : Crig::Completion::ToolCall?
     getter tool_result : Crig::Completion::ToolResult?
     getter completion_call : Crig::CompletionCall?
@@ -85,7 +84,7 @@ module Crig
 
     def initialize(
       @kind : Kind,
-      @assistant_item : Crig::StreamedAssistantContent(R)? = nil,
+      @assistant_item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)? = nil,
       @tool_call : Crig::Completion::ToolCall? = nil,
       @tool_result : Crig::Completion::ToolResult? = nil,
       @completion_call : Crig::CompletionCall? = nil,
@@ -94,7 +93,7 @@ module Crig
     )
     end
 
-    def self.stream_item(item : Crig::StreamedAssistantContent(R)) : self
+    def self.stream_item(item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)) : self
       new(Kind::StreamAssistantItem, assistant_item: item)
     end
 
@@ -210,7 +209,7 @@ module Crig
         end
         built = case tag
                 when "streamAssistantItem"
-                  stream_item(Crig::StreamedAssistantContent(R).new(pull)) if key == "item"
+                  stream_item(Crig::Streaming::Item(Crig::Streaming::StreamEvent).new(pull)) if key == "item"
                 when "toolCall", "toolExecutionCommitted", "toolResult", "completionCall", "finalResponse"
                   case key
                   when "toolCall"
@@ -298,108 +297,68 @@ module Crig
       self.class.new(@agent, @prompt, @chat_history, @max_turns, nil, nil)
     end
 
-    def send_items : Crig::MultiTurnStreamingResult(Crig::PromptResponse)
+    def send_items : Crig::MultiTurnStreamingResult
       runner = @agent.runner(@prompt).max_turns(@max_turns)
       if history = @chat_history
         runner = runner.chat_history(history)
       end
       @hooks.try(&.each { |hook| runner.add_hook(hook) })
-      items = [] of Crig::MultiTurnStreamItem(Crig::PromptResponse)
+      items = [] of Crig::MultiTurnStreamItem
       channel = runner.stream(@prompt)
       while item = channel.receive?
         append_stream_item(items, item)
       end
-      MultiTurnStreamingResult(PromptResponse).new(items)
+      MultiTurnStreamingResult.new(items)
     end
 
-    # ameba:disable Metrics/CyclomaticComplexity
-    private def append_stream_item(items : Array(MultiTurnStreamItem(PromptResponse)), item : StreamItem) : Nil
+    private def append_stream_item(items : Array(MultiTurnStreamItem), item : StreamItem) : Nil
       case item
+      when Streaming::Item(Streaming::StreamEvent)
+        items << MultiTurnStreamItem.stream_item(item)
       when StreamCompletionCall
-        items << MultiTurnStreamItem(PromptResponse).completion_call(item.call)
-      when StreamUnknown
-        content = StreamedAssistantContent(PromptResponse).unknown(item.payload.value)
-        items << MultiTurnStreamItem(PromptResponse).stream_item(content)
-      when StreamTextDelta
-        content = StreamedAssistantContent(PromptResponse).text(item.delta)
-        items << MultiTurnStreamItem(PromptResponse).stream_item(content)
-      when StreamReasoningDelta
-        content = StreamedAssistantContent(PromptResponse).reasoning_delta(item.reasoning_id, item.delta)
-        items << MultiTurnStreamItem(PromptResponse).stream_item(content)
-      when StreamToolCallDelta
-        content = StreamedAssistantContent(PromptResponse).tool_call_delta(item.tool_call_id, item.tool_call_id, ToolCallDeltaContent.delta(item.arguments))
-        items << MultiTurnStreamItem(PromptResponse).stream_item(content)
-      when StreamToolCall
-        content = StreamedAssistantContent(PromptResponse).tool_call(item.call, item.call.id.wire)
-        items << MultiTurnStreamItem(PromptResponse).stream_item(content)
+        items << MultiTurnStreamItem.completion_call(item.call)
       when StreamToolCalls
         # The model calls the committed turn routes to execution.
         item.calls.each do |call|
-          items << MultiTurnStreamItem(PromptResponse).tool_call(call)
+          items << MultiTurnStreamItem.tool_call(call)
         end
       when StreamToolResult
-        items << MultiTurnStreamItem(PromptResponse).tool_result(tool_result_of(item))
+        items << MultiTurnStreamItem.tool_result(tool_result_of(item))
       when StreamToolExecutionCommitted
         # Confirmation per executed call, as the pin reports the commit.
         item.calls.each do |call|
-          items << MultiTurnStreamItem(PromptResponse).tool_execution_committed(call)
+          items << MultiTurnStreamItem.tool_execution_committed(call)
         end
       when StreamModelTurnRetried
-        items << MultiTurnStreamItem(PromptResponse).model_turn_retried(item.turn.to_i64)
+        items << MultiTurnStreamItem.model_turn_retried(item.turn.to_i64)
       when StreamDone
-        items << MultiTurnStreamItem(PromptResponse).final_response(item.response)
+        items << MultiTurnStreamItem.final_response(item.response)
       when StreamError
         raise item.error
       end
     end
-
-    # ameba:enable Metrics/CyclomaticComplexity
 
     # The canonical result a streamed tool execution states.
     private def tool_result_of(item : StreamToolResult) : Completion::ToolResult
       call = Completion::CallId.from_wire(item.tool_call_id || "")
       Completion::ToolResult.new(call, item.tool_name, [Completion::ToolResultContent.text(item.result)])
     end
-
-    def send : Crig::StreamingCompletionResponse(Crig::PromptResponse)
-      items = send_items
-      final_response = items.items.last.final_response || Crig::PromptResponse.empty
-      chunks = items.items.compact_map do |item|
-        item.assistant_item.try(&.text).try(&.text)
-      end
-      Crig::StreamingCompletionResponse(Crig::PromptResponse).new(chunks, final_response)
-    end
-
-    def send_async : Channel(Crig::Concurrency::Result(Crig::StreamingCompletionResponse(Crig::PromptResponse)))
-      Crig::Concurrency.run do
-        send
-      end
-    end
   end
 
-  def self.stream_to_stdout(stream : Crig::MultiTurnStreamingResult(R), io : IO = STDOUT) : Crig::PromptResponse forall R
+  def self.stream_to_stdout(stream : Crig::MultiTurnStreamingResult, io : IO = STDOUT) : Crig::PromptResponse
     final_res = Crig::PromptResponse.empty
     io.print("Response: ")
     stream.items.each do |content|
       case content.kind
       in .stream_assistant_item?
         if assistant_item = content.assistant_item
-          case assistant_item.kind
-          in .text?
-            if text = assistant_item.text
-              io.print(text.text)
+          if event = assistant_item.event
+            case event.event
+            in .text?, .reasoning?
+              io.print(event.text || "")
               io.flush
+            in .start?, .arguments?, .end?
             end
-          in .tool_call?
-          in .tool_call_delta?
-          in .reasoning?
-            if reasoning = assistant_item.reasoning
-              io.print(reasoning.text)
-              io.flush
-            end
-          in .reasoning_delta?
-          in .unknown?
-          in .final?
           end
         end
       in .tool_call?

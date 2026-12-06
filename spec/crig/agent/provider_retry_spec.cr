@@ -23,7 +23,7 @@ class TransientThenSuccessModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    [Crig::StreamingCompletionResponse(String).new]
+    SpecNative.text_reply("ok")
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder

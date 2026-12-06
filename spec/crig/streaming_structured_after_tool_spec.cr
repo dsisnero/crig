@@ -43,11 +43,7 @@ class StreamingStructuredModel
                )
              end
 
-    Crig::StreamingCompletionResponse(Crig::Client::FinalCompletionResponse).new(
-      [] of String,
-      Crig::Client::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 4)),
-      choice: choice,
-    )
+    SpecNative.reply(choice.to_a, usage: Crig::Completion::Usage.new(total_tokens: 4))
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder

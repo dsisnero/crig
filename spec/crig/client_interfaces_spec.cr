@@ -163,8 +163,12 @@ describe Crig::CompletionModelHandle, tags: %w[completion model_handle] do
     stream = handle.completion_request("hello").stream(handle)
 
     completion.raw_response.should eq("raw:gpt-4o")
-    stream.chunks.should eq(["chunk:gpt-4o"])
-    stream.response.try(&.usage).try(&.total_tokens).should eq(3)
+    items = [] of Crig::Streaming::Item(Crig::Streaming::StreamEvent)
+    while item = stream.next_item
+      items << item
+    end
+    SpecNative.texts(items).should eq(["chunk:gpt-4o"])
+    stream.finish.usage.total_tokens.should eq(3)
   end
 
   it "rejects direct construction from a client" do

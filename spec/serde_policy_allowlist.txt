@@ -10,8 +10,6 @@
 
 
 
-# --- crig/streaming.cr
-crig/streaming.cr | new(JSON::PullParser.new(string)) | The stream vocabulary's own item reader: a relayed stream item reads back on its own, so a client can decode a relayed stream as it arrives. It never classifies a provider frame.
 
 
 # --- crig/providers/anthropic/wire/messages_decoder.cr
@@ -177,8 +175,6 @@ crig/providers/voyageai/wire/embeddings.cr | EmbeddingReply.from_json(json) | Th
 # --- crig/providers/voyageai/wire/rerank_decoder.cr
 crig/providers/voyageai/wire/rerank_decoder.cr | VoyageAI::RerankApiResponse.from_json(json)) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
-# --- crig/streaming.cr
-crig/streaming.cr | JSON.parse("null")) | The stream vocabulary's own literal (or a typed param re-encoded): no provider bytes cross here.
 
 # --- crig/wire/json_decoder.cr
 crig/wire/json_decoder.cr | EndT.from_json(text) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.

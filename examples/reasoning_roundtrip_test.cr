@@ -76,64 +76,42 @@ module Crig::Examples::ReasoningRoundtripTest
   end
 
   def self.consume_turn(
-    stream : Crig::StreamingCompletionResponse(R),
+    stream,
     io : IO = IO::Memory.new,
-  ) : TurnStats forall R
-    assistant_content = [] of Crig::Completion::AssistantContent
-    reasoning_count = 0
-    reasoning_delta_count = 0
+  ) : TurnStats
     text_chunks = 0
-    streamed_text = ""
+    reasoning_delta_count = 0
     reasoning_delta_text = ""
 
-    stream.each_item do |chunk|
-      case chunk.kind
-      in .text?
-        if text = chunk.text
-          io.print(text.text)
-          streamed_text += text.text
+    streamed_text = String.build do |text|
+      while item = stream.next_item
+        event = item.event || next
+        case event.event
+        in .text?
+          fragment = event.text || ""
+          io.print(fragment)
+          text << fragment
           text_chunks += 1
-        end
-      in .reasoning?
-        if reasoning = chunk.reasoning
-          assistant_content << Crig::Completion::AssistantContent.new(
-            Crig::Completion::AssistantContent::Kind::Reasoning,
-            reasoning: reasoning,
-          )
-          reasoning_count += 1
-          io.print(reasoning.text)
-        end
-      in .reasoning_delta?
-        if delta = chunk.reasoning_delta
+        in .reasoning?
+          fragment = event.text || ""
           reasoning_delta_count += 1
-          reasoning_delta_text += delta
-          io.print(delta)
+          reasoning_delta_text += fragment
+          io.print(fragment)
+        in .start?, .arguments?, .end?
         end
-      in .tool_call?
-      in .tool_call_delta?
-      in .unknown?
-      in .final?
       end
     end
 
-    if reasoning_count == 0 && !reasoning_delta_text.empty?
-      reasoning = Crig::Completion::Reasoning.new(reasoning_delta_text)
-      assistant_content << Crig::Completion::AssistantContent.new(
-        Crig::Completion::AssistantContent::Kind::Reasoning,
-        reasoning: reasoning,
-      )
-      reasoning_count = 1
-    end
-
-    assistant_content << Crig::Completion::AssistantContent.text(streamed_text) unless streamed_text.empty?
+    response = stream.finish
+    assistant_content = response.choice
 
     TurnStats.new(
       assistant_content,
-      reasoning_count,
+      assistant_content.count(&.kind.reasoning?),
       reasoning_delta_count,
       text_chunks,
       streamed_text,
-      stream.finish.origin.response_id,
+      response.origin.response_id,
     )
   end
 

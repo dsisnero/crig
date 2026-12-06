@@ -29,16 +29,16 @@ module Crig::Examples::DeepSeekStreaming
       .build
   end
 
-  def self.stream_to_stdout(stream : Crig::StreamingCompletionResponse(Crig::PromptResponse), io : IO = STDOUT) : Crig::PromptResponse
-    Crig.stream_to_stdout(stream, io)
+  def self.stream_to_stdout(result : Crig::MultiTurnStreamingResult, io : IO = STDOUT) : Crig::PromptResponse
+    Crig.stream_to_stdout(result, io)
   end
 
-  def self.run_prompt(agent : Crig::Agent(M), prompt : String = PROMPT) : Crig::StreamingCompletionResponse(Crig::PromptResponse) forall M
-    agent.stream_prompt(prompt).send
+  def self.run_prompt(agent : Crig::Agent(M), prompt : String = PROMPT) : Crig::MultiTurnStreamingResult forall M
+    agent.stream_prompt(prompt).send_items
   end
 
-  def self.run_chat(agent : Crig::Agent(M), prompt : String = CALCULATOR_PROMPT, messages : Array(Crig::Completion::Message) = [] of Crig::Completion::Message) : Crig::StreamingCompletionResponse(Crig::PromptResponse) forall M
-    agent.stream_chat(prompt, messages).send
+  def self.run_chat(agent : Crig::Agent(M), prompt : String = CALCULATOR_PROMPT, messages : Array(Crig::Completion::Message) = [] of Crig::Completion::Message) : Crig::MultiTurnStreamingResult forall M
+    agent.stream_chat(prompt, messages).send_items
   end
 
   # Main executable code - only run when file is executed directly
@@ -65,7 +65,7 @@ module Crig::Examples::DeepSeekStreaming
         puts "   Prompt: \"When and where and what type is the next solar eclipse?\""
         puts "=" * 60
         basic_agent = Crig::Examples::DeepSeekStreaming.build_basic_agent(client)
-        stream1 = basic_agent.stream_prompt("When and where and what type is the next solar eclipse?").send
+        stream1 = basic_agent.stream_prompt("When and where and what type is the next solar eclipse?").send_items
         puts "\nStreaming response:"
         puts "=" * 60
         Crig::Examples::DeepSeekStreaming.stream_to_stdout(stream1)
@@ -77,7 +77,7 @@ module Crig::Examples::DeepSeekStreaming
         puts "   Prompt: \"Calculate 2 - 5, then add 10 to the result\""
         puts "=" * 60
         calculator_agent = Crig::Examples::DeepSeekStreaming.build_calculator_agent(client)
-        stream2 = calculator_agent.stream_prompt("Calculate 2 - 5, then add 10 to the result").send
+        stream2 = calculator_agent.stream_prompt("Calculate 2 - 5, then add 10 to the result").send_items
         puts "\nStreaming response with tool calls:"
         puts "=" * 60
         Crig::Examples::DeepSeekStreaming.stream_to_stdout(stream2)
@@ -96,7 +96,7 @@ module Crig::Examples::DeepSeekStreaming
         messages = [] of Crig::Completion::Message
         messages << Crig::Completion::Message.user("What's 15 + 27?")
 
-        stream3 = calculator_agent.stream_chat("Now multiply that by 3", messages).send
+        stream3 = calculator_agent.stream_chat("Now multiply that by 3", messages).send_items
         puts "\nStreaming chat response:"
         puts "=" * 60
         Crig::Examples::DeepSeekStreaming.stream_to_stdout(stream3)

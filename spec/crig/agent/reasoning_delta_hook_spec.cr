@@ -3,14 +3,15 @@ require "../../spec_helper"
 class ReasoningDeltaRecorder
   include Crig::AgentHook
 
-  getter observations = [] of Tuple(String, String?, String, String)
+  # {part index, delta, aggregated}
+  getter observations = [] of Tuple(Int32, String, String)
 
   def on_event(ctx : Crig::HookContext, event : Crig::StepEvent) : Crig::Flow
     Crig::Flow.cont
   end
 
   def on_reasoning_delta(ctx : Crig::HookContext, event : Crig::ReasoningDelta) : Crig::ObservationAction
-    @observations << {event.id, event.provider_id, event.delta, event.aggregated}
+    @observations << {event.part.index, event.delta, event.aggregated}
     Crig::ObservationAction.cont
   end
 end
@@ -46,11 +47,13 @@ module Crig
         .with_hook(recorder)
         .send_items
 
-      recorder.observations.map(&.[2]).should eq(["step", " one"])
-      recorder.observations.map(&.[3]).should eq(["step", "step one"])
+      recorder.observations.map(&.[1]).should eq(["step", " one"])
+      recorder.observations.map(&.[2]).should eq(["step", "step one"])
+      # Every fragment belongs to the same reasoning part.
       recorder.observations.map(&.[0]).uniq.size.should eq(1)
-      recorder.observations.first[1].should eq("rs_delta")
-      result.items.first.assistant_item.try(&.kind.reasoning_delta?).should be_true
+      # The reply's reasoning part leads: its start, then its fragments.
+      result.items[1].assistant_item.try(&.event).try(&.event.reasoning?).should be_true
+      result.items[1].assistant_item.try(&.event).try(&.text).should eq("step")
     end
 
     it "stops before yielding a reasoning fragment when the hook rejects it" do

@@ -1,10 +1,9 @@
 require "../../../spec_helper"
 
-# The Chat completion model's streaming path on the v0.43 wire (upstream
-# #2538): `stream` drives `ChatWire` + `Driver::Model`, and the wire's
-# `StreamEvent` sequence is bridged into the `RawStreamingChoice` vocabulary
-# the agent consumes. The terminal record the chunks built is what the stream
-# final carries, including the fold-owned response id.
+# The Chat completion model's streaming path on the wire (upstream #2538):
+# `stream` drives `ChatWire` + `Driver::Model`, and the wire's `StreamEvent`
+# sequence is the reply the agent consumes. The terminal record the chunks
+# built is what the stream's fold carries, including the response id.
 private def wire_stream_chat(&handler : JSON::Any -> NamedTuple(content_type: String, body: String))
   server = FakeOpenAIChatServer.new(&handler)
   http_server = server.http_server

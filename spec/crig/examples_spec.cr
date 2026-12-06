@@ -80,7 +80,6 @@ require "../../examples/vector_search_cohere"
 require "../../examples/vector_search_ollama"
 require "../../examples/voyageai_embeddings"
 require "../../examples/ollama_streaming"
-require "../../examples/ollama_streaming_pause_control"
 require "../../examples/ollama_streaming_with_tools"
 require "../../examples/ollama_structured_output"
 require "../../examples/openai_audio_generation"
@@ -450,10 +449,7 @@ class EnumDispatchOpenAIModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      [] of String,
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new),
-    )
+    SpecNative.text_reply("")
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -475,10 +471,7 @@ class EnumDispatchAnthropicModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      [] of String,
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new),
-    )
+    SpecNative.text_reply("")
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -505,29 +498,34 @@ class FakeReasoningRoundtripModel
   def stream(request : Crig::Completion::Request::CompletionRequest)
     @requests << request
     turn = @requests.size
-    raw_choices = if turn == 1
-                    [
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_turn_1", "step"),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning_delta("rs_turn_1", " one"),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("First answer."),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                        Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 7))
-                      ),
-                    ]
-                  else
-                    [
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).reasoning(
-                        Crig::Completion::Reasoning.new("follow-up reasoning"),
-                        "rs_turn_2",
-                      ),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).message("Second answer with context."),
-                      Crig::RawStreamingChoice(Crig::FinalCompletionResponse).final_response(
-                        Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 9))
-                      ),
-                    ]
-                  end
-
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream_raw_choices(raw_choices)
+    reasoning_part = SpecNative.part(0)
+    text_part = SpecNative.part(1)
+    if turn == 1
+      items = [
+        SpecNative.item(SpecNative::Event.start(reasoning_part, SpecNative::PartKind::Reasoning)),
+        SpecNative.item(SpecNative::Event.reasoning(reasoning_part, "step")),
+        SpecNative.item(SpecNative::Event.reasoning(reasoning_part, " one")),
+        SpecNative.item(SpecNative::Event.ended(reasoning_part,
+          Crig::Completion::AssistantContent.reasoning("step one"))),
+        SpecNative.item(SpecNative::Event.start(text_part, SpecNative::PartKind::Text)),
+        SpecNative.item(SpecNative::Event.text(text_part, "First answer.")),
+        SpecNative.item(SpecNative::Event.ended(text_part,
+          Crig::Completion::AssistantContent.text("First answer."))),
+      ]
+      SpecNative.event_reply(items, usage: Crig::Completion::Usage.new(total_tokens: 7))
+    else
+      items = [
+        SpecNative.item(SpecNative::Event.start(reasoning_part, SpecNative::PartKind::Reasoning)),
+        SpecNative.item(SpecNative::Event.reasoning(reasoning_part, "follow-up reasoning")),
+        SpecNative.item(SpecNative::Event.ended(reasoning_part,
+          Crig::Completion::AssistantContent.reasoning("follow-up reasoning"))),
+        SpecNative.item(SpecNative::Event.start(text_part, SpecNative::PartKind::Text)),
+        SpecNative.item(SpecNative::Event.text(text_part, "Second answer with context.")),
+        SpecNative.item(SpecNative::Event.ended(text_part,
+          Crig::Completion::AssistantContent.text("Second answer with context."))),
+      ]
+      SpecNative.event_reply(items, usage: Crig::Completion::Usage.new(total_tokens: 9))
+    end
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -566,10 +564,7 @@ class FakeReasoningLoopModel
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
     @requests << request
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      ["streamed"],
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 1)),
-    )
+    SpecNative.text_reply("streamed", usage: Crig::Completion::Usage.new(total_tokens: 1))
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -614,10 +609,7 @@ class FakeRmcpExampleCompletionModel
   end
 
   def stream(request : Crig::Completion::Request::CompletionRequest)
-    Crig::StreamingCompletionResponse(Crig::FinalCompletionResponse).stream(
-      ["unused"],
-      Crig::FinalCompletionResponse.new(Crig::Completion::Usage.new(total_tokens: 1)),
-    )
+    SpecNative.text_reply("unused", usage: Crig::Completion::Usage.new(total_tokens: 1))
   end
 
   def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -1031,10 +1023,10 @@ describe Crig::Examples::AgentStreamChat, tags: %w[examples agent_stream_chat] d
   end
 
   it "streams chat with the upstream default history" do
-    response = Crig::Examples::AgentStreamChat.run_stream(
+    result = Crig::Examples::AgentStreamChat.run_stream(
       Crig::AgentBuilder(FakeCompletionClientModel).new(FakeCompletionClientModel.new("gpt-4")).build
     )
-    final_response = response.response.not_nil!
+    final_response = result.items.compact_map { |item| item.final_response }.first
 
     final_response.output.should eq("chunk:gpt-4")
     final_response.messages.not_nil!.first.rag_text.should eq("Tell me a joke!")
@@ -1159,47 +1151,6 @@ describe Crig::Examples::OllamaStreamingWithTools, tags: %w[examples ollama_stre
 
     final_response.output.should eq("chunk:llama3.2")
     model.last_request.not_nil!.chat_history.last.rag_text.should eq(Crig::Examples::OllamaStreamingWithTools::PROMPT)
-  end
-end
-
-describe Crig::Examples::OllamaStreamingPauseControl, tags: %w[examples ollama_streaming_pause_control] do
-  it "builds the upstream ollama pause-control client and model helpers" do
-    client = Crig::Examples::OllamaStreamingPauseControl.build_client("http://127.0.0.1:11434")
-    model = Crig::Examples::OllamaStreamingPauseControl.build_model(client)
-
-    client.base_url.should eq("http://127.0.0.1:11434")
-    model.model.should eq(Crig::Examples::OllamaStreamingPauseControl::MODEL)
-  end
-
-  it "builds the upstream pause-control completion request helper" do
-    model = FakeCompletionClientModel.new("gemma3:4b")
-    request = Crig::Examples::OllamaStreamingPauseControl.build_request(model)
-
-    request.chat_history.last.rag_text.should eq(Crig::Examples::OllamaStreamingPauseControl::PROMPT)
-    request.system_instructions.should eq(Crig::Examples::OllamaStreamingPauseControl::PREAMBLE)
-    request.temperature.should eq(0.7)
-  end
-
-  it "processes streaming content with pause and resume control" do
-    stream = Crig::StreamingCompletionResponse(Crig::Completion::CompletionResponse(String)).stream(
-      [
-        Crig::RawStreamingChoice(Crig::Completion::CompletionResponse(String)).message("part-1"),
-        Crig::RawStreamingChoice(Crig::Completion::CompletionResponse(String)).message("part-2"),
-        Crig::RawStreamingChoice(Crig::Completion::CompletionResponse(String)).final_response(
-          Crig::Completion::CompletionResponse(String).new(
-            Crig::OneOrMany(Crig::Completion::AssistantContent).one(Crig::Completion::AssistantContent.text("done")),
-            Crig::Completion::Usage.new(total_tokens: 12),
-            "raw",
-          )
-        ),
-      ]
-    )
-
-    stats = Crig::Examples::OllamaStreamingPauseControl.process_stream(stream, IO::Memory.new, pause_every: 1)
-
-    stats.text.should eq("part-1part-2")
-    stats.chunk_count.should eq(2)
-    stats.usage.not_nil!.total_tokens.should eq(12)
   end
 end
 

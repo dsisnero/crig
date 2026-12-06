@@ -66,8 +66,9 @@ src/
 │   │   ├── tool_function.cr        #   Object arguments with invalid raw-text retention
 │   │   └── request.cr              #   CompletionRequest builder
 │   │
-│   ├── streaming.cr                # Streaming types — StreamingCompletionResponse, choice aggregation,
-│   │                                #   pause/resume/cancel, final-response handling
+│   ├── streaming.cr                # Streaming entry point — partial-argument reading for display
+│   ├── streaming/                  # The pinned stream vocabulary: Part/StreamEvent/Item, the
+│   │                                #   Transcript order check, Streamed replies and their fold
 │   ├── streaming_traits.cr         # Streaming response traits for provider implementations
 │   │
 │   ├── providers.cr                # Providers module namespace — dispatches to 25+ provider shards

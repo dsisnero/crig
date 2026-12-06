@@ -1,49 +1,7 @@
-require "./stream_unknown"
 require "./stream_completion_call"
 
 module Crig
-  struct StreamTextDelta
-    getter delta : String
-    getter aggregated : String
-
-    def initialize(@delta : String, @aggregated : String = "")
-    end
-  end
-
-  # One reasoning fragment as the reply streamed it (upstream
-  # `StreamEvent::Reasoning`). `aggregated` is the text accumulated for the
-  # same reasoning part through this fragment, and `reasoning_id` names that
-  # part for the whole reply.
-  struct StreamReasoningDelta
-    getter delta : String
-    getter aggregated : String
-    getter reasoning_id : String
-
-    def initialize(@delta : String, @aggregated : String = "", @reasoning_id : String = "")
-    end
-  end
-
-  # One argument fragment of a named allowed call (StreamEvent::Arguments).
-  # Canonical model streams without fragments state the whole arguments once.
-  struct StreamToolCallDelta
-    getter tool_call_id : String
-    getter tool_name : String
-    getter arguments : String
-    getter provider_call_id : String?
-
-    def initialize(@tool_call_id : String, @tool_name : String, @arguments : String, @provider_call_id : String? = nil)
-    end
-  end
-
-  # The validated call the model emitted, once its part ends (upstream
-  # `StreamEvent::End` and the turn's `ToolCall` item).
-  struct StreamToolCall
-    getter call : Completion::ToolCall
-
-    def initialize(@call : Completion::ToolCall)
-    end
-  end
-
+  # The result of an executed (or hook-skipped) call.
   struct StreamToolResult
     getter tool_name : String
     getter tool_call_id : String?
@@ -78,7 +36,7 @@ module Crig
   end
 
   # The completed model turn was rejected by a hook for retry (upstream
-  # `MultiTurnStreamItem::ModelTurnRetried`): deltas emitted for it were
+  # `MultiTurnStreamItem::ModelTurnRetried`): the items emitted for it were
   # provisional.
   struct StreamModelTurnRetried
     getter turn : Int32
@@ -94,6 +52,16 @@ module Crig
     end
   end
 
-  alias DriveItem = StreamCompletionCall | StreamUnknown | StreamTextDelta | StreamReasoningDelta | StreamToolCallDelta | StreamToolCall | StreamToolResult | StreamToolCalls | StreamToolExecutionCommitted | StreamModelTurnRetried | StreamDone
+  # One item of a run's stream. The provider's own items are forwarded as the
+  # core `Item(StreamEvent)` vocabulary (upstream `MultiTurnStreamItem`'s
+  # `StreamAssistantItem` payload), beside the calls, results and lifecycle
+  # markers the turn reports.
+  alias DriveItem = Streaming::Item(Streaming::StreamEvent) |
+                    StreamCompletionCall |
+                    StreamToolResult |
+                    StreamToolCalls |
+                    StreamToolExecutionCommitted |
+                    StreamModelTurnRetried |
+                    StreamDone
   alias StreamItem = DriveItem | StreamError
 end

@@ -321,8 +321,8 @@ module Crig
         ->(event : ReasoningDelta) do
           dispatch_reasoning_delta_hook(ctx, event, error_history)
         end,
-        ->(delta : StreamToolCallDelta) do
-          dispatch_tool_call_delta_hook(ctx, delta, error_history)
+        ->(part : Streaming::Part, tool_name : String, delta : String, aggregated : String) do
+          dispatch_tool_call_delta_hook(ctx, part, tool_name, delta, aggregated, error_history)
         end,
         ->(partial : PartialStreamedTurn, invalid : StreamedInvalidToolCall) do
           resolve_streamed_invalid(ctx, run, partial, invalid)
@@ -660,9 +660,10 @@ module Crig
       end
     end
 
-    # A reasoning fragment and a call's whole arguments are observations too:
-    # the first stop cancels the run before the fragment reaches the consumer,
-    # and later hooks are never dispatched.
+    # A reasoning fragment and a call's arguments are observations too: the
+    # first stop cancels the run before the fragment reaches the consumer, and
+    # later hooks are never dispatched. A call's part identifies it while it
+    # streams, exactly as upstream reports it.
     private def dispatch_reasoning_delta_hook(ctx, event : ReasoningDelta, error_history : Array(Completion::Message)) : Nil
       @hooks.each do |hook|
         action = hook.on_reasoning_delta(ctx, event)
@@ -672,9 +673,15 @@ module Crig
       end
     end
 
-    private def dispatch_tool_call_delta_hook(ctx, delta : StreamToolCallDelta, error_history : Array(Completion::Message)) : Nil
-      event = StepEvent.tool_call_delta(
-        delta.provider_call_id || delta.tool_call_id, delta.tool_call_id, delta.tool_name, delta.arguments)
+    private def dispatch_tool_call_delta_hook(
+      ctx,
+      part : Streaming::Part,
+      tool_name : String,
+      delta : String,
+      aggregated : String,
+      error_history : Array(Completion::Message),
+    ) : Nil
+      event = StepEvent.tool_call_delta(nil, part.index.to_s, tool_name, delta, aggregated, part)
       @hooks.each do |hook|
         action = hook.on_tool_call_delta(ctx, event)
         if action.kind.stop?

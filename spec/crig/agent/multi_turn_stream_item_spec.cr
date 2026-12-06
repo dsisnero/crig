@@ -1,19 +1,17 @@
 require "../../spec_helper"
 
 # Upstream `MultiTurnStreamItem` (#2723): one item of a streamed run reads back
-# from its serialized form on its own, tagged by its member name. The port's
-# `StreamAssistantItem` payload is its typed stream item rather than the core
-# `Item(StreamEvent)` (Phase 8 registers that migration), so each payload sits
-# under its member key.
-private alias MTI = Crig::MultiTurnStreamItem(Crig::PromptResponse)
-private alias MTAC = Crig::StreamedAssistantContent(Crig::PromptResponse)
+# from its serialized form on its own, tagged by its member name. The
+# `StreamAssistantItem` payload is the core `Item(StreamEvent)` a reply yields,
+# so each payload sits under its member key.
+private alias MTI = Crig::MultiTurnStreamItem
 
 private def mti_round_trip(item : MTI) : MTI
   MTI.from_json(item.to_json)
 end
 
 private def mti_text_item(text : String) : MTI
-  MTI.stream_item(MTAC.text(text))
+  MTI.stream_item(SpecNative.item(SpecNative::Event.text(SpecNative.part(0), text)))
 end
 
 describe Crig::MultiTurnStreamItem do
@@ -40,17 +38,18 @@ describe Crig::MultiTurnStreamItem do
   end
 
   it "round-trips each provider stream item a run emits" do
+    call = Crig::Completion::ToolCall.from_wire(
+      "call_2", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":2}))))
     items = [
       mti_text_item("hello"),
-      MTI.stream_item(MTAC.reasoning_delta("rs_1", "thinking")),
-      MTI.stream_item(MTAC.tool_call_delta("call_1", "call_1",
-        Crig::ToolCallDeltaContent.delta(%({"q":1})))),
-      MTI.stream_item(MTAC.unknown(JSON.parse(%({"type":"web_search_call"})))),
-      MTI.stream_item(MTAC.tool_call(
-        Crig::Completion::ToolCall.from_wire(
-          "call_2", Crig::Completion::ToolFunction.new("lookup", JSON.parse(%({"q":2})))),
-        "call_2")),
-      MTI.stream_item(MTAC.reasoning(Crig::Completion::Reasoning.new("weigh"), "rs_2")),
+      MTI.stream_item(SpecNative.item(SpecNative::Event.reasoning(SpecNative.part(1), "thinking"))),
+      MTI.stream_item(SpecNative.item(SpecNative::Event.arguments(SpecNative.part(2), %({"q":1})))),
+      MTI.stream_item(SpecNative.unknown(JSON.parse(%({"type":"web_search_call"})))),
+      MTI.stream_item(SpecNative.item(SpecNative::Event.ended(SpecNative.part(3),
+        Crig::Completion::AssistantContent.new(
+          Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: call)))),
+      MTI.stream_item(SpecNative.item(SpecNative::Event.ended(SpecNative.part(4),
+        Crig::Completion::AssistantContent.reasoning("weigh")))),
     ]
 
     items.each do |item|
@@ -60,18 +59,18 @@ describe Crig::MultiTurnStreamItem do
     end
 
     back = mti_round_trip(items[0]).assistant_item.not_nil!
-    back.text.try(&.text).should eq("hello")
+    back.event.not_nil!.text.should eq("hello")
     back = mti_round_trip(items[1]).assistant_item.not_nil!
-    back.reasoning_delta.should eq("thinking")
-    back.reasoning_id.should eq("rs_1")
+    back.event.not_nil!.event.reasoning?.should be_true
+    back.event.not_nil!.text.should eq("thinking")
     back = mti_round_trip(items[2]).assistant_item.not_nil!
-    back.content.try(&.value).should eq(%({"q":1}))
+    back.event.not_nil!.json.should eq(%({"q":1}))
     back = mti_round_trip(items[3]).assistant_item.not_nil!
-    back.unknown.should eq(JSON.parse(%({"type":"web_search_call"})))
+    back.unknown.not_nil!.value.should eq(JSON.parse(%({"type":"web_search_call"})))
     back = mti_round_trip(items[4]).assistant_item.not_nil!
-    back.tool_call.try(&.function.arguments).should eq(JSON.parse(%({"q":2})))
+    back.event.not_nil!.content.not_nil!.tool_call.not_nil!.function.arguments.should eq(JSON.parse(%({"q":2})))
     back = mti_round_trip(items[5]).assistant_item.not_nil!
-    back.reasoning.try(&.text).should eq("weigh")
+    back.event.not_nil!.content.not_nil!.reasoning.not_nil!.text.should eq("weigh")
   end
 
   it "round-trips a model call and its execution commit" do

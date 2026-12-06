@@ -76,21 +76,16 @@ describe "a tool call's identity (v0.43)" do
     end
   end
 
-  it "carries a streamed delta's identity without a placeholder call" do
-    # A delta has no call yet: it carries the correlators the fragments are
-    # keyed by. Upstream's delta content holds no `ToolFunction` at all, so the
-    # port keeps no placeholder one (which is what let a nameless call exist).
-    delta = Crig::StreamedAssistantContent(String).tool_call_delta(
-      "call-1",
-      "internal-1",
-      Crig::ToolCallDeltaContent.delta("{\"x\":1}"),
-    )
+  it "carries a streamed fragment's part without a placeholder call" do
+    # An argument fragment has no call yet: its part is the correlator the
+    # fragments and the call's end are keyed by, and the event carries no
+    # `ToolFunction` at all (which is what let a nameless call exist).
+    fragment = Crig::Streaming::StreamEvent.arguments(SpecNative.part(1), %({"x":1}))
 
-    delta.kind.tool_call_delta?.should be_true
-    delta.tool_call.should be_nil
-    delta.tool_call_id.should eq("call-1")
-    delta.internal_call_id.should eq("internal-1")
-    delta.content.not_nil!.value.should eq("{\"x\":1}")
+    fragment.event.arguments?.should be_true
+    fragment.part.index.should eq(1)
+    fragment.content.should be_nil
+    fragment.json.should eq(%({"x":1}))
   end
 
   it "refuses a legacy call id beside an id" do
@@ -102,18 +97,6 @@ describe "a tool call's identity (v0.43)" do
         %({"id":"fc_123","call_id":"call_abc","function":{"name":"add","arguments":{"x":1}}}),
       )
     end
-  end
-
-  it "keeps a raw delta's id reachable without a call" do
-    choice = Crig::RawStreamingChoice(String).tool_call_delta(
-      "call-1",
-      "internal-1",
-      Crig::ToolCallDeltaContent.name("add"),
-    )
-
-    choice.kind.tool_call_delta?.should be_true
-    choice.id.should eq("call-1")
-    choice.tool_call.should be_nil
   end
 
   it "builds the result that answers it, under the same id and name" do

@@ -54,16 +54,13 @@ describe "Completion::Usage counter presence (v0.43)" do
   end
 
   it "carries absent counters through a streamed terminal" do
-    terminal = Crig::StreamFinal.new(
-      provider: "openai",
-      raw: JSON.parse(%({"id":"chatcmpl_1"})),
+    stream = SpecNative.reply(
+      [Crig::Completion::AssistantContent.text("done")],
       usage: Crig::Completion::Usage.new(total_tokens: 7),
+      provider: "openai",
     )
-    stream = Crig::StreamingCompletionResponse(Crig::StreamFinal).stream_raw_choices([
-      Crig::RawStreamingChoice(Crig::StreamFinal).message("done"),
-      Crig::RawStreamingChoice(Crig::StreamFinal).final_response(terminal),
-    ])
-    stream.consume
+    while stream.next_item
+    end
     response = stream.finish
 
     response.usage.total_tokens.should eq(7)

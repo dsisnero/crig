@@ -10,9 +10,15 @@ describe "native streamed turn history" do
     opaque = NSC::AssistantContent.opaque(NSC::Opaque.new(JSON.parse(%({"type":"hosted"})), true))
     choice = [text, call, opaque, reasoning]
     assembler = Crig::StreamedTurnAssembler.new(Set{"lookup"}, Set{"lookup"})
-    assembler.ingest(Crig::StreamedAssistantContent(String).reasoning(reasoning.reasoning.should_not be_nil))
+    assembler.ingest(SpecNative.item(Crig::Streaming::StreamEvent.ended(
+      SpecNative.part(0),
+      Crig::Completion::AssistantContent.new(
+        Crig::Completion::AssistantContent::Kind::Reasoning, reasoning: reasoning.reasoning.should_not be_nil))))
     tool_call = call.tool_call.should_not be_nil
-    assembler.ingest(Crig::StreamedAssistantContent(String).tool_call(tool_call, "internal"))
+    assembler.ingest(SpecNative.item(Crig::Streaming::StreamEvent.ended(
+      SpecNative.part(1),
+      Crig::Completion::AssistantContent.new(
+        Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: tool_call))))
     turn = assembler.finish(Crig::Operation::Completion.relayed_response(choice, "msg"))
     turn.choice.to_a.should eq(choice)
   end

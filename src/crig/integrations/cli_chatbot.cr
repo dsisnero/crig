@@ -51,9 +51,9 @@ module Crig
         response = String.build do |io|
           result.items.each do |item|
             next unless item.kind.stream_assistant_item?
-            assistant_item = item.assistant_item
-            next unless assistant_item && assistant_item.kind.text?
-            text = assistant_item.text.try(&.text) || ""
+            event = item.assistant_item.try(&.event)
+            next unless event && event.event.text?
+            text = event.text || ""
             output.print(text)
             io << text
           end

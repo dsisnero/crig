@@ -151,15 +151,11 @@ The deferral's two halves:
   (`websocket_spec.cr`) and `a_turn_records_the_response_its_events_rebuild`
   (`websocket_conformance_spec.cr`), beside the migrated websocket/script/conformance
   cells; the serde wall names the one parse left (the event envelope's `type`).
-- **Registered, not claimed: the agent's item adoption.** `StreamedTurnDriver`
-  (`src/crig/agent/run/streamed_driver.cr`) still ingests `StreamedAssistantContent`, and
-  `StreamAssistantItem`'s payload stays the port's typed item until the agent stream yields
-  core `Item(StreamEvent)`s (Phase 7D's note). Retiring the shared accumulator
-  (`Crig::StreamingCompletionResponse`, `RawStreamingChoice`, `StreamedAssistantContent` in
-  `src/crig/streaming.cr`) belongs to that agent-runtime change; keep
-  `spec/crig/streaming_spec.cr`, `spec/crig/streaming/canonical_model_spec.cr`,
-  `spec/crig/agent/streamed_delta_dispatch_spec.cr` and the agent suites green when it
-  lands.
+- **The agent's item adoption landed as 8N** (below): `StreamedTurnDriver` and
+  `StreamedTurnAssembler` ingest core `Item(StreamEvent)`s, and
+  `StreamAssistantItem`'s payload is that item. The legacy accumulator
+  (`Crig::StreamingCompletionResponse`, `RawStreamingChoice`,
+  `StreamedAssistantContent`) is gone from `src/`.
 
 ## 8G — the remaining typed Responses API (complete)
 
@@ -231,14 +227,69 @@ was already complete (38 ported rows, two specs). Cells:
 cells (ChatGPT's numeric-or-string interval, Copilot's blank-token refusal). See
 `../../v44.md` **Feature 8M**.
 
+## 8N — the agent's `Item(StreamEvent)` adoption (complete)
+
+The agent runtime now speaks the pinned stream vocabulary end to end.
+
+- `StreamedTurnAssembler` (`src/crig/agent/run/streamed_turn_assembler.cr`) is the
+  pinned sans-IO accumulator: it ingests `Streaming::Item(Streaming::StreamEvent)`,
+  tracks open calls by part (`HoldToolCall` for a call the turn does not allow),
+  aggregates text and reasoning per part, applies `Ignored`/`Repaired` at `finish`,
+  and counts replayed assistant blocks it had to exclude
+  (`excluded_assistant_content`, surfaced as one warning when the turn ends — the
+  pin warns on drop, which Crystal has no hook for).
+- `StreamedTurnDriver` (`src/crig/agent/run/streamed_driver.cr`) forwards the
+  provider's items to the consumer (upstream `MultiTurnStreamItem::stream_item`),
+  observes text/reasoning/argument fragments through the hooks first, and replays a
+  repaired call's held start and arguments under its replacement name.
+- The runner's stream item vocabulary (`src/crig/agent/streaming.cr`) is the core
+  `Item(StreamEvent)` beside the pinned lifecycle members; `StreamTextDelta`,
+  `StreamReasoningDelta`, `StreamToolCallDelta`, `StreamToolCall` and `StreamUnknown`
+  are gone. `ReasoningDelta` is the pinned `{part, delta, aggregated}`, and a
+  `StepEvent` fragment carries its `part`.
+- `MultiTurnStreamItem` and `MultiTurnStreamingResult` are non-generic (the pin's
+  `MultiTurnStreamItem` is), `StreamAssistantItem` carries `Item(StreamEvent)`, and
+  `StreamingPromptRequest#send`/`send_async` are retired with the accumulator.
+- The v0.43 streaming stack is deleted: `StreamingCompletionResponse`,
+  `RawStreamingChoice`, `StreamedAssistantContent`, `RawStreamingToolCall`,
+  `ToolCallDeltaContent`, `StreamedUserContent`, `PauseControl`, `MockResponse`,
+  `StreamingResult`, `StreamFinal`, `StreamPartId`/`SyntheticIds`/`MintKind` and
+  `PartsAccumulator`. `src/crig/streaming.cr` keeps only
+  `Streaming.parse_partial_arguments`. The dead halves of
+  `providers/internal/openai_chat_completions_compatible.cr` (the untracked SSE
+  processor and its tool-call finalizers) went with them; `finish_reason`,
+  `native_finish_reason` and the in-band error envelope reader stay.
+- Cells: `spec/crig/agent/streamed_unknown_payload_spec.cr` ports upstream
+  `decode_outcome_matrix_is_total_and_no_shape_is_silent` (the fixture matrix of
+  unknown payloads) and pins an ignored call staying out of the turn;
+  `streamed_delta_dispatch_spec.cr` rewrites its cells onto the pinned item
+  vocabulary (fragments stream live for an allowed call, are held and dropped for
+  a retried one, and are replayed under a repaired name);
+  `native_tool_stream_spec.cr` and `cohere/native_public_spec.cr` read real wires
+  through the new vocabulary; `streamed_turn_spec.cr` and
+  `streamed_invalid_recovery_spec.cr` characterize the assembler on native items.
+  `spec/crig/streaming_spec.cr` and `spec/crig/streaming/canonical_model_spec.cr`
+  were specs of the retired types and retired with them; every behavior they
+  asserted (fold order, per-part accumulation, the partial response) is pinned by
+  `spec/crig/operation/{completion,indexed_writer}_spec.cr`.
+- Examples and the CLI chatbot moved from `stream_prompt(...).send` to
+  `send_items` + `Crig.stream_to_stdout(MultiTurnStreamingResult)`;
+  `examples/ollama_streaming_pause_control.cr` demonstrated the retired
+  `PauseControl` and is retired.
+
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
-1. **The agent's `Item(StreamEvent)` adoption** — see 8F above; it retires the
-   legacy choice accumulator and is the next chunk.
-2. **The ten provider dialects' option tables** — see 8L above; phases 9–11 work.
+- **The ten provider dialects' option tables** — see 8L above; phases 9–11 work.
 
 ## Evidence
 
+- Gates at the 8N commit (the agent's item adoption): `make format`, `make lint`
+  (792 files), `make test` (5,469 examples), `make inventory` (4,066 rows), plus
+  `crystal build src/crig.cr --no-codegen`. 8N specs:
+  `spec/crig/agent/streamed_unknown_payload_spec.cr` (new),
+  `streamed_delta_dispatch_spec.cr`, `streamed_turn_spec.cr`,
+  `streamed_invalid_recovery_spec.cr`, `native_tool_stream_spec.cr`,
+  `multi_turn_stream_item_spec.cr` and the agent suites.
 - Gates at the 8L commit (`8133cb2`, the four dialect tables): `make format`,
   `make lint` (796 files), `make test` (5,515 examples), `make inventory` (4,066 rows;
   3,665 ported / 167 divergences / 234 missing; ceiling 230), plus

@@ -14,11 +14,11 @@ module Crig::Examples::AnthropicStreaming
       .build
   end
 
-  def self.run_stream(agent : Crig::Agent(M), prompt : String = PROMPT) : Crig::StreamingCompletionResponse(Crig::PromptResponse) forall M
-    agent.stream_prompt(prompt).send
+  def self.run_stream(agent : Crig::Agent(M), prompt : String = PROMPT) : Crig::MultiTurnStreamingResult forall M
+    agent.stream_prompt(prompt).send_items
   end
 
-  def self.stream_to_stdout(stream : Crig::StreamingCompletionResponse(Crig::PromptResponse), io : IO = STDOUT) : Crig::PromptResponse
-    Crig.stream_to_stdout(stream, io)
+  def self.stream_to_stdout(result : Crig::MultiTurnStreamingResult, io : IO = STDOUT) : Crig::PromptResponse
+    Crig.stream_to_stdout(result, io)
   end
 end

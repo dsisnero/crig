@@ -7,7 +7,9 @@ end
 def tool_call_item(id : String, name : String, args : String = %({"x":1}))
   fn = Crig::Completion::ToolFunction.new(name, JSON.parse(args))
   tc = Crig::Completion::ToolCall.from_wire(id, fn)
-  Crig::StreamedAssistantContent(Crig::PromptResponse).tool_call(tc, "internal_#{id}")
+  SpecNative.item(Crig::Streaming::StreamEvent.ended(SpecNative.part(0),
+    Crig::Completion::AssistantContent.new(
+      Crig::Completion::AssistantContent::Kind::ToolCall, tool_call: tc)))
 end
 
 describe "AgentRun streamed turn support" do
