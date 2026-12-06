@@ -355,6 +355,111 @@ module Crig::Providers::OpenAI
       )
     end
 
+    # Every option refused for `reason` (upstream `refuse_all`): a set option
+    # is unsupported, an unset one answers `nothing`.
+    def self.refuse_all(fields : C::Options::OptionFields, reason : String) : OptionMap
+      refuse = ->(set : Bool) { set ? Mapping.unsupported(reason) : Mapping.nothing }
+      OptionMap.new(
+        reasoning: refuse.call(!fields.reasoning.nil?),
+        cache: refuse.call(!fields.cache.nil?),
+        service_tier: refuse.call(!fields.service_tier.nil?),
+        verbosity: refuse.call(!fields.verbosity.nil?),
+        parallel_tool_calls: refuse.call(!fields.parallel_tool_calls.nil?),
+        top_p: refuse.call(!fields.top_p.nil?),
+        seed: refuse.call(!fields.seed.nil?),
+        stop: refuse.call(!fields.stop.empty?),
+      )
+    end
+
+    # llama.cpp: an effort level (`Off` is `none`), `cache_prompt: false` for an
+    # explicit `None`, and no tiers or verbosity.
+    def self.llamacpp_options(fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .budget? then Mapping.unsupported("llama.cpp sets a reasoning budget per server, not per request")
+          in .off?    then send("reasoning_effort", "none")
+          in .effort? then send("reasoning_effort", reasoning.effort.try(&.to_wire) || "none")
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          case cache
+          in .none?  then send("cache_prompt", false)
+          in .short? then Mapping.omit("llama-server reuses the prompt cache")
+          in .long?  then Mapping.unsupported("llama.cpp has no cache retention")
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported("llama.cpp has no service tiers") },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported("llama.cpp has no verbosity setting") },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |seed| send("seed", seed) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, nil, "stop") },
+      )
+    end
+
+    # DeepSeek: thinking on/off with `low`/`high`/`max` effort, a disk cache that
+    # is always on, and at most 16 stop sequences.
+    def self.deepseek_options(fields : C::Options::OptionFields) : OptionMap
+      undocumented = "DeepSeek does not document this parameter"
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .off?
+            send_object("thinking", {"type" => "disabled"})
+          in .budget?
+            Mapping.unsupported("DeepSeek takes an effort level, not a budget")
+          in .effort?
+            effort = reasoning.effort
+            if effort && (effort.low? || effort.high? || effort.max?)
+              Mapping.send(JSON::Any.new({
+                "thinking"         => JSON::Any.new({"type" => JSON::Any.new("enabled")}),
+                "reasoning_effort" => JSON::Any.new(effort.to_wire),
+              }))
+            else
+              Mapping.unsupported("DeepSeek takes `low`, `high` and `max`, not `#{effort.try(&.to_wire) || "none"}`")
+            end
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          cache.short? ? Mapping.omit("the disk cache is always on") : Mapping.unsupported("the disk cache is always on, with a fixed retention")
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(undocumented) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(undocumented) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported(undocumented) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported(undocumented) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, 16, "stop") },
+      )
+    end
+
+    # Xiaomi MiMo: thinking on or off only, an implicit cache, `top_p` only while
+    # thinking is off, and at most 4 stop sequences.
+    def self.xiaomimimo_options(fields : C::Options::OptionFields) : OptionMap
+      unsupported = "MiMo does not support it"
+      thinking_off = fields.reasoning.try(&.kind.off?) || false
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          if reasoning.kind.off?
+            send_object("thinking", {"type" => "disabled"})
+          else
+            Mapping.unsupported("MiMo takes only thinking enabled or disabled")
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          cache.short? ? Mapping.omit("MiMo caches prompts implicitly") : Mapping.unsupported(unsupported)
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(unsupported) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unsupported) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported("MiMo has no `parallel_tool_calls` parameter") },
+        top_p: Mapping.of(fields.top_p) do |top_p|
+          thinking_off ? send("top_p", top_p) : Mapping.unsupported("MiMo fixes `top_p` at 0.95 while thinking")
+        end,
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported("MiMo has no `seed` parameter") },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, 4, "stop") },
+      )
+    end
+
     # How the Chat Completions wire answers `fields` for the OpenAI dialect (and
     # Azure's, which passes its `api-version`).
     def self.chat_options(model : String, fields : C::Options::OptionFields, api_version : String? = nil) : OptionMap

@@ -19,10 +19,10 @@ small test batches are checkpoints within a feature, not separate work stages.
   are closed; the fifteen provider dialects' mappings and the agent adoption
   remain.
 - **Next up:** **8L — the provider dialects' mappings** ([v44.md Phase
-  8](v44.md#phase-8--openai-family)): `openrouter` (Chat and Responses),
-  `deepseek`, `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`,
-  `llamacpp`, `ollama`, `cohere`, `perplexity`, `minimax`, `xiaomimimo` and
-  `mira`, owned by their provider phases (9–11).
+  8](v44.md#phase-8--openai-family)): llama.cpp, DeepSeek, MiMo and Mira are
+  ported; `openrouter` (Chat and Responses), `mistral`, `groq`, `together`,
+  `venice`, `moonshot`, `zai`, `cohere`, `perplexity` and `minimax` remain, owned
+  by their provider phases (9–11).
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
   Phase 8's checklist is closed, its provider dialects' mappings and the agent
   adoption remain; Phases 9–16 wait.

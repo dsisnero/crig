@@ -67,6 +67,18 @@ module Crig
               if provider_name == Crig::Providers::OpenAI::Wire::Dialects::XAI.name
                 return Crig::Providers::OpenAI::Options.xai_options(@model, fields)
               end
+              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::LLAMACPP.name
+                return Crig::Providers::OpenAI::Options.llamacpp_options(fields)
+              end
+              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::DEEPSEEK.name
+                return Crig::Providers::OpenAI::Options.deepseek_options(fields)
+              end
+              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::XIAOMIMIMO.name
+                return Crig::Providers::OpenAI::Options.xiaomimimo_options(fields)
+              end
+              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::MIRA.name
+                return Crig::Providers::OpenAI::Options.refuse_all(fields, "Mira rejects every pass-through parameter")
+              end
               refuse_unmapped_options(fields, describe.name)
             end
 

@@ -1,8 +1,8 @@
 # Phase 8 record: the OpenAI family
 
-**Status: 8A–8M complete (2026-12-05). The phase's checklist is closed; only the
-provider dialects' mappings and the agent's item adoption remain.** Pin: rig-core
-v0.44.0
+**Status: 8A–8M complete, 8L partly (2026-12-05). The phase's checklist is
+closed; eleven provider dialects' mappings and the agent's item adoption
+remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
@@ -172,7 +172,7 @@ The deferral's two halves:
 
 ## Evidence
 
-- Gates at the 8M commit: `make format`, `make lint` (796 files), `make test` (5,511 examples), `make inventory`
+- Gates at the 8M commit: `make format`, `make lint` (796 files), `make test` (5,515 examples with 8L's tables), `make inventory`
   (4,066 rows; 3,665 ported / 167 divergences / 234 missing; ceiling 230), plus
   `crystal build src/crig.cr --no-codegen`.
 - Gates at the 8K commit: `make format`, `make lint` (794 files), `make test` (5,505 examples), `make inventory`
