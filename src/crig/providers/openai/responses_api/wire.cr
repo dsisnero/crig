@@ -215,8 +215,9 @@ module Crig
         def responses_request(
           request : Op::Request,
           streaming : Bool,
+          websocket : Bool = false,
         ) : JSON::Any
-          ResponsesBody.new(self, replay_target).build(request, streaming)
+          ResponsesBody.new(self, replay_target).build(request, streaming, websocket)
         end
 
         # Sanitize every function schema for strict mode and send

@@ -406,7 +406,9 @@ require "../spec_helper"
 # Phase 9's numeric boundary closed three Gemini rows that carried a phase note
 # rather than a triage marker, so the ceiling stood at 226.
 # Then 226 -> 225 with Phase 9's media readers: the blocked-image-reply cell.
-private LEDGER_UNTRIAGED_LIMIT = 225
+# Then 225 -> 181 with Phase 9's typed provider-option/streaming cells (9D/9E):
+# the 44 rows the pin registered as untriaged now name their landed cells.
+private LEDGER_UNTRIAGED_LIMIT = 181
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -123,7 +123,7 @@ end
 # Upstream's test merge: an object merges key by key, an array merges by index
 # with the entries past its end appended, and any other value replaces the one
 # it is merged over. Returns the merged value, which a parent stores back.
-private def extension_merge(into : JSON::Any, over : JSON::Any) : JSON::Any
+def extension_merge(into : JSON::Any, over : JSON::Any) : JSON::Any
   if (into_fields = into.as_h?) && (over_fields = over.as_h?)
     over_fields.each do |key, value|
       existing = into_fields[key]?

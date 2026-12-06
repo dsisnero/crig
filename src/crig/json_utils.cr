@@ -126,6 +126,19 @@ module Crig
       end
     end
 
+    # A float read from `value`, which may be a number or a numeric string
+    # (upstream `json_utils::Lenient::f64`). Absent and non-numeric values read
+    # as none.
+    def self.lenient_f64(value : JSON::Any?) : Float64?
+      return unless value
+
+      if number = value.as_f?
+        number
+      elsif text = value.as_s?
+        text.strip.to_f64?
+      end
+    end
+
     module StringifiedJSON
       def self.to_json(value : JSON::Any, json : JSON::Builder) : Nil
         json.string(value.to_json)

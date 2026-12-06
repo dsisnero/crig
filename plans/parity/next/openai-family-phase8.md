@@ -1,7 +1,8 @@
 # Phase 8 record: the OpenAI family
 
-**Status: 8A–8M complete, 8L partly (2026-12-05). The phase's checklist is
-closed; the agent's item adoption and ten provider dialects' tables remain.**
+**Status: complete (2026-12-05). 8A–8N are landed, and the one registration
+this phase handed on — the typed provider-option/streaming cells — closed in
+Phase 9's features 9D/9E.**
 Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
@@ -231,9 +232,10 @@ and `Ollama` keep their own native mappers, which their wires answer first.
   plus Cohere's wire-first answer, the OpenRouter Responses dispatch, the
   per-request override and each dialect's answer read off its own built body.
   The four earlier tables' cells moved there from `options_mapping_spec.cr`.
-- Remaining Phase 8 rows, not this feature: the typed provider-option and
-  streaming cells (`responses_api/wire/tests/provider_options.rs` 25,
-  `responses_api/streaming/tests.rs` 19), owned by phases 9–11.
+- The typed provider-option and streaming cells
+  (`responses_api/wire/tests/provider_options.rs`,
+  `responses_api/streaming/tests.rs`) landed in Phase 9's features 9D/9E
+  (`.../wire/provider_options_spec.cr`, `.../wire/streaming_corpus_spec.cr`).
 
 ## 8M — the auth collapse and the checklist close-out (complete)
 
@@ -299,9 +301,9 @@ The agent runtime now speaks the pinned stream vocabulary end to end.
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
 - **The typed provider-option and streaming cells**
-  (`responses_api/wire/tests/provider_options.rs`, 25 rows, and
-  `responses_api/streaming/tests.rs`, 19) — phases 9–11 work, still `missing` in
-  the ledger.
+  (`responses_api/wire/tests/provider_options.rs` and
+  `responses_api/streaming/tests.rs`) — closed in Phase 9 (features 9D/9E); all
+  48 rows are `ported` in the ledger.
 
 ## Evidence
 

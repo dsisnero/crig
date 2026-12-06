@@ -371,7 +371,7 @@ module Crig
           completion_request : Crig::Completion::Request::CompletionRequest,
           options : ResponsesWebSocketCreateOptions,
         ) : JSON::Any
-          body = @model.responses_wire.responses_request(completion_request, streaming: false).as_h
+          body = @model.responses_wire.responses_request(completion_request, streaming: false, websocket: true).as_h
           body.delete("stream")
           if previous = @previous_response_id
             body["previous_response_id"] = JSON::Any.new(previous) unless body.has_key?("previous_response_id")

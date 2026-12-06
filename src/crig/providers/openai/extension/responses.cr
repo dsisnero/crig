@@ -376,9 +376,9 @@ module Crig
         end
 
         private def self.reasoning_fields(reasoning : Hash(String, JSON::Any)?, key : String) : String?
-          return unless field = reasoning.try(&.[key]?)
+          return unless reasoning
 
-          field.as_s? || raise JSON::ParseException.new("reasoning.#{key} is a string", 0, 0)
+          Crig::Completion::Options.reply_text(JSON::Any.new(reasoning), "/#{key}")
         end
 
         # The `phase` of each `message` item in `/output`, in order; nil when the

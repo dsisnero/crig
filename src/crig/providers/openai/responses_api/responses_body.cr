@@ -12,7 +12,11 @@ module Crig::Providers::OpenAI
     def initialize(@wire : Responses, @target : ResponsesReplayTarget)
     end
 
-    def build(request : C::Request::CompletionRequest, streaming : Bool) : JSON::Any
+    def build(request : C::Request::CompletionRequest, streaming : Bool, websocket : Bool = false) : JSON::Any
+      # A WebSocket session takes no `background`: a typed one is refused under
+      # the request's policy rather than left out unseen (upstream
+      # `Rewrite::NoBackground`'s refusal).
+      refuse_background(request) if websocket
       final = C::Options::FinalBody.request_params(@target, request) do |layers|
         base(request, layers)
       end
@@ -31,10 +35,35 @@ module Crig::Providers::OpenAI
         included << cipher unless included.includes?(cipher)
         body["include"] = JSON::Any.new(included)
       end
+      # A WebSocket session ignores `background`; a raw one is dropped as it
+      # always has been (upstream's `Rewrite::NoBackground`).
+      body.delete("background") if websocket
       # OpenAI's catalog refusals read the final body, after every rewrite, as
       # upstream's `check_body` does.
       body = OptionsCheck.check_body(@wire, request, body, OptionsCheck::Endpoint::Responses)
       JSON::Any.new(body)
+    end
+
+    # Report a typed `background` as refused on a WebSocket session: an error
+    # under `OnUnsupported::Error`, a warning under `OnUnsupported::Ignore`,
+    # where the field is left out. A raw one is dropped by the body rewrite.
+    private def refuse_background(request : C::Request::CompletionRequest) : Nil
+      provider = @wire.describe.name
+      sections = request.provider_options.get(provider) || return
+      api = @wire.describe.api
+      present = sections.any? do |name, section|
+        next false unless name == C::Options::ProviderOptions::SHARED || name == api
+
+        section.as_h?.try(&.has_key?("background")) || false
+      end
+      return unless present
+
+      C::Options::Merge.refuse_option(
+        @wire,
+        request,
+        "#{provider}.#{api}.background",
+        "a WebSocket session takes no `background`",
+      )
     end
 
     private def base(request : C::Request::CompletionRequest, layers : C::Options::BaseInput) : Hash(String, JSON::Any)
