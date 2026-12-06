@@ -64,6 +64,9 @@ module Crig
               if provider_name == Crig::Providers::OpenAI::Wire::Dialects::AZURE.name
                 return Crig::Providers::OpenAI::Options.chat_options(@model, fields, @provider.api_version)
               end
+              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::XAI.name
+                return Crig::Providers::OpenAI::Options.xai_options(@model, fields)
+              end
               refuse_unmapped_options(fields, describe.name)
             end
 

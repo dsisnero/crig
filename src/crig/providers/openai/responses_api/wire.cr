@@ -44,6 +44,10 @@ module Crig
           if contract.codex?
             return Crig::Providers::OpenAI::Options.codex_options(fields)
           end
+          if contract.xai?
+            model = request.model.presence || @model
+            return Crig::Providers::OpenAI::Options.xai_responses_options(model, fields)
+          end
           if provider_name == Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
             model = request.model.presence || @model
             return Crig::Providers::OpenAI::Options.responses_options(model, fields)

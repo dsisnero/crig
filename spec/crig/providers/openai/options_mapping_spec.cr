@@ -153,3 +153,55 @@ describe "the OpenAI family's remaining contracts" do
     map.stop.reason.to_s.should contain("no stop")
   end
 end
+
+describe "xAI's option mapping" do
+  it "sends xhigh effort on both routes" do
+    fields = OmFields.new(reasoning: OmReasoning.effort(OmEffort::XHigh))
+    chat = OmOptions.xai_options("grok-4.3", fields)
+    om_sent(chat.reasoning).should eq(JSON.parse(%({"reasoning_effort":"xhigh"})))
+    responses = OmOptions.xai_responses_options("grok-4.3", fields)
+    om_sent(responses.reasoning).should eq(JSON.parse(%({"reasoning":{"effort":"xhigh"}})))
+  end
+
+  it "refuses the levels its catalog does not list" do
+    minimal = OmOptions.xai_options("grok-4.3", OmFields.new(reasoning: OmReasoning.effort(OmEffort::Minimal)))
+    minimal.reasoning.reason.to_s.should contain("no `minimal` effort level")
+    budget = OmOptions.xai_options("grok-4.3", OmFields.new(reasoning: OmReasoning.budget(2048)))
+    budget.reasoning.reason.to_s.should contain("not a budget")
+
+    # `none` where the model can turn reasoning off; a reasoning Grok model that
+    # cannot refuses it, and one that does not reason omits it.
+    om_sent(OmOptions.xai_options("grok-4.3", OmFields.new(reasoning: OmReasoning.off)).reasoning)
+      .should eq(JSON.parse(%({"reasoning_effort":"none"})))
+    OmOptions.xai_options("grok-4-0709", OmFields.new(reasoning: OmReasoning.off))
+      .reasoning.reason.to_s.should contain("cannot turn reasoning off")
+    OmOptions.xai_options("grok-3-non-reasoning", OmFields.new(reasoning: OmReasoning.off))
+      .reasoning.kind.omit?.should be_true
+  end
+
+  it "takes the default and priority tiers, automatic caching, and nothing else" do
+    tier = ->(value : Crig::Completion::Options::ServiceTier) do
+      OmOptions.xai_options("grok-4.3", OmFields.new(service_tier: value)).service_tier
+    end
+    om_sent(tier.call(Crig::Completion::Options::ServiceTier::Default))
+      .should eq(JSON.parse(%({"service_tier":"default"})))
+    om_sent(tier.call(Crig::Completion::Options::ServiceTier::Priority))
+      .should eq(JSON.parse(%({"service_tier":"priority"})))
+    tier.call(Crig::Completion::Options::ServiceTier::Flex).reason.to_s.should contain("default and priority")
+
+    cache = ->(value : OmCache) { OmOptions.xai_options("grok-4.3", OmFields.new(cache: value)).cache }
+    cache.call(OmCache::Short).kind.omit?.should be_true
+    cache.call(OmCache::None).reason.to_s.should contain("cannot be turned off")
+    cache.call(OmCache::Long).reason.to_s.should contain("no longer retention")
+
+    map = OmOptions.xai_options("grok-4.3", OmFields.new(
+      verbosity: OmVerbosity::Low, seed: 7_u64, stop: ["END"],
+    ))
+    map.verbosity.reason.to_s.should contain("no verbosity")
+    map.seed.reason.to_s.should contain("unverified for xai")
+    map.stop.reason.to_s.should contain("no stop sequences")
+    # A model that does not reason takes stop sequences.
+    om_sent(OmOptions.xai_options("grok-3-non-reasoning", OmFields.new(stop: ["END"])).stop)
+      .should eq(JSON.parse(%({"stop":["END"]})))
+  end
+end

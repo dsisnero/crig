@@ -252,11 +252,107 @@ module Crig::Providers::OpenAI
     # Why `model` cannot take `effort`, from its catalog levels, or nil when it
     # can or the catalog does not list it.
     def self.effort_refusal(model : String, effort : C::Options::Effort) : Mapping?
-      spec = spec(model)
+      level_refusal(spec(model), effort)
+    end
+
+    # The same, for a spec already read (xAI's rows are its own vendor's).
+    private def self.level_refusal(spec : Crig::Catalog::ModelSpec?, effort : C::Options::Effort) : Mapping?
       return unless spec
       return if spec.reasoning.levels.includes?(effort)
 
       Mapping.unsupported("this model has no `#{effort.to_wire}` effort level")
+    end
+
+    # xAI's catalog entry for `model` (the `xai` vendor).
+    def self.xai_spec(model : String) : Crig::Catalog::ModelSpec?
+      Crig::Catalog::Catalog.lookup(Crig::Providers::OpenAI::Wire::Dialects::XAI.name, model)
+    end
+
+    # Whether xAI's `model` reasons as its catalog entry says; a Grok model the
+    # catalog does not list reasons unless its id says `non-reasoning`.
+    def self.grok_reasons?(model : String) : Bool
+      spec = xai_spec(model)
+      spec ? spec.reasoning.supported? : !model.includes?("non-reasoning")
+    end
+
+    # xAI's `reasoning` on either route: an effort level (no `minimal` or `max`),
+    # `none` where the model can turn reasoning off, a budget refused.
+    def self.xai_reasoning(model : String, reasoning : C::Options::Reasoning, effort_block : String -> Mapping) : Mapping
+      spec = xai_spec(model)
+      case reasoning.kind
+      in .off?
+        if spec.try(&.reasoning.can_disable?)
+          effort_block.call("none")
+        elsif grok_reasons?(model)
+          Mapping.unsupported("a reasoning Grok model cannot turn reasoning off")
+        else
+          Mapping.omit("the model does not reason")
+        end
+      in .effort?
+        effort = reasoning.effort
+        return Mapping.unsupported("xAI takes an effort level, not a budget") unless effort
+        if effort.minimal? || effort.max?
+          Mapping.unsupported("xAI has no `#{effort.to_wire}` effort level")
+        else
+          level_refusal(spec, effort) || effort_block.call(effort.to_wire)
+        end
+      in .budget?
+        Mapping.unsupported("xAI takes an effort level, not a budget")
+      end
+    end
+
+    # xAI's `service_tier`: the default and priority tiers only.
+    def self.xai_tier(tier : C::Options::ServiceTier) : Mapping
+      case tier
+      in .default?, .priority? then send("service_tier", tier.to_wire)
+      in .auto?, .flex?        then Mapping.unsupported("xAI takes the default and priority tiers only")
+      end
+    end
+
+    # A cache the provider keeps without being asked, for a fixed time: `Short`
+    # is honoured by sending nothing, the rest refused.
+    def self.automatic_cache(cache : C::Options::CacheRetention) : Mapping
+      case cache
+      in .short? then Mapping.omit("the provider caches prompts automatically")
+      in .none?  then Mapping.unsupported("automatic caching cannot be turned off per request")
+      in .long?  then Mapping.unsupported("the provider has no longer retention")
+      end
+    end
+
+    # How the Chat Completions wire answers `fields` for xAI.
+    def self.xai_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) { |reasoning| xai_reasoning(model, reasoning, ->(effort : String) { send("reasoning_effort", effort) }) },
+        cache: Mapping.of(fields.cache) { |cache| automatic_cache(cache) },
+        service_tier: Mapping.of(fields.service_tier) { |tier| xai_tier(tier) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported("xAI has no verbosity setting") },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported("unverified for xai") },
+        stop: Mapping.of_stop(fields.stop) do |stop|
+          if grok_reasons?(model)
+            Mapping.unsupported("a reasoning Grok model takes no stop sequences")
+          else
+            stop_list(stop, nil, "stop")
+          end
+        end,
+      )
+    end
+
+    # How xAI's Responses route answers `fields`: the same reasoning, cache and
+    # tier answers, verbosity refused by that route, and no seed or stop.
+    def self.xai_responses_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      unsupported = "xAI's Responses API does not support it"
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) { |reasoning| xai_reasoning(model, reasoning, ->(effort : String) { reasoning_object(effort) }) },
+        cache: Mapping.of(fields.cache) { |cache| automatic_cache(cache) },
+        service_tier: Mapping.of(fields.service_tier) { |tier| xai_tier(tier) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unsupported) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported(unsupported) },
+        stop: Mapping.of_stop(fields.stop) { |_| Mapping.unsupported(unsupported) },
+      )
     end
 
     # How the Chat Completions wire answers `fields` for the OpenAI dialect (and
@@ -433,8 +529,10 @@ module Crig::Providers::OpenAI
     end
 
     # The `stop` list sent under `key`, refused past `limit` sequences.
-    private def self.stop_list(stop : Array(String), limit : Int32, key : String) : Mapping
-      return Mapping.unsupported("at most #{limit} stop sequences are taken") if stop.size > limit
+    private def self.stop_list(stop : Array(String), limit : Int32?, key : String) : Mapping
+      if limit && stop.size > limit
+        return Mapping.unsupported("at most #{limit} stop sequences are taken")
+      end
 
       send_object(key, stop.map { |sequence| JSON::Any.new(sequence) })
     end
