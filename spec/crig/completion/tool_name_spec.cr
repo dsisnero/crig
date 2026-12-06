@@ -40,6 +40,38 @@ describe "a tool name (v0.44 #2689)" do
     Crig::Completion::ToolName.from_json(name.to_json).should eq(name)
   end
 
+  # #2689: every carrier a name travels through holds the type, so a wire
+  # boundary converts it to a string once and a decoded name is checked.
+  it "is the type every carrier holds" do
+    definition = Crig::Completion::ToolDefinition.new(
+      "lookup", "look a thing up", JSON.parse(%({"type": "object"})),
+    )
+    definition.name.should be_a(Crig::Completion::ToolName)
+    definition.name.should eq("lookup")
+
+    function = Crig::Completion::ToolFunction.new("lookup", JSON.parse("{}"))
+    function.name.should be_a(Crig::Completion::ToolName)
+    function.name.should eq("lookup")
+
+    result = Crig::Completion::ToolResult.new(
+      Crig::Completion::CallId.from_wire("call_1"),
+      "lookup",
+      [Crig::Completion::ToolResultContent.text("found")],
+    )
+    result.name.should be_a(Crig::Completion::ToolName)
+    result.name.should eq("lookup")
+
+    choice = Crig::Completion::ToolChoice.specific(["lookup"])
+    choice.function_names.first.should be_a(Crig::Completion::ToolName)
+    choice.function_names.should eq([Crig::Completion::ToolName.new("lookup")])
+
+    event = Crig::Streaming::StreamEvent.start(
+      Crig::Streaming::Part.of(0), Crig::Streaming::PartKind::ToolCall, "lookup",
+    )
+    event.tool_name.should be_a(Crig::Completion::ToolName)
+    event.tool_name.should eq(Crig::Completion::ToolName.new("lookup"))
+  end
+
   it "is a value: equal names hash and sort alike" do
     first = Crig::Completion::ToolName.new("lookup")
     second = Crig::Completion::ToolName.new("lookup")

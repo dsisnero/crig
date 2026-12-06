@@ -293,7 +293,7 @@ module Crig
           results.each do |result_item|
             if tr = result_item.tool_result
               text = tr.content.compact_map { |part| part.text.try(&.text) }.join
-              ch.send(StreamToolResult.new(tr.name, text, tr.call.wire))
+              ch.send(StreamToolResult.new(tr.name.to_s, text, tr.call.wire))
             end
           end
           run.tool_results(results)
@@ -395,7 +395,7 @@ module Crig
           partial, invalid, InvalidToolCallHookAction.retry(action.feedback || "try again"))
       in .repair?
         run.resolve_streamed_invalid_tool_call(
-          partial, invalid, InvalidToolCallHookAction.repair(action.tool_name || invalid.tool_call.function.name))
+          partial, invalid, InvalidToolCallHookAction.repair(action.tool_name || invalid.tool_call.function.name.to_s))
       in .skip?
         run.resolve_streamed_invalid_tool_call(
           partial, invalid, InvalidToolCallHookAction.skip(action.reason || "skipped"))
@@ -749,7 +749,7 @@ module Crig
       if raw = tc.function.invalid_arguments
         return answer_malformed_tool_call(ctx, run, streaming, tc, raw, error_history)
       end
-      tool_name = tc.function.name
+      tool_name = tc.function.name.to_s
       args = tc.function.arguments.to_json
 
       call_event = StepEvent.tool_call(tool_name, tc.id.provider.try(&.as_str), tc.id.wire, args)

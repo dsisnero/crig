@@ -109,8 +109,8 @@ module Crig
       in .start?
         if event.part_kind.try(&.tool_call?)
           name = event.tool_name
-          live = !!name.try { |value| @allowed_tool_names.includes?(value) }
-          @open_calls[part] = OpenCall.new(name, live, "")
+          live = !!name.try { |value| @allowed_tool_names.includes?(value.to_s) }
+          @open_calls[part] = OpenCall.new(name.try(&.to_s), live, "")
           [live ? StreamedTurnEvent.emit_ingested : StreamedTurnEvent.new(StreamedTurnEventKind::HoldToolCall)]
         else
           [StreamedTurnEvent.emit_ingested]
@@ -122,7 +122,7 @@ module Crig
       in .end?
         @open_calls.delete(part)
         if call = event.content.try(&.tool_call)
-          unless @allowed_tool_names.includes?(call.function.name)
+          unless @allowed_tool_names.includes?(call.function.name.to_s)
             return [surface_invalid_call(call, call.function.arguments.to_json)]
           end
           @pending_tool_calls << call

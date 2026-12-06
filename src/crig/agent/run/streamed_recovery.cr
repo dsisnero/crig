@@ -65,7 +65,7 @@ module Crig
         reject_invalid_tool_call(invalid, history) if invalid.reason.kind.malformed_arguments?
 
         name = action.tool_name || invalid.tool_call.function.name
-        unless invalid.allowed_tool_names.includes?(name)
+        unless invalid.allowed_tool_names.includes?(name.to_s)
           @state = State::Failed
           raise Completion::PromptError.unknown_tool_call(
             name,
@@ -74,7 +74,7 @@ module Crig
             history,
           )
         end
-        StreamedResolution.repaired(name)
+        StreamedResolution.repaired(name.to_s)
       in .skip?
         if @tool_choice.try(&.none?)
           reject_invalid_tool_call(invalid, history)

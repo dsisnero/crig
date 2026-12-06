@@ -14,7 +14,7 @@ module Crig
     getter reason : InvalidToolCallReason
 
     def initialize(
-      @tool_name : String,
+      tool_name : String | Crig::Completion::ToolName,
       @available_tools : Array(String),
       @allowed_tools : Array(String),
       @chat_history : Array(Crig::Completion::Message),
@@ -25,6 +25,7 @@ module Crig
       @is_streaming : Bool = false,
       @reason : InvalidToolCallReason = InvalidToolCallReason.unknown_tool,
     )
+      @tool_name = tool_name.to_s
     end
   end
 

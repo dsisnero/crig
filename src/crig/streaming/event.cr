@@ -102,7 +102,7 @@ module Crig
       # The kind a `Start` opened.
       getter part_kind : PartKind?
       # The first tool name the writer learned, carried on its start.
-      getter tool_name : String?
+      getter tool_name : Completion::ToolName?
       getter text : String?
       getter json : String?
       getter content : Completion::AssistantContent?
@@ -114,13 +114,12 @@ module Crig
         @text : String? = nil,
         @json : String? = nil,
         @content : Completion::AssistantContent? = nil,
-        @tool_name : String? = nil,
+        @tool_name : Completion::ToolName? = nil,
       )
       end
 
-      def self.start(part : Part, kind : PartKind, name : String? = nil) : self
-        name = Completion::ToolName.new(name).to_s if name
-        new(Kind::Start, part, part_kind: kind, tool_name: name)
+      def self.start(part : Part, kind : PartKind, name : Completion::ToolName | String? = nil) : self
+        new(Kind::Start, part, part_kind: kind, tool_name: name.try { |value| Completion::ToolName.from(value) })
       end
 
       def self.text(part : Part, text : String) : self

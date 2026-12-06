@@ -73,7 +73,7 @@ module Crig::Providers::Gemini::Wire
              in .required?, .specific? then "ANY"
              end
       fields = {"mode" => JSON::Any.new(mode)}
-      fields["allowed_function_names"] = JSON::Any.new((choice.function_names || [] of String).map { |name| JSON::Any.new(name) }) if choice.kind.specific?
+      fields["allowed_function_names"] = JSON::Any.new((choice.function_names || [] of String).map { |name| JSON::Any.new(name.to_s) }) if choice.kind.specific?
       JSON::Any.new({"functionCallingConfig" => JSON::Any.new(fields)})
     end
 

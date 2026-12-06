@@ -143,11 +143,11 @@ module Crig::Providers::OpenAI
     private def call_item(call : C::ToolCall, identity : Hash(String, JSON::Any), ids : Ids) : JSON::Any
       call_id = ids.spell(call.id)
       kind = identity["type"]?.try(&.as_s?)
-      custom = kind == "custom_tool_call" || (kind.nil? && @custom.includes?(call.function.name))
+      custom = kind == "custom_tool_call" || (kind.nil? && @custom.includes?(call.function.name.to_s))
       @calls[call_id] = custom
       arguments = call.function.arguments.to_json
       payload = custom ? (call.function.arguments["input"]?.try(&.as_s?) || arguments) : arguments
-      fields = {"type" => JSON::Any.new(custom ? "custom_tool_call" : "function_call"), "call_id" => JSON::Any.new(call_id), "name" => JSON::Any.new(call.function.name), (custom ? "input" : "arguments") => JSON::Any.new(payload)}
+      fields = {"type" => JSON::Any.new(custom ? "custom_tool_call" : "function_call"), "call_id" => JSON::Any.new(call_id), "name" => JSON::Any.new(call.function.name.to_s), (custom ? "input" : "arguments") => JSON::Any.new(payload)}
       if id = item_id(identity, custom ? "ctc_" : "fc_")
         fields["id"] = JSON::Any.new(id)
       end

@@ -190,7 +190,7 @@ module Crig
           event = Event.start(event.part, Streaming::PartKind::ToolCall, call.function.name)
         elsif event.event.arguments?
           aggregated += event.json || ""
-          @on_tool_call_delta.call(event.part, call.function.name, event.json || "", aggregated)
+          @on_tool_call_delta.call(event.part, call.function.name.to_s, event.json || "", aggregated)
         end
         @emit.call(Item.event(event))
       end
@@ -243,7 +243,7 @@ module Crig
       if skipped = resolution.skipped_tool_result
         if tool_result = skipped.tool_result
           text = tool_result.content.first?.try(&.text).try(&.text) || ""
-          @emit.call(StreamToolResult.new(tool_result.name, text, tool_result.call.wire))
+          @emit.call(StreamToolResult.new(tool_result.name.to_s, text, tool_result.call.wire))
         end
       end
       StreamedTurnOutcome.abandoned(usage)

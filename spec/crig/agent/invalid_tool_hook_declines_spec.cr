@@ -155,7 +155,7 @@ end
 private def decline_history_calls(messages : Array(Crig::Completion::Message)?) : Array(String)
   (messages || [] of Crig::Completion::Message).flat_map(&.content).compact_map do |item|
     case item
-    when Crig::Completion::AssistantContent then item.tool_call.try(&.function.name)
+    when Crig::Completion::AssistantContent then item.tool_call.try(&.function.name.to_s)
     else                                         nil
     end
   end

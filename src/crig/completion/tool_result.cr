@@ -4,12 +4,12 @@ require "./call_id"
 module Crig::Completion
   struct ToolResult
     getter call : CallId
-    getter name : String
+    getter name : ToolName
     getter content : Array(ToolResultContent)
     getter? error : Bool
 
-    def initialize(@call : CallId, name : String, @content : Array(ToolResultContent), @error : Bool = false)
-      @name = ToolName.new(name).to_s
+    def initialize(@call : CallId, name : ToolName | String, @content : Array(ToolResultContent), @error : Bool = false)
+      @name = ToolName.from(name)
     end
 
     def write_fields(json : JSON::Builder) : Nil

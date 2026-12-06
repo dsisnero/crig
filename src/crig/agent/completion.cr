@@ -91,7 +91,7 @@ module Crig
                 elsif tool_choice.none?
                   Set(String).new
                 elsif tool_choice.specific?
-                  resolve_tool_choice_specific(tool_choice.function_names, executable_tool_names, output_tool_name, pre_filter_tool_names)
+                  resolve_tool_choice_specific(tool_choice.function_names.map(&.to_s), executable_tool_names, output_tool_name, pre_filter_tool_names)
                 else
                   executable_tool_names.clone
                 end

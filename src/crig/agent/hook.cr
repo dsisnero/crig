@@ -742,8 +742,8 @@ module Crig
       )
     end
 
-    def self.tool_call(tool_name : String, tool_call_id : String?, internal_call_id : String, args : String) : self
-      new(Kind::ToolCall, tool_name: tool_name, tool_call_id: tool_call_id, internal_call_id: internal_call_id, args: args)
+    def self.tool_call(tool_name : String | Completion::ToolName, tool_call_id : String?, internal_call_id : String, args : String) : self
+      new(Kind::ToolCall, tool_name: tool_name.to_s, tool_call_id: tool_call_id, internal_call_id: internal_call_id, args: args)
     end
 
     # An invalid call, with the reason it was rejected (upstream's

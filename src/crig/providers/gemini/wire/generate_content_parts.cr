@@ -104,7 +104,7 @@ module Crig::Providers::Gemini::Wire
         in .image? then images << media(entry.image || raise(C::MessageError.new("Missing image")), false)
         end
       end
-      fields = {"name" => JSON::Any.new(result.name)}
+      fields = {"name" => JSON::Any.new(result.name.to_s)}
       fields["id"] = JSON::Any.new(ids.spell(result.call)) if with_ids
       fields["response"] = JSON::Any.new({(result.error? ? "error" : "result") => (values.size == 1 ? values[0] : JSON::Any.new(values))}) unless values.empty?
       fields["parts"] = JSON::Any.new(images) unless images.empty?

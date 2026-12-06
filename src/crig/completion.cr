@@ -94,7 +94,7 @@ module Crig
       end
 
       def self.unknown_tool_call(
-        tool_name : String,
+        tool_name : String | ToolName,
         available_tools : Array(String),
         allowed_tools : Array(String),
         chat_history : Array(Message),
@@ -104,7 +104,7 @@ module Crig
           msg,
           Kind::UnknownToolCall,
           chat_history: chat_history,
-          tool_name: tool_name,
+          tool_name: tool_name.to_s,
           available_tools: available_tools,
           allowed_tools: allowed_tools,
         )
@@ -115,7 +115,7 @@ module Crig
       # call and what the parser rejected; the report stays a plain response
       # failure, as upstream's `malformed_tool_input_report` builds it.
       def self.malformed_tool_input(
-        tool_name : String,
+        tool_name : String | ToolName,
         error : String,
         chat_history : Array(Message)? = nil,
       ) : self

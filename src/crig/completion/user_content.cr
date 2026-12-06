@@ -35,7 +35,7 @@ module Crig
         new(Kind::Text, text: Text.new(text))
       end
 
-      def self.tool_result(call : CallId, name : String, content : Array(ToolResultContent)) : self
+      def self.tool_result(call : CallId, name : ToolName | String, content : Array(ToolResultContent)) : self
         new(Kind::ToolResult, tool_result: ToolResult.new(call, name, content))
       end
 

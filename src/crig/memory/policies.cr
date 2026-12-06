@@ -136,7 +136,7 @@ module Crig
           call = content.tool_call
           return @per_attachment_tokens unless call
           args_json = call.function.arguments.to_json
-          bytes_to_tokens(call.function.name.bytesize + args_json.bytesize)
+          bytes_to_tokens(call.function.name.as_str.bytesize + args_json.bytesize)
         else
           @per_attachment_tokens
         end

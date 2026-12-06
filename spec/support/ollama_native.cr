@@ -13,7 +13,7 @@ module OllamaNative
     W::OllamaConfig.new.native_completion(model)
   end
 
-  def self.tool(name = "lookup")
+  def self.tool(name : String | C::ToolName = "lookup")
     C::ToolDefinition.new(name, "a tool", JSON.parse(%({"type":"object"})))
   end
 

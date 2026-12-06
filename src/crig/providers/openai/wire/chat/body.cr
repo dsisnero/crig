@@ -104,7 +104,7 @@ module Crig::Providers::OpenAI::Wire::Chat
               "Provider only supports forcing exactly one specific tool"
             )
           end
-          Crig::Providers::OpenAI::Chat::ToolChoice.function(names.first)
+          Crig::Providers::OpenAI::Chat::ToolChoice.function(names.first.to_s)
         end
       end
     end

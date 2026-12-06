@@ -178,6 +178,6 @@ module SpecNative
 
   # The tool name a streamed call's start reported, by part.
   def self.start_names(items) : Array(String)
-    events(items).compact_map { |event| event.tool_name if event.event.start? && event.part_kind.try(&.tool_call?) }
+    events(items).compact_map { |event| event.tool_name.try(&.to_s) if event.event.start? && event.part_kind.try(&.tool_call?) }
   end
 end

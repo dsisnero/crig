@@ -120,7 +120,7 @@ module Crig::Providers::Gemini::Interactions
               else
                 JSON::Any.new(values.map { |entry| result_content(entry) })
               end
-      fields = {"type" => JSON::Any.new("function_result"), "name" => JSON::Any.new(result.name), "call_id" => JSON::Any.new(ids.spell(result.call)), "result" => value}
+      fields = {"type" => JSON::Any.new("function_result"), "name" => JSON::Any.new(result.name.to_s), "call_id" => JSON::Any.new(ids.spell(result.call)), "result" => value}
       fields["is_error"] = JSON::Any.new(true) if result.error?
       JSON::Any.new(fields)
     end

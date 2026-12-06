@@ -2,12 +2,12 @@ module Crig::Completion
   # Arguments are always objects. Invalid input retains its exact source text
   # beside whatever object a cut-off prefix still states (message.rs).
   struct ToolFunction
-    getter name : String
+    getter name : ToolName
     getter arguments : JSON::Any
     property invalid_arguments : String?
 
-    def initialize(name : String, arguments : JSON::Any)
-      @name = ToolName.new(name).to_s
+    def initialize(name : ToolName | String, arguments : JSON::Any)
+      @name = ToolName.from(name)
       @invalid_arguments = nil
       @arguments = JSON.parse("{}")
       if arguments.as_h?
@@ -21,11 +21,11 @@ module Crig::Completion
       end
     end
 
-    def name=(name : String) : String
-      @name = ToolName.new(name).to_s
+    def name=(name : ToolName | String) : ToolName
+      @name = ToolName.from(name)
     end
 
-    def self.parse(name : String, text : String) : self
+    def self.parse(name : ToolName | String, text : String) : self
       parsed = Crig::JSONUtils.parse_tool_arguments(text)
       unwrapped = false
       if inner = parsed.as_s?

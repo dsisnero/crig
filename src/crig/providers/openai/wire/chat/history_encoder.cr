@@ -137,12 +137,12 @@ module Crig::Providers::OpenAI::Wire::Chat
 
     private def call_item(call : C::ToolCall, native : Hash(String, JSON::Any), ids : Crig::Providers::Internal::WireIds, custom : Array(String)) : JSON::Any
       item = native.dup
-      kind = item["type"]?.try(&.as_s?) || (custom.includes?(call.function.name) ? "custom" : "function")
+      kind = item["type"]?.try(&.as_s?) || (custom.includes?(call.function.name.to_s) ? "custom" : "function")
       item["type"] = JSON::Any.new(kind)
       item["id"] = JSON::Any.new(ids.spell(call.id))
       slot = kind == "custom" ? "custom" : "function"
       fields = item[slot]?.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
-      fields["name"] = JSON::Any.new(call.function.name)
+      fields["name"] = JSON::Any.new(call.function.name.to_s)
       value = if kind == "custom"
                 input = call.function.arguments["input"]?
                 input.try(&.as_s?) || input.try(&.to_json) || ""

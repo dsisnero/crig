@@ -510,7 +510,7 @@ module Crig
       return if @next_idx >= @items.size
 
       tc = @items[@next_idx].tool_call || return
-      InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id.wire,
+      InvalidToolCallContext.new(tool_name: tc.function.name.to_s, tool_call_id: tc.id.wire,
         args: tc.function.arguments.to_json, available_tools: @exe_tools,
         allowed_tools: @alw_tools, tool_choice: @tool_choice,
         chat_history: diagnostic_history, is_streaming: false)
@@ -559,7 +559,7 @@ module Crig
       choice.each do |item|
         next unless item.kind.tool_call?
         tc = item.tool_call
-        if tc && !turn.allowed_tool_names.includes?(tc.function.name)
+        if tc && !turn.allowed_tool_names.includes?(tc.function.name.to_s)
           @state = State::Failed
           raise Completion::PromptError.unknown_tool_call(
             tc.function.name,
@@ -706,7 +706,7 @@ module Crig
       while @next_idx < @items.size
         item = @items[@next_idx]
         if tc = item.tool_call
-          break unless @alw_tools.includes?(tc.function.name)
+          break unless @alw_tools.includes?(tc.function.name.to_s)
         end
         @next_idx += 1
       end
@@ -716,7 +716,7 @@ module Crig
       end
 
       tc = @items[@next_idx].tool_call || raise "Bug: expected tool_call at index #{@next_idx}"
-      ctx = InvalidToolCallContext.new(tool_name: tc.function.name, tool_call_id: tc.id.wire,
+      ctx = InvalidToolCallContext.new(tool_name: tc.function.name.to_s, tool_call_id: tc.id.wire,
         args: tc.function.arguments.to_json, available_tools: @exe_tools,
         allowed_tools: @alw_tools, tool_choice: @tool_choice,
         chat_history: diagnostic_history, is_streaming: false)
@@ -891,7 +891,7 @@ module Crig
     def resolve_invalid_tool_call(action : InvalidToolCallHookAction) : ModelTurnOutcome
       raise Completion::PromptError.prompt_cancelled(full_history, "no pending") unless @state.resolving_tool_calls?
       tc = @items[@next_idx].tool_call || raise "Bug: expected tool_call at index #{@next_idx}"
-      raise Completion::PromptError.prompt_cancelled(full_history, "tool call is valid") if @alw_tools.includes?(tc.function.name)
+      raise Completion::PromptError.prompt_cancelled(full_history, "tool call is valid") if @alw_tools.includes?(tc.function.name.to_s)
 
       case action.kind
       in .fail?
@@ -921,7 +921,7 @@ module Crig
       return unless raw
 
       InvalidToolCallContext.new(
-        tool_name: tool_call.function.name,
+        tool_name: tool_call.function.name.to_s,
         available_tools: @exe_tools,
         allowed_tools: @alw_tools,
         chat_history: full_history,

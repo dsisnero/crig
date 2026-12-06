@@ -6,25 +6,24 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 12's feature 12A — the error vocabulary and the tool
-  report round trip** (2026-12-05): `EncodeError#unsupported_option` reads a
-  refused option back, and `ToolExecutionError.from_report` rebuilds a failure
-  with the pinned dispatch-kind mapping, keeping the report reachable
-  (`#reported_source`); the constructor now presents its message to the model.
-  Before it: 11D (embedding plumbing + dependency guard, closing Phase 11), 11C
-  (Chat compatibility seams), 11B (provider surfaces), 11A (Together), 10A
-  (non-chat reconciliation), 9D/9E (provider-option/streaming), 9C (typed
-  document), 9B (Gemini media), 9A (numeric boundary), 8L/8N.
+- **Last landed:** **Phase 12's feature 12B — the `ToolName` carriers**
+  (2026-12-05): `ToolFunction#name`, `ToolResult#name`,
+  `ToolChoice#function_names` and `StreamEvent#tool_name` hold `ToolName` beside
+  `ToolDefinition#name`, each normalizing a string in its constructor; internal
+  lookups convert with `.to_s` once and the wire structs keep string fields.
+  Before it: 12A (error vocabulary + tool report round trip), 11D (embedding
+  plumbing + dependency guard, closing Phase 11), 11C (Chat compatibility
+  seams), 11B (provider surfaces), 11A (Together), 10A (non-chat
+  reconciliation), 9D/9E (provider-option/streaming), 9C (typed document), 9B
+  (Gemini media), 9A (numeric boundary), 8L/8N.
   **Phase 8's checklist is closed with no remaining registration**: 8A surface,
   8B merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot
   storage, 8F WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K
   option mapping, 8L every dialect table, 8M auth, 8N agent items.
-- **Current focus:** Phase 12 — tools, media contents, errors and JSON
-  utilities. `Tool::Result` and the error vocabulary are complete.
-- **Next up:** **the `ToolName` carriers (#2689)** — `ToolFunction#name`,
-  `ToolResult#name`, `ToolChoice.function_names`, the MCP tool list and each
-  wire struct's name field — then the tool shapes, media and JSON helpers.
-- **Then:** §13–16 (retrieval, runtime, companion contracts, release signoff).
+- **Current focus:** Phase 12 — its `Tool::Result`, error vocabulary and
+  `ToolName` carriers are complete.
+- **Next up:** **the tool shapes**, the media constructors, and the JSON helpers.
+- **Then:** §13–16 (retrieval, runtime, companion contracts, release).
 - **Phase status:** Phases 0–11 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; Phase 10/11 debts live in Phase 13); Phase 12 is
   in progress; Phases 13–16 wait.
@@ -70,8 +69,9 @@ the full typed provider-option/streaming cell corpus, and Phase 10 closed the th
 provider families with the non-chat embeddings/model-listing reconciliation;
 Phase 11 retired Together's mirror surface, closed the remaining provider
 surfaces (the last extension cells, provider names, legacy constants) and removed
-the last Chat compatibility seams, guarded the layering, and closed the error
-vocabulary and tool-report round trip. The tree holds one `CallId` identity, canonical reasoning storage, the
+the last Chat compatibility seams, guarded the layering, closed the error
+vocabulary and tool-report round trip, and made `ToolName` the one tool-name
+type. The tree holds one `CallId` identity, canonical reasoning storage, the
 native Responses socket fold, one structured-output policy, a writer-only
 `Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, one
 stream vocabulary from the wire to the agent's consumer items, the pinned run
@@ -88,10 +88,10 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: the `ToolName` carriers** (see above). Nested effect history
-Phase 14; missing SDKs Phase 15.
+**Pick up next: the tool shapes and media constructors** (see above). Nested
+effect history Phase 14; missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 779 lint files, 5,511 examples,
+All four gates and the no-codegen build pass: 779 lint files, 5,512 examples,
 4,066 inventory rows (3,759 ported / 167 divergences / 140 missing; triage
 ceiling 139).
 Keep the cache
@@ -126,7 +126,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **779 lint files; 5,511 examples; 4,066 inventory rows**
+Last measured green: **779 lint files; 5,512 examples; 4,066 inventory rows**
 (3,759 ported / 167 divergences / 140 missing; triage ceiling 139).
 Run all four gates before editing, with the cache off the external repo volume:
 

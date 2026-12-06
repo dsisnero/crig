@@ -598,9 +598,10 @@ module Crig
       end
 
       getter kind : Kind
-      getter function_names : Array(String)
+      getter function_names : Array(ToolName)
 
-      def initialize(@kind : Kind, @function_names : Array(String) = [] of String)
+      def initialize(@kind : Kind, function_names : Array(ToolName) | Array(String) = [] of ToolName)
+        @function_names = function_names.map { |name| ToolName.from(name) }
       end
 
       def auto? : Bool
@@ -631,7 +632,7 @@ module Crig
         new(Kind::Required)
       end
 
-      def self.specific(function_names : Array(String)) : self
+      def self.specific(function_names : Array(ToolName) | Array(String)) : self
         new(Kind::Specific, function_names)
       end
 

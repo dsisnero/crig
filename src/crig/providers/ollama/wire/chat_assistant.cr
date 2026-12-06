@@ -27,7 +27,7 @@ module Crig::Providers::Ollama::Wire
       item = replay.item.try(&.as_h?).try(&.dup) || replay.identity.dup
       item["id"] = JSON::Any.new(ids.spell(call.id))
       function = item["function"]?.try(&.as_h?).try(&.dup) || {} of String => JSON::Any
-      function["name"] = JSON::Any.new(call.function.name)
+      function["name"] = JSON::Any.new(call.function.name.to_s)
       function["arguments"] = call.function.arguments_value
       item["function"] = JSON::Any.new(function)
       JSON::Any.new(item)

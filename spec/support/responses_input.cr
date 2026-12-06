@@ -19,9 +19,9 @@ def responses_input_items(
     message.content.each do |part|
       case content = part
       when Crig::Completion::AssistantContent
-        content.tool_call.try { |call| names << call.function.name }
+        content.tool_call.try { |call| names << call.function.name.to_s }
       when Crig::Completion::UserContent
-        content.tool_result.try { |result| names << result.name }
+        content.tool_result.try { |result| names << result.name.to_s }
       end
     end
   end

@@ -32,7 +32,7 @@ module Crig
         new(Kind::Text, text: Text.new(text))
       end
 
-      def self.tool_call(id : String, name : String, arguments : JSON::Any) : self
+      def self.tool_call(id : String, name : ToolName | String, arguments : JSON::Any) : self
         new(
           Kind::ToolCall,
           nil,

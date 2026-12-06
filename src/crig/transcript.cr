@@ -2,7 +2,7 @@ module Crig
   # Conversation validation and constructors for real or synthetic tool
   # results (upstream #2403).
   module Transcript
-    def self.invalid_arguments_feedback(tool : String, raw : String) : String
+    def self.invalid_arguments_feedback(tool : String | Completion::ToolName, raw : String) : String
       "The arguments for tool `#{tool}` are not a JSON object: #{raw}. Call the tool again with a JSON object as its arguments."
     end
 
@@ -161,7 +161,7 @@ module Crig
 
     # Constructs a synthetic tool result containing verbatim text, such as
     # recovery feedback or a skip reason. JSON-shaped text is not reinterpreted.
-    def self.tool_result_message(call : Completion::CallId, name : String, message : String) : Completion::UserContent
+    def self.tool_result_message(call : Completion::CallId, name : String | Completion::ToolName, message : String) : Completion::UserContent
       Completion::UserContent.new(
         Completion::UserContent::Kind::ToolResult,
         tool_result: Completion::ToolResult.new(call, name, [Completion::ToolResultContent.text(message)], error: true),

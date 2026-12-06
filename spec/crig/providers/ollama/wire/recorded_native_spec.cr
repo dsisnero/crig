@@ -40,7 +40,7 @@ describe "pinned Ollama recorded reply corpus" do
           request = Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q"), saved, Crig::Completion::Message.user("next")], tools: tools)
           sent = OllamaNative.sent(request, config.native_completion(model))
           response.tool_calls.each do |call|
-            item = sent["messages"][1]["tool_calls"].as_a.find { |entry| entry["function"]["name"].as_s == call.function.name } || raise "call lost"
+            item = sent["messages"][1]["tool_calls"].as_a.find { |entry| entry["function"]["name"].as_s == call.function.name.to_s } || raise "call lost"
             item["function"]["arguments"].should eq(call.function.arguments_value)
           end
         end

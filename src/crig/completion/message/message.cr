@@ -57,7 +57,7 @@ module Crig
         new(Role::Assistant, Crig::OneOrMany(UserContent | AssistantContent).one(AssistantContent.text(text)))
       end
 
-      def self.tool_result(call : CallId, name : String, content : String) : self
+      def self.tool_result(call : CallId, name : ToolName | String, content : String) : self
         user(UserContent.tool_result(call, name, [ToolResultContent.text(content)]))
       end
 
