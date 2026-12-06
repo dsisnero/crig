@@ -11,19 +11,17 @@ checkpoints within a feature, not separate work stages.
   `ToolChoice#function_names` and `StreamEvent#tool_name` hold `ToolName` beside
   `ToolDefinition#name`, each normalizing a string in its constructor; internal
   lookups convert with `.to_s` once and the wire structs keep string fields.
-  Before it: 12A (error vocabulary + tool report round trip), 11D (embedding
-  plumbing + dependency guard, closing Phase 11), 11C (Chat compatibility
-  seams), 11B (provider surfaces), 11A (Together), 10A (non-chat
-  reconciliation), 9D/9E (provider-option/streaming), 9C (typed document), 9B
-  (Gemini media), 9A (numeric boundary), 8L/8N.
+  Before it: 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
   **Phase 8's checklist is closed with no remaining registration**: 8A surface,
   8B merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot
   storage, 8F WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K
   option mapping, 8L every dialect table, 8M auth, 8N agent items.
 - **Current focus:** Phase 12 — its `Tool::Result`, error vocabulary and
   `ToolName` carriers are complete.
-- **Next up:** **the tool shapes**, the media constructors, and the JSON helpers.
-- **Then:** §13–16 (retrieval, runtime, companion contracts, release).
+- **Next up:** **12C — the shared JSON helpers** (`json_utils/tests.rs`: 10
+  cells + `Lenient`): partial-object repair and stringified reads in
+  `src/crig/json_utils.cr`, cells in `spec/crig/json_utils_spec.cr`; then the
+  media constructor suites, then §13–16 (retrieval, runtime, release).
 - **Phase status:** Phases 0–11 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; Phase 10/11 debts live in Phase 13); Phase 12 is
   in progress; Phases 13–16 wait.
@@ -88,8 +86,8 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: the tool shapes and media constructors** (see above). Nested
-effect history Phase 14; missing SDKs Phase 15.
+**Pick up next: 12C, the shared JSON helpers** (see above). Nested effect
+history Phase 14; missing SDKs Phase 15.
 
 All four gates and the no-codegen build pass: 779 lint files, 5,512 examples,
 4,066 inventory rows (3,759 ported / 167 divergences / 140 missing; triage
