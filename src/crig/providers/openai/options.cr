@@ -12,9 +12,10 @@ module Crig::Providers::OpenAI
   # facts Chat and Responses share, which the catalog holds — whether a model
   # reasons, the effort levels it takes, its sampling rule and its prompt cache.
   #
-  # Only the OpenAI dialect's own answers live here so far; every other dialect
-  # keeps refusing an option rather than dropping it, and is registered in
-  # `plans/parity.md` Phase 8.
+  # Every OpenAI-compatible dialect the port carries answers here; only a
+  # gateway rig does not know, and the dialects whose own wire answers first
+  # (Cohere's and Ollama's native routes), keep refusing an option rather than
+  # dropping it.
   module Options
     alias C = Crig::Completion
     alias O = Crig::Completion::Options
@@ -371,6 +372,427 @@ module Crig::Providers::OpenAI
       )
     end
 
+    # A gateway dialect's catalog row for `model`, or nil when the catalog does
+    # not list it.
+    def self.catalog_spec(dialect : String, model : String) : Crig::Catalog::ModelSpec?
+      Crig::Catalog::Catalog.lookup(dialect, model)
+    end
+
+    # The reasoning a gateway dialect's catalog row gives for `model`
+    # (upstream `listed_reasoning`), or nil when the catalog does not list it or
+    # the row marks a reasoning model but lists none of its options — which says
+    # nothing a gateway's request can be checked against.
+    def self.listed_reasoning(dialect : String, model : String) : Crig::Catalog::ReasoningSupport?
+      support = catalog_spec(dialect, model).try(&.reasoning) || return
+      lists_options = !support.levels.empty? || !support.budget.nil? || support.can_disable?
+      support if !support.supported? || lists_options
+    end
+
+    # Why `dialect`'s `model` cannot take `reasoning`, as its catalog row says
+    # (the check `ModelSpec#validate` makes), or nil when it can or
+    # `listed_reasoning` gives no row.
+    def self.catalog_refusal(dialect : String, model : String, reasoning : C::Options::Reasoning) : Mapping?
+      support = listed_reasoning(dialect, model) || return
+      message = support.refusal(reasoning)
+      message ? Mapping.unsupported(message) : nil
+    end
+
+    # `reasoning_effort` for `reasoning` on a dialect whose catalog rows decide
+    # the levels a model takes and whether it can turn reasoning off, `none` for
+    # `Off`; a model the catalog does not list takes every value.
+    def self.catalog_effort(
+      dialect : String,
+      model : String,
+      reasoning : C::Options::Reasoning,
+      budget : String,
+    ) : Mapping
+      return Mapping.unsupported(budget) if reasoning.kind.budget?
+
+      catalog_refusal(dialect, model, reasoning) || case reasoning.kind
+      in .effort?
+        effort = reasoning.effort
+        return Mapping.unsupported("the reasoning option names no effort level") unless effort
+
+        send("reasoning_effort", effort.to_wire)
+      in .off?
+        send("reasoning_effort", "none")
+      in .budget?
+        Mapping.unsupported(budget)
+      end
+    end
+
+    # The upstreams that cache OpenRouter prompts automatically, by `vendor/`
+    # prefix.
+    AUTOMATIC_UPSTREAMS = ["openai/", "deepseek/", "x-ai/", "groq/"]
+
+    # OpenRouter's `cache`, shared by its Chat and Responses routes: a top-level
+    # marker for an upstream that takes one, nothing for one that caches by
+    # itself.
+    def self.openrouter_cache(model : String, cache : C::Options::CacheRetention) : Mapping
+      automatic = AUTOMATIC_UPSTREAMS.any? { |prefix| model.starts_with?(prefix) }
+      case cache
+      in .none?
+        automatic ? Mapping.unsupported("this upstream caches automatically and cannot be stopped") : Mapping.omit("no cache marker is sent")
+      in .short?
+        automatic ? Mapping.omit("this upstream caches automatically") : send_object("cache_control", {"type" => "ephemeral"})
+      in .long?
+        if automatic
+          Mapping.unsupported("this upstream has no one-hour cache retention")
+        else
+          send_object("cache_control", {"type" => "ephemeral", "ttl" => "1h"})
+        end
+      end
+    end
+
+    # OpenRouter's `reasoning` object, shared by its two routes. `Off` is
+    # refused where the upstream's row lists its reasoning options and none
+    # turns reasoning off.
+    def self.openrouter_reasoning(model : String, reasoning : C::Options::Reasoning) : Mapping
+      case reasoning.kind
+      in .off?
+        if openrouter_cannot_disable?(model)
+          Mapping.unsupported("this upstream cannot turn reasoning off")
+        else
+          send_object("reasoning", {"effort" => "none"})
+        end
+      in .effort?
+        effort = reasoning.effort
+        return Mapping.unsupported("the reasoning option names no effort level") unless effort
+
+        send_object("reasoning", {"effort" => effort.to_wire})
+      in .budget?
+        if model.starts_with?("openai/") || model.starts_with?("x-ai/")
+          Mapping.unsupported("this upstream takes an effort level, not a budget")
+        else
+          Mapping.send(JSON::Any.new({
+            "reasoning" => JSON::Any.new({
+              "max_tokens" => JSON::Any.new((reasoning.tokens || 0).to_i64),
+            }),
+          }))
+        end
+      end
+    end
+
+    # Whether OpenRouter's `model` row lists reasoning options and none turns
+    # reasoning off.
+    private def self.openrouter_cannot_disable?(model : String) : Bool
+      support = listed_reasoning(Crig::Providers::OpenAI::Wire::Dialects::OPENROUTER.name, model)
+      !!support.try { |row| row.supported? && !row.can_disable? }
+    end
+
+    # OpenRouter's `service_tier`, which has no `auto` value.
+    def self.openrouter_tier(tier : C::Options::ServiceTier) : Mapping
+      case tier
+      in .auto?     then Mapping.omit("requests use the standard tier unless one is named")
+      in .default?  then send("service_tier", "default")
+      in .flex?     then send("service_tier", "flex")
+      in .priority? then send("service_tier", "priority")
+      end
+    end
+
+    # How the Chat Completions wire answers `fields` for OpenRouter.
+    def self.openrouter_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) { |reasoning| openrouter_reasoning(model, reasoning) },
+        cache: Mapping.of(fields.cache) { |cache| openrouter_cache(model, cache) },
+        service_tier: Mapping.of(fields.service_tier) { |tier| openrouter_tier(tier) },
+        verbosity: Mapping.of(fields.verbosity) { |verbosity| send("verbosity", verbosity.to_wire) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |seed| send("seed", seed) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, 4, "stop") },
+      )
+    end
+
+    # How OpenRouter's Responses contract answers `fields`: its Chat reasoning
+    # and tiers, the options door for an OpenAI upstream that takes one, and no
+    # seed or stop.
+    def self.openrouter_responses_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) { |reasoning| openrouter_reasoning(model, reasoning) },
+        cache: Mapping.of(fields.cache) do |cache|
+          if cache.none? && model.starts_with?("openai/") && caches_by_options?(model.split('/').last)
+            send_object("prompt_cache_options", {"mode" => "explicit"})
+          else
+            openrouter_cache(model, cache)
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |tier| openrouter_tier(tier) },
+        verbosity: Mapping.of(fields.verbosity) { |verbosity| send_object("text", {"verbosity" => verbosity.to_wire}) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported("Responses has no seed parameter") },
+        stop: Mapping.of_stop(fields.stop) { |_| Mapping.unsupported("Responses has no stop parameter") },
+      )
+    end
+
+    # Mistral: an effort level from its catalog rows, `random_seed`, the two
+    # tiers it takes, and automatic caching.
+    def self.mistral_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          catalog_effort(Crig::Providers::OpenAI::Wire::Dialects::MISTRAL.name, model, reasoning, "Mistral takes an effort level, not a budget")
+        end,
+        cache: Mapping.of(fields.cache) { |cache| automatic_cache(cache) },
+        service_tier: Mapping.of(fields.service_tier) do |tier|
+          case tier
+          in .auto?             then send("service_tier", "auto")
+          in .default?          then send("service_tier", "standard_only")
+          in .flex?, .priority? then Mapping.unsupported("Mistral takes the `auto` and standard tiers only")
+          end
+        end,
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported("Mistral has no verbosity setting") },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |seed| send("random_seed", seed) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, nil, "stop") },
+      )
+    end
+
+    # Groq: an effort level from its catalog rows (a GPT-OSS id the catalog does
+    # not list cannot turn reasoning off), its four tiers, and a 4-sequence stop.
+    def self.groq_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      dialect = Crig::Providers::OpenAI::Wire::Dialects::GROQ.name
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          # An id the catalog does not list keeps the name rule.
+          if reasoning.kind.off? && model.includes?("gpt-oss") && catalog_spec(dialect, model).nil?
+            Mapping.unsupported("GPT-OSS cannot turn reasoning off")
+          else
+            catalog_effort(dialect, model, reasoning, "Groq takes an effort level, not a budget")
+          end
+        end,
+        cache: Mapping.of(fields.cache) { |cache| automatic_cache(cache) },
+        service_tier: Mapping.of(fields.service_tier) do |tier|
+          case tier
+          in .auto?     then send("service_tier", "auto")
+          in .default?  then send("service_tier", "on_demand")
+          in .flex?     then send("service_tier", "flex")
+          in .priority? then send("service_tier", "performance")
+          end
+        end,
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported("Groq has no verbosity setting") },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |seed| send("seed", seed) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, 4, "stop") },
+      )
+    end
+
+    # Together: a reasoning switch with `low`/`medium`/`high`, automatic
+    # caching, and nothing service-tier shaped.
+    def self.together_options(fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .off?
+            Mapping.send(JSON::Any.new({
+              "reasoning" => JSON::Any.new({"enabled" => JSON::Any.new(false)}),
+            }))
+          in .effort?
+            effort = reasoning.effort
+            if effort && (effort.low? || effort.medium? || effort.high?)
+              Mapping.send(JSON::Any.new({
+                "reasoning"        => JSON::Any.new({"enabled" => JSON::Any.new(true)}),
+                "reasoning_effort" => JSON::Any.new(effort.to_wire),
+              }))
+            else
+              Mapping.unsupported("Together has no `#{effort.try(&.to_wire) || "none"}` effort level")
+            end
+          in .budget?
+            Mapping.unsupported("Together takes an effort level, not a budget")
+          end
+        end,
+        cache: Mapping.of(fields.cache) { |cache| automatic_cache(cache) },
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported("Together has no service tiers") },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported("Together has no verbosity setting") },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported("unverified for together") },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |seed| send("seed", seed) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, nil, "stop") },
+      )
+    end
+
+    # Venice: an effort level from its catalog rows, a cache retention it names,
+    # and a 4-sequence stop.
+    def self.venice_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          catalog_effort(Crig::Providers::OpenAI::Wire::Dialects::VENICE.name, model, reasoning, "Venice takes an effort level, not a budget")
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          case cache
+          in .none?  then Mapping.unsupported("Venice caching cannot be turned off per request")
+          in .short? then send("prompt_cache_retention", "default")
+          in .long?  then send("prompt_cache_retention", "24h")
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported("Venice has no service tiers") },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported("Venice has no verbosity setting") },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |parallel| send("parallel_tool_calls", parallel) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |seed| send("seed", seed) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, 4, "stop") },
+      )
+    end
+
+    # Moonshot: Kimi K2.6 turns thinking off, Kimi K3 takes an effort level, an
+    # implicit cache with a TTL, and stop sequences of at most 32 bytes.
+    def self.moonshot_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      unverified = "unverified for moonshot"
+      name = model.split('/').last
+      k3 = name.starts_with?(Crig::Providers::Moonshot::KIMI_K3)
+      k2_6 = name.starts_with?(Crig::Providers::Moonshot::KIMI_K2_6)
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .off?
+            if k2_6
+              send_object("thinking", {"type" => "disabled"})
+            else
+              Mapping.unsupported("this model cannot turn thinking off")
+            end
+          in .effort?
+            effort = reasoning.effort
+            if k3 && effort && (effort.low? || effort.high? || effort.max?)
+              send("reasoning_effort", effort.to_wire)
+            else
+              Mapping.unsupported("this model takes no such effort level")
+            end
+          in .budget?
+            Mapping.unsupported("Moonshot takes an effort level, not a budget")
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          case cache
+          in .none?  then Mapping.unsupported("Moonshot caching cannot be turned off per request")
+          in .short? then send_object("prompt_cache_options", {"mode" => "implicit", "ttl" => "5m"})
+          in .long?  then send_object("prompt_cache_options", {"mode" => "implicit", "ttl" => "1h"})
+          end
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(unverified) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unverified) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported(unverified) },
+        top_p: Mapping.of(fields.top_p) { |_| Mapping.unsupported(unverified) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported(unverified) },
+        stop: Mapping.of_stop(fields.stop) do |stop|
+          if stop.any? { |sequence| sequence.bytesize > 32 }
+            Mapping.unsupported("Moonshot takes stop sequences of at most 32 bytes")
+          else
+            stop_list(stop, 5, "stop")
+          end
+        end,
+      )
+    end
+
+    # Z.AI: GLM 4 models switch thinking on and off, later models take an effort
+    # level, `top_p` from 0.01 to 1.0, and a 4-sequence stop.
+    def self.zai_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      unsupported = "Z.AI has no such parameter"
+      toggle_only = model.starts_with?("glm-4")
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .off?
+            send_object("thinking", {"type" => "disabled"})
+          in .effort?
+            effort = reasoning.effort
+            if !toggle_only && effort && (effort.low? || effort.high? || effort.max?)
+              Mapping.send(JSON::Any.new({
+                "thinking"         => JSON::Any.new({"type" => JSON::Any.new("enabled")}),
+                "reasoning_effort" => JSON::Any.new(effort.to_wire),
+              }))
+            else
+              Mapping.unsupported("this model takes no such effort level")
+            end
+          in .budget?
+            Mapping.unsupported("Z.AI takes an effort level, not a budget")
+          end
+        end,
+        cache: Mapping.of(fields.cache) { |cache| automatic_cache(cache) },
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(unsupported) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unsupported) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported(unsupported) },
+        top_p: Mapping.of(fields.top_p) do |top_p|
+          if (0.01..1.0).includes?(top_p)
+            send("top_p", top_p)
+          else
+            Mapping.unsupported("Z.AI takes `top_p` from 0.01 to 1.0")
+          end
+        end,
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported(unsupported) },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, 4, "stop") },
+      )
+    end
+
+    # Perplexity: only `sonar-deep-research` takes an effort level, and `top_p`
+    # is the one sampling option it documents.
+    def self.perplexity_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      unsupported = "Perplexity does not support it"
+      deep_research = model.starts_with?("sonar-deep-research")
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          effort = reasoning.effort
+          if reasoning.kind.effort? && deep_research && effort && (effort.low? || effort.medium? || effort.high?)
+            send("reasoning_effort", effort.to_wire)
+          else
+            Mapping.unsupported("only `sonar-deep-research` takes a reasoning effort, `low` to `high`")
+          end
+        end,
+        cache: Mapping.of(fields.cache) { |_| Mapping.unsupported(unsupported) },
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(unsupported) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unsupported) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported(unsupported) },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported("unverified for perplexity") },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, nil, "stop") },
+      )
+    end
+
+    # MiniMax: M3 switches thinking on and off, M3.1 Flash takes an adaptive
+    # effort level, and prompts are cached passively.
+    def self.minimax_options(model : String, fields : C::Options::OptionFields) : OptionMap
+      unsupported = "MiniMax does not support it"
+      name = model.downcase
+      flash = name.starts_with?("minimax-m3.1")
+      m3 = !flash && name.starts_with?("minimax-m3")
+      OptionMap.new(
+        reasoning: Mapping.of(fields.reasoning) do |reasoning|
+          case reasoning.kind
+          in .off?
+            if m3
+              send_object("thinking", {"type" => "disabled"})
+            else
+              Mapping.unsupported("thinking cannot be disabled on this model")
+            end
+          in .effort?
+            effort = reasoning.effort
+            if effort.try(&.minimal?)
+              Mapping.unsupported("MiniMax has no `minimal` effort level")
+            elsif flash && effort
+              Mapping.send(JSON::Any.new({
+                "thinking"         => JSON::Any.new({"type" => JSON::Any.new("adaptive")}),
+                "reasoning_effort" => JSON::Any.new(effort.to_wire),
+              }))
+            else
+              Mapping.unsupported("this model takes no effort level")
+            end
+          in .budget?
+            Mapping.unsupported(unsupported)
+          end
+        end,
+        cache: Mapping.of(fields.cache) do |cache|
+          cache.short? ? Mapping.omit("MiniMax caches prompts passively") : Mapping.unsupported(unsupported)
+        end,
+        service_tier: Mapping.of(fields.service_tier) { |_| Mapping.unsupported(unsupported) },
+        verbosity: Mapping.of(fields.verbosity) { |_| Mapping.unsupported(unsupported) },
+        parallel_tool_calls: Mapping.of(fields.parallel_tool_calls) { |_| Mapping.unsupported("unverified for minimax") },
+        top_p: Mapping.of(fields.top_p) { |top_p| send("top_p", top_p) },
+        seed: Mapping.of(fields.seed) { |_| Mapping.unsupported("unverified for minimax") },
+        stop: Mapping.of_stop(fields.stop) { |stop| stop_list(stop, nil, "stop") },
+      )
+    end
+
     # llama.cpp: an effort level (`Off` is `none`), `cache_prompt: false` for an
     # explicit `None`, and no tiers or verbosity.
     def self.llamacpp_options(fields : C::Options::OptionFields) : OptionMap
@@ -682,6 +1104,10 @@ module Crig::Providers::OpenAI
 
     private def self.json_value(value : UInt64) : JSON::Any
       JSON::Any.new(value)
+    end
+
+    private def self.json_value(value : Int32) : JSON::Any
+      JSON::Any.new(value.to_i64)
     end
 
     private def self.json_value(value : Hash(String, String)) : JSON::Any

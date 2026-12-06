@@ -52,6 +52,10 @@ module Crig
             model = request.model.presence || @model
             return Crig::Providers::OpenAI::Options.responses_options(model, fields)
           end
+          if provider_name == Crig::Providers::OpenAI::Wire::Dialects::OPENROUTER.name
+            model = request.model.presence || @model
+            return Crig::Providers::OpenAI::Options.openrouter_responses_options(model, fields)
+          end
           if provider_name == Crig::Providers::OpenAI::Wire::Dialects::COPILOT.name
             return Crig::Providers::OpenAI::Options.copilot_responses_options(fields)
           end

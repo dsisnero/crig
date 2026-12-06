@@ -48,39 +48,57 @@ module Crig
 
             # Every option is refused until this wire's provider phase maps it
             # (Guarantee 1: no wire drops an option silently).
+            # ameba:disable Metrics/CyclomaticComplexity
             def map_options(
               request : Crig::Completion::Request::CompletionRequest,
               fields : Crig::Completion::Options::OptionFields,
             ) : Crig::Completion::Options::OptionMap
-              if provider_name == "cohere"
-                return Crig::Providers::Cohere::Wire::NativeOptions.map(@model, request, fields, false)
+              # The resolved model, not the handle's, decides a dialect's answers
+              # (upstream `request.model.unwrap_or(chat.model)`).
+              model = request.model.presence || @model
+              case provider_name
+              when Dialects::COHERE.name
+                Crig::Providers::Cohere::Wire::NativeOptions.map(model, request, fields, false)
+              when Dialects::OLLAMA.name
+                Crig::Providers::Ollama::Wire::ChatOptions.map(fields, false)
+              when Dialects::OPENAI.name
+                Crig::Providers::OpenAI::Options.chat_options(model, fields)
+              when Dialects::AZURE.name
+                Crig::Providers::OpenAI::Options.chat_options(model, fields, @provider.api_version)
+              when Dialects::XAI.name
+                Crig::Providers::OpenAI::Options.xai_options(model, fields)
+              when Dialects::OPENROUTER.name
+                Crig::Providers::OpenAI::Options.openrouter_options(model, fields)
+              when Dialects::MISTRAL.name
+                Crig::Providers::OpenAI::Options.mistral_options(model, fields)
+              when Dialects::GROQ.name
+                Crig::Providers::OpenAI::Options.groq_options(model, fields)
+              when Dialects::TOGETHER.name
+                Crig::Providers::OpenAI::Options.together_options(fields)
+              when Dialects::VENICE.name
+                Crig::Providers::OpenAI::Options.venice_options(model, fields)
+              when Dialects::MOONSHOT.name
+                Crig::Providers::OpenAI::Options.moonshot_options(model, fields)
+              when Dialects::ZAI.name
+                Crig::Providers::OpenAI::Options.zai_options(model, fields)
+              when Dialects::PERPLEXITY.name
+                Crig::Providers::OpenAI::Options.perplexity_options(model, fields)
+              when Dialects::MINIMAX.name
+                Crig::Providers::OpenAI::Options.minimax_options(model, fields)
+              when Dialects::LLAMACPP.name
+                Crig::Providers::OpenAI::Options.llamacpp_options(fields)
+              when Dialects::DEEPSEEK.name
+                Crig::Providers::OpenAI::Options.deepseek_options(fields)
+              when Dialects::XIAOMIMIMO.name
+                Crig::Providers::OpenAI::Options.xiaomimimo_options(fields)
+              when Dialects::MIRA.name
+                Crig::Providers::OpenAI::Options.refuse_all(fields, "Mira rejects every pass-through parameter")
+              else
+                refuse_unmapped_options(fields, describe.name)
               end
-              if provider_name == "ollama"
-                return Crig::Providers::Ollama::Wire::ChatOptions.map(fields, false)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
-                return Crig::Providers::OpenAI::Options.chat_options(@model, fields)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::AZURE.name
-                return Crig::Providers::OpenAI::Options.chat_options(@model, fields, @provider.api_version)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::XAI.name
-                return Crig::Providers::OpenAI::Options.xai_options(@model, fields)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::LLAMACPP.name
-                return Crig::Providers::OpenAI::Options.llamacpp_options(fields)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::DEEPSEEK.name
-                return Crig::Providers::OpenAI::Options.deepseek_options(fields)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::XIAOMIMIMO.name
-                return Crig::Providers::OpenAI::Options.xiaomimimo_options(fields)
-              end
-              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::MIRA.name
-                return Crig::Providers::OpenAI::Options.refuse_all(fields, "Mira rejects every pass-through parameter")
-              end
-              refuse_unmapped_options(fields, describe.name)
             end
+
+            # ameba:enable Metrics/CyclomaticComplexity
 
             alias Op = Crig::Operation::Completion
             alias Frame = Crig::HttpClient::WireFrame

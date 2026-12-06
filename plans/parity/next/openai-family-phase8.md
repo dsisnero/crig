@@ -203,18 +203,37 @@ where it can disable reasoning, automatic caching, the two tiers, `stop` refused
 reasoning Grok. Cells: `grok_4_3_sends_xhigh_effort`,
 `xai_chat_reasoning_agrees_with_validate`. See `../../v44.md` **Feature 8K**.
 
-## 8L — the provider dialects' option tables (partly complete)
+## 8L — the provider dialects' option tables (complete)
 
-Ported: **llama.cpp**, **DeepSeek**, **Xiaomi MiMo** and **Mira** (plus the shared
-`refuse_all`); Ollama and Cohere keep their own native mappers, which the wire
-answers first. Cells: the four tables in `options_mapping_spec.cr`.
+Every OpenAI-compatible dialect the port carries answers its options in
+`src/crig/providers/openai/options.cr`, and each wire dispatches to its own table
+(`ChatWire#map_options`, `Responses#map_options`). `Cohere` (Compatibility route)
+and `Ollama` keep their own native mappers, which their wires answer first.
 
-**Registered**: `openrouter` (Chat and its Responses contract), `mistral`, `groq`,
-`together`, `venice`, `moonshot`, `zai`, `cohere`, `perplexity`, `minimax` — phases
-9–11 work, with the `dialect_cells`/`openai_*_cells` rows, the 25 in
-`responses_api/wire/tests/provider_options.rs` and the 19 in
-`responses_api/streaming/tests.rs`. For each, sweep its own wire for an existing
-native mapper first.
+- Shared helpers: `listed_reasoning`/`catalog_refusal`/`catalog_effort` read a
+  gateway's catalog row (a row that lists no reasoning option is not a check),
+  plus `refuse_all` and `automatic_cache`.
+- Tables: `llamacpp`, `deepseek`, `xiaomimimo`, `refuse_all` (Mira) — ported by
+  the earlier 8L slice — and now `openrouter` (its Chat table *and* its Responses
+  contract), `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`,
+  `perplexity` and `minimax`. OpenRouter shares `openrouter_reasoning`,
+  `openrouter_cache` and `openrouter_tier` between its two routes, and its
+  Responses contract adds the `prompt_cache_options` door for an OpenAI upstream
+  that takes one.
+- The wire now reads the **resolved** model (`request.model` over the handle's),
+  as upstream's `chat_options` does, so a per-request override is judged by the
+  model it names.
+- Cells: `spec/crig/providers/openai/dialect_options_spec.cr` (20 cells) ports
+  `dialect_cells`, `mistral_groq_and_venice_reasoning_agrees_with_validate`,
+  `openrouter_off_follows_the_upstream_row` and
+  `a_gateway_rig_does_not_know_refuses_every_option`, and characterizes the five
+  dialects the pin has no dedicated cell for (together, zai, perplexity, minimax)
+  plus Cohere's wire-first answer, the OpenRouter Responses dispatch, the
+  per-request override and each dialect's answer read off its own built body.
+  The four earlier tables' cells moved there from `options_mapping_spec.cr`.
+- Remaining Phase 8 rows, not this feature: the typed provider-option and
+  streaming cells (`responses_api/wire/tests/provider_options.rs` 25,
+  `responses_api/streaming/tests.rs` 19), owned by phases 9–11.
 
 ## 8M — the auth collapse and the checklist close-out (complete)
 
@@ -279,10 +298,18 @@ The agent runtime now speaks the pinned stream vocabulary end to end.
 
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
-- **The ten provider dialects' option tables** — see 8L above; phases 9–11 work.
+- **The typed provider-option and streaming cells**
+  (`responses_api/wire/tests/provider_options.rs`, 25 rows, and
+  `responses_api/streaming/tests.rs`, 19) — phases 9–11 work, still `missing` in
+  the ledger.
 
 ## Evidence
 
+- Gates at the 8L completion commit: `make format`, `make lint` (792 files),
+  `make test` (5,488 examples), `make inventory` (4,066 rows; 3,669 ported / 167
+  divergences / 230 missing; ceiling 226), plus
+  `crystal build src/crig.cr --no-codegen`. 8L specs:
+  `spec/crig/providers/openai/dialect_options_spec.cr` (20 cells).
 - Gates at the 8N commit (the agent's item adoption): `make format`, `make lint`
   (792 files), `make test` (5,469 examples), `make inventory` (4,066 rows), plus
   `crystal build src/crig.cr --no-codegen`. 8N specs:
