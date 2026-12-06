@@ -122,17 +122,6 @@ describe "Phase 4 compatible adapter failures" do
     error.message.not_nil!.should contain(Crig::Completion::EMPTY_RESPONSE_ERROR)
   end
 
-  it "refuses a Groq request it cannot build" do
-    format_error = expect_raises(Crig::ProviderError, /Unsupported Groq reasoning format: verbose/) do
-      Crig::Providers::Groq::GroqAdditionalParameters.from_json_value(JSON.parse(%({"reasoning_format":"verbose"})))
-    end
-    format_error.kind.request?.should be_true
-
-    parsed = Crig::Providers::Groq::GroqAdditionalParameters.from_json_value(JSON.parse(%({"reasoning_format":"parsed","include_reasoning":true})))
-    parsed.reasoning_format.should eq(Crig::Providers::Groq::ReasoningFormat::Parsed)
-    parsed.include_reasoning.should be_true
-  end
-
   it "preserves a Copilot Responses refusal with the editor envelope's request id" do
     http_server, base_url = phase_4_failed_reply_server(header: "x-request-id")
     client = Crig::Providers::Copilot::Client.new("token", base_url)

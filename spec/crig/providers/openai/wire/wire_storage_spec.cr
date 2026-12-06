@@ -153,12 +153,11 @@ describe "a stored OpenAI wire" do
     stored.should_not contain("sk-stored-openai")
     shape = JSON.parse(stored)
     shape.as_h.keys.sort.should eq(
-      %w[model prompt_caching provider strict_tools tool_result_array_content],
+      %w[model provider strict_tools tool_result_array_content],
     )
     shape["model"].as_s.should eq("gpt-4.1-nano")
     shape["strict_tools"].as_bool.should be_true
     shape["tool_result_array_content"].as_bool.should be_true
-    shape["prompt_caching"].as_bool.should be_false
 
     reloaded = Crig::Providers::OpenAI::Wire::Chat::ChatWire.from_json(stored)
     reloaded.provider.api_key.expose.should be_empty
@@ -170,14 +169,12 @@ describe "a stored OpenAI wire" do
     reloaded.request_id_header.should eq("x-request-id")
     reloaded.strict_tools?.should be_true
     reloaded.tool_result_array_content?.should be_true
-    reloaded.prompt_caching?.should be_false
 
     restored = Crig::Providers::OpenAI::Wire::Chat::ChatWire.new(
       reloaded.provider.with_api_key("sk-stored-openai"),
       reloaded.model,
       strict_tools: reloaded.strict_tools?,
       tool_result_array_content: reloaded.tool_result_array_content?,
-      prompt_caching: reloaded.prompt_caching?,
     )
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("say hi")],

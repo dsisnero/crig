@@ -40,13 +40,6 @@ private def body_rewrite_history : Crig::Completion::Request::CompletionRequest
   )
 end
 
-# Retained v0.43 custom entrypoint; configured v0.44 Groq inherits None.
-private def body_rewrite_legacy_groq
-  Crig::Providers::OpenAI::Wire::Chat::Quirks.new(
-    rewrite: Crig::Providers::OpenAI::Wire::Chat::BodyRewrite::GroqCompoundTools,
-  )
-end
-
 private def body_rewrite_tool(name : String, description : String) : Crig::Completion::ToolDefinition
   Crig::Completion::ToolDefinition.new(
     name,
@@ -79,7 +72,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
 
   it "replays a reasoning turn without reasoning_content where the dialect rejects it" do
     groq = body_rewrite_body(
-      body_rewrite_wire("groq", body_rewrite_legacy_groq)
+      body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
         .encode(body_rewrite_history, Crig::Wire::Mode::Unary)
     )
     assistant = groq["messages"].as_a[1]
@@ -95,7 +88,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
     deepseek["messages"].as_a[1]["reasoning_content"].as_s.should eq("private chain")
   end
 
-  it "folds a Groq dialect's native tools into compound_custom" do
+  it "sends a Groq dialect's native tools as the caller wrote them" do
     request = Crig::Completion::Request::CompletionRequest.new(
       chat_history: [Crig::Completion::Message.user("search")],
       tools: [body_rewrite_tool("lookup", "a function tool")],
@@ -105,13 +98,12 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
     )
 
     body = body_rewrite_body(
-      body_rewrite_wire("groq", body_rewrite_legacy_groq)
+      body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
         .encode(request, Crig::Wire::Mode::Unary)
     )
 
-    # The legacy `GroqCompoundTools` rewrite tag no longer folds passthrough
-    # tools; the raw array travels as the caller wrote it (Phase 11 retires the
-    # tag).
+    # Configured v0.44 Groq inherits `None`: the raw array travels as the
+    # caller wrote it.
     types = body["tools"].as_a.map { |tool| tool["type"].as_s }
     types.should eq(["function", "browser_search", "code_interpreter", "browser_search"])
     body["tools"].as_a.first["function"]["name"].as_s.should eq("lookup")
@@ -124,7 +116,7 @@ describe "OpenAI Chat wire dialect rewrites (v0.43)" do
     )
 
     error = expect_raises(Crig::EncodeError) do
-      body_rewrite_wire("groq", body_rewrite_legacy_groq)
+      body_rewrite_wire("groq", Crig::Providers::OpenAI::Wire::Chat::Quirks.groq)
         .encode(request, Crig::Wire::Mode::Unary)
     end
     error.message.to_s.should contain("Invalid OpenAI Chat Completions `additional_params.tools` payload")

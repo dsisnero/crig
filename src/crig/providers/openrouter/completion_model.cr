@@ -5,9 +5,8 @@ module Crig::Providers::OpenRouter
     getter client : Client
     getter model : String
     getter? strict_tools : Bool
-    getter? prompt_caching : Bool
 
-    def initialize(@client : Client, @model : String, @strict_tools : Bool = false, @prompt_caching : Bool = false)
+    def initialize(@client : Client, @model : String, @strict_tools : Bool = false)
     end
 
     def self.make(client : Client, model : String) : self
@@ -15,11 +14,7 @@ module Crig::Providers::OpenRouter
     end
 
     def with_strict_tools : self
-      self.class.new(@client, @model, true, @prompt_caching)
-    end
-
-    def with_prompt_caching : self
-      self.class.new(@client, @model, @strict_tools, true)
+      self.class.new(@client, @model, true)
     end
 
     def completion_request(prompt : Crig::Completion::Message | String) : Crig::Completion::Request::CompletionRequestBuilder
@@ -41,7 +36,6 @@ module Crig::Providers::OpenRouter
     private def wire_model
       wire = @client.config.chat(@model).with_headers(@client.identity_headers)
       wire = wire.with_strict_tools if @strict_tools
-      wire = wire.with_prompt_caching if @prompt_caching
       Crig::Driver::Model.new(wire, Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))))
     end
   end

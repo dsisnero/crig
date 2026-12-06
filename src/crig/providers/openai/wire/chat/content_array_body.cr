@@ -15,7 +15,7 @@ module Crig::Providers::OpenAI::Wire::Chat
         content = fields["content"]? || next
         parts = content.as_a? || next
         next unless all_parts || parts.all? { |part| part.as_h?.try(&.["type"]?).try(&.as_s?) == "text" }
-        fields["content"] = Crig::Providers::OpenAI::Chat.flatten_text_content_parts(content, "\n", false, text_field_only: true)
+        fields["content"] = Crig::Providers::OpenAI::Chat.flatten_text_content_parts(content, "\n")
       end
       body
     end

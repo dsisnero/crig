@@ -3,11 +3,8 @@ require "../../../../spec_helper"
 # Mistral's Chat Completions body rewrite (ported from
 # `providers/openai/wire/chat/tests.rs`'s
 # `the_mistral_body_rebuilds_content_as_its_own_chunks`, upstream #2538):
-# Mistral takes text-only content as a plain string and carries images,
-# audio, documents and files as its own chunk array. Content it has no chunk
-# for fails locally rather than reaching the API with the part removed — the
-# rig#2290 bug where an attached image vanished and an ordinary completion
-# answered a prompt the caller never sent.
+# Mistral's pinned finalizer rebuilds images, audio, documents and files as its
+# own chunks and leaves any part it does not emit as it arrived.
 private def mistral_wire : Crig::Providers::OpenAI::Wire::Chat::ChatWire
   chat_wire_config(provider: "mistral", quirks: Crig::Providers::OpenAI::Wire::Chat::Quirks.mistral)
     .chat("mistral-small-latest")
@@ -67,20 +64,6 @@ describe "OpenAI Chat wire Mistral rewrite" do
     parts = body["messages"][0]["content"].as_a
     parts[0]["type"].as_s.should eq("document_url")
     parts[0].as_h.has_key?("document_url").should be_true
-  end
-
-  it "refuses content Mistral has no chunk for" do
-    body = JSON.parse(%({
-      "messages": [{
-        "role": "user",
-        "content": [{"type":"video_url","video_url":{"url":"https://x.invalid/a.mp4"}}]
-      }]
-    }))
-
-    error = expect_raises(Crig::EncodeError) do
-      Crig::Providers::OpenAI::Wire::Chat::MistralBody.apply(body)
-    end
-    error.message.to_s.should contain("Mistral cannot carry")
   end
 
   it "keeps canonical text without injecting legacy assistant schema fields" do

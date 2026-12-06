@@ -20,9 +20,6 @@ module Crig
           enum BodyRewrite
             # Send the OpenAI-compatible body unchanged.
             None
-            # Legacy Groq compatibility: compound-tool folding and reasoning
-            # stripping. Configured v0.44 Groq uses None; Phase 11 retires this.
-            GroqCompoundTools
             # Mistral: `any` for a forced tool choice, the choice relaxed to
             # `auto` beside a structured response format, its own content
             # chunks, `prefix` on assistant turns, and no `reasoning_content`.
@@ -30,9 +27,8 @@ module Crig
             # DeepSeek: remove a forced tool choice while thinking is enabled.
             # Without an explicit mode, only `deepseek-chat` defaults it off.
             DeepSeek
-            # OpenRouter's native body is unchanged. The legacy prompt-caching
-            # knob still adds its system marker pending Phase 11 retirement;
-            # old typed compatibility paths retain their message rewrites.
+            # OpenRouter's native body is unchanged; its model ids decide what
+            # a request carries, which the shared conversion already honors.
             OpenRouter
             # Mira: ignore raw params before assembly, then flatten content
             # arrays by joining their string text fields. Keep other fields.
@@ -40,9 +36,6 @@ module Crig
             # Perplexity: flatten only arrays whose parts all have type `text`.
             # Native finalization leaves roles and every other field unchanged.
             Perplexity
-            # Legacy Hyperbolic compatibility: strip tool-exchange remnants and
-            # keep content arrays. The configured native dialect uses None.
-            Hyperbolic
             # llama.cpp: refuse a specific-function tool choice, which
             # `llama-server` silently treats as `auto`.
             LlamaCpp

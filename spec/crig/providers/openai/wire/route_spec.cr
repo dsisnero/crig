@@ -131,14 +131,6 @@ describe Crig::Providers::OpenAI::Wire::OpenAiWire do
     route_only_on(route_chat, route_responses, ->(wire : RouteWire) { wire.with_tool_result_array_content })
   end
 
-  it "reaches prompt caching on the chat route only" do
-    route_only_on(
-      RouteConfig.with_key(RouteDialects::OPENROUTER, "sk-test").with_route(RouteKind::Chat),
-      RouteConfig.with_key(RouteDialects::OPENROUTER, "sk-test").with_route(RouteKind::Responses),
-      ->(wire : RouteWire) { wire.with_prompt_caching },
-    )
-  end
-
   it "changes both encoded OpenAI routes when the system prefix changes" do
     changed = route_request
     original = Crig::Completion::Request::CompletionRequest.new(

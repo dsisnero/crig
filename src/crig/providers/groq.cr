@@ -69,48 +69,6 @@ module Crig
         end
       end
 
-      struct GroqAdditionalParameters
-        getter reasoning_format : ReasoningFormat?
-        getter include_reasoning : Bool?
-        getter extra : Hash(String, JSON::Any)?
-
-        def initialize(
-          @reasoning_format : ReasoningFormat? = nil,
-          @include_reasoning : Bool? = nil,
-          @extra : Hash(String, JSON::Any)? = nil,
-        )
-        end
-
-        def self.from_json_value(value : JSON::Any) : self
-          object = value.as_h
-          extra = object.dup
-          reasoning_format = case raw = extra.delete("reasoning_format").try(&.as_s?)
-                             when "parsed" then ReasoningFormat::Parsed
-                             when "raw"    then ReasoningFormat::Raw
-                             when "hidden" then ReasoningFormat::Hidden
-                             when nil      then nil
-                             else
-                               # The caller's own `additional_params` named a
-                               # reasoning format this adapter cannot send, so
-                               # the request is refused (upstream
-                               # `ProviderError::Request`).
-                               raise Crig::ProviderError.request("Unsupported Groq reasoning format: #{raw}")
-                             end
-          include_reasoning = extra.delete("include_reasoning").try(&.as_bool?)
-          new(reasoning_format, include_reasoning, extra.empty? ? nil : extra)
-        end
-
-        def write_fields(json : JSON::Builder) : Nil
-          json.field "reasoning_format", @reasoning_format unless @reasoning_format.nil?
-          json.field "include_reasoning", @include_reasoning unless @include_reasoning.nil?
-          if extra = @extra
-            extra.each do |key, value|
-              json.field key, value
-            end
-          end
-        end
-      end
-
       struct StreamOptions
         getter? include_usage : Bool
 
@@ -195,11 +153,6 @@ module Crig
         # replay, the legacy output cap and the shared passthrough tool array,
         # with transport status/headers/request id on a refusal.
         def completion(request : Crig::Completion::Request::CompletionRequest)
-          # Pass-through parameters are validated before they travel.
-          if params = request.additional_params
-            GroqAdditionalParameters.from_json_value(params)
-          end
-
           span = Crig::Span.chat_span("groq", @model, request.preamble, nil)
           response = wire_model.call(request)
 

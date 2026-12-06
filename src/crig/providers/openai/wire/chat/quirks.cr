@@ -138,8 +138,7 @@ module Crig
               )
             end
 
-            # v0.44 GROQ inherits the shared Chat policy. The explicit old
-            # GroqCompoundTools tag remains a Phase 11 compatibility surface.
+            # v0.44 GROQ inherits the shared Chat policy (`None`).
             def self.groq : self
               new
             end

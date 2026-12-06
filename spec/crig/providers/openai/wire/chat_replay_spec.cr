@@ -119,10 +119,7 @@ describe "OpenAI Chat target-aware replay" do
 
   it "exposes adopted targets and gates unadopted history policies" do
     chat_wire_config(provider: "groq").chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
-    # Every configured Chat dialect speaks the shared replay contract; a
-    # legacy rewrite tag no longer withholds it.
-    legacy = RW::Chat::Quirks.new(rewrite: RW::Chat::BodyRewrite::GroqCompoundTools)
-    chat_wire_config(provider: "groq", quirks: legacy).chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
+    # Every configured Chat dialect speaks the shared replay contract.
     chat_wire_config(provider: "moonshot", quirks: RW::Chat::Quirks.moonshot).chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
     chat_wire_config(provider: "huggingface", quirks: RW::Chat::Quirks.huggingface).chat("model").describe.replay.should be_a(RW::Chat::ReplayTarget)
   end

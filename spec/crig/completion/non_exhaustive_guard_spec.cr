@@ -42,9 +42,7 @@ describe "the non-exhaustive guard (v0.44 #2735)" do
     # that asks for one of these must find an arm there.
     members.should eq([
       "DeepSeek",
-      "GroqCompoundTools",
       "HuggingFaceRouter",
-      "Hyperbolic",
       "LlamaCpp",
       "Mira",
       "Mistral",

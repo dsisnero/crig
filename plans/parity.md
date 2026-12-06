@@ -6,27 +6,26 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 11's feature 11B — the remaining provider surfaces**
-  (2026-12-05): the last three extension cells (OpenRouter, Z.AI, Moonshot) run
-  on their own wires, the four missing `PROVIDER_NAME` constants are public, and
-  the five legacy model ids upstream dropped (Mistral's 3, DeepSeek's 2) are
-  gone with their example defaults moved to `DEEPSEEK_FLASH`; Guarantee 4's
-  registered counts are empty. Before it: 11A (Together's mirror surface
-  retired), 10A (the non-chat embedding/model-listing reconciliation), 9D/9E
-  (every typed provider-option and streaming cell), 9C (the typed provider
-  document retired), 9B (the Gemini media readers), 9A (the numeric boundary),
-  8L (every dialect table) and 8N (the agent's `Item(StreamEvent)` adoption).
+- **Last landed:** **Phase 11's feature 11C — the Chat compatibility seams
+  retired** (2026-12-05): every OpenAI-compatible Chat dialect runs its one
+  configured wire; the legacy `MistralBody.apply`, `OpenRouterBody` with the
+  prompt-caching knob (replaced by the pinned `cache` mapping),
+  `BodyRewrite::{GroqCompoundTools,Hyperbolic}`, the Perplexity/Hyperbolic
+  plain-text fallback, `sanitize_plain_text_history` and Groq's
+  `GroqAdditionalParameters` are gone. Before it: 11B (remaining provider
+  surfaces), 11A (Together's mirror surface), 10A (non-chat reconciliation),
+  9D/9E (provider-option/streaming cells), 9C (typed provider document), 9B
+  (Gemini media readers), 9A (numeric boundary), 8L (dialect tables), 8N
+  (agent items).
   **Phase 8's checklist is closed with no remaining registration**: 8A surface,
   8B merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot
   storage, 8F WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K
   option mapping, 8L every dialect table, 8M auth, 8N agent items.
-- **Current focus:** Phase 11 — the remaining providers and the
-  OpenAI-compatible read-through.
-- **Next up:** **the OpenRouter/DeepSeek/Mistral read-through and typed
-  compatibility retirement**, then Phase 11's embedding/rerank deltas and the
-  operation/driver/provider dependency check.
-- **Then:** §12–16 (tools/media/errors, retrieval, runtime/observation,
-  companion contracts, adversarial corpus/release signoff).
+- **Current focus:** Phase 11 — the remaining providers and the OpenAI-compatible read-through.
+- **Next up:** **Phase 11's embedding/rerank deltas** (VoyageAI, HuggingFace,
+  Doubleword, Hyperbolic, Mira) and the dependency check, then Phase 12.
+- **Then:** §12–16 (tools/media/errors, retrieval, runtime, companion
+  contracts, release signoff).
 - **Phase status:** Phases 0–10 complete with their registered deferrals (Phase
   9's routed consumers live in Phase 15; Phase 10's legacy embedding adapters
   live in Phase 13); Phase 11 in progress; Phases 12–16 wait.
@@ -70,8 +69,9 @@ cells), and the agent's core item adoption; Phase 9 added the unsigned provider
 JSON/Usage boundary, the media reply readers, the typed-document retirement and
 the full typed provider-option/streaming cell corpus, and Phase 10 closed the three
 provider families with the non-chat embeddings/model-listing reconciliation;
-Phase 11 retired Together's mirror surface and closed the remaining provider
-surfaces (the last extension cells, provider names, legacy constants). The tree holds one `CallId` identity, canonical reasoning storage, the
+Phase 11 retired Together's mirror surface, closed the remaining provider
+surfaces (the last extension cells, provider names, legacy constants) and removed
+the last Chat compatibility seams. The tree holds one `CallId` identity, canonical reasoning storage, the
 native Responses socket fold, one structured-output policy, a writer-only
 `Streaming::Part`, a fold-owned bus writer, one indexed writer protocol, one
 stream vocabulary from the wire to the agent's consumer items, the pinned run
@@ -91,7 +91,7 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 **Pick up next: the rest of Phase 11** (see above). Nested effect history
 Phase 14; missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 780 lint files, 5,526 examples,
+All four gates and the no-codegen build pass: 779 lint files, 5,506 examples,
 4,066 inventory rows (3,748 ported / 167 divergences / 151 missing; triage
 ceiling 150).
 Keep the cache
@@ -116,7 +116,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8A–8M — Phase 8's checklist** | **complete** — surface reconciliation, merge/finish vocabulary, typed Chat carrier retired, the whole Chat corpus, Copilot's stored wire, the typed WebSocket parser retired, the typed Responses API closed, the catalog body checks, the OpenAI/Azure/ChatGPT/Copilot/xAI option mappings, four dialect tables and the shared auth |
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
-| **9–11 — provider families** | **Phases 9 and 10 complete; Phase 11 in progress** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A) and the remaining provider surfaces (11B) landed; next the read-through and compatibility retirement |
+| **9–11 — provider families** | **Phases 9 and 10 complete; Phase 11 in progress** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A), the remaining provider surfaces (11B) and the Chat compatibility-seam retirement (11C) landed; next the embedding/rerank deltas and the dependency check |
 | **12–16 — retrieval/runtime/release** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
@@ -126,7 +126,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **780 lint files; 5,526 examples; 4,066 inventory rows**
+Last measured green: **779 lint files; 5,506 examples; 4,066 inventory rows**
 (3,748 ported / 167 divergences / 151 missing; triage ceiling 150).
 Run all four gates before editing, with the cache off the external repo volume:
 

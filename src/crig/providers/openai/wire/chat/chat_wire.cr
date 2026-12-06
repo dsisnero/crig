@@ -7,7 +7,6 @@ require "./stream_decoder"
 require "./document"
 require "./mistral_body"
 require "./deepseek_body"
-require "./openrouter_body"
 require "./content_array_body"
 require "./projection"
 require "./replay_target"
@@ -126,9 +125,6 @@ module Crig
             getter? strict_tools : Bool
             # Whether tool-result content serializes as arrays.
             getter? tool_result_array_content : Bool
-            # Whether the request asks the provider to cache the prompt
-            # (OpenRouter's ephemeral `cache_control` on the system prompt).
-            getter? prompt_caching : Bool
             # Headers a wrapping host stamps onto the request, after the
             # configuration's own (a gateway's editor envelope). Not part of
             # the stored form: upstream passes these through an
@@ -147,7 +143,6 @@ module Crig
               @model : String,
               @strict_tools : Bool = false,
               @tool_result_array_content : Bool = false,
-              @prompt_caching : Bool = false,
               @headers : Hash(String, String) = {} of String => String,
               @envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)? = nil,
             )
@@ -202,35 +197,6 @@ module Crig
               target = replay_target
               target ? descriptor.replay(target) : descriptor
             end
-
-            # The dialects whose P6 target policy has landed. Upstream implements
-            # `ReplayTarget` for every `Chat`; the port adopts one dialect per
-            # slice, so the rest keep their registered legacy history path until
-            # their own adopter lands.
-            ADOPTED_DIALECTS = {
-              Dialects::OPENAI.name,
-              Dialects::AZURE.name,
-              Dialects::XAI.name,
-              Dialects::TOGETHER.name,
-              Dialects::VENICE.name,
-              Dialects::DOUBLEWORD.name,
-              Dialects::COPILOT.name,
-              Dialects::ZAI.name,
-              Dialects::MINIMAX.name,
-              Dialects::XIAOMIMIMO.name,
-              Dialects::MISTRAL.name,
-              Dialects::DEEPSEEK.name,
-              Dialects::OPENROUTER.name,
-              Dialects::PERPLEXITY.name,
-              Dialects::HYPERBOLIC.name,
-              Dialects::GROQ.name,
-              Dialects::MIRA.name,
-              Dialects::LLAMACPP.name,
-              Dialects::MOONSHOT.name,
-              Dialects::HUGGINGFACE.name,
-              Dialects::OLLAMA.name,
-              Dialects::COHERE.name,
-            }
 
             # Every Chat dialect prepares and replays canonical history.
             def replay_target : ReplayTarget
@@ -313,11 +279,6 @@ module Crig
               copy(tool_result_array_content: true)
             end
 
-            # Ask the provider to cache the prompt.
-            def with_prompt_caching : self
-              copy(prompt_caching: true)
-            end
-
             # Stamp a host's own headers onto every request this wire builds,
             # after the configuration's (a gateway's editor envelope). The
             # wrapper owns the whole envelope, so the dialect's
@@ -350,7 +311,7 @@ module Crig
             # are merged (upstream `Chat::finalize`).
             private def finalize_body(body : JSON::Any) : JSON::Any
               case quirks.rewrite
-              in .none?, .groq_compound_tools?, .hugging_face_router?
+              in .none?, .hugging_face_router?, .open_router?
                 body
               in .ollama?
                 if key = %w[num_ctx options].find { |key| body.as_h.has_key?(key) }
@@ -358,17 +319,9 @@ module Crig
                 end
                 body
               in .mistral?
-                replay_target ? MistralBody.finalize(body) : MistralBody.apply(body)
+                MistralBody.finalize(body)
               in .deep_seek?
                 DeepSeekBody.apply(body)
-              in .open_router?
-                if replay_target
-                  # The pinned native rewrite is a no-op. Keep only the legacy
-                  # cache knob's marker until its Phase 11 mapping/retirement.
-                  @prompt_caching ? OpenRouterBody.cache(body) : body
-                else
-                  OpenRouterBody.apply(body, @prompt_caching)
-                end
               in .llama_cpp?
                 refuse_llamacpp_tool_choice(body)
                 body
@@ -377,13 +330,7 @@ module Crig
               in .mira?
                 ContentArrayBody.apply(body, all_parts: true)
               in .perplexity?
-                if replay_target
-                  ContentArrayBody.apply(body)
-                else
-                  sanitize_plain_text_history(body, {"\n", true}, strip_names: false, merge_same_role: true)
-                end
-              in .hyperbolic?
-                sanitize_plain_text_history(body, nil, strip_names: false, merge_same_role: false)
+                ContentArrayBody.apply(body)
               end
             end
 
@@ -422,43 +369,6 @@ module Crig
               if messages = map["messages"]?.try(&.as_a?)
                 messages << JSON::Any.new({"role" => JSON::Any.new("user"), "content" => JSON::Any.new("Please select a tool to handle the current issue.")})
               end
-              body
-            end
-
-            # A dialect that takes only plain text turns drops the tool
-            # exchange (and, for a gateway, the names and content arrays the
-            # shared history may carry).
-            private def sanitize_plain_text_history(
-              body : JSON::Any,
-              flatten : Tuple(String, Bool)?,
-              strip_names : Bool,
-              merge_same_role : Bool,
-            ) : JSON::Any
-              map = body.as_h? || return body
-              messages = map["messages"]?.try(&.as_a?) || return body
-
-              # A single text part serializes as a bare block; upstream always
-              # sends an array, which its flattening turns into the string a
-              # plain-text dialect takes.
-              if flatten
-                messages.each do |message|
-                  fields = message.as_h?
-                  next unless fields
-                  block = fields["content"]?.try(&.as_h?)
-                  next unless block
-                  text = block["text"]?.try(&.as_s?) || block["refusal"]?.try(&.as_s?)
-                  fields["content"] = JSON::Any.new(text) if text
-                end
-              end
-
-              map["messages"] = JSON::Any.new(
-                Crig::Providers::OpenAI::Chat.sanitize_plain_text_history(
-                  messages,
-                  flatten,
-                  strip_names,
-                  merge_same_role,
-                )
-              )
               body
             end
 
@@ -509,7 +419,6 @@ module Crig
               model : String = @model,
               strict_tools : Bool = @strict_tools,
               tool_result_array_content : Bool = @tool_result_array_content,
-              prompt_caching : Bool = @prompt_caching,
               headers : Hash(String, String) = @headers,
               envelope : Proc(OpenAIConfig, Crig::Completion::Request::CompletionRequest, HTTP::Headers, Nil)? = @envelope,
             ) : self
@@ -518,7 +427,6 @@ module Crig
                 model: model,
                 strict_tools: strict_tools,
                 tool_result_array_content: tool_result_array_content,
-                prompt_caching: prompt_caching,
                 headers: headers,
                 envelope: envelope,
               )
@@ -541,7 +449,6 @@ module Crig
                 json.field("model", @model)
                 json.field("strict_tools", @strict_tools)
                 json.field("tool_result_array_content", @tool_result_array_content)
-                json.field("prompt_caching", @prompt_caching)
               end
             end
 
@@ -553,7 +460,6 @@ module Crig
                 value["model"].as_s,
                 strict_tools: value["strict_tools"]?.try(&.as_bool?) || false,
                 tool_result_array_content: value["tool_result_array_content"]?.try(&.as_bool?) || false,
-                prompt_caching: value["prompt_caching"]?.try(&.as_bool?) || false,
               )
             end
           end

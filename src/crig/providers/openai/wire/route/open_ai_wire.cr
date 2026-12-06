@@ -146,10 +146,6 @@ module Crig
 
           # Ask the provider to cache the prompt: an OpenRouter `cache_control`
           # on the chat body, so a no-op on the Responses route.
-          def with_prompt_caching : self
-            self.class.of(on_chat(&.with_prompt_caching))
-          end
-
           # Add a provider-side tool to every request: a Responses shape, so a
           # no-op on the chat route, which carries no wire-level tools.
           def with_tool(tool : ResponsesToolDefinition) : self
