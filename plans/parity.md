@@ -1,8 +1,8 @@
 # crig Parity Roadmap
 
-Read this file at the start of a session. Execute a whole feature chunk, including
-its consumers, original tests and retirement. Historical slices are evidence;
-small test batches are checkpoints within a feature, not separate work stages.
+Read this file at the start of a session. Execute a whole feature chunk,
+including its consumers, original tests and retirement; small test batches are
+checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
@@ -31,29 +31,25 @@ small test batches are checkpoints within a feature, not separate work stages.
   `responses_api/streaming/tests.rs` 19) are owned by the same 9–11 bucket.
 - **Then:** those provider-option/streaming cells, Phase 10 (Anthropic, Cohere,
   Ollama), Phase 11 (other providers and the catalog matrix), then §12–16.
-- **Phase status:** Phases 0–7 complete with their registered deferrals; Phase 8's
-  checklist closed (one registration, the typed provider-option/streaming cells);
-  Phase 9's numeric boundary and media readers landed, its typed
-  provider-document cluster open (Vertex/routed consumers are Phase 15);
-  Phases 10–16 wait.
-- **Pin:** `vendor/rig`, rig-core **v0.44.0**, `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,665 ported / 167 divergences / 234 missing; triage
-  230. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
-- **v0.43:** complete and released as `0.43.0`; do not reopen it.
+- **Phase status:** Phases 0–7 complete with their registered deferrals; Phase 8
+  closed (one registration, the typed provider-option/streaming cells); Phase 9's
+  numeric boundary and media readers landed, its typed provider-document cluster
+  open (Vertex/routed consumers are Phase 15); Phases 10–16 wait.
+- **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
+  (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
 
 ### Plan files (status, and what is being worked on)
 
 | File | Status / read when |
 | --- | --- |
-| [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
+| [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
-| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress (checklist closed)** — 8A–8M landed; the agent item adoption and ten dialect tables remain |
+| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **checklist closed** — 8A–8N landed; one registration (the typed provider-option/streaming cells) |
 | [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **complete** — 7A–7E: stream/transcript contract, bus writer, slot retirement, agent items, runtime envelope + malformed dispatch |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
-| [Ollama family record](parity/next/ollama-native-round-trip.md) | **complete** — feature 6B.2 evidence, retirement and registered numeric debt |
-| [Cohere family record](parity/next/cohere-native-round-trip.md) | **complete** — feature 6B.1 evidence, retirement and registered numeric debt |
+| [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
