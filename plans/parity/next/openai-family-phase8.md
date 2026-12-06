@@ -1,16 +1,18 @@
 # Phase 8 record: the OpenAI family
 
 **Status: 8A–8M complete, 8L partly (2026-12-05). The phase's checklist is
-closed; eleven provider dialects' mappings and the agent's item adoption
-remain.** Pin: rig-core v0.44.0
+closed; the agent's item adoption and ten provider dialects' tables remain.**
+Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
 ## Resume
 
 Read `../../parity.md` **Where we are** / **Pick up here**, run the four gates with
-`CRYSTAL_CACHE_DIR` off the repo volume, then start the first registered deferral.
-Never stage the unrelated `.env.enc.json` or `shard.lock` changes. The family's
-checklist and deferrals live in `../../v44.md` Phase 8.
+`CRYSTAL_CACHE_DIR` off the repo volume, then start **the agent's
+`Item(StreamEvent)` adoption** (its scope and the specs to keep green are in the
+8F section below), then the ten remaining dialect tables. Never stage the
+unrelated `.env.enc.json` or `shard.lock` changes. The family's checklist and
+deferrals live in `../../v44.md` Phase 8.
 
 ## 8A — surface reconciliation (complete)
 
@@ -159,24 +161,95 @@ The deferral's two halves:
   `spec/crig/agent/streamed_delta_dispatch_spec.cr` and the agent suites green when it
   lands.
 
+## 8G — the remaining typed Responses API (complete)
+
+The deferral's stand-ins were already retired (Phase 6C), and the pinned
+`responses_api/mod.rs::{input,base,responses_request}` are `ResponsesInput#items` and
+`ResponsesBody#build`/`#base`; the model's `build_request` and the WebSocket turn build
+through `responses_request`. Cells: `completion_captures_the_provider_body_as_raw`
+(`spec/crig/providers/openai/wire/responses_raw_capture_spec.cr`) and
+`each_dialect_encodes_what_its_endpoint_reads`
+(`.../responses_media_matrix_spec.cr`). See `../../v44.md` **Feature 8G**.
+
+## 8H — OpenAI's catalog body checks (complete)
+
+`Merge::CatalogRefusal`/`Merge.catalog_refusals`
+(`src/crig/completion/options/merge.cr`) is the shared policy, and
+`OptionsCheck.check_body` (`src/crig/providers/openai/options_check.cr`) reads the
+body's model entry: sampling off while it reasons, Chat-Completions tools off where
+reasoning cannot be, naming the effort field a fix uses. Both encoders call it on the
+final body. Twelve cells in `spec/crig/providers/openai/options_check_spec.cr`.
+Divergence: the port's preparation folds typed layers into `additional_params`, so
+"rig wrote it" is read by comparing against the typed sources. See `../../v44.md`
+**Feature 8H**.
+
+## 8I — the OpenAI dialect's option mapping (complete)
+
+`src/crig/providers/openai/options.cr` answers every option for OpenAI's two
+endpoints (catalog reads and the id-only fallbacks, `reasoning`, `cache`,
+`service_tier`, `verbosity`, `parallel_tool_calls`, `top_p`, `seed`, `stop`), and
+`OpenAiWire#map_options` now asks the route's wire. Cells: the OpenAI rows in
+`spec/crig/completion/option_matrix_spec.cr` and
+`spec/crig/providers/openai/options_mapping_spec.cr`. See `../../v44.md`
+**Feature 8I**.
+
+## 8J — the family's remaining contracts (complete)
+
+Azure's dated `api-version` refusals and its `max`-effort rule, the ChatGPT backend's
+Codex answers and Copilot's Responses answers; `Responses#map_options` routes by
+contract first. Three tables in `options_mapping_spec.cr`. See `../../v44.md`
+**Feature 8J**.
+
+## 8K — xAI's option mapping (complete)
+
+`xai_options`/`xai_responses_options` by xAI's catalog rows: no `minimal`/`max`, `none`
+where it can disable reasoning, automatic caching, the two tiers, `stop` refused on a
+reasoning Grok. Cells: `grok_4_3_sends_xhigh_effort`,
+`xai_chat_reasoning_agrees_with_validate`. See `../../v44.md` **Feature 8K**.
+
+## 8L — the provider dialects' option tables (partly complete)
+
+Ported: **llama.cpp**, **DeepSeek**, **Xiaomi MiMo** and **Mira** (plus the shared
+`refuse_all`); Ollama and Cohere keep their own native mappers, which the wire
+answers first. Cells: the four tables in `options_mapping_spec.cr`.
+
+**Registered**: `openrouter` (Chat and its Responses contract), `mistral`, `groq`,
+`together`, `venice`, `moonshot`, `zai`, `cohere`, `perplexity`, `minimax` — phases
+9–11 work, with the `dialect_cells`/`openai_*_cells` rows, the 25 in
+`responses_api/wire/tests/provider_options.rs` and the 19 in
+`responses_api/streaming/tests.rs`. For each, sweep its own wire for an existing
+native mapper first.
+
+## 8M — the auth collapse and the checklist close-out (complete)
+
+`src/crig/providers/internal/auth.cr` (prompt, failure, handler, `config_dir`) and
+`internal/auth/device.cr` (prompt fallback, record cache, expiry) serve ChatGPT and
+Copilot; both alias the shared types. Divergence recorded: the browser-WASM fork of
+the callback type is gone and a Crystal `Proc` carries no `Sync` bound. `llamacpp`
+was already complete (38 ported rows, two specs). Cells:
+`spec/crig/providers/internal/auth_spec.cr`, including the two native-auth record
+cells (ChatGPT's numeric-or-string interval, Copilot's blank-token refusal). See
+`../../v44.md` **Feature 8M**.
+
 ## Then the phase's registered deferrals (in `v44.md` Phase 8)
 
-1. **Remaining typed Responses API** (Phase 6 slice 21): pinned
-   `responses_api/mod.rs::{input,base,responses_request}` replaces
-   `InputItem`'s issuer/positional serialization, `responses_api/request_builder.cr` and the
-   public typed `CompletionRequest`/WebSocket request path. Keep the native wire/media/tool
-   suites and the listed `responses_*` specs green.
-3. **Remaining checklist items**: `chatgpt`/`copilot` auth collapse (#2667, record the wasm
-   fork divergence and move the device records to `internal/auth/device.rs`), and
-   `llamacpp` extension/options wiring with its folded `completion/tests.rs`.
+1. **The agent's `Item(StreamEvent)` adoption** — see 8F above; it retires the
+   legacy choice accumulator and is the next chunk.
+2. **The ten provider dialects' option tables** — see 8L above; phases 9–11 work.
 
 ## Evidence
 
-- Gates at the 8M commit: `make format`, `make lint` (796 files), `make test` (5,515 examples with 8L's tables), `make inventory`
-  (4,066 rows; 3,665 ported / 167 divergences / 234 missing; ceiling 230), plus
+- Gates at the 8L commit (`8133cb2`, the four dialect tables): `make format`,
+  `make lint` (796 files), `make test` (5,515 examples), `make inventory` (4,066 rows;
+  3,665 ported / 167 divergences / 234 missing; ceiling 230), plus
+  `crystal build src/crig.cr --no-codegen`.
+- Gates at the native-auth record cells (`13965c4`): 796 files, 5,511 examples, the
+  same rows (the ratchet moved 232 → 230 there).
+- Gates at the 8M commit (`5ad14ac`): 796 files, 5,509 examples, 4,066 rows (3,663
+  ported / 167 divergences / 236 missing; ceiling 232), plus
   `crystal build src/crig.cr --no-codegen`.
 - Gates at the 8K commit: `make format`, `make lint` (794 files), `make test` (5,505 examples), `make inventory`
-  (4,066 rows; 3,665 ported / 167 divergences / 234 missing; ceiling 230), plus
+  (4,066 rows; 3,663 ported / 167 divergences / 236 missing; ceiling 232), plus
   `crystal build src/crig.cr --no-codegen`.
 - Gates at the 8J commit: `make format`, `make lint` (794 files), `make test` (5,502 examples), `make inventory`
   (4,066 rows; 3,661 ported / 167 divergences / 238 missing; ceiling 234), plus
