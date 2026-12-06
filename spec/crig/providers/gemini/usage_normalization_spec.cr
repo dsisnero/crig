@@ -1,15 +1,24 @@
 require "../../../spec_helper"
 
-describe Crig::Providers::Gemini::UsageMetadata do
-  it "deserializes proto3 usage defaults omitted by Gemini" do
-    usage = Crig::Providers::Gemini::UsageMetadata.from_json(%({"promptTokenCount":12}))
+# The pinned `providers/gemini/completion.rs::usage_of` reads the reply's
+# `usageMetadata`: input folds in the hosted-tool prompt, output folds in the
+# thoughts, and the total is their sum (upstream #2631). The total Gemini
+# reports is not trusted.
+private def gemini_usage_of(usage : String) : Crig::Completion::Usage
+  Crig::Providers::Gemini::Wire::GenerateContentFields.usage_of(%({"usageMetadata":#{usage}})) ||
+    raise "the reply reports usage"
+end
 
-    usage.prompt_token_count.should eq(12)
-    usage.total_token_count.should eq(0)
+describe "Gemini usage normalization" do
+  it "derives the total from the components it read" do
+    usage = gemini_usage_of(%({"promptTokenCount":12}))
+
+    usage.input_tokens.should eq(12)
+    usage.output_tokens.should eq(0)
+    # The provider sent no total, and the normalized one is the components' sum.
+    usage.total_tokens.should eq(12)
   end
 
-  # Input folds in the hosted-tool prompt, output folds in the thoughts, and
-  # the total is their sum (upstream #2631).
   it "folds cache and reasoning accounting into the normalized response usage" do
     response = gemini_unary(%({
       "responseId":"resp_1","candidates":[{
@@ -26,14 +35,15 @@ describe Crig::Providers::Gemini::UsageMetadata do
     usage.output_tokens.should eq(40)
     usage.reasoning_tokens.should eq(10)
     usage.tool_use_prompt_tokens.should eq(12)
+    # The components' sum wins over the reported total.
     usage.total_tokens.should eq(92)
   end
 
   it "folds tool-use into input and thoughts into output" do
-    usage = Crig::Providers::Gemini::UsageMetadata.from_json(%({
+    usage = gemini_usage_of(%({
       "promptTokenCount":40,"cachedContentTokenCount":20,"candidatesTokenCount":30,
       "totalTokenCount":92,"thoughtsTokenCount":10,"toolUsePromptTokenCount":12
-    })).token_usage
+    }))
 
     usage.input_tokens.should eq(52)
     usage.cached_input_tokens.should eq(20)
@@ -44,9 +54,9 @@ describe Crig::Providers::Gemini::UsageMetadata do
   end
 
   it "omits absent counters from the sum" do
-    usage = Crig::Providers::Gemini::UsageMetadata.from_json(%({
+    usage = gemini_usage_of(%({
       "promptTokenCount":20,"candidatesTokenCount":30,"totalTokenCount":50
-    })).token_usage
+    }))
 
     usage.input_tokens.should eq(20)
     # A counter Gemini did not send is unknown, not zero (`Option` upstream).
@@ -61,9 +71,9 @@ describe Crig::Providers::Gemini::UsageMetadata do
   # metadata carried are reported, and the total is input plus output — the
   # wire's own `totalTokenCount` is not trusted.
   it "reports only the counters the metadata carried" do
-    usage = Crig::Providers::Gemini::UsageMetadata.from_json(%({
+    usage = gemini_usage_of(%({
       "promptTokenCount":75,"candidatesTokenCount":75,"totalTokenCount":150
-    })).token_usage
+    }))
 
     usage.input_tokens.should eq(75)
     usage.output_tokens.should eq(75)

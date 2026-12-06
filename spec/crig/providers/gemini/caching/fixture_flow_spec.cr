@@ -139,8 +139,7 @@ describe "Gemini caching and usage on recorded documents" do
     events = gemini_fixture_sse_events(flow["read"]["reply"].as_s)
 
     events.size.should eq(1)
-    chunk = Crig::Providers::Gemini::GenerateContentResponse.from_json(events.first)
-    usage = chunk.usage_metadata.not_nil!.token_usage
+    usage = Crig::Providers::Gemini::Wire::GenerateContentFields.usage_of(events.first) || raise "the chunk reports usage"
     recorded = JSON.parse(events.first)["usageMetadata"]
 
     usage.input_tokens.should eq(1_087)
@@ -157,8 +156,8 @@ describe "Gemini caching and usage on recorded documents" do
   it "maps the recorded unary usage one way, reasoning included" do
     recorded = GeminiCachingFixtures.read("usage_unary.json")["reply"]
 
-    usage = Crig::Providers::Gemini::GenerateContentResponse.from_json(recorded.to_json)
-      .usage_metadata.not_nil!.token_usage
+    usage = Crig::Providers::Gemini::Wire::GenerateContentFields.usage_of(recorded.to_json) ||
+            raise "the reply reports usage"
 
     # input is the prompt, output the candidates plus the thoughts.
     usage.input_tokens.should eq(recorded["usageMetadata"]["promptTokenCount"].as_i64)

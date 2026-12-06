@@ -73,14 +73,12 @@ crig/providers/gemini/wire/embeddings.cr | Gemini::EmbeddingResponse.from_json(j
 crig/providers/gemini/wire/generate_content_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/gemini/wire/images_decoder.cr
-crig/providers/gemini/wire/images_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
 # --- crig/providers/gemini/wire/models.cr
 crig/providers/gemini/wire/models.cr | GeminiConfig.from_json(JSON.parse(string)["provider"].to_json)) | The listing wire's stored provider configuration, round-tripped, not a reply.
 crig/providers/gemini/wire/models.cr | ListModelsResponse.from_json(payload) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
 # --- crig/providers/gemini/wire/transcriptions_decoder.cr
-crig/providers/gemini/wire/transcriptions_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
 # --- crig/providers/internal/embedding_projection.cr
 crig/providers/internal/embedding_projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.

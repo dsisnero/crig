@@ -27,7 +27,7 @@ end
 private def gemini_image_call(request : Crig::ImageGenerationRequest, reply : String)
   model = Crig::Driver::Model.new(
     gemini_image_wire,
-    WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(reply)], document: JSON.parse(reply)),
+    WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(reply)], document: Crig::JSONUtils.parse_full_width(reply)),
   )
   model.call(request)
 end
@@ -133,5 +133,21 @@ describe Crig::Providers::Gemini::Wire::Images do
 
     error = expect_raises(Crig::ProviderError) { gemini_image_call(gemini_image_request, reply) }
     error.message.to_s.should contain("did not include image data")
+  end
+end
+
+# The media reply reads its counters from the frame's own tokens (the Phase 9
+# numeric boundary), so a count past the signed range keeps its value.
+describe "Gemini image replies at full width" do
+  it "keeps a full-width usage count exact" do
+    maximal = UInt64::MAX
+    reply = %({"candidates":[{"content":{"parts":[{"inlineData":{"data":"iVBORw0KGgoAAAANSUhEUgAA","mimeType":"image/png"}}],"role":"model"},"finishReason":"STOP"}],"modelVersion":"gemini-2.5-flash-image","responseId":"img-max","usageMetadata":{"promptTokenCount":#{maximal - 1},"candidatesTokenCount":2}})
+
+    response = gemini_image_call(gemini_image_request("a banana"), reply)
+
+    response.image.should eq(Base64.decode("iVBORw0KGgoAAAANSUhEUgAA"))
+    response.usage.input_tokens.should eq(maximal - 1)
+    response.usage.output_tokens.should eq(2)
+    response.usage.total_tokens.should eq(maximal)
   end
 end

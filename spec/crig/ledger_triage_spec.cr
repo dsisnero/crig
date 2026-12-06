@@ -404,8 +404,9 @@ require "../spec_helper"
 # Then 232 -> 230 with feature 8M: the two native-auth record cells.
 # Then 230 -> 226 with feature 8L: the dialect-table cells and the gateway refusal.
 # Phase 9's numeric boundary closed three Gemini rows that carried a phase note
-# rather than a triage marker, so the ceiling stands at 226.
-private LEDGER_UNTRIAGED_LIMIT = 226
+# rather than a triage marker, so the ceiling stood at 226.
+# Then 226 -> 225 with Phase 9's media readers: the blocked-image-reply cell.
+private LEDGER_UNTRIAGED_LIMIT = 225
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

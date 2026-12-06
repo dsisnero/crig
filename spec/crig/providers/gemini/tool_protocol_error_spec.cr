@@ -1,12 +1,7 @@
 require "../../../spec_helper"
 
-private def gemini_tool_protocol_response(reason : String, message : String)
-  Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-    "responseId":"resp_tool_protocol_error","candidates":[{
-      "content":{"role":"model","parts":[{"functionCall":{"name":"default_api","args":{"x":1}}}]},
-      "finishReason":#{reason.to_json},"finishMessage":#{message.to_json}
-    }]
-  }))
+private def gemini_tool_protocol_reply(reason : String, message : String) : String
+  %({"responseId":"resp_tool_protocol_error","candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"default_api","args":{"x":1}}}]},"finishReason":#{reason.to_json},"finishMessage":#{message.to_json}}]})
 end
 
 describe "Gemini tool protocol terminals" do
@@ -18,7 +13,7 @@ describe "Gemini tool protocol terminals" do
     "MALFORMED_RESPONSE"        => "malformed response from provider",
   }.each do |reason, message|
     it "preserves #{reason} and its provider detail under the shared terminal policy" do
-      response = gemini_unary(gemini_tool_protocol_response(reason, message).to_json)
+      response = gemini_unary(gemini_tool_protocol_reply(reason, message))
       response.finish_reason.try(&.kind.other?).should be_true
       response.finish_reason.try(&.to_wire).should eq(reason)
       response.raw["candidates"][0]["finishMessage"].as_s.should eq(message)

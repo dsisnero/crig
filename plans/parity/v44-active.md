@@ -1,5 +1,14 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 9: feature 9B retires the independent Gemini media reply DTOs — the
+> pinned `image_of`/`transcript_of` pair (`Wire::MediaReplies`) reads the reply
+> document the provider sent and the usage from the frame's own tokens, beside
+> the pinned blocked-reply cell; `GenerateContentResponse`, `ContentCandidate`,
+> `Content`, `Part`/`PartKind`, `Role`/`Blob`/… and `UsageMetadata` are deleted,
+> their specs re-pointed at the wire's own decode. Inventory: 3,673 ported / 167
+> divergences / 226 missing; ceiling 225. Next: the typed provider-document
+> cluster.
+>
 > Phase 9: feature 9A lands the provider JSON/Usage numeric boundary — `Usage`
 > and `AdapterUsage` counters are `UInt64`, `JSONUtils.parse_full_width` keeps an
 > integer past the signed range as the exact digits its wire stated,
@@ -247,7 +256,7 @@ Phases 7–14.
 | 6 | History replay, native provenance and citations | **complete (2026-12-04)** — native values/lifecycle, the shared target-aware history adapter and identity-keyed `WireIds` (slices 1–3), preparation/provenance (4), every adopted Chat/Messages/Gemini wire (5–36), native public streams and history (6A), provider-native round trips (6B.1–6B.5), canonical storage/identity and the typed Responses encoder retirement (6C.1–6C.2), and the structured-output/transcript/history-restatement helper groups (6D). All 35 `history_tests.rs` cells are ported, all 20 `phase = 6` reconciliation rows are `ported`, and both global guards pass with empty pending lists. Registered debt moves on phase by phase: OpenAI typed Chat (8), full-width Usage/document readers incl. both Gemini `usage_of` (9), nested effect history (14), companion SDKs (15) |
 | 7 | Streamed tool-argument deltas and the stream/transcript surface | **complete (2026-12-04)** — 7A stream/transcript contract, 7B origin-taking bus writer, 7C legacy slot retirement, 7D agent stream items with JSON door and non-exhaustive guards, 7E run envelope and malformed dispatch. Phase 8 (OpenAI family) opens next |
 | 8 | OpenAI family | **in progress** — 8A reconciled the config/auth/modality/route surface, 8B the shared Chat merge/finish vocabulary, 8C retired the typed Chat request carrier with its request corpus, 8D ported the whole Chat wire corpus (both pinned test files) and retired the file-id refusal the pin removed, 8E adopted Copilot's stored configuration/wire, 8F retired the typed WebSocket parser onto the wire's classifier, 8G closed the typed Responses API with the raw-capture and media-matrix cells, 8H landed the catalog body checks, 8I the OpenAI dialect's option mapping, 8J Azure's, the ChatGPT backend's and Copilot's, 8K xAI's, 8L every dialect's option table (llama.cpp, DeepSeek, MiMo, Mira at the first slice; then OpenRouter on both routes, Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity and MiniMax), 8M the auth collapse and the checklist close-out, 8N the agent's `Item(StreamEvent)` adoption (the v0.43 accumulator retired). One registered deferral remains: the typed provider-option/streaming cells (phases 9–11) |
-| 9 | Gemini family | **in progress** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary (`UInt64` counters, full-width reply parsing, the huge-range citation original, both Gemini `usage_of` rows); the independent media reply readers remain (next) |
+| 9 | Gemini family | **in progress** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary (`UInt64` counters, full-width reply parsing, the huge-range citation original, both Gemini `usage_of` rows); 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers. The typed OpenAI provider-document cluster remains (next) |
 | 10 | Anthropic, Cohere and Ollama | not activated as a phase; Cohere Chat complete in 6B.1 and Ollama Chat complete in 6B.2; Anthropic Messages complete in 6B.3; independent non-chat obligations remain |
 | 11 | Remaining providers and the OpenAI-compatible read-through | not activated as a phase; Cohere/Ollama dialect registry prerequisites complete, Cohere/Ollama public Chat migration complete in 6B.1/6B.2; remaining obligations open |
 | 12 | Tools, media contents, errors and JSON utilities | not started |

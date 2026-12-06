@@ -1,18 +1,14 @@
 require "../../../spec_helper"
 
-private def gemini_response_with_finish_reason(reason : String) : Crig::Providers::Gemini::GenerateContentResponse
-  Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-    "responseId":"resp_finish","candidates":[{
-      "content":{"role":"model","parts":[{"text":"hi"}]},"finishReason":#{reason.to_json}
-    }]
-  }))
+private def gemini_reply_with_finish_reason(reason : String) : String
+  %({"responseId":"resp_finish","candidates":[{"content":{"role":"model","parts":[{"text":"hi"}]},"finishReason":#{reason.to_json}}]})
 end
 
 describe "Gemini unary finish reasons" do
   it "normalizes documented stop, length, and filter terminals" do
-    gemini_unary(gemini_response_with_finish_reason("STOP").to_json).finish_reason.not_nil!.kind.stop?.should be_true
-    gemini_unary(gemini_response_with_finish_reason("MAX_TOKENS").to_json).finish_reason.not_nil!.kind.length?.should be_true
-    gemini_unary(gemini_response_with_finish_reason("SAFETY").to_json).finish_reason.not_nil!.kind.content_filter?.should be_true
+    gemini_unary(gemini_reply_with_finish_reason("STOP")).finish_reason.not_nil!.kind.stop?.should be_true
+    gemini_unary(gemini_reply_with_finish_reason("MAX_TOKENS")).finish_reason.not_nil!.kind.length?.should be_true
+    gemini_unary(gemini_reply_with_finish_reason("SAFETY")).finish_reason.not_nil!.kind.content_filter?.should be_true
   end
 
   it "maps each remaining documented non-error terminal to its vendor spelling" do
@@ -33,32 +29,28 @@ describe "Gemini unary finish reasons" do
       normalized.to_wire.should eq(expected)
     end
 
-    gemini_unary(gemini_response_with_finish_reason("FINISH_REASON_UNSPECIFIED").to_json).finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_UNSPECIFIED")
+    gemini_unary(gemini_reply_with_finish_reason("FINISH_REASON_UNSPECIFIED")).finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_UNSPECIFIED")
   end
 
   it "preserves unknown wire reasons through parsing and unary normalization" do
     reason = Crig::Providers::Gemini::FinishReason.from_json(%("FINISH_REASON_FUTURE"))
-    response = gemini_response_with_finish_reason("FINISH_REASON_FUTURE")
+    reply = gemini_reply_with_finish_reason("FINISH_REASON_FUTURE")
 
     reason.kind.unknown?.should be_true
     reason.to_wire.should eq("FINISH_REASON_FUTURE")
     reason.to_json.should eq(%("FINISH_REASON_FUTURE"))
     # The same reason through the wire: content and usage stay intact, and the
     # terminal maps to `Other` verbatim.
-    folded = gemini_unary(response.to_json)
+    folded = gemini_unary(reply)
     folded.choice.size.should eq(1)
     folded.finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
   end
 
-  it "keeps streaming candidates with unknown terminals parseable" do
-    stream = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "candidates":[{
-        "content":{"role":"model","parts":[{"text":"done"}]},"finishReason":"FINISH_REASON_FUTURE"
-      }]
-    }))
+  it "keeps a streaming candidate's unknown terminal parseable" do
+    streamed = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([JSON.parse(%({"text":"done"}))], "FINISH_REASON_FUTURE")])
 
-    reason = stream.candidates.first.finish_reason.not_nil!
-    reason.to_wire.should eq("FINISH_REASON_FUTURE")
-    Crig::Providers::Gemini::Wire::GenerateContentFields.finish(reason.to_wire).not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
+    Crig::Providers::Gemini::Wire::GenerateContentFields.finish("FINISH_REASON_FUTURE").not_nil!.to_wire
+      .should eq("FINISH_REASON_FUTURE")
+    streamed.finish_reason.not_nil!.to_wire.should eq("FINISH_REASON_FUTURE")
   end
 end

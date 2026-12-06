@@ -32,7 +32,7 @@ end
 private def gemini_transcription_call(reply : String)
   model = Crig::Driver::Model.new(
     gemini_transcription_wire,
-    WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(reply)], document: JSON.parse(reply)),
+    WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(reply)], document: Crig::JSONUtils.parse_full_width(reply)),
   )
   model.call(gemini_transcription_request)
 end
@@ -124,5 +124,21 @@ describe Crig::Providers::Gemini::Wire::Transcriptions do
 
     error = expect_raises(Crig::ProviderError) { gemini_transcription_call(reply) }
     error.message.to_s.should contain("Response content contains no text")
+  end
+end
+
+# The media reply reads its counters from the frame's own tokens (the Phase 9
+# numeric boundary), so a count past the signed range keeps its value.
+describe "Gemini transcription replies at full width" do
+  it "keeps a full-width usage count exact" do
+    maximal = UInt64::MAX
+    reply = %({"candidates":[{"content":{"role":"model","parts":[{"text":"spoken"}]}}],"modelVersion":"gemini-3-flash-preview","responseId":"resp-max","usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":#{maximal - 1}}})
+
+    response = gemini_transcription_call(reply)
+
+    response.text.should eq("spoken")
+    response.usage.input_tokens.should eq(3)
+    response.usage.output_tokens.should eq(maximal - 1)
+    response.usage.total_tokens.should eq(maximal)
   end
 end

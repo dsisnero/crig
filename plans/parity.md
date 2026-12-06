@@ -6,31 +6,36 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 9's feature 9A — the provider JSON/Usage numeric
-  boundary** (2026-12-05): `Completion::Usage` and `Observe::AdapterUsage`
-  counters are `UInt64`, a reply's integer past the signed range is read from the
-  tokens its wire stated, and Gemini's `usage_of` plus the
-  Interactions/Cohere/Ollama/Anthropic readers keep the full width with
-  saturating sums. Before that: 8L (every dialect table) and 8N (the agent's
-  `Item(StreamEvent)` adoption). **Phase 8's checklist is closed**: 8A surface,
-  8B merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus, 8E Copilot
-  storage, 8F WebSocket parser, 8G typed Responses API, 8H body checks, 8I–8K
-  option mapping, 8L every dialect table, 8M auth, 8N agent items.
-- **Current focus:** Phase 9 — the Gemini family's remaining chunk.
-- **Next up:** **Phase 9's media reply readers** — replace the typed
-  `GenerateContentResponse`/`ContentCandidate`/`Content`/`Part` media DTOs with
-  the pinned raw `image_of`/`transcript_of` readers (reading a
-  `parse_full_width` reply), re-point the specs that still decode through the
-  typed parser, and keep `client_media`/`main`/`wire/{images,transcriptions}`
-  green. Phase 8's typed provider-option/streaming cells
+- **Last landed:** **Phase 9's feature 9B — the media reply readers**
+  (2026-12-05): `Wire::MediaReplies` is the pinned `image_of`/`transcript_of`
+  pair, and the typed `GenerateContentResponse`/`ContentCandidate`/`Content`/
+  `Part`/`PartKind` media DTOs (with the request-side `Role`/`Blob`/… cluster)
+  are deleted, their specs re-pointed at the wire's own decode. Before it: 9A
+  (the provider JSON/Usage numeric boundary), 8L (every dialect table) and 8N
+  (the agent's `Item(StreamEvent)` adoption). **Phase 8's checklist is closed**:
+  8A surface, 8B merge/finish vocabulary, 8C typed Chat carrier, 8D Chat corpus,
+  8E Copilot storage, 8F WebSocket parser, 8G typed Responses API, 8H body
+  checks, 8I–8K option mapping, 8L every dialect table, 8M auth, 8N agent items.
+- **Current focus:** Phase 9 — closing its remaining registered items.
+- **Next up:** **Phase 9's typed provider-document/option cluster retirement** —
+  the typed Responses document decode in
+  `src/crig/providers/openai/responses_api.cr` (`CompletionResponsePayload`,
+  `Output*`, `ResponsesUsage`/`Usage`, `AdditionalParameters`/`TextFormat`/
+  `Reasoning`) has no live consumer; re-point
+  `spec/crig/providers/openai/{responses_usage,responses_metadata_decode,
+  reasoning_metadata,responses_compaction,chatgpt_streamed_reply,strict_null,
+  responses_service_tier}_spec.cr` at the wire's own decode and delete the dead
+  structs (`TextFormat`/`TextConfig` stay: `ResponsesBody` encodes with them).
+  Phase 8's typed provider-option/streaming cells
   (`responses_api/wire/tests/provider_options.rs` 25,
   `responses_api/streaming/tests.rs` 19) are owned by the same 9–11 bucket.
-- **Then:** the typed OpenAI Responses document cluster retirement, Phase 10
-  (Anthropic, Cohere, Ollama), Phase 11 (other providers and the catalog matrix),
-  then §12–16.
+- **Then:** those provider-option/streaming cells, Phase 10 (Anthropic, Cohere,
+  Ollama), Phase 11 (other providers and the catalog matrix), then §12–16.
 - **Phase status:** Phases 0–7 complete with their registered deferrals; Phase 8's
   checklist closed (one registration, the typed provider-option/streaming cells);
-  Phase 9's numeric boundary landed, its media readers open; Phases 10–16 wait.
+  Phase 9's numeric boundary and media readers landed, its typed
+  provider-document cluster open (Vertex/routed consumers are Phase 15);
+  Phases 10–16 wait.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**, `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
 - **Inventory:** 4,066 rows — 3,665 ported / 167 divergences / 234 missing; triage
   230. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
@@ -88,11 +93,11 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: Phase 9's media reply readers** (see above). Nested effect history
-Phase 14; missing SDKs Phase 15.
+**Pick up next: Phase 9's typed provider-document cluster** (see above). Nested
+effect history Phase 14; missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 792 lint files, 5,501 examples,
-4,066 inventory rows (3,672 ported / 167 divergences / 227 missing; ceiling 226).
+All four gates and the no-codegen build pass: 779 lint files, 5,490 examples,
+4,066 inventory rows (3,673 ported / 167 divergences / 226 missing; ceiling 225).
 Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
@@ -115,7 +120,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8A–8M — Phase 8's checklist** | **complete** — surface reconciliation, merge/finish vocabulary, typed Chat carrier retired, the whole Chat corpus, Copilot's stored wire, the typed WebSocket parser retired, the typed Responses API closed, the catalog body checks, the OpenAI/Azure/ChatGPT/Copilot/xAI option mappings, four dialect tables and the shared auth |
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
-| **9–11 — provider families** | **in progress: Phase 9** — the full-width JSON/Usage numeric boundary landed (9A); next the Gemini media reply readers, then the family media/ID policy and each provider family's options/API/storage/routes/corpus features |
+| **9–11 — provider families** | **in progress: Phase 9** — the full-width JSON/Usage numeric boundary (9A) and the media reply readers (9B) landed; next the typed provider-document cluster, then the provider-option/streaming cells and each provider family's options/API/storage/routes/corpus features |
 | **12–16 — retrieval/runtime/release** | Complete tool/media/error and retrieval pipelines, observation/serve/effect integration, companion contracts, then adversarial corpus/release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
@@ -125,8 +130,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **792 lint files; 5,501 examples; 4,066 inventory rows**
-(3,672 ported / 167 divergences / 227 missing; triage ceiling 226).
+Last measured green: **779 lint files; 5,490 examples; 4,066 inventory rows**
+(3,673 ported / 167 divergences / 226 missing; triage ceiling 225).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

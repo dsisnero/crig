@@ -30,10 +30,13 @@ module GeminiNative
     sent(request, wire(model))
   end
 
-  def self.content(message : C::Message, model = MODEL)
+  # The `contents[0]` object the native encoder writes for `message`. The
+  # encoder is asked directly: a turn's history may start with the assistant
+  # message under test, which a prepared request refuses.
+  def self.content(message : C::Message, model = MODEL) : JSON::Any
     request = C::Request::CompletionRequest.new(chat_history: [message])
     encoded = wire(model).encode(request, Crig::Wire::Mode::Unary)
     body = JSON.parse(String.new(encoded.body.bytes || raise "body"))
-    G::Content.from_json(body["contents"][0].to_json)
+    body["contents"][0]
   end
 end

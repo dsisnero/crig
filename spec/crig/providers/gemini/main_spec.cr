@@ -77,46 +77,7 @@ describe Crig::Providers::Gemini::CompletionModel do
   end
 end
 
-describe Crig::Providers::Gemini::Content do
-  it "deserializes a user message" do
-    content = Crig::Providers::Gemini::Content.from_json(%({
-      "parts": [
-        {"text": "Hello, world!"},
-        {"inlineData": {"mimeType": "image/png", "data": "base64encodeddata"}},
-        {"functionCall": {"name": "test_function", "args": {"arg1": "value1"}}},
-        {"functionResponse": {"name": "test_function", "response": {"result": "success"}}},
-        {"fileData": {"mimeType": "application/pdf", "fileUri": "http://example.com/file.pdf"}},
-        {"executableCode": {"code": "print('Hello, world!')", "language": "PYTHON"}},
-        {"codeExecutionResult": {"output": "Hello, world!", "outcome": "OUTCOME_OK"}}
-      ],
-      "role": "user"
-    }))
-
-    content.role.should eq(Crig::Providers::Gemini::Role::User)
-    content.parts.size.should eq(7)
-    content.parts[0].part.kind.text?.should be_true
-    content.parts[0].part.text.should eq("Hello, world!")
-    content.parts[1].part.kind.inline_data?.should be_true
-    content.parts[1].part.inline_data.not_nil!.mime_type.should eq("image/png")
-    content.parts[2].part.function_call.not_nil!.name.should eq("test_function")
-    content.parts[2].part.function_call.not_nil!.args["arg1"].as_s.should eq("value1")
-    content.parts[3].part.function_response.not_nil!.response.not_nil!["result"].as_s.should eq("success")
-    content.parts[4].part.file_data.not_nil!.file_uri.should eq("http://example.com/file.pdf")
-    content.parts[5].part.executable_code.not_nil!.code.should eq("print('Hello, world!')")
-    content.parts[6].part.code_execution_result.not_nil!.output.should eq("Hello, world!")
-  end
-
-  it "deserializes a model message" do
-    content = Crig::Providers::Gemini::Content.from_json(%({
-      "parts": [{"text": "Hello, user!"}],
-      "role": "model"
-    }))
-
-    content.role.should eq(Crig::Providers::Gemini::Role::Model)
-    content.parts.size.should eq(1)
-    content.parts.first.part.text.should eq("Hello, user!")
-  end
-
+describe "Gemini native content encoding" do
   it "emits the producing native reasoning signature in a Gemini part" do
     item = JSON.parse(%({"text":"structured thought","thought":true,"thoughtSignature":"c2ln"}))
     response = GeminiNativeHistory.decode([GeminiNativeHistory.chunk([item], "STOP")])
@@ -127,19 +88,17 @@ describe Crig::Providers::Gemini::Content do
   it "converts a user message into gemini content" do
     content = ::GeminiNative.content(Crig::Completion::Message.user("Hello, world!"))
 
-    content.role.should eq(Crig::Providers::Gemini::Role::User)
-    content.parts.size.should eq(1)
-    content.parts.first.part.kind.text?.should be_true
-    content.parts.first.part.text.should eq("Hello, world!")
+    content["role"].as_s.should eq("user")
+    content["parts"].as_a.size.should eq(1)
+    content["parts"][0]["text"].as_s.should eq("Hello, world!")
   end
 
   it "converts an assistant message into gemini content" do
     content = ::GeminiNative.content(Crig::Completion::Message.assistant("Hello, user!"))
 
-    content.role.should eq(Crig::Providers::Gemini::Role::Model)
-    content.parts.size.should eq(1)
-    content.parts.first.part.kind.text?.should be_true
-    content.parts.first.part.text.should eq("Hello, user!")
+    content["role"].as_s.should eq("model")
+    content["parts"].as_a.size.should eq(1)
+    content["parts"][0]["text"].as_s.should eq("Hello, user!")
   end
 
   it "converts an assistant tool call into a gemini function call part" do
@@ -152,11 +111,11 @@ describe Crig::Providers::Gemini::Content do
 
     content = ::GeminiNative.content(message)
 
-    content.role.should eq(Crig::Providers::Gemini::Role::Model)
-    content.parts.size.should eq(1)
-    function_call = content.parts.first.part.function_call.not_nil!
-    function_call.name.should eq("test_function")
-    function_call.args["arg1"].as_s.should eq("value1")
+    content["role"].as_s.should eq("model")
+    content["parts"].as_a.size.should eq(1)
+    function_call = content["parts"][0]["functionCall"]
+    function_call["name"].as_s.should eq("test_function")
+    function_call["args"]["arg1"].as_s.should eq("value1")
   end
 
   it "converts txt documents into text parts" do
@@ -170,9 +129,9 @@ describe Crig::Providers::Gemini::Content do
 
     content = ::GeminiNative.content(Crig::Completion::Message.from(document))
 
-    content.parts.first.part.kind.text?.should be_true
-    content.parts.first.part.text.not_nil!.includes?("Note: test.md").should be_true
-    content.parts.first.part.text.not_nil!.includes?("Hello World!").should be_true
+    text = content["parts"][0]["text"].as_s
+    text.includes?("Note: test.md").should be_true
+    text.includes?("Hello World!").should be_true
   end
 
   it "converts markdown documents into text parts" do
@@ -186,8 +145,7 @@ describe Crig::Providers::Gemini::Content do
 
     content = ::GeminiNative.content(Crig::Completion::Message.from(document))
 
-    content.parts.first.part.kind.text?.should be_true
-    content.parts.first.part.text.should eq("# Heading\n\n* List item")
+    content["parts"][0]["text"].as_s.should eq("# Heading\n\n* List item")
   end
 
   it "converts url-backed markdown documents into file data parts" do
@@ -201,9 +159,9 @@ describe Crig::Providers::Gemini::Content do
 
     content = ::GeminiNative.content(Crig::Completion::Message.from(document))
 
-    file_data = content.parts.first.part.file_data.not_nil!
-    file_data.file_uri.should eq("https://generativelanguage.googleapis.com/v1beta/files/test-markdown")
-    file_data.mime_type.should eq("text/markdown")
+    file_data = content["parts"][0]["fileData"]
+    file_data["fileUri"].as_s.should eq("https://generativelanguage.googleapis.com/v1beta/files/test-markdown")
+    file_data["mimeType"].as_s.should eq("text/markdown")
   end
 
   it "converts tool results with image content" do
@@ -226,13 +184,12 @@ describe Crig::Providers::Gemini::Content do
       )
     )
 
-    function_response = content.parts.first.part.function_response.not_nil!
-    function_response.name.should eq("test_tool")
-    function_response.response.should_not be_nil
-    function_response.response.not_nil!["result"].as_s.should eq(%({"status":"success"}))
-    function_response.parts.should_not be_nil
-    function_response.parts.not_nil!.size.should eq(1)
-    function_response.parts.not_nil!.first.inline_data.not_nil!.mime_type.should eq("image/png")
+    function_response = content["parts"][0]["functionResponse"]
+    function_response["name"].as_s.should eq("test_tool")
+    function_response["response"]["result"].as_s.should eq(%({"status":"success"}))
+    parts = function_response["parts"].as_a
+    parts.size.should eq(1)
+    parts[0]["inlineData"]["mimeType"].as_s.should eq("image/png")
   end
 
   it "sends URL-backed tool result images as file data" do
@@ -253,261 +210,6 @@ describe Crig::Providers::Gemini::Content do
     encoded = GeminiNative.wire.encode(Crig::Completion::Request::CompletionRequest.new(chat_history: [message]), Crig::Wire::Mode::Unary)
     body = JSON.parse(String.new(encoded.body.bytes.not_nil!))
     body["contents"][0]["parts"][0]["functionResponse"]["parts"][0]["fileData"].should eq(JSON.parse(%({"mimeType":"image/png","fileUri":"https://example.com/image.png"})))
-  end
-end
-
-describe Crig::Providers::Gemini::GenerateContentResponse do
-  it "preserves thought signatures from response reasoning parts" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.new(
-      "resp_1",
-      [
-        Crig::Providers::Gemini::ContentCandidate.new(
-          content: Crig::Providers::Gemini::Content.new(
-            [
-              Crig::Providers::Gemini::Part.new(
-                Crig::Providers::Gemini::PartKind.text("thinking text"),
-                thought: true,
-                thought_signature: "thought_sig_123",
-              ),
-            ],
-            role: Crig::Providers::Gemini::Role::Model,
-          ),
-          finish_reason: Crig::Providers::Gemini::FinishReason::Stop,
-        ),
-      ],
-    )
-
-    converted = gemini_unary(response.to_json)
-    reasoning = converted.choice.first.reasoning.not_nil!
-    reasoning.text.should eq("thinking text")
-    converted.choice.first.native_item.try(&.["thoughtSignature"]).should eq(JSON::Any.new("thought_sig_123"))
-  end
-
-  it "deserializes prompt feedback, safety, citation, and logprob metadata" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "responseId":"resp_meta",
-      "promptFeedback":{
-        "blockReason":"SAFETY",
-        "safetyRatings":[
-          {"category":"HARM_CATEGORY_HATE_SPEECH","probability":"HIGH"}
-        ]
-      },
-      "candidates":[
-        {
-          "content":{"parts":[{"text":"hello"}],"role":"model"},
-          "finishReason":"STOP",
-          "safetyRatings":[
-            {"category":"HARM_CATEGORY_DANGEROUS_CONTENT","probability":"LOW"}
-          ],
-          "citationMetadata":{
-            "citationSources":[
-              {"uri":"https://example.com","startIndex":0,"endIndex":5,"license":"CC-BY"}
-            ]
-          },
-          "tokenCount":4,
-          "avgLogprobs":-0.25,
-          "logprobsResult":{
-            "topCandidates":[
-              {"candidates":[{"token":"hello","tokenId":1,"logProbability":-0.25}]}
-            ],
-            "chosenCandidates":[
-              {"token":"hello","tokenId":1,"logProbability":-0.25}
-            ]
-          },
-          "index":0,
-          "finishMessage":"done"
-        }
-      ],
-      "usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":1,"totalTokenCount":2}
-    }))
-
-    response.prompt_feedback.not_nil!.block_reason.should eq(Crig::Providers::Gemini::BlockReason::Safety)
-    response.prompt_feedback.not_nil!.safety_ratings.not_nil!.first.category.should eq(
-      Crig::Providers::Gemini::HarmCategory::HarmCategoryHateSpeech
-    )
-    candidate = response.candidates.first
-    candidate.safety_ratings.not_nil!.first.probability.should eq(Crig::Providers::Gemini::HarmProbability::Low)
-    candidate.citation_metadata.not_nil!.citation_sources.first.uri.should eq("https://example.com")
-    candidate.logprobs_result.not_nil!.chosen_candidates.first.token.should eq("hello")
-    candidate.finish_message.should eq("done")
-  end
-end
-
-describe Crig::Providers::Gemini::ExecutableCode do
-  it "serializes execution language using the upstream wire values" do
-    payload = JSON.parse(
-      Crig::Providers::Gemini::ExecutableCode.new(
-        Crig::Providers::Gemini::ExecutionLanguage::Python,
-        "print('hi')"
-      ).to_json
-    )
-
-    payload["language"].as_s.should eq("PYTHON")
-    payload["code"].as_s.should eq("print('hi')")
-  end
-end
-
-describe Crig::Providers::Gemini::CodeExecutionResult do
-  it "deserializes code execution outcomes using the upstream wire values" do
-    result = Crig::Providers::Gemini::CodeExecutionResult.from_json(%({
-      "outcome":"OUTCOME_DEADLINE_EXCEEDED",
-      "output":"partial output"
-    }))
-
-    result.outcome.should eq(Crig::Providers::Gemini::CodeExecutionOutcome::DeadlineExceeded)
-    result.output.should eq("partial output")
-  end
-end
-
-describe "Crig::Providers::Gemini transcription" do
-  it "posts generateContent transcription requests and extracts the returned text" do
-    server = FakeGeminiGenerateContentServer.new do |_request|
-      {
-        content_type: "application/json",
-        body:         %({"responseId":"resp","candidates":[{"content":{"parts":[{"text":"hello world"}],"role":"model"}}]}),
-        status_code:  nil,
-      }
-    end
-    http_server = server.http_server
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::Gemini::Client.new("gemini-key", "http://127.0.0.1:#{address.port}")
-    response = client.transcription("gemini-2.0-flash")
-      .call(
-        Crig::TranscriptionRequest.new(
-          "abc".to_slice,
-          "speech.wav",
-          temperature: 0.2,
-          additional_params: JSON.parse(%({"maxOutputTokens":64}))
-        )
-      )
-
-    response.text.should eq("hello world")
-    request = server.requests.first
-    request["generationConfig"]["temperature"].as_f.should eq(0.2)
-    request["generationConfig"]["maxOutputTokens"].as_i.should eq(64)
-    request["systemInstruction"]["parts"][0]["text"].as_s.should eq(
-      "Translate the provided audio exactly. Do not add additional information."
-    )
-    blob = request["contents"][0]["parts"][0]["inlineData"]
-    blob["mimeType"].as_s.should eq("audio/wav")
-    Base64.decode_string(blob["data"].as_s).should eq("abc")
-
-    http_server.close
-  end
-
-  it "surfaces provider errors from generateContent" do
-    server = FakeGeminiGenerateContentServer.new do |_request|
-      {
-        content_type: "application/json",
-        body:         %({"error":"bad transcription"}),
-        status_code:  400,
-      }
-    end
-    http_server = server.http_server
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::Gemini::Client.new("gemini-key", "http://127.0.0.1:#{address.port}")
-
-    error = expect_raises(Crig::ProviderError) do
-      client.transcription("gemini-2.0-flash")
-        .call(Crig::TranscriptionRequest.new("abc".to_slice, "speech.unknown"))
-    end
-    error.kind.should eq(Crig::ErrorKind::ProviderResponse)
-    error.provider_response_status.should eq(400)
-    error.provider_response_body.should eq(%({"error":"bad transcription"}))
-
-    http_server.close
-  end
-end
-
-describe Crig::Providers::Gemini::GenerateContentResponse do
-  it "deserializes a stream response with single text part" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "candidates":[{
-        "content":{"parts":[{"text":"Hello, world!"}],"role":"model"},
-        "finishReason":"STOP"
-      }],
-      "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"totalTokenCount":15}
-    }))
-
-    response.candidates.size.should eq(1)
-    response.candidates.first.finish_reason.not_nil!.stop?.should be_true
-    response.candidates.first.content.not_nil!.parts.size.should eq(1)
-    response.candidates.first.content.not_nil!.parts.first.part.text.should eq("Hello, world!")
-  end
-
-  it "deserializes a stream response with multiple text parts" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "candidates":[{
-        "content":{"parts":[{"text":"Hello, "},{"text":"world!"},{"text":" How are you?"}],"role":"model"},
-        "finishReason":"STOP"
-      }],
-      "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":8,"totalTokenCount":18}
-    }))
-
-    parts = response.candidates.first.content.not_nil!.parts
-    parts.map { |part| part.part.text }.should eq(["Hello, ", "world!", " How are you?"])
-  end
-
-  it "deserializes a stream response with multiple tool calls" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "candidates":[{
-        "content":{
-          "parts":[
-            {"functionCall":{"name":"get_weather","args":{"city":"San Francisco"}}},
-            {"functionCall":{"name":"get_temperature","args":{"location":"New York"}}}
-          ],
-          "role":"model"
-        },
-        "finishReason":"STOP"
-      }],
-      "usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":20,"totalTokenCount":70}
-    }))
-
-    parts = response.candidates.first.content.not_nil!.parts
-    parts[0].part.function_call.not_nil!.name.should eq("get_weather")
-    parts[1].part.function_call.not_nil!.name.should eq("get_temperature")
-  end
-
-  it "deserializes a stream response with mixed parts" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "candidates":[{
-        "content":{
-          "parts":[
-            {"text":"Let me think about this...","thought":true},
-            {"text":"Here's my response: "},
-            {"functionCall":{"name":"search","args":{"query":"rust async"}}},
-            {"text":"I found the answer!"}
-          ],
-          "role":"model"
-        },
-        "finishReason":"STOP"
-      }],
-      "usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":50,"thoughtsTokenCount":15,"totalTokenCount":165}
-    }))
-
-    parts = response.candidates.first.content.not_nil!.parts
-    parts.size.should eq(4)
-    parts[0].thought.should be_true
-    parts[0].part.text.should eq("Let me think about this...")
-    parts[1].part.text.should eq("Here's my response: ")
-    parts[2].part.function_call.not_nil!.name.should eq("search")
-    parts[3].part.text.should eq("I found the answer!")
-  end
-
-  it "deserializes a stream response with empty parts" do
-    response = Crig::Providers::Gemini::GenerateContentResponse.from_json(%({
-      "candidates":[{
-        "content":{"parts":[],"role":"model"},
-        "finishReason":"STOP"
-      }],
-      "usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":0,"totalTokenCount":10}
-    }))
-
-    response.candidates.first.content.not_nil!.parts.should be_empty
   end
 end
 

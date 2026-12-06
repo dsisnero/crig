@@ -1,15 +1,17 @@
 require "../../../support/gemini_native"
 require "../../../spec_helper"
 
+# The `functionResponse` part the native encoder writes for one tool result.
 private def gemini_tool_response(
   content : Crig::Completion::ToolResultContent,
   provider : String? = nil,
-) : Crig::Providers::Gemini::FunctionResponse
+  model : String = ::GeminiNative::MODEL,
+) : JSON::Any
   result = Crig::Completion::ToolResult.new(Crig::Completion::CallId.from_wire(provider || ""), "test_tool", [content])
   message = Crig::Completion::Message.new(
     Crig::Completion::Message::Role::User, [Crig::Completion::UserContent.new(Crig::Completion::UserContent::Kind::ToolResult, tool_result: result).as(Crig::Completion::UserContent | Crig::Completion::AssistantContent)],
   )
-  ::GeminiNative.content(message).parts.first.part.function_response.not_nil!
+  ::GeminiNative.content(message, model)["parts"][0]["functionResponse"]
 end
 
 private def gemini_tool_result_message(contents : Array(Crig::Completion::ToolResultContent))
@@ -21,14 +23,18 @@ private def gemini_tool_result_message(contents : Array(Crig::Completion::ToolRe
   )
 end
 
+private def gemini_inline_images(response : JSON::Any) : Array(JSON::Any)
+  response["parts"].as_a.compact_map { |part| part["inlineData"]? }
+end
+
 describe "Gemini tool-result replay" do
   it "keeps literal text and structured JSON results distinct" do
     literal = gemini_tool_response(Crig::Completion::ToolResultContent.text(%({"status":"ok"})))
     structured = gemini_tool_response(Crig::Completion::ToolResultContent.json(JSON.parse(%({"status":"ok"}))))
 
-    literal.name.should eq("test_tool")
-    literal.response.not_nil!["result"].as_s.should eq(%({"status":"ok"}))
-    structured.response.not_nil!["result"]["status"].as_s.should eq("ok")
+    literal["name"].as_s.should eq("test_tool")
+    literal["response"]["result"].as_s.should eq(%({"status":"ok"}))
+    structured["response"]["result"]["status"].as_s.should eq("ok")
   end
 
   it "replays provider-issued tool-result IDs on the wire" do
@@ -37,13 +43,13 @@ describe "Gemini tool-result replay" do
       "gemini-issued-id",
     )
 
-    JSON.parse(response.to_json)["id"].as_s.should eq("gemini-issued-id")
+    response["id"].as_s.should eq("gemini-issued-id")
   end
 
   it "does not send a minted local handle as a Gemini response ID" do
     response = gemini_tool_response(Crig::Completion::ToolResultContent.text("out"))
 
-    JSON.parse(response.to_json)["id"].as_s.should eq("tool-0")
+    response["id"].as_s.should eq("tool-0")
   end
 
   it "refuses unsupported tool-result formats during native preparation" do
@@ -68,9 +74,11 @@ describe "Gemini tool-result replay" do
       Crig::Completion::ToolResultContent.image_base64("image-data", Crig::Completion::ImageMediaType::PNG),
     ])
 
-    response = ::GeminiNative.content(message).parts.first.part.function_response.not_nil!
-    response.response.not_nil!["result"]["literal"]["$ref"].as_s.should eq("tool_result_image_0")
-    response.parts.not_nil!.first.inline_data.not_nil!.display_name.should be_nil
+    response = ::GeminiNative.content(message)["parts"][0]["functionResponse"]
+    response["response"]["result"]["literal"]["$ref"].as_s.should eq("tool_result_image_0")
+    images = gemini_inline_images(response)
+    images.size.should eq(1)
+    images.first["displayName"]?.should be_nil
   end
 end
 
@@ -79,22 +87,23 @@ describe "Gemini exact native tool-result originals" do
     call = Crig::Completion::ToolCall.from_wire("", Crig::Completion::ToolFunction.new("lookup", JSON.parse("{}")))
     response = call.result([Crig::Completion::ToolResultContent.text("out")])
     message = Crig::Completion::Message.from(response)
-    GeminiNative.content(message, "gemini-2.5-flash").parts.first.part.function_response.not_nil!.id.should be_nil
+    GeminiNative.content(message, "gemini-2.5-flash")["parts"][0]["functionResponse"]["id"]?.should be_nil
     cases = [
       [Crig::Completion::ToolResultContent.image_base64("first-image", Crig::Completion::ImageMediaType::PNG), Crig::Completion::ToolResultContent.text("between-images"), Crig::Completion::ToolResultContent.image_base64("second-image", Crig::Completion::ImageMediaType::JPEG)],
       [Crig::Completion::ToolResultContent.json(JSON.parse(%({"status":"ok"}))), Crig::Completion::ToolResultContent.image_base64("image-data", Crig::Completion::ImageMediaType::PNG)],
     ]
     cases.each_with_index do |parts, index|
-      result = GeminiNative.content(gemini_tool_result_message(parts), "gemini-2.5-flash").parts.first.part.function_response.not_nil!
+      result = GeminiNative.content(gemini_tool_result_message(parts), "gemini-2.5-flash")["parts"][0]["functionResponse"]
+      images = gemini_inline_images(result)
       if index == 0
-        result.response.should eq(JSON.parse(%({"result":"between-images"})))
-        result.parts.not_nil!.map(&.inline_data.not_nil!.data).should eq(["first-image", "second-image"])
-        result.parts.not_nil!.map(&.inline_data.not_nil!.mime_type).should eq(["image/png", "image/jpeg"])
+        result["response"].should eq(JSON.parse(%({"result":"between-images"})))
+        images.map(&.["data"].as_s).should eq(["first-image", "second-image"])
+        images.map(&.["mimeType"].as_s).should eq(["image/png", "image/jpeg"])
       else
-        result.response.should eq(JSON.parse(%({"result":{"status":"ok"}})))
-        result.parts.not_nil!.map(&.inline_data.not_nil!.data).should eq(["image-data"])
+        result["response"].should eq(JSON.parse(%({"result":{"status":"ok"}})))
+        images.map(&.["data"].as_s).should eq(["image-data"])
       end
-      result.parts.not_nil!.each { |part| part.inline_data.not_nil!.display_name.should be_nil }
+      images.each { |part| part["displayName"]?.should be_nil }
     end
   end
 end
