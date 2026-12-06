@@ -7,11 +7,10 @@ require "log/spec"
 # sections as they serialize, and its extras read from a recorded Chat reply and
 # from built Responses bodies.
 #
-# Two upstream cells do not land here and stay registered in
-# `plans/v44.md`: the model-fact body check (it needs `check_body` and
-# `catalog_refusals` from `providers/openai/options.rs`, a later slice of this
-# phase) and the extras of a recorded **stream** (they need the one `raw` shape,
-# which is Phase 5's).
+# One upstream cell does not land here and stays registered in `plans/v44.md`:
+# the extras of a recorded **stream** (they need the one `raw` shape, which is
+# Phase 5's). The model-fact body check landed with 8H, in
+# `spec/crig/providers/openai/options_check_spec.cr`.
 private alias StubExt = Crig::Providers::OpenAI::Extension
 private alias StubOptions = Crig::Providers::OpenAI::OpenAiOptions
 private alias StubShared = Crig::Providers::OpenAI::OpenAiShared

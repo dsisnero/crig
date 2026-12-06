@@ -1,3 +1,4 @@
+require "../options_check"
 require "./responses_input"
 require "./responses_tool_choice"
 
@@ -30,6 +31,9 @@ module Crig::Providers::OpenAI
         included << cipher unless included.includes?(cipher)
         body["include"] = JSON::Any.new(included)
       end
+      # OpenAI's catalog refusals read the final body, after every rewrite, as
+      # upstream's `check_body` does.
+      body = OptionsCheck.check_body(@wire, request, body, OptionsCheck::Endpoint::Responses)
       JSON::Any.new(body)
     end
 

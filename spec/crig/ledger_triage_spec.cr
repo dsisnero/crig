@@ -397,7 +397,8 @@ require "../spec_helper"
 # Then 257 -> 255 with feature 8F: the two Responses WebSocket cells the raw
 # parser made portable.
 # Then 255 -> 253 with feature 8G: the raw-capture and media-matrix cells.
-private LEDGER_UNTRIAGED_LIMIT = 253
+# Then 253 -> 241 with feature 8H: the OpenAI body-check cells.
+private LEDGER_UNTRIAGED_LIMIT = 241
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -13,6 +13,7 @@ require "./projection"
 require "./replay_target"
 require "./history_encoder"
 require "./body"
+require "../../options_check"
 require "../sub_route"
 require "../dialects"
 require "../../completion"
@@ -225,6 +226,11 @@ module Crig
                 merged = Crig::Completion::Options::FinalBody.request_params(self, request) { |_input| base_body }
                 body = JSON.parse(merged.into_body)
               end
+              # OpenAI's catalog refusals read the final body, after every merge
+              # (additional_params included), as upstream's `check_body` does.
+              body = JSON::Any.new(
+                OptionsCheck.check_body(self, request, body.as_h, OptionsCheck::Endpoint::ChatCompletions)
+              )
               Crig::Providers::Internal.trace_json(
                 Crig::Providers::Internal::LogTarget::Completions,
                 "OpenAI Chat Completions request",

@@ -229,6 +229,94 @@ module Crig
           upper[key]?
         end
 
+        # A part of a final body that a model's catalog entry says the API
+        # rejects: a top-level body key, or `tools` for the request's tools, and
+        # why. Found on the final body, because `additional_params` can set the
+        # same keys.
+        struct CatalogRefusal
+          getter field : String
+          getter reason : String
+
+          def initialize(@field : String, @reason : String)
+          end
+        end
+
+        # `body` after the refusals `wire`'s model entry makes of it (upstream
+        # `catalog_refusals`). A request that sets no generation options is sent
+        # as built, and the provider decides. Otherwise each refusal goes through
+        # the request's policy under the name of its body key: an error under
+        # `OnUnsupported::Error`; under `OnUnsupported::Ignore` a warning, and a
+        # field rig wrote from a typed source is left out of the body. A key whose
+        # value `additional_params` sets, and the request's `tools`, are sent as
+        # written.
+        #
+        # Upstream takes a `FinalBody`; the port's encoders hold the merged body
+        # as a hash at the point of the check (the Responses rewrites run on it
+        # there), so this is the same policy over that shape.
+        def self.catalog_refusals(
+          wire : Mapper,
+          request : Request::CompletionRequest,
+          body : Hash(String, JSON::Any),
+          refusals : Array(CatalogRefusal),
+        ) : Hash(String, JSON::Any)
+          provider = wire.describe.name
+          model = model_of(wire, request)
+          if request.options.default?
+            refusals.each do |refusal|
+              Log.debug do
+                "option=#{refusal.field} provider=#{provider} model=#{model}: " \
+                "catalog refusal not applied: the request sets no generation options"
+              end
+            end
+            return body
+          end
+          refusals.each do |refusal|
+            case request.options.unsupported_policy
+            in .error?
+              raise Crig::EncodeError.unsupported(
+                UnsupportedOption.new(refusal.field, provider, model, refusal.reason),
+              )
+            in .ignore?
+            end
+            # A field rig wrote from a typed source is the request's own field, a
+            # mapped option's send or a provider option; anything else in the body
+            # came from the caller's raw parameters and is sent as written. The
+            # port's preparation folds those layers into `additional_params`, so
+            # the caller's own key is no longer separable there; a raw value
+            # identical to the typed one then reads as typed (documented
+            # divergence — every pinned cell uses distinct values).
+            written = typed_value(wire, request, refusal.field)
+            typed = refusal.field != "tools" && !written.nil? && body[refusal.field]? == written
+            body.delete(refusal.field) if typed
+            written = typed ? "option skipped: the model's catalog entry refuses it" : "catalog refusal ignored: sent as written"
+            Log.warn do
+              "option=#{refusal.field} provider=#{provider} model=#{model} " \
+              "reason=#{refusal.reason}: #{written}"
+            end
+          end
+          body
+        end
+
+        # The value rig wrote for `field` from a typed source, or nil when rig wrote
+        # none: the request's own field, a mapped option's send, or a provider
+        # option. See `CatalogRefusal`.
+        private def self.typed_value(
+          wire : Mapper,
+          request : Request::CompletionRequest,
+          field : String,
+        ) : JSON::Any?
+          if field == "temperature"
+            return request.temperature.try { |value| JSON::Any.new(value) }
+          end
+          wire.map_options(request, request.options.fields).slots.each do |(_, mapping)|
+            next unless sent = mapping.sent_value.try(&.as_h?)
+            next unless sent.has_key?(field)
+
+            return sent[field]?
+          end
+          provider_layer(wire, request).fields[field]?
+        end
+
         # The model `request` addresses on `wire`.
         def self.model_of(wire : Mapper, request : Request::CompletionRequest) : String
           model = request.model

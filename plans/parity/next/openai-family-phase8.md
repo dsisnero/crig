@@ -1,6 +1,6 @@
 # Phase 8 record: the OpenAI family
 
-**Status: 8A–8G complete (2026-12-05). The phase's registered deferrals
+**Status: 8A–8H complete (2026-12-05). The phase's registered deferrals
 remain.** Pin: rig-core v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
 
@@ -171,6 +171,10 @@ The deferral's two halves:
 
 ## Evidence
 
+- Gates at the 8H commit: `make format`, `make lint` (793 files), `make test` (5,490 examples), `make inventory`
+  (4,066 rows; 3,654 ported / 167 divergences / 245 missing; ceiling 241), plus
+  `crystal build src/crig.cr --no-codegen`.
+- 8H spec: `spec/crig/providers/openai/options_check_spec.cr` (12 cells).
 - Gates at the 8G commit: `make format`, `make lint` (792 files), `make test` (5,478 examples), `make inventory`
   (4,066 rows; 3,642 ported / 167 divergences / 257 missing; ceiling 253), plus
   `crystal build src/crig.cr --no-codegen`.
