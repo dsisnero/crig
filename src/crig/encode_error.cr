@@ -35,6 +35,12 @@ module Crig
       new(ProviderError.request(reason))
     end
 
+    # The refused option, when this encode failure is a refusal (upstream
+    # `EncodeError::unsupported_option`).
+    def unsupported_option : Crig::Completion::Options::UnsupportedOption?
+      @provider_error.unsupported_option
+    end
+
     # The request failure this becomes (upstream's
     # `From<EncodeError> for ProviderError`).
     def into_provider_error : ProviderError

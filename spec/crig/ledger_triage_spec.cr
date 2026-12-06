@@ -416,7 +416,9 @@ require "../spec_helper"
 # Groq, Doubleword and Hyperbolic.
 # Then 150 -> 144 with 11D: the OpenAI embedding reply usage rows, which name the
 # shared `OpenAIUsage` and its normalization.
-private LEDGER_UNTRIAGED_LIMIT = 144
+# Then 144 -> 139 with 12A: the error vocabulary's refused-option reader and the
+# tool report round trip.
+private LEDGER_UNTRIAGED_LIMIT = 139
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -1,5 +1,16 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 12: feature 12A lands the error vocabulary and the tool report round trip.
+> `EncodeError#unsupported_option` reads a refused option back (nil when the
+> failure is not a refusal), and `ToolExecutionError.from_report` rebuilds a
+> failure from a report: a tool report keeps its kind, every other dispatch kind
+> maps onto the tool vocabulary, the retry verdict/code/status/refusal ride
+> along, and the report stays reachable (`#reported_source`); the constructor
+> now presents its message to the model. Cells: `spec/crig/encode_error_spec.cr`,
+> `spec/crig/tool/error_report_spec.cr`. Gates: 779 lint files, 5,511 examples,
+> 4,066 rows (3,759 ported / 140 missing; ceiling 139). Next: the `ToolName`
+> carriers.
+>
 > Phase 11: feature 11D closes the phase. The six OpenAI embedding-reply usage
 > rows name the shared `OpenAIUsage` and its normalization (pinned by
 > `wire/embedding_wire_spec.cr` and `chat_usage_spec.cr`), and #2663's direction
@@ -333,7 +344,7 @@ Phases 7–14.
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
-| 12 | Tools, media contents, errors and JSON utilities | not started |
+| 12 | Tools, media contents, errors and JSON utilities | **in progress** — `Tool::Result` and the error vocabulary are complete (12A: the refused-option reader, `from_report` with the dispatch-kind mapping, the report round trip); open: the `ToolName` carriers, the tool context/output/portable shapes, the media constructors, and the JSON helpers |
 | 13 | Vector stores, embeddings and loaders | not started |
 | 14 | Observe, telemetry, serve and effect | not started |
 | 15 | Non-core companion crates: scope decisions | not started |

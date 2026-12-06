@@ -4,6 +4,18 @@ require "../error_report"
 
 module Crig
   module Tool
+    # The report a rebuilt failure keeps as its source (upstream's
+    # `ToolExecutionError::from(ErrorReport)` sets `source = report`). Crystal
+    # has no `downcast_ref`, so this wrapper is how the report stays reachable
+    # without a second `report` field.
+    class ReportedFailure < Exception
+      getter report : Crig::ErrorReport
+
+      def initialize(@report : Crig::ErrorReport)
+        super(@report.message)
+      end
+    end
+
     struct ToolExecutionError
       getter kind : ToolErrorKind
       getter message : String
@@ -29,6 +41,9 @@ module Crig
       )
         @kind = kind
         @retryable = retryable
+        # Upstream's constructor presents the message to the model unless a
+        # caller supplies something safer.
+        @model_output ||= ToolOutput.text(@message)
       end
 
       private def self.with_defaults(kind : ToolErrorKind, message : String, refusal : Bool = false) : self
@@ -82,6 +97,42 @@ module Crig
 
       def self.from_error(error : Exception) : self
         other(error.message || "unknown error").redact_model_feedback.with_source(error)
+      end
+
+      # A failure rebuilt from a report (upstream `From<ErrorReport> for
+      # ToolExecutionError`): a tool report keeps its own kind, any other report
+      # maps its classification onto the tool vocabulary, the retry verdict and
+      # the code/status ride along, and the report itself stays the failure's
+      # source (`#reported_source`).
+      def self.from_report(report : Crig::ErrorReport) : self
+        kind = case report.kind
+               in .tool?                          then report.tool_kind || ToolErrorKind::Other
+               in .timeout?                       then ToolErrorKind::Timeout
+               in .cancelled?                     then ToolErrorKind::Cancelled
+               in .denied?                        then ToolErrorKind::PermissionDenied
+               in .handler_unavailable?           then ToolErrorKind::NotFound
+               in .http?                          then ToolErrorKind::Network
+               in .provider?, .provider_response? then ToolErrorKind::Provider
+               in .json?, .url?, .request?, .response?, .memory_backend?,
+                  .memory_policy?, .internal?, .bus_closed?, .divergence?, .other?
+                 ToolErrorKind::Other
+               end
+        error = report.refusal ? refused(report.message) : new(kind, report.message)
+        error = error.with_retryable(report.retryable)
+        if code = report.code
+          error = error.with_code(code)
+        end
+        if status = report.http_status
+          error = error.with_http_status(status)
+        end
+        error.with_source(ReportedFailure.new(report))
+      end
+
+      # The report this failure was rebuilt from, when it was (upstream's
+      # `source.downcast_ref::<ErrorReport>()`). Nil for a failure that arose in
+      # a tool.
+      def reported_source : Crig::ErrorReport?
+        @source.as?(ReportedFailure).try(&.report)
       end
 
       def model_feedback : String?

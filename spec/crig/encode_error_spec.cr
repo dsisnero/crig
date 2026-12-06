@@ -20,6 +20,24 @@ describe Crig::EncodeError do
     provider_error.report.kind.should eq(Crig::ErrorKind::Request)
   end
 
+  # upstream `an_unsupported_option_is_read_back_from_the_encode_error`
+  it "reads a refused option back from the encode error" do
+    refusal = Crig::Completion::Options::UnsupportedOption.new(
+      "cache", "deepseek", "deepseek-v4", "no cache",
+    )
+    error = Crig::EncodeError.unsupported(refusal)
+
+    error.unsupported_option.should eq(refusal)
+    Crig::EncodeError.request("other").unsupported_option.should be_nil
+
+    provider_error = error.into_provider_error
+    provider_error.kind.should eq(Crig::ErrorKind::Request)
+    provider_error.unsupported_option.should eq(refusal)
+    provider_error.message.should eq(
+      "RequestError: `cache` is not supported by deepseek model `deepseek-v4`: no cache",
+    )
+  end
+
   it "keeps the reason it wrapped" do
     inner = Exception.new("document")
     provider_error = Crig::EncodeError.request(Exception.new("backend failed", cause: inner))

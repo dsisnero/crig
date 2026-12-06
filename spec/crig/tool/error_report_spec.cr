@@ -87,6 +87,53 @@ describe Crig::Tool::ToolExecutionError do
     restored.to_json.should eq(report.to_json)
   end
 
+  # upstream `tool_error_survives_a_report_round_trip`
+  it "survives a report round trip" do
+    original = Crig::Tool::ToolExecutionError.rate_limited("slow down")
+      .with_retryable(false)
+      .with_code("quota")
+      .with_http_status(429)
+    back = Crig::Tool::ToolExecutionError.from_report(original.report)
+
+    back.kind.should eq(Crig::Tool::ToolErrorKind::RateLimited)
+    back.message.should eq("slow down")
+    back.model_feedback.should eq("slow down")
+    back.retryable.should eq(false)
+    back.code.should eq("quota")
+    back.http_status.should eq(429)
+    back.refusal?.should be_false
+    # The report stays reachable as the failure's source (upstream's
+    # `downcast_ref::<ErrorReport>`).
+    back.reported_source.try(&.kind).should eq(Crig::ErrorKind::Tool)
+    back.reported_source.try(&.tool_kind).should eq(Crig::Tool::ToolErrorKind::RateLimited)
+
+    refused = Crig::Tool::ToolExecutionError.from_report(
+      Crig::Tool::ToolExecutionError.refused("no").report,
+    )
+    refused.refusal?.should be_true
+    refused.kind.should eq(Crig::Tool::ToolErrorKind::PermissionDenied)
+  end
+
+  # upstream `dispatch_report_kinds_map_to_tool_kinds`
+  it "maps each dispatch report kind to its tool kind" do
+    {
+      Crig::ErrorKind::Timeout            => Crig::Tool::ToolErrorKind::Timeout,
+      Crig::ErrorKind::Cancelled          => Crig::Tool::ToolErrorKind::Cancelled,
+      Crig::ErrorKind::Denied             => Crig::Tool::ToolErrorKind::PermissionDenied,
+      Crig::ErrorKind::HandlerUnavailable => Crig::Tool::ToolErrorKind::NotFound,
+      Crig::ErrorKind::Http               => Crig::Tool::ToolErrorKind::Network,
+      Crig::ErrorKind::ProviderResponse   => Crig::Tool::ToolErrorKind::Provider,
+      Crig::ErrorKind::Internal           => Crig::Tool::ToolErrorKind::Other,
+    }.each do |kind, expected|
+      error = Crig::Tool::ToolExecutionError.from_report(
+        Crig::ErrorReport.new(kind, "failed").with_retryable(true),
+      )
+
+      error.kind.should eq(expected)
+      error.retryable.should eq(true)
+    end
+  end
+
   it "refuses a tool report that names no tool kind" do
     expect_raises(ArgumentError, /tool kind/) do
       Crig::ErrorReport.new(Crig::ErrorKind::Tool, "nameless")
