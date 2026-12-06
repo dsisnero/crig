@@ -107,9 +107,9 @@ module Crig::Providers::OpenAI
     end
 
     private def self.reported_cost(usage : JSON::Any) : C::Cost?
-      ticks = value(usage, "cost_in_usd_ticks").try(&.as_i?).try { |count| count >= 0 ? count : nil }
+      ticks = Crig::JSONUtils.lenient_u64(value(usage, "cost_in_usd_ticks"))
       cost = value(usage, "cost")
-      total = ticks ? ticks.to_f64 / 1e10 : cost.try { |amount| amount.as_f? || amount.as_i?.try(&.to_f64) }
+      total = ticks ? ticks.to_f64 / 1e10 : cost.try { |amount| amount.as_f? || amount.as_i64?.try(&.to_f64) }
       C::Cost.from_total(total) if total && total.finite?
     end
   end

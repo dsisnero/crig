@@ -284,81 +284,27 @@ describe Crig::Providers::OpenAI::ResponsesCompletionModel do
     model.model.should eq("gpt-test")
   end
 
-  it "emits the item's summaries as reasoning text and keeps the item for replay" do
-    summary = [
-      Crig::Providers::OpenAI::ReasoningSummary.new("step 1"),
-      Crig::Providers::OpenAI::ReasoningSummary.new("step 2"),
-    ]
+  it "reads a reasoning item's summaries as its text" do
+    item = JSON.parse(%({"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"step 1"},{"type":"summary_text","text":"step 2"}],"encrypted_content":"enc_blob"}))
 
-    reasoning = Crig::Providers::OpenAI::OutputReasoning.new("rs_1", summary, encrypted_content: "enc_blob")
-    block = reasoning.to_completion_content
+    Crig::Providers::OpenAI::ResponsesNative.text(item).should eq("step 1\n\nstep 2")
+    # The item itself is untouched, so a replay sends it as it arrived (the
+    # replay specs pin that side).
+    item["id"].as_s.should eq("rs_1")
+    item["encrypted_content"].as_s.should eq("enc_blob")
 
-    # One canonical block, carrying the item's text and the item itself.
-    block.kind.reasoning?.should be_true
-    block.reasoning.not_nil!.text.should eq("step 1\n\nstep 2")
-    block.native_item.not_nil!["id"].as_s.should eq("rs_1")
-    block.native_item.not_nil!["encrypted_content"].as_s.should eq("enc_blob")
-  end
-
-  it "emits summary-only reasoning when encrypted content is absent" do
-    summary = [Crig::Providers::OpenAI::ReasoningSummary.new("only summary")]
-    reasoning = Crig::Providers::OpenAI::OutputReasoning.new("rs_2", summary)
-    block = reasoning.to_completion_content
-
-    block.reasoning.not_nil!.text.should eq("only summary")
-    block.native_item.not_nil!["id"].as_s.should eq("rs_2")
+    summary_only = JSON.parse(%({"type":"reasoning","id":"rs_2","summary":[{"type":"summary_text","text":"only summary"}]}))
+    Crig::Providers::OpenAI::ResponsesNative.text(summary_only).should eq("only summary")
   end
 end
 
-describe Crig::Providers::OpenAI::Reasoning do
-  it "builds reasoning helper values like upstream" do
-    reasoning = Crig::Providers::OpenAI::Reasoning.new
-      .with_effort(Crig::Providers::OpenAI::ReasoningEffort::High)
-      .with_summary_level(Crig::Providers::OpenAI::ReasoningSummaryLevel::Detailed)
-
-    reasoning.effort.should eq(Crig::Providers::OpenAI::ReasoningEffort::High)
-    reasoning.summary.should eq(Crig::Providers::OpenAI::ReasoningSummaryLevel::Detailed)
-    reasoning.to_json_value["effort"].as_s.should eq("high")
-    reasoning.to_json_value["summary"].as_s.should eq("detailed")
-  end
-end
-
-describe Crig::Providers::OpenAI::AdditionalParameters do
-  it "ensures reasoning requests include encrypted reasoning content" do
-    params = Crig::Providers::OpenAI::AdditionalParameters.from_json_value(
-      JSON.parse(%({
-        "reasoning":{"effort":"high"}
-      }))
-    ).ensure_reasoning_include
-
-    include_values = params.to_json_value["include"].as_a.map(&.as_s)
-    include_values.should eq(["reasoning.encrypted_content"])
-  end
-
-  it "parses typed additional parameter enums from OpenAI wire values" do
-    params = Crig::Providers::OpenAI::AdditionalParameters.from_json_value(
-      JSON.parse(%({
-        "truncation":"auto",
-        "service_tier":"flex",
-        "reasoning":{"effort":"high","summary":"detailed"}
-      }))
-    )
-
-    params.truncation.should eq(Crig::Providers::OpenAI::TruncationStrategy::Auto)
-    params.service_tier.should eq(Crig::Providers::OpenAI::OpenAIServiceTier::Flex)
-    params.reasoning.not_nil!.effort.should eq(Crig::Providers::OpenAI::ReasoningEffort::High)
-    params.reasoning.not_nil!.summary.should eq(Crig::Providers::OpenAI::ReasoningSummaryLevel::Detailed)
-  end
-
+describe Crig::Providers::OpenAI::TextConfig do
   it "keeps structured outputs in typed text config" do
-    params = Crig::Providers::OpenAI::AdditionalParameters.new.with_text(
-      Crig::Providers::OpenAI::TextConfig.structured_output(
-        "response_schema",
-        JSON.parse(%({"type":"object","properties":{"answer":{"type":"string"}}}))
-      )
-    )
+    text = Crig::Providers::OpenAI::TextConfig.structured_output(
+      "response_schema",
+      JSON.parse(%({"type":"object","properties":{"answer":{"type":"string"}}}))
+    ).to_json_value["format"]
 
-    text = params.to_json_value["text"]["format"]
     text["type"].as_s.should eq("json_schema")
     text["name"].as_s.should eq("response_schema")
   end
@@ -380,47 +326,6 @@ describe Crig::Providers::OpenAI::TextFormat do
     json["type"].as_s.should eq("json_schema")
     json["name"].as_s.should eq("response_schema")
     json["schema"]["properties"]["answer"]["type"].as_s.should eq("string")
-  end
-end
-
-describe Crig::Providers::OpenAI::CompletionResponsePayload do
-  it "parses typed response metadata and preserves additional parameters" do
-    payload = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(%({
-      "id":"resp_1",
-      "object":"response",
-      "created_at":1,
-      "status":"completed",
-      "model":"gpt-4o",
-      "output":[],
-      "tools":[],
-      "usage":{"input_tokens":1,"output_tokens":2,"total_tokens":3},
-      "service_tier":"flex"
-    }))
-
-    payload.object.should eq(Crig::Providers::OpenAI::ResponseObject::Response)
-    payload.status.should eq(Crig::Providers::OpenAI::ResponseStatus::Completed)
-    payload.usage.not_nil!.total_tokens.should eq(3)
-    payload.additional_parameters["service_tier"].as_s.should eq("flex")
-  end
-end
-
-describe Crig::Providers::OpenAI::Output do
-end
-
-describe Crig::Providers::OpenAI::OutputReasoning do
-  it "converts typed output reasoning into core reasoning content" do
-    output = Crig::Providers::OpenAI::OutputReasoning.new(
-      "rs_2",
-      [Crig::Providers::OpenAI::ReasoningSummary.new("step 2")],
-      encrypted_content: "enc_2",
-      status: Crig::Providers::OpenAI::ToolStatus::Completed,
-    )
-
-    block = output.to_completion_content
-    reasoning = block.reasoning.not_nil!
-    reasoning.text.should eq("step 2")
-    block.native_item.not_nil!["id"].as_s.should eq("rs_2")
-    block.native_item.not_nil!["encrypted_content"].as_s.should eq("enc_2")
   end
 end
 
@@ -571,14 +476,6 @@ describe Crig::Providers::OpenAI::ResponsesToolDefinition do
     response_tool = Crig::Providers::OpenAI::ResponsesToolDefinition.strict_function(tool.name.to_s, tool.description, tool.parameters)
 
     all_object_schemas_strict.call(response_tool.parameters).should be_true
-  end
-end
-
-describe Crig::Providers::OpenAI::ToolStatus do
-  it "serializes all currently tracked OpenAI tool statuses" do
-    Crig::Providers::OpenAI::ToolStatus::InProgress.to_wire.should eq("in_progress")
-    Crig::Providers::OpenAI::ToolStatus::Completed.to_wire.should eq("completed")
-    Crig::Providers::OpenAI::ToolStatus::Incomplete.to_wire.should eq("incomplete")
   end
 end
 

@@ -10,10 +10,10 @@ module Crig
       #
       # The enums upstream declares here already exist in this namespace for the
       # Responses wire, so the port reuses them instead of adding a second
-      # spelling: `ReasoningSummary` is the port's `ReasoningSummaryLevel` (the
-      # name `ReasoningSummary` is the reply's own summary item), `Truncation` is
-      # `TruncationStrategy`, and `Include`/`ReasoningMode`/`ReasoningContext` are
-      # the existing types, widened here by the members v0.44 added.
+      # spelling: upstream's `ReasoningSummary` is the port's
+      # `ReasoningSummaryLevel`, `Truncation` is `TruncationStrategy`, and
+      # `Include`/`ReasoningMode`/`ReasoningContext` are the existing types,
+      # widened here by the members v0.44 added.
       struct OpenAiResponsesOptions
         # `reasoning.summary`, `.mode` and `.context`, merged beside the
         # `reasoning.effort` that a generation option sends.

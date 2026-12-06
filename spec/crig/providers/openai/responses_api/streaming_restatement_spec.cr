@@ -136,22 +136,10 @@ module Crig::Providers::OpenAI
   end
 
   describe ResponsesCompletionModel do
-    # Ported from `responses_api/stateless_replay_tests.rs`
-    # (`output_message_phase_decodes_and_is_absent_by_default`).
-    describe "output message phase (upstream #2269)" do
-      it "decodes a message's phase, and omits an absent one from the wire" do
-        phased = OutputMessage.from_json(%({
-          "id":"msg_1","role":"assistant","status":"completed","content":[],"phase":"final_answer"
-        }))
-        phased.phase.should eq("final_answer")
-
-        bare = OutputMessage.from_json(%({
-          "id":"msg_1","role":"assistant","status":"completed","content":[]
-        }))
-        bare.phase.should be_nil
-        JSON.parse(bare.to_json).as_h.has_key?("phase").should be_false
-      end
-    end
+    # The typed `OutputMessage` decode retired with the spec-pinned document
+    # cluster; a message's phase is preserved and replayed from its native item
+    # (`responses_codex_replay_spec`/`responses_azure_replay_spec`), which is the
+    # live path for the same fact.
 
     describe "terminal restatements and item identity (upstream #2639)" do
       it "merges the terminal body's text when no delta delivered it" do

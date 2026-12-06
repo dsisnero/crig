@@ -66,10 +66,9 @@ describe Crig::Providers::ChatGPT do
         raw.should eq(JSON.parse(terminal.as(String)))
         raw["service_tier"].as_s.should eq("default")
 
-        # And the typed model reads the capture back, which is what a replay
-        # does.
-        typed = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(raw.to_json)
-        typed.id.should eq("resp_chatgpt_raw")
+        # The capture reads back as the document a replay sends: its identity
+        # and usage survive a round trip.
+        JSON.parse(raw.to_json)["id"].as_s.should eq("resp_chatgpt_raw")
 
         response.choice.compact_map(&.text).map(&.text).should eq(["hi"])
         if raw["output"].as_a.empty?

@@ -21,67 +21,60 @@ private def openai_responses_metadata_body(top_p : String = %({"value":0.95})) :
   JSON
 end
 
-private def openai_responses_metadata_parameters(body : String) : Crig::Providers::OpenAI::AdditionalParameters
-  payload = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(body)
-  Crig::Providers::OpenAI::AdditionalParameters.from_json_value(payload.additional_parameters)
+private def openai_responses_metadata_decode(body : String) : Crig::Completion::CompletionResponse(JSON::Any)
+  wire = Crig::Providers::OpenAI::OpenAIConfig
+    .with_key(Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "key")
+    .responses("gpt-5.4")
+  request = Crig::Completion::Request::CompletionRequest.new(
+    chat_history: [Crig::Completion::Message.user("hi")],
+  )
+  prepared = Crig::Operation::Completion.new.prepare(request, wire.describe)
+  Crig::Providers::OpenAI.decode_terminal_response(wire, prepared, JSON.parse(body))
 end
 
 describe "OpenAI Responses lenient metadata decode (upstream #2483, #2493, #2531)" do
   it "tolerates an object-shaped top_p without discarding the response" do
-    payload = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(
-      openai_responses_metadata_body
-    )
-    parameters = Crig::Providers::OpenAI::AdditionalParameters.from_json_value(
-      payload.additional_parameters
-    )
+    response = openai_responses_metadata_decode(openai_responses_metadata_body)
 
-    parameters.top_p.should be_nil
-    parameters.service_tier.not_nil!.to_wire.should eq("default")
-    function_call = payload.output.first.function_call
-    function_call.should_not be_nil
-    function_call.not_nil!.name.should eq("get_weather")
-    payload.usage.not_nil!.total_tokens.should eq(15)
+    # The mistyped field is the provider's own value in the document; the
+    # reply's content and usage still fold.
+    response.raw["top_p"]["value"].as_f.should eq(0.95)
+    function_call = response.choice.compact_map(&.tool_call).first
+    function_call.function.name.should eq("get_weather")
+    response.usage.total_tokens.should eq(15)
   end
 
-  it "decodes a numeric top_p" do
-    payload = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(
-      openai_responses_metadata_body(%(0.95))
-    )
-    parameters = Crig::Providers::OpenAI::AdditionalParameters.from_json_value(
-      payload.additional_parameters
-    )
+  it "reads a numeric top_p off the reply document" do
+    response = openai_responses_metadata_decode(openai_responses_metadata_body(%(0.95)))
 
-    parameters.top_p.should eq(0.95)
-    payload.output.first.function_call.should_not be_nil
+    response.raw["top_p"].as_f.should eq(0.95)
+    response.choice.compact_map(&.tool_call).size.should eq(1)
   end
 
-  it "drops only the mistyped metadata key" do
+  it "keeps a mistyped field beside the ones that decode" do
     body = %({
       "id":"resp_123","object":"response","created_at":0,"status":"completed",
       "model":"MiniMax-M2","store":"not-a-bool","top_p":0.5,
       "prompt_cache_key":"cache-1","output":[]
     })
-    parameters = openai_responses_metadata_parameters(body)
+    response = openai_responses_metadata_decode(body)
 
-    parameters.store.should be_nil
-    parameters.top_p.should eq(0.5)
-    parameters.prompt_cache_key.should eq("cache-1")
+    response.raw["store"].as_s.should eq("not-a-bool")
+    response.raw["top_p"].as_f.should eq(0.5)
+    response.raw["prompt_cache_key"].as_s.should eq("cache-1")
+    response.choice.should be_empty
   end
 
-  it "round-trips the echoed metadata it decoded" do
+  it "keeps the reply's own metadata verbatim" do
     body = %({
       "id":"resp_123","object":"response","created_at":0,"status":"completed",
       "model":"MiniMax-M2","top_p":1.0,"store":true,"metadata":{"k":"v"},
       "service_tier":"default","output":[],"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15}
     })
-    payload = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(body)
-    serialized = payload.to_json_value
+    response = openai_responses_metadata_decode(body)
 
-    serialized["top_p"].should eq(JSON.parse("1.0"))
-    serialized["store"].should eq(JSON.parse("true"))
-    serialized["metadata"].should eq(JSON.parse(%({"k":"v"})))
-    serialized["service_tier"].should eq(JSON.parse(%("default")))
-    serialized["model"].should eq(JSON.parse(%("MiniMax-M2")))
+    response.raw.should eq(JSON.parse(body))
+    response.usage.total_tokens.should eq(15)
   end
 end
 

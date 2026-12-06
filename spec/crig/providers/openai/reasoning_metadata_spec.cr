@@ -1,91 +1,53 @@
 require "../../../spec_helper"
 
-module Crig::Providers::OpenAI
-  describe "Responses API reasoning metadata" do
-    it "exposes object-shaped reasoning metadata" do
-      json = JSON.parse(%({
-        "id": "resp_1",
-        "object": "response",
-        "created_at": 0,
-        "status": "completed",
-        "model": "gpt-5.6",
-        "output": [],
-        "tools": [],
-        "reasoning": {"effort": "low", "summary": [{"type": "summary_text", "text": "step 1"}]}
-      }))
-      payload = CompletionResponsePayload.from_json(json.to_json)
-      metadata = payload.reasoning_metadata
-      metadata.should be_truthy
-      metadata.not_nil!["effort"].as_s.should eq("low")
-    end
+# A Responses reply's top-level `reasoning` value is metadata the reply document
+# keeps. It never becomes assistant content: the native decoder builds reasoning
+# blocks from the `output` items alone, and the raw document states the value as
+# the provider sent it.
+private def openai_reasoning_metadata_reply(reasoning : String) : String
+  %({"id":"resp_1","object":"response","status":"completed","model":"gpt-5.4","reasoning":#{reasoning},"output":[{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","annotations":[],"text":"done"}]}]})
+end
 
-    it "exposes string-shaped reasoning" do
-      json = JSON.parse(%({
-        "id": "resp_1",
-        "object": "response",
-        "created_at": 0,
-        "status": "completed",
-        "model": "gpt-5.6",
-        "output": [],
-        "tools": [],
-        "reasoning": "step by step reasoning"
-      }))
-      payload = CompletionResponsePayload.from_json(json.to_json)
-      payload.reasoning_metadata.should be_nil
-      payload.provider_reasoning.should eq("step by step reasoning")
-    end
+private def openai_reasoning_metadata_decode(reasoning : String) : Crig::Completion::CompletionResponse(JSON::Any)
+  body = openai_reasoning_metadata_reply(reasoning)
+  wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+    Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "key").responses("gpt-5.4")
+  driver = Crig::Driver::Model.new(
+    wire,
+    WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(body)], document: JSON.parse(body)),
+  )
+  driver.call(Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q")]))
+end
 
-    it "returns nil when reasoning field is absent" do
-      json = JSON.parse(%({
-        "id": "resp_1",
-        "object": "response",
-        "created_at": 0,
-        "status": "completed",
-        "model": "gpt-5.6",
-        "output": [],
-        "tools": []
-      }))
-      payload = CompletionResponsePayload.from_json(json.to_json)
-      payload.reasoning_metadata.should be_nil
-    end
+describe "Responses API reasoning metadata" do
+  it "keeps an object-shaped value in the raw document without making it content" do
+    response = openai_reasoning_metadata_decode(%({"effort":"low","summary":[{"type":"summary_text","text":"step 1"}]}))
 
-    it "retains future object-shaped reasoning metadata without making it assistant text" do
-      metadata = %({"context":"future_context","effort":"ultra","summary":null,"future_control":{"depth":3}})
-      payload = CompletionResponsePayload.from_json(%({
-        "id":"resp_1","object":"response","created_at":0,"status":"completed","model":"future-model",
-        "reasoning":#{metadata},"output":[{"type":"message","id":"msg_1","status":"completed","role":"assistant",
-          "content":[{"type":"output_text","annotations":[],"text":"done"}]}],"tools":[]
-      }))
+    response.choice.count(&.kind.reasoning?).should eq(0)
+    response.raw_response["reasoning"]["effort"].as_s.should eq("low")
+  end
 
-      payload.reasoning_metadata.not_nil!.to_json.should eq(metadata)
-      payload.provider_reasoning.should be_nil
-      payload.to_json_value["reasoning"].to_json.should eq(metadata)
-    end
+  it "reads a string-shaped value as the reply's reasoning when it states no item" do
+    response = openai_reasoning_metadata_decode(%("step by step reasoning"))
 
-    it "drops unsupported top-level reasoning shapes on response serialization" do
-      {"null", "[\"unexpected\"]", "42", "true"}.each do |reasoning|
-        payload = CompletionResponsePayload.from_json(%({
-          "id":"resp_1","object":"response","created_at":0,"status":"completed","model":"compatible-model",
-          "reasoning":#{reasoning},"output":[],"tools":[]
-        }))
+    # The decoder folds a top-level string into one reasoning block (the
+    # provider stated its reasoning as text), and the document keeps it.
+    response.choice.compact_map(&.reasoning).map(&.text).should eq(["step by step reasoning"])
+    response.raw_response["reasoning"].as_s.should eq("step by step reasoning")
+  end
 
-        payload.provider_reasoning.should be_nil
-        payload.reasoning_metadata.should be_nil
-        payload.to_json_value.as_h.has_key?("reasoning").should be_false
-      end
-    end
+  it "does not duplicate a top-level string beside a structured reasoning item" do
+    body = %({"id":"resp_1","object":"response","status":"completed","model":"gpt-5.4","reasoning":"provider top-level text","output":[{"type":"reasoning","id":"rs_123","summary":[{"type":"summary_text","text":"structured summary"}]},{"type":"message","id":"msg_1","status":"completed","role":"assistant","content":[{"type":"output_text","annotations":[],"text":"done"}]}]})
+    wire = Crig::Providers::OpenAI::OpenAIConfig.with_key(
+      Crig::Providers::OpenAI::Wire::Dialects::OPENAI, "key").responses("gpt-5.4")
+    driver = Crig::Driver::Model.new(
+      wire,
+      WireSpecLocalTransport.new([Crig::HttpClient::WireFrame.text(body)], document: JSON.parse(body)),
+    )
+    response = driver.call(Crig::Completion::Request::CompletionRequest.new(chat_history: [Crig::Completion::Message.user("q")]))
 
-    it "does not duplicate a provider reasoning string when structured reasoning is present" do
-      payload = CompletionResponsePayload.from_json(%({
-        "id":"resp_1","object":"response","created_at":0,"status":"completed","model":"gpt-5.4",
-        "reasoning":"provider top-level text","output":[
-          {"type":"reasoning","id":"rs_123","summary":[{"type":"summary_text","text":"structured summary"}]},
-          {"type":"message","id":"msg_1","status":"completed","role":"assistant",
-           "content":[{"type":"output_text","annotations":[],"text":"done"}]}
-        ],"tools":[]
-      }))
-
-      payload.output.count(&.kind.reasoning?).should eq(1)
-    end
+    response.choice.count(&.kind.reasoning?).should eq(1)
+    response.choice.compact_map(&.reasoning).map(&.text).should eq(["structured summary"])
+    response.raw_response["reasoning"].as_s.should eq("provider top-level text")
   end
 end

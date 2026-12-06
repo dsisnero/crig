@@ -47,15 +47,17 @@ describe "OpenAI Responses top-level reasoning" do
     Crig::Completion.turn_delivered_no_answer(response.choice).should be_true
   end
 
-  it "treats null response metadata as an empty map" do
-    payload = Crig::Providers::OpenAI::CompletionResponsePayload.from_json(%({
+  it "accepts a reply whose metadata is null" do
+    response = top_level_reasoning_response(%({
       "id":"resp_123","object":"response","created_at":0,"status":"completed","model":"compatible-model",
-      "metadata":null,"output":[],"tools":[]
+      "metadata":null,"output":[{
+        "type":"message","id":"msg_123","status":"completed","role":"assistant",
+        "content":[{"type":"output_text","annotations":[],"text":"done"}]
+      }],"tools":[]
     }))
 
-    Crig::Providers::OpenAI::AdditionalParameters
-      .from_json_value(payload.additional_parameters)
-      .metadata
-      .should be_empty
+    # The null is the provider's own value, and the reply folds like any other.
+    response.raw["metadata"].raw.should be_nil
+    response.text.should eq("done")
   end
 end
