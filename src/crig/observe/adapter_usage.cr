@@ -6,25 +6,25 @@ module Crig
     # overlap (cached input is included in input where the provider does so).
     struct AdapterUsage
       # Input tokens, including cached input where the provider includes it.
-      getter input_tokens : Int64?
+      getter input_tokens : UInt64?
       # Output candidate tokens, as reported by the provider.
-      getter output_tokens : Int64?
+      getter output_tokens : UInt64?
       # Provider-reported total, not a sum of the other fields.
-      getter total_tokens : Int64?
+      getter total_tokens : UInt64?
       # Cached input tokens, when reported.
-      getter cached_input_tokens : Int64?
+      getter cached_input_tokens : UInt64?
       # Reasoning tokens, when reported separately.
-      getter reasoning_tokens : Int64?
+      getter reasoning_tokens : UInt64?
       # Provider tool-use input tokens, when reported separately.
-      getter tool_input_tokens : Int64?
+      getter tool_input_tokens : UInt64?
 
       def initialize(
-        @input_tokens : Int64? = nil,
-        @output_tokens : Int64? = nil,
-        @total_tokens : Int64? = nil,
-        @cached_input_tokens : Int64? = nil,
-        @reasoning_tokens : Int64? = nil,
-        @tool_input_tokens : Int64? = nil,
+        @input_tokens : UInt64? = nil,
+        @output_tokens : UInt64? = nil,
+        @total_tokens : UInt64? = nil,
+        @cached_input_tokens : UInt64? = nil,
+        @reasoning_tokens : UInt64? = nil,
+        @tool_input_tokens : UInt64? = nil,
       )
       end
 
@@ -44,13 +44,14 @@ module Crig
 
       def self.new(pull : JSON::PullParser) : self
         value = JSON::Any.new(pull).as_h
+        count = ->(key : String) { Crig::JSONUtils.lenient_u64(value[key]?) }
         new(
-          input_tokens: value["input_tokens"]?.try(&.as_i64?),
-          output_tokens: value["output_tokens"]?.try(&.as_i64?),
-          total_tokens: value["total_tokens"]?.try(&.as_i64?),
-          cached_input_tokens: value["cached_input_tokens"]?.try(&.as_i64?),
-          reasoning_tokens: value["reasoning_tokens"]?.try(&.as_i64?),
-          tool_input_tokens: value["tool_input_tokens"]?.try(&.as_i64?),
+          input_tokens: count.call("input_tokens"),
+          output_tokens: count.call("output_tokens"),
+          total_tokens: count.call("total_tokens"),
+          cached_input_tokens: count.call("cached_input_tokens"),
+          reasoning_tokens: count.call("reasoning_tokens"),
+          tool_input_tokens: count.call("tool_input_tokens"),
         )
       end
 

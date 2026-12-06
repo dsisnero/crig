@@ -79,18 +79,50 @@ module Crig
       JSON.parse(arguments)
     end
 
-    # A non-negative integer read from `value`, which may be a number or a
-    # numeric string (upstream `json_utils::Lenient::as_u64_lenient`). Absent,
-    # negative, fractional and non-numeric values read as none.
-    def self.lenient_u64(value : JSON::Any?) : Int64?
+    # `text` read as JSON, with an integer token that does not fit the signed
+    # range kept as its exact decimal string (upstream's `serde_json::Value`
+    # holds `u64`; Crystal's `JSON::Any` holds `Int64`, so the full-width value
+    # is kept as the digits its wire stated and a reader that accepts numeric
+    # strings — `#lenient_u64`, a provider's offset reader — reads it back
+    # exactly). Every other token, and every integer the signed range holds, is
+    # read as usual.
+    def self.parse_full_width(text : String) : JSON::Any
+      parse_full_width(JSON::PullParser.new(text))
+    end
+
+    private def self.parse_full_width(pull : JSON::PullParser) : JSON::Any
+      case pull.kind
+      when .begin_object?
+        object = {} of String => JSON::Any
+        pull.read_object { |key| object[key] = parse_full_width(pull) }
+        JSON::Any.new(object)
+      when .begin_array?
+        array = [] of JSON::Any
+        pull.read_array { array << parse_full_width(pull) }
+        JSON::Any.new(array)
+      when .int?
+        raw = pull.read_raw
+        JSON::Any.new(raw.to_i64? || raw)
+      else
+        JSON::Any.new(pull)
+      end
+    end
+
+    # An unsigned integer read from `value`, which may be a number or a numeric
+    # string (upstream `json_utils::Lenient::as_u64_lenient`). Absent, negative,
+    # fractional and non-numeric values read as none; an integral float past the
+    # unsigned range saturates at its maximum, as the pinned cast does.
+    def self.lenient_u64(value : JSON::Any?) : UInt64?
       return unless value
 
       if index = value.as_i64?
-        index >= 0 ? index.to_i64 : nil
+        index >= 0 ? index.to_u64 : nil
       elsif number = value.as_f?
-        number >= 0.0 && number.trunc == number ? number.to_i64 : nil
+        return unless number.finite? && number >= 0.0 && number.trunc == number
+
+        number >= UInt64::MAX.to_f64 ? UInt64::MAX : number.to_u64
       elsif text = value.as_s?
-        text.strip.to_i64?.try { |digits| digits >= 0 ? digits : nil }
+        text.strip.to_u64?
       end
     end
 

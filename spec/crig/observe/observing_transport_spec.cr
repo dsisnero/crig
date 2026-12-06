@@ -141,7 +141,7 @@ private def observe_projection : Proc(Bytes, JevObserve::ObservationSink, Nil)
       if output = value["usage"]?.try(&.["output_tokens"]?).try(&.as_i?)
         sink.emit(
           JevObserve::AdapterEvent.usage(
-            JevObserve::AdapterUsage.new(output_tokens: output.to_i64)
+            JevObserve::AdapterUsage.new(output_tokens: output.to_u64)
           )
         )
       end

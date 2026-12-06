@@ -80,12 +80,12 @@ module Crig
         # whichever counters Cohere sent (an embed bills input only, so it
         # reports `input_tokens` and a total, no `output_tokens`).
         def to_usage : Crig::Completion::Usage
-          input = @input_tokens.try(&.to_i64)
-          output = @output_tokens.try(&.to_i64)
+          input = @input_tokens.try { |count| count >= 0 ? count.to_u64 : nil }
+          output = @output_tokens.try { |count| count >= 0 ? count.to_u64 : nil }
           total = if input.nil? && output.nil?
                     nil
                   else
-                    (input || 0_i64) + (output || 0_i64)
+                    Crig::Completion::Usage.saturated(input || 0_u64, output || 0_u64)
                   end
           Crig::Completion::Usage.new(
             input_tokens: input,

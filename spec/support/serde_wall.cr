@@ -48,6 +48,12 @@ module SerdeWall
   # The parse markers the wall looks for: a raw JSON read of bytes.
   RAW_PARSE = /(?:\bJSON\.parse|\bJSON::PullParser\.new|\.from_json(?:_value)?)(?:\s*\(|[ \t]+)/
 
+  # The sanctioned full-width reader: it keeps an integer past the signed range
+  # as the exact digits its wire stated, so a provider module may read a reply
+  # through it without a justification of its own (the reader is the one door,
+  # and `parse_full_width` is watched by its own cells).
+  SANCTIONED_READ = "Crig::JSONUtils.parse_full_width("
+
   # The root the wall walks: the port's shipped source. Specs are never shipped,
   # and `lib/` is dependencies.
   SOURCE_ROOT = File.expand_path("../../src", __DIR__)
@@ -149,6 +155,7 @@ module SerdeWall
       # A serializer's method declaration is not a read. Keep default
       # arguments and a one-line body visible to the scan, however.
       code = text.sub(/\A(?:(?:private|protected)\s+)?def\s+self\.from_json(?:_value)?(?=\s|\()/, "def read")
+      code = code.gsub(SANCTIONED_READ, "read_full_width(")
       next unless RAW_PARSE.matches?(code)
 
       covered = false

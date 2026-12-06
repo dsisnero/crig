@@ -27,7 +27,7 @@ module Crig
 
             def self.project(payload : Bytes, sink : Crig::Observe::ObservationSink) : Nil
               object = begin
-                JSON.parse(String.new(payload)).as_h?
+                Crig::JSONUtils.parse_full_width(String.new(payload)).as_h?
               rescue JSON::ParseException
                 nil
               end

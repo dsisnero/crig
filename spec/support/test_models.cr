@@ -1223,7 +1223,7 @@ class FakeDeltaStreamingModel
             in .reasoning_delta?
               Crig::Completion::Usage.new(total_tokens: 2)
             in .reasoning_delta_and_tool_call?, .tool_call_delta_and_tool_call?
-              Crig::Completion::Usage.new(total_tokens: turn == 0 ? 3 : 4)
+              Crig::Completion::Usage.new(total_tokens: turn == 0 ? 3_u64 : 4_u64)
             end
     SpecNative.event_reply(events, usage: usage)
   end

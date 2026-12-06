@@ -25,13 +25,13 @@ module Crig::Providers::Cohere::Wire
       text = frame.as_str
       first = ->(data : String) do
         Crig::Providers::Internal::Wire.classify_tagged_frame(data, "type", ->(tag : String) { TAGS.includes?(tag) }) do |json|
-          fields = JSON.parse(json)
+          fields = Crig::JSONUtils.parse_full_width(json)
           raise JSON::ParseException.new("Cohere event names no type", 0, 0) unless N.str(fields, "type")
           ChatEvent.new(fields)
         end
       end
       fallback = ->(data : String) do
-        Crig::Providers::Internal::Wire.classify_marker_keyed_frame(data, ["message"]) { |json| ChatEvent.new(JSON.parse(json)) }
+        Crig::Providers::Internal::Wire.classify_marker_keyed_frame(data, ["message"]) { |json| ChatEvent.new(Crig::JSONUtils.parse_full_width(json)) }
       end
       Crig::Providers::Internal::Wire.classify_or_untagged(text, "type", first, fallback)
     end

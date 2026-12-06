@@ -62,7 +62,7 @@ describe Crig::Operation::Turn do
 
     response = turn.finish(
       Crig::Operation::Finish.new(
-        usage: Crig::Completion::Usage.new(total_tokens: 7_i64),
+        usage: Crig::Completion::Usage.new(total_tokens: 7_u64),
         reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
         response_id: "resp_1",
         model: "gpt-4o",

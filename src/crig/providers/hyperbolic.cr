@@ -90,11 +90,11 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "prompt_tokens")]
-        getter prompt_tokens : Int32
+        getter prompt_tokens : UInt64
         @[JSON::Field(key: "total_tokens")]
-        getter total_tokens : Int32
+        getter total_tokens : UInt64
 
-        def initialize(@prompt_tokens : Int32, @total_tokens : Int32)
+        def initialize(@prompt_tokens : UInt64, @total_tokens : UInt64)
         end
       end
 
@@ -168,10 +168,10 @@ module Crig
 
           usage = if response_usage = @usage
                     Crig::Completion::Usage.new(
-                      input_tokens: response_usage.prompt_tokens.to_i64,
-                      output_tokens: (response_usage.total_tokens - response_usage.prompt_tokens).to_i64,
-                      total_tokens: response_usage.total_tokens.to_i64,
-                      cached_input_tokens: 0_i64,
+                      input_tokens: response_usage.prompt_tokens,
+                      output_tokens: response_usage.total_tokens > response_usage.prompt_tokens ? response_usage.total_tokens - response_usage.prompt_tokens : 0_u64,
+                      total_tokens: response_usage.total_tokens,
+                      cached_input_tokens: 0_u64,
                     )
                   else
                     Crig::Completion::Usage.new

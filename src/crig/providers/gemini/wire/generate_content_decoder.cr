@@ -18,7 +18,7 @@ module Crig::Providers::Gemini::Wire
     alias N = GenerateContentFields
     alias Block = Crig::Operation::Block
     @finish : String? = nil
-    @usage : JSON::Any? = nil
+    @usage : Crig::Completion::Usage? = nil
     @model : String? = nil
     @response_id : String? = nil
     @open : {UInt64, Bool}? = nil
@@ -36,8 +36,12 @@ module Crig::Providers::Gemini::Wire
       text = frame.as_str
       markers = GenerateContentFrame.analysis_only?(text) ? ["responseId"] : GenerateContentFrame::CHUNK_MARKERS
       Crig::Providers::Internal::Wire.classify_marker_keyed_frame(text, markers) do |json|
-        fields = JSON.parse(json)
+        fields = Crig::JSONUtils.parse_full_width(json)
         raise JSON::ParseException.new("GenerateContent chunk is not an object", 0, 0) unless fields.as_h?
+        # The usage report is read from the frame's own tokens, so a count past
+        # the signed range keeps its exact value; a frame that states none
+        # leaves the earlier report in place (upstream keeps the last one).
+        @usage = N.usage_of(json) || @usage
         GenerateContentChunk.new(fields)
       end
     end
@@ -100,9 +104,6 @@ module Crig::Providers::Gemini::Wire
       if model = N.str(data, "modelVersion").presence
         @model = model
       end
-      if usage = N.value(data, "usageMetadata")
-        @usage = usage
-      end
     end
 
     private def candidate(data : JSON::Any) : JSON::Any?
@@ -130,7 +131,7 @@ module Crig::Providers::Gemini::Wire
       (@grounding + @recitations).each { |index, citation| writer.cite(index, citation) }
       @grounding.clear
       @recitations.clear
-      writer.end(Crig::Operation::Finish.new(usage: N.usage(@usage), reason: N.finish(reason), response_id: @response_id, model: @model))
+      writer.end(Crig::Operation::Finish.new(usage: @usage || Crig::Completion::Usage.new, reason: N.finish(reason), response_id: @response_id, model: @model))
     end
 
     private def close(writer : Writer) : Nil

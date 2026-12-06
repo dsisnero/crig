@@ -29,11 +29,11 @@ module Crig
         include JSON::Serializable
 
         @[JSON::Field(key: "cached_tokens")]
-        getter cached_tokens : Int64 = 0_i64
+        getter cached_tokens : UInt64 = 0_u64
         @[JSON::Field(key: "audio_tokens")]
-        getter audio_tokens : Int64 = 0_i64
+        getter audio_tokens : UInt64 = 0_u64
 
-        def initialize(@cached_tokens : Int64 = 0_i64, @audio_tokens : Int64 = 0_i64)
+        def initialize(@cached_tokens : UInt64 = 0_u64, @audio_tokens : UInt64 = 0_u64)
         end
       end
 
@@ -41,9 +41,9 @@ module Crig
         include JSON::Serializable
         include Crig::Completion::GetTokenUsage
 
-        getter completion_tokens : Int32
-        getter prompt_tokens : Int32
-        getter total_tokens : Int32
+        getter completion_tokens : UInt64
+        getter prompt_tokens : UInt64
+        getter total_tokens : UInt64
         @[JSON::Field(key: "service_tier")]
         getter service_tier : String?
         @[JSON::Field(key: "num_cached_tokens")]
@@ -54,9 +54,9 @@ module Crig
         getter prompt_token_details_alias : PromptTokensDetails?
 
         def initialize(
-          @completion_tokens : Int32,
-          @prompt_tokens : Int32,
-          @total_tokens : Int32,
+          @completion_tokens : UInt64,
+          @prompt_tokens : UInt64,
+          @total_tokens : UInt64,
           @service_tier : String? = nil,
           @num_cached_tokens : Int64? = nil,
           @prompt_tokens_details : PromptTokensDetails? = nil,
@@ -64,21 +64,22 @@ module Crig
         )
         end
 
-        def cached_tokens : Int64
+        def cached_tokens : UInt64
           if details = @prompt_tokens_details || @prompt_token_details_alias
             details.cached_tokens
           elsif cached = @num_cached_tokens
-            cached
+            cached.to_u64
           else
-            0_i64
+            0_u64
           end
         end
 
         def token_usage : Crig::Completion::Usage?
+          audio = (@prompt_tokens_details || @prompt_token_details_alias).try(&.audio_tokens) || 0_u64
           Crig::Completion::Usage.new(
-            input_tokens: @prompt_tokens.to_i64 + ((@prompt_tokens_details || @prompt_token_details_alias).try(&.audio_tokens) || 0_i64),
-            output_tokens: @completion_tokens.to_i64,
-            total_tokens: @total_tokens.to_i64,
+            input_tokens: Crig::Completion::Usage.saturated(@prompt_tokens, audio),
+            output_tokens: @completion_tokens,
+            total_tokens: @total_tokens,
             cached_input_tokens: cached_tokens,
           )
         end

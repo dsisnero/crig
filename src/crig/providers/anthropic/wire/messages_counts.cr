@@ -3,11 +3,11 @@ require "./messages_fields"
 module Crig::Providers::Anthropic::Wire
   # Messages usage counters: cache counters live beside the uncached input.
   struct MessagesCounts
-    getter input : Int64?
-    getter output : Int64?
-    getter cache_read : Int64?
-    getter cache_creation : Int64?
-    getter thinking : Int64?
+    getter input : UInt64?
+    getter output : UInt64?
+    getter cache_read : UInt64?
+    getter cache_creation : UInt64?
+    getter thinking : UInt64?
 
     def initialize(usage : JSON::Any? = nil)
       @input = count(usage, "input_tokens")
@@ -17,10 +17,10 @@ module Crig::Providers::Anthropic::Wire
       @thinking = count(MessagesFields.value(usage, "output_tokens_details"), "thinking_tokens")
     end
 
-    def initialize(@input : Int64?, @output : Int64?, @cache_read : Int64?, @cache_creation : Int64?, @thinking : Int64?)
+    def initialize(@input : UInt64?, @output : UInt64?, @cache_read : UInt64?, @cache_creation : UInt64?, @thinking : UInt64?)
     end
 
-    private def count(usage : JSON::Any?, key : String) : Int64?
+    private def count(usage : JSON::Any?, key : String) : UInt64?
       Crig::JSONUtils.lenient_u64(MessagesFields.value(usage, key))
     end
 
@@ -31,8 +31,13 @@ module Crig::Providers::Anthropic::Wire
     end
 
     def usage : Crig::Completion::Usage
-      input = @input.try { |count| count + (@cache_read || 0_i64) + (@cache_creation || 0_i64) }
-      total = input.try { |count| @output.try { |output| count + output } }
+      input = @input.try do |count|
+        Crig::Completion::Usage.saturated(
+          Crig::Completion::Usage.saturated(count, @cache_read || 0_u64),
+          @cache_creation || 0_u64,
+        )
+      end
+      total = input.try { |count| @output.try { |output| Crig::Completion::Usage.saturated(count, output) } }
       Crig::Completion::Usage.new(input_tokens: input, output_tokens: @output, total_tokens: total,
         cached_input_tokens: @cache_read, cache_creation_input_tokens: @cache_creation, reasoning_tokens: @thinking)
     end

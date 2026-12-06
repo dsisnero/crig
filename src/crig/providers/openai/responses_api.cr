@@ -695,22 +695,22 @@ module Crig
           include JSON::Serializable
 
           @[JSON::Field(key: "cached_tokens")]
-          getter cached_tokens : Int64
+          getter cached_tokens : UInt64
           # Input tokens written to the prompt cache, part of `input_tokens`;
           # absent when the model reports no cache writes (upstream #2631).
           @[JSON::Field(key: "cache_write_tokens")]
-          getter cache_write_tokens : Int64? = nil
+          getter cache_write_tokens : UInt64? = nil
 
-          def initialize(@cached_tokens : Int64 = 0_i64, @cache_write_tokens : Int64? = nil)
+          def initialize(@cached_tokens : UInt64 = 0_u64, @cache_write_tokens : UInt64? = nil)
           end
 
           def +(other : self) : self
             writes = if (lhs = @cache_write_tokens) && (rhs = other.cache_write_tokens)
-                       lhs + rhs
+                       Crig::Completion::Usage.saturated(lhs, rhs)
                      else
                        @cache_write_tokens || other.cache_write_tokens
                      end
-            self.class.new(@cached_tokens + other.cached_tokens, writes)
+            self.class.new(Crig::Completion::Usage.saturated(@cached_tokens, other.cached_tokens), writes)
           end
         end
 
@@ -718,33 +718,33 @@ module Crig
           include JSON::Serializable
 
           @[JSON::Field(key: "reasoning_tokens")]
-          getter reasoning_tokens : Int64
+          getter reasoning_tokens : UInt64
 
-          def initialize(@reasoning_tokens : Int64 = 0_i64)
+          def initialize(@reasoning_tokens : UInt64 = 0_u64)
           end
 
           def +(other : self) : self
-            self.class.new(@reasoning_tokens + other.reasoning_tokens)
+            self.class.new(Crig::Completion::Usage.saturated(@reasoning_tokens, other.reasoning_tokens))
           end
         end
 
         @[JSON::Field(key: "input_tokens")]
-        getter input_tokens : Int64
+        getter input_tokens : UInt64
         @[JSON::Field(key: "input_tokens_details")]
         getter input_tokens_details : InputTokensDetails?
         @[JSON::Field(key: "output_tokens")]
-        getter output_tokens : Int64
+        getter output_tokens : UInt64
         @[JSON::Field(key: "output_tokens_details")]
         getter output_tokens_details : OutputTokensDetails?
         @[JSON::Field(key: "total_tokens")]
-        getter total_tokens : Int64
+        getter total_tokens : UInt64
 
         def initialize(
-          @input_tokens : Int64 = 0_i64,
+          @input_tokens : UInt64 = 0_u64,
           @input_tokens_details : InputTokensDetails? = nil,
-          @output_tokens : Int64 = 0_i64,
+          @output_tokens : UInt64 = 0_u64,
           @output_tokens_details : OutputTokensDetails? = nil,
-          @total_tokens : Int64 = 0_i64,
+          @total_tokens : UInt64 = 0_u64,
         )
         end
 
@@ -753,19 +753,19 @@ module Crig
             input_tokens: @input_tokens,
             output_tokens: @output_tokens,
             total_tokens: @total_tokens,
-            cached_input_tokens: @input_tokens_details.try(&.cached_tokens) || 0_i64,
-            cache_creation_input_tokens: @input_tokens_details.try(&.cache_write_tokens) || 0_i64,
-            reasoning_tokens: @output_tokens_details.try(&.reasoning_tokens) || 0_i64,
+            cached_input_tokens: @input_tokens_details.try(&.cached_tokens) || 0_u64,
+            cache_creation_input_tokens: @input_tokens_details.try(&.cache_write_tokens) || 0_u64,
+            reasoning_tokens: @output_tokens_details.try(&.reasoning_tokens) || 0_u64,
           )
         end
 
         def +(other : self) : self
           self.class.new(
-            input_tokens: @input_tokens + other.input_tokens,
+            input_tokens: Crig::Completion::Usage.saturated(@input_tokens, other.input_tokens),
             input_tokens_details: add_optional_details(@input_tokens_details, other.input_tokens_details),
-            output_tokens: @output_tokens + other.output_tokens,
+            output_tokens: Crig::Completion::Usage.saturated(@output_tokens, other.output_tokens),
             output_tokens_details: add_optional_details(@output_tokens_details, other.output_tokens_details),
-            total_tokens: @total_tokens + other.total_tokens,
+            total_tokens: Crig::Completion::Usage.saturated(@total_tokens, other.total_tokens),
           )
         end
 

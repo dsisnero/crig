@@ -192,19 +192,27 @@ module Crig
         # trusted leaves it unreported.
         def to_crig_usage(reliable_reasoning_count : Bool = true) : Crig::Completion::Usage
           input_tokens = adjusted_input_tokens
-          output_tokens = @completion_tokens || (@total_tokens - input_tokens)
+          # The output is the reported count, else the total's remainder: a
+          # malformed total below the prompt leaves no output rather than a
+          # negative one (upstream `saturating_sub`).
+          output_tokens = @completion_tokens || (input_tokens < @total_tokens ? @total_tokens - input_tokens : 0)
           cached = @prompt_tokens_details.try(&.cached_tokens)
           cached = @num_cached_tokens if cached.nil?
-          reasoning = @completion_tokens_details.try(&.reasoning_tokens.to_i64) || 0_i64
-          reasoning = 0_i64 unless reliable_reasoning_count
+          reasoning = @completion_tokens_details.try(&.reasoning_tokens) || 0
+          reasoning = 0 unless reliable_reasoning_count
           Crig::Completion::Usage.new(
-            input_tokens: input_tokens.to_i64,
-            output_tokens: output_tokens.to_i64,
-            total_tokens: @total_tokens.to_i64,
-            cached_input_tokens: (cached || 0).to_i64,
-            cache_creation_input_tokens: (@prompt_tokens_details.try(&.cache_write_tokens) || 0).to_i64,
-            reasoning_tokens: reasoning,
+            input_tokens: unsigned(input_tokens),
+            output_tokens: unsigned(output_tokens),
+            total_tokens: unsigned(@total_tokens),
+            cached_input_tokens: unsigned(cached || 0),
+            cache_creation_input_tokens: unsigned(@prompt_tokens_details.try(&.cache_write_tokens) || 0),
+            reasoning_tokens: unsigned(reasoning),
           )
+        end
+
+        # A negative count a broken reply stated is no count.
+        private def unsigned(count : Int32) : UInt64
+          count >= 0 ? count.to_u64 : 0_u64
         end
       end
 

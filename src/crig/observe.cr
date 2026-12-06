@@ -123,14 +123,14 @@ module Crig
       value.chars.reject(&.control?).join
     end
 
-    # One usage counter a payload may spell as a number, a string or null
-    # (upstream `observe::lenient_count`): only a non-negative JSON integer is
-    # a count; anything else stays unknown rather than failing the payload.
-    def self.lenient_count(value : JSON::Any?) : Int64?
+    # One usage counter a payload may spell as a number or null (upstream
+    # `observe::lenient_count`): only a non-negative JSON integer is a count;
+    # anything else stays unknown rather than failing the payload.
+    def self.lenient_count(value : JSON::Any?) : UInt64?
       count = value.try(&.as_i?)
       return unless count
 
-      count >= 0 ? count.to_i64 : nil
+      count >= 0 ? count.to_u64 : nil
     end
   end
 end

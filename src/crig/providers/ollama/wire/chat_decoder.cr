@@ -11,7 +11,7 @@ module Crig::Providers::Ollama::Wire
     @model : String?
 
     def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(ChatRecord)
-      Crig::Providers::Internal::Wire.classify_marker_keyed_frame(frame.as_str, %w[message done error]) { |json| ChatRecord.new(JSON.parse(json)) }
+      Crig::Providers::Internal::Wire.classify_marker_keyed_frame(frame.as_str, %w[message done error]) { |json| ChatRecord.new(Crig::JSONUtils.parse_full_width(json)) }
     end
 
     def decode(event : ChatRecord, writer : Writer) : Crig::Wire::Flow

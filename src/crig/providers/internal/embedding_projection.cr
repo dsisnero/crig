@@ -59,7 +59,7 @@ module Crig
             !usage.cached_input_tokens.nil? || !usage.reasoning_tokens.nil? || !usage.tool_input_tokens.nil?
         end
 
-        private def self.count(field : JSON::Any?) : Int64?
+        private def self.count(field : JSON::Any?) : UInt64?
           Crig::Observe.lenient_count(field)
         end
       end

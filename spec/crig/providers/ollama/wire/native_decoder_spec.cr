@@ -145,3 +145,34 @@ describe "Ollama native streaming originals" do
     expect_raises(Crig::ProviderError) { ON.decode([ON.record(JSON.parse(%({"content":"par"})))], true) }
   end
 end
+
+# Pinned `providers/ollama/streaming.rs::{decode,project}` read `u64` counters.
+# A counter past the signed range is a number `JSON::Any` cannot hold, so the
+# record is fed as its raw bytes; the normalized usage keeps it and its total
+# stops at the unsigned maximum.
+describe "Ollama full-width usage" do
+  it "keeps a full-width count exact and saturates the derived total" do
+    maximal = UInt64::MAX
+    raw = Crig::JSONUtils.parse_full_width(
+      %({"done":true,"prompt_eval_count":#{maximal - 1},"eval_count":3,"prompt_eval_cached_count":#{maximal - 2}})
+    )
+    usage = Crig::Providers::Ollama::Wire::ChatRecord.usage(raw)
+    usage.input_tokens.should eq(maximal - 1)
+    usage.output_tokens.should eq(3)
+    usage.total_tokens.should eq(maximal)
+    usage.cached_input_tokens.should eq(maximal - 2)
+  end
+
+  it "reads a full-width record through the wire in both modes" do
+    maximal = UInt64::MAX
+    body = %({"model":"#{ON::MODEL}","message":{"role":"assistant","content":"answer"},"done":true,"done_reason":"stop","prompt_eval_count":#{maximal - 1},"eval_count":3})
+    [false, true].each do |streamed|
+      transport = WireSpecStreamTransport.new([Crig::HttpClient::WireFrame.text(body)])
+      driver = Crig::Driver::Model.new(ON.wire, transport)
+      response = streamed ? driver.stream(ON.request).finish : driver.call(ON.request)
+      response.usage.input_tokens.should eq(maximal - 1)
+      response.usage.output_tokens.should eq(3)
+      response.usage.total_tokens.should eq(maximal)
+    end
+  end
+end

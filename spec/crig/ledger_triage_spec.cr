@@ -403,6 +403,8 @@ require "../spec_helper"
 # Then 234 -> 232 with feature 8K: xAI's mapping cells.
 # Then 232 -> 230 with feature 8M: the two native-auth record cells.
 # Then 230 -> 226 with feature 8L: the dialect-table cells and the gateway refusal.
+# Phase 9's numeric boundary closed three Gemini rows that carried a phase note
+# rather than a triage marker, so the ceiling stands at 226.
 private LEDGER_UNTRIAGED_LIMIT = 226
 
 private LEDGER_TRIAGE_MARKERS = [

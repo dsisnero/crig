@@ -12,25 +12,28 @@ module Crig
       include JSON::Serializable
       include GetTokenUsage
 
-      getter input_tokens : Int64?
-      getter output_tokens : Int64?
-      getter total_tokens : Int64?
-      getter cached_input_tokens : Int64?
-      getter cache_creation_input_tokens : Int64?
-      getter reasoning_tokens : Int64?
-      getter tool_use_prompt_tokens : Int64?
+      getter input_tokens : UInt64?
+      getter output_tokens : UInt64?
+      getter total_tokens : UInt64?
+      getter cached_input_tokens : UInt64?
+      getter cache_creation_input_tokens : UInt64?
+      getter reasoning_tokens : UInt64?
+      getter tool_use_prompt_tokens : UInt64?
       # What the turn cost in USD, when known (upstream `Usage::cost`). `nil` is
       # "not reported", distinct from a reported zero cost.
       getter cost : Cost?
 
+      # Every counter is an unsigned token count, as upstream's `Option<u64>`
+      # is: a provider's widest count is reportable, and a total that would
+      # pass it saturates instead of wrapping (see `add_counter`).
       def initialize(
-        @input_tokens : Int64? = nil,
-        @output_tokens : Int64? = nil,
-        @total_tokens : Int64? = nil,
-        @cached_input_tokens : Int64? = nil,
-        @cache_creation_input_tokens : Int64? = nil,
-        @reasoning_tokens : Int64? = nil,
-        @tool_use_prompt_tokens : Int64? = nil,
+        @input_tokens : UInt64? = nil,
+        @output_tokens : UInt64? = nil,
+        @total_tokens : UInt64? = nil,
+        @cached_input_tokens : UInt64? = nil,
+        @cache_creation_input_tokens : UInt64? = nil,
+        @reasoning_tokens : UInt64? = nil,
+        @tool_use_prompt_tokens : UInt64? = nil,
         @cost : Cost? = nil,
       )
       end
@@ -47,13 +50,13 @@ module Crig
 
         pull.read_object do |key|
           case key
-          when "input_tokens"                then input_tokens = pull.read_int.to_i64
-          when "output_tokens"               then output_tokens = pull.read_int.to_i64
-          when "total_tokens"                then total_tokens = pull.read_int.to_i64
-          when "cached_input_tokens"         then cached_input_tokens = pull.read_int.to_i64
-          when "cache_creation_input_tokens" then cache_creation = pull.read_int.to_i64
-          when "reasoning_tokens"            then reasoning = pull.read_int.to_i64
-          when "tool_use_prompt_tokens"      then tool_use_prompt_tokens = pull.read_int.to_i64
+          when "input_tokens"                then input_tokens = Usage.counter(pull)
+          when "output_tokens"               then output_tokens = Usage.counter(pull)
+          when "total_tokens"                then total_tokens = Usage.counter(pull)
+          when "cached_input_tokens"         then cached_input_tokens = Usage.counter(pull)
+          when "cache_creation_input_tokens" then cache_creation = Usage.counter(pull)
+          when "reasoning_tokens"            then reasoning = Usage.counter(pull)
+          when "tool_use_prompt_tokens"      then tool_use_prompt_tokens = Usage.counter(pull)
           when "cost"                        then cost = Cost.new(pull)
           else                                    pull.skip
           end
@@ -149,12 +152,29 @@ module Crig
         self
       end
 
+      # One stored counter, read from its token: a number that fits the unsigned
+      # range, not a negative, a decimal or a numeric string (upstream's serde
+      # derive reads `Option<u64>` the same way).
+      protected def self.counter(pull : JSON::PullParser) : UInt64?
+        pull.read_raw.to_u64?
+      end
+
       # Sum two counters where an unreported side does not turn a reported one
-      # into "unreported" (upstream `add_counter`).
-      def self.add_counter(lhs : Int64?, rhs : Int64?) : Int64?
+      # into "unreported" (upstream `add_counter`). The sum saturates at the
+      # unsigned maximum rather than wrapping, so two reported counts never
+      # become a smaller one.
+      def self.add_counter(lhs : UInt64?, rhs : UInt64?) : UInt64?
         return if lhs.nil? && rhs.nil?
 
-        (lhs || 0_i64) + (rhs || 0_i64)
+        saturated((lhs || 0_u64), (rhs || 0_u64))
+      end
+
+      # `left + right`, stopping at the unsigned maximum (upstream's plain `+`
+      # on `u64` panics in debug builds; saturating keeps the reported figure
+      # monotone — documented divergence).
+      def self.saturated(left : UInt64, right : UInt64) : UInt64
+        sum = left.to_u128 + right.to_u128
+        sum > UInt64::MAX.to_u128 ? UInt64::MAX : sum.to_u64
       end
 
       # Report each counter that the provider sent; an absent counter is
@@ -174,7 +194,7 @@ module Crig
         end
       end
 
-      private def write_counter(json : JSON::Builder, key : String, value : Int64?) : Nil
+      private def write_counter(json : JSON::Builder, key : String, value : UInt64?) : Nil
         json.field(key, value) if value
       end
     end

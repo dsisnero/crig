@@ -13,11 +13,9 @@
 
 
 # --- crig/providers/anthropic/wire/messages_decoder.cr
-crig/providers/anthropic/wire/messages_decoder.cr | JSON.parse(raw) | Inside the shared classify_tagged_frame callback only: decode the classified bytes into raw MessagesEvent fields; routing and corrupt/unknown policy remain in Internal::Wire.
 
 # --- crig/providers/anthropic/wire/messages_projection.cr
 crig/providers/anthropic/wire/messages_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
-crig/providers/anthropic/wire/messages_projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/anthropic/wire/models.cr
 crig/providers/anthropic/wire/models.cr | ModelsPage.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
@@ -33,18 +31,14 @@ crig/providers/cohere/cohere_chat.cr | ChatWire.from_json(fields["compatibility_
 crig/providers/cohere/cohere_chat.cr | NativeChat.from_json(fields["native_api"].to_json) | Reload the stored native wire's redacted configuration and strict-tools flag; no provider reply is read here.
 
 # --- crig/providers/cohere/wire/chat_projection.cr
-crig/providers/cohere/wire/chat_projection.cr | fields = JSON.parse(String.new(payload)) | ChatDecoder's observational projection reads usage/verdict/identity before normalization, as the pinned streaming.rs::project does; parse failure emits no observation and never decides frame acceptance.
 
 # --- crig/providers/cohere/wire/chat_decoder.cr
-crig/providers/cohere/wire/chat_decoder.cr | fields = JSON.parse(json) | The shared tagged classifier supplies a known native event as raw JSON.
-crig/providers/cohere/wire/chat_decoder.cr | ChatEvent.new(JSON.parse(json)) | The shared marker classifier supplies a known whole native reply as raw JSON.
 
 # --- crig/providers/cohere/wire/embeddings.cr
 crig/providers/cohere/wire/embeddings.cr | JSON.parse(json) } | The embedding wire's classifier hands a reply body to the shared marker classifier.
 crig/providers/cohere/wire/embeddings.cr | EmbeddingReply.from_json(event.to_json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
 # --- crig/providers/cohere/wire/frame_shape.cr
-crig/providers/cohere/wire/frame_shape.cr | JSON.parse(data) | The shared shape classifier reads the envelope; decoding and document rebuilding use this same shape door.
 
 # --- crig/providers/cohere/wire/image_embeddings.cr
 crig/providers/cohere/wire/image_embeddings.cr | JSON.parse(json) } | The image-embedding wire's classifier hands a reply body to the shared marker classifier.
@@ -62,8 +56,6 @@ crig/providers/gemini/caching/caching_transport.cr | CreatedResource.from_json(b
 crig/providers/gemini/interactions_api/interactions_decoder.cr | JSON.parse( | The indexed decoder creates empty/implied native steps from already classified fields; it does not parse transport bytes.
 
 # --- crig/providers/gemini/interactions_api/interactions_frame.cr
-crig/providers/gemini/interactions_api/interactions_frame.cr | JSON.parse(json) | The shared classifier supplies the frame to its raw field projection; policy stays in classify_or_untagged.
-crig/providers/gemini/interactions_api/interactions_frame.cr | JSON.parse(data) | The Interactions shape door: what a frame *is*, which is this file's one job (it decodes nothing).
 
 # --- crig/providers/gemini/verify_decoder.cr
 crig/providers/gemini/verify_decoder.cr | VerifyKeyPage.from_json(data) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
@@ -76,12 +68,9 @@ crig/providers/gemini/wire/cached_contents_decoder.cr | JSON.parse(json).as_h? |
 # --- crig/providers/gemini/wire/embeddings.cr
 crig/providers/gemini/wire/embeddings.cr | Gemini::EmbeddingResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
 
-# --- crig/providers/gemini/wire/generate_content_decoder.cr
-crig/providers/gemini/wire/generate_content_decoder.cr | fields = JSON.parse(json) | The shared classifier supplies this known frame; the native decoder reads raw fields inside its callback and preserves corrupt-frame policy.
 
 # --- crig/providers/gemini/wire/generate_content_projection.cr
 crig/providers/gemini/wire/generate_content_projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
-crig/providers/gemini/wire/generate_content_projection.cr | JSON.parse(body).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/gemini/wire/images_decoder.cr
 crig/providers/gemini/wire/images_decoder.cr | GenerateContentResponse.from_json(json) | The wire classifier supplies the payload to this typed decode; parse failure returns through the shared corrupt-frame policy.
@@ -97,13 +86,10 @@ crig/providers/gemini/wire/transcriptions_decoder.cr | GenerateContentResponse.f
 crig/providers/internal/embedding_projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/ollama/wire/chat_decoder.cr
-crig/providers/ollama/wire/chat_decoder.cr | ChatRecord.new(JSON.parse(json)) | The marker classifier hands a recognized native record to its raw reader; parse failure is corrupt.
 
 # --- crig/providers/ollama/wire/chat_projection.cr
-crig/providers/ollama/wire/chat_projection.cr | record = JSON.parse(String.new(payload)) | Pinned streaming.rs::project reads observational facts before normalization; parse failure emits nothing and does not decide frame acceptance.
 
 # --- crig/providers/ollama/wire/chat_document.cr
-crig/providers/ollama/wire/chat_document.cr | JSON.parse(frame.as_str) | The document rebuilds the native body from the frame's fields; it never decides what a frame is.
 
 # --- crig/providers/ollama/wire/embeddings.cr
 crig/providers/ollama/wire/embeddings.cr | OllamaEmbeddingResponse.from_json_value(JSON.parse(json)) | The embedding wire's classifier hands a reply body to its typed decode.
@@ -135,10 +121,8 @@ crig/providers/openai/wire/chat/frame_shape.cr | JSON.parse(data).as_s? | The sh
 
 # --- crig/providers/openai/wire/chat/projection.cr
 crig/providers/openai/wire/chat/projection.cr | Crig::Observe::ObservedError.from_json_value(error).try(&.emit(sink)) | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
-crig/providers/openai/wire/chat/projection.cr | JSON.parse(String.new(payload)).as_h? | Observation projection reads reported facts only; it cannot accept, drop or terminate a reply frame.
 
 # --- crig/providers/openai/wire/chat/stream_decoder.cr
-crig/providers/openai/wire/chat/stream_decoder.cr | JSON.parse(payload) | The pinned Chat classifier returns a raw frame through the shared recognizability/duplicate-key door; interpretation is lenient over this value.
 crig/providers/openai/wire/chat/stream_decoder.cr | JSON.parse(data).as_s? | The chat classifier's bare-string probe: a non-object frame the dialects are measured to send.
 
 # --- crig/providers/openai/wire/embeddings_wire.cr

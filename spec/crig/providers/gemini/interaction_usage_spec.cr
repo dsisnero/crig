@@ -67,3 +67,22 @@ module Crig::Providers::Gemini::Interactions
     end
   end
 end
+
+# Pinned `interactions_api/streaming.rs::usage_of` reads `u64` counters through
+# the shared lenient reader. A count past the signed range keeps its value; a
+# component sum saturates at the unsigned maximum.
+describe "Interactions full-width usage" do
+  it "keeps a full-width count exact and saturates the component sums" do
+    maximal = UInt64::MAX
+    raw = Crig::JSONUtils.parse_full_width(
+      %({"total_input_tokens":#{maximal - 1},"total_tool_use_tokens":5,"total_output_tokens":7,"total_thought_tokens":2,"total_cached_tokens":#{maximal - 2}})
+    )
+    usage = Crig::Providers::Gemini::Interactions::InteractionsFields.usage(raw)
+    usage.input_tokens.should eq(maximal)
+    usage.output_tokens.should eq(9)
+    usage.total_tokens.should eq(maximal)
+    usage.cached_input_tokens.should eq(maximal - 2)
+    usage.tool_use_prompt_tokens.should eq(5)
+    usage.reasoning_tokens.should eq(2)
+  end
+end

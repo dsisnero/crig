@@ -40,7 +40,7 @@ module Crig
         @terminal = false
         # The output items the stream stated, by output index: as added, then as
         # done.
-        @items = {} of Int64 => JSON::Any
+        @items = {} of UInt64 => JSON::Any
         # Fields lifecycle events stated beside their `response`, the latest
         # non-null value of each.
         @beside = {} of String => JSON::Any
@@ -114,13 +114,13 @@ module Crig
 
         # The index an item event names, from a number or a numeric string
         # (upstream `Lenient::u64`).
-        private def output_index(frame : JSON::Any) : Int64?
+        private def output_index(frame : JSON::Any) : UInt64?
           Crig::JSONUtils.lenient_u64(frame["output_index"]?)
         end
 
         # The index one past the last item the stream stated.
-        private def next_index : Int64
-          return 0_i64 if @items.empty?
+        private def next_index : UInt64
+          return 0_u64 if @items.empty?
 
           @items.keys.max + 1
         end

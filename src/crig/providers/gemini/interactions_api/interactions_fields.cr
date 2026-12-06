@@ -1,26 +1,27 @@
 require "../wire/generate_content_fields"
 
 module Crig::Providers::Gemini::Interactions
-  # Lenient wire facts; full-width Usage storage remains the Phase 9 owner.
+  # Lenient wire facts: every count is read through the shared unsigned reader,
+  # so an interaction's widest counter keeps its value.
   module InteractionsFields
     alias N = Gemini::Wire::GenerateContentFields
 
     def self.usage(value : JSON::Any?) : Crig::Completion::Usage
       tools = count(value, "total_tool_use_tokens")
       thoughts = count(value, "total_thought_tokens")
-      input = count(value, "total_input_tokens").try { |base| add(base, tools || 0_i64) }
-      output = count(value, "total_output_tokens").try { |base| add(base, thoughts || 0_i64) }
+      input = count(value, "total_input_tokens").try { |base| add(base, tools || 0_u64) }
+      output = count(value, "total_output_tokens").try { |base| add(base, thoughts || 0_u64) }
       total = input && output ? add(input, output) : nil
       Crig::Completion::Usage.new(input_tokens: input, output_tokens: output, total_tokens: total,
         cached_input_tokens: count(value, "total_cached_tokens"), reasoning_tokens: thoughts, tool_use_prompt_tokens: tools)
     end
 
-    private def self.count(value : JSON::Any?, key : String) : Int64?
-      N.offset(value, key).try(&.clamp(0_u64, Int64::MAX.to_u64).to_i64)
+    private def self.count(value : JSON::Any?, key : String) : UInt64?
+      N.offset(value, key)
     end
 
-    private def self.add(left : Int64, right : Int64) : Int64
-      (left.to_i128 + right).clamp(0_i128, Int64::MAX.to_i128).to_i64
+    private def self.add(left : UInt64, right : UInt64) : UInt64
+      Crig::Completion::Usage.saturated(left, right)
     end
 
     def self.ending(status : String?, errors : Array(JSON::Any)) : {Crig::Completion::FinishReason?, String?}

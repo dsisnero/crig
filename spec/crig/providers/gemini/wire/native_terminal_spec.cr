@@ -97,3 +97,32 @@ describe "GenerateContent native terminal and field rules" do
     error.retryable?.should be_true
   end
 end
+
+# Upstream `gemini/completion.rs::usage_of` reads `u64` counts and sums the
+# components with saturating arithmetic. A count past the signed range is a
+# number `JSON::Any` cannot hold, so the frame is fed as its raw bytes; the
+# normalized usage keeps it exact and the total stops at the unsigned maximum.
+describe "GenerateContent full-width usage" do
+  it "keeps a full-width count exact and saturates its component sums" do
+    maximal = UInt64::MAX
+    body = %({"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":#{maximal},"toolUsePromptTokenCount":5,"candidatesTokenCount":7,"thoughtsTokenCount":2,"cachedContentTokenCount":#{maximal - 1}}})
+    [false, true].each do |streamed|
+      response = GNT.decode_raw([body], streamed)
+      response.usage.input_tokens.should eq(maximal)
+      response.usage.output_tokens.should eq(9)
+      response.usage.total_tokens.should eq(maximal)
+      response.usage.tool_use_prompt_tokens.should eq(5)
+      response.usage.reasoning_tokens.should eq(2)
+      response.usage.cached_input_tokens.should eq(maximal - 1)
+      response.usage.input_tokens.should_not be_nil
+    end
+  end
+
+  it "reads a counter only as an integer, never as a string or a fraction" do
+    body = %({"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":"7","candidatesTokenCount":1.5,"thoughtsTokenCount":-1}})
+    response = GNT.decode_raw([body])
+    response.usage.input_tokens.should eq(0)
+    response.usage.output_tokens.should eq(0)
+    response.usage.reasoning_tokens.should be_nil
+  end
+end

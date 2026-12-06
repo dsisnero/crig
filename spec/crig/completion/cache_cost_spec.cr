@@ -9,7 +9,7 @@ def rates
   )
 end
 
-def usage(input : Int64, cached : Int64, written : Int64)
+def usage(input : UInt64, cached : UInt64, written : UInt64)
   Crig::Completion::Usage.new(
     input_tokens: input,
     cached_input_tokens: cached,

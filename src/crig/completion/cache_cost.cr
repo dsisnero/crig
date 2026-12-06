@@ -7,15 +7,15 @@ module Crig
     struct CacheCost
       include JSON::Serializable
 
-      getter uncached_input : Int64
-      getter cache_reads : Int64
-      getter cache_writes : Int64
+      getter uncached_input : UInt64
+      getter cache_reads : UInt64
+      getter cache_writes : UInt64
       getter storage_token_hours : Float64
 
       def initialize(
-        @uncached_input : Int64 = 0_i64,
-        @cache_reads : Int64 = 0_i64,
-        @cache_writes : Int64 = 0_i64,
+        @uncached_input : UInt64 = 0_u64,
+        @cache_reads : UInt64 = 0_u64,
+        @cache_writes : UInt64 = 0_u64,
         @storage_token_hours : Float64 = 0.0,
       )
       end
@@ -34,19 +34,21 @@ module Crig
       # reads and writes above `input_tokens` leave no uncached input rather
       # than a negative one.
       def self.from_usage(usage : Usage) : self
-        input = usage.input_tokens || 0_i64
-        cache_reads = usage.cached_input_tokens || 0_i64
-        cache_writes = usage.cache_creation_input_tokens || 0_i64
+        input = usage.input_tokens || 0_u64
+        cache_reads = usage.cached_input_tokens || 0_u64
+        cache_writes = usage.cache_creation_input_tokens || 0_u64
+        billed = cache_reads.to_u128 + cache_writes.to_u128
+        uncached = input.to_u128 > billed ? (input.to_u128 - billed).to_u64 : 0_u64
         new(
-          uncached_input: {input - cache_reads - cache_writes, 0_i64}.max,
+          uncached_input: uncached,
           cache_reads: cache_reads,
           cache_writes: cache_writes,
         )
       end
 
       # Every input token, however it was billed.
-      def prompt_tokens : Int64
-        uncached_input + cache_reads + cache_writes
+      def prompt_tokens : UInt64
+        Usage.saturated(Usage.saturated(uncached_input, cache_reads), cache_writes)
       end
 
       # Input cost in USD at `rates`: uncached, read, written, and stored.
@@ -71,9 +73,9 @@ module Crig
 
       def +(other : self) : self
         CacheCost.new(
-          uncached_input: uncached_input + other.uncached_input,
-          cache_reads: cache_reads + other.cache_reads,
-          cache_writes: cache_writes + other.cache_writes,
+          uncached_input: Usage.saturated(uncached_input, other.uncached_input),
+          cache_reads: Usage.saturated(cache_reads, other.cache_reads),
+          cache_writes: Usage.saturated(cache_writes, other.cache_writes),
           storage_token_hours: storage_token_hours + other.storage_token_hours,
         )
       end

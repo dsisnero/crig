@@ -27,7 +27,7 @@ module Crig
           def self.of(data : String) : Kind
             document =
               begin
-                JSON.parse(data)
+                Crig::JSONUtils.parse_full_width(data)
               rescue JSON::ParseException
                 return Kind::Compatibility
               end

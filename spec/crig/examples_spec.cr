@@ -602,7 +602,7 @@ class FakeRmcpExampleCompletionModel
 
     Crig::Completion::CompletionResponse(String).new(
       choice,
-      Crig::Completion::Usage.new(total_tokens: turn == 0 ? 4 : 6),
+      Crig::Completion::Usage.new(total_tokens: turn == 0 ? 4_u64 : 6_u64),
       "raw-rmcp-example",
       turn == 0 ? "msg-tool" : "msg-final",
     )

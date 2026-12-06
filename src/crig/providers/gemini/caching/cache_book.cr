@@ -80,7 +80,7 @@ module Crig
             @lineages = {} of String => Set(String)
             @lines = {} of String => Line
             @created = [] of CreatedCache
-            @reads = {} of String => Int64
+            @reads = {} of String => UInt64
             @retired = [] of String
             @lost = [] of String
             @events = [] of CacheEvent
@@ -351,7 +351,7 @@ module Crig
           def observe(line_key : String, read : String?, coverable : UInt64, cached : UInt64) : Nil
             p = @policy
             if name = read
-              @reads[name] = (@reads[name]? || 0_i64) + 1
+              @reads[name] = (@reads[name]? || 0_u64) + 1
             end
 
             line = (@lines[line_key] ||= Line.new)

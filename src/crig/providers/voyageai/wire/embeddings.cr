@@ -59,16 +59,16 @@ module Crig
         struct EmbeddingUsage
           include JSON::Serializable
 
-          getter total_tokens : Int32 = 0
+          getter total_tokens : UInt64 = 0_u64
 
-          def initialize(@total_tokens : Int32 = 0)
+          def initialize(@total_tokens : UInt64 = 0_u64)
           end
 
           # The counter as the response reports it.
           def to_usage : Crig::Completion::Usage
             Crig::Completion::Usage.new(
-              input_tokens: @total_tokens.to_i64,
-              total_tokens: @total_tokens.to_i64,
+              input_tokens: @total_tokens,
+              total_tokens: @total_tokens,
             )
           end
         end

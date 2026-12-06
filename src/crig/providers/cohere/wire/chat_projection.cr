@@ -4,7 +4,7 @@ module Crig::Providers::Cohere::Wire
     PROJECT = ->(payload : Bytes, sink : Crig::Observe::ObservationSink) { project(payload, sink) }
 
     def self.project(payload : Bytes, sink : Crig::Observe::ObservationSink) : Nil
-      fields = JSON.parse(String.new(payload))
+      fields = Crig::JSONUtils.parse_full_width(String.new(payload))
       ending = fields["delta"]? || fields
       if usage = ending["usage"]?
         counts = ChatFields.usage(usage)

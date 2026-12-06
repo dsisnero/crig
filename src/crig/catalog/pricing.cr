@@ -35,9 +35,9 @@ module Crig
         output = usage.output_tokens
         return unless input && output
 
-        read = usage.cached_input_tokens || 0_i64
-        written = usage.cache_creation_input_tokens || 0_i64
-        uncached = {input - read - written, 0_i64}.max
+        read = usage.cached_input_tokens || 0_u64
+        written = usage.cache_creation_input_tokens || 0_u64
+        uncached = input > read + written ? input - read - written : 0_u64
         Completion::Cost.from_parts(
           price(uncached, @input),
           price(output, @output),
@@ -47,7 +47,7 @@ module Crig
       end
 
       # Token counts stay far below 2^53, so the conversion is exact.
-      private def price(tokens : Int64, per_million : Float64) : Float64
+      private def price(tokens : UInt64, per_million : Float64) : Float64
         tokens.to_f64 * per_million / 1_000_000.0
       end
     end

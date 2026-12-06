@@ -8,7 +8,7 @@ require "../../spec_helper"
 private alias PricedUsage = Crig::Completion::Usage
 private alias PricedCost = Crig::Completion::Cost
 
-private def priced_tokens(input : Int64, output : Int64) : PricedUsage
+private def priced_tokens(input : UInt64, output : UInt64) : PricedUsage
   PricedUsage.new(input_tokens: input, output_tokens: output)
 end
 
@@ -63,7 +63,7 @@ describe "a completion's catalog-priced cost" do
 
     deepseek = priced_response(
       "deepseek", "deepseek-v4-flash",
-      PricedUsage.new(input_tokens: 1_000_000_i64, output_tokens: 0_i64, cached_input_tokens: 1_000_000_i64),
+      PricedUsage.new(input_tokens: 1_000_000_u64, output_tokens: 0_u64, cached_input_tokens: 1_000_000_i64),
     )
     priced_close(deepseek.usage.cost.not_nil!.cache_read, 0.003).should be_true
 
@@ -81,8 +81,8 @@ describe "a completion's catalog-priced cost" do
       {"anthropic", "not-in-the-catalog", priced_tokens(10, 10)},
       {"test", "claude-sonnet-4-6", priced_tokens(10, 10)},
       {"anthropic", "claude-sonnet-4-6", PricedUsage.new},
-      {"anthropic", "claude-sonnet-4-6", PricedUsage.new(input_tokens: 10_i64)},
-      {"anthropic", "claude-sonnet-4-6", PricedUsage.new(output_tokens: 10_i64)},
+      {"anthropic", "claude-sonnet-4-6", PricedUsage.new(input_tokens: 10_u64)},
+      {"anthropic", "claude-sonnet-4-6", PricedUsage.new(output_tokens: 10_u64)},
     }.each do |(provider, model, usage)|
       priced_response(provider, model, usage).usage.cost.should be_nil
     end

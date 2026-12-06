@@ -4,7 +4,7 @@ module Crig::Providers::Ollama::Wire
     PROJECT = ->(payload : Bytes, sink : Crig::Observe::ObservationSink) { project(payload, sink) }
 
     def self.project(payload : Bytes, sink : Crig::Observe::ObservationSink) : Nil
-      record = JSON.parse(String.new(payload))
+      record = Crig::JSONUtils.parse_full_width(String.new(payload))
       counts = ChatRecord.usage(record)
       if counts.input_tokens || counts.output_tokens
         sink.emit(Crig::Observe::AdapterEvent.usage(Crig::Observe::AdapterUsage.new(input_tokens: counts.input_tokens,

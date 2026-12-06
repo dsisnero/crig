@@ -30,19 +30,19 @@ module Crig
 
         getter kind : Kind
         getter seconds : Float64?
-        getter input_tokens : Int64?
+        getter input_tokens : UInt64?
         getter input_token_details : TranscriptionInputTokenDetails?
-        getter output_tokens : Int64?
-        getter total_tokens : Int64?
+        getter output_tokens : UInt64?
+        getter total_tokens : UInt64?
         getter other : JSON::Any?
 
         def initialize(
           @kind : Kind,
           @seconds : Float64? = nil,
-          @input_tokens : Int64? = nil,
+          @input_tokens : UInt64? = nil,
           @input_token_details : TranscriptionInputTokenDetails? = nil,
-          @output_tokens : Int64? = nil,
-          @total_tokens : Int64? = nil,
+          @output_tokens : UInt64? = nil,
+          @total_tokens : UInt64? = nil,
           @other : JSON::Any? = nil,
         )
         end
@@ -57,9 +57,9 @@ module Crig
               return new(Kind::Duration, seconds: seconds)
             end
           when "tokens"
-            input = object.try { |hash| hash["input_tokens"]? }.try(&.as_i64?)
-            output = object.try { |hash| hash["output_tokens"]? }.try(&.as_i64?)
-            total = object.try { |hash| hash["total_tokens"]? }.try(&.as_i64?)
+            input = object.try { |hash| hash["input_tokens"]? }.try(&.as_i64?).try { |count| count >= 0 ? count.to_u64 : nil }
+            output = object.try { |hash| hash["output_tokens"]? }.try(&.as_i64?).try { |count| count >= 0 ? count.to_u64 : nil }
+            total = object.try { |hash| hash["total_tokens"]? }.try(&.as_i64?).try { |count| count >= 0 ? count.to_u64 : nil }
             if input && output && total
               details = object.try { |hash| hash["input_token_details"]? }.try do |entry|
                 TranscriptionInputTokenDetails.from_json(entry.to_json)

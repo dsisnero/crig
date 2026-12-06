@@ -22,8 +22,8 @@ private def cache_report_filled : Crig::Providers::Gemini::Caching::CacheReport
       Crig::Providers::Gemini::Caching::CreatedCache.new("cachedContents/one", 900_u64, 1_700_u64),
     ],
     reads: {
-      "cachedContents/two" => 2_i64,
-      "cachedContents/one" => 3_i64,
+      "cachedContents/two" => 2_u64,
+      "cachedContents/one" => 3_u64,
     },
     retired: ["cachedContents/old"],
     lost: ["cachedContents/gone"],
@@ -67,8 +67,8 @@ describe Crig::Providers::Gemini::Caching::CacheReport do
 
     restored.to_json.should eq(cache_report_filled.to_json)
     restored.reads.should eq({
-      "cachedContents/two" => 2_i64,
-      "cachedContents/one" => 3_i64,
+      "cachedContents/two" => 2_u64,
+      "cachedContents/one" => 3_u64,
     })
     restored.token_hours.should eq(1.5)
     restored.live.first.name.should eq("cachedContents/one")

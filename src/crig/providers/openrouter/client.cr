@@ -69,19 +69,19 @@ module Crig
       struct PromptTokensDetails
         include JSON::Serializable
 
-        getter cached_tokens : Int32 = 0
-        getter cache_write_tokens : Int32 = 0
+        getter cached_tokens : UInt64 = 0_u64
+        getter cache_write_tokens : UInt64 = 0_u64
 
-        def initialize(@cached_tokens : Int32 = 0, @cache_write_tokens : Int32 = 0)
+        def initialize(@cached_tokens : UInt64 = 0_u64, @cache_write_tokens : UInt64 = 0_u64)
         end
       end
 
       struct CompletionTokensDetails
         include JSON::Serializable
 
-        getter reasoning_tokens : Int32 = 0
+        getter reasoning_tokens : UInt64 = 0_u64
 
-        def initialize(@reasoning_tokens : Int32 = 0)
+        def initialize(@reasoning_tokens : UInt64 = 0_u64)
         end
       end
 
@@ -90,11 +90,11 @@ module Crig
         include Crig::Completion::GetTokenUsage
 
         @[JSON::Field(key: "prompt_tokens")]
-        getter prompt_tokens : Int32
+        getter prompt_tokens : UInt64
         @[JSON::Field(key: "completion_tokens")]
-        getter completion_tokens : Int32 = 0
+        getter completion_tokens : UInt64 = 0_u64
         @[JSON::Field(key: "total_tokens")]
-        getter total_tokens : Int32
+        getter total_tokens : UInt64
         getter cost : Float64 = 0.0
         @[JSON::Field(key: "prompt_tokens_details")]
         getter prompt_tokens_details : PromptTokensDetails?
@@ -102,9 +102,9 @@ module Crig
         getter completion_tokens_details : CompletionTokensDetails?
 
         def initialize(
-          @prompt_tokens : Int32,
-          @total_tokens : Int32,
-          @completion_tokens : Int32 = 0,
+          @prompt_tokens : UInt64,
+          @total_tokens : UInt64,
+          @completion_tokens : UInt64 = 0_u64,
           @cost : Float64 = 0.0,
           @prompt_tokens_details : PromptTokensDetails? = nil,
           @completion_tokens_details : CompletionTokensDetails? = nil,
@@ -113,17 +113,17 @@ module Crig
 
         def token_usage : Crig::Completion::Usage?
           cached_input, cache_creation = if details = @prompt_tokens_details
-                                           {details.cached_tokens.to_i64, details.cache_write_tokens.to_i64}
+                                           {details.cached_tokens, details.cache_write_tokens}
                                          else
-                                           {nil, nil}
+                                           {nil.as(UInt64?), nil.as(UInt64?)}
                                          end
           Crig::Completion::Usage.new(
-            input_tokens: @prompt_tokens.to_i64,
-            output_tokens: @completion_tokens.zero? ? (@total_tokens - @prompt_tokens).to_i64 : @completion_tokens.to_i64,
-            total_tokens: @total_tokens.to_i64,
+            input_tokens: @prompt_tokens,
+            output_tokens: @completion_tokens.zero? ? (@total_tokens > @prompt_tokens ? @total_tokens - @prompt_tokens : 0_u64) : @completion_tokens,
+            total_tokens: @total_tokens,
             cached_input_tokens: cached_input,
             cache_creation_input_tokens: cache_creation,
-            reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens.to_i64),
+            reasoning_tokens: @completion_tokens_details.try(&.reasoning_tokens),
           )
         end
       end

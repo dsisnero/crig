@@ -31,7 +31,7 @@ module Crig::Providers::Anthropic::Wire
     def classify(frame : Crig::HttpClient::WireFrame) : Crig::Wire::WireEvent(MessagesEvent)
       data = frame.as_str
       Crig::Providers::Internal::Wire.classify_tagged_frame(data, "type", ->(tag : String) { KNOWN_EVENT_TYPES.includes?(tag) }) do |raw|
-        fields = JSON.parse(raw)
+        fields = Crig::JSONUtils.parse_full_width(raw)
         MessagesEvent.new(fields, N.str(fields, "type") == "error" ? data : nil)
       end
     end

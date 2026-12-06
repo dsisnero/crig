@@ -27,7 +27,7 @@ module Crig
           # the id alone, and that frame must decode — it must not read as
           # unmodeled content, which would truncate the reply.
           def self.analysis_only?(body : String) : Bool
-            object = JSON.parse(body).as_h?
+            object = Crig::JSONUtils.parse_full_width(body).as_h?
             return false unless object
 
             object.size == 1 && !object["responseId"]?.try(&.as_s?).nil?
@@ -45,7 +45,7 @@ module Crig
           def self.route(body : String) : JSON::Any?
             value =
               begin
-                JSON.parse(body)
+                Crig::JSONUtils.parse_full_width(body)
               rescue JSON::ParseException
                 return
               end

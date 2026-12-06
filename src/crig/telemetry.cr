@@ -9,7 +9,7 @@ class Tracing::Span
     inner_subscriber_record(vs)
   end
 
-  def record_field(key : String, value : Int32 | Int64) : Nil
+  def record_field(key : String, value : Int32 | Int64 | UInt64) : Nil
     return if disabled?
     vs = Tracing::Field::ValueSet.new
     vs.record(Tracing::Field::Field.new(key), value)
@@ -66,7 +66,7 @@ class Tracing::Span
     record_token_usage(usage)
   end
 
-  private def record_counter(key : String, value : Int64?) : Nil
+  private def record_counter(key : String, value : UInt64?) : Nil
     record_field(key, value) if value
   end
 end
@@ -260,7 +260,7 @@ module Crig
         record_counter(GEN_AI_USAGE_REASONING, tu.reasoning_tokens)
       end
 
-      private def record_counter(key : String, value : Int64?) : Nil
+      private def record_counter(key : String, value : UInt64?) : Nil
         record_field(key, value) if value
       end
 
@@ -391,7 +391,7 @@ module Crig
         @inner.record_field(key, value)
       end
 
-      def record_field(key : String, value : Int32 | Int64) : Nil
+      def record_field(key : String, value : Int32 | Int64 | UInt64) : Nil
         @inner.record_field(key, value)
       end
 

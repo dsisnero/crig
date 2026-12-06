@@ -144,3 +144,44 @@ describe "GenerateContent indexed grounding and recitation citations" do
     end
   end
 end
+
+# Upstream `gemini/streaming/grounding/tests.rs::a_reversed_or_huge_range_is_dropped_without_panicking`:
+# the offsets are `u64`, so the frames carry them as raw bytes (`JSON::Any`
+# holds `Int64`). A range that reverses, or one whose offsets overflow the
+# answer, must not panic the decode; the citation it would have made is dropped
+# when it cannot be bound to the answer's own text.
+describe "GenerateContent full-width citation ranges" do
+  it "drops a reversed or full-width range without panicking" do
+    huge = (UInt64::MAX - 1).to_s
+    maximal = UInt64::MAX.to_s
+    base = GCH.chunk([JSON.parse({"text" => ANSWER}.to_json)], "STOP").to_json
+    ranges = [
+      %({"partIndex":0,"startIndex":10,"endIndex":5}),
+      %({"partIndex":0,"startIndex":#{huge},"endIndex":#{maximal}}),
+      %({"partIndex":0,"startIndex":3,"endIndex":#{maximal}}),
+    ]
+    recitations = [
+      %({"startIndex":10,"endIndex":5,"uri":"https://example.com/final"}),
+      %({"startIndex":3,"endIndex":#{maximal},"uri":"https://example.com/final"}),
+      %({"startIndex":0,"endIndex":#{maximal},"uri":"https://example.com/final"}),
+    ]
+
+    ranges.each_with_index do |range, position|
+      [true, false].each do |quoted|
+        segment = quoted ? "#{range[0..-2]},\"text\":\"Nico\"}" : range
+        metadata = %({"groundingMetadata":{"groundingChunks":[{"web":{"uri":"https://example.com/final"}}],"groundingSupports":[{"segment":#{segment},"groundingChunkIndices":[0]}]},"citationMetadata":{"citationSources":[#{recitations[position]}]}})
+        body = "#{base[0..-2]},#{metadata[1..]}"
+        [false, true].each do |streamed|
+          response = GCH.decode_raw([body], streamed)
+          text = gc_texts(response).first
+          text.citations.each do |citation|
+            span = citation.span
+            (span.nil? || span.end <= ANSWER.bytesize.to_u64).should be_true
+          end
+          # The reply itself decoded: its text is whole.
+          text.text.should eq(ANSWER)
+        end
+      end
+    end
+  end
+end

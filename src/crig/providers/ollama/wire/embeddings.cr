@@ -26,12 +26,12 @@ module Crig
         struct OllamaEmbeddingResponse
           getter model : String
           getter embeddings : Array(Array(Float64))
-          getter prompt_eval_count : Int64?
+          getter prompt_eval_count : UInt64?
 
           def initialize(
             @model : String,
             @embeddings : Array(Array(Float64)) = [] of Array(Float64),
-            @prompt_eval_count : Int64? = nil,
+            @prompt_eval_count : UInt64? = nil,
           )
           end
 
@@ -41,7 +41,7 @@ module Crig
               value["embeddings"].as_a.map do |vector|
                 vector.as_a.map(&.as_f)
               end,
-              value["prompt_eval_count"]?.try(&.as_i64?),
+              value["prompt_eval_count"]?.try(&.as_i64?).try { |count| count >= 0 ? count.to_u64 : nil },
             )
           end
         end

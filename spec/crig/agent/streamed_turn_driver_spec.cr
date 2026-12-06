@@ -42,7 +42,7 @@ private def driver_recovered_reply
   driver_text_reply("recovered")
 end
 
-private def driver_text_reply(text : String, message_id : String? = "msg_2", total_tokens : Int64 = 6)
+private def driver_text_reply(text : String, message_id : String? = "msg_2", total_tokens : UInt64 = 6)
   SpecNative.text_reply(
     text,
     usage: Crig::Completion::Usage.new(total_tokens: total_tokens),

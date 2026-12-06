@@ -34,9 +34,9 @@ module Crig
           # The message fields `message-start` states.
           @message = {} of String => JSON::Any
           # Content parts, calls and citations, by the index their event states.
-          @content = {} of Int64 => Hash(String, JSON::Any)
-          @tool_calls = {} of Int64 => Hash(String, JSON::Any)
-          @citations = {} of Int64 => JSON::Any
+          @content = {} of UInt64 => Hash(String, JSON::Any)
+          @tool_calls = {} of UInt64 => Hash(String, JSON::Any)
+          @citations = {} of UInt64 => JSON::Any
           @tool_plan : String?
           @logprobs = [] of JSON::Any
           # A whole reply, which is the document as sent.
@@ -86,7 +86,7 @@ module Crig
           # A frame of each kind the wire models, folded into its slot.
           # ameba:disable Metrics/CyclomaticComplexity
           private def absorb_fields(fields : JSON::Any) : Nil
-            index = Crig::JSONUtils.lenient_u64(fields["index"]?) || 0_i64
+            index = Crig::JSONUtils.lenient_u64(fields["index"]?) || 0_u64
             case fields["type"]?.try(&.as_s?) || ""
             when ""
               @whole = fields
@@ -186,7 +186,7 @@ module Crig
           end
 
           # The parts `slots` holds, in index order.
-          private def parts(slots : Hash(Int64, Hash(String, JSON::Any))) : JSON::Any
+          private def parts(slots : Hash(UInt64, Hash(String, JSON::Any))) : JSON::Any
             JSON::Any.new(slots.keys.sort!.map { |index| JSON::Any.new(slots[index]) })
           end
         end

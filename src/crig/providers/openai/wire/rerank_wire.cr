@@ -47,13 +47,13 @@ module Crig
           include JSON::Serializable
 
           @[JSON::Field(default: 0)]
-          @prompt_tokens : Int64 = 0_i64
+          @prompt_tokens : UInt64 = 0_u64
           getter prompt_tokens
           @[JSON::Field(default: 0)]
-          @total_tokens : Int64 = 0_i64
+          @total_tokens : UInt64 = 0_u64
           getter total_tokens
 
-          def initialize(@prompt_tokens : Int64 = 0_i64, @total_tokens : Int64 = 0_i64)
+          def initialize(@prompt_tokens : UInt64 = 0_u64, @total_tokens : UInt64 = 0_u64)
           end
         end
 

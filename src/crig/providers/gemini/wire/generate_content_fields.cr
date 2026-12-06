@@ -13,6 +13,11 @@ module Crig::Providers::Gemini::Wire
       value(item, key).try(&.as_a?) || [] of JSON::Any
     end
 
+    # A counter exactly as stated: only a JSON integer in the unsigned range is
+    # a count (upstream's `as_u64`, which rejects a string, a float and a
+    # negative). A full-width integer arrives as its decimal string from
+    # `JSONUtils.parse_full_width`, so this reads that form only where the
+    # reader is given the raw tokens (`#usage_of`).
     def self.number(item : JSON::Any?, key : String) : UInt64?
       value(item, key).try(&.as_i64?).try { |count| count >= 0 ? count.to_u64 : nil }
     end
@@ -44,22 +49,66 @@ module Crig::Providers::Gemini::Wire
       Crig::Completion::FinishReason.from_wire(kind)
     end
 
-    private def self.count(item : JSON::Any?, key : String) : Int64?
-      number(item, key).try(&.to_i64)
+    # The usage a reply body reports, read from its own tokens so a count beyond
+    # the signed range keeps its exact value (pinned
+    # `providers/gemini/completion.rs::usage_of`): input is the prompt plus the
+    # hosted-tool prompt, output is the candidates plus the thoughts, and the
+    # total is their sum, each saturating at the unsigned maximum. No
+    # `usageMetadata` object reads as no report.
+    def self.usage_of(text : String) : Crig::Completion::Usage?
+      pull = JSON::PullParser.new(text)
+      return unless pull.kind.begin_object?
+      usage = nil.as(Crig::Completion::Usage?)
+      pull.read_object do |key|
+        if key == "usageMetadata" && pull.kind.begin_object?
+          usage = usage_object(pull)
+        else
+          pull.skip
+        end
+      end
+      usage
     end
 
-    private def self.sum(left : Int64, right : Int64) : Int64
-      (left.to_i128 + right).clamp(0_i128, Int64::MAX.to_i128).to_i64
+    # The counters of a `usageMetadata` object, read strictly from each token: a
+    # number in the unsigned range is a count; a string, a float, a negative or
+    # a larger integer is not reported.
+    private def self.usage_object(pull : JSON::PullParser) : Crig::Completion::Usage
+      tools = nil.as(UInt64?)
+      thoughts = nil.as(UInt64?)
+      prompt = nil.as(UInt64?)
+      candidates = nil.as(UInt64?)
+      cached = nil.as(UInt64?)
+      pull.read_object do |key|
+        case key
+        when "promptTokenCount"        then prompt = token_count(pull)
+        when "candidatesTokenCount"    then candidates = token_count(pull)
+        when "cachedContentTokenCount" then cached = token_count(pull)
+        when "thoughtsTokenCount"      then thoughts = token_count(pull)
+        when "toolUsePromptTokenCount" then tools = token_count(pull)
+        else                                pull.skip
+        end
+      end
+      input = Crig::Completion::Usage.saturated(prompt || 0_u64, tools || 0_u64)
+      output = Crig::Completion::Usage.saturated(candidates || 0_u64, thoughts || 0_u64)
+      Crig::Completion::Usage.new(
+        input_tokens: input,
+        output_tokens: output,
+        total_tokens: Crig::Completion::Usage.saturated(input, output),
+        cached_input_tokens: cached,
+        reasoning_tokens: thoughts,
+        tool_use_prompt_tokens: tools,
+      )
     end
 
-    def self.usage(item : JSON::Any?) : Crig::Completion::Usage
-      return Crig::Completion::Usage.new unless item
-      tools = count(item, "toolUsePromptTokenCount")
-      thoughts = count(item, "thoughtsTokenCount")
-      input = sum(count(item, "promptTokenCount") || 0_i64, tools || 0_i64)
-      output = sum(count(item, "candidatesTokenCount") || 0_i64, thoughts || 0_i64)
-      Crig::Completion::Usage.new(input_tokens: input, output_tokens: output, total_tokens: sum(input, output),
-        cached_input_tokens: count(item, "cachedContentTokenCount"), reasoning_tokens: thoughts, tool_use_prompt_tokens: tools)
+    # One counter token: only an unsigned integer literal is a count; any other
+    # token is consumed and reads as no counter.
+    private def self.token_count(pull : JSON::PullParser) : UInt64?
+      unless pull.kind.int?
+        pull.skip
+        return
+      end
+
+      pull.read_raw.to_u64?
     end
 
     def self.blocked(feedback : JSON::Any?) : Crig::ProviderError?

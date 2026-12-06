@@ -54,7 +54,7 @@ class CompletionSpecDecoder < Crig::Wire::Decoder(
       when "end"
         writer.finish(index)
         writer.end(Crig::Operation::Finish.new(
-          usage: Crig::Completion::Usage.new(total_tokens: 3_i64),
+          usage: Crig::Completion::Usage.new(total_tokens: 3_u64),
           reason: Crig::Completion::FinishReason.new(Crig::Completion::FinishReason::Kind::Stop),
           response_id: "msg_1",
         ))

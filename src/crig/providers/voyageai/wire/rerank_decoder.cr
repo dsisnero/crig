@@ -72,7 +72,7 @@ module Crig
             end
 
             # Voyage reports one count; every token of a rerank is input.
-            tokens = reply.usage.total_tokens.to_i64
+            tokens = reply.usage.total_tokens
             usage = Crig::Completion::Usage.new(input_tokens: tokens, total_tokens: tokens)
             results = reply.data.map do |data|
               Crig::RerankResult.new(data.index, data.relevance_score, data.document)

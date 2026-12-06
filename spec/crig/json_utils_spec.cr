@@ -90,3 +90,39 @@ describe Crig::JSONUtils do
     end
   end
 end
+
+# The full-width reading boundary: upstream's JSON values hold `u64`, while
+# Crystal's `JSON::Any` holds `Int64`. An integer past the signed range is kept
+# as the exact digits its wire stated, and the readers that accept numeric
+# strings — `#lenient_u64`, a provider's offset reader — read it back exactly.
+describe "Crig::JSONUtils.parse_full_width" do
+  it "keeps an integer past the signed range as its exact decimal string" do
+    value = Crig::JSONUtils.parse_full_width(
+      %({"small":12,"huge":#{UInt64::MAX},"negative":-9223372036854775809,"float":1.5})
+    ).as_h
+
+    value["small"].as_i64.should eq(12)
+    value["huge"].as_s.should eq(UInt64::MAX.to_s)
+    value["negative"].as_s.should eq("-9223372036854775809")
+    value["float"].as_f.should eq(1.5)
+  end
+
+  it "reads every other token as JSON does" do
+    text = %({"object":{"a":[null,true,false,"text",2]},"top":"value"})
+    Crig::JSONUtils.parse_full_width(text).should eq(JSON.parse(text))
+  end
+
+  it "reads a full-width digit string back as an unsigned integer" do
+    huge = Crig::JSONUtils.parse_full_width(%({"count":#{UInt64::MAX}})).as_h["count"]
+    Crig::JSONUtils.lenient_u64(huge).should eq(UInt64::MAX)
+    # A value a provider literally spelled as a string is read the same way,
+    # as the pinned lenient reader does.
+    Crig::JSONUtils.lenient_u64(JSON.parse(%(" #{UInt64::MAX - 1} "))).should eq(UInt64::MAX - 1)
+    # Negative, fractional and non-numeric values are not counts.
+    Crig::JSONUtils.lenient_u64(JSON.parse("-1")).should be_nil
+    Crig::JSONUtils.lenient_u64(JSON.parse("1.5")).should be_nil
+    Crig::JSONUtils.lenient_u64(JSON.parse(%("none"))).should be_nil
+    # An integral float past the range saturates, as the pinned cast does.
+    Crig::JSONUtils.lenient_u64(JSON.parse((UInt64::MAX.to_f64 * 2).to_s)).should eq(UInt64::MAX)
+  end
+end

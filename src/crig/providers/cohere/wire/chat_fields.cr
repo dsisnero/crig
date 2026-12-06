@@ -19,17 +19,17 @@ module Crig::Providers::Cohere::Wire
       number >= UInt64::MAX.to_f64 ? UInt64::MAX : number.to_u64
     end
 
-    def self.count(value : JSON::Any?, pointer : String) : Int64?
+    def self.count(value : JSON::Any?, pointer : String) : UInt64?
       parts = pointer.split('/')
       held = value
       parts.each { |key| held = held.try(&.as_h?).try(&.[key]?) }
-      offset(JSON::Any.new({"value" => (held || JSON::Any.new(nil))}), "value").try { |count| count > Int64::MAX.to_u64 ? Int64::MAX : count.to_i64 }
+      offset(JSON::Any.new({"value" => (held || JSON::Any.new(nil))}), "value")
     end
 
     def self.usage(value : JSON::Any?) : Crig::Completion::Usage
       input = count(value, "tokens/input_tokens") || count(value, "billed_units/input_tokens")
       output = count(value, "tokens/output_tokens") || count(value, "billed_units/output_tokens")
-      total = input && output ? (input.to_i128 + output).clamp(0_i128, Int64::MAX.to_i128).to_i64 : nil
+      total = input && output ? Crig::Completion::Usage.saturated(input, output) : nil
       Crig::Completion::Usage.new(input_tokens: input, output_tokens: output, total_tokens: total,
         cached_input_tokens: count(value, "cached_tokens"), reasoning_tokens: count(value, "tokens/reasoning_tokens"))
     end

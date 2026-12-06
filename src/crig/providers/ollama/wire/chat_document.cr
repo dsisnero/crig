@@ -30,7 +30,7 @@ module Crig
           # document, and the driver reports what the decoder makes of it.
           def absorb(frame : Crig::HttpClient::WireFrame) : Nil
             record = begin
-              JSON.parse(frame.as_str)
+              Crig::JSONUtils.parse_full_width(frame.as_str)
             rescue JSON::ParseException
               return
             end

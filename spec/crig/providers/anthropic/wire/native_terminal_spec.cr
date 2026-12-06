@@ -74,3 +74,40 @@ describe "Messages terminal and field validation" do
     MTE.wire.decoder.classify(Crig::HttpClient::WireFrame.text(raw)).known.try(&.raw).should eq(raw)
   end
 end
+
+# Pinned `providers/anthropic/streaming.rs::Counts` and
+# `extension.rs::CacheCreation` read `u64`. A counter past the signed range is a
+# number `JSON::Any` cannot hold, so the frames are fed as their raw bytes; the
+# usage keeps each count exact and saturates the input's cache split.
+describe "Messages full-width counters" do
+  it "keeps a full-width count exact and saturates the cache split" do
+    maximal = UInt64::MAX
+    raw = Crig::JSONUtils.parse_full_width(
+      %({"input_tokens":#{maximal - 2},"output_tokens":4,"cache_read_input_tokens":3,"cache_creation_input_tokens":2})
+    )
+    usage = Crig::Providers::Anthropic::Wire::MessagesCounts.new(raw).usage
+    # The split is added into the input, which saturates at the unsigned maximum.
+    usage.input_tokens.should eq(maximal)
+    usage.output_tokens.should eq(4)
+    usage.total_tokens.should eq(maximal)
+    usage.cached_input_tokens.should eq(3)
+    usage.cache_creation_input_tokens.should eq(2)
+  end
+
+  it "reads full-width counters through the wire in both modes" do
+    maximal = UInt64::MAX
+    start = %({"type":"message_start","message":{"id":"msg_1","model":"reported","usage":{"input_tokens":#{maximal - 1},"output_tokens":0,"cache_creation_input_tokens":2,"cache_read_input_tokens":3}}})
+    terminal = %({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":4}})
+    [false, true].each do |streamed|
+      transport = WireSpecStreamTransport.new([start, terminal].map { |body| Crig::HttpClient::WireFrame.text(body) })
+      driver = Crig::Driver::Model.new(MTE.wire, transport)
+      request = Crig::Completion::Request::CompletionRequest.new(
+        chat_history: [Crig::Completion::Message.user("hello")], max_tokens: 32)
+      response = streamed ? driver.stream(request).finish : driver.call(request)
+      response.usage.input_tokens.should eq(maximal)
+      response.usage.output_tokens.should eq(4)
+      response.usage.cached_input_tokens.should eq(3)
+      response.usage.cache_creation_input_tokens.should eq(2)
+    end
+  end
+end

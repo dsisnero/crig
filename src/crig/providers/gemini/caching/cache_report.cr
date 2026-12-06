@@ -17,7 +17,7 @@ module Crig
           # Every cache created, in order.
           getter created : Array(CreatedCache)
           # How many requests read each cache, by name.
-          getter reads : Hash(String, Int64)
+          getter reads : Hash(String, UInt64)
           # Caches the book deleted, by name.
           getter retired : Array(String)
           # Caches that answered 403 and were forgotten, by name.
@@ -30,7 +30,7 @@ module Crig
 
           def initialize(
             @created : Array(CreatedCache) = [] of CreatedCache,
-            @reads : Hash(String, Int64) = {} of String => Int64,
+            @reads : Hash(String, UInt64) = {} of String => UInt64,
             @retired : Array(String) = [] of String,
             @lost : Array(String) = [] of String,
             @token_hours : Float64 = 0.0,
@@ -42,8 +42,11 @@ module Crig
           # a cache write (priced at the input price) and the storage hours. Add
           # it to the calls' `CacheCost.from_usage` to price a run.
           def to_cache_cost : Crig::Completion::CacheCost
+            writes = @created.reduce(0_u64) do |sum, cache|
+              Crig::Completion::Usage.saturated(sum, cache.tokens)
+            end
             Crig::Completion::CacheCost.new(
-              cache_writes: @created.sum(0_i64, &.tokens.to_i64),
+              cache_writes: writes,
               storage_token_hours: @token_hours,
             )
           end
@@ -81,13 +84,13 @@ module Crig
               raise JSON::ParseException.new("a cache report is an object", 0, 0)
             end
 
-            reads = {} of String => Int64
+            reads = {} of String => UInt64
             reads_field(object).each do |name, count|
-              value = count.as_i?
+              value = count.as_i64? || count.as_s?.try(&.to_u64?)
               unless value && value >= 0
                 raise JSON::ParseException.new("a cache report read count is not a number", 0, 0)
               end
-              reads[name] = value
+              reads[name] = value.to_u64
             end
 
             new(

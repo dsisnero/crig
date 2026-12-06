@@ -53,7 +53,7 @@ module Crig::Providers::OpenAI::Wire::Chat
       if @quirks.accepts_bare_string_reply? && (text = bare_string(data))
         return Crig::Wire::WireEvent(ChatEvent).known(ChatEvent.bare_text(text))
       end
-      Crig::Providers::Internal::Wire.classify_chat_completions_frame(data) { |payload| JSON.parse(payload) }.map do |raw|
+      Crig::Providers::Internal::Wire.classify_chat_completions_frame(data) { |payload| Crig::JSONUtils.parse_full_width(payload) }.map do |raw|
         object = N.str(raw, "object")
         whole = object ? object == "chat.completion" : N.array(raw, "choices").any? { |choice| N.value(choice, "message").try(&.as_h?) }
         whole ? ChatEvent.whole(raw) : ChatEvent.chunk(raw)

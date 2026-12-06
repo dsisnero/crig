@@ -27,11 +27,14 @@ module Crig
           def self.project(payload : Bytes, sink : Crig::Observe::ObservationSink) : Nil
             body = String.new(payload)
             value = begin
-              JSON.parse(body).as_h?
+              Crig::JSONUtils.parse_full_width(body).as_h?
             rescue JSON::ParseException
               nil
             end
 
+            # The counters come from the body's own tokens, so a count past the
+            # signed range keeps its exact value; the rest of the report is read
+            # from the parsed reply.
             if usage = value.try(&.["usageMetadata"]?).try(&.as_h?)
               sink.emit(Crig::Observe::AdapterEvent.usage(usage_snapshot(usage)))
             end
@@ -66,9 +69,8 @@ module Crig
             )
           end
 
-          private def self.reported_count(usage : Hash(String, JSON::Any), key : String) : Int64?
-            count = GenerateContentFields.offset(JSON::Any.new(usage), key) || return
-            count.to_i64 if count <= Int64::MAX.to_u64
+          private def self.reported_count(usage : Hash(String, JSON::Any), key : String) : UInt64?
+            GenerateContentFields.offset(JSON::Any.new(usage), key)
           end
         end
       end

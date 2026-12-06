@@ -19,6 +19,16 @@ module GeminiNativeHistory
     streamed ? driver.stream(request).finish : driver.call(request)
   end
 
+  # The same reply, from bodies exactly as their wire states them: an offset or
+  # a counter past the signed range is a number `JSON::Any` cannot hold, so the
+  # frame is fed as its raw bytes.
+  def self.decode_raw(bodies : Array(String), streamed = false, model = "gemini-3-flash-preview", accept_unknown = false)
+    transport = WireSpecStreamTransport.new(bodies.map { |body| Crig::HttpClient::WireFrame.text(body) })
+    driver = Crig::Driver::Model.new(wire(model), transport)
+    request = C::Request::CompletionRequest.new(chat_history: [C::Message.user("q")], accept_unknown_finish_reasons: accept_unknown)
+    streamed ? driver.stream(request).finish : driver.call(request)
+  end
+
   def self.replayed(response, model = "gemini-3-flash-preview")
     turn = response.message || raise "turn"
     calls = response.choice.compact_map(&.tool_call)
