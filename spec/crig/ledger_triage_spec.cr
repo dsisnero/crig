@@ -398,7 +398,8 @@ require "../spec_helper"
 # parser made portable.
 # Then 255 -> 253 with feature 8G: the raw-capture and media-matrix cells.
 # Then 253 -> 241 with feature 8H: the OpenAI body-check cells.
-private LEDGER_UNTRIAGED_LIMIT = 241
+# Then 241 -> 235 with feature 8I: the OpenAI option-mapping cells.
+private LEDGER_UNTRIAGED_LIMIT = 235
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

@@ -96,24 +96,21 @@ private def matrix_check(
     case expectation.cell
     in .refuse?
       error = expect_raises(Crig::EncodeError, "`#{option}` is not supported by") do
-        operation.prepare(request, wire)
-        wire.encode(request, Crig::Wire::Mode::Unary)
+        prepared = operation.prepare(request, wire)
+        wire.encode(prepared, Crig::Wire::Mode::Unary)
       end
       refusal = error.into_provider_error.unsupported_option
       refusal.should_not be_nil, "#{name}: #{option}: expected an UnsupportedOption"
       refusal.not_nil!.option.should eq(option), "#{name}: #{option}: refused as another option"
     in .omit?
-      operation.prepare(request, wire)
-      matrix_body(wire, request).should eq(baseline), "#{name}: #{option}: the body changed"
+      matrix_body(wire, operation.prepare(request, wire)).should eq(baseline), "#{name}: #{option}: the body changed"
     in .merge?
-      operation.prepare(request, wire)
-      body = matrix_body(wire, request)
+      body = matrix_body(wire, operation.prepare(request, wire))
       expected = matrix_copy(baseline)
       Crig::Completion::Options::Merge.deep_merge(expected, expectation.value.not_nil!.as_h)
       body.should eq(expected), "#{name}: #{option}: the body is not the baseline with the mapped JSON"
     in .push?
-      operation.prepare(request, wire)
-      body = matrix_body(wire, request)
+      body = matrix_body(wire, operation.prepare(request, wire))
       expected = matrix_copy(baseline)
       matrix_pointer(expected, expectation.pointer.not_nil!).as_a << expectation.value.not_nil!
       body.should eq(expected), "#{name}: #{option}: the value never reached #{expectation.pointer}"
@@ -197,9 +194,6 @@ OPENAI_MATRIX_CONFIG  = Crig::Providers::OpenAI::OpenAIConfig.with_key(
 
 private MATRIX_WIRES = [
   {"gcp.gemini interaction resume", GEMINI_MATRIX_CONFIG.interaction("interaction-1")},
-  {"openai", OPENAI_MATRIX_CONFIG.responses("gpt-5.5")},
-  {"openai chat", OPENAI_MATRIX_CONFIG.chat("gpt-5.5")},
-  {"openai route", OPENAI_MATRIX_CONFIG.completion("gpt-5.5")},
 ]
 
 describe "the option matrix (v0.44 #2750)" do
@@ -210,6 +204,43 @@ describe "the option matrix (v0.44 #2750)" do
     MATRIX_WIRES.each do |(name, wire)|
       matrix_check(name, wire, {} of String => JSON::Any, requests, expectations)
     end
+  end
+
+  # OpenAI's own two endpoints, by the catalog's entry for `gpt-5.5`.
+  it "maps OpenAI Chat Completions options" do
+    wire = OPENAI_MATRIX_CONFIG.chat("gpt-5.5")
+    baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [
+      matrix_merge(%({"reasoning_effort":"high"})),
+      # Its cache keeps 24 hours only, so `short` is refused.
+      matrix_refuse,
+      matrix_merge(%({"service_tier":"default"})),
+      matrix_merge(%({"verbosity":"low"})),
+      matrix_merge(%({"parallel_tool_calls":false})),
+      # GPT-5.5 rejects `top_p`, and a reasoning model takes no `stop`.
+      matrix_refuse,
+      matrix_merge(%({"seed":7})),
+      matrix_refuse,
+    ]
+    matrix_check("openai chat", wire, baseline, matrix_requests, expectations)
+  end
+
+  it "maps OpenAI Responses options" do
+    wire = OPENAI_MATRIX_CONFIG.responses("gpt-5.5")
+    baseline = matrix_body(wire, Request.new([Crig::Completion::Message.user("hi")]))
+    expectations = [
+      # A reasoning turn asks for its ciphertext, as the pinned rewrite does.
+      matrix_merge(%({"reasoning":{"effort":"high"},"include":["reasoning.encrypted_content"]})),
+      matrix_refuse,
+      matrix_merge(%({"service_tier":"default"})),
+      matrix_merge(%({"text":{"verbosity":"low"}})),
+      matrix_merge(%({"parallel_tool_calls":false})),
+      matrix_refuse,
+      # Responses has no seed and no stop.
+      matrix_refuse,
+      matrix_refuse,
+    ]
+    matrix_check("openai responses", wire, baseline, matrix_requests, expectations)
   end
 
   it "maps Interactions options on its actual create route" do

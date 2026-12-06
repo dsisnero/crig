@@ -14,6 +14,7 @@ require "./replay_target"
 require "./history_encoder"
 require "./body"
 require "../../options_check"
+require "../../options"
 require "../sub_route"
 require "../dialects"
 require "../../completion"
@@ -56,6 +57,9 @@ module Crig
               end
               if provider_name == "ollama"
                 return Crig::Providers::Ollama::Wire::ChatOptions.map(fields, false)
+              end
+              if provider_name == Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
+                return Crig::Providers::OpenAI::Options.chat_options(@model, fields)
               end
               refuse_unmapped_options(fields, describe.name)
             end

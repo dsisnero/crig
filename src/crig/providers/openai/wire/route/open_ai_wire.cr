@@ -29,13 +29,13 @@ module Crig
           include Crig::Wire::Wire
           include Crig::Completion::Options::Mapper
 
-          # Every option is refused until this wire's provider phase maps it
-          # (Guarantee 1: no wire drops an option silently).
+          # The chosen route's answers: a route-specific option is a no-op on
+          # the other route, so the routed wire asks the wire that answered.
           def map_options(
             request : Crig::Completion::Request::CompletionRequest,
             fields : Crig::Completion::Options::OptionFields,
           ) : Crig::Completion::Options::OptionMap
-            refuse_unmapped_options(fields, describe.name)
+            @wire.map_options(request, fields)
           end
 
           alias Op = Crig::Operation::Completion

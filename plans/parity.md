@@ -6,31 +6,30 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 8H — OpenAI's catalog body checks (2026-12-05):
-  `Merge.catalog_refusals` and `OptionsCheck.check_body` are ported, both encoders
-  call them on the final body, and twelve cells pass. 8G closed the typed
-  Responses API; 8F retired the typed WebSocket parser; 8E stored Copilot's wire;
-  8D ported the Chat corpus; 8C retired the typed Chat carrier; 8B/8A landed the
-  shared merge/finish vocabulary and the config/auth/modality/route surface.
+- **Last landed:** feature 8I — OpenAI's option mapping (2026-12-05):
+  `providers/openai/options.cr` answers `reasoning`/`cache`/`service_tier`/
+  `verbosity`/`parallel_tool_calls`/`top_p`/`seed`/`stop` from the catalog for both
+  OpenAI endpoints, and the routed wire asks its route wire. 8H landed the body
+  checks; 8G closed the typed Responses API; 8F retired the typed WebSocket
+  parser; 8E stored Copilot's wire; 8D ported the Chat corpus; 8C retired the typed
+  Chat carrier; 8B/8A landed the shared merge/finish vocabulary and the
+  config/auth/modality/route surface.
 - **Current focus:** Phase 8 — checklist, corpus, Copilot storage, both
-  stream/Responses items and the body checks are closed; the options mapping, auth
-  collapse, `llamacpp` and the agent item adoption remain.
-- **Next up:** **8I — OpenAI options mapping** ([v44.md Phase
-  8](v44.md#phase-8--openai-family)): both wires still answer
-  `refuse_unmapped_options`, so `reasoning` (with the catalog's levels and
-  refusals), `cache`, `service_tier`, `verbosity`, `parallel_tool_calls`, `top_p`,
-  `seed` and `stop` are unmapped; their rows are the other 23 in
-  `providers/openai/options/tests.rs`, 25 in the Responses `provider_options.rs`
-  and 19 in its `streaming/tests.rs`, plus two singletons.
+  stream/Responses items, the body checks and OpenAI's own mapping are closed; the
+  per-dialect mapping, auth collapse, `llamacpp` and the agent adoption remain.
+- **Next up:** **8J — the per-dialect option mapping** ([v44.md Phase
+  8](v44.md#phase-8--openai-family)): `chat_options` still dispatches to eighteen
+  uncovered dialects and `responses_options` to the Codex, xAI, OpenRouter and
+  Copilot contracts; their rows are `dialect_cells`, the two `openai_*_cells`
+  specifics, the 25 Responses `provider_options.rs` rows and the 19 in its
+  `streaming/tests.rs`.
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
-  Phase 8's checklist is complete and its options mapping and checklist
+  Phase 8's checklist is complete and its per-dialect mapping and checklist
   deferrals remain; Phases 9–16 wait.
-- **Pin:** `vendor/rig`, rig-core **v0.44.0**,
-  `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
-- **Inventory:** 4,066 rows — 3,654 ported / 167 divergences / 245 missing;
-  triage 241. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag
-  the code; read its source/spec refs.
-- **v0.43:** complete and released as `0.43.0`; do not reopen its phases.
+- **Pin:** `vendor/rig`, rig-core **v0.44.0**, `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
+- **Inventory:** 4,066 rows — 3,660 ported / 167 divergences / 239 missing; triage
+  235. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
+- **v0.43:** complete and released as `0.43.0`; do not reopen it.
 
 ### Plan files (status, and what is being worked on)
 
@@ -38,7 +37,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
-| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8H landed; the options mapping and checklist deferrals remain |
+| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8I landed; the per-dialect mapping and checklist deferrals remain |
 | [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **complete** — 7A–7E: stream/transcript contract, bus writer, slot retirement, agent items, runtime envelope + malformed dispatch |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
@@ -60,17 +59,17 @@ small test batches are checkpoints within a feature, not separate work stages.
 ### Pick up here (next session)
 
 **Active checkpoint — 2026-12-05:** Phases 6 and 7 are complete and Phase 8 has
-landed 8A–8H: surface reconciliation, the shared merge/finish vocabulary, the
+landed 8A–8I: surface reconciliation, the shared merge/finish vocabulary, the
 typed Chat carrier retirement, the whole Chat wire corpus, Copilot's stored
 configuration and wire, the typed WebSocket retirement, the typed Responses API
-close-out and the catalog body checks. The tree holds one `CallId` identity, canonical reasoning
-storage, the native Responses socket fold, one structured-output policy, a
-writer-only `Streaming::Part`, a fold-owned bus writer, one indexed writer
-protocol, the agent stream's pinned item vocabulary and JSON door, the pinned run
-envelope and the malformed-call policy, the Chat wire's native body builder and
-its citation/cost corpus, a Copilot wire stored rather than rebuilt, and one raw
-Responses classifier behind the HTTP stream, the document and the socket; both
-global guards pass with empty pending lists. Read
+close-out, the catalog body checks and OpenAI's option mapping. The tree holds one
+`CallId` identity, canonical reasoning storage, the native Responses socket fold,
+one structured-output policy, a writer-only `Streaming::Part`, a fold-owned bus
+writer, one indexed writer protocol, the agent stream's pinned item vocabulary and
+JSON door, the pinned run envelope and the malformed-call policy, the Chat wire's
+native body builder and its citation/cost corpus, a Copilot wire stored rather
+than rebuilt, and one raw Responses classifier behind the HTTP stream, the
+document and the socket; both global guards pass with empty pending lists. Read
 [the Phase 8 record](parity/next/openai-family-phase8.md) first, then the
 [Phase 7](parity/next/stream-transcript-phase7.md) and
 [Phase 6](parity/next/core-storage-phase6-signoff.md) records.
@@ -80,12 +79,13 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 8I — OpenAI options mapping** (see above). Full-width provider
-JSON/Usage and strict media replies remain Phase 9; nested effect history Phase
-14; missing SDKs Phase 15; both Gemini `usage_of` rows stay missing.
+**Pick up next: 8J — the per-dialect option mapping** (see above). Full-width
+provider JSON/Usage and strict media replies remain Phase 9; nested effect
+history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay
+missing.
 
-All four gates and the no-codegen build pass: 793 lint files, 4,066 inventory
-rows (3,654 ported / 167 divergences / 245 missing; ceiling 241). Keep the cache
+All four gates and the no-codegen build pass: 794 lint files, 4,066 inventory
+rows (3,660 ported / 167 divergences / 239 missing; ceiling 235). Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
 
@@ -125,8 +125,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **793 lint files; 4,066 inventory rows**
-(3,654 ported / 167 divergences / 245 missing; triage ceiling 241), with
+Last measured green: **794 lint files; 4,066 inventory rows**
+(3,660 ported / 167 divergences / 239 missing; triage ceiling 235), with
 `make test` green beside them.
 Run all four gates before editing, with the cache off the external repo volume:
 

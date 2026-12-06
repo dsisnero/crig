@@ -1,5 +1,6 @@
 require "http/client"
 require "json"
+require "../options"
 require "uri"
 require "../responses_api"
 require "./responses_replay_target"
@@ -40,6 +41,10 @@ module Crig
           request : Crig::Completion::Request::CompletionRequest,
           fields : Crig::Completion::Options::OptionFields,
         ) : Crig::Completion::Options::OptionMap
+          if provider_name == Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
+            model = request.model.presence || @model
+            return Crig::Providers::OpenAI::Options.responses_options(model, fields)
+          end
           refuse_unmapped_options(fields, describe.name)
         end
 
