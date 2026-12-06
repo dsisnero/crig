@@ -26,13 +26,10 @@ module Crig
         DEVICE_CODE_TIMEOUT_SECONDS    = 15 * 60_i64
         DEVICE_CODE_POLL_SLEEP_SECONDS = 5_u64
 
-        struct DeviceCodePrompt
-          getter verification_uri : String
-          getter user_code : String
-
-          def initialize(@verification_uri : String, @user_code : String)
-          end
-        end
+        # The shared device-code prompt and auth failure (upstream
+        # `providers/internal/auth.rs`); the provider keeps the name it reports.
+        alias DeviceCodePrompt = Crig::Providers::Internal::Auth::DeviceCodePrompt
+        alias AuthError = Crig::Providers::Internal::Auth::AuthError
 
         struct AuthRecord
           include JSON::Serializable
@@ -276,9 +273,7 @@ module Crig
           end
 
           private def token_expired?(expires_at : Int64?) : Bool
-            return true unless expires_at
-            now = Time.utc.to_unix
-            now >= expires_at - TOKEN_EXPIRY_SKEW_SECONDS
+            Crig::Providers::Internal::Auth::Device.token_expired?(expires_at, TOKEN_EXPIRY_SKEW_SECONDS)
           end
 
           private def login_device_flow : AuthRecord
@@ -403,12 +398,6 @@ module Crig
             OAuthErrorResponse.from_json(body)
           rescue JSON::ParseException
             nil
-          end
-        end
-
-        class AuthError < Exception
-          def initialize(message : String)
-            super(message)
           end
         end
       end

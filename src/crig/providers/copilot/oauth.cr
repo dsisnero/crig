@@ -25,13 +25,10 @@ module Crig
         DEVICE_CODE_TIMEOUT_SECONDS    = 15 * 60_u64
         DEVICE_CODE_SLOW_DOWN_SECONDS  = 5_u64
 
-        struct DeviceCodePrompt
-          getter verification_uri : String
-          getter user_code : String
-
-          def initialize(@verification_uri : String, @user_code : String)
-          end
-        end
+        # The shared device-code prompt and auth failure (upstream
+        # `providers/internal/auth.rs`).
+        alias DeviceCodePrompt = Crig::Providers::Internal::Auth::DeviceCodePrompt
+        alias AuthError = Crig::Providers::Internal::Auth::AuthError
 
         struct DeviceCodeResponse
           include JSON::Serializable
@@ -253,9 +250,8 @@ module Crig
           end
 
           private def token_expired?(expires_at : Int64?) : Bool
-            return true unless expires_at
-            now = Time.utc.to_unix
-            now >= expires_at
+            # Copilot's cached key expires at its stated second, with no skew.
+            Crig::Providers::Internal::Auth::Device.token_expired?(expires_at, 0_i64)
           end
 
           private def login_device_flow : CopilotApiKeyResponse
@@ -397,12 +393,6 @@ module Crig
         # `should_retry_with_fresh_access_token_status`).
         def self.should_retry_with_fresh_access_token_status?(status : Int32?) : Bool
           status == 401 || status == 403
-        end
-
-        class AuthError < Exception
-          def initialize(message : String)
-            super(message)
-          end
         end
       end
     end

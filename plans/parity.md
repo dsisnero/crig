@@ -6,26 +6,26 @@ small test batches are checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** feature 8K — xAI's option mapping (2026-12-05): the catalog
-  levels (no `minimal`/`max`, `none` where it can disable reasoning), automatic
-  caching, the two service tiers, and `stop` refused on a reasoning Grok, on both
-  routes. 8J landed Azure's, the ChatGPT backend's and Copilot's contracts; 8I
-  OpenAI's own mapping; 8H the body checks; 8G closed the typed Responses API; 8F
-  retired the typed WebSocket parser; 8E stored Copilot's wire; 8D ported the Chat
-  corpus; 8C retired the typed Chat carrier; 8B/8A landed the shared vocabulary
-  and the family's config/auth/modality/route surface.
+- **Last landed:** feature 8M — the auth collapse and the checklist close-out
+  (2026-12-05): one shared OAuth vocabulary (`internal/auth.cr` +
+  `auth/device.cr`) serves ChatGPT and Copilot, with the WASM fork's deletion
+  recorded, and `llamacpp`'s box is ticked on its ported rows and specs. 8K landed
+  xAI's mapping; 8J Azure's, ChatGPT's and Copilot's; 8I OpenAI's own; 8H the body
+  checks; 8G closed the typed Responses API; 8F the WebSocket parser; 8E
+  Copilot's wire; 8D the Chat corpus; 8C the typed carrier; 8B/8A the shared
+  vocabulary and the family's surface.
 - **Current focus:** Phase 8 — checklist, corpus, Copilot storage, both
-  stream/Responses items, the body checks, OpenAI's own mapping and every family
-  contract are closed; the fifteen provider dialects' mappings, the auth collapse,
-  `llamacpp` and the agent adoption remain.
+  stream/Responses items, the body checks, every family contract and the checklist
+  are closed; the fifteen provider dialects' mappings and the agent adoption
+  remain.
 - **Next up:** **8L — the provider dialects' mappings** ([v44.md Phase
   8](v44.md#phase-8--openai-family)): `openrouter` (Chat and Responses),
   `deepseek`, `mistral`, `groq`, `together`, `venice`, `moonshot`, `zai`,
   `llamacpp`, `ollama`, `cohere`, `perplexity`, `minimax`, `xiaomimimo` and
-  `mira`, which belong to their own provider phases (9–11).
+  `mira`, owned by their provider phases (9–11).
 - **Phase status:** Phases 0–7 are complete with their registered deferrals;
-  Phase 8's checklist is complete and its per-dialect mapping and checklist
-  deferrals remain; Phases 9–16 wait.
+  Phase 8's checklist is closed, its provider dialects' mappings and the agent
+  adoption remain; Phases 9–16 wait.
 - **Pin:** `vendor/rig`, rig-core **v0.44.0**, `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
 - **Inventory:** 4,066 rows — 3,663 ported / 167 divergences / 236 missing; triage
   232. Manifests: 2,688 API items, 1,378 tests. A `missing` row can lag the code.
@@ -37,7 +37,7 @@ small test batches are checkpoints within a feature, not separate work stages.
 | --- | --- |
 | [v44.md — Phase 6](v44.md#phase-6--history-replay-native-provenance-and-citations) | **complete** — checklist closed by 6A–6D; read its registered deferrals before touching a Phase 8/9 area |
 | [Core storage and Phase 6 signoff](parity/next/core-storage-phase6-signoff.md) | **complete** — 6C.1, 6C.2 and 6D evidence plus the Phase 8/9/14/15 debt this phase handed on |
-| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8K landed; the provider dialects' mappings and the checklist deferrals remain |
+| [Phase 8: OpenAI family](parity/next/openai-family-phase8.md) | **in progress** — 8A–8M landed; the provider dialects' mappings and the agent adoption remain |
 | [Phase 7: stream/transcript contract](parity/next/stream-transcript-phase7.md) | **complete** — 7A–7E: stream/transcript contract, bus writer, slot retirement, agent items, runtime envelope + malformed dispatch |
 | [Gemini Interactions record](parity/next/gemini-interactions-round-trip.md) | **complete** — feature 6B.5, new/stored/resumed native public consumers, originals/corpus and typed retirement |
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
@@ -59,10 +59,11 @@ small test batches are checkpoints within a feature, not separate work stages.
 ### Pick up here (next session)
 
 **Active checkpoint — 2026-12-05:** Phases 6 and 7 are complete and Phase 8 has
-landed 8A–8K: surface reconciliation, the shared merge/finish vocabulary, the
+landed 8A–8M: surface reconciliation, the shared merge/finish vocabulary, the
 typed Chat carrier retirement, the whole Chat wire corpus, Copilot's stored
 configuration and wire, the typed WebSocket retirement, the typed Responses API
-close-out, the catalog body checks and every family option mapping. The tree holds one
+close-out, the catalog body checks, every family option mapping and one shared OAuth
+vocabulary. The tree holds one
 `CallId` identity, canonical reasoning storage, the native Responses socket fold,
 one structured-output policy, a writer-only `Streaming::Part`, a fold-owned bus
 writer, one indexed writer protocol, the agent stream's pinned item vocabulary and
@@ -84,7 +85,7 @@ provider JSON/Usage and strict media replies remain Phase 9; nested effect
 history Phase 14; missing SDKs Phase 15; both Gemini `usage_of` rows stay
 missing.
 
-All four gates and the no-codegen build pass: 794 lint files, 4,066 inventory
+All four gates and the no-codegen build pass: 796 lint files, 4,066 inventory
 rows (3,663 ported / 167 divergences / 236 missing; ceiling 232). Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
@@ -93,11 +94,11 @@ off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 
 An ordinary `continue` completes the next **whole feature chunk**: implementation,
 actual consumers, exact upstream tests, obsolete-path retirement, parity updates
-and gates, committed atomically. Do not stop at one helper, a few tests, a ledger
-cleanup or one half of a provider round trip. Use those as checkpoints and keep
-working. Split only at an independently usable capability or a real dependency
-boundary, with the remaining scope and exit criteria recorded. Interrupted work
-resumes inside the same feature. See [the chunk plan](parity/feature-chunks.md).
+and gates, committed atomically. Do not stop at a helper, a few tests, a ledger
+cleanup or half a provider round trip; use those as checkpoints and keep working.
+Split only at an independently usable capability or a real dependency boundary,
+with the remaining scope and exit criteria recorded. Interrupted work resumes
+inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 
 ### Next up (feature chunks, in order)
 
@@ -125,7 +126,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **794 lint files; 4,066 inventory rows**
+Last measured green: **796 lint files; 4,066 inventory rows**
 (3,663 ported / 167 divergences / 236 missing; triage ceiling 232), with
 `make test` green beside them.
 Run all four gates before editing, with the cache off the external repo volume:
@@ -155,8 +156,7 @@ current code or a compiler failure calls for it.
 
 ### Re-pinning upstream (the procedure and what has bitten us)
 
-Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the
-[release-maintenance reference](parity/reference/release-maintenance.md).
+Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the [release-maintenance reference](parity/reference/release-maintenance.md).
 
 ### Last landed
 
@@ -178,9 +178,9 @@ and in [the Phase 8 record](parity/next/openai-family-phase8.md).
    update inventory and all three live plans, register any deferred behavior in
    its owning phase with source/stand-in/spec refs, and commit one atomic feature.
 5. Keep this file to the live state, next feature, gate counts and links. **Target
-   at most 200 lines / 16 KB.** Check `wc -l -c plans/parity.md` after updates;
-   split detail into linked files (status marked, next feature named) before
-   crossing either limit. Do not read all archives at resume time or append
+   at most 200 lines / 16 KB** (`wc -l -c plans/parity.md` after updates); split
+   detail into linked files (status marked, next feature named) before crossing
+   either limit. Do not read all archives at resume time or append
    completed-feature narratives back into this file.
 
 The full workflow and definition of done live in [AGENTS.md](../AGENTS.md) and
