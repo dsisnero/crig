@@ -5,7 +5,7 @@ require "../../../wire/encoded"
 require "../../../wire/descriptor"
 require "../../../wire/mode"
 require "../../../encode_error"
-require "../../../operation/context_cache"
+require "../cached_content/context_cache"
 require "../config"
 require "../cached_content"
 require "../cached_content/request"
@@ -27,7 +27,7 @@ module Crig
         class CachedContents
           include Crig::Wire::Wire
 
-          alias Op = Crig::Operation::ContextCache
+          alias Op = Crig::Providers::Gemini::ContextCache
           alias Frame = Crig::HttpClient::WireFrame
 
           include Crig::Wire::Document::Reassembling(Frame)

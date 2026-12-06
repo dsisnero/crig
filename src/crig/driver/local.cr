@@ -11,7 +11,6 @@ require "../operation/image_embedding"
 require "../operation/audio_generation"
 require "../operation/model_listing"
 require "../operation/verify"
-require "../operation/context_cache"
 require "./steps"
 require "./step"
 
@@ -134,6 +133,5 @@ module Crig
     local_wire AudioGeneration
     local_wire ModelListing
     local_wire Verify
-    local_wire ContextCache
   end
 end

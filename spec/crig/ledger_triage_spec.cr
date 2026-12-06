@@ -414,7 +414,9 @@ require "../spec_helper"
 # Then 157 -> 150 with Phase 11's remaining surfaces (11B): OpenRouter's, Z.AI's
 # and Moonshot's extension cells, and the provider-name constants of OpenRouter,
 # Groq, Doubleword and Hyperbolic.
-private LEDGER_UNTRIAGED_LIMIT = 150
+# Then 150 -> 144 with 11D: the OpenAI embedding reply usage rows, which name the
+# shared `OpenAIUsage` and its normalization.
+private LEDGER_UNTRIAGED_LIMIT = 144
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

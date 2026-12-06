@@ -3,7 +3,7 @@ require "../../../wire/decoder"
 require "../../../wire/flow"
 require "../../../wire/out"
 require "../../../wire/wire"
-require "../../../operation/context_cache"
+require "../cached_content/context_cache"
 require "../../internal/wire"
 require "../cached_content"
 
@@ -72,14 +72,14 @@ module Crig
         # reply with no body at all is an acknowledgement because the status
         # already answered.
         class CachedContentsDecoder < Crig::Wire::Decoder(
-          Crig::Operation::ContextCache,
+          Crig::Providers::Gemini::ContextCache,
           Crig::Providers::Gemini::CachedContentReply,
           Crig::HttpClient::WireFrame,
           Crig::Wire::Out(
-            Crig::Operation::ContextCache,
+            Crig::Providers::Gemini::ContextCache,
             Crig::Wire::Infallible,
             Crig::Providers::Gemini::CachedContentReply,
-            Crig::Operation::CachedContentFold,
+            Crig::Providers::Gemini::CachedContentFold,
           ),
         )
           def classify(
@@ -91,10 +91,10 @@ module Crig
           def decode(
             event : Crig::Providers::Gemini::CachedContentReply,
             writer : Crig::Wire::Out(
-              Crig::Operation::ContextCache,
+              Crig::Providers::Gemini::ContextCache,
               Crig::Wire::Infallible,
               Crig::Providers::Gemini::CachedContentReply,
-              Crig::Operation::CachedContentFold,
+              Crig::Providers::Gemini::CachedContentFold,
             ),
           ) : Crig::Wire::Flow
             writer.end(event)
@@ -102,10 +102,10 @@ module Crig
 
           def eof(
             writer : Crig::Wire::Out(
-              Crig::Operation::ContextCache,
+              Crig::Providers::Gemini::ContextCache,
               Crig::Wire::Infallible,
               Crig::Providers::Gemini::CachedContentReply,
-              Crig::Operation::CachedContentFold,
+              Crig::Providers::Gemini::CachedContentFold,
             ),
           ) : Crig::Wire::Flow
             writer.end(Crig::Providers::Gemini::CachedContentReply.acknowledged)

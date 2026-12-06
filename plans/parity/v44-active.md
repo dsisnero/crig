@@ -1,5 +1,17 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 11: feature 11D closes the phase. The six OpenAI embedding-reply usage
+> rows name the shared `OpenAIUsage` and its normalization (pinned by
+> `wire/embedding_wire_spec.cr` and `chat_usage_spec.cr`), and #2663's direction
+> holds: the Gemini `ContextCache` operation and its fold moved to
+> `providers/gemini/cached_content/`, the driver's provider-typed local alias is
+> gone, and `spec/crig/dependency_direction_spec.cr` guards that `operation/`,
+> `driver/` and `wire/` never require a provider. No missing row remains in this
+> phase's providers: VoyageAI/HuggingFace/Doubleword/Hyperbolic/Mira ride the
+> shared embedding/rerank wires with their dialect quirks. Gates: 779 lint
+> files, 5,508 examples, 4,066 rows (3,754 ported / 145 missing; ceiling 144).
+> **Phase 11 is complete**; next is Phase 12.
+>
 > Phase 11: feature 11C retires the last Chat compatibility seams. Every
 > OpenAI-compatible dialect runs its one configured wire: `MistralBody.apply`,
 > `OpenRouterBody` with the prompt-caching knob (replaced by the pinned `cache`
@@ -320,7 +332,7 @@ Phases 7–14.
 | 8 | OpenAI family | **complete** — 8A reconciled the config/auth/modality/route surface, 8B the shared Chat merge/finish vocabulary, 8C retired the typed Chat request carrier with its request corpus, 8D ported the whole Chat wire corpus (both pinned test files) and retired the file-id refusal the pin removed, 8E adopted Copilot's stored configuration/wire, 8F retired the typed WebSocket parser onto the wire's classifier, 8G closed the typed Responses API with the raw-capture and media-matrix cells, 8H landed the catalog body checks, 8I the OpenAI dialect's option mapping, 8J Azure's, the ChatGPT backend's and Copilot's, 8K xAI's, 8L every dialect's option table (llama.cpp, DeepSeek, MiMo, Mira at the first slice; then OpenRouter on both routes, Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity and MiniMax), 8M the auth collapse and the checklist close-out, 8N the agent's `Item(StreamEvent)` adoption (the v0.43 accumulator retired). Its one registered deferral, the typed provider-option/streaming cells, closed in Phase 9 (9D/9E) |
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
-| 11 | Remaining providers and the OpenAI-compatible read-through | **in progress** — 11A retired Together's mirror surface (8+9 constants, shared client, adapter views); 11B closed the last extension cells, the four provider-name constants and the five legacy model ids (Guarantee 4's registered counts are empty). 11C then retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params). Still open: the embedding/rerank deltas and the operation/driver/provider dependency check |
+| 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
 | 12 | Tools, media contents, errors and JSON utilities | not started |
 | 13 | Vector stores, embeddings and loaders | not started |
 | 14 | Observe, telemetry, serve and effect | not started |

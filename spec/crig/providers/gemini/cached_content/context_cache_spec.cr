@@ -1,7 +1,7 @@
-require "../../spec_helper"
+require "../../../../spec_helper"
 
-# The explicit context-cache operation (upstream `operation/context_cache.rs`,
-# #2375): one `cachedContents` verb per call, whose reply is the one answer it
+# The explicit context-cache operation (upstream
+# `providers/gemini/cached_content.rs::ContextCache`, #2375): one `cachedContents` verb per call, whose reply is the one answer it
 # carried — a resource, a listing page, or an acknowledgement — and whose fold
 # finishes without ever failing.
 private def context_cache_wire(
@@ -23,7 +23,7 @@ private def context_cache_reply : Crig::Wire::Reply
   Crig::Wire::Reply.new("gcp.gemini")
 end
 
-describe Crig::Operation::ContextCache do
+describe Crig::Providers::Gemini::ContextCache do
   it "answers with the resource the reply carried" do
     answer = Crig::Driver::Model.new(
       context_cache_wire,
@@ -40,12 +40,12 @@ describe Crig::Operation::ContextCache do
   end
 
   it "folds any reply into the answer it carried, never failing" do
-    op = Crig::Operation::ContextCache.new
+    op = Crig::Providers::Gemini::ContextCache.new
     fold = op.fold(
       Crig::Providers::Gemini::CachedContentRequest.delete("cachedContents/one"),
       context_cache_call,
     )
-    fold.should be_a(Crig::Operation::CachedContentFold)
+    fold.should be_a(Crig::Providers::Gemini::CachedContentFold)
 
     [
       Crig::Providers::Gemini::CachedContentReply.acknowledged,
@@ -60,7 +60,7 @@ describe Crig::Operation::ContextCache do
   it "accepts every request, including a handle the wire will refuse" do
     # The wire validates the handle before it builds a request, so the
     # operation itself rejects nothing.
-    op = Crig::Operation::ContextCache.new
+    op = Crig::Providers::Gemini::ContextCache.new
     op.validate(Crig::Providers::Gemini::CachedContentRequest.get("cachedContents/a/b"))
     op.validate(Crig::Providers::Gemini::CachedContentRequest.create(
       Crig::Providers::Gemini::NewCachedContent.new("gemini-2.5-flash"),

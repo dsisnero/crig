@@ -1,7 +1,7 @@
 module Crig
   module Providers
     module Gemini
-      # One `cachedContents` verb: what `Crig::Operation::ContextCache` sends
+      # One `cachedContents` verb: what `Crig::Providers::Gemini::ContextCache` sends
       # (upstream `providers/gemini/cached_content.rs`'s `CachedContentRequest`).
       #
       # Crystal has no payload-carrying enum variants, so a request is a kind
