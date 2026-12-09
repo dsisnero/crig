@@ -80,6 +80,7 @@ describe Crig::Telemetry::SpanBuilder do
     declared = attributes.metadata.fields.fields.map(&.name)
     [
       "gen_ai.system_instructions",
+      "gen_ai.request.stream",
       "gen_ai.input.messages",
       "gen_ai.output.messages",
       "gen_ai.usage.input_tokens",

@@ -83,8 +83,10 @@ describe Crig::Operation::Traced do
     subscriber.records.should contain({"rerank", "gen_ai.usage.input_tokens", "12"})
   end
 
-  it "names a completion's span by its mode and records the folded reply" do
-    {CrigWire::Mode::Unary => "chat", CrigWire::Mode::Streaming => "chat_streaming"}.each do |mode, name|
+  # A completion's span names the one operation in both modes; the delivery
+  # mode is what distinguishes them, as `gen_ai.request.stream` (#2724).
+  it "names a completion's span chat and records the delivery mode beside the folded reply" do
+    {CrigWire::Mode::Unary => "false", CrigWire::Mode::Streaming => "true"}.each do |mode, streaming|
       subscriber = with_span_capture do |_capture|
         call = CrigWire::Call.new(traced_descriptor("wire-model"), mode)
         request = Crig::Completion::Request::CompletionRequest.new(
@@ -101,9 +103,10 @@ describe Crig::Operation::Traced do
         )
       end
 
-      subscriber.records.should contain({name, "gen_ai.response.id", "chat-resp"})
-      subscriber.records.should contain({name, "gen_ai.response.model", "chat-model"})
-      subscriber.records.should contain({name, "gen_ai.usage.input_tokens", "7"})
+      subscriber.records.should contain({"chat", "gen_ai.request.stream", streaming})
+      subscriber.records.should contain({"chat", "gen_ai.response.id", "chat-resp"})
+      subscriber.records.should contain({"chat", "gen_ai.response.model", "chat-model"})
+      subscriber.records.should contain({"chat", "gen_ai.usage.input_tokens", "7"})
     end
   end
 

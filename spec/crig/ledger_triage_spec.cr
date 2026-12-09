@@ -427,7 +427,9 @@ require "../spec_helper"
 # types, `SqlCondition`'s `range`/`between` and its two placeholder cells, the
 # four payload-contract cells and the typestate builder, which now name the
 # wire and cells that carry them.
-private LEDGER_UNTRIAGED_LIMIT = 117
+# Then 117 -> 115 with 14A: the telemetry streaming rule ported
+# `SpanBuilder#streaming` and the adopted-parent operation/stream-flag cell.
+private LEDGER_UNTRIAGED_LIMIT = 115
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

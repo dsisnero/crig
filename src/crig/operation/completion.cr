@@ -23,13 +23,15 @@ module Crig
       # The fold of a reply from the wire's provider, under the call's
       # canonical completion span (named by the request's model override, else
       # the wire's, and by the endpoint's own operation when it has one). Its
-      # system instructions are recorded only when the request opted in.
+      # system instructions are recorded only when the request opted in, and
+      # the call's mode is recorded as `gen_ai.request.stream`.
       def fold(request : Request, call : Crig::Wire::Call) : Fold
-        telemetry = call.wire.telemetry.try(&.call(call.mode)) || default_telemetry(call.mode)
+        telemetry = call.wire.telemetry.try(&.call(call.mode)) || Crig::Telemetry::GenAiOperation::Chat
         target = call.wire.replay
         target = target.route(request) || target if target
         model = request.model || call.wire.model || target.try(&.model) || ""
         span = Crig::Telemetry::SpanBuilder.new(call.wire.name, model, telemetry)
+          .streaming(call.mode.streaming?)
           .system_instructions(request.system_instructions, request.record_telemetry_content)
           .build
         call.instrument(span)
@@ -111,12 +113,6 @@ module Crig
         turn = Turn.new(response.provider)
         response.choice.each { |content| turn.write_content(items, content) }
         items
-      end
-
-      # A completion in each mode: `chat` for a unary reply, `chat_streaming`
-      # for a streamed one.
-      private def default_telemetry(mode : Crig::Wire::Mode) : Crig::Telemetry::GenAiOperation
-        mode.streaming? ? Crig::Telemetry::GenAiOperation::ChatStreaming : Crig::Telemetry::GenAiOperation::Chat
       end
     end
   end

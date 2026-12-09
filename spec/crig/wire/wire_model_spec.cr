@@ -62,13 +62,13 @@ describe "Wire model vocabulary (v0.43)" do
     it "records the endpoint's own telemetry operation per mode" do
       descriptor = Crig::Wire::Descriptor.new("gemini").telemetry(
         ->(mode : Crig::Wire::Mode) do
-          mode.unary? ? Crig::Telemetry::GenAiOperation::GenerateContent : Crig::Telemetry::GenAiOperation::ChatStreaming
+          mode.unary? ? Crig::Telemetry::GenAiOperation::GenerateContent : Crig::Telemetry::GenAiOperation::Chat
         end
       )
 
       telemetry = descriptor.telemetry.not_nil!
       telemetry.call(Crig::Wire::Mode::Unary).should eq(Crig::Telemetry::GenAiOperation::GenerateContent)
-      telemetry.call(Crig::Wire::Mode::Streaming).should eq(Crig::Telemetry::GenAiOperation::ChatStreaming)
+      telemetry.call(Crig::Wire::Mode::Streaming).should eq(Crig::Telemetry::GenAiOperation::Chat)
     end
   end
 

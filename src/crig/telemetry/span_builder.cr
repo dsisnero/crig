@@ -4,9 +4,10 @@ require "../telemetry"
 module Crig
   module Telemetry
     # Builds an operation's canonical GenAI span (upstream `SpanBuilder`,
-    # #2390). A completion adopts the current span when it is a conforming
-    # completion parent; every operation otherwise opens a fresh span whose
-    # declared fields its response fills.
+    # #2390, #2724). A completion adopts the current span when it is a
+    # conforming completion parent; every operation otherwise opens a fresh
+    # span whose declared fields its response fills. Streaming is a delivery
+    # mode recorded as `gen_ai.request.stream`, never an operation.
     #
     # The port's target names are `crig::completions` and `crig::modalities`
     # where upstream writes `rig::…` (the crate is `crig`).
@@ -25,10 +26,16 @@ module Crig
         GEN_AI_USAGE_REASONING,
       ]
 
-      # The content fields only a completion span declares (upstream's
-      # sensitive-input/output slots).
-      COMPLETION_FIELDS = [
+      # The header fields only a completion span declares: the instructions it
+      # was sent with (upstream's sensitive-input slot) and its delivery mode.
+      COMPLETION_HEADER_FIELDS = [
         GEN_AI_SYSTEM_INSTRUCTIONS,
+        GEN_AI_REQUEST_STREAM,
+      ]
+
+      # The content fields only a completion span declares (upstream's
+      # sensitive-output slot).
+      COMPLETION_FIELDS = [
         GEN_AI_INPUT_MESSAGES,
         GEN_AI_OUTPUT_MESSAGES,
       ]
@@ -39,6 +46,17 @@ module Crig
         @operation : GenAiOperation,
       )
         @system_instructions = nil
+        # A deprecated streaming variant implies the mode the caller meant;
+        # `streaming` states it explicitly.
+        @streaming = @operation.implied_streaming
+      end
+
+      # Record whether the request streams its response, as
+      # `gen_ai.request.stream` (upstream `SpanBuilder::streaming`). Only a
+      # completion span records it.
+      def streaming(streaming : Bool) : self
+        @streaming = streaming
+        self
       end
 
       # Record the request's system instructions as an initial field when
@@ -56,7 +74,7 @@ module Crig
         end
 
         names = [GEN_AI_OPERATION_NAME, GEN_AI_PROVIDER_NAME, GEN_AI_REQUEST_MODEL]
-        names << GEN_AI_SYSTEM_INSTRUCTIONS if @operation.completion?
+        names.concat(COMPLETION_HEADER_FIELDS) if @operation.completion?
         names.concat(DECLARED_FIELDS)
         names.concat(COMPLETION_FIELDS) if @operation.completion?
         fields = Tracing::Field::FieldSet.new(
@@ -79,7 +97,9 @@ module Crig
         if @operation.completion? && (instructions = @system_instructions)
           record(values, GEN_AI_SYSTEM_INSTRUCTIONS, instructions)
         end
-        Tracing::Span.new(metadata, values)
+        span = Tracing::Span.new(metadata, values)
+        record_streaming(span) if @operation.completion?
+        span
       end
 
       private def target : String
@@ -88,6 +108,16 @@ module Crig
 
       private def record(values : Tracing::Field::ValueSet, name : String, value : String) : Nil
         values.record(Tracing::Field::Field.new(name), value)
+      end
+
+      # Record the delivery mode the caller stated. A completion that states
+      # none records nothing, so a unary request that never says "unary" is
+      # not reported as streaming or as not streaming.
+      private def record_streaming(span : Tracing::Span) : Nil
+        streaming = @streaming
+        return if streaming.nil?
+
+        span.record_field(GEN_AI_REQUEST_STREAM, streaming)
       end
 
       # The current span, enriched with this request, when a completion-parent
@@ -113,6 +143,12 @@ module Crig
         current.record_field(GEN_AI_OPERATION_NAME, @operation.as_str)
         current.record_field(GEN_AI_PROVIDER_NAME, @provider)
         current.record_field(GEN_AI_REQUEST_MODEL, @request_model)
+        # The delivery mode is not one of the required fields, so a parent
+        # written against the old contract may not declare it — and upstream's
+        # `Span::record` ignores a field its span never declared.
+        if Crig::Telemetry.declares_field?(metadata, GEN_AI_REQUEST_STREAM)
+          record_streaming(current)
+        end
         current
       end
     end

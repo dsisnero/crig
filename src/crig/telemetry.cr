@@ -87,6 +87,10 @@ module Crig
     GEN_AI_USAGE_CACHE_CREATION  = "gen_ai.usage.cache_creation.input_tokens"
     GEN_AI_USAGE_TOOL_USE_PROMPT = "gen_ai.usage.tool_use_prompt_tokens"
     GEN_AI_USAGE_REASONING       = "gen_ai.usage.reasoning_tokens"
+    # Whether the request streams its response (upstream #2724). A delivery
+    # mode, not an operation: only a completion span declares it, and a
+    # completion that states no mode records nothing.
+    GEN_AI_REQUEST_STREAM = "gen_ai.request.stream"
     # The transport's request id for the reply a span is about (upstream
     # `PROVIDER_REQUEST_ID_FIELD`). It is rig's own field rather than a
     # semantic-convention one, so it keeps the `rig.` prefix.
@@ -124,8 +128,11 @@ module Crig
       NotAParent
     end
 
-    # Whether `metadata` declares the given field (exact name match).
-    private def self.declares_field?(metadata : Tracing::Core::Metadata, name : String) : Bool
+    # Whether `metadata` declares the given field (exact name match). Public
+    # because the builder asks about a parent's declared fields: upstream's
+    # `Span::record` ignores a field the span never declared, so recording the
+    # delivery mode on an adopted parent depends on this answer.
+    def self.declares_field?(metadata : Tracing::Core::Metadata, name : String) : Bool
       metadata.fields.fields.any? { |field| field.name == name }
     end
 

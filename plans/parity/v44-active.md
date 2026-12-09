@@ -1,5 +1,27 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 14 is in progress.** Feature 14A lands the telemetry streaming rule
+> (#2724): streaming is a delivery mode, not an operation. `GenAiOperation`'s
+> `ChatStreaming`, `Interactions` and `InteractionsStreaming` stay pinned as
+> deprecated variants that name `chat`, and `implied_streaming` reports the mode
+> they meant; `SpanBuilder#streaming` states it explicitly and records
+> `gen_ai.request.stream` on a fresh completion span or an adopted completion
+> parent, which declares the field in its completion header beside the system
+> instructions. A completion that states no mode records nothing, a modality
+> span neither declares nor records it, and a parent that never declared it is
+> still adopted and simply cannot carry it (tracing ignores an undeclared
+> field). `Operation::Completion` is the one caller (`chat` for every
+> chat-shaped operation, `.streaming(call.mode.streaming?)`), so the
+> `chat_streaming` default operation and its `default_telemetry` helper are
+> gone. It also pinned the completion span's exact declared-field list, which
+> showed the port had been declaring `gen_ai.system_instructions` twice; that
+> duplicate is gone. Cells: `spec/crig/telemetry/gen_ai_operation_spec.cr`,
+> the new `spec/crig/telemetry/streaming_flag_spec.cr` (including the pinned
+> adopted-parent cell) and the re-pointed `traced_spec`/`span_builder_spec`/
+> `wire_model_spec`. Ledger: two missing rows closed (missing 118 -> 116; the
+> triage-marker ceiling 117 -> 115). Gates: 778 lint files, 5,543 examples,
+> 4,066 rows. Next: **14B, the `observe/adapter` adoption and near-miss cells**.
+>
 > **Phase 13 is complete.** Feature 13D retires the text `EmbeddingModel`
 > adapters. Pinned v0.44 has no `EmbeddingModel` trait — an embedding is a wire
 > driven by `driver::Model` — and the port now matches: the trait

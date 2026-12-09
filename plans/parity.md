@@ -6,28 +6,31 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 13's feature 13D — the text `EmbeddingModel` adapters
-  are retired, and Phase 13 closes** (2026-12-09): the v0.44 pin has no
-  `EmbeddingModel` trait, and neither does the port — the nine provider adapters
-  (`Ollama`, `Cohere`, `OpenAI`, `Mistral`, `Gemini`, `Together`, `OpenRouter`,
-  `Doubleword`, `VoyageAI`) and the Azure/Copilot/Venice delegations are gone,
-  every embedding-capable client answers the pinned `embedding(model, ndims)`
-  wire door, `EmbeddingsBuilder.new(client.embedding(model))` is the one way to
-  batch, the adapters' provider rules stayed in the wires that already carried
-  them, and the dyn builder names the pinned erased model. Before it: 13C (the
-  Cohere image-embedding adapter), 13B (one embedding reply), 13A (the
-  vector-store surface), 12E (the media suites, closing Phase 12), 12D, 12C,
-  12B, 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
-- **Current focus:** Phase 14 — observe, telemetry, serve and effect (the first
-  open phase; Phase 13 closed with its satellite half registered in the shard
-  repositories).
-- **Next up:** **14A — the telemetry streaming rule (#2724)** in
-  `src/crig/telemetry/`, then the `observe/adapter` cells, the serve/effect
-  surface, Phase 15's SDK decisions and Phase 16's release gate (details in
+- **Last landed:** **Phase 14's feature 14A — the telemetry streaming rule
+  (#2724)** (2026-12-09): streaming is a delivery mode, not an operation. The
+  three deprecated chat-shaped operations (`ChatStreaming`, `Interactions`,
+  `InteractionsStreaming`) answer `chat`, `implied_streaming` carries the mode
+  they meant, `SpanBuilder#streaming` records `gen_ai.request.stream` on a fresh
+  completion span or an adopted completion parent, a completion that states no
+  mode records nothing, and `Operation::Completion` is the one caller — the
+  `chat_streaming` default operation is gone. Before it: 13D (the text
+  `EmbeddingModel` adapters retired, closing Phase 13), 13C, 13B, 13A, 12E,
+  12D, 12C, 12B, 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
+- **Current focus:** Phase 14 — observe, telemetry, serve and effect. Item 1
+  (the streaming rule) landed; the `observe/adapter` cells, the serve/effect
+  surface and the equivalence matrix remain, then Phase 15's SDK decisions and
+  Phase 16's release gate (details in
   [the Phase 14 record](parity/next/observe-serve-effect-phase14.md)).
+- **Next up:** **14B — the `observe/adapter` adoption and near-miss cells** in
+  `src/crig/observe/adapter*.cr`, against the pin's
+  `observe/adapter/tests.rs` corpus. Then 14C (serve's origin-before-first-item
+  cell), 14D (the equivalence matrix, which also owns the release's
+  `TelemetryPart::Opaque` and reasoning-`text` projections) and 14E (full-width
+  stored effect history).
 - **Phase status:** Phases 0–13 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; #2693's satellite half lives in the shard
-  repositories); Phases 14–16 wait.
+  repositories); Phase 14 in progress (14A landed, item 1 checked); Phases 15–16
+  wait.
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
   (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
 
@@ -43,7 +46,7 @@ checkpoints within a feature, not separate work stages.
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
-| [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **in progress** — the phase's four items, the three missing ledger rows, 14A's files and cells, and its deferral (full-width stored effect history) |
+| [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **in progress** — 14A (the telemetry streaming rule) landed; read it for 14B's projections and corpus, 14C–14E, and the deferral (full-width stored effect history) |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
@@ -58,21 +61,14 @@ checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-09:** Phases 6–13 are complete: one `CallId`
-identity, canonical reasoning storage, the native Responses socket fold, one
-structured-output policy, a writer-only `Streaming::Part`, a fold-owned bus
-writer, one indexed writer protocol, one stream vocabulary, the pinned run
-envelope and malformed-call policy, the Chat wire's native body builder and its
-citation/cost corpus, a Copilot wire stored rather than rebuilt, one raw
-Responses classifier behind the HTTP stream/the document/the socket, the
-`ToolName` carrier set, one `Lenient` reply vocabulary with one passthrough
-merge, the `ToolContextError` vocabulary over a document-shaped context, the
-pin's media constructors, the named vector-search results, and one embedding
-path — a wire model behind `Client#embedding`, no adapters. Both global guards
-pass with empty pending lists. Per-phase evidence:
+**Active checkpoint — 2026-12-09:** Phases 6–13 are complete (one `CallId`
+identity, canonical storage, the stream/transcript contract, one structured
+output policy, the provider families, retrieval and the embedding path with no
+adapters); Phase 14 has begun with 14A, streaming as a delivery mode. Both global
+guards pass with empty pending lists. Per-phase evidence:
 [Phase 8](parity/next/openai-family-phase8.md),
 [Phase 7](parity/next/stream-transcript-phase7.md),
-[Phase 6](parity/next/core-storage-phase6-signoff.md), and the Phase 9–12
+[Phase 6](parity/next/core-storage-phase6-signoff.md), and the Phase 9–13
 records in [v44-active.md](parity/v44-active.md).
 
 **API direction:** follow the pinned vendor API. Migrate callers and retire old
@@ -80,20 +76,24 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 14A, the telemetry streaming rule (#2724).** Read
-[the Phase 14 record](parity/next/observe-serve-effect-phase14.md) first: it
-names the three missing ledger rows and every slice. In short — `GenAiOperation`
-collapses its streaming variants into `Chat` (with `implied_streaming`),
-`gen_ai.request.stream` joins the declared completion-span fields with a
-`SpanBuilder#streaming` verb, and the cells are the operation matrix, the flag
-on streamed and unary completions, and an adopted parent reporting both. Then
-14B the `observe/adapter` adoption cells, 14C the serve handler's
-origin-before-first-item cell, 14D the telemetry equivalence matrix, and 14E the
-full-width stored effect history carried from Phase 6. Missing SDKs Phase 15.
+**Pick up next: 14B, the `observe/adapter` adoption and near-miss cells.** Read
+[the Phase 14 record](parity/next/observe-serve-effect-phase14.md) first: item 2
+names the projections and the recorded corpus, and items 3–4 queue 14C (serve's
+`a_written_reply_names_its_origin_before_its_first_item`), 14D (the equivalence
+matrix plus the release's opaque-part and reasoning-text projections) and 14E
+(full-width stored effect history). Missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 778 lint files, 5,533 examples,
-4,066 inventory rows (3,784 ported / 164 divergences / 118 missing; triage
-ceiling 117).
+**Just landed — 14A (the telemetry streaming rule, #2724):** one `chat`
+operation for every chat-shaped request, `gen_ai.request.stream` as the delivery
+mode on fresh and adopted completion spans, and `Operation::Completion` stating
+its call's mode. Cells: `spec/crig/telemetry/{gen_ai_operation,streaming_flag}_spec.cr`
+plus the re-pointed `traced_spec`, `span_builder_spec` and `wire_model_spec`.
+Pinning the full completion-span field list caught and removed a duplicated
+`gen_ai.system_instructions` declaration.
+
+All four gates and the no-codegen build pass: 778 lint files, 5,543 examples,
+4,066 inventory rows (3,786 ported / 164 divergences / 116 missing; triage
+ceiling 115).
 Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
@@ -117,7 +117,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
 | **9–11 — provider families** | **Phases 9–11 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A), the remaining provider surfaces (11B), the Chat compatibility-seam retirement (11C) and the embedding-reply plumbing plus dependency guard (11D) landed |
-| **12–16 — retrieval/runtime/release** | **Phases 12 and 13 complete** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B one embedding reply plus the embeddings/loaders/listing verification; 13C the Cohere image adapter; 13D the text `EmbeddingModel` adapters retired onto `driver::Model`; next Phase 14 (observation/serve/effect), companion contracts and release signoff |
+| **12–16 — retrieval/runtime/release** | **Phases 12 and 13 complete; Phase 14 in progress** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B one embedding reply plus the embeddings/loaders/listing verification; 13C the Cohere image adapter; 13D the text `EmbeddingModel` adapters retired onto `driver::Model`; 14A the telemetry streaming rule (#2724 — one `chat` operation plus `gen_ai.request.stream` on fresh and adopted completion spans); next 14B (observe/adapter), 14C (serve), 14D (the telemetry equivalence matrix), 14E (stored effect history), then Phase 15 companion contracts and Phase 16 release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
 boundaries. Keep distinct full UInt64 provider JSON/Usage work in Phase 9 and
@@ -126,8 +126,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **778 lint files; 5,533 examples; 4,066 inventory rows**
-(3,784 ported / 164 divergences / 118 missing; triage ceiling 117).
+Last measured green: **778 lint files; 5,543 examples; 4,066 inventory rows**
+(3,786 ported / 164 divergences / 116 missing; triage ceiling 115).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash
@@ -160,12 +160,12 @@ Read [AGENTS.md](../AGENTS.md#re-pinning-upstream-a-new-release-tag) and the [re
 ### Last landed
 
 `git log --oneline` is the history. The live feature is named in **Pick up here**
-and in [the Phase 8 record](parity/next/openai-family-phase8.md).
+and in [the Phase 14 record](parity/next/observe-serve-effect-phase14.md).
 
 ## Session continuity
 
 1. Read **Where we are**, **Pick up here**, and **Gate baseline**. Open the
-   current phase's record (Phase 8 today) and its checklist/deferrals in
+   current phase's record (Phase 14 today) and its checklist/deferrals in
    `v44.md`; follow other links as needed.
 2. Check `git status` and `git log --oneline -10`. Preserve unrelated
    `.env.enc.json` and `shard.lock` changes; never stage them.
