@@ -35,6 +35,18 @@ describe "Completion::Usage counter presence (v0.43)" do
     (some + some).output_tokens.should eq(0)
   end
 
+  # The pin derives `Option<u64>`, as the standard library's derive does here:
+  # the widest count is one integer token, and a numeric string, a fraction or a
+  # negative is not a count.
+  it "reads a counter past the signed range exactly and refuses a non-integer token" do
+    Crig::Completion::Usage.from_json(%({"input_tokens":18446744073709551615}))
+      .input_tokens.should eq(UInt64::MAX)
+
+    [%({"input_tokens":"10"}), %({"input_tokens":10.5}), %({"input_tokens":-1})].each do |json|
+      expect_raises(JSON::SerializableError) { Crig::Completion::Usage.from_json(json) }
+    end
+  end
+
   it "round-trips an absent counter as absent" do
     usage = Crig::Completion::Usage.new(input_tokens: 10, output_tokens: 5)
     reparsed = Crig::Completion::Usage.from_json(usage.to_json)

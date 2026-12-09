@@ -38,42 +38,6 @@ module Crig
       )
       end
 
-      def self.new(pull : JSON::PullParser)
-        input_tokens = nil
-        output_tokens = nil
-        total_tokens = nil
-        cached_input_tokens = nil
-        cache_creation = nil
-        reasoning = nil
-        tool_use_prompt_tokens = nil
-        cost = nil
-
-        pull.read_object do |key|
-          case key
-          when "input_tokens"                then input_tokens = Usage.counter(pull)
-          when "output_tokens"               then output_tokens = Usage.counter(pull)
-          when "total_tokens"                then total_tokens = Usage.counter(pull)
-          when "cached_input_tokens"         then cached_input_tokens = Usage.counter(pull)
-          when "cache_creation_input_tokens" then cache_creation = Usage.counter(pull)
-          when "reasoning_tokens"            then reasoning = Usage.counter(pull)
-          when "tool_use_prompt_tokens"      then tool_use_prompt_tokens = Usage.counter(pull)
-          when "cost"                        then cost = Cost.new(pull)
-          else                                    pull.skip
-          end
-        end
-
-        new(
-          input_tokens: input_tokens,
-          output_tokens: output_tokens,
-          total_tokens: total_tokens,
-          cached_input_tokens: cached_input_tokens,
-          cache_creation_input_tokens: cache_creation,
-          reasoning_tokens: reasoning,
-          tool_use_prompt_tokens: tool_use_prompt_tokens,
-          cost: cost,
-        )
-      end
-
       def token_usage : Usage?
         self
       end
@@ -155,10 +119,6 @@ module Crig
       # One stored counter, read from its token: a number that fits the unsigned
       # range, not a negative, a decimal or a numeric string (upstream's serde
       # derive reads `Option<u64>` the same way).
-      protected def self.counter(pull : JSON::PullParser) : UInt64?
-        pull.read_raw.to_u64?
-      end
-
       # Sum two counters where an unreported side does not turn a reported one
       # into "unreported" (upstream `add_counter`). The sum saturates at the
       # unsigned maximum rather than wrapping, so two reported counts never
@@ -175,27 +135,6 @@ module Crig
       def self.saturated(left : UInt64, right : UInt64) : UInt64
         sum = left.to_u128 + right.to_u128
         sum > UInt64::MAX.to_u128 ? UInt64::MAX : sum.to_u64
-      end
-
-      # Report each counter that the provider sent; an absent counter is
-      # omitted (upstream `skip_serializing_if = "Option::is_none"`).
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          write_counter(json, "input_tokens", @input_tokens)
-          write_counter(json, "output_tokens", @output_tokens)
-          write_counter(json, "total_tokens", @total_tokens)
-          write_counter(json, "cached_input_tokens", @cached_input_tokens)
-          write_counter(json, "cache_creation_input_tokens", @cache_creation_input_tokens)
-          write_counter(json, "reasoning_tokens", @reasoning_tokens)
-          write_counter(json, "tool_use_prompt_tokens", @tool_use_prompt_tokens)
-          if cost = @cost
-            json.field("cost", cost)
-          end
-        end
-      end
-
-      private def write_counter(json : JSON::Builder, key : String, value : UInt64?) : Nil
-        json.field(key, value) if value
       end
     end
   end
