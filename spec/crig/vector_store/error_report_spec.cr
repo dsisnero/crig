@@ -143,7 +143,7 @@ describe "a vector store failure's report" do
       StoreError.json_error(Exception.new("bad json"))                          => Crig::ErrorKind::Json,
       StoreError.datastore_error(Exception.new("backend down"))                 => Crig::ErrorKind::Provider,
       StoreError.filter_error(Exception.new("bad filter"))                      => Crig::ErrorKind::Request,
-      StoreError.builder_error("bad request")                                   => Crig::ErrorKind::Request,
+      StoreError.samples_out_of_range(999, 12)                                  => Crig::ErrorKind::Request,
       StoreError.missing_id("doc-1")                                            => Crig::ErrorKind::Response,
       StoreError.new(Crig::VectorStore::VectorStoreError::Kind::Other, "other") => Crig::ErrorKind::Other,
     }.each do |error, kind|

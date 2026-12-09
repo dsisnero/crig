@@ -131,7 +131,7 @@ module Crig
 
     def initialize(
       @static_tool_names : Array(String) = [] of String,
-      @dynamic_tools : Array(Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Tuple(Float64, String))))) = [] of Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Tuple(Float64, String)))),
+      @dynamic_tools : Array(Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Crig::VectorSearchIdResult)))) = [] of Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Crig::VectorSearchIdResult))),
       @toolset : Crig::ToolSet = Crig::ToolSet.new,
       @lock = Mutex.new(:reentrant),
     )
@@ -152,7 +152,7 @@ module Crig
     end
 
     def add_dynamic_tools(
-      dyn_tools : Array(Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Tuple(Float64, String))))),
+      dyn_tools : Array(Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Crig::VectorSearchIdResult)))),
     ) : self
       @dynamic_tools = dyn_tools.dup
       self
@@ -181,9 +181,7 @@ module Crig
       @dynamic_tools << {
         sample.to_i32,
         ->(request : Crig::VectorSearchRequest) {
-          dynamic_tools.top_n_ids(request).map do |score, id|
-            {score, id}
-          end
+          dynamic_tools.top_n_ids(request)
         },
       }
       @toolset.add_tools(toolset)
@@ -303,7 +301,7 @@ module Crig
             .query(query)
             .samples(sample.to_u64)
             .build
-          index.call(request).map(&.[1]).as(Array(String))
+          index.call(request).map(&.id).as(Array(String))
         end.flatten
 
         dynamic_tool_ids.each do |id|

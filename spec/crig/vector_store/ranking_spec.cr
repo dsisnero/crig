@@ -30,9 +30,9 @@ describe "In-memory vector store ranking" do
     )
 
     results.size.should eq(1)
-    results[0][1].should eq("mixed")
-    results[0][0].finite?.should be_true
-    results[0][0].should be_close(1.0, 1e-9)
+    results[0].id.should eq("mixed")
+    results[0].score.finite?.should be_true
+    results[0].score.should be_close(1.0, 1e-9)
   end
 
   it "excludes a document whose only embedding is non-finite" do
@@ -49,7 +49,7 @@ describe "In-memory vector store ranking" do
 
     ids = index.top_n_ids(
       Crig::VectorSearchRequest.builder.query("q").samples(10).build,
-    ).map(&.[1])
+    ).map(&.id)
 
     ids.should eq(["good"])
   end

@@ -43,8 +43,8 @@ module Crig::Examples::MistralEmbeddings
       .samples(samples)
       .build
 
-    store.index(embedding_model).top_n(request, WordDefinition).map do |score, id, document|
-      {score, id, document.word}
+    store.index(embedding_model).top_n(request, WordDefinition).map do |result|
+      {result.score, result.id, result.document.word}
     end
   end
 end

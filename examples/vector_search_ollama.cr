@@ -44,8 +44,8 @@ module Crig::Examples::VectorSearchOllama
       .build
     index = store.index(embedding_model)
 
-    results = index.top_n(request, WordDefinition).map do |score, id, document|
-      {score, id, document.word}
+    results = index.top_n(request, WordDefinition).map do |result|
+      {result.score, result.id, result.document.word}
     end
     id_results = index.top_n_ids(request)
     {results, id_results}

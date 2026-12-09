@@ -33,21 +33,21 @@ module Crig::Examples::CustomVectorStore
       @entries[id] = {embedding, JSON.parse(metadata.to_json)}
     end
 
-    def top_n(request : Crig::VectorSearchRequest, type : T.class) : Array(Tuple(Float64, String, T)) forall T
+    def top_n(request : Crig::VectorSearchRequest, type : T.class) : Array(Crig::VectorSearchResult(T)) forall T
       scored_results(request).map do |score, id, metadata|
-        {score, id, T.from_json(metadata.to_json)}
+        Crig::VectorSearchResult(T).new(score, id, T.from_json(metadata.to_json))
       end
     end
 
-    def top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
+    def top_n_ids(request : Crig::VectorSearchRequest) : Array(Crig::VectorSearchIdResult)
       scored_results(request).map do |score, id, _metadata|
-        {score, id}
+        Crig::VectorSearchIdResult.new(score, id)
       end
     end
 
-    def top_n_results(request : Crig::VectorSearchRequest) : Crig::TopNResults
+    def top_n_results(request : Crig::VectorSearchRequest) : Array(Crig::VectorSearchResult(JSON::Any))
       scored_results(request).map do |score, id, metadata|
-        {score, id, metadata}
+        Crig::VectorSearchResult(JSON::Any).new(score, id, metadata)
       end
     end
 

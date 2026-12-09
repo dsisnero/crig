@@ -93,7 +93,7 @@ describe Crig::Agent(FakeCompletionClientModel), tags: %w[agent] do
             raise "dynamic context source did not overlap" if Time.instant >= deadline
             Fiber.yield
           end
-          [{1.0, id, JSON.parse(%("payload-#{id}"))}]
+          [Crig::VectorSearchResult(JSON::Any).new(1.0, id, JSON.parse(%("payload-#{id}")))]
         end
       )
     end
@@ -130,7 +130,7 @@ describe Crig::Agent(FakeCompletionClientModel), tags: %w[agent] do
             raise "dynamic tool source did not overlap" if Time.instant >= deadline
             Fiber.yield
           end
-          [{1.0, "#{tool_name}-hit", JSON.parse(%("ok"))}]
+          [Crig::VectorSearchResult(JSON::Any).new(1.0, "#{tool_name}-hit", JSON.parse(%("ok")))]
         end
       )
     end

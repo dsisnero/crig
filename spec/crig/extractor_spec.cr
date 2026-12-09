@@ -346,7 +346,7 @@ module Crig
             json.field "static_tools_size", extractor.agent.static_tools.size
             json.field "has_tool_server", !extractor.agent.tool_server_handle.nil?
             json.field "dynamic_context_size", extractor.agent.dynamic_context.size
-            json.field "first_dynamic_doc_id", extractor.agent.dynamic_context.first.search(request).first[1]
+            json.field "first_dynamic_doc_id", extractor.agent.dynamic_context.first.search(request).first.id
           end
         end)
       CRYSTAL

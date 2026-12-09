@@ -2862,7 +2862,7 @@ describe Crig::Examples::VectorSearch, tags: %w[examples vector_search] do
     results.size.should eq(1)
     results[0][1].should eq("doc0")
     results[0][2].should eq("flurbo")
-    id_results.should eq([{results[0][0], "doc0"}])
+    id_results.should eq([Crig::VectorSearchIdResult.new(results[0][0], "doc0")])
   end
 end
 
@@ -3079,7 +3079,7 @@ describe Crig::Examples::CustomVectorStore, tags: %w[examples custom_vector_stor
 
     results.size.should eq(2)
     ids.size.should eq(2)
-    results.first[2].title.should contain("Programming")
+    results.first.document.title.should contain("Programming")
   end
 end
 
@@ -3255,7 +3255,9 @@ describe Crig::Examples::VectorSearchCohere, tags: %w[examples vector_search_coh
     _, _, store = Crig::Examples::VectorSearchCohere.build_store(document_model, search_model)
     request = Crig::VectorSearchRequest.builder.query("Which instrument is found in the Nebulon Mountain Ranges?").samples(1_u64).build
 
-    results = store.index(search_model).top_n(request, Crig::Examples::VectorSearch::WordDefinition).map { |score, id, doc| {score, id, doc.word} }
+    results = store.index(search_model).top_n(request, Crig::Examples::VectorSearch::WordDefinition).map do |result|
+      {result.score, result.id, result.document.word}
+    end
 
     results.should_not be_empty
     %w[flurbo glarb-glarb linglingdong].should contain(results.first[2])
@@ -3281,7 +3283,9 @@ describe Crig::Examples::VectorSearchOllama, tags: %w[examples vector_search_oll
     request = Crig::VectorSearchRequest.builder.query(Crig::Examples::VectorSearch.default_query).samples(1_u64).build
     index = store.index(embedding_model)
 
-    results = index.top_n(request, Crig::Examples::VectorSearch::WordDefinition).map { |score, id, doc| {score, id, doc.word} }
+    results = index.top_n(request, Crig::Examples::VectorSearch::WordDefinition).map do |result|
+      {result.score, result.id, result.document.word}
+    end
     ids = index.top_n_ids(request)
 
     results.should_not be_empty

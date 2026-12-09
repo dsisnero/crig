@@ -18,12 +18,15 @@ private alias AdapterSearchRequest = Crig::VectorStore::VectorSearchRequest(Crig
 private class AdapterSpecIndex
   include Crig::VectorStore::VectorStoreIndex(String, String)
 
-  def top_n_results(request : Crig::VectorStore::VectorSearchRequest) : Crig::VectorStore::TopNResults
-    [({0.9, "a", JSON.parse(%({"text":"first"}))}), ({0.2, "b", JSON.parse(%({"text":"second"}))})]
+  def top_n_results(request : Crig::VectorStore::VectorSearchRequest) : Array(Crig::VectorSearchResult(JSON::Any))
+    [
+      Crig::VectorSearchResult(JSON::Any).new(0.9, "a", JSON.parse(%({"text":"first"}))),
+      Crig::VectorSearchResult(JSON::Any).new(0.2, "b", JSON.parse(%({"text":"second"}))),
+    ]
   end
 
-  def top_n_ids(request : Crig::VectorStore::VectorSearchRequest) : Array(Tuple(Float64, String))
-    [{0.9, "a"}, {0.2, "b"}]
+  def top_n_ids(request : Crig::VectorStore::VectorSearchRequest) : Array(Crig::VectorSearchIdResult)
+    [Crig::VectorSearchIdResult.new(0.9, "a"), Crig::VectorSearchIdResult.new(0.2, "b")]
   end
 end
 

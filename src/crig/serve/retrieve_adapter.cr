@@ -54,9 +54,13 @@ module Crig
         answer =
           case query.kind
           in .top_n?
-            Crig::Effect::RetrievedDocuments.scored(@index.top_n_results(request))
+            Crig::Effect::RetrievedDocuments.scored(
+              @index.top_n_results(request).map { |result| {result.score, result.id, result.document} },
+            )
           in .top_n_ids?
-            Crig::Effect::RetrievedDocuments.ids(@index.top_n_ids(request))
+            Crig::Effect::RetrievedDocuments.ids(
+              @index.top_n_ids(request).map { |result| {result.score, result.id} },
+            )
           end
         Reply.outcome(Crig::Effect::Outcome.documents(answer))
       rescue error : Crig::ProviderError

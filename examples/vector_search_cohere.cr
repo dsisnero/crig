@@ -39,8 +39,8 @@ module Crig::Examples::VectorSearchCohere
       .samples(samples)
       .build
 
-    store.index(search_model).top_n(request, WordDefinition).map do |score, id, document|
-      {score, id, document.word}
+    store.index(search_model).top_n(request, WordDefinition).map do |result|
+      {result.score, result.id, result.document.word}
     end
   end
 end

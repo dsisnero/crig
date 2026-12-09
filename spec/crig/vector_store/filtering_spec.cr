@@ -47,7 +47,7 @@ describe Crig::VectorStore::Filter(JSON::Any) do
       .query("q").samples(10)
       .filter(Crig::Filter.eq("category", JSON.parse(%("fruit"))))
       .build
-    index.top_n_ids(fruit_request).map(&.[1]).should eq(["fruit"])
+    index.top_n_ids(fruit_request).map(&.id).should eq(["fruit"])
 
     threshold_request = Crig::VectorSearchRequest.builder.query("q").samples(10).threshold(2.0).build
     index.top_n_ids(threshold_request).should be_empty

@@ -215,7 +215,7 @@ describe "In-memory vector store determinism" do
       ]).index(FixedQueryEmbeddingModel.new)
 
       request = Crig::VectorSearchRequest.builder.query("q").samples(10).build
-      ids = index.top_n_ids(request).map(&.[1])
+      ids = index.top_n_ids(request).map(&.id)
       ids.should eq(["a", "b", "c", "z"])
     end
   end

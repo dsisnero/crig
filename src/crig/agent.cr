@@ -176,10 +176,10 @@ module Crig
   struct DynamicContextSource
     getter sample : Int32
 
-    def initialize(@sample : Int32, @resolver : Crig::VectorSearchRequest -> Crig::TopNResults)
+    def initialize(@sample : Int32, @resolver : Crig::VectorSearchRequest -> Array(Crig::VectorSearchResult(JSON::Any)))
     end
 
-    def search(request : Crig::VectorSearchRequest) : Crig::TopNResults
+    def search(request : Crig::VectorSearchRequest) : Array(Crig::VectorSearchResult(JSON::Any))
       @resolver.call(request)
     end
   end
@@ -193,11 +193,11 @@ module Crig
     def initialize(
       @sample : Int32,
       @tools : Array(Crig::Completion::ToolDefinition),
-      @resolver : Crig::VectorSearchRequest -> Crig::TopNResults,
+      @resolver : Crig::VectorSearchRequest -> Array(Crig::VectorSearchResult(JSON::Any)),
     )
     end
 
-    def search(request : Crig::VectorSearchRequest) : Crig::TopNResults
+    def search(request : Crig::VectorSearchRequest) : Array(Crig::VectorSearchResult(JSON::Any))
       @resolver.call(request)
     end
   end
@@ -450,8 +450,8 @@ module Crig
     private def dynamic_context_documents(text : String) : Array(Crig::Completion::Request::Document)
       Crig::Concurrency.map_ordered(@dynamic_context) do |source|
         request = Crig::VectorSearchRequest.new(text, source.sample.to_u64)
-        source.search(request).map do |_, id, document|
-          Crig::Completion::Request::Document.new(id, document.to_s)
+        source.search(request).map do |result|
+          Crig::Completion::Request::Document.new(result.id, result.document.to_s)
         end
       end.flatten
     end

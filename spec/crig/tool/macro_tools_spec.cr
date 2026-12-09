@@ -422,7 +422,7 @@ describe Crig::ToolServer do
           raise "dynamic tool index did not overlap" if Time.instant >= deadline
           Fiber.yield
         end
-        [{1.0, "echo"}]
+        [Crig::VectorSearchIdResult.new(1.0, "echo")]
       end,
     }
 
@@ -436,7 +436,7 @@ describe Crig::ToolServer do
           raise "dynamic tool index did not overlap" if Time.instant >= deadline
           Fiber.yield
         end
-        [{1.0, "default-named"}]
+        [Crig::VectorSearchIdResult.new(1.0, "default-named")]
       end,
     }
 
@@ -462,7 +462,7 @@ describe Crig::ToolServer do
       1_i32,
       ->(request : Crig::VectorSearchRequest) {
         request.query.should eq("find extra")
-        [{1.0, "default-named"}]
+        [Crig::VectorSearchIdResult.new(1.0, "default-named")]
       },
     }
 

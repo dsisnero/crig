@@ -1,4 +1,5 @@
 require "./vector_store/request"
+require "./vector_store/search_result"
 require "./vector_store/sql_condition"
 require "./vector_store/builder"
 require "./vector_store/in_memory_store"
@@ -47,7 +48,6 @@ module Crig
         HttpError
         ExternalApiError
         SamplesOutOfRange
-        BuilderError
         Other
       end
 
@@ -99,10 +99,6 @@ module Crig
         new(Kind::ExternalApiError, status_code: status_code, detail: detail)
       end
 
-      def self.builder_error(detail : String) : self
-        new(Kind::BuilderError, detail: detail)
-      end
-
       # The requested sample count exceeds what the backend can express
       # (upstream `VectorStoreError::SamplesOutOfRange`, v0.44.0's replacement
       # for the builder-string failure the field carried).
@@ -128,8 +124,6 @@ module Crig
           "External call to API returned an error. Error code: #{@status_code} Message: #{@detail}"
         when Kind::SamplesOutOfRange
           "Requested #{@requested} samples, but this vector store returns at most #{@max}"
-        when Kind::BuilderError
-          "Error while building VectorSearchRequest: #{@detail}"
         else
           @detail || source_message
         end
@@ -151,7 +145,7 @@ module Crig
           build_report(Crig::ErrorKind::Json)
         in .datastore_error?
           build_report(Crig::ErrorKind::Provider)
-        in .filter_error?, .samples_out_of_range?, .builder_error?
+        in .filter_error?, .samples_out_of_range?
           build_report(Crig::ErrorKind::Request)
         in .missing_id_error?
           build_report(Crig::ErrorKind::Response)
@@ -232,23 +226,6 @@ module Crig
       end
     end
 
-    class BuilderError < VectorStoreError
-      def initialize(detail : String)
-        super(Kind::BuilderError, detail: detail)
-      end
-    end
-
-    struct VectorStoreOutput
-      include JSON::Serializable
-
-      getter score : Float64
-      getter id : String
-      getter document : JSON::Any
-
-      def initialize(@score : Float64, @id : String, @document : JSON::Any)
-      end
-    end
-
     def self.prune_document(document : JSON::Any) : JSON::Any?
       object = document.as_h?
       array = document.as_a?
@@ -273,18 +250,17 @@ module Crig
     end
   end
 
-  alias BuilderError = VectorStore::BuilderError
   alias IndexStrategy = VectorStore::IndexStrategy
   alias InMemoryVectorIndex = VectorStore::InMemoryVectorIndex
   alias InMemoryVectorStore = VectorStore::InMemoryVectorStore
   alias InMemoryVectorStoreBuilder = VectorStore::InMemoryVectorStoreBuilder
   alias LSH = VectorStore::LSH
   alias LSHIndex = VectorStore::LSHIndex
-  alias TopNResults = VectorStore::TopNResults
   alias SqlCondition = VectorStore::SqlCondition
   alias VectorSearchRequest = VectorStore::VectorSearchRequest(VectorStore::Filter(JSON::Any))
-  alias VectorSearchRequestBuilder = VectorStore::VectorSearchRequestBuilder(VectorStore::Filter(JSON::Any))
-  alias VectorStoreOutput = VectorStore::VectorStoreOutput
+  alias VectorSearchRequestBuilder = VectorStore::VectorSearchRequestBuilder
+  alias VectorSearchResult = VectorStore::VectorSearchResult
+  alias VectorSearchIdResult = VectorStore::VectorSearchIdResult
   alias VectorStoreError = VectorStore::VectorStoreError
   alias VectorStoreIndex = VectorStore::VectorStoreIndex
   alias Filter = VectorStore::Filter(JSON::Any)

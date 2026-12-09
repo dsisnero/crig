@@ -322,9 +322,9 @@ module Crig
       )
       end
 
-      # Create a fluent vector-search request builder.
-      def self.builder : VectorSearchRequestBuilder(F)
-        VectorSearchRequestBuilder(F).new
+      # Create a fluent vector-search request builder over no fields yet.
+      def self.builder : VectorSearchRequestBuilder(F, Markers::Missing, Markers::Missing)
+        VectorSearchRequestBuilder(F, Markers::Missing, Markers::Missing).new
       end
 
       def self.from_json(payload : String | IO) : self
@@ -409,7 +409,12 @@ module Crig
 
     # Builder for vector search requests. This is the standard way retrieval and
     # tool-server code construct top-N search operations.
-    struct VectorSearchRequestBuilder(F)
+    #
+    # The builder carries which of its two required fields is set in its type
+    # (upstream's `Missing`/`Provided` typestate), so `#build` is only
+    # instantiated once both are: an incomplete request cannot be built, and the
+    # builder has no runtime failure to report.
+    struct VectorSearchRequestBuilder(F, Q, S)
       getter query_value : String?
       getter samples_value : UInt64?
       getter threshold_value : Float64?
@@ -423,12 +428,24 @@ module Crig
       )
       end
 
-      def query(query : String) : self
-        self.class.new(query, @samples_value, @threshold_value, @filter_value)
+      # Sets the query, marking it provided in the builder's type.
+      def query(query : String) : VectorSearchRequestBuilder(F, Markers::Provided(String), S)
+        VectorSearchRequestBuilder(F, Markers::Provided(String), S).new(
+          query,
+          @samples_value,
+          @threshold_value,
+          @filter_value,
+        )
       end
 
-      def samples(samples : UInt64 | Int32 | Int64) : self
-        self.class.new(@query_value, samples.to_u64, @threshold_value, @filter_value)
+      # Sets the sample count, marking it provided in the builder's type.
+      def samples(samples : UInt64 | Int32 | Int64) : VectorSearchRequestBuilder(F, Q, Markers::Provided(UInt64))
+        VectorSearchRequestBuilder(F, Q, Markers::Provided(UInt64)).new(
+          @query_value,
+          samples.to_u64,
+          @threshold_value,
+          @filter_value,
+        )
       end
 
       def threshold(threshold : Float32 | Float64) : self
@@ -439,19 +456,18 @@ module Crig
         self.class.new(@query_value, @samples_value, @threshold_value, filter)
       end
 
+      # The request, once both required fields are provided.
       def build : VectorSearchRequest(F)
-        query = @query_value
-        raise BuilderError.new("`query` is a required variable for building a vector search request") unless query
-
-        samples = @samples_value
-        raise BuilderError.new("`samples` is a required variable for building a vector search request") unless samples
-
-        VectorSearchRequest(F).new(
-          query,
-          samples,
-          threshold: @threshold_value,
-          filter: @filter_value,
-        )
+        {% if Q == Markers::Provided(String) && S == Markers::Provided(UInt64) %}
+          VectorSearchRequest(F).new(
+            @query_value.not_nil!,
+            @samples_value.not_nil!,
+            threshold: @threshold_value,
+            filter: @filter_value,
+          )
+        {% else %}
+          {% raise "a vector search request needs both a query and a sample count before it can be built" %}
+        {% end %}
       end
     end
   end

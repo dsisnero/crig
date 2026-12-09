@@ -1,7 +1,37 @@
 module Crig
   module VectorStore
-    record SearchResult(D), score : Float64, id : String, document : D, embedding_document : String
-    alias TopNResults = Array(Tuple(Float64, String, JSON::Any))
+    # One ranked hit: the best score a document reached, its id and the stored
+    # document. The ranking key is the score and the id — the payload never
+    # takes part, so a document needs no equality of its own (upstream's
+    # `RankingItem`).
+    struct SearchResult(D)
+      include Comparable(SearchResult(D))
+
+      getter score : Float64
+      getter id : String
+      getter document : D
+
+      def initialize(@score : Float64, @id : String, @document : D)
+      end
+
+      # Ascending score, then descending id: the order the bounded scan evicts
+      # the worst hit in (upstream `RankingItem::cmp`).
+      def <=>(other : self) : Int32
+        # A NaN score is a tie here; the store never ranks one, since a
+        # non-finite similarity is filtered before it becomes a hit.
+        comparison = (score <=> other.score) || 0
+        comparison.zero? ? other.id <=> id : comparison
+      end
+
+      def ==(other : self) : Bool
+        score == other.score && id == other.id
+      end
+
+      def hash(hasher)
+        score.hash(hasher)
+        id.hash(hasher)
+      end
+    end
 
     # Inserting precomputed embeddings into a store (upstream
     # `vector_store::InsertDocuments`, #2561). Every implementation is
@@ -22,13 +52,14 @@ module Crig
       include Crig::WasmCompatSend
       include Crig::WasmCompatSync
 
-      # Returns the top N most similar documents as (score, id, JSON::Any) tuples
-      abstract def top_n_results(request : Crig::VectorSearchRequest) : TopNResults
+      # The top N most similar documents, most similar first (upstream
+      # `VectorStoreIndex::top_n` with the document as JSON).
+      abstract def top_n_results(request : Crig::VectorSearchRequest) : Array(VectorSearchResult(JSON::Any))
 
-      # Returns the top N most similar ids as (score, id) pairs, without their
-      # documents: a store's id-only search need not read them (upstream
-      # `VectorStoreIndex::top_n_ids`, which the retrieval effect serves too).
-      abstract def top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
+      # The top N most similar ids, without their documents: a store's id-only
+      # search need not read them (upstream `VectorStoreIndex::top_n_ids`,
+      # which the retrieval effect serves too).
+      abstract def top_n_ids(request : Crig::VectorSearchRequest) : Array(VectorSearchIdResult)
     end
 
     struct InMemoryVectorIndex(M, D)
@@ -53,42 +84,38 @@ module Crig
         @store.empty?
       end
 
-      def top_n(request : Crig::VectorSearchRequest, type : T.class) : Array(Tuple(Float64, String, T)) forall T
+      def top_n(request : Crig::VectorSearchRequest, type : T.class) : Array(VectorSearchResult(T)) forall T
         prompt_embedding = @model.embed_text(request.query)
         @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
-          {
+          VectorSearchResult(T).new(result.score, result.id, T.from_json(result.document.to_json))
+        end
+      end
+
+      def top_n_ids(request : Crig::VectorSearchRequest) : Array(VectorSearchIdResult)
+        prompt_embedding = @model.embed_text(request.query)
+        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
+          VectorSearchIdResult.new(result.score, result.id)
+        end
+      end
+
+      def top_n_results(request : Crig::VectorSearchRequest) : Array(VectorSearchResult(JSON::Any))
+        prompt_embedding = @model.embed_text(request.query)
+        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
+          VectorSearchResult(JSON::Any).new(result.score, result.id, JSON.parse(result.document.to_json))
+        end
+      end
+
+      def dynamic_top_n(request : Crig::VectorSearchRequest) : Array(VectorSearchResult(JSON::Any))
+        top_n_results(request).map do |result|
+          VectorSearchResult(JSON::Any).new(
             result.score,
             result.id,
-            T.from_json(result.document.to_json),
-          }
+            Crig::VectorStore.prune_document(result.document) || JSON.parse(%({})),
+          )
         end
       end
 
-      def top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
-        prompt_embedding = @model.embed_text(request.query)
-        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
-          {result.score, result.id}
-        end
-      end
-
-      def top_n_results(request : Crig::VectorSearchRequest) : TopNResults
-        prompt_embedding = @model.embed_text(request.query)
-        @store.vector_search(prompt_embedding, request.samples.to_i, request.filter, request.threshold).map do |result|
-          {
-            result.score,
-            result.id,
-            JSON.parse(result.document.to_json),
-          }
-        end
-      end
-
-      def dynamic_top_n(request : Crig::VectorSearchRequest) : TopNResults
-        top_n_results(request).map do |score, id, document|
-          {score, id, Crig::VectorStore.prune_document(document) || JSON.parse(%({}))}
-        end
-      end
-
-      def dynamic_top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
+      def dynamic_top_n_ids(request : Crig::VectorSearchRequest) : Array(VectorSearchIdResult)
         top_n_ids(request)
       end
 
@@ -104,10 +131,10 @@ module Crig
         JSON.parse(%({"type":"object","properties":{"query":{"type":"string","description":"The query string to search for relevant documents in the vector store."},"samples":{"type":"integer","description":"The maxinum number of samples / documents to retrieve.","default":5,"minimum":1},"threshold":{"type":"number","description":"Similarity search threshold. If present, any result with a distance less than this may be omitted from the final result."}},"required":["query","samples"]}))
       end
 
-      def call(request : Crig::VectorSearchRequest) : Array(VectorStoreOutput)
-        dynamic_top_n(request).map do |score, id, document|
-          VectorStoreOutput.new(score, id, document)
-        end
+      # The store as the `search_vector_store` tool (upstream's portable-tool
+      # impl): the pruned documents, in rank order.
+      def call(request : Crig::VectorSearchRequest) : Array(VectorSearchResult(JSON::Any))
+        dynamic_top_n(request)
       end
 
       def call(args : String) : String
@@ -266,25 +293,20 @@ module Crig
             next unless filter.satisfies(JSON.parse(document.to_json))
           end
 
-          best_embedding = nil
-          best_score = -Float64::INFINITY
+          # The best finite score across the document's embeddings; NaN cannot
+          # outrank a valid one or slip past the threshold.
+          best_score = nil.as(Float64?)
           embeddings.each do |embedding|
             score = embedding.cosine_similarity(prompt_embedding, false)
             next unless score.finite?
-            next unless best_embedding.nil? || score > best_score
+            next if best_score && score <= best_score
 
-            best_embedding = embedding
             best_score = score
           end
-          next unless best_embedding
+          best_score || next
           next if threshold && best_score < threshold
 
-          SearchResult(D).new(
-            best_score,
-            id,
-            document,
-            best_embedding.document,
-          )
+          SearchResult(D).new(best_score, id, document)
         end.to_a
       end
 

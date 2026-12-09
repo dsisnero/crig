@@ -427,9 +427,9 @@ module Crig
           @client = VectorizeClient.new(account_id, index_name, api_token)
         end
 
-        # Search the Vectorize index and return the top N matches as
-        # (score, id, JSON::Any) tuples.
-        def top_n(request : Crig::VectorSearchRequest, filter_json : JSON::Any? = nil) : Array({Float64, String, JSON::Any})
+        # Search the Vectorize index and return the top N matches, most similar
+        # first, as named results carrying each match's metadata document.
+        def top_n(request : Crig::VectorSearchRequest, filter_json : JSON::Any? = nil) : Array(VectorSearchResult(JSON::Any))
           prompt_embedding = @model.embed_text(request.query)
 
           api_request = QueryRequest.new(
@@ -443,15 +443,15 @@ module Crig
           result = @client.query(api_request)
           result.matches.compact_map do |match|
             metadata = match.metadata || JSON.parse("{}")
-            {match.score, match.id, metadata}
+            VectorSearchResult(JSON::Any).new(match.score, match.id, metadata)
           end
         rescue ex : VectorizeError
           raise ex.to_vector_store_error
         end
 
-        # Search the Vectorize index and return the top N match IDs as
-        # (score, id) tuples.
-        def top_n_ids(request : Crig::VectorSearchRequest, filter_json : JSON::Any? = nil) : Array({Float64, String})
+        # Search the Vectorize index and return the top N match ids, most
+        # similar first.
+        def top_n_ids(request : Crig::VectorSearchRequest, filter_json : JSON::Any? = nil) : Array(VectorSearchIdResult)
           prompt_embedding = @model.embed_text(request.query)
 
           api_request = QueryRequest.new(
@@ -463,7 +463,7 @@ module Crig
 
           result = @client.query(api_request)
           result.matches.map do |match|
-            {match.score, match.id}
+            VectorSearchIdResult.new(match.score, match.id)
           end
         rescue ex : VectorizeError
           raise ex.to_vector_store_error

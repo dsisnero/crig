@@ -423,7 +423,11 @@ require "../spec_helper"
 # the string-or-vector shapes), which now name the shared module and their cells.
 # Then 128 -> 127 with 12D: the tool context's decode-source cell, which names
 # `ToolContextError::Decode` and its `#source`.
-private LEDGER_UNTRIAGED_LIMIT = 127
+# Then 127 -> 117 with Phase 13's vector-store surface: the two named result
+# types, `SqlCondition`'s `range`/`between` and its two placeholder cells, the
+# four payload-contract cells and the typestate builder, which now name the
+# wire and cells that carry them.
+private LEDGER_UNTRIAGED_LIMIT = 117
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

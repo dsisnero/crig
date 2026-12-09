@@ -74,12 +74,12 @@ module Crig::Examples::VectorSearch
   end
 
   def self.search(index, query : String = default_query, samples : UInt64 = 1_u64) : Array(Tuple(Float64, String, String))
-    index.top_n(request(query, samples), WordDefinition).map do |score, id, document|
-      {score, id, document.word}
+    index.top_n(request(query, samples), WordDefinition).map do |result|
+      {result.score, result.id, result.document.word}
     end
   end
 
-  def self.search_ids(index, query : String = default_query, samples : UInt64 = 1_u64) : Array(Tuple(Float64, String))
+  def self.search_ids(index, query : String = default_query, samples : UInt64 = 1_u64) : Array(Crig::VectorSearchIdResult)
     index.top_n_ids(request(query, samples))
   end
 

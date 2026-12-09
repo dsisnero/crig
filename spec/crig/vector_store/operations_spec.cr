@@ -33,10 +33,6 @@ describe Crig::VectorStoreError do
     external.kind.should eq(Crig::VectorStore::VectorStoreError::Kind::ExternalApiError)
     external.status_code.should eq(429)
     external.message.should eq("External call to API returned an error. Error code: 429 Message: rate limited")
-
-    builder = Crig::BuilderError.new("`query` is missing")
-    builder.kind.should eq(Crig::VectorStore::VectorStoreError::Kind::BuilderError)
-    builder.message.should eq("Error while building VectorSearchRequest: `query` is missing")
   end
 end
 
@@ -191,8 +187,11 @@ describe Crig::InMemoryVectorStore(String) do
       1,
     )
 
-    ranking.map { |result| {result.score, result.id, result.document, result.embedding_document} }.should eq([
-      {0.9807965956109156, "doc1", "glarb-garb", "glarb-garb"},
+    # The ranked hit carries the score, the id and the document; the embedding
+    # text that scored it is not part of the result (upstream's `RankingItem`
+    # drops it).
+    ranking.map { |result| {result.score, result.id, result.document} }.should eq([
+      {0.9807965956109156, "doc1", "glarb-garb"},
     ])
   end
 
@@ -256,9 +255,11 @@ describe Crig::InMemoryVectorStore(StoredDoc) do
     results = index.top_n(request, StoredDoc)
 
     results.size.should eq(1)
-    results[0][1].should eq("doc-1")
-    results[0][2].name.should eq("first")
-    index.top_n_ids(request).should eq([{results[0][0], "doc-1"}])
+    results[0].id.should eq("doc-1")
+    results[0].document.name.should eq("first")
+    index.top_n_ids(request).should eq([
+      Crig::VectorSearchIdResult.new(results[0].score, "doc-1"),
+    ])
   end
 
   it "builds vector-store output payloads from index calls" do

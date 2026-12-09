@@ -1,5 +1,27 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 13: feature 13A opens the phase with the vector-store surface. A search
+> answers named results — `VectorSearchResult(T)` (score, id, document as `T`)
+> and `VectorSearchIdResult` (score, id) — through `VectorStoreIndex`, the
+> retrieve adapter (which maps them onto `RetrievedDocuments`' tuple wire) and
+> the `search_vector_store` tool answer; the v0.43 `VectorStoreOutput` and
+> `TopNResults` retire. `VectorSearchRequestBuilder(F, Q, S)` is the pin's
+> `Missing`/`Provided` typestate, so an incomplete request fails the build and
+> the runtime `BuilderError` (class, kind and classification branch) is gone;
+> `SamplesOutOfRange` remains the typed request error. The in-memory store keeps
+> `SearchResult(score, id, document)` with the pin's ranking key, so a payload
+> needs no equality, and an id callback may capture and mutate state.
+> `SqlCondition` records where its constructors emitted each placeholder,
+> gaining `range`, `between` and `render_placeholders`, and the ranges survive
+> the document. Cells: `spec/crig/vector_store/{sql_condition,request_builder,
+> payload_contract}_spec.cr` plus the re-pointed tuple cells. Ledger: 10 rows
+> closed (missing 128 -> 118, ceiling 127 -> 117). Gates: 781 lint files,
+> 5,544 examples. **#2693's satellite half** is recorded where it lives:
+> the `crig-sqlite`/`crig-postgres` shards still answer tuples from their
+> `top_n` and take up `render_placeholders`/`VectorSearchResult` in their own
+> repositories. Next: **13B, the embeddings deltas and the `EmbeddingModel`
+> adapter retirement**.
+>
 > **Phase 12 is complete.** Feature 12E closes the media constructor suites:
 > the constructors are the pin's set on every content enum (`UserContent`,
 > `AssistantContent`, `ToolResultContent`) with their stored shapes pinned by
@@ -419,7 +441,7 @@ Phases 7–14.
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
 | 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
-| 13 | Vector stores, embeddings and loaders | **next** — the named `VectorStoreIndex` results (#2688), the tightened `VectorSearchRequest` (#2683) with the relaxed in-memory bounds (#2645), `SqlCondition` filters (#2693), the embeddings/loaders/listing deltas and the `EmbeddingModel` adapter retirement Phase 10 deferred here |
+| 13 | Vector stores, embeddings and loaders | **in progress** — 13A closed the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and the port's `SqlCondition` placeholder half (#2693); open: the `embeddings/{builder,embedding,distance,tool}` deltas with the `EmbeddingModel` adapter retirement Phase 10 deferred here, `loaders/{epub,file}` and `model/listing`, and #2693's satellite shards in their own repositories |
 | 14 | Observe, telemetry, serve and effect | not started |
 | 15 | Non-core companion crates: scope decisions | not started |
 | 16 | Corpus, inventory reconciliation and release gate | not started |

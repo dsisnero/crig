@@ -840,9 +840,9 @@ class MockToolIndex
   def initialize(@tool_ids : Array(String))
   end
 
-  def top_n_ids(request : Crig::VectorSearchRequest) : Array(Tuple(Float64, String))
+  def top_n_ids(request : Crig::VectorSearchRequest) : Array(Crig::VectorSearchIdResult)
     @tool_ids.each_with_index.map do |id, index|
-      {1.0 - (index.to_f64 * 0.1), id}
+      Crig::VectorSearchIdResult.new(1.0 - (index.to_f64 * 0.1), id)
     end.to_a
   end
 end
