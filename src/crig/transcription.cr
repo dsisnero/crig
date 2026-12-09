@@ -80,10 +80,11 @@ module Crig
       self.class.new(data, @filename_value, @language_value, @prompt_value, @temperature_value, @additional_params_value)
     end
 
-    def load_file(path : Path | String) : self
-      filename = File.basename(path.to_s)
-      data = File.read(path).to_slice.dup
-      self.filename(filename).data(data)
+    # A builder over the file at `path`, named after its base name (upstream
+    # `TranscriptionRequestBuilder::from_file`). The read is synchronous and a
+    # missing file raises the read error unchanged.
+    def self.from_file(path : Path | String) : self
+      new(File.read(path).to_slice.dup).filename(File.basename(path.to_s))
     end
 
     def language(language : String) : self

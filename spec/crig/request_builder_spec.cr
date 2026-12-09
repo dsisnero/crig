@@ -68,6 +68,8 @@ describe Crig::TranscriptionRequestBuilder do
     request.additional_params.as(JSON::Any)["format"].as_s.should eq("verbose")
   end
 
+  # The pinned associated constructor (`TranscriptionRequestBuilder::from_file`):
+  # the builder's data is the file's bytes and its name is the path's base name.
   it "loads transcription data from a file path" do
     dir = File.join(Dir.tempdir, "crig-transcription-builder-#{Random::Secure.hex(8)}")
     Dir.mkdir_p(dir)
@@ -76,9 +78,7 @@ describe Crig::TranscriptionRequestBuilder do
     begin
       File.write(path, "abc")
 
-      request = Crig::TranscriptionRequestBuilder.new(Bytes.empty)
-        .load_file(path)
-        .build
+      request = Crig::TranscriptionRequestBuilder.from_file(path).build
 
       request.filename.should eq("sample.wav")
       request.data.should eq("abc".to_slice)

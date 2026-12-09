@@ -49,7 +49,7 @@ module Crig::Examples::Transcription
   # The builder names no model (upstream `TranscriptionRequestBuilder::new`), so
   # the request is built first and handed to the model.
   def self.transcribe(model, file_path : String) : String
-    request = Crig::TranscriptionRequestBuilder.new(Bytes.empty).load_file(file_path).build
+    request = Crig::TranscriptionRequestBuilder.from_file(file_path).build
     model.call(request).text
   end
 end

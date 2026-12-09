@@ -1,5 +1,28 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 12 is complete.** Feature 12E closes the media constructor suites:
+> the constructors are the pin's set on every content enum (`UserContent`,
+> `AssistantContent`, `ToolResultContent`) with their stored shapes pinned by
+> `spec/crig/completion/media_value_spec.cr`; the surviving v0.44 audio/image/
+> transcription builder and provider-response cells are ported with their exact
+> tables, and the cells the release moved into the shared completion and
+> provider-response suites are covered by the ports those suites already have.
+> Two real gaps closed: `TranscriptionRequestBuilder.from_file` is now the
+> pinned associated constructor (bytes plus the path's base name, the read error
+> unchanged) and replaces the port-era `#load_file` step, and its ledger row —
+> which had claimed `load_file` was the port of the pin's builder constructor
+> while describing the pin as a `TranscriptionRequest` constructor — was
+> corrected. `NormalizeTranscriptionResponse` is absent from v0.44 and the port;
+> `NormalizeImageGenerationResponse` stays registered as the decoder carrying
+> it. Cells: `spec/crig/transcription_spec.cr` (the read-error cell as the pin
+> states it, plus the constructor's bytes/name) and
+> `spec/crig/request_builder_spec.cr`. Ledger: 4,066 rows (3,774 ported / 164
+> divergences / 128 missing), ceiling 127. Gates: 780 lint files,
+> 5,538 examples. Next: **Phase 13 — vector stores, embeddings and
+> loaders**, beginning with the named `VectorStoreIndex` results (#2688) and the
+> tightened `VectorSearchRequest` (#2683) with the relaxed in-memory bounds
+> (#2645).
+>
 > Phase 12: feature 12D closes the tool family's shapes.
 > `Crig::Tool::ToolContextError` (`Missing`, `Encode`, `Decode`, each carrying
 > the slot key and the failure as `#source`) replaces `MissingToolContext` and
@@ -395,8 +418,8 @@ Phases 7–14.
 | 9 | Gemini family | **complete** — GenerateContent and Interactions native public/options/reader retirement complete in 6B.4/6B.5; 9A closed the full-width JSON/Usage numeric boundary; 9B retired the typed media reply DTOs for the raw `image_of`/`transcript_of` readers; 9C retired the typed OpenAI provider-document cluster; 9D/9E ported every typed provider-option and streaming cell. Vertex/routed consumers remain Phase 15 |
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
-| 12 | Tools, media contents, errors and JSON utilities | **in progress** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C) and the tool context/output shapes (12D: `ToolContextError`, the document-shaped `ToolContext`, `Crig.tool_name`, the `ToolOutput` text/render rules) are complete; open: the media constructor suites |
-| 13 | Vector stores, embeddings and loaders | not started |
+| 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
+| 13 | Vector stores, embeddings and loaders | **next** — the named `VectorStoreIndex` results (#2688), the tightened `VectorSearchRequest` (#2683) with the relaxed in-memory bounds (#2645), `SqlCondition` filters (#2693), the embeddings/loaders/listing deltas and the `EmbeddingModel` adapter retirement Phase 10 deferred here |
 | 14 | Observe, telemetry, serve and effect | not started |
 | 15 | Non-core companion crates: scope decisions | not started |
 | 16 | Corpus, inventory reconciliation and release gate | not started |

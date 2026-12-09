@@ -59,16 +59,14 @@ describe Crig::TranscriptionRequestBuilder do
           %("temperature":null,"additional_params":{"a":1,"b":2,"nested":{"y":2}}}),
         },
         {
-          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
-            .load_file(path)
+          Crig::TranscriptionRequestBuilder.from_file(path)
             .build,
           %({"data":[9,8,7],"filename":"clip.wav","language":null,"prompt":null,) +
           %("temperature":null,"additional_params":null}),
         },
         {
           # Clearing the name restores the default without dropping the audio.
-          Crig::TranscriptionRequestBuilder.new(Bytes.empty)
-            .load_file(path)
+          Crig::TranscriptionRequestBuilder.from_file(path)
             .filename(nil)
             .build,
           %({"data":[9,8,7],"filename":"file","language":null,"prompt":null,) +
@@ -113,9 +111,31 @@ describe Crig::TranscriptionRequestBuilder do
     request.additional_params.should be_nil
   end
 
-  it "raises reading a missing file" do
-    expect_raises(File::NotFoundError) do
-      Crig::TranscriptionRequestBuilder.new(Bytes.empty).load_file("/nonexistent/rig/clip.wav")
+  # Upstream `transcription/builder_tests.rs::a_missing_file_reports_the_read_error`:
+  # the read error reaches the caller unchanged — its kind is the file's.
+  it "reports the read error for a missing file" do
+    error = expect_raises(File::NotFoundError) do
+      Crig::TranscriptionRequestBuilder.from_file("/nonexistent/rig/clip.wav")
+    end
+
+    error.message.to_s.should contain("clip.wav")
+  end
+
+  # The pinned associated constructor: the builder's data is the file's bytes
+  # and its name is the path's base name, which `#filename(nil)` still resets.
+  it "builds from a file's bytes and base name" do
+    dir = File.join(Dir.tempdir, "crig-transcription-from-file-#{Process.pid}")
+    Dir.mkdir_p(dir)
+    path = File.join(dir, "clip.wav")
+    File.write(path, Bytes[9_u8, 8_u8])
+
+    begin
+      request = Crig::TranscriptionRequestBuilder.from_file(path).build
+      request.data.should eq(Bytes[9_u8, 8_u8])
+      request.filename.should eq("clip.wav")
+    ensure
+      File.delete?(path)
+      Dir.delete?(dir)
     end
   end
 end
