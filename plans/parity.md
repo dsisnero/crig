@@ -87,7 +87,7 @@ re-emits a completion answer as its origin, its events and its response;
 `spec/crig/serve/{writer,reply,observe}_spec.cr`. The pin's last missing `serve/`
 ledger row is closed (missing 116 → 115).
 
-All four gates and the no-codegen build pass: 780 lint files, 5,558 examples,
+All four gates and the no-codegen build pass: 780 lint files, 5,559 examples,
 4,066 inventory rows (3,787 ported / 164 divergences / 115 missing; triage
 ceiling 114).
 Keep the cache
@@ -122,7 +122,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **780 lint files; 5,558 examples; 4,066 inventory rows**
+Last measured green: **780 lint files; 5,559 examples; 4,066 inventory rows**
 (3,787 ported / 164 divergences / 115 missing; triage ceiling 114).
 Run all four gates before editing, with the cache off the external repo volume:
 

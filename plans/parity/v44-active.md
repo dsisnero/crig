@@ -15,7 +15,7 @@
 > the observer's `origin` in `observe_spec.cr`, and the erased-handler cell
 > re-pointed to count events rather than stream items. Ledger: the last missing
 > `serve/` row is closed (missing 116 -> 115; the untriaged-marker ratchet
-> 115 -> 114). Gates: 780 lint files, 5,558 examples, 4,066 rows. Next: **14D,
+> 115 -> 114). Gates: 780 lint files, 5,559 examples, 4,066 rows. Next: **14D,
 > the telemetry equivalence matrix**.
 >
 > **Phase 14 is in progress.** Feature 14B lands the `observe/adapter` adoption
