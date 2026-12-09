@@ -6,30 +6,28 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 14's feature 14B — the `observe/adapter` adoption and
-  near-miss cells** (2026-12-09): the port harvests a request's own credentials
-  (`Crig::Observe.request_secrets`: the four credential headers and the URI,
-  origin-form targets included) and keeps only the reply's allowlisted headers,
-  each value scrubbed (`Crig::Observe.scrubbed_headers`), as the response
-  fact's analysis on success and on failure; all 17 of the pin's
-  `observe/adapter/tests.rs` cells name a port cell. Before it: 14A (the
-  telemetry streaming rule, #2724), 13D (the text `EmbeddingModel` adapters
-  retired, closing Phase 13), 13C, 13B, 13A, 12E, 12D, 12C, 12B, 12A, 11D, 11C,
-  11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
-- **Current focus:** Phase 14 — observe, telemetry, serve and effect. Items 1–2
-  (the streaming rule, the observe/adapter cells) landed; 14C's serve cell, 14D's
-  equivalence matrix and 14E's stored effect history remain, then Phase 15's SDK
-  decisions and Phase 16's release gate (details in
+- **Last landed:** **Phase 14's feature 14C — a streamed reply names its origin
+  first** (2026-12-09): a written reply and a re-emitted completion answer both
+  start with the reply's origin, `Serve::Observe#origin` and
+  `Serve::Recorder#origin` are required (so a recording observer cannot drop
+  where a reply came from), and the pin's
+  `a_written_reply_names_its_origin_before_its_first_item` cell is ported —
+  closing the last missing `serve/` ledger row. Before it: 14B (the
+  observe/adapter adoption), 14A (the telemetry streaming rule, #2724), 13D
+  (the text `EmbeddingModel` adapters retired, closing Phase 13), 13C, 13B, 13A,
+  12E, 12D, 12C, 12B, 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
+- **Current focus:** Phase 14 — observe, telemetry, serve and effect. Items 1–3
+  landed; 14D's equivalence matrix, 14E's stored effect history and 14F's
+  observation read-back remain, then Phase 15's SDK decisions and Phase 16's
+  release gate (details in
   [the Phase 14 record](parity/next/observe-serve-effect-phase14.md)).
-- **Next up:** **14C — the serve handler's
-  `a_written_reply_names_its_origin_before_its_first_item`** (the last missing
-  ledger row under `serve/`): a written reply's stream carries `Origin` before
-  its first item. Then 14D (the equivalence matrix, which also owns the
-  release's `TelemetryPart::Opaque` and reasoning-`text` projections) and 14E
-  (full-width stored effect history).
+- **Next up:** **14D — the telemetry equivalence matrix** in
+  `spec/crig/telemetry/`: one cell per operation × delivery mode × adopted or
+  fresh span, and the release's `TelemetryPart::Opaque` and reasoning-`text`
+  projections that `semantic_content.cr` still drops.
 - **Phase status:** Phases 0–13 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; #2693's satellite half lives in the shard
-  repositories); Phase 14 in progress (14A and 14B landed, items 1–2 checked);
+  repositories); Phase 14 in progress (14A–14C landed, items 1–3 checked);
   Phases 15–16 wait.
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
   (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
@@ -46,7 +44,7 @@ checkpoints within a feature, not separate work stages.
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
-| [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **in progress** — 14A (the telemetry streaming rule) and 14B (the observe/adapter adoption and near-miss cells) landed; read it for 14C–14F and the two full-width deferrals |
+| [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **in progress** — 14A (the telemetry streaming rule), 14B (the observe/adapter adoption) and 14C (the streamed reply's origin-first rule) landed; read it for 14D–14F and the two full-width deferrals |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
@@ -76,25 +74,22 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 14C, the serve handler's
-`a_written_reply_names_its_origin_before_its_first_item`.** Read
-[the Phase 14 record](parity/next/observe-serve-effect-phase14.md) first: item 3
-names the serve/effect surface and the last missing ledger row; item 4 queues
-14D (the equivalence matrix plus the opaque-part and reasoning-text projections),
-then 14E and 14F (the two full-width deferrals). Missing SDKs Phase 15.
+**Pick up next: 14D, the telemetry equivalence matrix.** Read
+[the Phase 14 record](parity/next/observe-serve-effect-phase14.md) first: item 4
+names the matrix and the two content projections the release added
+(`TelemetryPart::Opaque`, the reasoning part's `text`); 14E and 14F are the two
+full-width deferrals. Missing SDKs Phase 15.
 
-**Just landed — 14B (the observe/adapter adoption and near-miss cells):** the
-transport harvests the request's own credentials (`Crig::Observe.request_secrets`)
-and keeps the reply's fixed allowlist of headers, each value scrubbed
-(`Crig::Observe.scrubbed_headers`), as the response fact's analysis on success
-and failure. Cells: `spec/crig/observe/adapter_diagnostics_spec.cr`,
-`adapter_usage_spec.cr` and new blocks in `observing_transport_spec.cr`; all 17
-`observe/adapter/tests.rs` cells name a port cell, and `AdapterUsage`'s reader is
-the pin's strict integer-or-null rule (the layers above it are registered as 14F).
+**Just landed — 14C (a streamed reply names its origin first):** `Reply#into_stream`
+re-emits a completion answer as its origin, its events and its response;
+`Serve::Observe#origin` and `Serve::Recorder#origin` are required and the default
+`stream_item` routes a kept origin to the observer. Cells:
+`spec/crig/serve/{writer,reply,observe}_spec.cr`. The pin's last missing `serve/`
+ledger row is closed (missing 116 → 115).
 
-All four gates and the no-codegen build pass: 780 lint files, 5,556 examples,
-4,066 inventory rows (3,786 ported / 164 divergences / 116 missing; triage
-ceiling 115).
+All four gates and the no-codegen build pass: 780 lint files, 5,558 examples,
+4,066 inventory rows (3,787 ported / 164 divergences / 115 missing; triage
+ceiling 114).
 Keep the cache
 off the repo volume (`CRYSTAL_CACHE_DIR` under a temp directory); see
 [Environment](parity/reference/environment.md).
@@ -118,7 +113,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
 | **9–11 — provider families** | **Phases 9–11 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A), the remaining provider surfaces (11B), the Chat compatibility-seam retirement (11C) and the embedding-reply plumbing plus dependency guard (11D) landed |
-| **12–16 — retrieval/runtime/release** | **Phases 12 and 13 complete; Phase 14 in progress** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B one embedding reply plus the embeddings/loaders/listing verification; 13C the Cohere image adapter; 13D the text `EmbeddingModel` adapters retired onto `driver::Model`; 14A the telemetry streaming rule (#2724); 14B the observe/adapter adoption (request secrets + the reply-header allowlist); next 14C (serve's origin cell), 14D (the telemetry equivalence matrix), 14E (stored effect history), then Phase 15 companion contracts and Phase 16 release signoff |
+| **12–16 — retrieval/runtime/release** | **Phases 12 and 13 complete; Phase 14 in progress** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B one embedding reply plus the embeddings/loaders/listing verification; 13C the Cohere image adapter; 13D the text `EmbeddingModel` adapters retired onto `driver::Model`; 14A the telemetry streaming rule (#2724); 14B the observe/adapter adoption (request secrets + the reply-header allowlist); 14C the streamed reply's origin-first rule (`Observe#origin`/`Recorder#origin` required); next 14D (the telemetry equivalence matrix), 14E (stored effect history), 14F (the observation read-back), then Phase 15 companion contracts and Phase 16 release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
 boundaries. Keep distinct full UInt64 provider JSON/Usage work in Phase 9 and
@@ -127,8 +122,8 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **780 lint files; 5,556 examples; 4,066 inventory rows**
-(3,786 ported / 164 divergences / 116 missing; triage ceiling 115).
+Last measured green: **780 lint files; 5,558 examples; 4,066 inventory rows**
+(3,787 ported / 164 divergences / 115 missing; triage ceiling 114).
 Run all four gates before editing, with the cache off the external repo volume:
 
 ```bash

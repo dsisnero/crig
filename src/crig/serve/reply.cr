@@ -138,7 +138,7 @@ module Crig
       # This reply as the events a streaming consumer reads (upstream
       # `Reply::into_stream`). A stream arm is handed on unchanged — no wrapper
       # between a handler's stream and its consumer — a completion is re-emitted
-      # as its events and ends with the response, and anything else (another
+      # as its origin, its events and its response, and anything else (another
       # family's answer, or a failure) is a stream that answers by failing:
       # upstream yields one `Err` item where the port's relays raise.
       def into_stream : Iterator(Crig::Streaming::Relayed)
@@ -221,10 +221,12 @@ module Crig
         answer.completion
       end
 
-      # A completion replayed as the stream it came from: its events, then the
-      # response the consumer folds.
+      # A completion replayed as the stream it came from: its origin, its events,
+      # then the response the consumer folds. The origin goes first so a replay
+      # cut short still knows where it is from (upstream `Reply::into_stream`).
       private def reemitted(response : Crig::Completion::CompletionResponse(JSON::Any)) : Iterator(Crig::Streaming::Relayed)
         items = [] of Crig::Streaming::Relayed
+        items << Crig::Streaming::Relayed.origin(response.origin)
         Crig::Operation::Completion.events_of(response).each do |item|
           items << Crig::Streaming::Relayed.item(item)
         end

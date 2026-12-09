@@ -149,6 +149,9 @@ private class LayerTapped < Crig::Serve::Observe
     @events += 1
   end
 
+  def origin(origin : Crig::Completion::Origin) : Nil
+  end
+
   def discard(layer : String) : Nil
     @discarded += 1
   end

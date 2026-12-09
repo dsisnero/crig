@@ -152,15 +152,17 @@ describe Crig::Serve::Reply do
       reply.into_stream.next.should be_a(Iterator::Stop)
     end
 
-    it "re-emits an answer as its events and ends with the response" do
+    it "re-emits an answer as its origin, its events, and its response" do
       response = serve_reply_response("hi")
       items = ServeReply.outcome(EffectOutcome.completion(response)).into_stream.to_a
 
-      # The three events a text part publishes, then the response the origin
-      # folded — the reply a unary consumer got, replayed as the stream it came
-      # from.
-      items.size.should eq(4)
-      items[0...3].each { |item| item.kind.item?.should be_true }
+      # Who the reply is from, the three events a text part publishes, then the
+      # response the origin folded — the reply a unary consumer got, replayed as
+      # the stream it came from.
+      items.size.should eq(5)
+      items.first.kind.origin?.should be_true
+      items.first.origin.not_nil!.should eq(response.origin)
+      items[1...4].each { |item| item.kind.item?.should be_true }
       items.last.kind.done?.should be_true
       # The response the consumer folds is the reply the unary consumer got.
       items.last.response.try(&.to_json).should eq(response.to_json)

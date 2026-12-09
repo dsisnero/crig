@@ -429,7 +429,8 @@ require "../spec_helper"
 # wire and cells that carry them.
 # Then 117 -> 115 with 14A: the telemetry streaming rule ported
 # `SpanBuilder#streaming` and the adopted-parent operation/stream-flag cell.
-private LEDGER_UNTRIAGED_LIMIT = 115
+# Then 115 -> 114 with 14C: the written reply's origin-before-first-item cell.
+private LEDGER_UNTRIAGED_LIMIT = 114
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

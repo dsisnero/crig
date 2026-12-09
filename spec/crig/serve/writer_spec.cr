@@ -23,6 +23,7 @@ private alias WriterStreamItem = Crig::Streaming::Item(Crig::Streaming::StreamEv
 private class WriterSeen
   property outcomes = [] of WriterAnswer
   property events = 0
+  property origins = [] of Crig::Completion::Origin
 end
 
 private class WriterObserver < Crig::Serve::Observe
@@ -41,6 +42,10 @@ private class WriterObserver < Crig::Serve::Observe
 
   def event(item : WriterStreamItem) : Nil
     @seen.events += 1
+  end
+
+  def origin(origin : Crig::Completion::Origin) : Nil
+    @seen.origins << origin
   end
 
   def discard(layer : String) : Nil
@@ -63,6 +68,22 @@ private def writer_json(source : String) : JSON::Any
 end
 
 describe "a written reply" do
+  # upstream `a_written_reply_names_its_origin_before_its_first_item`: a reply
+  # written part by part states who it is from before its first item, so a
+  # consumer that stops early still knows.
+  it "names its origin before its first item" do
+    origin = Crig::Completion::Origin.new("example.api", "example", "example-1")
+    reply = WriterReply.written(origin) { |writer| writer.text("prefix") }
+
+    stream = reply.into_stream
+    sent = stream.next.as(WriterRelayed)
+    sent.kind.origin?.should be_true
+    sent.origin.not_nil!.should eq(origin)
+
+    item = stream.next.as(WriterRelayed)
+    item.kind.item?.should be_true
+  end
+
   it "reports the request id and document of the reply it relays" do
     finished = ->(request_id : String) do
       reply = WriterReply.written(writer_origin) do |writer|

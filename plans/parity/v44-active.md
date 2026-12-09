@@ -1,5 +1,23 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 14 is in progress.** Feature 14C lands the serve handler's
+> origin-before-first-item rule. v0.44 made a streamed reply's origin a
+> first-class fact rather than a property only the writer knew: `Reply#into_stream`
+> re-emits a completion answer as its origin, its events and then the response
+> (a written reply already sent its origin first), the `Observe` trait gained a
+> **required** `origin(origin)` that the default `stream_item` routes a kept
+> `Relayed::Origin` to — so a recording observer cannot drop where a reply came
+> from, which a replayed stream cut short needs — and `Recorder` gained the same
+> required callback by dispatch id. The port carries all three; `StreamTap`
+> already treated an origin as a non-outcome. Cells: the pin's
+> `a_written_reply_names_its_origin_before_its_first_item` in
+> `spec/crig/serve/writer_spec.cr`, the re-emission's origin in `reply_spec.cr`,
+> the observer's `origin` in `observe_spec.cr`, and the erased-handler cell
+> re-pointed to count events rather than stream items. Ledger: the last missing
+> `serve/` row is closed (missing 116 -> 115; the untriaged-marker ratchet
+> 115 -> 114). Gates: 780 lint files, 5,558 examples, 4,066 rows. Next: **14D,
+> the telemetry equivalence matrix**.
+>
 > **Phase 14 is in progress.** Feature 14B lands the `observe/adapter` adoption
 > and near-miss cells. Every one of the pin's eight projections was read against
 > `observe/adapter.rs`; the release's only structural change there is that

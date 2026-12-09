@@ -19,6 +19,7 @@ private record ServeObservation,
 private class ServeObservedSeen
   property outcomes = [] of ServeAnswer
   property events = [] of ServeStreamItem
+  property origins = [] of Crig::Completion::Origin
   property stream_errors = [] of Crig::ErrorReport
   property observations = [] of ServeObservation
   property discarded = [] of String
@@ -44,6 +45,10 @@ private class ServeRecordingObserver < Crig::Serve::Observe
 
   def event(item : ServeStreamItem) : Nil
     @seen.events << item
+  end
+
+  def origin(origin : Crig::Completion::Origin) : Nil
+    @seen.origins << origin
   end
 
   def stream_error(error : Crig::ErrorReport) : Nil
@@ -76,6 +81,9 @@ private class ServeProviderObserver < Crig::Serve::Observe
   end
 
   def event(item : ServeStreamItem) : Nil
+  end
+
+  def origin(origin : Crig::Completion::Origin) : Nil
   end
 
   def discard(layer : String) : Nil
@@ -174,6 +182,25 @@ describe Crig::Serve::Observed do
       # ...and an observer that keeps no events records neither.
       quiet.events.size.should eq(0)
       quiet.stream_errors.size.should eq(0)
+    end
+
+    # A kept stream's origin is recorded before its first item: a replay cut
+    # short needs it to know where it is from, which is why the trait requires
+    # the callback.
+    it "records a kept stream's origin, and nothing for an observer that keeps no events" do
+      kept = ServeObservedSeen.new
+      kept.keep_events = true
+      quiet = ServeObservedSeen.new
+      origin = Crig::Completion::Origin.new("example.api", "example", "example-1")
+
+      Crig::Serve::Observed.new(ServeRecordingObserver.new(kept))
+        .item(ServeRelayedItem.origin(origin), nil)
+      Crig::Serve::Observed.new(ServeRecordingObserver.new(quiet))
+        .item(ServeRelayedItem.origin(origin), nil)
+
+      kept.origins.should eq([origin])
+      kept.events.should be_empty
+      quiet.origins.should be_empty
     end
   end
 end

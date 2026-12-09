@@ -1,8 +1,8 @@
 # Phase 14 — observe, telemetry, serve and effect
 
-Status: **in progress**. Last landed: **14B, the `observe/adapter` adoption and
-near-miss cells** (2026-12-09). Next feature: **14C, the serve handler's
-origin-before-first-item cell**. Entry point: [parity.md](../../parity.md) →
+Status: **in progress**. Last landed: **14C, the serve handler's
+origin-before-first-item cell** (2026-12-09). Next feature: **14D, the telemetry
+equivalence matrix**. Entry point: [parity.md](../../parity.md) →
 **Pick up here**.
 
 Upstream: rig-core v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`,
@@ -85,11 +85,21 @@ added: `src/test_utils/trace_capture.rs`).
      layers above it read through `JSON::Any` — registered below as a work item,
      not claimed as a divergence.
 3. **`serve/{handler, writer, adapters, layer, recorder}` follow Phase 5's
-   one-step fold; `effect/mod.rs`.** The one remaining cell is
-   `src/serve/handler/tests.rs::test::a_written_reply_names_its_origin_before_its_first_item`
-   (missing): a written reply's stream carries `Origin` before its first item.
-   Files: `src/crig/serve/{handler,writer,adapters,layer,recorder}.cr`,
-   `src/crig/effect.cr`.
+   one-step fold; `effect/mod.rs`** — **landed 14C**. v0.44 made a streamed
+   reply's origin a first-class fact:
+   - `Reply#into_stream` re-emits a completion answer as its origin, its events,
+     then the response (`src/crig/serve/reply.cr`); a written reply already sent
+     its origin first.
+   - `Serve::Observe#origin(origin)` is required and the default `stream_item`
+     routes a kept `Relayed::Origin` to it, so a recording observer cannot drop
+     where a reply came from (`src/crig/serve/observe.cr`).
+   - `Serve::Recorder#origin(id, origin)` is required for the same reason
+     (`src/crig/serve/recorder.cr`).
+   - Cells: the pin's `a_written_reply_names_its_origin_before_its_first_item`
+     in `spec/crig/serve/writer_spec.cr`, the re-emission's origin in
+     `reply_spec.cr`, the observer's `origin` in `observe_spec.cr`, and the
+     re-pointed erased-handler count. The ledger's last missing `serve/` row is
+     closed (missing 116 → 115; the untriaged-marker ratchet 115 → 114).
 4. **`telemetry/equivalence_tests.rs` as the equivalence matrix** between the
    port's spans and the pin's: one cell per operation × delivery mode × adopted
    or fresh span, asserting the span name, the standard operation, the stream

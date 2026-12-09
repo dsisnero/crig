@@ -47,6 +47,9 @@ private class DroppedObserver < Crig::Serve::Observe
   def event(item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)) : Nil
   end
 
+  def origin(origin : Crig::Completion::Origin) : Nil
+  end
+
   def discard(layer : String) : Nil
   end
 

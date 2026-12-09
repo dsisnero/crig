@@ -30,6 +30,8 @@ class Crig::Serve::Journal < Crig::Serve::Recorder
   getter handlers_seen = [] of Crig::Effect::HandlerDescriptor
   # Whether streamed items are wanted verbatim.
   property? keep_events = false
+  # Who each kept streamed reply was from, by dispatch.
+  getter origins = {} of Crig::Effect::EffectId => Crig::Completion::Origin
 
   @open : Hash(Crig::Effect::EffectId, Open)
 
@@ -60,6 +62,10 @@ class Crig::Serve::Journal < Crig::Serve::Recorder
 
   def keep_events? : Bool
     @keep_events
+  end
+
+  def origin(id : Crig::Effect::EffectId, origin : Crig::Completion::Origin) : Nil
+    @origins[id] = origin
   end
 
   def event(

@@ -1,3 +1,4 @@
+require "../completion/native/origin"
 require "../effect/delivery"
 require "../effect/effect_id"
 require "../effect/effect_kind"
@@ -99,6 +100,10 @@ module Crig
         id : Crig::Effect::EffectId,
         item : Crig::Streaming::Item(Crig::Streaming::StreamEvent),
       ) : Nil
+
+      # Who the streamed reply of `id` is from, before its first item, when
+      # `#keep_events?` says so.
+      abstract def origin(id : Crig::Effect::EffectId, origin : Crig::Completion::Origin) : Nil
 
       # An error item at its original position in a kept stream. Unlike the folded
       # outcome, this includes errors after an earlier terminal item.

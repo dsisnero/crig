@@ -168,6 +168,9 @@ private class PullSeen < Crig::Serve::Observe
     @events << item
   end
 
+  def origin(origin : Crig::Completion::Origin) : Nil
+  end
+
   def discard(layer : String) : Nil
     @discarded += 1
   end

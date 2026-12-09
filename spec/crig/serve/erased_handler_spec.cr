@@ -124,6 +124,9 @@ private class ServeHandlerObserver < Crig::Serve::Observe
     @seen.events += 1
   end
 
+  def origin(origin : Crig::Completion::Origin) : Nil
+  end
+
   def discard(layer : String) : Nil
   end
 
@@ -146,6 +149,10 @@ private class ServeAtomicObserver < Crig::Serve::Observe
 
   def event(item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)) : Nil
     raise "separate event callback"
+  end
+
+  def origin(origin : Crig::Completion::Origin) : Nil
+    raise "separate origin callback"
   end
 
   def stream_error(error : Crig::ErrorReport) : Nil
@@ -396,7 +403,9 @@ describe Crig::Serve::ErasedHandler do
       recorded.try(&.response_id).should eq("response")
       recorded.try(&.model).should eq("image-model")
       recorded.try(&.provider_request_id).should eq("request")
-      seen.events.should eq(keep_events ? delivered.size - 1 : 0)
+      # Every relay that is an event is recorded, and only those: the stream's
+      # origin and its terminal are not events.
+      seen.events.should eq(keep_events ? delivered.count { |item| item.kind.item? } : 0)
     end
   end
 end

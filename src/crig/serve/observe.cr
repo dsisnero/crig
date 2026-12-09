@@ -1,3 +1,4 @@
+require "../completion/native/origin"
 require "../effect/effect_kind"
 require "../effect/outcome"
 require "../error_report"
@@ -37,6 +38,11 @@ module Crig
       # evidence, not acknowledgement that a consumer received the item.
       abstract def event(item : Crig::Streaming::Item(Crig::Streaming::StreamEvent)) : Nil
 
+      # Who a streamed reply is from, before its first item. Required, so a
+      # recording observer cannot drop it: a replayed stream cut short needs it
+      # to know its origin.
+      abstract def origin(origin : Crig::Completion::Origin) : Nil
+
       # A failure in a kept stream.
       def stream_error(error : Crig::ErrorReport) : Nil
       end
@@ -50,7 +56,9 @@ module Crig
         if keep_events?
           case item
           when Crig::Streaming::Relayed
-            if event = item.item
+            if origin = item.origin
+              self.origin(origin)
+            elsif event = item.item
               self.event(event)
             end
           when Crig::ErrorReport
