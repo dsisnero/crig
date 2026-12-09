@@ -164,7 +164,6 @@ module Crig
   alias EmbeddingModelDyn = Embeddings::EmbeddingModelDyn
   alias EmbedField = Embeddings::EmbedField
   alias SimpleDocument = Embeddings::SimpleDocument
-  alias ImageEmbeddingModel = Embeddings::ImageEmbeddingModel
   alias TextEmbedder = Embeddings::TextEmbedder
   alias ToolSchema = Embeddings::ToolSchema
   alias VectorDistance = Embeddings::VectorDistance

@@ -146,13 +146,6 @@ describe Crig::Embeddings do
     embedding.vec.should eq([5.0, 0.0, 1.0])
   end
 
-  it "supports single-image embedding through the image model helper" do
-    embedding = FakeImageEmbeddingModel.new.embed_image(Bytes[1_u8, 2_u8, 3_u8])
-
-    embedding.document.should eq("image:3")
-    embedding.vec.should eq([3.0, 1.0])
-  end
-
   it "builds a tool schema from a dynamic tool embedding" do
     schema = Crig::Embeddings::ToolSchema.try_from(FakeToolEmbedding.new)
 

@@ -463,24 +463,6 @@ struct DerivedCompanyMultiple
   Crig::Embeddings.derive_embed({{@type}})
 end
 
-class FakeImageEmbeddingModel
-  include Crig::Embeddings::ImageEmbeddingModel
-
-  def max_documents : Int32
-    2
-  end
-
-  def ndims : Int32
-    2
-  end
-
-  def embed_images(images : Enumerable(Bytes)) : Array(Crig::Embeddings::Embedding)
-    images.map do |image|
-      Crig::Embeddings::Embedding.new("image:#{image.size}", [image.size.to_f64, 1.0])
-    end.to_a
-  end
-end
-
 class FakeToolEmbedding
   include Crig::ToolEmbeddingDyn
 

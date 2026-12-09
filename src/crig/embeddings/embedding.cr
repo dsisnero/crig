@@ -229,15 +229,5 @@ module Crig
       abstract def embed_texts(texts : Array(String)) : Array(Embedding)
       abstract def embed_texts_with_usage(texts : Array(String)) : EmbeddingResponse
     end
-
-    module ImageEmbeddingModel
-      abstract def max_documents : Int32
-      abstract def ndims : Int32
-      abstract def embed_images(images : Enumerable(Bytes)) : Array(Embedding)
-
-      def embed_image(bytes : Bytes) : Embedding
-        embed_images([bytes]).first? || raise EmbeddingError.new("There should be at least one embedding")
-      end
-    end
   end
 end

@@ -6,7 +6,6 @@ require "./cohere/wire/image_embeddings"
 require "./cohere/client"
 require "./cohere/completion_model"
 require "./cohere/embedding"
-require "./cohere/image_embedding_model"
 
 module Crig
   module Providers

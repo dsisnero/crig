@@ -136,10 +136,6 @@ module Crig
           Crig::Driver::Model.new(config.image_embedding, transport)
         end
 
-        def image_embedding_model : ImageEmbeddingModel
-          ImageEmbeddingModel.new(self)
-        end
-
         def embeddings(model : String, input_type : String) : Crig::Embeddings::EmptyEmbeddingsBuilder(EmbeddingModel)
           Crig::Embeddings::EmbeddingsBuilder.new(embedding_model(model, input_type))
         end
