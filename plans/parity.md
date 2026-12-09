@@ -21,10 +21,10 @@ checkpoints within a feature, not separate work stages.
 - **Current focus:** Phase 14 — observe, telemetry, serve and effect (the first
   open phase; Phase 13 closed with its satellite half registered in the shard
   repositories).
-- **Next up:** **14A — the observe/telemetry seam** (`observe/`, `telemetry/`,
-  the adapter projections and their recorded corpus), then serve/effect and
-  companion contracts, then Phase 15's SDK decisions and Phase 16's release
-  gate.
+- **Next up:** **14A — the telemetry streaming rule (#2724)** in
+  `src/crig/telemetry/`, then the `observe/adapter` cells, the serve/effect
+  surface, Phase 15's SDK decisions and Phase 16's release gate (details in
+  [the Phase 14 record](parity/next/observe-serve-effect-phase14.md)).
 - **Phase status:** Phases 0–13 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; #2693's satellite half lives in the shard
   repositories); Phases 14–16 wait.
@@ -43,6 +43,7 @@ checkpoints within a feature, not separate work stages.
 | [Gemini GenerateContent record](parity/next/gemini-public-generate-content-round-trip.md) | **complete** — feature 6B.4, native options/public/cache/recovery, originals/corpus and retirement |
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
+| [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **in progress** — the phase's four items, the three missing ledger rows, 14A's files and cells, and its deferral (full-width stored effect history) |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
@@ -57,20 +58,18 @@ checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-09:** Phases 6–13 are complete. What every
-phase 6–13 slice established, in one place: the tree holds one `CallId`
-identity, canonical reasoning storage, the native Responses
-socket fold, one structured-output policy, a writer-only `Streaming::Part`, a
-fold-owned bus writer, one indexed writer protocol, one stream vocabulary from
-the wire to the agent's consumer items, the pinned run envelope and the
-malformed-call policy, the Chat wire's native body builder and its citation/cost
-corpus, a Copilot wire stored rather than rebuilt, one raw Responses classifier
-behind the HTTP stream, the document and the socket, one `ToolName` carriers
-set, one `Lenient` reply vocabulary with one passthrough merge, one
-`ToolContextError` vocabulary over a document-shaped context, the pin's media
-constructors on every content enum, the named vector-search results, and one
-embedding path — a wire model behind `Client#embedding`, with no adapters. Both
-global guards pass with empty pending lists. Per-phase evidence:
+**Active checkpoint — 2026-12-09:** Phases 6–13 are complete: one `CallId`
+identity, canonical reasoning storage, the native Responses socket fold, one
+structured-output policy, a writer-only `Streaming::Part`, a fold-owned bus
+writer, one indexed writer protocol, one stream vocabulary, the pinned run
+envelope and malformed-call policy, the Chat wire's native body builder and its
+citation/cost corpus, a Copilot wire stored rather than rebuilt, one raw
+Responses classifier behind the HTTP stream/the document/the socket, the
+`ToolName` carrier set, one `Lenient` reply vocabulary with one passthrough
+merge, the `ToolContextError` vocabulary over a document-shaped context, the
+pin's media constructors, the named vector-search results, and one embedding
+path — a wire model behind `Client#embedding`, no adapters. Both global guards
+pass with empty pending lists. Per-phase evidence:
 [Phase 8](parity/next/openai-family-phase8.md),
 [Phase 7](parity/next/stream-transcript-phase7.md),
 [Phase 6](parity/next/core-storage-phase6-signoff.md), and the Phase 9–12
@@ -81,10 +80,18 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 14A, the observe/telemetry seam** (see above). Missing SDKs
-Phase 15.
+**Pick up next: 14A, the telemetry streaming rule (#2724).** Read
+[the Phase 14 record](parity/next/observe-serve-effect-phase14.md) first: it
+names the three missing ledger rows and every slice. In short — `GenAiOperation`
+collapses its streaming variants into `Chat` (with `implied_streaming`),
+`gen_ai.request.stream` joins the declared completion-span fields with a
+`SpanBuilder#streaming` verb, and the cells are the operation matrix, the flag
+on streamed and unary completions, and an adopted parent reporting both. Then
+14B the `observe/adapter` adoption cells, 14C the serve handler's
+origin-before-first-item cell, 14D the telemetry equivalence matrix, and 14E the
+full-width stored effect history carried from Phase 6. Missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 779 lint files, 5,539 examples,
+All four gates and the no-codegen build pass: 778 lint files, 5,533 examples,
 4,066 inventory rows (3,784 ported / 164 divergences / 118 missing; triage
 ceiling 117).
 Keep the cache
@@ -119,7 +126,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **779 lint files; 5,539 examples; 4,066 inventory rows**
+Last measured green: **778 lint files; 5,533 examples; 4,066 inventory rows**
 (3,784 ported / 164 divergences / 118 missing; triage ceiling 117).
 Run all four gates before editing, with the cache off the external repo volume:
 

@@ -22,7 +22,9 @@
 > `spec/crig/dyn_client_builder_spec.cr` and `SpecEmbeddingConveniences` for
 > stand-in models. Ledger: four rows re-pointed, no status change. Gates: 778
 > lint files, 5,533 examples, 4,066 rows. Next: **Phase 14 — observe,
-> telemetry, serve and effect.**
+> telemetry, serve and effect**; read
+> [its record](next/observe-serve-effect-phase14.md), which starts with 14A, the
+> telemetry streaming rule (#2724).
 >
 > Phase 13: feature 13C retires Cohere's image-embedding adapter. It was a
 > second implementation of the image wire — its own validation, `data:` URL,
