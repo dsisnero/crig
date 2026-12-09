@@ -1,5 +1,6 @@
 require "../id"
 require "../completion/message"
+require "../completion/stored_object"
 
 module Crig
   module Effect
@@ -76,23 +77,29 @@ module Crig
       # A read-back restores the operation the tag names; an unknown one, and an
       # append without its messages, are parse failures rather than a load or an
       # empty append.
+      #
+      # The fields are read as their own tokens (`StoredObject`), so a message
+      # inside an append keeps the exact offsets and counters it stored instead
+      # of passing through `JSON::Any`'s signed slot.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["op"]?.try(&.as_s?)
-        raise "A memory operation requires its op tag" if tag.nil?
+        object = Crig::Completion::StoredObject.new(pull)
+        tag = object.string?("op")
+        raise JSON::ParseException.new("A memory operation requires its op tag", 0, 0) if tag.nil?
 
-        conversation_id = value["conversation"]?.try(&.as_s?)
-        raise "A memory operation requires its conversation" if conversation_id.nil?
+        conversation_id = object.string?("conversation")
+        if conversation_id.nil?
+          raise JSON::ParseException.new("A memory operation requires its conversation", 0, 0)
+        end
 
         conversation = Crig::ConversationId.from(conversation_id)
         case tag
         when "load"  then load(conversation)
         when "clear" then clear(conversation)
         when "append"
-          messages = value["messages"]?.try(&.as_a?)
-          raise "An append operation requires its messages" if messages.nil?
+          messages = object.optional("messages", Array(Crig::Completion::Message))
+          raise JSON::ParseException.new("An append operation requires its messages", 0, 0) if messages.nil?
 
-          append(conversation, messages.map { |message| Crig::Completion::Message.from_json(message.to_json) })
+          append(conversation, messages)
         else
           raise JSON::ParseException.new("Unknown memory operation: #{tag.inspect}", 0, 0)
         end

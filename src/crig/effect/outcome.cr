@@ -1,4 +1,5 @@
 require "../completion/completion_response"
+require "../completion/stored_object"
 require "../rerank"
 require "./effect_family"
 require "./embed_outputs"
@@ -147,40 +148,41 @@ module Crig
         end
       end
 
+      # The tag names the variant; every other field is that variant's own
+      # document. Both are read as their original tokens (`StoredObject`), so a
+      # nested history keeps its exact offsets instead of passing through
+      # `JSON::Any`'s signed slot.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["outcome"]?.try(&.as_s?) || raise "An outcome requires its outcome tag"
+        object = Crig::Completion::StoredObject.new(pull)
+        tag = object.string?("outcome")
+        raise JSON::ParseException.new("An outcome requires its outcome tag", 0, 0) if tag.nil?
 
-        case kind = kind_for_wire(tag)
+        kind = kind_for_wire(tag)
+        # A flattened variant's own document: the payload's fields, which the tag
+        # that named the variant is the only thing missing from.
+        document = object.without("outcome")
+        case kind
         in .tool_result?
-          result = value["result"]?
-          raise "A tool result outcome carries its result" if result.nil?
+          result = object.raw("result")
+          raise JSON::ParseException.new("A tool result outcome carries its result", 0, 0) if result.nil?
 
-          new(kind, tool_result: Crig::Tool::ToolResult.from_json(result.to_json))
+          new(kind, tool_result: Crig::Tool::ToolResult.from_json(result))
         in .custom?
-          payload = value["payload"]?
-          raise "A custom outcome carries its payload" if payload.nil?
+          payload = object.raw("payload")
+          raise JSON::ParseException.new("A custom outcome carries its payload", 0, 0) if payload.nil?
 
-          new(kind, custom: payload)
+          new(kind, custom: JSON.parse(payload))
         in .completion?
-          new(kind, completion: Crig::Completion.erased_response(JSON.parse(flattened(value))))
+          new(kind, completion: Crig::Completion.erased_response(document))
         in .embeddings?
-          new(kind, embeddings: EmbedOutputs.from_json(flattened(value)))
+          new(kind, embeddings: EmbedOutputs.from_json(document))
         in .reranked?
-          new(kind, reranked: Crig::RerankResponse.from_json(flattened(value)))
+          new(kind, reranked: Crig::RerankResponse.from_json(document))
         in .memory?
-          new(kind, memory: MemoryOutcome.from_json(flattened(value)))
+          new(kind, memory: MemoryOutcome.from_json(document))
         in .documents?
-          new(kind, documents: RetrievedDocuments.from_json(flattened(value)))
+          new(kind, documents: RetrievedDocuments.from_json(document))
         end
-      end
-
-      # A flattened variant's own document: the payload's fields, which the tag
-      # that named the variant is the only thing missing from.
-      private def self.flattened(value : Hash(String, JSON::Any)) : String
-        rest = value.dup
-        rest.delete("outcome")
-        rest.to_json
       end
 
       private def self.kind_for_wire(tag : String) : Kind

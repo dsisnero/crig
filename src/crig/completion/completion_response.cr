@@ -289,19 +289,18 @@ module Crig
     # A completion response read back off the wire into the erased form
     # (upstream's `CompletionResponseRepr` → `CompletionResponse`): the finish
     # reason reconciles with the choice and an empty identifier is no
-    # identifier.
-    def self.erased_response(value : JSON::Any) : CompletionResponse(JSON::Any)
-      object = value.as_h
-      stored = StoredObject.new(JSON::PullParser.new(value.to_json))
+    # identifier. The document's fields are read as their own tokens
+    # (`StoredObject`), so a stored history inside the choice keeps its exact
+    # offsets instead of passing through `JSON::Any`'s signed slot.
+    def self.erased_response(document : String) : CompletionResponse(JSON::Any)
+      stored = StoredObject.new(JSON::PullParser.new(document))
       choice = stored.required("choice", Array(AssistantContent))
       usage = stored.required("usage", Usage)
       origin = stored.required("origin", Origin)
       origin.response_id = reported(origin.response_id)
       origin.response_model = reported(origin.response_model)
       raw = stored.required("raw", JSON::Any)
-
-      reason = object["finish_reason"]?
-      finish_reason = reason.try { |raw_reason| raw_reason.raw.nil? ? nil : Crig::Completion::FinishReason.from_json(raw_reason.to_json) }
+      accepts_unknown = stored.raw("accepts_unknown_finish_reasons")
 
       CompletionResponse(JSON::Any).new(
         choice,
@@ -309,15 +308,21 @@ module Crig
         raw,
         nil,
         nil,
-        finish_reason,
-        reported(object["provider_request_id"]?.try(&.as_s?)),
+        stored.optional("finish_reason", Crig::Completion::FinishReason),
+        reported(stored.string?("provider_request_id")),
         origin.provider,
         normalized_raw: raw,
         origin: origin,
-        error: object["error"]?.try(&.as_s?),
-        aborted: object["aborted"]?.try(&.as_s?),
-        accepts_unknown_finish_reasons: object["accepts_unknown_finish_reasons"]?.try(&.as_bool) || false,
+        error: stored.string?("error"),
+        aborted: stored.string?("aborted"),
+        accepts_unknown_finish_reasons: accepts_unknown == "true",
       )
+    end
+
+    # The same read for a caller that already holds the document as `JSON::Any`
+    # — the form that has already narrowed a value past the signed range.
+    def self.erased_response(value : JSON::Any) : CompletionResponse(JSON::Any)
+      erased_response(value.to_json)
     end
   end
 end

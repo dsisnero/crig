@@ -1,4 +1,5 @@
 require "../completion/message"
+require "../completion/stored_object"
 
 module Crig
   module Effect
@@ -58,13 +59,21 @@ module Crig
         json.object { write_fields(json) }
       end
 
+      # A loaded history is read from its own tokens (`StoredObject`), so a
+      # message keeps the exact offsets it stored.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["memory"]?.try(&.as_s?) || raise "MemoryOutcome requires a memory tag"
+        object = Crig::Completion::StoredObject.new(pull)
+        tag = object.string?("memory")
+        raise JSON::ParseException.new("MemoryOutcome requires a memory tag", 0, 0) if tag.nil?
+
         case tag
         when "loaded"
-          messages = value["messages"]?.try(&.as_a?) || raise "A loaded memory outcome requires its messages"
-          loaded(messages.map { |message| Crig::Completion::Message.from_json(message.to_json) })
+          messages = object.optional("messages", Array(Crig::Completion::Message))
+          if messages.nil?
+            raise JSON::ParseException.new("A loaded memory outcome requires its messages", 0, 0)
+          end
+
+          loaded(messages)
         when "appended" then appended
         when "cleared"  then cleared
         else

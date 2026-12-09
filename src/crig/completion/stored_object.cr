@@ -21,6 +21,30 @@ module Crig::Completion
       @fields.has_key?(key)
     end
 
+    # How many fields the object states, repeats collapsed as the last one.
+    def size : Int32
+      @fields.size
+    end
+
+    # Every field's name and raw token, in the object's order.
+    def each(& : (String, String) ->) : Nil
+      @fields.each { |name, raw| yield name, raw }
+    end
+
+    # The object's raw tokens as one document, without `key`: what a tagged
+    # variant's payload needs when the tag that named it is not part of it.
+    def without(key : String) : String
+      JSON.build do |json|
+        json.object do
+          @fields.each do |name, raw|
+            next if name == key
+
+            json.field(name) { json.raw(raw) }
+          end
+        end
+      end
+    end
+
     def string?(key : String) : String?
       raw = @fields[key]? || return
       pull = JSON::PullParser.new(raw)

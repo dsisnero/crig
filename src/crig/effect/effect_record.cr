@@ -4,6 +4,7 @@ require "./effect_kind"
 require "./handler_key"
 require "./outcome"
 require "../error_report"
+require "../completion/stored_object"
 require "../streaming/event"
 require "../tool/result_context"
 
@@ -87,43 +88,73 @@ module Crig
         end
       end
 
+      # Every field is read from its own token (`StoredObject`), so the answer
+      # inside keeps a nested history's exact offsets and an id past the signed
+      # range reads back whole.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
+        object = Crig::Completion::StoredObject.new(pull)
 
         # `tool_output` must be present, and only its own key may be read this
         # way: `null` says "nothing published", an absent key says nothing.
-        tool_output = value["tool_output"]?
-        raise Crig::ProviderError.response("An effect record requires its tool_output field") if tool_output.nil?
+        unless object.has_key?("tool_output")
+          raise Crig::ProviderError.response("An effect record requires its tool_output field")
+        end
 
         new(
-          tool_output: tool_output.raw.nil? ? nil : Crig::Tool::ToolResultContext.from_json(tool_output.to_json),
-          id: EffectId.from_raw(required(value, "id").as_i64.to_u64),
-          key: HandlerKey.from(required(value, "key").as_s),
-          kind: EffectKind.from_json(required(value, "kind").to_json),
-          outcome: read_outcome(required(value, "outcome")),
-          events: value["events"]?.try { |events| Crig::Streaming::Transcript.from_json(events.to_json) },
-          parent: value["parent"]?.try { |parent| EffectId.from_raw(parent.as_i64.to_u64) },
-          scope: value["scope"]?.try(&.as_s?),
+          tool_output: object.optional("tool_output", Crig::Tool::ToolResultContext),
+          id: EffectId.from_raw(unsigned(object, "id")),
+          key: HandlerKey.from(required_string(object, "key")),
+          kind: EffectKind.from_json(required(object, "kind")),
+          outcome: read_outcome(required(object, "outcome")),
+          events: object.optional("events", Crig::Streaming::Transcript),
+          parent: optional_unsigned(object, "parent").try { |raw| EffectId.from_raw(raw) },
+          scope: object.string?("scope"),
         )
       end
 
-      private def self.required(value : Hash(String, JSON::Any), key : String) : JSON::Any
-        required = value[key]?
+      private def self.required(object : Crig::Completion::StoredObject, key : String) : String
+        required = object.raw(key)
         raise Crig::ProviderError.response("An effect record requires #{key}") if required.nil?
 
         required
       end
 
+      private def self.required_string(object : Crig::Completion::StoredObject, key : String) : String
+        value = object.string?(key)
+        raise Crig::ProviderError.response("An effect record requires #{key}") if value.nil?
+
+        value
+      end
+
+      private def self.unsigned(object : Crig::Completion::StoredObject, key : String) : UInt64
+        raw = required(object, key)
+        raw.to_u64 || raise Crig::ProviderError.response("An effect record requires #{key} as an unsigned integer")
+      end
+
+      # The raw token of an optional unsigned field, or nil when absent or null.
+      private def self.optional_unsigned(object : Crig::Completion::StoredObject, key : String) : UInt64?
+        raw = object.raw(key)
+        return if raw.nil? || raw == "null"
+
+        raw.to_u64
+      end
+
       # `{"Ok": …}` or `{"Err": …}`, and nothing else: an outcome tag this build
       # does not know is not an answer.
-      private def self.read_outcome(value : JSON::Any) : Outcome | Crig::ErrorReport
-        object = value.as_h
-        raise Crig::ProviderError.response("An effect record's outcome must be an object") unless object.size == 1
+      private def self.read_outcome(document : String) : Outcome | Crig::ErrorReport
+        object = Crig::Completion::StoredObject.new(JSON::PullParser.new(document))
+        unless object.size == 1
+          raise Crig::ProviderError.response("An effect record's outcome must be an object")
+        end
 
-        tag, payload = object.first
+        tag, payload = "", ""
+        object.each do |name, raw|
+          tag = name
+          payload = raw
+        end
         case tag
-        when "Ok"  then Outcome.from_json(payload.to_json)
-        when "Err" then Crig::ErrorReport.from_json(payload.to_json)
+        when "Ok"  then Outcome.from_json(payload)
+        when "Err" then Crig::ErrorReport.from_json(payload)
         else            raise Crig::ProviderError.response("Unknown outcome arm: #{tag.inspect}")
         end
       end

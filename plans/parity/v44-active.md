@@ -1,5 +1,26 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 14 is in progress.** Feature 14E closes Phase 6's stored-history
+> deferral: the effect surface no longer narrows a typed message through
+> `JSON::Any`. `MemoryOp`, `MemoryOutcome`, `Outcome` and `EffectRecord` now read
+> each field as its own raw token (`Crig::Completion::StoredObject`), which is how
+> the core message readers already kept `UInt64` offsets; the outcome hands each
+> variant a document built from those tokens (`StoredObject#without`), and the
+> record reads `id`/`parent` with `to_u64` so an id past the signed range comes
+> back whole. `CompletionResponse.erased_response` gained the document-string door
+> (the `JSON::Any` form delegates to it), so a completion inside an outcome is not
+> narrowed before the typed reader sees it. Cells:
+> `spec/crig/effect/full_width_history_spec.cr` — a memory append (request door),
+> a memory load (answer door), a completion outcome and a whole record, each
+> asserting the adjacent `UInt64::MAX - 1`/`UInt64::MAX` endpoints survive; they
+> are red on the old readers (`Invalid Int64: 18446744073709551614`). The named
+> specs (`request_payloads`, `outcome_payloads`, `outcome`, `effect_record`,
+> `stored_history_offsets`) stay green. Providers' own raw JSON
+> (`Outcome#custom`'s payload, `CompletionResponse#raw`) stays `JSON::Any`: that
+> is Phase 9's provider-integer boundary, and this slice does not claim it.
+> Gates: 780 lint files, 5,567 examples, 4,066 rows. Next: **14F, the observation
+> trace's full-width usage read-back**.
+>
 > **Phase 14 is in progress.** Feature 14D lands the telemetry equivalence
 > matrix and the release's two remaining content projections. The pin's
 > `equivalence_tests.rs` is a table of 35 canonical-span cases — every completion

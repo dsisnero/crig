@@ -1,8 +1,9 @@
 # Phase 14 — observe, telemetry, serve and effect
 
-Status: **in progress**. Last landed: **14D, the telemetry equivalence matrix**
-(2026-12-09). Next feature: **14E, the full-width stored effect history carried
-from Phase 6**. Entry point: [parity.md](../../parity.md) → **Pick up here**.
+Status: **in progress**. Last landed: **14E, the full-width stored effect
+history carried from Phase 6** (2026-12-09). Next feature: **14F, the observation
+trace's full-width usage read-back**. Entry point:
+[parity.md](../../parity.md) → **Pick up here**.
 
 Upstream: rig-core v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`,
 `vendor/rig/crates/rig-core/src/{observe,telemetry,serve,effect}`. The phase's
@@ -143,19 +144,33 @@ seam to the pull parser and add a trace round-trip cell with a count of
 `spec/crig/observe/adapter_observation_spec.cr`, and
 `spec/crig/observe/{observation_log,adapter_publication}_spec.cr` green.
 
-## Deferred into this phase (Phase 6 slice 32): full-width stored effect history
+## Full-width stored effect history (Phase 6 slice 32) — **landed 14E**
 
 Pinned `effect/mod.rs::{MemoryOp, MemoryOutcome, Outcome, EffectRecord}` derives
-serde over nested `Message` histories. The core Message/request readers now
-retain UInt64 source offsets, but the enclosing effect readers still first
-materialize `JSON::Any`: stand-ins `src/crig/effect/{memory_op,memory_outcome,
-outcome,effect_record}.cr`. Replace their known typed-message dispatch when this
-phase adopts the effect surface; do not narrow offsets or convert them to
-`Float64`. Keep `spec/crig/effect/{request_payloads,outcome_payloads,outcome,
-effect_record}_spec.cr` and `spec/crig/completion/stored_history_offsets_spec.cr`
-green, and add full-width nested memory append/load/record tests before
-signoff. Provider raw JSON integer limits remain a distinct boundary; this core
-storage slice claims neither.
+serde over nested `Message` histories. The core Message/request readers already
+retained UInt64 source offsets, but the enclosing effect readers first
+materialized `JSON::Any`, which narrows a value past the signed range (and
+rejected the token outright once it exceeded `Int64`). All four now read each
+field as its own token through `Crig::Completion::StoredObject`:
+
+- `MemoryOp` and `MemoryOutcome` decode their `messages` from the raw array
+  token; `Outcome` hands each variant its payload document built from the raw
+  tokens (`StoredObject#without`), and `EffectRecord` reads `id`/`parent` with
+  `to_u64` (full width), its `key` as a string, and its `Outcome`/`ErrorReport`
+  arm from the raw `{"Ok"…}`/`{"Err"…}` payload.
+- `CompletionResponse.erased_response` gained a document-string door (the
+  `JSON::Any` form delegates to it), so a completion inside an outcome no longer
+  narrows its typed fields before `StoredObject` sees them.
+- Cells: `spec/crig/effect/full_width_history_spec.cr` — a memory append
+  (request door), a memory load (answer door), a completion outcome, and a whole
+  record (id, parent, nested history) — each asserting the adjacent
+  `UInt64::MAX - 1`/`UInt64::MAX` endpoints survive; red on the old readers
+  (`Invalid Int64: 18446744073709551614`), green now. The named specs stay green:
+  `spec/crig/effect/{request_payloads,outcome_payloads,outcome,effect_record}_spec.cr`
+  and `spec/crig/completion/stored_history_offsets_spec.cr`.
+- Not claimed: the providers' own raw JSON (`Outcome#custom`'s payload,
+  `CompletionResponse#raw`) stays `JSON::Any` — that is the distinct
+  provider-integer boundary Phase 9 owns.
 
 ## Exit conditions
 
