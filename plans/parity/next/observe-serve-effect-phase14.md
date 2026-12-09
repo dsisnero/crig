@@ -112,11 +112,11 @@ trace through `JSON::Any` at every layer — `ObservationTrace#from_json` →
 cannot round-trip today (it fails while the enclosing event is materialized,
 before `AdapterUsage`'s own reader runs). This is not a divergence and not a
 regression: 14B made `AdapterUsage`'s own reader the pin's strict integer-or-null
-rule (`spec/crig/observe/adapter_usage_spec.cr` pins the full-width and
+rule (a `JSON::Serializable` derive over `UInt64?`, so it already reads the
+token exactly; `spec/crig/observe/adapter_usage_spec.cr` pins the full-width and
 refusal cells), and the remaining gap is the JSON::Any seam above it. Port that
-seam to the pull parser (`AdapterUsage`'s reader already is: it keeps the
-original token with `read_raw`, which is how a full-width count stays exact) and
-add a trace round-trip cell with a count of `UInt64::MAX`. Keep
+seam to the pull parser and add a trace round-trip cell with a count of
+`UInt64::MAX`. Keep
 `spec/crig/observe/adapter_usage_spec.cr`, the "reads every event back" and
 "writes the correlation beside the event" cells in
 `spec/crig/observe/adapter_observation_spec.cr`, and

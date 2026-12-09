@@ -1,5 +1,4 @@
 require "json"
-require "../provider_error"
 
 module Crig
   module Observe
@@ -11,19 +10,29 @@ module Crig
     # one, unknown fields included.
     #
     # A projector reads a provider payload by its own rule; the snapshot's own
-    # wire form is strict, as the pin's derive is — an integer or null.
+    # wire form is the pin's derive — an integer token or null, never a string —
+    # which `JSON::Serializable` gives with each counter emitted as null when
+    # unknown. `UInt64?` holds a count past the signed range exactly.
     struct AdapterUsage
+      include JSON::Serializable
+
       # Input tokens, including cached input where the provider includes it.
+      @[JSON::Field(emit_null: true)]
       getter input_tokens : UInt64?
       # Output candidate tokens, as reported by the provider.
+      @[JSON::Field(emit_null: true)]
       getter output_tokens : UInt64?
       # Provider-reported total, not a sum of the other fields.
+      @[JSON::Field(emit_null: true)]
       getter total_tokens : UInt64?
       # Cached input tokens, when reported.
+      @[JSON::Field(emit_null: true)]
       getter cached_input_tokens : UInt64?
       # Reasoning tokens, when reported separately.
+      @[JSON::Field(emit_null: true)]
       getter reasoning_tokens : UInt64?
       # Provider tool-use input tokens, when reported separately.
+      @[JSON::Field(emit_null: true)]
       getter tool_input_tokens : UInt64?
 
       def initialize(
@@ -34,74 +43,6 @@ module Crig
         @reasoning_tokens : UInt64? = nil,
         @tool_input_tokens : UInt64? = nil,
       )
-      end
-
-      # The snapshot's wire form (upstream's derived serde): every counter is
-      # written, null where the provider sent none, so a later snapshot
-      # replaces the earlier one field for field.
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "input_tokens", @input_tokens
-          json.field "output_tokens", @output_tokens
-          json.field "total_tokens", @total_tokens
-          json.field "cached_input_tokens", @cached_input_tokens
-          json.field "reasoning_tokens", @reasoning_tokens
-          json.field "tool_input_tokens", @tool_input_tokens
-        end
-      end
-
-      # The snapshot as the pin's derived serde reads it: each counter is an
-      # integer token or null, and anything else — a numeric string, a fraction,
-      # a negative — is not a count and fails the trace rather than silently
-      # reading as unknown. A count past the signed range keeps its exact value,
-      # as `Option<u64>` does. A field the port does not know is ignored.
-      def self.new(pull : JSON::PullParser) : self
-        input_tokens : UInt64? = nil
-        output_tokens : UInt64? = nil
-        total_tokens : UInt64? = nil
-        cached_input_tokens : UInt64? = nil
-        reasoning_tokens : UInt64? = nil
-        tool_input_tokens : UInt64? = nil
-
-        pull.read_object do |key|
-          case key
-          when "input_tokens"        then input_tokens = count(pull, key)
-          when "output_tokens"       then output_tokens = count(pull, key)
-          when "total_tokens"        then total_tokens = count(pull, key)
-          when "cached_input_tokens" then cached_input_tokens = count(pull, key)
-          when "reasoning_tokens"    then reasoning_tokens = count(pull, key)
-          when "tool_input_tokens"   then tool_input_tokens = count(pull, key)
-          else                            pull.skip
-          end
-        end
-
-        new(
-          input_tokens: input_tokens,
-          output_tokens: output_tokens,
-          total_tokens: total_tokens,
-          cached_input_tokens: cached_input_tokens,
-          reasoning_tokens: reasoning_tokens,
-          tool_input_tokens: tool_input_tokens,
-        )
-      end
-
-      # One counter read from the parser's own token, so a full-width integer
-      # keeps its exact value (`Int64` would not hold it).
-      private def self.count(pull : JSON::PullParser, key : String) : UInt64?
-        case pull.kind
-        when .null?
-          pull.read_null
-          nil
-        when .int?
-          raw = pull.read_raw
-          raw.to_u64? || raise Crig::ProviderError.response(
-            "An adapter usage `#{key}` must be a non-negative integer, got #{raw}"
-          )
-        else
-          raise Crig::ProviderError.response(
-            "An adapter usage `#{key}` must be an integer"
-          )
-        end
       end
 
       # The same snapshot for a rig usage value, keeping absent counters

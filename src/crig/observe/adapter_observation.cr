@@ -12,12 +12,17 @@ module Crig
     # one-based HTTP send ordinal, absent only when the context can no longer
     # assign one. `host_attempt` is the host's own dispatch attempt, which is
     # independent of the send ordinal: a dispatch may send more than once.
+    # `analysis` is scrubbed volatile diagnostics, which a comparison strips.
     struct AdapterObservation
+      include JSON::Serializable
+
       getter operation : String
+      @[JSON::Field(emit_null: false)]
       getter attempt : UInt64?
+      @[JSON::Field(emit_null: false)]
       getter host_attempt : UInt64?
       getter event : AdapterEvent
-      # Scrubbed volatile diagnostics, which a comparison strips.
+      @[JSON::Field(emit_null: false)]
       getter analysis : AdapterAnalysis?
 
       def initialize(
@@ -29,39 +34,8 @@ module Crig
       )
       end
 
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "operation", @operation
-          if attempt = @attempt
-            json.field "attempt", attempt
-          end
-          if host_attempt = @host_attempt
-            json.field "host_attempt", host_attempt
-          end
-          json.field "event" { @event.to_json(json) }
-          if analysis = @analysis
-            json.field "analysis" { analysis.to_json(json) }
-          end
-        end
-      end
-
-      def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        operation = value["operation"]?.try(&.as_s?)
-        raise Crig::ProviderError.response("An adapter observation requires its operation") if operation.nil?
-
-        event = value["event"]?
-        raise Crig::ProviderError.response("An adapter observation requires its event") if event.nil?
-
-        new(
-          operation,
-          AdapterEvent.from_json(event.to_json),
-          attempt: value["attempt"]?.try(&.as_i64?).try(&.to_u64),
-          host_attempt: value["host_attempt"]?.try(&.as_i64?).try(&.to_u64),
-          analysis: value["analysis"]?.try { |entry| AdapterAnalysis.from_json(entry.to_json) },
-        )
-      end
-
+      # Events compare on their canonical wire form, not on their object
+      # identity: two readers of one payload are the same fact.
       def ==(other : self) : Bool
         @operation == other.operation && @attempt == other.attempt &&
           @host_attempt == other.host_attempt && @event.to_json == other.event.to_json &&

@@ -35,9 +35,10 @@ describe AdapterUsage do
 
   it "refuses a count that is not an integer token" do
     # The pin's derive rejects each of these; a trace that holds one is not a
-    # trace rig wrote.
+    # trace rig wrote. The stdlib derive reports the field it could not read.
     [%({"input_tokens":"11"}), %({"input_tokens":11.5}), %({"input_tokens":-1})].each do |json|
-      expect_raises(Crig::ProviderError) { AdapterUsage.from_json(json) }
+      error = expect_raises(JSON::SerializableError) { AdapterUsage.from_json(json) }
+      error.message.not_nil!.should contain("input_tokens")
     end
   end
 
