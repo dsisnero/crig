@@ -1,4 +1,5 @@
 require "json"
+require "../completion/stored_object"
 require "./reason"
 require "./outcome_summary"
 require "./adapter_observation"
@@ -192,77 +193,103 @@ module Crig
         end
       end
 
+      # The tag names the variant; its payload fields are read from their own
+      # tokens (`StoredObject`), so an adapter fact's usage snapshots and
+      # summaries keep full-width counts. The tag may appear anywhere.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["action"]?.try(&.as_s?)
+        object = Crig::Completion::StoredObject.new(pull)
+        tag = object.string?("action")
         raise Crig::ProviderError.response("An observation action requires its action tag") if tag.nil?
 
         # The variants whose whole payload is one reason share a table, so the
         # dispatch states which reasons are interchangeable instead of repeating
         # their reader.
         if reasoned = REASON_ACTIONS[tag]?
-          return new(reasoned, reason: required_reason(value, "reason"))
+          return new(reasoned, reason: required_reason(object, "reason"))
         end
 
         case tag
         when "adapter"
-          observation = value["observation"]?
+          observation = object.raw("observation")
           raise Crig::ProviderError.response("An adapter action requires its observation") if observation.nil?
 
-          adapter(AdapterObservation.from_json(observation.to_json))
+          adapter(AdapterObservation.from_json(observation))
         when "released"         then released
         when "issued"           then issued
-        when "ended"            then ended(required_reason(value, "ending"))
-        when "landed"           then read_landed(value)
-        when "replaced"         then read_replaced(value)
-        when "stream_truncated" then read_truncated(value)
-        when "host"             then read_host(value)
+        when "ended"            then ended(required_reason(object, "ending"))
+        when "landed"           then read_landed(object)
+        when "replaced"         then read_replaced(object)
+        when "stream_truncated" then read_truncated(object)
+        when "host"             then read_host(object)
         else
           raise Crig::ProviderError.response("Unknown observation action: #{tag.inspect}")
         end
       end
 
-      private def self.read_landed(value : Hash(String, JSON::Any)) : self
-        outcome = value["outcome"]?
-        raise Crig::ProviderError.response("A landed action requires its outcome") if outcome.nil?
-
-        landed(OutcomeSummary.from_json(outcome.to_json))
+      private def self.read_landed(object : Crig::Completion::StoredObject) : self
+        landed(OutcomeSummary.from_json(required_raw(object, "outcome", "A landed action requires its outcome")))
       end
 
-      private def self.read_replaced(value : Hash(String, JSON::Any)) : self
-        recorded = value["recorded"]?
-        consumed = value["consumed"]?
-        raise Crig::ProviderError.response("A replaced action requires both summaries") if recorded.nil? || consumed.nil?
+      private def self.read_replaced(object : Crig::Completion::StoredObject) : self
+        recorded = object.raw("recorded")
+        consumed = object.raw("consumed")
+        if recorded.nil? || consumed.nil?
+          raise Crig::ProviderError.response("A replaced action requires both summaries")
+        end
 
-        replaced(OutcomeSummary.from_json(recorded.to_json), OutcomeSummary.from_json(consumed.to_json))
+        replaced(OutcomeSummary.from_json(recorded), OutcomeSummary.from_json(consumed))
       end
 
-      private def self.read_truncated(value : Hash(String, JSON::Any)) : self
-        delivered = value["delivered"]?.try(&.as_i?)
+      private def self.read_truncated(object : Crig::Completion::StoredObject) : self
+        delivered = object.raw("delivered").try(&.to_i32?)
         raise Crig::ProviderError.response("A truncated stream requires its delivered count") if delivered.nil?
 
         stream_truncated(
           delivered,
-          (value["tail"]?.try(&.as_a?) || [] of JSON::Any).map(&.as_s),
-          (value["errors"]?.try(&.as_a?) || [] of JSON::Any).map { |entry| Reason.from_json(entry.to_json) },
+          read_strings(object, "tail"),
+          read_reasons(object, "errors"),
         )
       end
 
-      private def self.read_host(value : Hash(String, JSON::Any)) : self
-        kind = value["kind"]?.try(&.as_s?)
+      private def self.read_host(object : Crig::Completion::StoredObject) : self
+        kind = object.string?("kind")
         raise Crig::ProviderError.response("A host action requires its kind") if kind.nil?
 
-        payload = value["payload"]?
+        payload = object.raw("payload")
         raise Crig::ProviderError.response("A host action requires its payload") if payload.nil?
 
-        host(kind, payload)
+        host(kind, JSON.parse(payload))
       end
 
-      private def self.required_reason(value : Hash(String, JSON::Any), key : String) : Reason
-        found = value[key]?
-        raise Crig::ProviderError.response("An observation action requires #{key}") if found.nil?
+      private def self.required_raw(
+        object : Crig::Completion::StoredObject,
+        key : String,
+        error : String,
+      ) : String
+        found = object.raw(key)
+        raise Crig::ProviderError.response(error) if found.nil?
 
-        Reason.from_json(found.to_json)
+        found
+      end
+
+      private def self.required_reason(object : Crig::Completion::StoredObject, key : String) : Reason
+        Reason.from_json(required_raw(object, key, "An observation action requires #{key}"))
+      end
+
+      # A string array read from its own token, empty when absent.
+      private def self.read_strings(object : Crig::Completion::StoredObject, key : String) : Array(String)
+        raw = object.raw(key)
+        return [] of String if raw.nil? || raw == "null"
+
+        Array(String).from_json(raw)
+      end
+
+      # A reason array read from its own token, empty when absent.
+      private def self.read_reasons(object : Crig::Completion::StoredObject, key : String) : Array(Reason)
+        raw = object.raw(key)
+        return [] of Reason if raw.nil? || raw == "null"
+
+        Array(Reason).from_json(raw)
       end
     end
 

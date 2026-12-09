@@ -1,4 +1,5 @@
 require "json"
+require "../completion/stored_object"
 require "./observation"
 
 module Crig
@@ -41,15 +42,24 @@ module Crig
         end
       end
 
+      # The observations, session, drop count and finalization read from their
+      # own tokens (`StoredObject`), so a stored trace holds every value the
+      # observation held — a full-width usage count included.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
+        object = Crig::Completion::StoredObject.new(pull)
+        raw = object.raw("observations")
+        observations =
+          if raw.nil? || raw == "null"
+            [] of Observation
+          else
+            Array(Observation).from_json(raw)
+          end
+
         new(
-          (value["observations"]?.try(&.as_a?) || [] of JSON::Any).map do |entry|
-            Observation.from_json(entry.to_json)
-          end,
-          session: value["session"]?.try(&.as_s?),
-          dropped: value["dropped"]?.try(&.as_i64?).try(&.to_u64) || 0_u64,
-          finalized: value["finalized"]?.try(&.as_bool?) || false,
+          observations,
+          session: object.string?("session"),
+          dropped: object.raw("dropped").try(&.to_u64?) || 0_u64,
+          finalized: object.raw("finalized") == "true",
         )
       end
 

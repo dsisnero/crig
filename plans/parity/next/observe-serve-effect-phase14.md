@@ -1,8 +1,8 @@
 # Phase 14 — observe, telemetry, serve and effect
 
-Status: **in progress**. Last landed: **14E, the full-width stored effect
-history carried from Phase 6** (2026-12-09). Next feature: **14F, the observation
-trace's full-width usage read-back**. Entry point:
+Status: **complete** (2026-12-09). Last feature: **14F, the observation trace's
+full-width usage read-back**, which closes the phase. Next phase: **Phase 15 —
+non-core companion crates: scope decisions**. Entry point:
 [parity.md](../../parity.md) → **Pick up here**.
 
 Upstream: rig-core v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`,

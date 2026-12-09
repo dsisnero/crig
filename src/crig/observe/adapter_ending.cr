@@ -1,6 +1,7 @@
 require "json"
 require "../error_kind"
 require "../provider_error"
+require "../completion/stored_object"
 require "./adapter_error_boundary"
 
 module Crig
@@ -147,45 +148,47 @@ module Crig
         end
       end
 
+      # The fields are read from their own tokens (`StoredObject`), and the tag
+      # may appear anywhere in the object.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["ending"]?.try(&.as_s?)
+        object = Crig::Completion::StoredObject.new(pull)
+        tag = object.string?("ending")
         raise Crig::ProviderError.response("An adapter ending requires its ending tag") if tag.nil?
 
         case tag
         when "decoded"  then decoded
         when "terminal" then terminal
         when "dropped"  then dropped
-        when "eof"      then eof(required_int(value, "after"))
+        when "eof"      then eof(required_int(object, "after"))
         when "partial_frame"
-          partial_frame(required_int(value, "byte_count"), required_int(value, "after"))
+          partial_frame(required_int(object, "byte_count"), required_int(object, "after"))
         when "error"
-          boundary = value["boundary"]?
+          boundary = object.raw("boundary")
           raise Crig::ProviderError.response("A failed ending requires its boundary") if boundary.nil?
 
           error(
-            boundary: AdapterErrorBoundary.from_json(boundary.to_json),
-            kind: required_string(value, "kind"),
-            status: required_int(value, "status"),
-            retryable: value["retryable"]?.try(&.as_bool?) || false,
+            boundary: AdapterErrorBoundary.from_json(boundary),
+            kind: required_string(object, "kind"),
+            status: required_int(object, "status"),
+            retryable: object.raw("retryable") == "true",
           )
         else
           raise JSON::ParseException.new("Unknown adapter ending: #{tag.inspect}", 0, 0)
         end
       end
 
-      private def self.required_int(value : Hash(String, JSON::Any), key : String) : Int32
-        found = value[key]?
+      private def self.required_int(object : Crig::Completion::StoredObject, key : String) : Int32
+        found = object.raw(key)
         raise Crig::ProviderError.response("An adapter ending requires #{key}") if found.nil?
 
-        found.as_i? || raise Crig::ProviderError.response("An adapter ending requires #{key} as a number")
+        found.to_i32? || raise Crig::ProviderError.response("An adapter ending requires #{key} as a number")
       end
 
-      private def self.required_string(value : Hash(String, JSON::Any), key : String) : String
-        found = value[key]?
+      private def self.required_string(object : Crig::Completion::StoredObject, key : String) : String
+        found = object.string?(key)
         raise Crig::ProviderError.response("An adapter ending requires #{key}") if found.nil?
 
-        found.as_s? || raise Crig::ProviderError.response("An adapter ending requires #{key} as a string")
+        found
       end
     end
   end

@@ -1,3 +1,4 @@
+require "../completion/stored_object"
 require "./adapter_ending"
 
 module Crig
@@ -226,72 +227,76 @@ module Crig
         end
       end
 
+      # Each field is read from its own token (`StoredObject`), so a usage count
+      # past the signed range survives the event layer; the tag may appear
+      # anywhere in the object.
       def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["event"]?.try(&.as_s?)
+        object = Crig::Completion::StoredObject.new(pull)
+        tag = object.string?("event")
         raise Crig::ProviderError.response("An adapter event requires its event tag") if tag.nil?
 
         case tag
         when "started"
-          started(required_string(value, "method"), required_string(value, "route"))
+          started(required_string(object, "method"), required_string(object, "route"))
         when "response"
-          response(required_int(value, "status"))
+          response(required_int(object, "status"))
         when "transport_eof"
-          transport_eof(required_int(value, "after"), required_int(value, "partial_bytes"))
+          transport_eof(required_int(object, "after"), required_int(object, "partial_bytes"))
         when "corrupt"
-          corrupt(required_int(value, "frame"))
+          corrupt(required_int(object, "frame"))
         when "identity_exhausted"
           identity_exhausted
-        when "finished"       then read_finished(value)
-        when "provider"       then read_provider(value)
-        when "usage"          then read_usage(value)
-        when "error_envelope" then read_error_envelope(value)
+        when "finished"       then read_finished(object)
+        when "provider"       then read_provider(object)
+        when "usage"          then read_usage(object)
+        when "error_envelope" then read_error_envelope(object)
         else
           raise JSON::ParseException.new("Unknown adapter event: #{tag.inspect}", 0, 0)
         end
       end
 
-      private def self.read_finished(value : Hash(String, JSON::Any)) : self
-        ending = value["ending"]?
-        raise Crig::ProviderError.response("A finished event requires its ending") if ending.nil?
-
-        finished(AdapterEnding.from_json(ending.to_json))
+      private def self.read_finished(object : Crig::Completion::StoredObject) : self
+        finished(AdapterEnding.from_json(required_raw(object, "ending")))
       end
 
-      private def self.read_provider(value : Hash(String, JSON::Any)) : self
-        verdict = value["verdict"]?
-        raise Crig::ProviderError.response("A provider event requires its verdict") if verdict.nil?
-
-        provider(AdapterVerdict.from_json(verdict.to_json), value["response_id"]?.try(&.as_s?))
-      end
-
-      private def self.read_usage(value : Hash(String, JSON::Any)) : self
-        usage = value["usage"]?
-        raise Crig::ProviderError.response("A usage event requires its snapshot") if usage.nil?
-
-        self.usage(AdapterUsage.from_json(usage.to_json))
-      end
-
-      private def self.read_error_envelope(value : Hash(String, JSON::Any)) : self
-        error_envelope(
-          code: value["code"]?.try(&.as_s?),
-          status: value["status"]?.try(&.as_s?),
-          message: value["message"]?.try(&.as_s?),
+      private def self.read_provider(object : Crig::Completion::StoredObject) : self
+        provider(
+          AdapterVerdict.from_json(required_raw(object, "verdict")),
+          object.string?("response_id"),
         )
       end
 
-      private def self.required_int(value : Hash(String, JSON::Any), key : String) : Int32
-        found = value[key]?
-        raise Crig::ProviderError.response("An adapter event requires #{key}") if found.nil?
-
-        found.as_i? || raise Crig::ProviderError.response("An adapter event requires #{key} as a number")
+      private def self.read_usage(object : Crig::Completion::StoredObject) : self
+        usage(AdapterUsage.from_json(required_raw(object, "usage")))
       end
 
-      private def self.required_string(value : Hash(String, JSON::Any), key : String) : String
-        found = value[key]?
+      private def self.read_error_envelope(object : Crig::Completion::StoredObject) : self
+        error_envelope(
+          code: object.string?("code"),
+          status: object.string?("status"),
+          message: object.string?("message"),
+        )
+      end
+
+      private def self.required_raw(object : Crig::Completion::StoredObject, key : String) : String
+        found = object.raw(key)
         raise Crig::ProviderError.response("An adapter event requires #{key}") if found.nil?
 
-        found.as_s? || raise Crig::ProviderError.response("An adapter event requires #{key} as a string")
+        found
+      end
+
+      private def self.required_int(object : Crig::Completion::StoredObject, key : String) : Int32
+        found = object.raw(key)
+        raise Crig::ProviderError.response("An adapter event requires #{key}") if found.nil?
+
+        found.to_i32? || raise Crig::ProviderError.response("An adapter event requires #{key} as a number")
+      end
+
+      private def self.required_string(object : Crig::Completion::StoredObject, key : String) : String
+        found = object.string?(key)
+        raise Crig::ProviderError.response("An adapter event requires #{key}") if found.nil?
+
+        found
       end
     end
   end

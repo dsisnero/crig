@@ -1,5 +1,21 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 14 is complete.** Feature 14F closes it: every layer from
+> `ObservationTrace#from_json` down to `AdapterUsage` now reads its fields from
+> their own raw tokens (`Crig::Completion::StoredObject`), so a stored trace holds
+> a `u64::MAX` usage count — and its sequence position and drop count — exactly.
+> `AdapterEvent` and `AdapterEnding` dispatch on a tag that may sit anywhere in
+> the object. `spec/crig/observe/full_width_trace_spec.cr` pins a trace the test
+> builds and one the log produced; it is red on the old chain
+> (`Invalid Int64: 18446744073709551615`). Phase 14's record is
+> [observe-serve-effect-phase14.md](next/observe-serve-effect-phase14.md): 14A
+> the telemetry streaming rule, 14B the observe/adapter adoption (request
+> secrets + the reply-header allowlist), 14C the streamed reply's origin-first
+> rule, 14D the 35-case equivalence matrix and the content projections, 14E the
+> full-width stored effect history, 14F this read-back. Gates: 780 lint files,
+> 5,569 examples, 4,066 rows (3,809 ported / 163 divergences / 94 missing).
+> Next: **Phase 15 — non-core companion crates: scope decisions**.
+>
 > **Phase 14 is in progress.** Feature 14E closes Phase 6's stored-history
 > deferral: the effect surface no longer narrows a typed message through
 > `JSON::Any`. `MemoryOp`, `MemoryOutcome`, `Outcome` and `EffectRecord` now read
