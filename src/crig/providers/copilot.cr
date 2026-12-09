@@ -277,12 +277,22 @@ module Crig
           Crig::Providers::Copilot::Models.new(config, identity_headers)
         end
 
-        def embedding_model(model : String) : EmbeddingModel
-          EmbeddingModel.new(self, model)
+        # The embedding model for `model` (upstream `Copilot::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when set.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(
+            config.embedding(model, ndims),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(base_url))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
 
         def post_json(
@@ -309,63 +319,8 @@ module Crig
         end
       end
 
-      # Copilot's embeddings through the shared embeddings wire (upstream
-      # `Copilot::embedding`): the dialect's model table resolves the width, the
-      # operation pairs each vector with the document sent, and the editor
-      # envelope travels as request headers.
-      struct EmbeddingModel
-        include Crig::Embeddings::EmbeddingModel
-
-        getter client : Client
-        getter model : String
-
-        def initialize(@client : Client, @model : String, @ndims : Int32 = 0)
-        end
-
-        # The dialect's batch limit (upstream `EmbeddingQuirks::max_documents`).
-        def max_documents : Int32
-          wire.describe.capabilities.max_documents
-        end
-
-        # The width the dialect's model table reports, so a caller learns the
-        # vector size before asking for one.
-        def ndims : Int32
-          wire.describe.capabilities.ndims
-        end
-
-        def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          embed_texts_with_usage(texts).embeddings
-        end
-
-        # Embed through the v0.43 embeddings wire: the wire encodes the request
-        # the dialect accepts, the operation's fold pairs the reply's vectors
-        # with the documents sent, and the driver writes its facts onto the
-        # response.
-        def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
-          wire_model.call(texts.to_a)
-        end
-
-        private def wire_model : Crig::Driver::Model(
-          Crig::Providers::OpenAI::Wire::Embeddings,
-          Crig::Driver::HttpTransport(Crig::HttpClient::Native),
-        )
-          Crig::Driver::Model.new(
-            wire,
-            Crig::Driver::HttpTransport.new(
-              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@client.base_url))
-            ),
-          )
-        end
-
-        private def wire : Crig::Providers::OpenAI::Wire::Embeddings
-          @client.config.embedding(@model, @ndims.zero? ? nil : @ndims)
-            .with_headers(@client.identity_headers)
-        end
-      end
-
       struct Client
         include Crig::CompletionClient(Crig::Providers::Copilot::CompletionModel)
-        include Crig::EmbeddingsClient(Crig::Providers::Copilot::EmbeddingModel)
       end
 
       # Extension marker (upstream stores an Authenticator; Crystal handles auth via builder)

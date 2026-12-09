@@ -158,12 +158,22 @@ module Crig
           CompletionModel.new(self, model)
         end
 
-        def embedding_model(model : String, ndims : Int32 = 0) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
+        # The embedding model for `model` (upstream `Mistral::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when set.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(
+            config.embedding(model, ndims),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(base_url))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
       end
     end

@@ -104,65 +104,6 @@ module Crig
           io << "\nImages: " << @images if @images > 0
         end
       end
-
-      struct EmbeddingModel
-        include Crig::Embeddings::EmbeddingModel
-
-        MAX_DOCUMENTS = 96
-
-        getter client : Client
-        getter model : String
-        getter input_type : String
-        getter ndims : Int32
-
-        def initialize(@client : Client, @model : String, @input_type : String, @ndims : Int32)
-        end
-
-        def self.make(client : Client, model : String, ndims : Int32?) : self
-          dims = ndims || Cohere.model_dimensions_from_identifier(model) || 0
-          new(client, model, "search_document", dims)
-        end
-
-        def self.with_model(client : Client, model : String, input_type : String, ndims : Int32) : self
-          new(client, model, input_type, ndims)
-        end
-
-        def max_documents : Int32
-          MAX_DOCUMENTS
-        end
-
-        def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          documents = texts.to_a
-
-          body = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "texts" do
-                json.array { documents.each { |document| json.string(document) } }
-              end
-              json.field "input_type", @input_type
-            end
-          end
-
-          response = @client.post_json("/v1/embed", body.to_json)
-          text = response.body
-          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(text)
-          if error = parsed["message"]?.try(&.as_s?)
-            raise Crig::Embeddings::EmbeddingError.new(error)
-          end
-
-          embedding_response = EmbeddingResponse.from_json(text)
-          if embedding_response.embeddings.size != documents.size
-            raise Crig::Embeddings::EmbeddingError.new("Expected #{documents.size} embeddings, got #{embedding_response.embeddings.size}")
-          end
-
-          embedding_response.embeddings.zip(documents).map do |embedding, document|
-            Crig::Embeddings::Embedding.new(document, embedding)
-          end
-        end
-      end
     end
   end
 end

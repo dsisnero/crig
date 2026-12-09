@@ -118,11 +118,6 @@ module Crig
           "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
         end
 
-        def embedding_model(model : String, input_type : String)
-          ndims = Cohere.model_dimensions_from_identifier(model) || 0
-          EmbeddingModel.new(self, model, input_type, ndims)
-        end
-
         # The text-embedding model for `model`, as the wire bound to this
         # client's transport (upstream `Cohere::embedding`). `ndims` is the
         # width the wire reports, defaulting to the model's published width.
@@ -130,30 +125,17 @@ module Crig
           Crig::Driver::Model.new(config.embedding(model, ndims), transport)
         end
 
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
+        end
+
         # The image-embedding model (upstream `Cohere::image_embedding`).
         # Cohere embeds images with one fixed model, so it names none.
         def image_embedding
           Crig::Driver::Model.new(config.image_embedding, transport)
-        end
-
-        def embeddings(model : String, input_type : String) : Crig::Embeddings::EmptyEmbeddingsBuilder(EmbeddingModel)
-          Crig::Embeddings::EmbeddingsBuilder.new(embedding_model(model, input_type))
-        end
-
-        def embeddings(type : D.class, model : String, input_type : String) : Crig::Embeddings::EmptyEmbeddingsBuilder(EmbeddingModel) forall D
-          Crig::Embeddings::EmbeddingsBuilder.new(embedding_model(model, input_type))
-        end
-
-        def embedding_model_with_ndims(model : String, input_type : String, ndims : Int32)
-          EmbeddingModel.new(self, model, input_type, ndims)
-        end
-
-        def embeddings_with_ndims(model : String, input_type : String, ndims : Int32) : Crig::Embeddings::EmptyEmbeddingsBuilder(EmbeddingModel)
-          Crig::Embeddings::EmbeddingsBuilder.new(embedding_model_with_ndims(model, input_type, ndims))
-        end
-
-        def embeddings_with_ndims(type : D.class, model : String, input_type : String, ndims : Int32) : Crig::Embeddings::EmptyEmbeddingsBuilder(EmbeddingModel) forall D
-          Crig::Embeddings::EmbeddingsBuilder.new(embedding_model_with_ndims(model, input_type, ndims))
         end
 
         def completion_model(model : String) : Crig::Providers::Cohere::CompletionModel

@@ -289,7 +289,9 @@ module Crig
         end
 
         class ProbeEmbeddingModel
-          include Crig::Embeddings::EmbeddingModel
+          def embed_text(text : String) : Crig::Embeddings::Embedding
+            embed_texts([text]).first
+          end
 
           def max_documents : Int32
             2

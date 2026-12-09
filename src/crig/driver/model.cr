@@ -231,11 +231,10 @@ module Crig
         )
       end
 
-      # The embedding-model conveniences (upstream's `Embeddings` wire is an
-      # `EmbeddingModel`, so a vector store indexes a wire-driven model exactly as
-      # it indexes a client-backed one). They are the embedding operation's
-      # request and response and nothing else, so a completion model that calls
-      # one does not compile — the same way `verify` is only a verify model's.
+      # The embedding conveniences a builder and a vector store read. They are
+      # the embedding operation's request and response and nothing else, so a
+      # completion model that calls one does not compile — the same way `verify`
+      # is only a verify model's.
       def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
         call(texts).embeddings
       end

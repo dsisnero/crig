@@ -111,12 +111,22 @@ module Crig
           responses_websocket_builder(model).connect
         end
 
-        def embedding_model(model : String) : Crig::Providers::OpenAI::EmbeddingModel
-          Crig::Providers::OpenAI::EmbeddingModel.make(self, model, nil)
+        # The embedding model for `model` (upstream `OpenAI::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when set.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(
+            config.embedding(model, ndims),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::OpenAI::EmbeddingModel
-          Crig::Providers::OpenAI::EmbeddingModel.make(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
 
         # The configuration this client states (upstream `OpenAIConfig` on the

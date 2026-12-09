@@ -1,36 +1,20 @@
 module Crig
   module Client
-    # Shared client mixin for embedding-capable providers.
-    # The builder helpers here are the most ergonomic way to construct embedding jobs.
-    module EmbeddingsClient(M)
-      abstract def embedding_model(model : String) : M
-      abstract def embedding_model_with_ndims(model : String, ndims : Int32) : M
+    # An embedding model with its wire and its transport erased (upstream
+    # `DynModel<Embedding>`), for a caller that resolves a provider at runtime.
+    # The pinned client surface hands out the wire-driven model, so this is the
+    # only embedding capability a dyn client needs to name.
+    alias ErasedEmbeddingModel = Crig::Driver::DynModel(
+      Array(String),
+      Crig::Embeddings::EmbeddingResponse,
+      Crig::Driver::ErasedStream(Crig::Wire::Infallible, Crig::Embeddings::EmbeddingResponse),
+    )
 
-      # Start an embeddings builder from the provider's default dimensions for a model.
-      def embeddings(model : String) : Crig::Embeddings::EmptyEmbeddingsBuilder(M)
-        Crig::Embeddings::EmbeddingsBuilder.new(embedding_model(model))
-      end
-
-      # Typed overload kept for parity with the Rust method-level generic call sites.
-      def embeddings(type : D.class, model : String) : Crig::Embeddings::EmptyEmbeddingsBuilder(M) forall D
-        Crig::Embeddings::EmbeddingsBuilder.new(embedding_model(model))
-      end
-
-      # Start an embeddings builder with explicit dimensions.
-      def embeddings_with_ndims(model : String, ndims : Int32) : Crig::Embeddings::EmptyEmbeddingsBuilder(M)
-        Crig::Embeddings::EmbeddingsBuilder.new(embedding_model_with_ndims(model, ndims))
-      end
-
-      # Typed overload kept for parity with the Rust method-level generic call sites.
-      def embeddings_with_ndims(type : D.class, model : String, ndims : Int32) : Crig::Embeddings::EmptyEmbeddingsBuilder(M) forall D
-        Crig::Embeddings::EmbeddingsBuilder.new(embedding_model_with_ndims(model, ndims))
-      end
-    end
-
-    # Dynamic embedding client surface used by the dyn-client builder.
+    # The dyn builder's embedding capability: a client that hands out an
+    # embedding model. Every embedding-capable client answers it with its
+    # pinned door erased.
     module EmbeddingsClientDyn
-      abstract def embedding_model(model : String) : Crig::EmbeddingModelDyn
-      abstract def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::EmbeddingModelDyn
+      abstract def erased_embedding(model : String, ndims : Int32? = nil) : ErasedEmbeddingModel
     end
   end
 end

@@ -249,7 +249,7 @@ class FakeSpanCombinator
 end
 
 class FakeEmbeddingModel
-  include Crig::Embeddings::EmbeddingModel
+  include SpecEmbeddingConveniences
 
   def max_documents : Int32
     2
@@ -267,7 +267,7 @@ class FakeEmbeddingModel
 end
 
 class FailingEmbeddingModel
-  include Crig::Embeddings::EmbeddingModel
+  include SpecEmbeddingConveniences
 
   def max_documents : Int32
     2
@@ -1841,7 +1841,7 @@ describe Crig::Examples::GeminiEmbeddings, tags: %w[examples gemini_embeddings] 
     client = Crig::Providers::Gemini::Client.new("test-key")
     builder = Crig::Examples::GeminiEmbeddings.build_embeddings(client)
 
-    builder.model.model.should eq(Crig::Examples::GeminiEmbeddings::MODEL)
+    builder.model.wire.model.should eq(Crig::Examples::GeminiEmbeddings::MODEL)
     builder.documents.size.should eq(2)
     builder.documents.map { |entry| entry[0].message }.should eq(["Hello, world!", "Goodbye, world!"])
   end
@@ -2024,7 +2024,7 @@ describe Crig::Examples::TogetherEmbeddings, tags: %w[examples together_embeddin
     client = Crig::Providers::Together::Client.new("test-key")
     builder = Crig::Examples::TogetherEmbeddings.build_embeddings(client)
 
-    builder.model.model.should eq(Crig::Examples::TogetherEmbeddings::MODEL)
+    builder.model.wire.model.should eq(Crig::Examples::TogetherEmbeddings::MODEL)
     builder.documents.size.should eq(2)
     builder.documents.map { |entry| entry[0].message }.should eq(["Hello, world!", "Goodbye, world!"])
   end
@@ -2063,7 +2063,7 @@ describe Crig::Examples::VoyageAIEmbeddings, tags: %w[examples voyageai_embeddin
     client = Crig::Providers::VoyageAI::Client.new("test-key")
     builder = Crig::Examples::VoyageAIEmbeddings.build_embeddings(client)
 
-    builder.model.model.should eq(Crig::Examples::VoyageAIEmbeddings::MODEL)
+    builder.model.wire.model.should eq(Crig::Examples::VoyageAIEmbeddings::MODEL)
     builder.documents.size.should eq(2)
     builder.documents.map { |entry| entry[0].message }.should eq(["Hello, world!", "Goodbye, world!"])
   end

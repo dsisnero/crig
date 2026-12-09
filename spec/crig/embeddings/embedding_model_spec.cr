@@ -1,7 +1,7 @@
 require "../../spec_helper"
 
 module Crig::Embeddings
-  describe EmbeddingModel do
+  describe "the spec embedding model" do
     it "FakeEmbeddingModel embed_texts returns embeddings" do
       model = FakeEmbeddingModel.new
       results = model.embed_texts(["hello", "world"])

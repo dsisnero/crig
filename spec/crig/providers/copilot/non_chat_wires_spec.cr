@@ -134,7 +134,7 @@ describe "Copilot non-chat routes on the v0.43 wires" do
     spawn { http_server.listen }
 
     client = copilot_non_chat_client("http://127.0.0.1:#{address.port}/")
-    model = client.embedding_model(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)
+    model = client.embedding(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)
 
     model.max_documents.should eq(1024)
     model.ndims.should eq(1536)

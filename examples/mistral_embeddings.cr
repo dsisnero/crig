@@ -10,7 +10,7 @@ module Crig::Examples::MistralEmbeddings
     client : Crig::Providers::Mistral::Client,
     model : String = MODEL,
   ) : Array(Tuple(WordDefinition, Crig::OneOrMany(Crig::Embeddings::Embedding)))
-    embedding_model = client.embedding_model(model)
+    embedding_model = client.embedding(model)
     build_embeddings(embedding_model)
   end
 
@@ -28,7 +28,7 @@ module Crig::Examples::MistralEmbeddings
     samples : UInt64 = 1_u64,
     model : String = MODEL,
   ) : Array(Tuple(Float64, String, String))
-    embedding_model = client.embedding_model(model)
+    embedding_model = client.embedding(model)
     search(embedding_model, query, samples)
   end
 

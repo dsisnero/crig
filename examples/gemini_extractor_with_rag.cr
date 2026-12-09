@@ -83,7 +83,7 @@ module Crig::Examples::GeminiExtractorWithRag
     model : String = Crig::Providers::Gemini::GEMINI_2_5_FLASH,
     embedding_model_name : String = Crig::Providers::Gemini::EMBEDDING_001,
   ) : Crig::Extractor(Crig::Providers::Gemini::CompletionModel, QuestionnaireResponses)
-    embedding_model = client.embedding_model(embedding_model_name)
+    embedding_model = client.embedding(embedding_model_name)
     client.extractor(QuestionnaireResponses, model)
       .preamble(PREAMBLE)
       .dynamic_context(3, build_index(embedding_model))

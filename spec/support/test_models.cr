@@ -65,9 +65,26 @@ class FixedJSONCompletionModel
   end
 end
 
-# Minimal EmbeddingModel that returns fixed-dimension embeddings.
+# The single-value and usage-carrying conveniences a stand-in embedding model
+# answers over `embed_texts`, as a wire-driven model does.
+module SpecEmbeddingConveniences
+  def embed_text(text : String) : Crig::Embeddings::Embedding
+    embed_texts([text]).first
+  end
+
+  def embed_texts_with_usage(texts : Enumerable(String)) : Crig::Embeddings::EmbeddingResponse
+    Crig::Embeddings::EmbeddingResponse.new(embed_texts(texts), Crig::Completion::Usage.new)
+  end
+
+  def embed_text_with_usage(text : String) : Crig::Embeddings::EmbeddingResponse
+    embed_texts_with_usage([text])
+  end
+end
+
+# A stand-in embedding model with fixed-dimension vectors: the methods a
+# caller (or a builder, or a vector store) reads from a wire-driven model.
 class FakeEmbeddingModel
-  include Crig::Embeddings::EmbeddingModel
+  include SpecEmbeddingConveniences
 
   def max_documents : Int32
     2
@@ -904,10 +921,11 @@ class FailingVerifyClient
   end
 end
 
+# An embedding model a spec drives: the methods a caller reads (`max_documents`,
+# `ndims`, `embed_texts`/`embed_text`, the usage-carrying forms), with no wire
+# behind it.
 class FakeEmbeddingsClientModel
-  include Crig::EmbeddingModel
-  include Crig::EmbeddingModelDyn
-
+  include SpecEmbeddingConveniences
   getter name : String
   getter dims : Int32
 
@@ -936,15 +954,14 @@ class FakeEmbeddingsClientModel
 end
 
 class FakeEmbeddingsClient
-  include Crig::EmbeddingsClient(FakeEmbeddingsClientModel)
-  include Crig::EmbeddingsClientDyn
+  include Crig::Client::EmbeddingsClientDyn
 
-  def embedding_model(model : String) : FakeEmbeddingsClientModel
-    FakeEmbeddingsClientModel.new(model, 0)
+  def embedding(model : String, ndims : Int32? = nil) : FakeEmbeddingsClientModel
+    FakeEmbeddingsClientModel.new(model, ndims || 0)
   end
 
-  def embedding_model_with_ndims(model : String, ndims : Int32) : FakeEmbeddingsClientModel
-    FakeEmbeddingsClientModel.new(model, ndims)
+  def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+    raise "the fake is not an erased wire model"
   end
 end
 

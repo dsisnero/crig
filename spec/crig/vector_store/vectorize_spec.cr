@@ -162,7 +162,7 @@ module Crig::VectorStore::Vectorize
 end
 
 private class FakeEmbeddingsModel
-  include Crig::Embeddings::EmbeddingModel
+  include SpecEmbeddingConveniences
 
   def max_documents : Int32
     10

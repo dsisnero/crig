@@ -184,11 +184,11 @@ module Crig
         completion.completion_model(model)
       end
 
-      def embeddings(provider_name : String, model : String) : Crig::EmbeddingModelDyn
+      def embeddings(provider_name : String, model : String, ndims : Int32? = nil) : Crig::ErasedEmbeddingModel
         key = self.class.to_key(provider_name, model)
         embeddings = from_env(provider_name, model).as_embedding ||
                      raise DynClientBuilderError.not_capable(key, "Embedding Model")
-        embeddings.embedding_model(model)
+        embeddings.erased_embedding(model, ndims)
       end
 
       def stream_completion(

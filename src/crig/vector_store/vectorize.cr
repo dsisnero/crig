@@ -412,7 +412,7 @@ module Crig
       # A vector store backed by Cloudflare Vectorize.
       #
       # Implements vector similarity search via Cloudflare's Vectorize REST API.
-      # Embeds queries locally using the provided EmbeddingModel, then sends
+      # Embeds queries locally using the provided model's `embed_text`, then sends
       # the resulting vectors to the Vectorize index for ANN search.
       struct VectorizeVectorStore(M)
         @model : M

@@ -22,7 +22,6 @@ module Crig
     module Mistral
       struct Client
         include Crig::CompletionClient(Crig::Providers::Mistral::CompletionModel)
-        include Crig::EmbeddingsClient(Crig::Providers::Mistral::EmbeddingModel)
       end
     end
   end

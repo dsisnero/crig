@@ -28,8 +28,11 @@ describe Crig::Providers::OpenRouter::Client do
   end
 end
 
-describe Crig::Providers::OpenRouter::EmbeddingModel do
-  it "posts embeddings requests with dimensions, encoding format, and user" do
+# OpenRouter's embedding door (upstream `OpenAI::embedding` on the gateway's
+# dialect) hands out the shared wire model; the width, encoding format and user
+# are the wire's own fields.
+describe "OpenRouter's embedding door" do
+  it "posts the wire's request with dimensions, encoding format and user" do
     server = FakeOpenRouterEmbeddingServer.new do |_request|
       {
         content_type: "application/json",
@@ -46,14 +49,18 @@ describe Crig::Providers::OpenRouter::EmbeddingModel do
     spawn { http_server.listen }
 
     client = Crig::Providers::OpenRouter::Client.new("test-key", "http://127.0.0.1:#{address.port}/api/v1")
-    model = Crig::Providers::OpenRouter::EmbeddingModel
-      .with_encoding_format(client, "openrouter/embed", 2, Crig::Providers::OpenRouter::EncodingFormat::Float)
-      .user("user-1")
+    wire = client.config.embedding("openrouter/embed", 2)
+      .with_encoding_format(Crig::Providers::OpenAI::EncodingFormat::Float)
+      .with_user("user-1")
+    model = Crig::Driver::Model.new(
+      wire,
+      Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))),
+    )
 
-    embeddings = model.embed_texts(["hello"])
+    response = model.call(["hello"])
 
-    embeddings.first.document.should eq("hello")
-    embeddings.first.vec.should eq([0.1, 0.2])
+    response.embeddings.first.document.should eq("hello")
+    response.embeddings.first.vec.should eq([0.1, 0.2])
     posted = server.requests.first
     posted["model"].as_s.should eq("openrouter/embed")
     posted["dimensions"].as_i.should eq(2)
@@ -63,7 +70,7 @@ describe Crig::Providers::OpenRouter::EmbeddingModel do
     http_server.close
   end
 
-  it "surfaces provider-reported usage from embed_texts_with_usage" do
+  it "surfaces provider-reported usage from the reply" do
     server = FakeOpenRouterEmbeddingServer.new do |_request|
       {
         content_type: "application/json",
@@ -80,9 +87,7 @@ describe Crig::Providers::OpenRouter::EmbeddingModel do
     spawn { http_server.listen }
 
     client = Crig::Providers::OpenRouter::Client.new("test-key", "http://127.0.0.1:#{address.port}/api/v1")
-    model = Crig::Providers::OpenRouter::EmbeddingModel.new(client, "openrouter/embed", 0)
-
-    response = model.embed_texts_with_usage(["hello"])
+    response = client.embedding("openrouter/embed").call(["hello"])
 
     response.embeddings.size.should eq(1)
     response.usage.total_tokens.should eq(2)
@@ -107,9 +112,7 @@ describe Crig::Providers::OpenRouter::EmbeddingModel do
     spawn { http_server.listen }
 
     client = Crig::Providers::OpenRouter::Client.new("test-key", "http://127.0.0.1:#{address.port}/api/v1")
-    model = Crig::Providers::OpenRouter::EmbeddingModel.new(client, "openrouter/embed", 0)
-
-    response = model.embed_texts_with_usage(["hello"])
+    response = client.embedding("openrouter/embed").call(["hello"])
 
     response.usage.is_reported?.should be_false
 

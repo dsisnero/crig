@@ -1,7 +1,6 @@
 module Crig::Providers::Venice
   struct Client
     include Crig::CompletionClient(Crig::Providers::OpenAI::CompletionModel)
-    include Crig::EmbeddingsClient(Crig::Providers::OpenAI::EmbeddingModel)
     include Crig::Client::ModelListingClient
 
     getter api_key : String
@@ -26,12 +25,17 @@ module Crig::Providers::Venice
       Crig::Providers::OpenAI::CompletionModel.new(Crig::Providers::OpenAI::CompletionsClient.new(@api_key, @base_url), model)
     end
 
-    def embedding_model(model : String) : Crig::Providers::OpenAI::EmbeddingModel
-      Crig::Providers::OpenAI::EmbeddingModel.make(Crig::Providers::OpenAI::Client.new(@api_key, @base_url), model, nil)
+    # The embedding model for `model` (upstream `OpenAI::embedding`), on the
+    # OpenAI-compatible route this client's base URL names.
+    def embedding(model : String, ndims : Int32? = nil)
+      Crig::Providers::OpenAI::Client.new(@api_key, @base_url).embedding(model, ndims)
     end
 
-    def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::OpenAI::EmbeddingModel
-      Crig::Providers::OpenAI::EmbeddingModel.make(Crig::Providers::OpenAI::Client.new(@api_key, @base_url), model, ndims)
+    # This client as the dyn builder sees it: its pinned door, erased.
+    include Crig::Client::EmbeddingsClientDyn
+
+    def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+      embedding(model, ndims).erase
     end
 
     def list_models : Crig::ModelList

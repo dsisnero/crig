@@ -25,8 +25,8 @@ module Crig
   alias DefaultProviders = Client::DefaultProviders
   alias DynClientBuilder = Client::DynClientBuilder
   alias DynClientBuilderError = Client::DynClientBuilderError
-  alias EmbeddingsClient = Client::EmbeddingsClient
   alias EmbeddingsClientDyn = Client::EmbeddingsClientDyn
+  alias ErasedEmbeddingModel = Client::ErasedEmbeddingModel
   alias FinalCompletionResponse = Client::FinalCompletionResponse
   alias ModelLister = Client::ModelLister
   alias ModelListingClient = Client::ModelListingClient

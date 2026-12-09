@@ -38,10 +38,6 @@ module Crig::Providers::Ollama
       ChatModel.new(self, model, @config.native_completion(model))
     end
 
-    def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
-      EmbeddingModel.new(self, model, ndims || Ollama.model_dimensions_from_identifier(model) || 0)
-    end
-
     # The embedding model for `model`, as the wire bound to this daemon's
     # transport (upstream `Ollama::embedding`). `ndims` is the width the wire
     # reports, defaulting to the model's published width.
@@ -49,14 +45,17 @@ module Crig::Providers::Ollama
       Crig::Driver::Model.new(@config.embedding(model, ndims), transport)
     end
 
+    # This client as the dyn builder sees it: its pinned door, erased.
+    include Crig::Client::EmbeddingsClientDyn
+
+    def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+      embedding(model, ndims).erase
+    end
+
     # The models the daemon serves (upstream `Ollama::list_models`), through
     # `GET /api/tags`'s own wire.
     def list_models : Crig::ModelList
       Crig::Driver::Model.new(@config.models, transport).list
-    end
-
-    def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-      embedding_model(model, ndims)
     end
 
     def post_json(path : String, body : String) : HTTP::Client::Response

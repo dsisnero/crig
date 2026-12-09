@@ -372,10 +372,11 @@ describe Crig::Providers::VoyageAI do
     spawn { http_server.listen }
 
     client = Crig::Providers::VoyageAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    model = client.embedding_model(Crig::Providers::VoyageAI::VOYAGE_3_5)
-    embeddings = model.embed_texts(["alpha", "beta"])
+    model = client.embedding(Crig::Providers::VoyageAI::VOYAGE_3_5)
+    response = model.call(["alpha", "beta"])
+    embeddings = response.embeddings
 
-    model.ndims.should eq(1024)
+    model.capabilities.ndims.should eq(1024)
     embeddings.map(&.document).should eq(["alpha", "beta"])
     embeddings.map(&.vec).should eq([[0.1, 0.2], [0.3, 0.4]])
     seen.first["model"].as_s.should eq(Crig::Providers::VoyageAI::VOYAGE_3_5)
@@ -396,9 +397,15 @@ describe Crig::Providers::VoyageAI do
     spawn { http_server.listen }
 
     client = Crig::Providers::VoyageAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    client.embedding_model(Crig::Providers::VoyageAI::VOYAGE_3_LARGE)
-      .with_options(Crig::Providers::VoyageAI::EmbeddingOptions.new(input_type: "document", truncation: true, output_dimension: 256))
-      .embed_texts(["doc"])
+    # The options are the wire's own fields (upstream `Embeddings::with_*`).
+    wire = client.config.embedding(Crig::Providers::VoyageAI::VOYAGE_3_LARGE)
+      .with_input_type("document")
+      .with_truncation(true)
+      .with_output_dimension(256)
+    Crig::Driver::Model.new(
+      wire,
+      Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))),
+    ).call(["doc"])
 
     seen.first["input_type"].as_s.should eq("document")
     seen.first["truncation"].as_bool.should be_true
@@ -520,12 +527,14 @@ describe Crig::Providers::Copilot do
     built.base_url.should eq("https://custom.copilot.com")
   end
 
-  it "exposes embedding models" do
+  it "exposes the embedding wire model" do
     client = Crig::Providers::Copilot::Client.new("test-token")
-    emb = client.embedding_model(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)
+    model = client.embedding(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)
 
-    emb.should be_a(Crig::Providers::Copilot::EmbeddingModel)
-    emb.model.should eq(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)
+    # The door hands out the shared embedding wire on the client's transport
+    # (upstream `Copilot::embedding`), whose dialect resolves the width.
+    model.wire.model.should eq(Crig::Providers::Copilot::TEXT_EMBEDDING_3_SMALL)
+    model.capabilities.ndims.should eq(1536)
   end
 
   it "exposes all model constants" do

@@ -144,13 +144,22 @@ module Crig
           new(input, VOYAGEAI_API_BASE_URL)
         end
 
-        def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
-          dims = ndims || VoyageAI.model_dimensions_from_identifier(model) || 0
-          EmbeddingModel.new(self, model, dims)
+        # The embedding model for `model` (upstream `VoyageAI::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when set.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(
+            config.embedding(model, ndims),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
 
         # The configuration this client states (upstream `VoyageAiConfig`): the
@@ -172,86 +181,6 @@ module Crig
         def build_uri(path : String) : String
           "#{@base_url.rstrip('/')}/#{path.lstrip('/')}"
         end
-      end
-
-      struct EmbeddingModel
-        include Crig::Embeddings::EmbeddingModel
-
-        MAX_DOCUMENTS = 1024
-
-        getter client : Client
-        getter model : String
-        getter ndims : Int32
-
-        struct EmbeddingOptions
-          getter input_type : String?
-          getter truncation : Bool?
-          getter output_dimension : Int32?
-
-          def initialize(@input_type : String? = nil, @truncation : Bool? = nil, @output_dimension : Int32? = nil)
-          end
-        end
-
-        def initialize(@client : Client, @model : String, @ndims : Int32, @options : EmbeddingOptions = EmbeddingOptions.new)
-        end
-
-        def self.make(client : Client, model : String, dims : Int32? = nil) : self
-          resolved = dims || VoyageAI.model_dimensions_from_identifier(model) || 0
-          new(client, model, resolved)
-        end
-
-        def max_documents : Int32
-          MAX_DOCUMENTS
-        end
-
-        def with_options(options : EmbeddingOptions) : self
-          self.class.new(@client, @model, @ndims, options)
-        end
-
-        def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          docs = texts.to_a
-          payload = Crig::Providers::OpenAI.build_json_any do |json|
-            json.object do
-              json.field "model", @model
-              json.field "input" do
-                json.array do
-                  docs.each { |document| json.string(document) }
-                end
-              end
-              if input_type = @options.input_type
-                json.field "input_type", input_type
-              end
-              if truncation = @options.truncation
-                json.field "truncation", truncation
-              end
-              if output_dimension = @options.output_dimension
-                json.field "output_dimension", output_dimension
-              end
-            end
-          end
-
-          response = @client.post_json("/embeddings", payload.to_json)
-          body = response.body
-          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, body, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(body)
-          envelope = ApiResponse(EmbeddingResponse).from_json_value(parsed) { |value| EmbeddingResponse.from_json(value.to_json) }
-          if error = envelope.error
-            raise Crig::Embeddings::EmbeddingError.new(error.message)
-          end
-          result = envelope.ok || raise Crig::Embeddings::EmbeddingError.new("VoyageAI response did not include a success payload")
-          raise Crig::Embeddings::EmbeddingError.new("Response data length does not match input length") unless result.data.size == docs.size
-
-          result.data.zip(docs).map do |embedding, document|
-            Crig::Embeddings::Embedding.new(document, embedding.embedding)
-          end
-        end
-      end
-
-      alias EmbeddingOptions = EmbeddingModel::EmbeddingOptions
-
-      struct Client
-        include Crig::EmbeddingsClient(Crig::Providers::VoyageAI::EmbeddingModel)
       end
     end
   end

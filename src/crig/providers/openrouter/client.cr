@@ -217,12 +217,26 @@ module Crig
         end
 
         # An embedding model on this client's wires.
-        def embedding_model(model : String, ndims : Int32? = nil) : Crig::Providers::OpenRouter::EmbeddingModel
-          Crig::Providers::OpenRouter::EmbeddingModel.make(self, model, ndims)
+        # The embedding model for `model` (upstream `OpenRouter::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when
+        # set, with the app identity the gateway reads on every route.
+        def embedding(model : String, ndims : Int32? = nil)
+          wire = config.embedding(model, ndims)
+          headers = identity_headers
+          wire = wire.with_headers(headers) unless headers.empty?
+          Crig::Driver::Model.new(
+            wire,
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : Crig::Providers::OpenRouter::EmbeddingModel
-          Crig::Providers::OpenRouter::EmbeddingModel.make(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
       end
     end

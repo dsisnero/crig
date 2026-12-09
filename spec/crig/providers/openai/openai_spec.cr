@@ -837,8 +837,25 @@ describe Crig::Providers::OpenAI::Client do
   end
 end
 
-describe Crig::Providers::OpenAI::EmbeddingModel do
-  it "posts embedding requests and maps returned vectors back to documents" do
+# OpenAI's embedding door (upstream `OpenAI::embedding`) hands out the wire
+# model: the request the dialect encodes, the vectors paired with the documents
+# the request carried, and the provider's usage. The wire's own cells
+# (`wire/embedding_wire_spec.cr`) cover the recorded request/response pairings
+# and the dialect rules; these cells are the door and the failures a caller
+# sees.
+private alias OpenAIClient = Crig::Providers::OpenAI::Client
+private alias OpenAIWire = Crig::Providers::OpenAI::Wire::Embeddings
+
+private def openai_embedding_model(client : OpenAIClient, model : String, ndims : Int32? = nil, &)
+  wire = yield(client.config.embedding(model, ndims))
+  Crig::Driver::Model.new(
+    wire,
+    Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))),
+  )
+end
+
+describe "OpenAI's embedding door" do
+  it "pairs the reply's vectors with the documents the door sent" do
     server = FakeOpenAIEmbeddingServer.new do |_request|
       {
         content_type: "application/json",
@@ -857,13 +874,14 @@ describe Crig::Providers::OpenAI::EmbeddingModel do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    model = client.embedding_model(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL)
-    embeddings = model.embed_texts(["alpha", "beta"])
+    client = OpenAIClient.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    response = client.embedding(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL)
+      .call(["alpha", "beta"])
 
-    embeddings.map(&.document).should eq(["alpha", "beta"])
-    embeddings.map(&.vec).should eq([[0.1, 0.2], [0.3, 0.4]])
-    model.ndims.should eq(1536)
+    response.embeddings.map(&.document).should eq(["alpha", "beta"])
+    response.embeddings.map(&.vec).should eq([[0.1, 0.2], [0.3, 0.4]])
+    response.usage.input_tokens.should eq(2)
+    client.embedding(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL).capabilities.ndims.should eq(1536)
 
     posted = server.requests.first
     posted["model"].as_s.should eq(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL)
@@ -873,13 +891,13 @@ describe Crig::Providers::OpenAI::EmbeddingModel do
     http_server.close
   end
 
-  it "supports explicit ndims, encoding format, and user request fields" do
+  it "carries an explicit width, an encoding format and a user through the wire" do
     server = FakeOpenAIEmbeddingServer.new do |_request|
       {
         content_type: "application/json",
         body:         %({
           "object":"list",
-          "data":[{"object":"embedding","embedding":[1.0],"index":0}],
+          "data":[{"object":"embedding","embedding":[#{Array.new(256, 0.0).join(",")}],"index":0}],
           "model":"custom-embed",
           "usage":{"prompt_tokens":1,"total_tokens":1}
         }),
@@ -889,12 +907,14 @@ describe Crig::Providers::OpenAI::EmbeddingModel do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    model = Crig::Providers::OpenAI::EmbeddingModel
-      .with_encoding_format(client, "custom-embed", 256, Crig::Providers::OpenAI::EncodingFormat::Float)
-      .user("user_123")
+    client = OpenAIClient.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    model = openai_embedding_model(client, "custom-embed", 256) do |wire|
+      wire
+        .with_encoding_format(Crig::Providers::OpenAI::EncodingFormat::Float)
+        .with_user("user_123")
+    end
 
-    model.embed_text("hello").vec.should eq([1.0])
+    model.embed_text("hello").vec.size.should eq(256)
 
     posted = server.requests.first
     posted["dimensions"].as_i.should eq(256)
@@ -904,71 +924,7 @@ describe Crig::Providers::OpenAI::EmbeddingModel do
     http_server.close
   end
 
-  it "omits dimensions for text-embedding-ada-002 and validates response length" do
-    server = FakeOpenAIEmbeddingServer.new do |_request|
-      {
-        content_type: "application/json",
-        body:         %({
-          "object":"list",
-          "data":[{"object":"embedding","embedding":[0.1],"index":0}],
-          "model":"text-embedding-ada-002",
-          "usage":{"prompt_tokens":2,"total_tokens":2}
-        }),
-      }
-    end
-    http_server = server.http_server
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    model = client.embedding_model(Crig::Providers::OpenAI::TEXT_EMBEDDING_ADA_002)
-
-    expect_raises(Crig::Embeddings::EmbeddingError, /does not match input length/) do
-      model.embed_texts(["one", "two"])
-    end
-
-    posted = server.requests.first
-    posted["dimensions"]?.should be_nil
-
-    http_server.close
-  end
-
-  it "returns embedding usage and requires it on successful responses" do
-    server = FakeOpenAIEmbeddingServer.new do |_request|
-      {
-        content_type: "application/json",
-        body:         %({
-          "object":"list",
-          "data":[{"object":"embedding","embedding":[0.1],"index":0}],
-          "model":"text-embedding-3-small",
-          "usage":{"prompt_tokens":4,"total_tokens":4}
-        }),
-      }
-    end
-    http_server = server.http_server
-    address = http_server.bind_tcp("127.0.0.1", 0)
-    spawn { http_server.listen }
-
-    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    response = client.embedding_model(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL)
-      .embed_texts_with_usage(["hello"])
-
-    response.usage.input_tokens.should eq(4)
-    response.usage.total_tokens.should eq(4)
-    http_server.close
-
-    body_without_usage = %({"object":"list","data":[{"object":"embedding","embedding":[0.1],"index":0}],"model":"text-embedding-3-small"})
-    error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      Crig::Providers::Internal::EmbeddingCompatible.parse_response_with_usage(
-        body_without_usage,
-        ["hello"],
-        Crig::Providers::Internal::EmbeddingCompatible::Config.new(provider_name: "openai"),
-      )
-    end
-    error.kind.should eq(Crig::Embeddings::EmbeddingError::Kind::MissingUsage)
-  end
-
-  it "preserves the raw response on an embedding HTTP error" do
+  it "reports an embedding HTTP error with its status and body" do
     body = %({"error":{"message":"invalid api key","type":"invalid_request_error"}})
     http_server = HTTP::Server.new do |context|
       context.response.status_code = 401
@@ -978,21 +934,13 @@ describe Crig::Providers::OpenAI::EmbeddingModel do
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::OpenAI::Client.new("test-key", "http://127.0.0.1:#{address.port}/v1")
-    error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      client.embedding_model(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL).embed_text("hello")
+    client = OpenAIClient.new("test-key", "http://127.0.0.1:#{address.port}/v1")
+    error = expect_raises(Crig::ProviderError) do
+      client.embedding(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL).embed_text("hello")
     end
 
-    error.kind.should eq(Crig::Embeddings::EmbeddingError::Kind::HttpError)
     error.provider_response_status.should eq(401)
     error.provider_response_body.should eq(body)
     http_server.close
-  end
-
-  it "keeps usage mandatory on the public OpenAI embedding response" do
-    body = %({"object":"list","data":[{"object":"embedding","embedding":[0.1],"index":0}],"model":"text-embedding-3-small"})
-    expect_raises(JSON::SerializableError) do
-      Crig::Providers::OpenAI::EmbeddingResponse.from_json(body)
-    end
   end
 end

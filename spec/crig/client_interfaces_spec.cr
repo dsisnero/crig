@@ -39,56 +39,43 @@ describe Crig::VerifyClientDyn, tags: %w[verify client_dyn] do
   end
 end
 
-describe Crig::EmbeddingsClient(FakeEmbeddingsClientModel), tags: %w[embeddings client] do
-  it "builds embedding models and builders through the client interface" do
+# An embedding-capable client hands out the pinned wire model (upstream
+# `OpenAI::embedding` and its siblings); the builder helpers start from it. The
+# `embeddings`/`embeddings_with_ndims` sugar retired with the adapter trait
+# (13D), so these cells spell the builder's own door.
+describe "a client's embedding door", tags: %w[embeddings client] do
+  it "hands out the model a builder starts from" do
     client = FakeEmbeddingsClient.new
-    model = client.embedding_model("test-model")
-    builder = client.embeddings(ExampleEmbedding, "test-model").document(ExampleEmbedding.new(["hello"]))
+    model = client.embedding("test-model")
+    builder = Crig::Embeddings::EmbeddingsBuilder.new(model)
+      .document(ExampleEmbedding.new(["hello"]))
 
     model.name.should eq("test-model")
     builder.model.name.should eq("test-model")
     builder.build[0][1].first.document.should eq("test-model:hello")
   end
 
-  it "supports the rust-style embeddings builder entry point without a type argument" do
+  it "carries a requested width" do
     client = FakeEmbeddingsClient.new
-    builder = client.embeddings("test-model")
-      .simple_document("doc0", "Hello, world!")
-      .simple_document("doc1", "Goodbye, world!")
-
-    builder.model.name.should eq("test-model")
-    builder.documents.map(&.[0].id).should eq(["doc0", "doc1"])
-    builder.build.map { |entry| entry[1].first.document }.should eq(
-      ["test-model:Hello, world!", "test-model:Goodbye, world!"]
-    )
-  end
-
-  it "supports explicit embedding dimensions" do
-    client = FakeEmbeddingsClient.new
-    model = client.embedding_model_with_ndims("test-model", 42)
-    builder = client.embeddings_with_ndims(ExampleEmbedding, "test-model", 42).document(ExampleEmbedding.new(["hello"]))
+    model = client.embedding("test-model", 42)
+    builder = Crig::Embeddings::EmbeddingsBuilder.new(model)
+      .document(ExampleEmbedding.new(["hello"]))
 
     model.ndims.should eq(42)
     builder.model.ndims.should eq(42)
-  end
-
-  it "supports the rust-style embeddings_with_ndims builder entry point without a type argument" do
-    client = FakeEmbeddingsClient.new
-    builder = client.embeddings_with_ndims("test-model", 42)
-      .simple_document("doc0", "Hello, world!")
-
-    builder.model.ndims.should eq(42)
-    builder.build[0][1].first.document.should eq("test-model:Hello, world!")
+    builder.build[0][1].first.document.should eq("test-model:hello")
   end
 end
 
 describe Crig::EmbeddingsClientDyn, tags: %w[embeddings client_dyn] do
-  it "returns dynamic embedding models" do
+  it "names the erased model the dyn builder runs" do
     client = FakeEmbeddingsClient.new.as(Crig::EmbeddingsClientDyn)
-    model = client.embedding_model("test-model")
 
-    model.embed_text("hello").document.should eq("test-model:hello")
-    client.embedding_model_with_ndims("test-model", 42).ndims.should eq(42)
+    # The capability's answer is the pinned erased embedding model; the fake
+    # has no wire behind it, so it says so rather than inventing one.
+    expect_raises(Exception, /not an erased wire model/) do
+      client.erased_embedding("test-model")
+    end
   end
 end
 

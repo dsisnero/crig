@@ -160,8 +160,6 @@ module Crig
   alias Embedding = Embeddings::Embedding
   alias EmbeddingError = Embeddings::EmbeddingError
   alias EmbeddingsBuilder = Embeddings::EmbeddingsBuilder
-  alias EmbeddingModel = Embeddings::EmbeddingModel
-  alias EmbeddingModelDyn = Embeddings::EmbeddingModelDyn
   alias EmbedField = Embeddings::EmbedField
   alias SimpleDocument = Embeddings::SimpleDocument
   alias TextEmbedder = Embeddings::TextEmbedder

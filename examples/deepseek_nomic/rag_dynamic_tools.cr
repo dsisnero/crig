@@ -109,7 +109,7 @@ if PROGRAM_NAME == __FILE__
   ]
 
   # Create embeddings for tool schemas using Ollama (free)
-  embedding_model = ollama_client.embedding_model("nomic-embed-text")
+  embedding_model = ollama_client.embedding("nomic-embed-text")
 
   # Create embeddings using the new ergonomic API
   embeddings = Crig::EmbeddingsBuilder

@@ -88,7 +88,7 @@ module Crig::Examples::RagDynamicTools
     completion_model : String = Crig::Providers::OpenAI::GPT_4,
     embedding_model_name : String = Crig::Providers::OpenAI::TEXT_EMBEDDING_ADA_002,
   ) : Crig::Agent(Crig::Providers::OpenAI::ResponsesCompletionModel)
-    embedding_model = client.embedding_model(embedding_model_name)
+    embedding_model = client.embedding(embedding_model_name)
     handle = tools.reduce(Crig::ToolServer.new) { |server, tool| server.tool(tool) }.run
     client.agent(completion_model)
       .preamble("You are a calculator here to help the user perform arithmetic operations.")

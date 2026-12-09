@@ -76,11 +76,17 @@ describe Crig::DynClientBuilder, tags: %w[client_builder dyn] do
     completion.completion_request(Crig::Completion::Message.user("hello")).send(completion).raw_response.should eq("raw:gpt-4o")
   end
 
-  it "builds embedding models from registered providers" do
+  it "resolves a registered provider's embedding capability to its erased model" do
+    client = Crig::Providers::OpenAI::Client.new("sk-test")
     builder = Crig::DynClientBuilder.new
-      .register("openai", "text-embedding-3-large") { Crig::AnyClient.new(FakeEmbeddingsClient.new) }
+      .register("openai", "text-embedding-3-large") { Crig::AnyClient.new(client) }
 
-    builder.embeddings("openai", "text-embedding-3-large").embed_text("hello").document.should eq("text-embedding-3-large:hello")
+    model = builder.embeddings("openai", "text-embedding-3-large")
+
+    # The capability answers the pinned erased embedding model, whose wire the
+    # client's door built (no request is sent to read the handle).
+    model.should be_a(Crig::Client::ErasedEmbeddingModel)
+    model.capabilities.ndims.should eq(3072)
   end
 
   it "raises parity-style not-found errors for missing registrations" do

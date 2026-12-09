@@ -1,7 +1,7 @@
 require "./spec_helper"
 
 struct FakeUsageEmbeddingModel
-  include Crig::Embeddings::EmbeddingModel
+  include SpecEmbeddingConveniences
 
   def max_documents : Int32
     5

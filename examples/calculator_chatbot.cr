@@ -191,7 +191,7 @@ module Crig::Examples::CalculatorChatbot
     completion_model : String = Crig::Providers::OpenAI::GPT_4,
     embedding_model_name : String = Crig::Providers::OpenAI::TEXT_EMBEDDING_ADA_002,
   ) : Crig::Agent(Crig::Providers::OpenAI::ResponsesCompletionModel)
-    embedding_model = client.embedding_model(embedding_model_name)
+    embedding_model = client.embedding(embedding_model_name)
     client.agent(completion_model)
       .preamble(PREAMBLE)
       .dynamic_tools(2, build_index(embedding_model), toolset)

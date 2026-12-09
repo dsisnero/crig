@@ -32,7 +32,7 @@ end
 
 # The ten-dimension query vector the upstream mock embeds a prompt into.
 private class PayloadContractEmbeddingModel
-  include Crig::Embeddings::EmbeddingModel
+  include SpecEmbeddingConveniences
 
   def initialize(@vec : Array(Float64))
   end

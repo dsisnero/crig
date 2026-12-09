@@ -185,12 +185,22 @@ module Crig
           new(AzureOpenAIAuth.api_key(input.api_key), input.header, input.version)
         end
 
-        def embedding_model(model : String) : EmbeddingModel
-          EmbeddingModel.make(self, model, nil)
+        # The embedding model for `model` (upstream `Azure::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when set.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(
+            config.embedding(model, ndims),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@endpoint))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.make(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
 
         def completion_model(model : String) : CompletionModel
@@ -255,76 +265,6 @@ module Crig
         getter usage : Usage
 
         def initialize(@object : String, @data : Array(EmbeddingData), @model : String, @usage : Usage)
-        end
-      end
-
-      struct EmbeddingModel
-        include Crig::Embeddings::EmbeddingModel
-
-        MAX_DOCUMENTS = 1024
-
-        getter client : Client
-        getter model : String
-        getter ndims : Int32
-
-        def initialize(@client : Client, @model : String, @ndims : Int32)
-        end
-
-        def self.make(client : Client, model : String, ndims : Int32?) : self
-          dims = ndims || model_dimensions_from_identifier(model) || 0
-          new(client, model, dims)
-        end
-
-        def self.with_model(client : Client, model : String, ndims : Int32?) : self
-          new(client, model, ndims || 0)
-        end
-
-        def max_documents : Int32
-          MAX_DOCUMENTS
-        end
-
-        def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          documents = texts.to_a
-
-          payload = OpenAI.build_json_any do |json|
-            json.object do
-              json.field "input" do
-                json.array do
-                  documents.each { |document| json.string(document) }
-                end
-              end
-              if @ndims > 0 && @model != TEXT_EMBEDDING_ADA_002
-                json.field "dimensions", @ndims
-              end
-            end
-          end
-
-          response = @client.post_embedding(@model, payload.to_json)
-          text = response.body
-          raise Crig::Embeddings::EmbeddingError.from_http_response(response.status_code, text, response.headers) if response.status_code >= 400
-
-          parsed = JSON.parse(text)
-          if error = parsed["message"]?
-            raise Crig::Embeddings::EmbeddingError.new(error.as_s)
-          end
-
-          embedding_response = EmbeddingResponse.from_json(text)
-          if embedding_response.data.size != documents.size
-            raise Crig::Embeddings::EmbeddingError.new("Response data length does not match input length")
-          end
-
-          embedding_response.data.zip(documents).map do |embedding, document|
-            Crig::Embeddings::Embedding.new(document, embedding.embedding)
-          end
-        end
-
-        private def self.model_dimensions_from_identifier(identifier : String) : Int32?
-          case identifier
-          when TEXT_EMBEDDING_3_LARGE
-            3072
-          when TEXT_EMBEDDING_3_SMALL, TEXT_EMBEDDING_ADA_002
-            1536
-          end
         end
       end
 

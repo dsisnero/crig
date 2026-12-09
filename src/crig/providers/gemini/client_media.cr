@@ -9,6 +9,20 @@ module Crig
   module Providers
     module Gemini
       struct Client
+        # The embedding model for `model` (upstream `Gemini::embedding`): the
+        # batch `embedContent` wire on this client's transport, `ndims` wide when
+        # set.
+        def embedding(model : String, ndims : Int32? = nil) : Crig::Driver::Model(Wire::Embeddings, Crig::Driver::HttpTransport(Crig::HttpClient::Native))
+          media_model(Wire::Embeddings.new(config, model, ndims))
+        end
+
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
+        end
+
         # The transcription model on Gemini's own wire (upstream
         # `Client::transcription`): `generateContent` with the audio inline.
         def transcription(model : String) : Crig::Driver::Model(Wire::Transcriptions, Crig::Driver::HttpTransport(Crig::HttpClient::Native))

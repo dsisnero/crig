@@ -42,10 +42,10 @@ module Crig::Providers::Venice
       Client.builder.api_key("dummy-key").build.base_url.should eq(VENICE_API_BASE_URL)
     end
 
-    it "exposes the OpenAI-compatible embedding builder with requested dimensions" do
-      Client.new("dummy-key")
-        .embeddings_with_ndims(TEXT_EMBEDDING_BGE_M3, 256)
-        .model.ndims.should eq(256)
+    it "exposes the OpenAI-compatible embedding model with requested dimensions" do
+      model = Client.new("dummy-key").embedding(TEXT_EMBEDDING_BGE_M3, 256)
+
+      model.capabilities.ndims.should eq(256)
     end
   end
 

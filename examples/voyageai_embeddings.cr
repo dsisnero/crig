@@ -17,19 +17,10 @@ module Crig::Examples::VoyageAIEmbeddings
   end
 
   def self.build_embeddings(
-    client : Crig::Providers::VoyageAI::Client,
+    client,
     model : String = MODEL,
-  ) : Crig::Embeddings::EmbeddingsBuilder(Crig::Providers::VoyageAI::EmbeddingModel, Greetings)
-    client.embeddings(Greetings, model)
-      .document(Greetings.new("Hello, world!"))
-      .document(Greetings.new("Goodbye, world!"))
-  end
-
-  def self.build_embeddings(
-    client : Crig::EmbeddingsClient(M),
-    model : String = MODEL,
-  ) : Crig::Embeddings::EmbeddingsBuilder(M, Greetings) forall M
-    client.embeddings(Greetings, model)
+  )
+    Crig::Embeddings::EmbeddingsBuilder.new(client.embedding(model))
       .document(Greetings.new("Hello, world!"))
       .document(Greetings.new("Goodbye, world!"))
   end

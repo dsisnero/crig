@@ -224,7 +224,7 @@ describe Crig::Providers::Together::Client do
   end
 end
 
-describe Crig::Providers::Gemini::EmbeddingModel do
+describe "Gemini's batch embedding wire" do
   it "posts the wire's batch embed request and returns embeddings" do
     requests = [] of JSON::Any
     http_server = HTTP::Server.new do |context|
@@ -242,7 +242,7 @@ describe Crig::Providers::Gemini::EmbeddingModel do
     spawn { http_server.listen }
 
     client = Crig::Providers::Gemini::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    model = client.embedding_model_with_ndims(Crig::Providers::Gemini::EMBEDDING_004, 2)
+    model = client.embedding(Crig::Providers::Gemini::EMBEDDING_004, 2)
     embeddings = model.embed_texts(["hello", "world"])
 
     embeddings.map(&.document).should eq(["hello", "world"])
@@ -263,12 +263,12 @@ describe Crig::Providers::Gemini::EmbeddingModel do
   it "uses default and explicit embedding dimensions like upstream" do
     client = Crig::Providers::Gemini::Client.new("test-key")
 
-    default_model = client.embedding_model(Crig::Providers::Gemini::EMBEDDING_001)
-    explicit_model = client.embedding_model_with_ndims(Crig::Providers::Gemini::EMBEDDING_001, 256)
+    default_model = client.embedding(Crig::Providers::Gemini::EMBEDDING_001)
+    explicit_model = client.embedding(Crig::Providers::Gemini::EMBEDDING_001, 256)
 
-    default_model.ndims.should eq(3072)
-    explicit_model.ndims.should eq(256)
-    default_model.max_documents.should eq(1024)
+    default_model.capabilities.ndims.should eq(3072)
+    explicit_model.capabilities.ndims.should eq(256)
+    default_model.capabilities.max_documents.should eq(1024)
   end
 end
 

@@ -10,9 +10,9 @@ module Crig::Examples::VectorSearchCohere
   def self.build_store(
     client : Crig::Providers::Cohere::Client,
     model : String = Crig::Providers::Cohere::EMBED_ENGLISH_V3,
-  ) : Tuple(Crig::Providers::Cohere::EmbeddingModel, Crig::Providers::Cohere::EmbeddingModel, Crig::InMemoryVectorStore(WordDefinition))
-    document_model = client.embedding_model(model, DOCUMENT_INPUT_TYPE)
-    search_model = client.embedding_model(model, QUERY_INPUT_TYPE)
+  ) : Tuple(Crig::Driver::Model(Crig::Providers::Cohere::Wire::Embeddings, Crig::Driver::HttpTransport(Crig::HttpClient::Native)), Crig::Driver::Model(Crig::Providers::Cohere::Wire::Embeddings, Crig::Driver::HttpTransport(Crig::HttpClient::Native)), Crig::InMemoryVectorStore(WordDefinition))
+    document_model = client.embedding(model, DOCUMENT_INPUT_TYPE)
+    search_model = client.embedding(model, QUERY_INPUT_TYPE)
     build_store(document_model, search_model)
   end
 

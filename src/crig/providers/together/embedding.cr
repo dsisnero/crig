@@ -18,34 +18,7 @@ module Crig
       # embedding wire on the client's transport. The reply's vectors are paired
       # with the texts that were sent, and its usage comes from the reply's own
       # counters.
-      struct EmbeddingModel
-        include Crig::Embeddings::EmbeddingModel
 
-        MAX_DOCUMENTS = 1024
-
-        getter client : Client
-        getter model : String
-        getter ndims : Int32
-
-        def initialize(@client : Client, @model : String, @ndims : Int32 = 0)
-        end
-
-        def self.make(client : Client, model : String, dims : Int32? = nil) : self
-          new(client, model, dims || 0)
-        end
-
-        def max_documents : Int32
-          MAX_DOCUMENTS
-        end
-
-        def embed_texts(texts : Enumerable(String)) : Array(Crig::Embeddings::Embedding)
-          @client.embedding(@model, @ndims > 0 ? @ndims : nil).call(texts.to_a).embeddings
-        end
-      end
-
-      struct Client
-        include Crig::EmbeddingsClient(Crig::Providers::Together::EmbeddingModel)
-      end
     end
   end
 end

@@ -1,33 +1,29 @@
 require "../../../spec_helper"
 
-module Crig::Providers::OpenAI
-  describe EmbeddingModel do
-    it "rejects base64 encoding format before HTTP call" do
-      client = Crig::Providers::OpenAI::Client.new("sk-test")
+# Upstream `providers/openai/wire/modality.rs` refuses a `base64` reply: nothing
+# in the port decodes one, so the wire rejects the request before sending it
+# rather than failing on a reply it cannot read. The adapter that used to guard
+# this retired with the trait (13D); the wire carries the rule.
+private alias OpenAIEncoding = Crig::Providers::OpenAI::EncodingFormat
 
-      model = EmbeddingModel.new(
-        client,
-        TEXT_EMBEDDING_3_SMALL,
-        1536,
-        EncodingFormat::Base64,
-      )
+describe "OpenAI's embedding wire and the base64 encoding format" do
+  it "refuses base64 before the request is sent" do
+    client = Crig::Providers::OpenAI::Client.new("sk-test")
+    wire = client.config.embedding(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL, 1536)
+      .with_encoding_format(OpenAIEncoding::Base64)
 
-      expect_raises(Crig::Embeddings::EmbeddingError) do
-        model.embed_texts(["hello"])
-      end
+    error = expect_raises(Crig::EncodeError) do
+      wire.encode(["hello"], Crig::Wire::Mode::Unary)
     end
+    error.message.to_s.should contain("base64")
+  end
 
-    it "accepts float encoding format" do
-      client = Crig::Providers::OpenAI::Client.new("sk-test")
+  it "accepts the float encoding format" do
+    client = Crig::Providers::OpenAI::Client.new("sk-test")
 
-      model = EmbeddingModel.new(
-        client,
-        TEXT_EMBEDDING_3_SMALL,
-        1536,
-        EncodingFormat::Float,
-      )
-
-      model.encoding_format.should eq(EncodingFormat::Float)
-    end
+    client.config.embedding(Crig::Providers::OpenAI::TEXT_EMBEDDING_3_SMALL, 1536)
+      .with_encoding_format(OpenAIEncoding::Float)
+      .encode(["hello"], Crig::Wire::Mode::Unary)
+      .should_not be_nil
   end
 end

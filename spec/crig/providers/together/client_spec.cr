@@ -102,7 +102,7 @@ describe "Together AI's client on the OpenAI-compatible dialect" do
     raise "localhost required" unless server
     begin
       embeddings = together_client(server.base_url)
-        .embedding_model(TogTogether::BGE_BASE_EN_V1_5)
+        .embedding(TogTogether::BGE_BASE_EN_V1_5)
         .embed_texts(["alpha", "beta"])
 
       embeddings.map { |embedding| {embedding.document, embedding.vec} }.should eq([

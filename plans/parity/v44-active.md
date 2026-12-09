@@ -1,5 +1,29 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 13 is complete.** Feature 13D retires the text `EmbeddingModel`
+> adapters. Pinned v0.44 has no `EmbeddingModel` trait — an embedding is a wire
+> driven by `driver::Model` — and the port now matches: the trait
+> (`EmbeddingModel`/`EmbeddingModelDyn`) and the nine provider adapters
+> (`Ollama`, `Cohere`, `OpenAI`, `Mistral`, `Gemini`, `Together`, `OpenRouter`,
+> `Doubleword`, `VoyageAI`, plus the Azure/Copilot/Venice doors that delegated
+> to OpenAI's) are gone. Every embedding-capable client answers the pinned
+> `embedding(model, ndims)` door with its wire model (Azure, Copilot,
+> OpenRouter, Doubleword, Venice, Mistral and VoyageAI gained it; OpenAI's
+> `Client` gained it beside `CompletionsClient`'s), so
+> `EmbeddingsBuilder.new(client.embedding(model))` is the one way to batch. The
+> adapters' provider rules stayed in the wires that already carried them — the
+> Mistral width table and `output_dimension`, the VoyageAI option set,
+> OpenRouter's encoding/user and app-identity headers (now applied by its door),
+> Cohere's `input_type`, the base64 refusals — and the adapter spec cells were
+> re-pointed at them. The `EmbeddingsClient` mixin and the
+> `embeddings`/`embeddings_with_ndims` sugar retired; the dyn builder names the
+> pinned erased model (`Crig::Client::ErasedEmbeddingModel`). Cells: the
+> rewritten provider blocks above, `spec/crig/client_interfaces_spec.cr`,
+> `spec/crig/dyn_client_builder_spec.cr` and `SpecEmbeddingConveniences` for
+> stand-in models. Ledger: four rows re-pointed, no status change. Gates: 778
+> lint files, 5,533 examples, 4,066 rows. Next: **Phase 14 — observe,
+> telemetry, serve and effect.**
+>
 > Phase 13: feature 13C retires Cohere's image-embedding adapter. It was a
 > second implementation of the image wire — its own validation, `data:` URL,
 > POST and reply decode — while `Cohere::Wire::ImageEmbeddings` and the shared
@@ -470,8 +494,8 @@ Phases 7–14.
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
 | 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
-| 13 | Vector stores, embeddings and loaders | **in progress** — 13A closed the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and the port's `SqlCondition` placeholder half (#2693); 13B one embedding reply (`from_vectors`, the image reply retired) plus the remaining embeddings/loaders/listing row verification; 13C retired Cohere's image-embedding adapter and its trait; open: the text `EmbeddingModel` adapter retirement (13D) and #2693's satellite shards in their own repositories |
-| 14 | Observe, telemetry, serve and effect | not started |
+| 13 | Vector stores, embeddings and loaders | **complete** — 13A the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and `SqlCondition`'s placeholders (#2693, port half); 13B one embedding reply plus the embeddings/loaders/listing verification; 13C Cohere's image-embedding adapter retired; 13D the text `EmbeddingModel` adapters retired onto `driver::Model` with the pinned `embedding(model, ndims)` door on every client. #2693's satellite half lives in the `crig-sqlite`/`crig-postgres` repositories |
+| 14 | Observe, telemetry, serve and effect | **next** — the observe/telemetry seam, the adapter projections and their recorded corpus, then serve/effect |
 | 15 | Non-core companion crates: scope decisions | not started |
 | 16 | Corpus, inventory reconciliation and release gate | not started |
 

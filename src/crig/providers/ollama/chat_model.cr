@@ -34,6 +34,5 @@ module Crig::Providers::Ollama
 
   struct Client
     include Crig::CompletionClient(CompletionModel)
-    include Crig::EmbeddingsClient(EmbeddingModel)
   end
 end

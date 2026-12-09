@@ -68,7 +68,7 @@ begin
   # Initialize Ollama client
   puts "1. Setting up Ollama client..."
   client = Crig::Providers::Ollama::Client.new
-  embedding_model = client.embedding_model("nomic-embed-text")
+  embedding_model = client.embedding("nomic-embed-text")
   puts "   ✓ Ollama client ready"
   puts "   - Model: nomic-embed-text"
   puts "   - Dimensions: #{embedding_model.ndims}"
@@ -87,7 +87,7 @@ begin
   # Create vector store
   puts "\n3. Creating vector store..."
   store = CrigSqlite::SqliteVectorStore(
-    Crig::Providers::Ollama::EmbeddingModel,
+    Crig::Driver::Model(Crig::Providers::Ollama::Wire::Embeddings, Crig::Driver::HttpTransport(Crig::HttpClient::Native)),
     Crig::Examples::SqliteVectorStore::Document,
   ).new(db, embedding_model)
   store.create_table(embedding_model.ndims)

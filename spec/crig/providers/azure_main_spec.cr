@@ -34,7 +34,7 @@ describe Crig::Providers::Azure::Client do
       .api_key(Crig::Providers::Azure::AzureOpenAIAuth.api_key("azure-key"))
       .azure_endpoint("http://127.0.0.1:#{address.port}")
       .build
-    model = client.embedding_model(Crig::Providers::Azure::TEXT_EMBEDDING_3_SMALL)
+    model = client.embedding(Crig::Providers::Azure::TEXT_EMBEDDING_3_SMALL)
     embeddings = model.embed_texts(["alpha"])
 
     embeddings.first.document.should eq("alpha")

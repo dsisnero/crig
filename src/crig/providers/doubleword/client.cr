@@ -72,12 +72,22 @@ module Crig
           ).with_base_url(@base_url)
         end
 
-        def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
-          EmbeddingModel.make(self, model, ndims)
+        # The embedding model for `model` (upstream `Doubleword::embedding`): the
+        # shared embedding wire on this client's transport, `ndims` wide when set.
+        def embedding(model : String, ndims : Int32? = nil)
+          Crig::Driver::Model.new(
+            config.embedding(model, ndims),
+            Crig::Driver::HttpTransport.new(
+              Crig::HttpClient::Native.new(Crig::HttpClient.origin(@base_url))
+            ),
+          )
         end
 
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.with_ndims(self, model, ndims)
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
         end
 
         def post_json(path : String, body : String, accept : String = "application/json") : HTTP::Client::Response

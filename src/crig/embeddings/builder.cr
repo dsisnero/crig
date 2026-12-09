@@ -46,8 +46,9 @@ module Crig
       end
     end
 
-    # Builder for embedding jobs. This is the primary ergonomic surface used by
-    # `client.embeddings(...)` and `client.embeddings_with_ndims(...)`.
+    # Builder for embedding jobs. Start it from a client's embedding door
+    # (`client.embedding(model, ndims)`), which hands out the wire-driven model
+    # the builder batches against.
     struct EmbeddingsBuilder(M, T)
       getter model : M
       getter documents : Array({T, Array(String)})

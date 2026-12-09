@@ -1,14 +1,26 @@
 require "../../spec_helper"
 
-describe Crig::Providers::Mistral::EmbeddingModel do
-  it "uses Mistral's embedding batch cap and fixed mistral-embed width" do
-    client = Crig::Providers::Mistral::Client.new("test-key")
-    mistral_embed = client.embedding_model(Crig::Providers::Mistral::MISTRAL_EMBED)
-    codestral = client.embedding_model(Crig::Providers::Mistral::CODESTRAL_EMBED)
+# Mistral's embedding door (upstream `mistral::from_env()?.embedding(...)`) is
+# the shared OpenAI embedding wire on the MISTRAL dialect: the dialect's width
+# table, its `output_dimension` field and its refusals are the wire's, so the
+# failures a caller sees are `EncodeError`s (before the transport) and a
+# `ProviderError` (from it). The hand-rolled adapter that carried its own copies
+# of these rules retired with the trait (13D).
+private alias MistralClient = Crig::Providers::Mistral::Client
+private alias MistralProvider = Crig::Providers::Mistral
+private alias MistralWire = Crig::Providers::OpenAI::Wire::Embeddings
 
-    mistral_embed.max_documents.should eq(256)
-    mistral_embed.ndims.should eq(1024)
-    codestral.ndims.should eq(0)
+describe "Mistral's embedding door" do
+  it "reports Mistral Embed's fixed width and Codestral's batch cap" do
+    client = MistralClient.new("test-key")
+    mistral_embed = client.embedding(MistralProvider::MISTRAL_EMBED)
+    codestral = client.embedding(MistralProvider::CODESTRAL_EMBED)
+
+    mistral_embed.capabilities.max_documents.should eq(256)
+    mistral_embed.capabilities.ndims.should eq(1024)
+    # Codestral Embed's width is configurable, so nothing is declared until the
+    # caller asks for one.
+    codestral.capabilities.ndims.should eq(0)
   end
 
   it "sends Codestral's configured width as output_dimension" do
@@ -19,7 +31,7 @@ describe Crig::Providers::Mistral::EmbeddingModel do
       context.response.print(%({
         "id":"emb-1","object":"list","model":"codestral-embed",
         "usage":{"completion_tokens":0,"prompt_tokens":1,"total_tokens":1},
-        "data":[{"object":"embedding","index":0,"embedding":[0.1]}]
+        "data":[{"object":"embedding","index":0,"embedding":[#{Array.new(512, 0.0).join(",")}]}]
       }))
     end
 
@@ -32,10 +44,13 @@ describe Crig::Providers::Mistral::EmbeddingModel do
     end
     spawn { http_server.listen }
 
-    client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    client.embedding_model_with_ndims(Crig::Providers::Mistral::CODESTRAL_EMBED, 512)
-      .encoding_format(Crig::Providers::OpenAI::EncodingFormat::Float)
-      .embed_texts(["hello"])
+    client = MistralClient.new("test-key", "http://127.0.0.1:#{address.port}")
+    wire = client.config.embedding(MistralProvider::CODESTRAL_EMBED, 512)
+      .with_encoding_format(Crig::Providers::OpenAI::EncodingFormat::Float)
+    Crig::Driver::Model.new(
+      wire,
+      Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))),
+    ).call(["hello"])
 
     requests.first["output_dimension"].as_i.should eq(512)
     requests.first["encoding_format"].as_s.should eq("float")
@@ -63,68 +78,66 @@ describe Crig::Providers::Mistral::EmbeddingModel do
     end
     spawn { http_server.listen }
 
-    client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    client.embedding_model(Crig::Providers::Mistral::MISTRAL_EMBED).embed_texts(["hello"])
+    client = MistralClient.new("test-key", "http://127.0.0.1:#{address.port}")
+    client.embedding(MistralProvider::MISTRAL_EMBED).call(["hello"])
 
     requests.first["output_dimension"]?.should be_nil
     requests.first["dimensions"]?.should be_nil
     http_server.close
   end
 
-  it "preserves failed embedding status, body, and headers" do
+  it "preserves a failed reply's status, body and headers" do
+    body = %({"message":"slow down"})
     http_server = HTTP::Server.new do |context|
       context.response.status_code = 429
       context.response.headers["Retry-After"] = "20"
       context.response.content_type = "application/json"
-      context.response.print(%({"message":"slow down"}))
+      context.response.print(body)
     end
     address = http_server.bind_tcp("127.0.0.1", 0)
     spawn { http_server.listen }
 
-    client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      client.embedding_model(Crig::Providers::Mistral::MISTRAL_EMBED).embed_texts(["hello"])
+    client = MistralClient.new("test-key", "http://127.0.0.1:#{address.port}")
+    error = expect_raises(Crig::ProviderError) do
+      client.embedding(MistralProvider::MISTRAL_EMBED).call(["hello"])
     end
 
-    error.kind.http_error?.should be_true
     error.provider_response_status.should eq(429)
-    error.provider_response_body.should eq(%({"message":"slow down"}))
+    error.provider_response_body.should eq(body)
     error.provider_response_headers.not_nil!["Retry-After"].should eq("20")
     http_server.close
   end
 
-  it "rejects unsupported Mistral embedding dimensions before transport" do
-    client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:1")
+  it "refuses a width the dialect cannot honour, before the transport" do
+    client = MistralClient.new("test-key", "http://127.0.0.1:1")
 
-    fixed_width_error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      client.embedding_model_with_ndims(Crig::Providers::Mistral::MISTRAL_EMBED, 512).embed_texts(["hello"])
+    fixed_width = expect_raises(Crig::ProviderError) do
+      client.embedding(MistralProvider::MISTRAL_EMBED, 512).call(["hello"])
     end
-    fixed_width_error.kind.unsupported_parameter?.should be_true
+    fixed_width.message.to_s.should contain("output_dimension")
 
-    maximum_error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      client.embedding_model_with_ndims(Crig::Providers::Mistral::CODESTRAL_EMBED, 3073).embed_texts(["hello"])
+    maximum = expect_raises(Crig::ProviderError) do
+      client.embedding(MistralProvider::CODESTRAL_EMBED, 3073).call(["hello"])
     end
-    maximum_error.kind.invalid_parameter_value?.should be_true
+    maximum.message.to_s.should contain("output_dimension")
   end
 
-  it "rejects base64 responses and user attribution before transport" do
-    client = Crig::Providers::Mistral::Client.new("test-key", "http://127.0.0.1:1")
+  it "refuses base64 responses and user attribution, before the transport" do
+    client = MistralClient.new("test-key", "http://127.0.0.1:1")
 
-    encoding_error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      client.embedding_model(Crig::Providers::Mistral::MISTRAL_EMBED)
-        .encoding_format(Crig::Providers::OpenAI::EncodingFormat::Base64)
-        .embed_texts(["hello"])
+    base64 = MistralWire.new(client.config, MistralProvider::MISTRAL_EMBED, 1024)
+      .with_encoding_format(Crig::Providers::OpenAI::EncodingFormat::Base64)
+    encoding_error = expect_raises(Crig::EncodeError) do
+      base64.encode(["hello"], Crig::Wire::Mode::Unary)
     end
-    encoding_error.kind.unsupported_response_encoding?.should be_true
-    encoding_error.provider.should eq("mistral")
+    encoding_error.message.to_s.should contain("base64")
 
-    user_error = expect_raises(Crig::Embeddings::EmbeddingError) do
-      client.embedding_model(Crig::Providers::Mistral::MISTRAL_EMBED)
-        .user("user-123")
-        .embed_texts(["hello"])
+    # Mistral's dialect reads no `user` field, so asking for one is refused.
+    user_wire = MistralWire.new(client.config, MistralProvider::MISTRAL_EMBED, 1024).with_user("user-123")
+    user_error = expect_raises(Crig::EncodeError) do
+      user_wire.encode(["hello"], Crig::Wire::Mode::Unary)
     end
-    user_error.kind.unsupported_parameter?.should be_true
-    user_error.parameter.should eq("user")
+    user_error.message.to_s.should contain("user")
   end
 end
 

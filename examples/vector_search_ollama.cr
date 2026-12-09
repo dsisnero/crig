@@ -16,8 +16,8 @@ module Crig::Examples::VectorSearchOllama
   def self.build_store(
     client : Crig::Providers::Ollama::Client,
     model : String = MODEL,
-  ) : Tuple(Crig::Providers::Ollama::EmbeddingModel, Crig::InMemoryVectorStore(WordDefinition))
-    embedding_model = client.embedding_model(model)
+  ) : Tuple(Crig::Driver::Model(Crig::Providers::Ollama::Wire::Embeddings, Crig::Driver::HttpTransport(Crig::HttpClient::Native)), Crig::InMemoryVectorStore(WordDefinition))
+    embedding_model = client.embedding(model)
     build_store(embedding_model)
   end
 

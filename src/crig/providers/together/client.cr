@@ -84,6 +84,13 @@ module Crig
           @inner.embedding(model, ndims)
         end
 
+        # This client as the dyn builder sees it: its pinned door, erased.
+        include Crig::Client::EmbeddingsClientDyn
+
+        def erased_embedding(model : String, ndims : Int32? = nil) : Crig::Client::ErasedEmbeddingModel
+          embedding(model, ndims).erase
+        end
+
         # The models Together AI serves (upstream `OpenAI::list_models`).
         def list_models : Crig::ModelList
           @inner.list_models
@@ -91,14 +98,6 @@ module Crig
 
         def completion_model(model : String) : CompletionModel
           CompletionModel.new(self, model)
-        end
-
-        def embedding_model(model : String, ndims : Int32? = nil) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims || 0)
-        end
-
-        def embedding_model_with_ndims(model : String, ndims : Int32) : EmbeddingModel
-          EmbeddingModel.new(self, model, ndims)
         end
       end
     end

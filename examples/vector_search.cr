@@ -61,8 +61,8 @@ module Crig::Examples::VectorSearch
   def self.build_index(
     client : Crig::Providers::OpenAI::Client,
     embedding_model : String = Crig::Providers::OpenAI::TEXT_EMBEDDING_ADA_002,
-  ) : Crig::InMemoryVectorIndex(Crig::Providers::OpenAI::EmbeddingModel, WordDefinition)
-    model = client.embedding_model(embedding_model)
+  ) : Crig::InMemoryVectorIndex(Crig::Driver::Model(Crig::Providers::OpenAI::Wire::Embeddings, Crig::Driver::HttpTransport(Crig::HttpClient::Native)), WordDefinition)
+    model = client.embedding(embedding_model)
     build_store(model).index(model)
   end
 

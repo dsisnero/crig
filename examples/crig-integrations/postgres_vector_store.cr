@@ -30,7 +30,7 @@ begin
   # Initialize Ollama client
   puts "1. Setting up Ollama client..."
   client = Crig::Providers::Ollama::Client.new
-  embedding_model = client.embedding_model("nomic-embed-text")
+  embedding_model = client.embedding("nomic-embed-text")
   puts "   ✓ Ollama client ready"
   puts "   - Model: nomic-embed-text"
   puts "   - Dimensions: #{embedding_model.ndims}"

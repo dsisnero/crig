@@ -6,32 +6,28 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 13's feature 13C — the image-embedding adapter
-  retires, and the text-adapter retirement is split out** (2026-12-09): Cohere's
-  `ImageEmbeddingModel` was a second implementation of the image wire (its own
-  validation, data URL, POST and decode), so the adapter, the
-  `ImageEmbeddingModel` trait, the `Client#image_embedding_model` door and its
-  fake retire; `Client#image_embedding` is the one way, and the adapter spec's
-  cells are the wire spec's. The text `EmbeddingModel` retirement is registered
-  as its own item below, because its nine adapters carry provider rules that
-  must move into the wires and ~90 call sites move with them. Before it: 13B
-  (one embedding reply, the delta verification), 13A (the named vector-search
-  results, the typestate request, `SqlCondition`'s placeholders), 12E (the media
-  suites, closing Phase 12), 12D, 12C, 12B, 12A, 11D, 11C, 11B, 11A, 10A,
-  9D/9E, 9C, 9B, 9A, 8L/8N.
-- **Current focus:** Phase 13 — the vector-store surface (13A), the embedding
-  reply (13B) and the image-embedding adapter retirement (13C) are complete; the
-  text `EmbeddingModel` adapter retirement is the phase's remaining work.
-- **Next up:** **13D — retire the text `EmbeddingModel` adapters** (the nine
-  per-provider adapters and
-  `Crig::Embeddings::EmbeddingModel`/`EmbeddingModelDyn` onto `driver::Model`,
-  each adapter's provider rules moving onto its wire, with the
-  `EmbeddingClient` door, the client `embeddings` sugar, `client/builder.cr`'s
-  `EmbeddingsClientDyn` and every call site migrated in the same slice); then
-  §14–16 (runtime, release).
-- **Phase status:** Phases 0–12 complete with their deferrals (Phase 9's routed
-  consumers live in Phase 15; Phase 10/11/12 debts live in Phase 13 and 15);
-  Phase 13 is in progress; Phases 14–16 wait.
+- **Last landed:** **Phase 13's feature 13D — the text `EmbeddingModel` adapters
+  are retired, and Phase 13 closes** (2026-12-09): the v0.44 pin has no
+  `EmbeddingModel` trait, and neither does the port — the nine provider adapters
+  (`Ollama`, `Cohere`, `OpenAI`, `Mistral`, `Gemini`, `Together`, `OpenRouter`,
+  `Doubleword`, `VoyageAI`) and the Azure/Copilot/Venice delegations are gone,
+  every embedding-capable client answers the pinned `embedding(model, ndims)`
+  wire door, `EmbeddingsBuilder.new(client.embedding(model))` is the one way to
+  batch, the adapters' provider rules stayed in the wires that already carried
+  them, and the dyn builder names the pinned erased model. Before it: 13C (the
+  Cohere image-embedding adapter), 13B (one embedding reply), 13A (the
+  vector-store surface), 12E (the media suites, closing Phase 12), 12D, 12C,
+  12B, 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
+- **Current focus:** Phase 14 — observe, telemetry, serve and effect (the first
+  open phase; Phase 13 closed with its satellite half registered in the shard
+  repositories).
+- **Next up:** **14A — the observe/telemetry seam** (`observe/`, `telemetry/`,
+  the adapter projections and their recorded corpus), then serve/effect and
+  companion contracts, then Phase 15's SDK decisions and Phase 16's release
+  gate.
+- **Phase status:** Phases 0–13 complete with their deferrals (Phase 9's routed
+  consumers live in Phase 15; #2693's satellite half lives in the shard
+  repositories); Phases 14–16 wait.
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
   (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
 
@@ -61,8 +57,8 @@ checkpoints within a feature, not separate work stages.
 
 ### Pick up here (next session)
 
-**Active checkpoint — 2026-12-08:** Phases 6–12 are complete. What every
-phase 6–12 slice established, in one place: the tree holds one `CallId`
+**Active checkpoint — 2026-12-09:** Phases 6–13 are complete. What every
+phase 6–13 slice established, in one place: the tree holds one `CallId`
 identity, canonical reasoning storage, the native Responses
 socket fold, one structured-output policy, a writer-only `Streaming::Part`, a
 fold-owned bus writer, one indexed writer protocol, one stream vocabulary from
@@ -71,9 +67,10 @@ malformed-call policy, the Chat wire's native body builder and its citation/cost
 corpus, a Copilot wire stored rather than rebuilt, one raw Responses classifier
 behind the HTTP stream, the document and the socket, one `ToolName` carriers
 set, one `Lenient` reply vocabulary with one passthrough merge, one
-`ToolContextError` vocabulary over a document-shaped context, and the pin's
-media constructors on every content enum. Both global guards pass with empty
-pending lists. Per-phase evidence:
+`ToolContextError` vocabulary over a document-shaped context, the pin's media
+constructors on every content enum, the named vector-search results, and one
+embedding path — a wire model behind `Client#embedding`, with no adapters. Both
+global guards pass with empty pending lists. Per-phase evidence:
 [Phase 8](parity/next/openai-family-phase8.md),
 [Phase 7](parity/next/stream-transcript-phase7.md),
 [Phase 6](parity/next/core-storage-phase6-signoff.md), and the Phase 9–12
@@ -84,8 +81,8 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 13D, the text `EmbeddingModel` adapter retirement** (see above).
-Nested effect history Phase 14; missing SDKs Phase 15.
+**Pick up next: 14A, the observe/telemetry seam** (see above). Missing SDKs
+Phase 15.
 
 All four gates and the no-codegen build pass: 779 lint files, 5,539 examples,
 4,066 inventory rows (3,784 ported / 164 divergences / 118 missing; triage
@@ -113,7 +110,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
 | **9–11 — provider families** | **Phases 9–11 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A), the remaining provider surfaces (11B), the Chat compatibility-seam retirement (11C) and the embedding-reply plumbing plus dependency guard (11D) landed |
-| **12–16 — retrieval/runtime/release** | **Phase 12 complete; Phase 13 in progress** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B one embedding reply plus the embeddings/loaders/listing verification; 13C the Cohere image-embedding adapter retired; next the text `EmbeddingModel` adapters, then observation/serve/effect, companion contracts and release signoff |
+| **12–16 — retrieval/runtime/release** | **Phases 12 and 13 complete** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B one embedding reply plus the embeddings/loaders/listing verification; 13C the Cohere image adapter; 13D the text `EmbeddingModel` adapters retired onto `driver::Model`; next Phase 14 (observation/serve/effect), companion contracts and release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
 boundaries. Keep distinct full UInt64 provider JSON/Usage work in Phase 9 and

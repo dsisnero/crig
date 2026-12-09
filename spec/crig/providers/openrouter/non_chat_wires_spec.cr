@@ -59,11 +59,16 @@ describe "OpenRouter non-chat routes on the v0.43 wires" do
     spawn { http_server.listen }
 
     client = openrouter_embedding_client("http://127.0.0.1:#{address.port}/api/v1")
-    model = Crig::Providers::OpenRouter::EmbeddingModel
-      .with_encoding_format(client, "openrouter/embed", 2, Crig::Providers::OpenRouter::EncodingFormat::Float)
-      .user("user-1")
+    wire = client.config.embedding("openrouter/embed", 2)
+      .with_encoding_format(Crig::Providers::OpenAI::EncodingFormat::Float)
+      .with_user("user-1")
+      .with_headers(client.identity_headers)
+    model = Crig::Driver::Model.new(
+      wire,
+      Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))),
+    )
 
-    response = model.embed_texts_with_usage(["hello"])
+    response = model.call(["hello"])
 
     # The operation's fold pairs the vectors with the inputs the request sent.
     response.embeddings.first.document.should eq("hello")
@@ -104,14 +109,14 @@ describe "OpenRouter non-chat routes on the v0.43 wires" do
     spawn { http_server.listen }
 
     client = openrouter_embedding_client("http://127.0.0.1:#{address.port}/api/v1")
-    model = Crig::Providers::OpenRouter::EmbeddingModel.new(client, "openrouter/embed", 0)
+    model = client.embedding("openrouter/embed")
 
     # OpenRouter's quirks state `requires_usage: false`, so this is not a
     # failure the way it is on OpenAI.
-    response = model.embed_texts_with_usage(["hello"])
+    response = model.call(["hello"])
 
     response.usage.is_reported?.should be_false
-    model.max_documents.should eq(1024)
+    model.capabilities.max_documents.should eq(1024)
 
     http_server.close
   end
@@ -160,11 +165,15 @@ describe "OpenRouter non-chat routes on the v0.43 wires" do
     spawn { http_server.listen }
 
     client = openrouter_embedding_client("http://127.0.0.1:#{address.port}/api/v1")
-    model = Crig::Providers::OpenRouter::EmbeddingModel
-      .with_encoding_format(client, "openrouter/embed", 0, Crig::Providers::OpenRouter::EncodingFormat::Base64)
+    wire = client.config.embedding("openrouter/embed", 0)
+      .with_encoding_format(Crig::Providers::OpenAI::EncodingFormat::Base64)
+    model = Crig::Driver::Model.new(
+      wire,
+      Crig::Driver::HttpTransport.new(Crig::HttpClient::Native.new(Crig::HttpClient.origin(client.base_url))),
+    )
 
     error = expect_raises(Crig::ProviderError) do
-      model.embed_texts(["hello"])
+      model.call(["hello"])
     end
     error.kind.should eq(Crig::ErrorKind::Request)
     error.message.to_s.should contain("base64")

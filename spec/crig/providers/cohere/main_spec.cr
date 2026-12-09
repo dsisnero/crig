@@ -10,29 +10,32 @@ describe Crig::Providers::Cohere::Client do
     builder_client.api_key.should eq("dummy-key")
     client.default_headers["authorization"].should eq("Bearer dummy-key")
 
-    english = client.embedding_model(Crig::Providers::Cohere::EMBED_ENGLISH_V3, "search_document")
-    english.model.should eq(Crig::Providers::Cohere::EMBED_ENGLISH_V3)
-    english.ndims.should eq(1024)
-    english.input_type.should eq("search_document")
+    # The pinned door hands out the wire model; the wire states the model, the
+    # width and the input type (upstream `Cohere::embedding`).
+    english = client.embedding(Crig::Providers::Cohere::EMBED_ENGLISH_V3)
+    english.wire.model.should eq(Crig::Providers::Cohere::EMBED_ENGLISH_V3)
+    english.capabilities.ndims.should eq(1024)
+    english.wire.input_type.should eq("search_document")
 
-    custom = client.embedding_model_with_ndims("custom", "search_query", 777)
+    # A caller that wants another input type takes the wire from the config and
+    # names it there (upstream `Embeddings::with_input_type`).
+    custom = client.config.embedding("custom", 777).with_input_type("search_query")
     custom.ndims.should eq(777)
     custom.input_type.should eq("search_query")
   end
 
-  it "builds cohere embeddings builders with input_type-specific helpers" do
+  it "builds embeddings over the wire, with the input type the wire states" do
     client = Crig::Providers::Cohere::Client.new("dummy-key")
 
-    builder = client.embeddings(Crig::SimpleDocument, Crig::Providers::Cohere::EMBED_ENGLISH_V3, "search_document")
+    builder = Crig::Embeddings::EmbeddingsBuilder.new(client.embedding(Crig::Providers::Cohere::EMBED_ENGLISH_V3))
       .simple_document("doc0", "Hello, world!")
-    builder.model.input_type.should eq("search_document")
-    builder.model.ndims.should eq(1024)
+    builder.model.wire.input_type.should eq("search_document")
+    builder.model.capabilities.ndims.should eq(1024)
     builder.documents.map(&.[0].id).should eq(["doc0"])
 
-    custom = client.embeddings_with_ndims("custom-model", "search_query", 333)
+    custom = Crig::Embeddings::EmbeddingsBuilder.new(client.embedding("custom-model", 333))
       .simple_document("doc1", "Goodbye, world!")
-    custom.model.input_type.should eq("search_query")
-    custom.model.ndims.should eq(333)
+    custom.model.capabilities.ndims.should eq(333)
     custom.documents.map(&.[0].id).should eq(["doc1"])
   end
 
@@ -64,14 +67,13 @@ describe Crig::Providers::Cohere::Client do
     spawn { http_server.listen }
 
     client = Crig::Providers::Cohere::Client.new("test-key", "http://127.0.0.1:#{address.port}")
-    model = client.embedding_model(Crig::Providers::Cohere::EMBED_ENGLISH_V3, "search_document")
-    embeddings = model.embed_texts(["alpha", "beta"])
+    response = client.embedding(Crig::Providers::Cohere::EMBED_ENGLISH_V3).call(["alpha", "beta"])
 
-    embeddings.size.should eq(2)
-    embeddings[0].document.should eq("alpha")
-    embeddings[0].vec.should eq([0.1, 0.2])
-    embeddings[1].document.should eq("beta")
-    embeddings[1].vec.should eq([0.3, 0.4])
+    response.embeddings.size.should eq(2)
+    response.embeddings[0].document.should eq("alpha")
+    response.embeddings[0].vec.should eq([0.1, 0.2])
+    response.embeddings[1].document.should eq("beta")
+    response.embeddings[1].vec.should eq([0.3, 0.4])
     requests.first["model"].as_s.should eq(Crig::Providers::Cohere::EMBED_ENGLISH_V3)
     requests.first["input_type"].as_s.should eq("search_document")
     requests.first["texts"].as_a.map(&.as_s).should eq(["alpha", "beta"])
