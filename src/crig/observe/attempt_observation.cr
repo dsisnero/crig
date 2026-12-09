@@ -7,9 +7,9 @@ module Crig
   module Observe
     # What one transport attempt was observed to be (upstream
     # `observe::adapter::AdapterAttempt`, #2502), kept as a value the port can
-    # read instead of a bus event: the request's method and declared route,
-    # the reply's status and request id, the facts a projector read off its
-    # frames, and where the attempt ended.
+    # read instead of a bus event: the request's method and declared route, the
+    # reply's status, allowlisted headers and request id, the facts a projector
+    # read off its frames, and where the attempt ended.
     class AttemptObservation
       # HTTP method the attempt sent.
       getter method : String
@@ -24,6 +24,9 @@ module Crig
       getter status : Int32?
       # The reply's transport request id, when it named one.
       getter request_id : String?
+      # The reply's allowlisted headers, each value scrubbed (upstream's
+      # `response_with_headers` analysis), when the reply arrived.
+      getter headers : Hash(String, String)?
       # Where the attempt failed, when it did.
       getter boundary : AdapterErrorBoundary?
       # Complete frames projected, excluding provider-recognized analysis-only
@@ -41,6 +44,7 @@ module Crig
         @events = [] of AdapterEvent
         @status = nil
         @request_id = nil
+        @headers = nil
         @boundary = nil
         @frames = 0
         @pending_response_id = nil
@@ -52,6 +56,10 @@ module Crig
 
       def request_id=(request_id : String?) : Nil
         @request_id = request_id
+      end
+
+      def headers=(headers : Hash(String, String)?) : Nil
+        @headers = headers
       end
 
       def boundary=(boundary : AdapterErrorBoundary?) : Nil

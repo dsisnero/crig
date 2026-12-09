@@ -123,9 +123,12 @@ module Crig
       value.chars.reject(&.control?).join
     end
 
-    # One usage counter a payload may spell as a number or null (upstream
-    # `observe::lenient_count`): only a non-negative JSON integer is a count;
-    # anything else stays unknown rather than failing the payload.
+    # One usage counter a provider payload may spell as a number or null: only
+    # a non-negative JSON integer is a count; anything else stays unknown rather
+    # than failing the payload. v0.44 dropped the shared `observe::lenient_count`
+    # deserializer for `AdapterUsage` (it derives plain serde now) and each
+    # projector states this rule inline (`Value::as_u64`); the port keeps one
+    # door for them.
     def self.lenient_count(value : JSON::Any?) : UInt64?
       count = value.try(&.as_i?)
       return unless count

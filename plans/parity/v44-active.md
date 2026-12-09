@@ -1,5 +1,38 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 14 is in progress.** Feature 14B lands the `observe/adapter` adoption
+> and near-miss cells. Every one of the pin's eight projections was read against
+> `observe/adapter.rs`; the release's only structural change there is that
+> `lenient_count` left the module (the projectors now state the rule inline, as
+> the port's `Crig::Observe.lenient_count` already did). Two behaviours the
+> recorded corpus names were genuinely missing and are now ported.
+> `Crig::Observe.request_secrets` harvests a request's own credentials — each of
+> `authorization`, `x-api-key`, `api-key` and `x-goog-api-key` whole and as the
+> token after its scheme, plus the URI's userinfo and query secrets, origin-form
+> request targets included — and `ObservingTransport` derives every attempt's
+> secrets from the request it sends, so a projector that forwards a credential
+> is scrubbed without the caller passing one. `Crig::Observe.scrubbed_headers`
+> keeps only a fixed ten-name allowlist of reply headers (`retry-after`,
+> `request-id`, `x-request-id`, `x-goog-*`, the eight `x-ratelimit-*` forms),
+> each value scrubbed, with a cookie, an authentication header and an arbitrary
+> `x-*` never persisted; the reply's headers now ride as the response fact's
+> analysis on success and on failure (upstream `AdapterSlot`'s
+> `response_with_headers`/`fail`), and the value record keeps them. A failed
+> reply also records the status it arrived under, and `AdapterAnalysis` writes
+> both its fields as the pin's derived serde does (`null` where the transport
+> stated nothing, so `{}` stays distinct from no header map). `AdapterUsage`'s
+> reader is the pin's strict rule too: an integer token or null, a count past
+> the signed range kept exact from its own token, and a string/fraction/negative
+> rejected. The layers above it still read a stored trace through `JSON::Any`,
+> so a full-width count cannot round-trip one yet — registered as 14F in
+> `plans/v44.md` and the phase record, not claimed as a divergence. Cells:
+> `spec/crig/observe/adapter_diagnostics_spec.cr`, `adapter_usage_spec.cr` (the
+> strict wire form) and four new cells in
+> `spec/crig/observe/observing_transport_spec.cr`. Ledger: two rows re-pointed,
+> no status change; all 17 `observe/adapter/tests.rs` cells name a port cell.
+> Gates: 780 lint files, 5,556 examples, 4,066 rows. Next: **14C, the serve
+> handler's origin-before-first-item cell**.
+>
 > **Phase 14 is in progress.** Feature 14A lands the telemetry streaming rule
 > (#2724): streaming is a delivery mode, not an operation. `GenAiOperation`'s
 > `ChatStreaming`, `Interactions` and `InteractionsStreaming` stay pinned as

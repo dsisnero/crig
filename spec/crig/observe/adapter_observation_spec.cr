@@ -148,6 +148,13 @@ describe "an adapter observation" do
       %("analysis":{"response_id":"resp-9",) +
       %("headers":{"x-request-id":"req-9"}}}),
     )
+
+    # Both analysis fields are written; null says the transport stated nothing,
+    # which is not the same as an empty header map.
+    AdapterAnalysis.new(headers: {} of String => String).to_json.should eq(
+      %({"response_id":null,"headers":{}}),
+    )
+    AdapterAnalysis.new.to_json.should eq(%({"response_id":null,"headers":null}))
   end
 
   it "round-trips through the action and back" do

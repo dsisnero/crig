@@ -1,8 +1,9 @@
 # Phase 14 — observe, telemetry, serve and effect
 
-Status: **in progress**. Last landed: **14A, the telemetry streaming rule
-(#2724)** (2026-12-09). Next feature: **14B, the `observe/adapter` adoption and
-near-miss cells**. Entry point: [parity.md](../../parity.md) → **Pick up here**.
+Status: **in progress**. Last landed: **14B, the `observe/adapter` adoption and
+near-miss cells** (2026-12-09). Next feature: **14C, the serve handler's
+origin-before-first-item cell**. Entry point: [parity.md](../../parity.md) →
+**Pick up here**.
 
 Upstream: rig-core v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`,
 `vendor/rig/crates/rig-core/src/{observe,telemetry,serve,effect}`. The phase's
@@ -45,12 +46,44 @@ added: `src/test_utils/trace_capture.rs`).
      are ported (missing 118 → 116; the untriaged-marker ratchet in
      `spec/crig/ledger_triage_spec.cr` moved 117 → 115); the `GenAiOperation`
      and `SpanBuilder.new` rows are re-pointed.
-2. **`observe/adapter` adoption and near-miss cells.** The adapter projections
-   (`adapter_event`, `adapter_attempt`, `adapter_verdict`, `adapter_usage`,
-   `adapter_analysis`, `adapter_context`, `adapter_ending`,
-   `adapter_error_boundary`) follow the pinned `observe/adapter.rs`; the
-   recorded corpus is the near-miss set the pin's `observe/adapter/tests.rs`
-   names. Files: `src/crig/observe/adapter*.cr`, `src/crig/observe.cr`.
+2. **`observe/adapter` adoption and near-miss cells** — **landed 14B**. The
+   eight projections (`adapter_event`, `adapter_attempt`, `adapter_verdict`,
+   `adapter_usage`, `adapter_analysis`, `adapter_context`, `adapter_ending`,
+   `adapter_error_boundary`) were read against the pinned `observe/adapter.rs`:
+   the release's only structural change is that `lenient_count` left the module
+   (the projectors state the rule inline), which the port's
+   `Crig::Observe.lenient_count` already mirrors. Two behaviours the corpus
+   named were genuinely missing and are now ported:
+   - `Crig::Observe.request_secrets(request)` (upstream `scrub::request_secrets`):
+     each credential header's value and its token after the scheme
+     (`authorization`, `x-api-key`, `api-key`, `x-goog-api-key`) plus the URI's
+     credentials, origin-form targets included. `ObservingTransport` derives every
+     attempt's secrets from the request it sends, so a projector that forwards a
+     credential is scrubbed without the caller passing it.
+   - `Crig::Observe.scrubbed_headers(headers, secrets)` (upstream `scrub::headers`):
+     the fixed ten-name allowlist, each value scrubbed — `retry-after` kept,
+     a credential echo `[redacted]`, an oversized value `[truncated]`, and a
+     cookie/authorization/arbitrary `x-*` never persisted. The reply's headers
+     now ride as the response fact's analysis on success **and** on failure
+     (upstream `AdapterSlot#response_with_headers` / `fail`), and the value
+     record keeps them.
+   - Files: `src/crig/observe/{request_secrets,scrubbed_headers}.cr`, the
+     `ObservingTransport`/`AttemptObservation` seam, and cells
+     `spec/crig/observe/adapter_diagnostics_spec.cr` plus the new
+     `spec/crig/observe/observing_transport_spec.cr` blocks.
+   - `AdapterAnalysis` now writes both fields as the pin's derived serde does —
+     `response_id` and `headers`, null when the transport stated nothing — so an
+     empty allowlist (`{}`) stays distinguishable from no header map (null).
+   - Corpus state: the pin's 17 `observe/adapter/tests.rs` cells all name a port
+     cell. The closure cells (`stream_terminal_eof_error_and_drop...`,
+     `corrupt_frame_is_evidence...`) are carried by
+     `spec/crig/driver/observed_stream_spec.cr` over the port's own wire; the
+     pin's Gemini-specific event lists and header tables are covered by the
+     projection and diagnostics cells rather than by a Gemini-provider replay.
+     `AdapterUsage`'s own reader is the pin's strict integer-or-null rule; a
+     count past `Int64::MAX` still cannot round-trip a stored trace because the
+     layers above it read through `JSON::Any` — registered below as a work item,
+     not claimed as a divergence.
 3. **`serve/{handler, writer, adapters, layer, recorder}` follow Phase 5's
    one-step fold; `effect/mod.rs`.** The one remaining cell is
    `src/serve/handler/tests.rs::test::a_written_reply_names_its_origin_before_its_first_item`
@@ -67,6 +100,27 @@ added: `src/test_utils/trace_capture.rs`).
    `AssistantContent::Reasoning(reasoning) => reasoning.text`); the port's
    `src/crig/telemetry/semantic_content.cr` currently projects an opaque item as
    nothing. Cover them when the matrix lands, with the pin's JSON shapes.
+
+## Deferred into this phase (from 14B): a full-width usage count in a stored trace
+
+Work item **14F**. Pinned `AdapterUsage` derives serde over `Option<u64>`
+counters, so a stored observation trace holds a count up to `u64::MAX` exactly.
+The port reads that
+trace through `JSON::Any` at every layer — `ObservationTrace#from_json` →
+`Observation` → `Action` → `AdapterObservation` → `AdapterEvent` →
+`AdapterUsage` — and `JSON::Any` holds `Int64`, so a count past the signed range
+cannot round-trip today (it fails while the enclosing event is materialized,
+before `AdapterUsage`'s own reader runs). This is not a divergence and not a
+regression: 14B made `AdapterUsage`'s own reader the pin's strict integer-or-null
+rule (`spec/crig/observe/adapter_usage_spec.cr` pins the full-width and
+refusal cells), and the remaining gap is the JSON::Any seam above it. Port that
+seam to the pull parser (`AdapterUsage`'s reader already is: it keeps the
+original token with `read_raw`, which is how a full-width count stays exact) and
+add a trace round-trip cell with a count of `UInt64::MAX`. Keep
+`spec/crig/observe/adapter_usage_spec.cr`, the "reads every event back" and
+"writes the correlation beside the event" cells in
+`spec/crig/observe/adapter_observation_spec.cr`, and
+`spec/crig/observe/{observation_log,adapter_publication}_spec.cr` green.
 
 ## Deferred into this phase (Phase 6 slice 32): full-width stored effect history
 
@@ -87,7 +141,7 @@ storage slice claims neither.
 - Every `plans/v44.md` Phase 14 item is checked, or its behaviour is registered
   in the phase that owes it.
 - The ledger's three missing rows under `observe/`/`telemetry/`/`serve/` are
-  ported or re-pointed (two telemetry rows closed in 14A; the
+  ported or re-pointed (both telemetry rows closed in 14A; the
   `serve/handler` origin cell remains); `make inventory` passes.
 - `spec/crig/telemetry/**`, `spec/crig/observe/**`, `spec/crig/serve/**` and
   `spec/crig/effect/**` are green, including the equivalence matrix.

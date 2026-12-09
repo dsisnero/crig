@@ -15,11 +15,12 @@ module Crig
       def initialize(@response_id : String? = nil, @headers : Hash(String, String)? = nil)
       end
 
+      # The analysis's wire form (upstream's derived serde): both fields are
+      # written, null where the transport stated nothing — a reader can tell
+      # "no allowlisted header" (`{}`) from "no header map" (null).
       def to_json(json : JSON::Builder) : Nil
         json.object do
-          if response_id = @response_id
-            json.field "response_id", response_id
-          end
+          json.field "response_id", @response_id
           if headers = @headers
             json.field "headers" do
               json.object do
@@ -28,6 +29,8 @@ module Crig
                 end
               end
             end
+          else
+            json.field "headers", nil
           end
         end
       end

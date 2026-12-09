@@ -68,6 +68,8 @@ private class ObserveSpecWire
     @route : String? = nil,
     @projection : Proc(Bytes, JevObserve::ObservationSink, Nil)? = nil,
     @analysis_only : Proc(JevFrame, Bool)? = nil,
+    @resource : String = "https://observe.invalid/v1/things/42",
+    @authorization : String? = nil,
   )
   end
 
@@ -76,8 +78,10 @@ private class ObserveSpecWire
   end
 
   def encode(_request : Op::Request, _mode : JevWire::Mode) : Payload
+    request = HTTP::Request.new("POST", @resource)
+    request.headers["Authorization"] = @authorization.not_nil! if @authorization
     encoded = JevWire::Encoded.new(
-      HTTP::Request.new("POST", "https://observe.invalid/v1/things/42"),
+      request,
       Crig::HttpClient::Framing::Whole,
     )
     if route = @route
@@ -107,6 +111,7 @@ private class ObserveSpecInner
     @status : Int32? = 200,
     @request_id : String? = "req-1",
     @failure : Crig::ProviderError? = nil,
+    @headers : HTTP::Headers? = nil,
   )
   end
 
@@ -117,13 +122,13 @@ private class ObserveSpecInner
     if failure = @failure
       JevWire::Opening(JevFrame).failed(failure)
     else
-      JevWire::Opening(JevFrame).ready(
-        JevWire::Opened(JevFrame).new(
-          @frames,
-          request_id: @request_id,
-          status: @status,
-        )
+      opened = JevWire::Opened(JevFrame).new(
+        @frames,
+        request_id: @request_id,
+        status: @status,
       )
+      opened = opened.with_http(@status.not_nil!, @headers.not_nil!) if @headers
+      JevWire::Opening(JevFrame).ready(opened)
     end
   end
 end
@@ -231,7 +236,9 @@ describe Crig::Observe::ObservingTransport do
     end
 
     attempt = transport.attempts.first
-    attempt.status.should be_nil
+    # The failure still states the status it arrived under (upstream
+    # `AdapterSlot::fail` records the response boundary before the ending).
+    attempt.status.should eq(400)
     attempt.boundary.should eq(JevObserve::AdapterErrorBoundary::ProviderResponse)
 
     usage = attempt.events.find(&.kind.usage?).not_nil!
@@ -291,5 +298,111 @@ describe Crig::Observe::ObservingTransport do
 
     opening.open
     transport.attempts.size.should eq(1)
+  end
+
+  # A reply's headers are analysis, not semantics: only a fixed set of names is
+  # kept, each value scrubbed, so a cookie or an arbitrary `x-*` header never
+  # reaches a trace (upstream `provider_metadata_and_headers_are_scrubbed...`).
+  it "keeps the reply's allowlisted headers, scrubbed, on an unobserved send" do
+    reply = HTTP::Headers{
+      "Retry-After"              => "2",
+      "X-Request-Id"             => "secret-token",
+      "X-RateLimit-Reset-Tokens" => "x" * 4096,
+      "Set-Cookie"               => "secret-token",
+      "Authorization"            => "secret-token",
+    }
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))], headers: reply)
+    transport = JevObserve::ObservingTransport.new(inner)
+
+    # The secret is the request's own credential, echoed back in a header: a
+    # reply's allowlisted header cannot be read without the send.
+    observe_model(transport, ObserveSpecWire.new(authorization: "Bearer secret-token"))
+
+    transport.attempts.first.headers.not_nil!.should eq({
+      "retry-after"              => "2",
+      "x-request-id"             => "[redacted]",
+      "x-ratelimit-reset-tokens" => "[truncated]",
+    })
+  end
+
+  it "publishes the reply's allowlisted headers as the response fact's analysis" do
+    reply = HTTP::Headers{"Retry-After" => "2", "X-Request-Id" => "secret-token"}
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))], headers: reply)
+    transport = JevObserve::ObservingTransport.new(inner)
+    log = JevObserve::ObservationLog.new
+    context = JevObserve::AdapterContext.new(log, JevObserve::Subject.scoped("run-1"), "call-1")
+
+    Crig::Driver::Model.new(ObserveSpecWire.new(projection: observe_projection, authorization: "Bearer secret-token"), transport)
+      .call_observed("request", context)
+
+    response = adapter_facts(log).find { |fact| fact.event.kind.response? }.not_nil!
+    response.analysis.try(&.headers).should eq({
+      "retry-after"  => "2",
+      "x-request-id" => "[redacted]",
+    })
+    transport.attempts.should be_empty
+  end
+
+  # The credentials a request carried are its own: the transport harvests them,
+  # so a projector that forwards one is scrubbed without being told the secret.
+  it "scrubs the credentials the request itself carried" do
+    inner = ObserveSpecInner.new([JevFrame.text(%({"done":true}))])
+    transport = JevObserve::ObservingTransport.new(inner)
+    log = JevObserve::ObservationLog.new
+    context = JevObserve::AdapterContext.new(log, JevObserve::Subject.scoped("run-1"), "call-1")
+    wire = ObserveSpecWire.new(
+      resource: "https://observe.invalid/v1/things/42?key=query-secret",
+      authorization: "Bearer header-secret",
+      projection: ->(_payload : Bytes, sink : JevObserve::ObservationSink) do
+        sink.provider(JevObserve::AdapterVerdict.new(model: sink.scrub("header-secret")))
+        sink.provider(JevObserve::AdapterVerdict.new(detail: sink.scrub("query-secret")))
+      end,
+    )
+
+    Crig::Driver::Model.new(wire, transport).call_observed("request", context)
+
+    verdicts = adapter_facts(log).select(&.event.kind.provider?).compact_map(&.event.verdict)
+    verdicts.map(&.model).should eq(["[redacted]", nil])
+    verdicts.last.detail.should eq("[redacted]")
+    log.trace.to_json.should_not contain("header-secret")
+    log.trace.to_json.should_not contain("query-secret")
+  end
+
+  it "records a failed reply's status and allowlisted headers" do
+    reply = HTTP::Headers{"Retry-After" => "2", "X-Request-Id" => "secret-token"}
+    failure = Crig::ProviderError.from_http_response(429, %({"usage":{"output_tokens":1}}))
+      .with_response_headers(reply)
+    inner = ObserveSpecInner.new(failure: failure)
+    transport = JevObserve::ObservingTransport.new(inner)
+    log = JevObserve::ObservationLog.new
+    context = JevObserve::AdapterContext.new(log, JevObserve::Subject.scoped("run-1"), "call-1")
+
+    expect_raises(Crig::ProviderError) do
+      Crig::Driver::Model.new(
+        ObserveSpecWire.new(projection: observe_projection, authorization: "Bearer secret-token"),
+        transport,
+      ).call_observed("request", context)
+    end
+
+    facts = adapter_facts(log)
+    response = facts.find { |fact| fact.event.kind.response? }.not_nil!
+    response.event.http_status.should eq(429)
+    response.analysis.try(&.headers).should eq({
+      "retry-after"  => "2",
+      "x-request-id" => "[redacted]",
+    })
+    # The failure is still reported, and the body it carried was projected.
+    facts.last.event.ending.not_nil!.kind.error?.should be_true
+    facts.any? { |fact| fact.event.kind.usage? }.should be_true
+  end
+end
+
+# The adapter facts a log holds, in order.
+private def adapter_facts(log : JevObserve::ObservationLog) : Array(JevObserve::AdapterObservation)
+  log.trace.observations.map do |observation|
+    action = observation.action
+    raise "not an adapter fact" unless action.kind.adapter?
+
+    action.adapter.as(JevObserve::AdapterObservation)
   end
 end

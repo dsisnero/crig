@@ -5,14 +5,17 @@ require "../wire/encoded"
 require "../wire/opened"
 require "../wire/transport"
 require "./attempt_observation"
+require "./request_secrets"
+require "./scrubbed_headers"
 
 module Crig
   module Observe
     # A transport decorator that records what each send observed (upstream
     # `AdapterSlot`/`AdapterAttempt` over `driver::HttpTransport`, #2502): the
-    # request's declared route, the reply's status and request id, the facts
-    # its wire's projector reads off every framed payload, and where a failure
-    # was read. The inner transport's reply is handed on unchanged.
+    # request's declared route and credentials, the reply's status and
+    # allowlisted headers, its request id, the facts its wire's projector reads
+    # off every framed payload, and where a failure was read. The inner
+    # transport's reply is handed on unchanged.
     #
     # A send the exchange names an `AdapterContext` for *publishes*: the transport
     # opens the attempt from that context and every fact — the reply's status, the
@@ -55,7 +58,7 @@ module Crig
         route : String,
         observation : Crig::Observe::AdapterContext? = nil,
       ) : Crig::Wire::Opened(Crig::HttpClient::WireFrame)
-        attempt = AttemptObservation.new(method, route, @secrets)
+        attempt = AttemptObservation.new(method, route, @secrets + Crig::Observe.request_secrets(payload.request))
         # An observed send publishes as it happens; only a send nobody observes is
         # kept as a value here.
         @attempts << attempt unless observation
@@ -66,8 +69,12 @@ module Crig
           attempt.adapter = adapter
           opened = opening.open
           attempt.status = opened.status
-          if (status = opened.status) && (adapter = attempt.adapter)
-            adapter.response(status)
+          if status = opened.status
+            # The reply's allowlisted headers are analysis: volatile diagnostics
+            # a comparison strips, never semantics.
+            headers = opened.headers.try { |reply| Crig::Observe.scrubbed_headers(reply, attempt.secrets) }
+            attempt.headers = headers
+            adapter.try(&.response(status, headers))
           end
           attempt.request_id = opened.request_id
           # The reply's frames are projected; every fact the inner transport
@@ -75,9 +82,27 @@ module Crig
           opened.with_frames(Projected.new(opened.frames, payload, attempt))
         rescue error : Crig::ProviderError
           attempt.boundary = error.boundary
+          record_failure_response(error, attempt)
           project_failure(error, payload, attempt)
           raise error
         end
+      end
+
+      # A failed reply is still a reply: when the failure carries the status it
+      # arrived under, the attempt records that boundary fact — with the
+      # allowlisted headers — before the error is reported
+      # (upstream `AdapterSlot::fail`).
+      private def record_failure_response(
+        error : Crig::ProviderError,
+        attempt : AttemptObservation,
+      ) : Nil
+        status = error.provider_response_status
+        return unless status
+
+        attempt.status = status
+        headers = error.provider_response_headers.try { |reply| Crig::Observe.scrubbed_headers(reply, attempt.secrets) }
+        attempt.headers = headers
+        attempt.adapter.try(&.response(status, headers))
       end
 
       # A failed reply's body is still observed: project it frame by frame, so
