@@ -110,7 +110,7 @@ private class LayerPolicyProbe < Crig::Serve::Intercept
     @label : String,
     @seen = [] of String,
     @before : Proc(LayerKind, LayerDecision) = ->(_kind : LayerKind) { LayerDecision.proceed },
-    @after : Proc(LayerAnswer, LayerVerdict) = ->(_answer : LayerAnswer) { LayerVerdict.keep },
+    @after : Proc(LayerAnswer, LayerVerdict) = ->(_answer : LayerAnswer) : LayerVerdict { LayerVerdict.keep },
   )
   end
 
@@ -332,7 +332,7 @@ describe "a layer's verdicts" do
     dispatch = LayerDispatch.new(LayerId.from_raw(7_u64), false).with_observer(tap)
     replacer = LayerPolicyProbe.new(
       "replacer",
-      after: ->(_answer : LayerAnswer) {
+      after: ->(_answer : LayerAnswer) : LayerVerdict {
         LayerVerdict.replace(Crig::Effect::Outcome.custom(JSON.parse(%("replaced"))))
       },
     )
@@ -354,7 +354,7 @@ describe "a layer's verdicts" do
     folded = nil.as(LayerAnswer?)
     watcher = LayerPolicyProbe.new(
       "fold",
-      after: ->(answer : LayerAnswer) {
+      after: ->(answer : LayerAnswer) : LayerVerdict {
         folded = answer
         LayerVerdict.keep
       },
@@ -379,7 +379,7 @@ describe "a layer's verdicts" do
   it "follows a streamed answer with the error a layer replaces it with" do
     cut = LayerPolicyProbe.new(
       "cut",
-      after: ->(_answer : LayerAnswer) {
+      after: ->(_answer : LayerAnswer) : LayerVerdict {
         LayerVerdict.replace(Crig::ErrorReport.new(Crig::ErrorKind::Cancelled, "the program stops"))
       },
     )
@@ -401,7 +401,7 @@ describe "a layer's verdicts" do
   it "refuses to replace a streamed answer with another answer" do
     swap = LayerPolicyProbe.new(
       "swap",
-      after: ->(_answer : LayerAnswer) {
+      after: ->(_answer : LayerAnswer) : LayerVerdict {
         LayerVerdict.replace(Crig::Effect::Outcome.custom(JSON.parse(%("late"))))
       },
     )
@@ -436,15 +436,27 @@ describe "a layer's vocabulary" do
   end
 
   it "writes and reads a verdict" do
+    # The variants are the pin's enum arms, chosen by the `verdict` tag.
     LayerVerdict.keep.to_json.should eq(%({"verdict":"keep"}))
-    LayerVerdict.from_json(%({"verdict":"keep"})).kind.keep?.should be_true
+    LayerVerdict.from_json(%({"verdict":"keep"})).should be_a(LayerVerdict::Keep)
 
     replaced = LayerVerdict.replace(Crig::Effect::Outcome.custom(JSON.parse(%({"k":1}))))
     replaced.to_json.should eq(%({"verdict":"replace","Ok":{"outcome":"custom","payload":{"k":1}}}))
-    LayerVerdict.from_json(replaced.to_json).replacement.try(&.as(Crig::Effect::Outcome)).should_not be_nil
+    restored = LayerVerdict.from_json(replaced.to_json)
+    restored.should be_a(LayerVerdict::Replace)
+    restored.as(LayerVerdict::Replace).replacement
+      .as(Crig::Effect::Outcome).custom.should eq(JSON.parse(%({"k":1})))
 
     refused = LayerVerdict.replace(Crig::ErrorReport.new(Crig::ErrorKind::Denied, "no"))
-    LayerVerdict.from_json(refused.to_json).replacement
-      .try(&.as(Crig::ErrorReport)).try(&.kind).should eq(Crig::ErrorKind::Denied)
+    LayerVerdict.from_json(refused.to_json).as(LayerVerdict::Replace).replacement
+      .as(Crig::ErrorReport).kind.should eq(Crig::ErrorKind::Denied)
+
+    # A replacement carries exactly one side.
+    expect_raises(Exception) { LayerVerdict.from_json(%({"verdict":"replace"})) }
+    expect_raises(Exception) do
+      LayerVerdict.from_json(
+        %({"verdict":"replace","Ok":{"outcome":"custom"},"Err":{"kind":"denied","message":"no"}}),
+      )
+    end
   end
 end

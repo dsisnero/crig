@@ -106,14 +106,12 @@ module Crig
         unless dispatch.stream?
           answer = reply.into_outcome(folded)
           verdict = @intercept.after(id, kind, answer)
-          case verdict.kind
-          in .keep?
-            return Reply.answered(answer)
-          in .replace?
-            replacement = verdict.replacement
+          # A replacement reaches the consumer; a keep is the handler's answer.
+          if verdict.is_a?(Verdict::Replace)
             dispatch.replacement!(name)
-            return Reply.answered(replacement || answer)
+            return Reply.answered(verdict.replacement)
           end
+          return Reply.answered(answer)
         end
 
         Reply.stream(LayerStream.new(reply.into_stream, @intercept, id, kind, folded, dispatch))

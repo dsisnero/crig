@@ -10,6 +10,10 @@ module Crig
     # as `nil`. Summing keeps a part only when every side has it; the total always
     # sums. A catalog-priced cost (`Catalog::Pricing`) has every part set, and
     # prices a cache rate the catalog does not list at the input rate.
+    #
+    # The wire form is the pin's derive: the parts are omitted when unknown and
+    # `total` is always written, because the pin's `total` is a plain `f64` — so
+    # a document without one is not a cost and fails to parse.
     struct Cost
       include JSON::Serializable
 
@@ -108,57 +112,6 @@ module Crig
         return if lhs.nil? || rhs.nil?
 
         lhs + rhs
-      end
-
-      # Report each part the source knew; an unknown part is omitted and
-      # `total` is always written (upstream `skip_serializing_if = "Option::is_none"`).
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          write_part(json, "input", @input)
-          write_part(json, "output", @output)
-          write_part(json, "cache_read", @cache_read)
-          write_part(json, "cache_write", @cache_write)
-          json.field("total", @total)
-        end
-      end
-
-      private def write_part(json : JSON::Builder, key : String, value : Float64?) : Nil
-        json.field(key, value) if value
-      end
-
-      # A cost's parts are optional on the wire; its total is required, so a
-      # document without one is not a cost.
-      def self.new(pull : JSON::PullParser)
-        input = nil
-        output = nil
-        cache_read = nil
-        cache_write = nil
-        total = nil
-
-        pull.read_object do |key|
-          case key
-          when "input"       then input = read_number(pull)
-          when "output"      then output = read_number(pull)
-          when "cache_read"  then cache_read = read_number(pull)
-          when "cache_write" then cache_write = read_number(pull)
-          when "total"       then total = read_number(pull)
-          else                    pull.skip
-          end
-        end
-
-        raise JSON::ParseException.new("Cost: missing \"total\"", pull.line_number, pull.column_number) if total.nil?
-
-        new(total: total, input: input, output: output, cache_read: cache_read, cache_write: cache_write)
-      end
-
-      # A price is a JSON number, and a whole one (`1`, `0`) is as valid as `1.0`.
-      private def self.read_number(pull : JSON::PullParser) : Float64
-        case pull.kind
-        when .int?   then pull.read_int.to_f64
-        when .float? then pull.read_float
-        else
-          raise JSON::ParseException.new("Cost: expected a number", pull.line_number, pull.column_number)
-        end
       end
     end
   end

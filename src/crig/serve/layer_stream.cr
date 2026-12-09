@@ -84,10 +84,8 @@ module Crig
       private def decide(answer : Crig::Effect::Outcome | Crig::ErrorReport) : Nil
         @decided = true
         verdict = @intercept.after(@id, @kind, answer)
-        case verdict.kind
-        in .keep?
-          # The consumer keeps reading what the handler published.
-        in .replace?
+        # A keep leaves the consumer reading what the handler published.
+        if verdict.is_a?(Verdict::Replace)
           name = @intercept.name
           @dispatch.replacement!(name)
           replacement = verdict.replacement

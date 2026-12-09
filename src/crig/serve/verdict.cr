@@ -1,6 +1,7 @@
 require "json"
 require "../effect/outcome"
 require "../error_report"
+require "../provider_error"
 
 module Crig
   module Serve
@@ -11,74 +12,68 @@ module Crig
     # handler's own. Over a streaming dispatch the events were already delivered
     # as they came, so only a failure can replace the answer there: a replacement
     # *answer* reaches the consumer as an `internal` failure naming the layer.
-    struct Verdict
-      enum Kind
-        # The consumer receives what the handler answered.
-        Keep
-        # The consumer receives this instead.
-        Replace
-      end
+    #
+    # The variants are the pin's enum arms — one type each, chosen by the wire's
+    # `verdict` tag (`use_json_discriminator`), and `Replace`'s answer is the
+    # externally tagged `Result` upstream carries (`{"Ok": …}` / `{"Err": …}`).
+    abstract class Verdict
+      include JSON::Serializable
 
-      getter kind : Kind
-      # `Replace`: the answer the consumer receives — an outcome, or the report of
-      # the failure it is replaced with (upstream's `Result`).
-      getter replacement : (Crig::Effect::Outcome | Crig::ErrorReport)?
-
-      private def initialize(
-        @kind : Kind,
-        @replacement : (Crig::Effect::Outcome | Crig::ErrorReport)? = nil,
-      )
-      end
+      use_json_discriminator "verdict", {keep: Keep, replace: Replace}
 
       # Keep the handler's answer.
-      def self.keep : self
-        new(Kind::Keep)
+      def self.keep : Verdict
+        Keep.new
       end
 
       # Replace the handler's answer with `answer`.
-      def self.replace(answer : Crig::Effect::Outcome | Crig::ErrorReport) : self
-        new(Kind::Replace, replacement: answer)
-      end
-
-      # The variant's tag on the wire.
-      def to_wire : String
-        case @kind
-        in .keep?    then "keep"
-        in .replace? then "replace"
+      def self.replace(answer : Crig::Effect::Outcome | Crig::ErrorReport) : Verdict
+        case answer
+        in Crig::ErrorReport then Replace.new(err: answer)
+        in Crig::Effect::Outcome
+          Replace.new(ok: answer)
         end
       end
 
-      # The verdict's wire form: the tag, then the replacement as the externally
-      # tagged `Result` upstream's `Replace` carries (`{"Ok": …}`/`{"Err": …}`)
-      # beside it.
-      def to_json(json : JSON::Builder) : Nil
-        json.object do
-          json.field "verdict", to_wire
-          if answer = @replacement
-            json.field(answer.is_a?(Crig::ErrorReport) ? "Err" : "Ok") do
-              answer.to_json(json)
-            end
-          end
+      # The consumer receives what the handler answered.
+      class Keep < Verdict
+        @[JSON::Field(key: "verdict")]
+        getter verdict : String
+
+        def initialize(@verdict : String = "keep")
         end
       end
 
-      def self.new(pull : JSON::PullParser) : self
-        value = JSON::Any.new(pull).as_h
-        tag = value["verdict"]?.try(&.as_s?)
-        raise Crig::ProviderError.response("A verdict requires its verdict tag") if tag.nil?
+      # The consumer receives this instead: an outcome, or the report of the
+      # failure it is replaced with (upstream's `Result`). Exactly one is set.
+      class Replace < Verdict
+        @[JSON::Field(key: "verdict")]
+        getter verdict : String
+        # `Ok`: the answer the consumer receives.
+        @[JSON::Field(key: "Ok", emit_null: false)]
+        getter ok : Crig::Effect::Outcome?
+        # `Err`: the failure the consumer reads instead.
+        @[JSON::Field(key: "Err", emit_null: false)]
+        getter err : Crig::ErrorReport?
 
-        case tag
-        when "keep" then keep
-        when "replace"
-          if ok = value["Ok"]?
-            replace(Crig::Effect::Outcome.from_json(ok.to_json))
-          elsif err = value["Err"]?
-            replace(Crig::ErrorReport.from_json(err.to_json))
-          else
-            raise Crig::ProviderError.response("A replacement verdict carries Ok or Err")
-          end
-        else
-          raise JSON::ParseException.new("Unknown verdict: #{tag.inspect}", 0, 0)
+        def initialize(
+          @ok : Crig::Effect::Outcome? = nil,
+          @err : Crig::ErrorReport? = nil,
+          @verdict : String = "replace",
+        )
+        end
+
+        # A replacement carries its outcome or its failure, never both and never
+        # neither (`after_initialize` runs for a parsed verdict as well).
+        def after_initialize
+          return unless @ok.nil? == @err.nil?
+
+          raise Crig::ProviderError.response("A replacement verdict carries Ok or Err")
+        end
+
+        # The answer the consumer receives instead.
+        def replacement : Crig::Effect::Outcome | Crig::ErrorReport
+          @ok || @err || raise Crig::ProviderError.response("A replacement verdict carries Ok or Err")
         end
       end
     end

@@ -62,10 +62,13 @@ describe Crig::Completion::Cost do
     Crig::Completion::Cost.from_json(split.to_json).should eq(split)
   end
 
+  # `total` is a plain `f64` in the pin's derive, so a document without one is
+  # not a cost. The stdlib derive reports which field it could not read.
   it "refuses a cost with no total" do
-    expect_raises(JSON::ParseException) do
+    error = expect_raises(JSON::SerializableError) do
       Crig::Completion::Cost.from_json(%({"input":1.0}))
     end
+    error.message.not_nil!.should contain("total")
   end
 end
 

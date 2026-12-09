@@ -118,7 +118,7 @@ private class PullProbe < PullPolicy
   def initialize(
     @label : String,
     @before : Proc(PullKind, PullDecision) = ->(_kind : PullKind) { PullDecision.proceed },
-    @after : Proc(PullAnswerValue, PullVerdict) = ->(_answer : PullAnswerValue) { PullVerdict.keep },
+    @after : Proc(PullAnswerValue, PullVerdict) = ->(_answer : PullAnswerValue) : PullVerdict { PullVerdict.keep },
     @gate : Channel(Nil)? = nil,
     @calls : PullCounter? = nil,
   )
@@ -236,7 +236,7 @@ describe "the returned-reply boundary" do
     inner = PullProbe.new(
       "inner",
       before: ->(_kind : PullKind) { PullDecision.patch(pull_kind(pull_custom(%("inner")))) },
-      after: ->(_answer : PullAnswerValue) {
+      after: ->(_answer : PullAnswerValue) : PullVerdict {
         PullVerdict.replace(PullOutcome.custom(pull_custom(%("replacement"))))
       },
     )
@@ -284,7 +284,7 @@ describe "the returned-reply boundary" do
       calls = PullCounter.new
       blocker = PullProbe.new(
         "gate",
-        after: ->(_answer : PullAnswerValue) {
+        after: ->(_answer : PullAnswerValue) : PullVerdict {
           PullVerdict.replace(Crig::ErrorReport.new(Crig::ErrorKind::Denied, "replacement"))
         },
         gate: gate,
@@ -351,7 +351,7 @@ describe "the returned-reply boundary" do
     image = PullImage.new
     replacer = PullProbe.new(
       "cut",
-      after: ->(_answer : PullAnswerValue) {
+      after: ->(_answer : PullAnswerValue) : PullVerdict {
         PullVerdict.replace(Crig::ErrorReport.new(Crig::ErrorKind::Denied, "replacement"))
       },
     )
