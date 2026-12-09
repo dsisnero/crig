@@ -12,7 +12,7 @@ mount | grep extreme_ssd     # must show diskNsM on /Volumes/extreme_ssd
 git status --short           # only .env.enc.json and shard.lock, never staged
 git log --oneline -3         # the last completed feature commit
 make format && CRYSTAL_CACHE_DIR=/private/tmp/crig-gate-cache make lint test
-make inventory               # green: 4,066 rows (3,614 ported / 285 missing)
+make inventory               # green: 4,066 rows
 ```
 
 An `Input/output error`, a `Device not configured` mid-run (a lint that dies on
@@ -70,6 +70,15 @@ A RAM cache is an off-repo-volume alternative when system space is exhausted:
 create a fresh RAM device, format only that newly returned device, and detach
 that same device after all compiler/test processes finish. Do not reuse a saved
 device number from a prior session.
+
+**A second exhaustion (13D, 2026-12-09).** The system volume hit 100% (267 MiB
+free) and two full-suite runs were lost: one sat at **0% CPU** for 23 minutes
+(a disk-full stall looks exactly like the volume-out stall above — check
+`df -h /System/Volumes/Data` before deciding a run is hung), and one failed
+three probe-building cells with linker/`No space left on device` errors. The
+caches under `/private/tmp` were under 0.6 GB; clearing unrelated user caches
+(`~/Library/Caches/com.openai.codex`, 3 GB) restored 5 GiB and the suite passed.
+Check free space *before* starting a full run, not after it fails.
 
 Two artifacts of a past outage are expected and are **not** problems: a
 `temp.broken/` directory at the checkout root (a filesystem-damaged
