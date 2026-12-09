@@ -149,6 +149,11 @@ module Crig
         if Crig::Telemetry.declares_field?(metadata, GEN_AI_REQUEST_STREAM)
           record_streaming(current)
         end
+        # The request's opted-in system instructions reach the parent too (the
+        # field is one an adopted parent must declare).
+        if instructions = @system_instructions
+          current.record_field(GEN_AI_SYSTEM_INSTRUCTIONS, instructions)
+        end
         current
       end
     end

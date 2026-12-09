@@ -116,6 +116,28 @@ describe Crig::Telemetry::SpanBuilder do
     recorded.should contain({"gen_ai.request.model", "gpt-5"})
   end
 
+  # The request's opted-in system instructions reach an adopted parent too: the
+  # field is one a completion parent must declare, so a runtime that enabled
+  # content telemetry sees them on its own span (upstream
+  # `adopt_completion_parent`).
+  it "records opted-in system instructions on an adopted parent" do
+    registry = RecordingRegistry.new
+
+    Tracing::Subscriber.with_default(registry) do
+      parent = Tracing::Span.new(
+        completion_parent_metadata(Crig::Telemetry::COMPLETION_PARENT_REQUIRED_FIELDS)
+      )
+      parent.in_scope do
+        SpanBuilder.new("openai", "gpt-5", GenAiOperation::Chat)
+          .system_instructions("follow policy", true)
+          .build
+      end
+    end
+
+    recorded = registry.records.map { |(_id, field, value)| {field, value} }
+    recorded.should contain({"gen_ai.system_instructions", %([{"type":"text","content":"follow policy"}])})
+  end
+
   it "does not adopt a marker span missing a required field" do
     registry = Tracing::Registry.new
 

@@ -90,11 +90,11 @@ module Crig
         in .tool_call?
           tool_call_part(json, part.tool_call)
         in .reasoning?
-          reasoning_parts(json, part.reasoning)
+          reasoning_part(json, part.reasoning)
         in .image?
           image_part(json, part.image)
         in .opaque?
-          nil # Provider-only items have no semantic content.
+          opaque_part(json, part.opaque)
         end
       end
 
@@ -145,12 +145,27 @@ module Crig
         end
       end
 
-      private def self.reasoning_parts(json : JSON::Builder, reasoning : Crig::Completion::Reasoning?) : Nil
+      # One canonical reasoning block: its text, stated once (upstream
+      # `TelemetryPart::Reasoning { content: reasoning.text }`). The provider's
+      # own parts live in its item, never in telemetry.
+      private def self.reasoning_part(json : JSON::Builder, reasoning : Crig::Completion::Reasoning?) : Nil
         return unless reasoning
 
         json.object do
           json.field "type", "reasoning"
           json.field "content", reasoning.text
+        end
+      end
+
+      # A provider-only item, named by its `type` and nothing else: its payload
+      # is the provider's, not content (upstream `opaque_part`), and an item that
+      # names no type is `unknown`.
+      private def self.opaque_part(json : JSON::Builder, opaque : Crig::Completion::Opaque?) : Nil
+        return unless opaque
+
+        json.object do
+          json.field "type", "opaque"
+          json.field "kind", opaque.kind || "unknown"
         end
       end
 

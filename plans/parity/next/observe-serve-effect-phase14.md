@@ -1,9 +1,8 @@
 # Phase 14 — observe, telemetry, serve and effect
 
-Status: **in progress**. Last landed: **14C, the serve handler's
-origin-before-first-item cell** (2026-12-09). Next feature: **14D, the telemetry
-equivalence matrix**. Entry point: [parity.md](../../parity.md) →
-**Pick up here**.
+Status: **in progress**. Last landed: **14D, the telemetry equivalence matrix**
+(2026-12-09). Next feature: **14E, the full-width stored effect history carried
+from Phase 6**. Entry point: [parity.md](../../parity.md) → **Pick up here**.
 
 Upstream: rig-core v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`,
 `vendor/rig/crates/rig-core/src/{observe,telemetry,serve,effect}`. The phase's
@@ -100,16 +99,28 @@ added: `src/test_utils/trace_capture.rs`).
      `reply_spec.cr`, the observer's `origin` in `observe_spec.cr`, and the
      re-pointed erased-handler count. The ledger's last missing `serve/` row is
      closed (missing 116 → 115; the untriaged-marker ratchet 115 → 114).
-4. **`telemetry/equivalence_tests.rs` as the equivalence matrix** between the
-   port's spans and the pin's: one cell per operation × delivery mode × adopted
-   or fresh span, asserting the span name, the standard operation, the stream
-   flag and the usage/content fields the pin records. The content half still
-   owes two projections `telemetry/mod.rs` gained while streaming collapsed:
-   `TelemetryPart::Opaque` (`{"type":"opaque","kind":<the item's type>}`,
-   upstream `opaque_part`) and the reasoning part's `text` (upstream's
-   `AssistantContent::Reasoning(reasoning) => reasoning.text`); the port's
-   `src/crig/telemetry/semantic_content.cr` currently projects an opaque item as
-   nothing. Cover them when the matrix lands, with the pin's JSON shapes.
+4. **`telemetry/equivalence_tests.rs` as the equivalence matrix** — **landed
+   14D**:
+   - `spec/crig/telemetry/equivalence_matrix_spec.cr` carries the pin's 35 cases,
+     one JSON line each: every completion operation (including the three
+     deprecated variants) × plain/streamed × fresh/adopted-with-system, the
+     ambient child, the five modality spans, a modality span under a parent, the
+     three operation folds plus transcription, and the span combinator on a
+     native response. Each line pins the span's name, target, parent, declared
+     fields and every recorded value; the pin's table and the port's differ only
+     in the target names (`crig::…`).
+   - `spec/support/trace_capture.cr` is the capture the table reads through: the
+     pin's `test_utils::TraceCapture` (spans with their initial values, later
+     records, parent names, typed JSON values, summary, warnings, `values_of`,
+     `clear`), as a `MockSubscriber` subclass with a current-span stack rather
+     than a `tracing-subscriber` layer over a registry.
+   - The release's content half, both ported in 14D:
+     `TelemetryPart::Opaque` (an opaque output part is `{"type":"opaque","kind":
+     <its type>}`, `unknown` when it names none) and the reasoning part's single
+     `text` (already the port's shape; the cell now says why).
+   - The matrix found and closed a real gap: an **adopted completion parent did
+     not record the request's opted-in system instructions**. It is recorded now,
+     with its own cell in `spec/crig/telemetry/span_builder_spec.cr`.
 
 ## Deferred into this phase (from 14B): a full-width usage count in a stored trace
 

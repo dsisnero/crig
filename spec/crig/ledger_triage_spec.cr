@@ -430,7 +430,9 @@ require "../spec_helper"
 # Then 117 -> 115 with 14A: the telemetry streaming rule ported
 # `SpanBuilder#streaming` and the adopted-parent operation/stream-flag cell.
 # Then 115 -> 114 with 14C: the written reply's origin-before-first-item cell.
-private LEDGER_UNTRIAGED_LIMIT = 114
+# Then 114 -> 93 with 14D: the trace capture the equivalence matrix reads
+# through (`spec/support/trace_capture.cr`), which the pin's test_utils named.
+private LEDGER_UNTRIAGED_LIMIT = 93
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

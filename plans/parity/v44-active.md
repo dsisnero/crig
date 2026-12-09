@@ -1,5 +1,28 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 14 is in progress.** Feature 14D lands the telemetry equivalence
+> matrix and the release's two remaining content projections. The pin's
+> `equivalence_tests.rs` is a table of 35 canonical-span cases — every completion
+> operation (the three deprecated variants included) × plain/streamed ×
+> fresh/adopted-with-system, the ambient child, five modality spans, a modality
+> span under a parent, the three operation folds plus transcription, and the span
+> combinator on a native response — each stating the span's name, target, parent,
+> declared fields and every recorded value. The port now pins that table as one
+> JSON line per case, differing only in its target names (`crig::…`), read
+> through a ported `TraceCapture` (`spec/support/trace_capture.cr`: typed JSON
+> values, initial + later records, parent names, `summary`, `values_of`,
+> `warnings`, `clear`) built on a `MockSubscriber` with a current-span stack
+> rather than a `tracing-subscriber` layer over a registry. Content half: an
+> opaque output part is `{"type":"opaque","kind":<its type>}` (`unknown` when it
+> names none), and the reasoning part states its single `text` — both as the pin
+> projects them. The matrix earned its keep immediately: it caught that an
+> **adopted completion parent dropped the request's opted-in system
+> instructions**; the builder records them now, with its own cell. Ledger: the
+> equivalence row and the 21 `test_utils::TraceCapture` rows are ported (missing
+> 115 -> 94; the untriaged-marker ratchet 114 -> 93). Gates: 780 lint files,
+> 5,563 examples, 4,066 rows. Next: **14E, the full-width stored effect
+> history**.
+>
 > **Phase 14 is in progress.** Feature 14C lands the serve handler's
 > origin-before-first-item rule. v0.44 made a streamed reply's origin a
 > first-class fact rather than a property only the writer knew: `Reply#into_stream`

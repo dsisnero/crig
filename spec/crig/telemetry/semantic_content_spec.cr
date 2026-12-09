@@ -134,6 +134,25 @@ describe Crig::Telemetry::SemanticContent do
     )
   end
 
+  # upstream `TelemetryPart::Opaque`: a provider-only item is named by its own
+  # `type` and carries no payload — the payload is the provider's, not content —
+  # and an item that names no type says `unknown`.
+  it "names a provider-only output item by its kind, and nothing else" do
+    native = Crig::Completion::Opaque.new(JSON.parse(%({"type":"code_execution","id":"e1"})), true)
+    untyped = Crig::Completion::Opaque.new(JSON.parse(%({"id":"e2"})), true)
+    content = [
+      ContentPart.new(ContentPart::Kind::Opaque, opaque: native),
+      ContentPart.new(ContentPart::Kind::Opaque, opaque: untyped),
+    ]
+
+    semantic_parts(SemanticContent.output_messages(content))[0]["parts"].should eq(
+      JSON.parse(%([
+        {"type":"opaque","kind":"code_execution"},
+        {"type":"opaque","kind":"unknown"}
+      ]))
+    )
+  end
+
   it "records the DTOs on a span only when content telemetry is enabled" do
     subscriber = with_span_capture do |_capture|
       inner = Tracing::Span.new(Tracing::Metadata.new("chat", "test", Tracing::Level::INFO))
