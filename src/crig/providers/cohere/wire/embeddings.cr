@@ -172,13 +172,9 @@ module Crig
 
             reply = EmbeddingReply.from_json(event.to_json)
             usage = reply.meta.try(&.billed_units).try(&.to_usage) || Crig::Completion::Usage.new
-            vectors = reply.embeddings.map do |vector|
-              Crig::Embeddings::Embedding.new("", vector)
-            end
-
             writer.end(
-              Crig::Embeddings::EmbeddingResponse.new(
-                vectors,
+              Crig::Embeddings::EmbeddingResponse.from_vectors(
+                reply.embeddings,
                 usage,
                 model: @model,
                 response_id: reply.id,

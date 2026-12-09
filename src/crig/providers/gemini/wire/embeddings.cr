@@ -153,14 +153,9 @@ module Crig
           end
 
           def decode(event : Gemini::EmbeddingResponse, writer : GeminiEmbeddingsOut) : Crig::Wire::Flow
-            vectors = event.embeddings.map do |embedding|
-              Crig::Embeddings::Embedding.new("", embedding.values)
-            end
-
             writer.end(
-              Crig::Embeddings::EmbeddingResponse.new(
-                vectors,
-                Crig::Completion::Usage.new,
+              Crig::Embeddings::EmbeddingResponse.from_vectors(
+                event.embeddings.map(&.values),
                 provider: Gemini::PROVIDER_NAME,
               ),
             )

@@ -205,10 +205,9 @@ module Crig
           def decode(event : EmbeddingReply, writer : EmbeddingsOut) : Crig::Wire::Flow
             # The vectors only; `/embeddings` does not echo the texts back, so
             # the fold pairs them with what the request carried.
-            vectors = event.data.map { |datum| Crig::Embeddings::Embedding.new("", datum.embedding) }
             writer.end(
-              Crig::Embeddings::EmbeddingResponse.new(
-                vectors,
+              Crig::Embeddings::EmbeddingResponse.from_vectors(
+                event.data.map(&.embedding),
                 event.usage.to_usage,
                 model: event.model,
               )

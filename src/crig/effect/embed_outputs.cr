@@ -1,11 +1,11 @@
 require "../embeddings/embedding_response"
-require "../embeddings/image_embedding_response"
 
 module Crig
   module Effect
     # The answer to an embedding request (upstream `effect::EmbedOutputs`, #2538),
     # tagged `modality` with the reply nested under `response`: text embeddings or
-    # image embeddings, never both.
+    # image embeddings, never both, and one reply type for either (v0.44 retired
+    # the separate image reply).
     struct EmbedOutputs
       enum Kind
         Texts
@@ -14,12 +14,12 @@ module Crig
 
       getter kind : Kind
       getter texts : Crig::Embeddings::EmbeddingResponse?
-      getter images : Crig::Embeddings::ImageEmbeddingResponse?
+      getter images : Crig::Embeddings::EmbeddingResponse?
 
       def initialize(
         @kind : Kind,
         @texts : Crig::Embeddings::EmbeddingResponse? = nil,
-        @images : Crig::Embeddings::ImageEmbeddingResponse? = nil,
+        @images : Crig::Embeddings::EmbeddingResponse? = nil,
       )
       end
 
@@ -29,7 +29,7 @@ module Crig
       end
 
       # Image embeddings.
-      def self.images(response : Crig::Embeddings::ImageEmbeddingResponse) : self
+      def self.images(response : Crig::Embeddings::EmbeddingResponse) : self
         new(Kind::Images, images: response)
       end
 
@@ -69,7 +69,7 @@ module Crig
         when "texts"
           texts(Crig::Embeddings::EmbeddingResponse.from_json(response.to_json))
         when "images"
-          images(Crig::Embeddings::ImageEmbeddingResponse.from_json(response.to_json))
+          images(Crig::Embeddings::EmbeddingResponse.from_json(response.to_json))
         else
           raise Crig::ProviderError.response("Unknown embedding modality: #{tag}")
         end

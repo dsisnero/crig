@@ -2,7 +2,7 @@ require "http/client"
 require "json"
 require "uri"
 require "../../../embeddings/embedding"
-require "../../../embeddings/image_embedding_response"
+require "../../../embeddings/embedding_response"
 require "../../../wire/wire"
 require "../../../wire/encoded"
 require "../../../wire/descriptor"
@@ -127,7 +127,7 @@ module Crig
         alias ImageEmbeddingsOut = Crig::Wire::Out(
           Crig::Operation::ImageEmbedding,
           Crig::Wire::Infallible,
-          Crig::Embeddings::ImageEmbeddingResponse,
+          Crig::Embeddings::EmbeddingResponse,
           Crig::Operation::ImageEmbedding::Fold,
         )
 
@@ -165,8 +165,8 @@ module Crig
 
             usage = reply.meta.try(&.billed_units).try(&.to_usage) || Crig::Completion::Usage.new
             writer.end(
-              Crig::Embeddings::ImageEmbeddingResponse.new(
-                [Crig::Embeddings::Embedding.new("", vectors.first)],
+              Crig::Embeddings::EmbeddingResponse.from_vectors(
+                [vectors.first],
                 usage,
                 model: Cohere::EMBED_ENGLISH_V3,
                 response_id: reply.id,

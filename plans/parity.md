@@ -6,25 +6,23 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 13's feature 13A — the vector-store index and request
-  surface** (2026-12-08): `VectorSearchResult(T)` and `VectorSearchIdResult`
-  replace the `(score, id, document)` tuples and the retired
-  `VectorStoreOutput` on every index, the retrieve adapter and the
-  `search_vector_store` tool answer; the request builder is the pin's
-  `Missing`/`Provided` typestate, so an incomplete request is a compile error
-  and the runtime `BuilderError` is gone; the in-memory store's ranking key is
-  the score and the id (a payload needs no equality); and `SqlCondition`
-  records its placeholders, gaining `range`, `between` and
-  `render_placeholders`. Before it: 12E (the media suites, closing Phase 12),
+- **Last landed:** **Phase 13's feature 13B — one embedding reply, and the
+  delta verification** (2026-12-09): v0.44's `ImageEmbeddingResponse` is gone —
+  one `EmbeddingResponse` answers a text or an image request, `EmbedOutputs`'
+  images arm carries it, and the reply gains `from_vectors` for the six wires
+  that receive bare vectors; the rest of the phase's embeddings/loaders/listing
+  path list was test-move-only and every ledger row under it was verified.
+  Before it: 13A (the named vector-search results, the typestate request,
+  `SqlCondition`'s placeholders), 12E (the media suites, closing Phase 12),
   12D, 12C, 12B, 12A, 11D, 11C, 11B, 11A, 10A, 9D/9E, 9C, 9B, 9A, 8L/8N.
-- **Current focus:** Phase 13 — vector stores, embeddings and loaders. The
-  vector-store surface (13A) is complete; the embeddings and loaders work is
-  open.
-- **Next up:** **13B — the embeddings deltas and the `EmbeddingModel` adapter
-  retirement** (`embeddings/{builder,embedding,distance,tool}` onto
-  `driver::Model`, the provider adapters Phase 10 deferred here), then the
-  `loaders/{epub,file}` and `model/listing` deltas, then §14–16 (runtime,
-  release).
+- **Current focus:** Phase 13 — the vector-store surface (13A) and the
+  embedding reply (13B) are complete; the `EmbeddingModel` adapter retirement
+  Phase 10 deferred here is the phase's remaining work.
+- **Next up:** **13C — retire the provider `EmbeddingModel` adapters**
+  (`Crig::Embeddings::EmbeddingModel`/`EmbeddingModelDyn` and the per-provider
+  adapters onto `driver::Model`, with `EmbeddingsBuilder`, the vector stores and
+  `serve/embedding_model_adapter.cr` migrated in the same slice), then §14–16
+  (runtime, release).
 - **Phase status:** Phases 0–12 complete with their deferrals (Phase 9's routed
   consumers live in Phase 15; Phase 10/11/12 debts live in Phase 13 and 15);
   Phase 13 is in progress; Phases 14–16 wait.
@@ -80,10 +78,10 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 13B, the embeddings deltas and the `EmbeddingModel` adapter
-retirement** (see above). Nested effect history Phase 14; missing SDKs Phase 15.
+**Pick up next: 13C, the `EmbeddingModel` adapter retirement** (see above).
+Nested effect history Phase 14; missing SDKs Phase 15.
 
-All four gates and the no-codegen build pass: 781 lint files, 5,544 examples,
+All four gates and the no-codegen build pass: 780 lint files, 5,546 examples,
 4,066 inventory rows (3,784 ported / 164 divergences / 118 missing; triage
 ceiling 117).
 Keep the cache
@@ -109,7 +107,7 @@ inside the same feature. See [the chunk plan](parity/feature-chunks.md).
 | **8L — every dialect table** | **complete** — OpenRouter (Chat + Responses), Mistral, Groq, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax beside the earlier four; Cohere and Ollama keep their native mappers |
 | **8N — the agent's `Item(StreamEvent)` adoption** | **complete** — the driver and assembler speak `Item(StreamEvent)`, `StreamAssistantItem` carries it, and `src/crig/streaming.cr`'s v0.43 accumulator is gone; evidence in the Phase 8 record |
 | **9–11 — provider families** | **Phases 9–11 complete** — the numeric boundary (9A), the media reply readers (9B), the typed-document retirement (9C), the typed provider-option/streaming cells (9D/9E), the non-chat embeddings/model-listing reconciliation (10A), Together's mirror-surface retirement (11A), the remaining provider surfaces (11B), the Chat compatibility-seam retirement (11C) and the embedding-reply plumbing plus dependency guard (11D) landed |
-| **12–16 — retrieval/runtime/release** | **Phase 12 complete; Phase 13 in progress** — 12A–12E landed (the tool family and media suites); 13A landed the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s recorded placeholders; next the embeddings/loaders deltas and the `EmbeddingModel` adapter retirement, then observation/serve/effect, companion contracts and release signoff |
+| **12–16 — retrieval/runtime/release** | **Phase 12 complete; Phase 13 in progress** — 12A–12E landed (the tool family and media suites); 13A the named vector-search results, the typestate request, the relaxed payload bounds and `SqlCondition`'s placeholders; 13B the one embedding reply (`from_vectors`, the image reply retired) and the embeddings/loaders/listing delta verification; next the `EmbeddingModel` adapter retirement, then observation/serve/effect, companion contracts and release signoff |
 
 The [feature chunk plan](parity/feature-chunks.md) gives Phase 7–16 capability
 boundaries. Keep distinct full UInt64 provider JSON/Usage work in Phase 9 and
@@ -118,7 +116,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **781 lint files; 5,544 examples; 4,066 inventory rows**
+Last measured green: **780 lint files; 5,546 examples; 4,066 inventory rows**
 (3,784 ported / 164 divergences / 118 missing; triage ceiling 117).
 Run all four gates before editing, with the cache off the external repo volume:
 

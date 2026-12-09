@@ -1,6 +1,6 @@
 require "../wire/operation"
 require "../wire/call"
-require "../embeddings/image_embedding_response"
+require "../embeddings/embedding_response"
 require "../embeddings/image_document"
 require "../telemetry/span_builder"
 require "./embedded"
@@ -16,8 +16,8 @@ module Crig
     class ImageEmbedding < Crig::Wire::Operation
       alias Request = Array(Bytes)
       alias Event = Crig::Wire::Infallible
-      alias End = Crig::Embeddings::ImageEmbeddingResponse
-      alias Response = Crig::Embeddings::ImageEmbeddingResponse
+      alias End = Crig::Embeddings::EmbeddingResponse
+      alias Response = Crig::Embeddings::EmbeddingResponse
       alias Fold = Crig::Operation::Traced(ImageEmbedding, Embedded)
 
       # The fold that will zip the reply's vectors onto `request`'s digests,

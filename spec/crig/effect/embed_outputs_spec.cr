@@ -1,11 +1,12 @@
 require "../../spec_helper"
 
 # The bus's embedding answer (upstream `effect::EmbedOutputs`, #2538) and the
-# reply types it carries. Neither reply type had a wire form in the port — they
-# carry a `raw` and a stamp, not serialization — so the payload's shape is where
-# that lands: upstream's field set, its defaults, and what it omits.
+# reply it carries. One reply type answers both modalities (v0.44 retired the
+# separate image reply), and it had no wire form in the port — it carries a
+# `raw` and a stamp, not serialization — so the payload's shape is where that
+# lands: upstream's field set, its defaults, and what it omits.
 private alias TextEmbeddingResponse = Crig::Embeddings::EmbeddingResponse
-private alias ImageEmbeddingResponse = Crig::Embeddings::ImageEmbeddingResponse
+private alias ImageEmbeddingResponse = Crig::Embeddings::EmbeddingResponse
 private alias EmbedOutputs = Crig::Effect::EmbedOutputs
 
 private def text_reply : TextEmbeddingResponse
@@ -56,6 +57,8 @@ describe "an embedding reply's wire form" do
     JSON.parse(reply.to_json)["raw"]["id"].as_s.should eq("reply-1")
   end
 
+  # Upstream's `EmbedOutputs::Images` carries the same `EmbeddingResponse` the
+  # text arm does, so an image reply has the one field set.
   it "gives the image reply the same field set" do
     reply = ImageEmbeddingResponse.new(
       [Crig::Embeddings::Embedding.new("sha256:abc", [0.25])],

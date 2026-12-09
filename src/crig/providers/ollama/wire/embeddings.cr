@@ -145,13 +145,9 @@ module Crig
             usage = Crig::Completion::Usage.new(input_tokens: tokens, total_tokens: tokens)
             # The vectors only; `/api/embed` does not echo the texts back, so the
             # fold pairs them with what the request carried.
-            vectors = event.embeddings.map do |vector|
-              Crig::Embeddings::Embedding.new("", vector)
-            end
-
             writer.end(
-              Crig::Embeddings::EmbeddingResponse.new(
-                vectors,
+              Crig::Embeddings::EmbeddingResponse.from_vectors(
+                event.embeddings,
                 usage,
                 provider: Ollama::PROVIDER_NAME,
                 model: event.model,

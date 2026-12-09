@@ -1,5 +1,20 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> Phase 13: feature 13B retires the separate image-embedding reply. One
+> `Crig::Embeddings::EmbeddingResponse` answers a text or an image request, so
+> `Effect::EmbedOutputs`' images arm carries the same type as its texts arm,
+> `Operation::ImageEmbedding` and the embedded fold speak it, and Cohere's
+> `/v1/embed` image wire ends with it. `EmbeddingResponse.from_vectors` builds a
+> reply from the bare vectors a wire receives (an empty document slot for the
+> operation's fold to pair), and the Ollama, Cohere text/image, VoyageAI, Gemini
+> and OpenAI wires use it. The rest of this phase's embeddings/loaders/listing
+> path list was a test-move-only delta: every ledger row under it was read and
+> none was missing. Cells:
+> `spec/crig/embeddings/embedding_response_spec.cr` and the re-pointed
+> `spec/crig/effect/embed_outputs_spec.cr`. Gates: 780 lint files,
+> 5,546 examples, 4,066 rows. Next: **13C, retiring the
+> `EmbeddingModel` adapters**.
+>
 > Phase 13: feature 13A opens the phase with the vector-store surface. A search
 > answers named results — `VectorSearchResult(T)` (score, id, document as `T`)
 > and `VectorSearchIdResult` (score, id) — through `VectorStoreIndex`, the
@@ -441,7 +456,7 @@ Phases 7–14.
 | 10 | Anthropic, Cohere and Ollama | **complete** — Anthropic Messages/options/modality/streamed document in 6B.3/9C, Cohere Chat in 6B.1, Ollama Chat in 6B.2, and 10A closed the independent non-chat embedding/model-listing surface with the public clients. No non-ported ledger row; the legacy embedding adapters are Phase 13 work |
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
 | 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
-| 13 | Vector stores, embeddings and loaders | **in progress** — 13A closed the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and the port's `SqlCondition` placeholder half (#2693); open: the `embeddings/{builder,embedding,distance,tool}` deltas with the `EmbeddingModel` adapter retirement Phase 10 deferred here, `loaders/{epub,file}` and `model/listing`, and #2693's satellite shards in their own repositories |
+| 13 | Vector stores, embeddings and loaders | **in progress** — 13A closed the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and the port's `SqlCondition` placeholder half (#2693); 13B retired the separate image-embedding reply (`from_vectors`, one reply for both modalities) and verified the remaining embeddings/loaders/listing rows; open: the `EmbeddingModel` adapter retirement Phase 10 deferred here, and #2693's satellite shards in their own repositories |
 | 14 | Observe, telemetry, serve and effect | not started |
 | 15 | Non-core companion crates: scope decisions | not started |
 | 16 | Corpus, inventory reconciliation and release gate | not started |

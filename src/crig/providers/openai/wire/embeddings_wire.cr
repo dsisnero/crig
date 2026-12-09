@@ -307,13 +307,10 @@ module Crig
             end
             # `document` is joined on by the operation's fold, which is the only
             # place that still holds the request's inputs.
-            embeddings = event.data.map do |datum|
-              ::Crig::Embeddings::Embedding.new("", datum.embedding)
-            end
             model = event.model.empty? ? @model : event.model
             writer.end(
-              ::Crig::Embeddings::EmbeddingResponse.new(
-                embeddings,
+              ::Crig::Embeddings::EmbeddingResponse.from_vectors(
+                event.data.map(&.embedding),
                 usage.try(&.to_crig_usage) || Crig::Completion::Usage.new,
                 model: model,
               )

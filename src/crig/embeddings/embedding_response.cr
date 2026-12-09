@@ -7,13 +7,14 @@ module Crig
   module Embeddings
     # One embedding reply (upstream `embeddings::EmbeddingResponse`, #2613):
     # the vectors, the token usage, and the provider facts the driver writes
-    # onto it.
+    # onto it. One type answers a text or an image request — v0.44 retired the
+    # separate `ImageEmbeddingResponse`, so both modalities read the same reply.
     struct EmbeddingResponse
       include Crig::Operation::Stamp
 
-      # The embeddings returned by the provider, one per input text, in input
-      # order. The embedding operation's fold replaces them with the vectors
-      # paired against the documents the request carried.
+      # The embeddings returned by the provider, one per input, in input order.
+      # The embedding operation's fold replaces them with the vectors paired
+      # against the inputs the request carried.
       property embeddings : Array(Embedding)
       # Token usage for this request; every counter is `nil` when the provider
       # reported none.
@@ -39,6 +40,27 @@ module Crig
         @provider_request_id : String? = nil,
         @raw : JSON::Any = JSON::Any.new(nil),
       )
+      end
+
+      # A reply carrying bare `vectors` in input order, with the provider facts
+      # the wire states beside them (upstream's `from_vectors`, which a wire
+      # combines with its own fields). The operation's fold pairs each vector
+      # with the input it belongs to, since a reply is not trusted to echo its
+      # inputs back.
+      def self.from_vectors(
+        vectors : Enumerable(Array(Float64)),
+        usage : Crig::Completion::Usage = Crig::Completion::Usage.new,
+        provider : String = "",
+        model : String? = nil,
+        response_id : String? = nil,
+      ) : self
+        new(
+          vectors.map { |vector| Embedding.new("", vector) }.to_a,
+          usage,
+          provider,
+          model,
+          response_id,
+        )
       end
 
       # The reply's wire form (upstream's `Serialize`): `model` is written even

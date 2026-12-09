@@ -41,9 +41,9 @@ module Crig
 
       # The reply's vectors, paired with the inputs they belong to.
       def finish(
-        end_value : Crig::Embeddings::EmbeddingResponse | Crig::Embeddings::ImageEmbeddingResponse,
+        end_value : Crig::Embeddings::EmbeddingResponse,
         reply : Crig::Wire::Reply,
-      ) : Crig::Embeddings::EmbeddingResponse | Crig::Embeddings::ImageEmbeddingResponse
+      ) : Crig::Embeddings::EmbeddingResponse
         vectors = end_value.embeddings
         @capabilities.honour_declaration(@provider, vectors.map(&.vec.size))
         if vectors.size != @documents.size
