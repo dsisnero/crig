@@ -61,7 +61,7 @@ Three further facts shape the order:
 | `rig-sqlite` | SQLite vector store | 5,056 | core | 4 files, +192/−159 | **shard**: `crig-sqlite` |
 | `rig-rmcp` | MCP tools as dynamic tools, managed tool-sink sync | 2,250 | agent, core | 8 files, +75/−30 | shard `mcp` + `src/crig/tool/rmcp.cr` |
 | `rig-vertexai` | Vertex AI provider (Google auth, gRPC/REST) | 2,171 | agent, core, ecs | 26 files, +1.8k/−2.8k | none (Gemini REST wire stands in) |
-| `rig-typesafeai` | TypeSafe Jev judgments | 2,112 | core, reqwest | 4 files, +38/−3 | none (`evals.cr` is a stub) |
+| `rig-typesafeai` | TypeSafe Jev judgments | 2,112 | core, reqwest | 4 files, +38/−3 | **ported**: the question/answer vocabulary under `src/crig/decision/`, the Jev wire and client under `src/crig/providers/typesafeai/` |
 | `rig-gemini-grpc` | Gemini gRPC API | 2,038 | agent, core | 22 files, +2.1k/−2.0k | none (REST wire) |
 | `rig-memory` | conversation memory policies (sliding window, token budget) | 2,017 | agent, core | 5 files, +37/−1.1k | partial: `src/crig/memory` + `memory.cr` (723) |
 | `rig-lancedb` | LanceDB vector store | 1,423 | agent, core | 8 files, +256/−410 | none |
@@ -156,9 +156,12 @@ the consumer's.
 - **`rig-candle`, `rig-fastembed`** — local model runtimes. They bind to
   Rust ML libraries (candle, ONNX); Crystal has no equivalent, and a provider
   must be a wire in this port. Exclude.
-- **`rig-typesafeai`** — a hosted judgment service (TypeSafe Jev). The port's
-  `src/crig/evals.cr` is a stub; exclude until a consumer names it, and record
-  the stub as the boundary.
+- **`rig-typesafeai`** — a hosted judgment service (TypeSafe Jev) — was in this
+  list and is **not** excluded after all: the port had already carried its wire,
+  its typed answers and its question DSL, and 15A's re-derivation caught the
+  stale "`evals.cr` is a stub" note. It is now the worked example of the
+  decision contract: its vocabulary lives at `src/crig/decision/` and its
+  transport at `src/crig/providers/typesafeai/`.
 - **The remaining vector stores** (`lancedb`, `qdrant`, `mongodb`, `neo4j`,
   `milvus`, `scylladb`, `surrealdb`, `s3vectors`, `helixdb`) — each is a driver
   plus a query dialect. The port's `VectorStoreIndex` and the two shard

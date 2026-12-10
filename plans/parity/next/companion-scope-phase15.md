@@ -44,12 +44,37 @@ What the verification found (all re-derived from the pin, not carried over):
   namespace — with four request-path gaps (no threshold filter, no
   `VectorizeFilter#validate` call, no metadata-none hint on `top_n_ids`, no
   1,000-vector upsert batching) registered in **15E**, not claimed here;
+- `rig-typesafeai` was recorded as excluded with "`evals.cr` is a stub"; it had
+  already been ported (wire, typed answers, question DSL), so the row was wrong.
+  Its missing piece — the `Jev` client facade — and the provider-neutral
+  decision contract it now heads landed in the same session (below);
 - `service-tests`, the inventory's third dev-only crate, gained the exclusion it
   was missing.
 
 Exit condition met: a reader can open `plans/v44.md` Phase 15 and answer "what
 happens to crate X, and what stands in for it today?" without opening the
 vendor tree.
+
+## The decision contract (landed 2026-12-10, ahead of 15B)
+
+Read with [v44.md Phase 15](../../v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10).
+`rig-typesafeai`'s vocabulary moved to `src/crig/decision/` (questions, answers
+with their distributions, `Query`, validators, `EvaluationResult`) and its
+transport stayed at `src/crig/providers/typesafeai/` (the wire, the operation,
+the new `Jev` client). On top of it sits the one interface every decision API in
+the port answers on — `Crig::Decision::Source#evaluate(state, query)`:
+
+- `Typesafeai::Jev` (the hosted service),
+- `Decision::EvalSource` (any `Crig::Eval` metric, so rig-core's `evals` is a
+  decision source),
+- `Decision::SourceEval` (a source as an eval metric),
+- `Agent::Routing` (the deterministic model chooser, first slice of 15C).
+
+Specs: `spec/crig/decision/*_spec.cr` (the moved vocabulary plus the two
+bridges) and `spec/crig/providers/typesafeai/{wire,typed_evaluation,recorded_queries,jev}_spec.cr`.
+Upstream cells added with the client: `preserves_http_error_metadata`,
+`an_unbuildable_request_is_a_request_failure` (spelling adapted, recorded in
+v44.md) and `recorded_mixed_batch` through `Jev#evaluate`.
 
 ## 15B — `rig-cassette`'s contract
 

@@ -133,8 +133,19 @@ module Crig
             end
           end
 
-          target = URI.parse(@endpoint).request_target
-          http_request = HTTP::Request.new("POST", target)
+          target = begin
+            URI.parse(@endpoint).request_target
+          rescue ex
+            raise Crig::EncodeError.request(ex)
+          end
+          http_request = begin
+            HTTP::Request.new("POST", target)
+          rescue ex : ArgumentError
+            # A target Crystal will not put in a request line is a request this
+            # wire cannot build, not a transport fault (upstream's
+            # `EncodeError::request`).
+            raise Crig::EncodeError.request(ex)
+          end
           http_request.headers["Content-Type"] = "application/json"
           http_request.headers["Authorization"] = "Bearer #{@token.expose}"
           Crig::Wire::Encoded.new(

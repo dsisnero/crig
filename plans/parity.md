@@ -6,26 +6,26 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **15A — the companion-crate decision record (2026-12-10):**
-  every crate the release churns (28 under `crates/` plus the three dev-only
-  ones) has one disposition in
-  [v44.md Phase 15](v44.md#the-decision-record-15a-2026-12-10) — internal
-  namespace, shard, conditional or excluded — with its upstream boundary, its
-  stand-in and the specs that must stay green. Re-deriving the data corrected
-  three port-side figures, the `ws_client` stand-in path, and `rig-vectorize`'s
-  disposition (already in-tree, partial; its four gaps are 15E's). Before it:
-  Phase 15's recommendations landed, the single-file spec crash was fixed, and
-  14F–14A and 13D–8L closed Phases 14 and 13.
-- **Current focus:** Phase 15 — companion-crate scope. Its record is
-  [companion-scope-phase15.md](parity/next/companion-scope-phase15.md); the
-  reasoning is [companion_crate_porting.md](companion_crate_porting.md); the
+- **Last landed:** **the decision contract and `rig-typesafeai` (2026-12-10):**
+  the crate's typed-question vocabulary is provider-neutral under
+  `src/crig/decision/` and its transport under `src/crig/providers/typesafeai/`
+  with the new `Jev` client, joined by the one interface every decision API
+  answers on (`Crig::Decision::Source#evaluate`) — the Jev service, any
+  `Crig::Eval` metric (`EvalSource`), and a source as a metric (`SourceEval`).
+  Before it: 15A, the companion-crate decision record (which re-deriving
+  corrected — `rig-typesafeai` was **not** excluded; it was already ported),
+  Phase 15's recommendations, the spec-crash fix, and 14F–14A / 13D–8L.
+- **Current focus:** Phase 15 — companion-crate scope: its record is
+  [companion-scope-phase15.md](parity/next/companion-scope-phase15.md), the
   decisions are in [v44.md Phase 15](v44.md#phase-15--non-core-companion-crates-scope-decisions).
 - **Next up:** **15B — `rig-cassette`'s contract**: a replayer beside the shipped
   `Recorder` interface (`src/crig/serve/recorder.cr`), the verify rules, the
   record/replay split without the ECS, no vendored fixtures (the port keeps
-  `spec/cassettes/`), and `TYPED_OPTIONS` §13 as the crate's specification. Then
-  15C (`rig-agent` + `rig-memory`), 15D (provider SDKs), 15E (the vector-store
-  template, the `rig-vectorize` gaps and the exclusions).
+  `spec/cassettes/`), and `TYPED_OPTIONS` §13 as the crate's specification. 15C
+  (`rig-agent` + `rig-memory`) now starts from the deterministic model chooser
+  (`Agent::Routing`, the first slice landed with the decision contract). Then
+  15D (provider SDKs) and 15E (the vector-store template, the `rig-vectorize`
+  gaps and the exclusions).
 - **Phase status:** Phases 0–14 complete with their deferrals (Phase 9's routed
   consumers and the companion packaging live in Phase 15; #2693's satellite half
   lives in the shard repositories); Phase 15 in progress (15A landed, 15B next);
@@ -84,11 +84,11 @@ the [15A table](v44.md#the-decision-record-15a-2026-12-10); the reasoning is in
 [companion_crate_porting.md](companion_crate_porting.md). The 94 `missing`
 ledger rows are **Phase 16's** reconciliation, not this phase's work.
 
-**Just landed — 15A, the decision record:** one disposition per crate in the
-[Phase 15 table](v44.md#the-decision-record-15a-2026-12-10); its three corrected
-port-side figures, the `ws_client` stand-in path and the `rig-vectorize`
-disposition (in-tree partial, four gaps in 15E) are recorded there. No code, no
-ledger row; `make inventory` still passes at 4,066 rows.
+**Just landed — the decision contract:** `Crig::Decision` (vocabulary + the
+`Source` contract) with `Typesafeai::Jev`, `Decision::EvalSource` and
+`Decision::SourceEval`; see
+[v44.md](v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10).
+15A's record stands with `rig-typesafeai` corrected (ported, not excluded).
 
 All four gates and the no-codegen build pass: 781 lint files, 5,569 examples,
 4,066 inventory rows (3,809 ported / 163 divergences / 94 missing; triage

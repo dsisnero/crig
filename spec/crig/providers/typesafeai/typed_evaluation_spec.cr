@@ -4,17 +4,17 @@ require "../../../spec_helper"
 # `rig-typesafeai/src/{tests,query_tests}.rs`, #2550): the question set
 # serializes to the recorded request, and the recorded reply decodes into the
 # caller's answer types through the driver.
-private alias JevChoice = Crig::Providers::Typesafeai::Choice
-private alias JevChoiceAnswer = Crig::Providers::Typesafeai::ChoiceAnswer
-private alias JevDynamicScore = Crig::Providers::Typesafeai::DynamicScore
-private alias JevDynamicScoreAnswer = Crig::Providers::Typesafeai::DynamicScoreAnswer
+private alias JevChoice = Crig::Decision::Choice
+private alias JevChoiceAnswer = Crig::Decision::ChoiceAnswer
+private alias JevDynamicScore = Crig::Decision::DynamicScore
+private alias JevDynamicScoreAnswer = Crig::Decision::DynamicScoreAnswer
 private alias JevEvaluate = Crig::Providers::Typesafeai::Evaluate
 private alias JevJevConfig = Crig::Providers::Typesafeai::JevConfig
-private alias JevNoul = Crig::Providers::Typesafeai::Noul
-private alias JevNoulAnswer = Crig::Providers::Typesafeai::NoulAnswer
-private alias JevQuery = Crig::Providers::Typesafeai::Query
-private alias JevScore = Crig::Providers::Typesafeai::Score
-private alias JevScoreAnswer = Crig::Providers::Typesafeai::ScoreAnswer
+private alias JevNoul = Crig::Decision::Noul
+private alias JevNoulAnswer = Crig::Decision::NoulAnswer
+private alias JevQuery = Crig::Decision::Query
+private alias JevScore = Crig::Decision::Score
+private alias JevScoreAnswer = Crig::Decision::ScoreAnswer
 
 private enum JevRoute
   Billing

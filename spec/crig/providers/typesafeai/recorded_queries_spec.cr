@@ -4,13 +4,13 @@ require "../../../spec_helper"
 # (upstream `recorded_rounded_probability_matrix`, #2550): the reply's
 # probabilities are preserved as sent, not rescaled, and the runtime
 # definitions survive the wire.
-private alias JevAnswer = Crig::Providers::Typesafeai::Answer
-private alias JevDynamicQuery = Crig::Providers::Typesafeai::DynamicQuery
-private alias JevDynamicScoreAnswer = Crig::Providers::Typesafeai::DynamicScoreAnswer
+private alias JevAnswer = Crig::Decision::Answer
+private alias JevDynamicQuery = Crig::Decision::DynamicQuery
+private alias JevDynamicScoreAnswer = Crig::Decision::DynamicScoreAnswer
 private alias JevEvaluate = Crig::Providers::Typesafeai::Evaluate
 private alias JevJevConfig = Crig::Providers::Typesafeai::JevConfig
-private alias JevQuestion = Crig::Providers::Typesafeai::Question
-private alias JevValidation = Crig::Providers::Typesafeai::Validation
+private alias JevQuestion = Crig::Decision::Question
+private alias JevValidation = Crig::Decision::Validation
 
 private def jev_rounded_query : JevDynamicQuery
   fixture = Crig::TypesafeaiFixtures.parse("rounded.json")
