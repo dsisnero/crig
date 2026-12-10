@@ -1,5 +1,32 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
+> **Phase 15 is open; 15A is next.** The companion-crate recommendations landed in
+> [companion_crate_porting.md](../companion_crate_porting.md) and the phase's
+> execution record is
+> [companion-scope-phase15.md](next/companion-scope-phase15.md). The decisive
+> fact: `rig-core` depends on no companion, so "the reachable contract" means
+> reachable from a consumer this port serves (the shards, the spec/cassette
+> surface, a named downstream). 15A writes one disposition per crate into
+> `plans/v44.md` Phase 15 — internal namespace, shard, conditional, or excluded —
+> each with its upstream boundary, stand-in and the spec that must stay green.
+> Then 15B (`rig-cassette`'s contract, not its 261 MB of fixtures), 15C
+> (`rig-agent` + `rig-memory`), 15D (the provider SDKs, conditional), 15E (the
+> vector-store shard template and the exclusions).
+>
+> Between phases (2026-12-10): the single-file spec crash is fixed. A virtual
+> `Iterator(Relayed)#next` called from inside one of its own implementers aborted
+> Crystal 1.22.3's codegen, so
+> `crystal spec spec/crig/serve/completion_model_adapter_spec.cr` crashed alone
+> while the suite passed. `Reply#into_stream` now returns a concrete
+> `Streaming::RelayStream` whose pull is a proc built by its caller
+> (`Streaming::RelayPulls`), `ObservedStream`/`LayerStream` are plain pullers, and
+> the nilable-struct conditions on the path are named `.nil?` tests. The stream
+> wrapper is the one divergence (documented in `reply.cr`, the ledger and
+> `porting-gotchas.md`), pinned by behavior in `reply_spec` — items by identity,
+> the end, and `close`. The adapter spec is re-checked cell by cell against
+> `crates/rig-core/src/serve/adapters.rs`. `plans/parity.md`'s gotchas section now
+> names the root cause and the fix.
+>
 > **Phase 14 is complete.** Feature 14F closes it: every layer from
 > `ObservationTrace#from_json` down to `AdapterUsage` now reads its fields from
 > their own raw tokens (`Crig::Completion::StoredObject`), so a stored trace holds
