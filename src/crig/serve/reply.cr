@@ -56,11 +56,11 @@ module Crig
       getter answer : Crig::Effect::Outcome | Crig::ErrorReport?
       # The stream arm: the reply's items, ending with the response its origin
       # folded. Nil on the unary arm.
-      getter events : Iterator(Crig::Streaming::Relayed)?
+      getter events : Crig::Streaming::RelayStream?
 
       private def initialize(
         @answer : Crig::Effect::Outcome | Crig::ErrorReport? = nil,
-        @events : Iterator(Crig::Streaming::Relayed)? = nil,
+        @events : Crig::Streaming::RelayStream? = nil,
       )
       end
 
@@ -81,9 +81,22 @@ module Crig
       end
 
       # Events, including any frames after the first terminal record (upstream
-      # `Reply::Stream`). A relay-shaped stream is handed on unchanged; a typed
-      # driver stream reaches this arm through `Streaming::Streamed#into_relay`.
+      # `Reply::Stream`). A typed driver stream reaches this arm through
+      # `Streaming::Streamed#into_relay`. The stream is boxed in
+      # `Streaming::RelayStream`, which forwards every item, failure and `close`
+      # unchanged: **a language-forced divergence from upstream's "hand the
+      # stream on as it is"**, because a virtual `Iterator(Relayed)#next` called
+      # from inside one of its own implementers crashes Crystal 1.22.3's codegen
+      # (`plans/parity/reference/porting-gotchas.md`).
       def self.stream(events : Iterator(Crig::Streaming::Relayed)) : self
+        new(events: Crig::Streaming::RelayStream.new(
+          Crig::Streaming::RelayPulls.of(events),
+          Crig::Streaming::RelayPulls.closer(events),
+        ))
+      end
+
+      # A stream that is already boxed: no second wrapper.
+      def self.stream(events : Crig::Streaming::RelayStream) : self
         new(events: events)
       end
 
@@ -97,10 +110,7 @@ module Crig
       # fiber stops and an observed stream reports the cancellation. A stream the
       # port cannot end is left alone, which is what dropping it would do anyway.
       def close : Nil
-        events = @events
-        return unless events
-
-        events.close if events.responds_to?(:close)
+        @events.try(&.close)
       end
 
       # Consume this reply's stream inside a scope: the reply is closed when the
@@ -136,22 +146,28 @@ module Crig
       end
 
       # This reply as the events a streaming consumer reads (upstream
-      # `Reply::into_stream`). A stream arm is handed on unchanged — no wrapper
-      # between a handler's stream and its consumer — a completion is re-emitted
-      # as its origin, its events and its response, and anything else (another
-      # family's answer, or a failure) is a stream that answers by failing:
-      # upstream yields one `Err` item where the port's relays raise.
-      def into_stream : Iterator(Crig::Streaming::Relayed)
+      # `Reply::into_stream`). A stream arm is delivered through
+      # `Streaming::RelayStream` (see `Reply.stream`: a language-forced wrapper,
+      # not a rewrite — items, failures and `close` cross unchanged), a completion
+      # is re-emitted as its origin, its events and its response, and anything
+      # else (another family's answer, or a failure) is a stream that answers by
+      # failing: upstream yields one `Err` item where the port's relays raise.
+      def into_stream : Crig::Streaming::RelayStream
         if events = @events
           return events
         end
 
         answer = unary_answer
-        if response = completion_of(answer)
+        response = completion_of(answer)
+        # A named `.nil?` test, never `if response = …`: a completion response is
+        # a struct, and a condition testing a nilable one directly aborts this
+        # compiler's codegen (`plans/parity/reference/porting-gotchas.md`).
+        unless response.nil?
           return reemitted(response)
         end
 
-        RefusedStream.new(Crig::ProviderError.relayed(wrong_stream_answer(answer)))
+        refused = RefusedStream.new(Crig::ProviderError.relayed(wrong_stream_answer(answer)))
+        Crig::Streaming::RelayStream.new(Crig::Streaming::RelayPulls.of(refused))
       end
 
       # The step a handler's answer runs through before the driver sees it
@@ -174,14 +190,21 @@ module Crig
           return streaming ? Reply.stream(into_stream) : self
         end
 
-        Reply.stream(ObservedStream.new(into_stream, seen, folded, streaming, original_completion))
+        observed = ObservedStream.new(into_stream, seen, folded, streaming, original_completion)
+        Reply.stream(Crig::Streaming::RelayStream.new(
+          -> : Crig::Streaming::Relayed? do
+            value = observed.next_item
+            value.is_a?(Iterator::Stop) ? nil : value
+          end,
+          -> { observed.close },
+        ))
       end
 
       # The fold: pull the stream's relays until one answers, and hand back that
       # answer. A pull that fails *is* the answer, because a relay raises its
       # in-band failure, so a failure is reported the way a terminal is.
       private def fold_stream(
-        events : Iterator(Crig::Streaming::Relayed),
+        events : Crig::Streaming::RelayStream,
         folded : Folded?,
       ) : Crig::Effect::Outcome | Crig::ErrorReport
         tap = StreamTap.new
@@ -195,7 +218,10 @@ module Crig
             else
               tap.observe(event)
             end
-          return outcome if outcome
+          # A named `.nil?` test, never `return outcome if outcome`: `Outcome` is
+          # a struct, and a condition testing a nilable one directly aborts this
+          # compiler's codegen (`plans/parity/reference/porting-gotchas.md`).
+          return outcome unless outcome.nil?
         end
         Crig::Serve.stream_truncated
       rescue error : Crig::ProviderError
@@ -224,14 +250,14 @@ module Crig
       # A completion replayed as the stream it came from: its origin, its events,
       # then the response the consumer folds. The origin goes first so a replay
       # cut short still knows where it is from (upstream `Reply::into_stream`).
-      private def reemitted(response : Crig::Completion::CompletionResponse(JSON::Any)) : Iterator(Crig::Streaming::Relayed)
+      private def reemitted(response : Crig::Completion::CompletionResponse(JSON::Any)) : Crig::Streaming::RelayStream
         items = [] of Crig::Streaming::Relayed
         items << Crig::Streaming::Relayed.origin(response.origin)
         Crig::Operation::Completion.events_of(response).each do |item|
           items << Crig::Streaming::Relayed.item(item)
         end
         items << Crig::Streaming::Relayed.done(response)
-        items.each
+        Crig::Streaming::RelayStream.new(Crig::Streaming::RelayPulls.of(items.each))
       end
 
       # The failure a reply that cannot be replayed as events answers with
@@ -254,7 +280,7 @@ module Crig
         return unless answer.is_a?(Crig::Effect::Outcome)
 
         response = answer.completion
-        Crig::Effect::Outcome.completion(response) if response
+        response.nil? ? nil : Crig::Effect::Outcome.completion(response)
       end
 
       # A stream that raised something which is not a provider failure: the port

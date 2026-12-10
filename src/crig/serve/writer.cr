@@ -132,9 +132,9 @@ module Crig
       # Send what the writer emitted, folding each event as it leaves.
       private def flush : Nil
         while item = @items.shift?
-          if event = item.event
-            @turn.absorb(event)
-          end
+          # `item.event` is a nilable struct: test it by name, never `if event = …`.
+          event = item.event
+          @turn.absorb(event) unless event.nil?
           send(Crig::Streaming::Relayed.item(item))
         end
       end

@@ -23,10 +23,8 @@ module Crig
     # The exhausted stream is never polled again (upstream's `.fuse()`), so a
     # second read ends the reply instead of manufacturing another failure.
     class LayerStream
-      include Iterator(Crig::Streaming::Relayed)
-
       def initialize(
-        @events : Iterator(Crig::Streaming::Relayed),
+        @events : Crig::Streaming::RelayStream,
         @intercept : Intercept,
         @id : Crig::Effect::EffectId,
         @kind : Crig::Effect::EffectKind,
@@ -37,7 +35,7 @@ module Crig
         @ended = false
       end
 
-      def next : Crig::Streaming::Relayed | Iterator::Stop
+      def next_item : Crig::Streaming::Relayed | Iterator::Stop
         return Iterator::Stop::INSTANCE if @ended
 
         event =
@@ -56,18 +54,18 @@ module Crig
           # The inner stream ran out. If no answer was folded it ended without a
           # terminal record: the observer folded the truncation, the verdict runs
           # on it, and the consumer reads it once.
-          if answer = folded_answer
+          folded = folded_answer
+          unless folded.nil?
             # A verdict that replaces the answer raises its failure here; one
             # that keeps it leaves the truncation the consumer reads.
-            decide(answer)
+            decide(folded)
             raise Crig::ProviderError.relayed(Crig::Serve.stream_truncated)
           end
           return event
         end
 
-        if answer = folded_answer
-          decide(answer)
-        end
+        folded = folded_answer
+        decide(folded) unless folded.nil?
         event
       end
 

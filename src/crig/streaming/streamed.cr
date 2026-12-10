@@ -112,7 +112,11 @@ module Crig
       def finish : Op::Response
         while next_item
         end
-        if response = stored_response
+        # A named `.nil?` test, never `if response = …`: a completion response is
+        # a struct, and a condition testing a nilable one directly aborts this
+        # compiler's codegen (`plans/parity/reference/porting-gotchas.md`).
+        response = stored_response
+        unless response.nil?
           return response.as(Op::Response)
         end
         end_value = @shared.end_value || raise Crig::ProviderError.truncated
@@ -120,7 +124,10 @@ module Crig
       end
 
       def each_item(& : Item(E) ->) : Nil
-        while item = next_item
+        loop do
+          item = next_item
+          break if item.nil?
+
           yield item
         end
       end
@@ -130,7 +137,8 @@ module Crig
       # end once it arrived. Valid after an error, and before the caller read
       # to the end. Only a completion's fold holds a partial response.
       def partial : Op::Response
-        if response = stored_response
+        response = stored_response
+        unless response.nil?
           return response.as(Op::Response)
         end
         end_value = @shared.end_value

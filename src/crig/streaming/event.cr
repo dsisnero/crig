@@ -382,9 +382,9 @@ module Crig
       # Append the next item a stream yielded, refusing one the writer could
       # not have produced after the items so far.
       def push(item : Item(StreamEvent)) : Nil
-        if event = item.event
-          check_event(event, @items.size)
-        end
+        # `item.event` is a nilable struct: test it by name, never `if event = …`.
+        event = item.event
+        check_event(event, @items.size) unless event.nil?
         @items << item
       end
 

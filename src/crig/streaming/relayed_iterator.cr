@@ -34,7 +34,11 @@ module Crig
         end
 
         begin
-          if item = @puller.call
+          # A named `.nil?` test, never `if item = …` over the item struct: this
+          # compiler's codegen aborts on a condition that tests a nilable struct
+          # directly (`plans/parity/reference/porting-gotchas.md`).
+          item = @puller.call
+          unless item.nil?
             return Crig::Streaming::Relayed.item(item)
           end
         rescue error : Crig::ProviderError

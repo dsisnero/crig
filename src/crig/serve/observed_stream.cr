@@ -15,10 +15,8 @@ module Crig
     # A stream that ends without an answer is truncated, and the truncation is
     # recorded as the answer; a consumer that stops early never reaches it.
     class ObservedStream
-      include Iterator(Crig::Streaming::Relayed)
-
       def initialize(
-        @events : Iterator(Crig::Streaming::Relayed),
+        @events : Crig::Streaming::RelayStream,
         @seen : Observed?,
         @folded : Folded?,
         @streaming : Bool,
@@ -28,7 +26,7 @@ module Crig
         @finished = false
       end
 
-      def next : Crig::Streaming::Relayed | Iterator::Stop
+      def next_item : Crig::Streaming::Relayed | Iterator::Stop
         event = pull
         if event.is_a?(Iterator::Stop)
           finish
@@ -37,7 +35,10 @@ module Crig
 
         answer = @finished ? nil : @tap.observe(event)
         record(event, answer)
-        if answer
+        # A named `.nil?` test, never `if answer`: `Outcome` is a struct, and a
+        # condition testing a nilable one directly aborts this compiler's
+        # codegen (`plans/parity/reference/porting-gotchas.md`).
+        unless answer.nil?
           @finished = true
           @folded.try(&.write(answer))
         end
@@ -66,10 +67,20 @@ module Crig
         seen = @seen
         return unless seen
 
-        recorded = answer.try { |value| event.kind.done? ? (@original || value) : value }
+        original = @original
+        recorded : Crig::Effect::Outcome | Crig::ErrorReport? = nil
+        unless answer.nil?
+          recorded =
+            if event.kind.done? && !original.nil?
+              original
+            else
+              answer
+            end
+        end
+
         if @streaming
           seen.item(event, recorded)
-        elsif recorded
+        elsif !recorded.nil?
           seen.outcome(recorded)
         end
       end
@@ -106,8 +117,7 @@ module Crig
 
         @finished = true
         @seen.try(&.abandon)
-        events = @events
-        events.close if events.responds_to?(:close)
+        @events.close
       end
 
       def finalize

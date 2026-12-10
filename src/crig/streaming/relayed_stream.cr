@@ -76,9 +76,9 @@ module Crig
         if event.kind.origin?
           # The reply is from the origin the relay names, so a reply cut short
           # still states it.
-          if origin = event.origin
-            @shared.fold.origin = origin
-          end
+          # `event.origin` is a nilable struct: test it by name, never `if x = …`.
+          origin = event.origin
+          @shared.fold.origin = origin unless origin.nil?
           true
         elsif event.kind.item?
           @shared.items << event.item.as(Crig::Streaming::Item(Crig::Streaming::StreamEvent))

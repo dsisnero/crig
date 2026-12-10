@@ -114,7 +114,13 @@ module Crig
           return Reply.answered(answer)
         end
 
-        Reply.stream(LayerStream.new(reply.into_stream, @intercept, id, kind, folded, dispatch))
+        layer = LayerStream.new(reply.into_stream, @intercept, id, kind, folded, dispatch)
+        Reply.stream(Crig::Streaming::RelayStream.new(
+          -> : Crig::Streaming::Relayed? do
+            value = layer.next_item
+            value.is_a?(Iterator::Stop) ? nil : value
+          end,
+        ))
       end
 
       # A failure this layer refuses a dispatch with, naming the layer.

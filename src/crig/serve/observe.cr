@@ -56,17 +56,23 @@ module Crig
         if keep_events?
           case item
           when Crig::Streaming::Relayed
-            if origin = item.origin
-              self.origin(origin)
-            elsif event = item.item
-              self.event(event)
+            # Named `.nil?` tests, never `if x = …`: `item.origin` and
+            # `item.item` are nilable structs, and a condition testing one
+            # directly aborts this compiler's codegen
+            # (`plans/parity/reference/porting-gotchas.md`).
+            relayed = item.origin
+            if relayed.nil?
+              held = item.item
+              event(held) unless held.nil?
+            else
+              origin(relayed)
             end
           when Crig::ErrorReport
             stream_error(item)
           end
         end
-        if first = answer
-          outcome(first)
+        unless answer.nil?
+          outcome(answer)
         end
       end
 

@@ -12,7 +12,7 @@
 > the telemetry streaming rule, 14B the observe/adapter adoption (request
 > secrets + the reply-header allowlist), 14C the streamed reply's origin-first
 > rule, 14D the 35-case equivalence matrix and the content projections, 14E the
-> full-width stored effect history, 14F this read-back. Gates: 780 lint files,
+> full-width stored effect history, 14F this read-back. Gates: 781 lint files,
 > 5,569 examples, 4,066 rows (3,809 ported / 163 divergences / 94 missing).
 > Next: **Phase 15 — non-core companion crates: scope decisions**.
 >
@@ -34,7 +34,7 @@
 > `stored_history_offsets`) stay green. Providers' own raw JSON
 > (`Outcome#custom`'s payload, `CompletionResponse#raw`) stays `JSON::Any`: that
 > is Phase 9's provider-integer boundary, and this slice does not claim it.
-> Gates: 780 lint files, 5,567 examples, 4,066 rows. Next: **14F, the observation
+> Gates: 781 lint files, 5,567 examples, 4,066 rows. Next: **14F, the observation
 > trace's full-width usage read-back**.
 >
 > **Phase 14 is in progress.** Feature 14D lands the telemetry equivalence
@@ -56,7 +56,7 @@
 > **adopted completion parent dropped the request's opted-in system
 > instructions**; the builder records them now, with its own cell. Ledger: the
 > equivalence row and the 21 `test_utils::TraceCapture` rows are ported (missing
-> 115 -> 94; the untriaged-marker ratchet 114 -> 93). Gates: 780 lint files,
+> 115 -> 94; the untriaged-marker ratchet 114 -> 93). Gates: 781 lint files,
 > 5,563 examples, 4,066 rows. Next: **14E, the full-width stored effect
 > history**.
 >
@@ -75,7 +75,7 @@
 > the observer's `origin` in `observe_spec.cr`, and the erased-handler cell
 > re-pointed to count events rather than stream items. Ledger: the last missing
 > `serve/` row is closed (missing 116 -> 115; the untriaged-marker ratchet
-> 115 -> 114). Gates: 780 lint files, 5,559 examples, 4,066 rows. Next: **14D,
+> 115 -> 114). Gates: 781 lint files, 5,559 examples, 4,066 rows. Next: **14D,
 > the telemetry equivalence matrix**.
 >
 > **Phase 14 is in progress.** Feature 14B lands the `observe/adapter` adoption
@@ -108,7 +108,7 @@
 > strict wire form) and four new cells in
 > `spec/crig/observe/observing_transport_spec.cr`. Ledger: two rows re-pointed,
 > no status change; all 17 `observe/adapter/tests.rs` cells name a port cell.
-> Gates: 780 lint files, 5,556 examples, 4,066 rows. Next: **14C, the serve
+> Gates: 781 lint files, 5,556 examples, 4,066 rows. Next: **14C, the serve
 > handler's origin-before-first-item cell**.
 >
 > **Phase 14 is in progress.** Feature 14A lands the telemetry streaming rule
@@ -184,7 +184,7 @@
 > path list was a test-move-only delta: every ledger row under it was read and
 > none was missing. Cells:
 > `spec/crig/embeddings/embedding_response_spec.cr` and the re-pointed
-> `spec/crig/effect/embed_outputs_spec.cr`. Gates: 780 lint files,
+> `spec/crig/effect/embed_outputs_spec.cr`. Gates: 781 lint files,
 > 5,546 examples, 4,066 rows. Next: **13C, retiring the
 > `EmbeddingModel` adapters**.
 >
@@ -227,7 +227,7 @@
 > it. Cells: `spec/crig/transcription_spec.cr` (the read-error cell as the pin
 > states it, plus the constructor's bytes/name) and
 > `spec/crig/request_builder_spec.cr`. Ledger: 4,066 rows (3,774 ported / 164
-> divergences / 128 missing), ceiling 127. Gates: 780 lint files,
+> divergences / 128 missing), ceiling 127. Gates: 781 lint files,
 > 5,538 examples. Next: **Phase 13 — vector stores, embeddings and
 > loaders**, beginning with the named `VectorStoreIndex` results (#2688) and the
 > tightened `VectorSearchRequest` (#2683) with the relaxed in-memory bounds
@@ -250,7 +250,7 @@
 > Ledger: the decode cell drained (missing 129 -> 128, ceiling 128 -> 127) and
 > three rows moved from divergence to ported; `Crig.tool_name` is recorded here
 > because the inventory parser does not see generic upstream functions. Gates:
-> 780 lint files, 5,537 examples, 4,066 rows (3,774 ported / 164 divergences /
+> 781 lint files, 5,537 examples, 4,066 rows (3,774 ported / 164 divergences /
 > 128 missing). Next: **12E, the media constructor suites**.
 >
 > Phase 12: feature 12C gives every provider reply one lenient read vocabulary.
@@ -346,7 +346,7 @@
 > (`Ollama::Client#embedding`/`#list_models`, `Cohere::Client#embedding`/
 > `#image_embedding`) with real-HTTP cells. The Ollama reply carries the daemon's
 > durations at the unsigned width. 27 rows turn `ported`; the three families of
-> the phase have no non-ported row. Gates: 780 lint files, 5,519 examples, 4,066
+> the phase have no non-ported row. Gates: 781 lint files, 5,519 examples, 4,066
 > rows (3,741 ported / 158 missing; ceiling 157). **Phase 10 is complete**; next
 > is Phase 11. The legacy `EmbeddingModel` adapters are registered in Phase 13.
 >
@@ -357,7 +357,7 @@
 > The Responses wire gained a delivery flag so a WebSocket session refuses a
 > typed `background` by its dotted name and drops a raw one; the extras read a
 > null `reasoning` field as absent; a reported `cost` reads a numeric string.
-> Gates: 780 lint files, 5,511 examples, 4,066 rows (3,717 ported / 182 missing).
+> Gates: 781 lint files, 5,511 examples, 4,066 rows (3,717 ported / 182 missing).
 > **Phase 9 is complete**; next is Phase 10.
 >
 > Phase 9: feature 9C retires the typed provider-document cluster — the dead
@@ -366,7 +366,7 @@
 > `ResponseObject`, the reply-content part and their converters) is deleted,
 > `ToolResultContentType` moved beside the Chat encoder that uses it, and the
 > specs read the wire's own decode (`ResponsesNative.usage`, `Envelope.from_reply`,
-> `decode_terminal_response`). Gates: 780 lint files, 5,468 examples, 4,066 rows
+> `decode_terminal_response`). Gates: 781 lint files, 5,468 examples, 4,066 rows
 > (3,673 ported). Next: Phase 8's typed provider-option/streaming cells.
 >
 > Phase 9: feature 9B retires the independent Gemini media reply DTOs — the

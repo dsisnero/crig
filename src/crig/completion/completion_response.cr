@@ -45,13 +45,16 @@ module Crig
         @accepts_unknown_finish_reasons : Bool = false,
       )
         @origin = origin || Origin.new(@api || @provider, @provider, @model || "")
-        if origin
-          @provider = origin.provider
-          @model = origin.response_model
-          @response_id = origin.response_id
-        else
+        # `Origin` is a struct: test it by name, never `if origin`
+        # (`plans/parity/reference/porting-gotchas.md`).
+        given = origin
+        if given.nil?
           @origin.response_model = @model
           @origin.response_id = @response_id
+        else
+          @provider = given.provider
+          @model = given.response_model
+          @response_id = given.response_id
         end
         @api = @origin.api.as_str
         if @finish_reason.try(&.kind.stop?) && @choice.any?(&.kind.tool_call?)
@@ -115,7 +118,8 @@ module Crig
         if reason = @aborted
           return StopReason.aborted(reason)
         end
-        if finish = @finish_reason
+        finish = @finish_reason
+        unless finish.nil?
           case finish.kind
           in .length?         then return StopReason.length
           in .tool_calls?     then return StopReason.tool_use
@@ -190,7 +194,8 @@ module Crig
       # document). This is the one rule `#metadata` and the wire form share, so
       # an erased response and its metadata never disagree.
       private def wire_raw : JSON::Any
-        if normalized = @normalized_raw
+        normalized = @normalized_raw
+        unless normalized.nil?
           return normalized
         end
 
@@ -240,10 +245,11 @@ module Crig
           json.field "provider_request_id", provider_request_id
         end
         json.field "finish_reason" do
-          if reason = @finish_reason
-            reason.to_json(json)
-          else
+          reason = @finish_reason
+          if reason.nil?
             json.null
+          else
+            reason.to_json(json)
           end
         end
         json.field "origin", @origin

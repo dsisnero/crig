@@ -10,6 +10,7 @@ private alias ServeStreamTap = Crig::Serve::StreamTap
 private alias ServeFolded = Crig::Serve::Folded
 private alias EffectOutcome = Crig::Effect::Outcome
 private alias ServeRelayed = Crig::Streaming::Relayed
+private alias ServeStreamItem = Crig::Streaming::Item(Crig::Streaming::StreamEvent)
 
 private def serve_reply_response(text : String) : Crig::Completion::CompletionResponse(JSON::Any)
   Crig::Completion::CompletionResponse(JSON::Any).new(
@@ -54,14 +55,34 @@ end
 
 # A stream the spec can recognize by its type, so a reply that hands it on can be
 # told from one that re-wrapped it.
+# The handler's own stream: two items it can be asked about by identity, and a
+# close a consumer's `Reply#close` has to reach.
 private class ServeReplyMarkerStream
   include Iterator(ServeRelayed)
 
-  def initialize
+  getter items : Array(ServeRelayed)
+  property? closed
+
+  def initialize(texts : Array(String) = [] of String)
+    @items = texts.map do |text|
+      ServeRelayed.item(
+        ServeStreamItem.event(Crig::Streaming::StreamEvent.text(Crig::Streaming::Part.of(0), text)),
+      )
+    end
+    @index = 0
+    @closed = false
   end
 
   def next : ServeRelayed | Iterator::Stop
-    Iterator::Stop::INSTANCE
+    return Iterator::Stop::INSTANCE if @index >= @items.size
+
+    item = @items[@index]
+    @index += 1
+    item
+  end
+
+  def close : Nil
+    @closed = true
   end
 end
 
@@ -144,12 +165,24 @@ describe Crig::Serve::Reply do
   end
 
   describe "converting a reply into a stream" do
-    it "hands a stream arm on unchanged" do
-      reply = ServeReply.stream(ServeReplyMarkerStream.new)
+    # Upstream hands a handler's stream on unchanged. The port wraps it in
+    # `Crig::Streaming::RelayStream` — a language-forced divergence: a virtual
+    # `Iterator(Relayed)#next` called from inside one of its own implementers
+    # crashes Crystal 1.22.3's codegen (`BUG: ... has no type`,
+    # `plans/parity/reference/porting-gotchas.md`). Everything a consumer can
+    # observe has to survive the wrapper: the handler's own items by identity and
+    # order, its end, and its `close`.
+    it "hands a stream arm on unchanged, item by item" do
+      source = ServeReplyMarkerStream.new(["start", "hi"])
+      reply = ServeReply.stream(source)
 
-      # No wrapper is added between a handler's stream and its consumer.
-      reply.into_stream.class.should eq(ServeReplyMarkerStream)
-      reply.into_stream.next.should be_a(Iterator::Stop)
+      stream = reply.into_stream
+      stream.next.should be(source.items[0])
+      stream.next.should be(source.items[1])
+      stream.next.should be_a(Iterator::Stop)
+
+      reply.close
+      source.closed?.should be_true
     end
 
     it "re-emits an answer as its origin, its events, and its response" do

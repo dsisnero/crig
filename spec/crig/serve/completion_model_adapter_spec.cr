@@ -1,10 +1,21 @@
 require "../../spec_helper"
 
-# A completion model as a handler (upstream `serve::adapters::ModelAdapter<
-# Completion>`, #2538): the descriptor carries the model's label and capability
-# snapshot, a unary effect runs the model's `call`, a streaming one relays the
-# model's stream, and the dispatch's provider context is what the attempt is
-# observed under.
+# A completion model as a handler, characterized from the pinned source
+# (`serve::adapters::ModelAdapter<Completion>`, `crates/rig-core/src/serve/
+# adapters.rs`, #2538). Every cell names the upstream operation it pins:
+#
+# - `descriptor()`: key `model:<label>`, family `Completion { model,
+#   capabilities }`, `layers: vec![]`;
+# - `serve()` for `EffectKind::Completion { stream: false }`: `model.call` or
+#   `call_observed` wrapped in `Outcome::Completion`, and a failure as
+#   `Reply::Outcome(Err(ErrorReport::from(..)))`;
+# - `serve()` for `stream: true`: `model.stream`/`stream_observed` relayed, and
+#   an opening failure as the unary `Reply::Outcome(Err(..))`;
+# - `serve()` for any other family: `wrong_family(EffectFamily::Completion, ..)`
+#   — kind `HandlerUnavailable`, message ``a completion handler cannot serve a
+#   `<name>` effect``;
+# - `dispatch.adapter_context()`: the one thing an adapter hands the driver, so
+#   the attempt is observed under it.
 private alias ServeAdapter = Crig::Serve::CompletionModelAdapter
 private alias ServeDispatch = Crig::Serve::Dispatch
 private alias ServeId = Crig::Effect::EffectId
@@ -37,9 +48,10 @@ end
 # frames. The adapter's streaming path is transport-agnostic — it asks the model
 # for a relay — and the HTTP transport's streaming is covered by
 # `spec/crig/providers/openai/wire/chat_wire_transport_spec.cr`, while the erased
-# model's is `spec/crig/driver/dyn_model_spec.cr`. (Relaying an HTTP-transport
-# reply *through* a reply hits a Crystal codegen bug; see the porting notes in
-# `plans/parity.md`.)
+# model's is `spec/crig/driver/dyn_model_spec.cr`. The reply wraps that relay in
+# `Streaming::RelayStream` (see `reply_spec.cr` and
+# `plans/parity/reference/porting-gotchas.md`); this file pins the adapter's own
+# contract, `serve::adapters::ModelAdapter<Completion>` in the pinned source.
 private def streaming_completion_adapter(*frames : String) : ServeAdapter
   model = Crig::Driver::Model.new(
     CompletionSpecWire.new,
@@ -68,6 +80,7 @@ private def adapter_text(answer : Crig::Effect::Outcome | Crig::ErrorReport) : S
 end
 
 describe Crig::Serve::CompletionModelAdapter do
+  # upstream `descriptor()`
   it "advertises the model it wraps" do
     client = HttpTransportSpecClient.new(body: adapter_reply_body)
     model = Crig::Driver::Model.new(
@@ -85,6 +98,7 @@ describe Crig::Serve::CompletionModelAdapter do
     descriptor.layers.should be_empty
   end
 
+  # upstream `serve()`'s `stream: false` arm
   it "answers a unary completion dispatch with the model's erased answer" do
     client = HttpTransportSpecClient.new(body: adapter_reply_body)
     adapter = completion_adapter(client)
@@ -96,6 +110,7 @@ describe Crig::Serve::CompletionModelAdapter do
     client.unary_requests.size.should eq(1)
   end
 
+  # upstream `serve()`'s `stream: true` arm
   it "answers a streaming completion dispatch with the model's relay" do
     adapter = streaming_completion_adapter("start", "po", "ng", "end")
 
@@ -112,6 +127,7 @@ describe Crig::Serve::CompletionModelAdapter do
     items.count { |item| item.kind.item? }.should be > 1
   end
 
+  # upstream `serve()`'s catch-all arm + `wrong_family`
   it "refuses an effect of another family" do
     adapter = completion_adapter(HttpTransportSpecClient.new(body: adapter_reply_body))
 
@@ -122,6 +138,7 @@ describe Crig::Serve::CompletionModelAdapter do
     report.message.should eq("a completion handler cannot serve a `other` effect")
   end
 
+  # upstream `Reply::Outcome(result.map_err(ErrorReport::from))`
   it "answers a rejected request with the report the model failed with" do
     body = %({"error":{"message":"bad key"}})
     client = HttpTransportSpecClient.new(body: body.to_slice, status: 401)
@@ -134,8 +151,8 @@ describe Crig::Serve::CompletionModelAdapter do
     report.provider_response_status.should eq(401)
   end
 
-  # The dispatch's provider context is what the attempt is observed under: the
-  # adapter hands it to the driver instead of dropping it. The model watches
+  # upstream `dispatch.adapter_context()` handed to `call_observed`: the adapter
+  # passes the context to the driver instead of dropping it. The model watches
   # through an observing transport, which is where the port decides that an
   # attempt is recorded (upstream decides per call).
   it "observes the attempt under the dispatch's provider context" do

@@ -86,7 +86,7 @@ Phase 14):** `ObservationTrace`, `Observation`, `Action`, `AdapterEvent` and
 with `to_u64`, so a stored trace round-trips `u64::MAX` values. Cells:
 `spec/crig/observe/full_width_trace_spec.cr`, red on the old chain.
 
-All four gates and the no-codegen build pass: 780 lint files, 5,569 examples,
+All four gates and the no-codegen build pass: 781 lint files, 5,569 examples,
 4,066 inventory rows (3,809 ported / 163 divergences / 94 missing; triage
 ceiling 93).
 Keep the cache
@@ -121,7 +121,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **780 lint files; 5,569 examples; 4,066 inventory rows**
+Last measured green: **781 lint files; 5,569 examples; 4,066 inventory rows**
 (3,809 ported / 163 divergences / 94 missing; triage ceiling 93).
 Run all four gates before editing, with the cache off the external repo volume:
 

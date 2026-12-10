@@ -29,7 +29,10 @@ module Crig
         answer : (Crig::Effect::Outcome | Crig::ErrorReport)?,
       ) : Nil
         first = @told ? nil : answer
-        @told = true if first
+        # A named `.nil?` test, never `if first`: `Outcome` is a struct, and this
+        # compiler's codegen aborts on a condition that tests a nilable one
+        # directly (`plans/parity/reference/porting-gotchas.md`).
+        @told = true unless first.nil?
         @observer.stream_item(item, first)
       end
 
