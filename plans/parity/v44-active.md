@@ -1,6 +1,6 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
-> **Phase 15 is open; 15A landed, the decision contract landed, and 15B is next.** The companion-crate decisions
+> **Phase 15 is open; 15A, 15B, the decision contract and the routed agent landed; 15C is next.** The companion-crate decisions
 > are now written: [v44.md Phase 15](../v44.md#the-decision-record-15a-2026-12-10)
 > gives every crate in the release's inventory — 28 under `crates/` plus the three
 > dev-only ones — one disposition (internal namespace, shard, conditional or
@@ -19,6 +19,14 @@
 > `Crig::Eval` metric (`EvalSource`) and by a source used as a metric
 > (`SourceEval`). `rig-typesafeai` was **not** excluded: that row was stale (the
 > port had carried the crate since the v0.44 work) and is corrected.
+> **15B landed: `rig-cassette`'s effect log.** `src/crig/cassette/effect_log/`
+> now holds the durable half — `Log` + `Header` + `Checkpoint`, `stable_hash` and
+> `canonical_local_ids`, the `Recorder` that `Serve::Recorder` was missing, and
+> the `Replayer` with `RequestCheck`/`ReplayRefusals`, the header checks and the
+> stream/positional/by-id replay rules. The crate's HTTP half stays the spec
+> harness, its `agent`/`ecs` split is a runtime this port lacks, and its corpus
+> is not vendored. `EffectRecord` gained upstream's `stream_origin`.
+>
 > **The deterministic model chooser landed too** (15C's first slice):
 > `Crig::Routing` — routes over labeled `ModelHandle`s, keyword matching with a
 > bounded edit distance, priority/specificity selection, and one `RouteDecision`
@@ -681,7 +689,7 @@ Phases 7–14.
 | 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
 | 13 | Vector stores, embeddings and loaders | **complete** — 13A the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and `SqlCondition`'s placeholders (#2693, port half); 13B one embedding reply plus the embeddings/loaders/listing verification; 13C Cohere's image-embedding adapter retired; 13D the text `EmbeddingModel` adapters retired onto `driver::Model` with the pinned `embedding(model, ndims)` door on every client. #2693's satellite half lives in the `crig-sqlite`/`crig-postgres` repositories |
 | 14 | Observe, telemetry, serve and effect | **complete (2026-12-10)** — 14A the telemetry streaming rule, 14B the observe/adapter adoption, 14C the origin-first reply, 14D the equivalence matrix, 14E full-width effect history, 14F the trace read-back; record: [observe-serve-effect-phase14.md](next/observe-serve-effect-phase14.md) |
-| 15 | Non-core companion crates: scope decisions | **in progress** — 15A landed and the decision contract landed (`Crig::Decision` + `Typesafeai::Jev` + the two `evals` bridges; `rig-typesafeai` is ported, not excluded); 15A gives every crate the release churns one disposition (internal namespace, shard, conditional, excluded) with its upstream boundary, stand-in and specs in [`plans/v44.md` Phase 15](../v44.md#the-decision-record-15a-2026-12-10); next 15B `rig-cassette`'s contract, then 15C the agent/memory runtime, 15D the provider SDKs and 15E the shard template, the `rig-vectorize` gaps and the exclusions |
+| 15 | Non-core companion crates: scope decisions | **in progress** — 15A the decision record, 15B `rig-cassette`'s effect log (`src/crig/cassette/effect_log/`), the decision contract (`Crig::Decision` + `Typesafeai::Jev` + the two `evals` bridges) and the routed agent (`Crig::Routing`, 15C's first slice) landed; next 15C's remaining agent/memory surface, then 15D the provider SDKs and 15E the shard template, the `rig-vectorize` gaps and the exclusions |
 | 16 | Corpus, inventory reconciliation and release gate | not started |
 
 ## Exit conditions

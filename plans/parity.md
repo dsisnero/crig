@@ -6,33 +6,31 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **the decision contract, `rig-typesafeai` and the routed
-  agent (2026-12-10):**
-  the crate's typed-question vocabulary is provider-neutral under
-  `src/crig/decision/` and its transport under `src/crig/providers/typesafeai/`
-  with the new `Jev` client, joined by the one interface every decision API
-  answers on (`Crig::Decision::Source#evaluate`) — the Jev service, any
-  `Crig::Eval` metric (`EvalSource`), and a source as a metric (`SourceEval`).
-  Agents choose models two ways: normal selection without a hook, and
-  `Agent#model_routing(policy)` through `Crig::Routing` (15C's first slice — a
-  deterministic chooser with a per-turn receipt, informed by Chronicle's
-  router). Before it: 15A's decision record (which corrected
-  `rig-typesafeai` — it was already ported, not excluded), Phase 15's
-  recommendations, the spec-crash fix, and 14F–14A / 13D–8L.
+- **Last landed:** **15B — the effect log and its replayer (2026-12-10):**
+  `rig-cassette`'s durable half ships at `src/crig/cassette/effect_log/` (the
+  `Log` + header + checkpoint envelope, `stable_hash`/`canonical_local_ids`, the
+  `Recorder` and the `Replayer` with its verify rules), closing the interface the
+  packaging decision left unimplemented; `EffectRecord` gained upstream's
+  `stream_origin`. Same day, before it: the decision contract (`Crig::Decision`
+  + `Typesafeai::Jev` + the two `evals` bridges) and the routed agent
+  (`Crig::Routing`: normal selection without a hook, deterministic choice with
+  `Agent#model_routing`). Before those: 15A's decision record (which corrected
+  `rig-typesafeai` — already ported, not excluded), the spec-crash fix, and
+  14F–14A / 13D–8L.
 - **Current focus:** Phase 15 — companion-crate scope: its record is
   [companion-scope-phase15.md](parity/next/companion-scope-phase15.md), the
   decisions are in [v44.md Phase 15](v44.md#phase-15--non-core-companion-crates-scope-decisions).
-- **Next up:** **15B — `rig-cassette`'s contract**: a replayer beside the shipped
-  `Recorder` interface (`src/crig/serve/recorder.cr`), the verify rules, the
-  record/replay split without the ECS, no vendored fixtures (the port keeps
-  `spec/cassettes/`), and `TYPED_OPTIONS` §13 as the crate's specification. 15C
-  continues from the routed agent (`Crig::Routing`, landed): its remaining
-  `rig-agent`/`rig-memory` surface. Then 15D (provider SDKs) and 15E (the
+- **Next up:** **15C — the rest of `rig-agent` + `rig-memory`**: enumerate what
+  the port's consumers reach against the pin (the tool server and its sink sync,
+  runner hooks/interrupts, prompt-request drivers, history conformance helpers,
+  and the memory policies), port only those gaps, and record the unreached
+  remainder as excluded per symbol group. Its first slice — the deterministic
+  model chooser (`Crig::Routing`) — landed. Then 15D (provider SDKs) and 15E (the
   vector-store template, the `rig-vectorize` gaps and the exclusions).
 - **Phase status:** Phases 0–14 complete with their deferrals (Phase 9's routed
   consumers and the companion packaging live in Phase 15; #2693's satellite half
-  lives in the shard repositories); Phase 15 in progress (15A landed, 15B next);
-  Phase 16 waits.
+  lives in the shard repositories); Phase 15 in progress (15A/15B landed, 15C
+  next); Phase 16 waits.
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
   (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
 
@@ -49,7 +47,7 @@ checkpoints within a feature, not separate work stages.
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
 | [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **complete** — 14A–14F landed (the streaming rule, the observe/adapter adoption, the origin-first reply, the equivalence matrix, full-width effect history, the trace read-back) |
-| [Phase 15: companion scope](parity/next/companion-scope-phase15.md) | **in progress** — 15A (the decision record) landed; 15B is next, then 15C–15E (the cassette contract, the agent/memory runtime, the provider SDKs, the vector-store cadence) |
+| [Phase 15: companion scope](parity/next/companion-scope-phase15.md) | **in progress** — 15A (the decision record), 15B (the effect log) and the decision contract landed; 15C (the agent/memory runtime) is next, then 15D and 15E |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
 | [Companion-crate porting](companion_crate_porting.md) | **planning reference** — Phase 15's recommendations: the crate inventory, per-crate pros/cons, and the porting order |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
@@ -78,20 +76,18 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 15B, `rig-cassette`'s contract.** Read
-[the Phase 15 record](parity/next/companion-scope-phase15.md) first: its 15B
-section names the deliverable (a replayer beside the shipped `Recorder`
-interface, the verify rules, the record/replay split without the ECS, no
-vendored fixtures) and the specs to keep green. The decisions 15B builds on are
-the [15A table](v44.md#the-decision-record-15a-2026-12-10); the reasoning is in
+**Pick up next: 15C, the rest of `rig-agent` + `rig-memory`.** Read
+[the Phase 15 record](parity/next/companion-scope-phase15.md) first: its 15C
+section names the surface to enumerate and port, and the deterministic chooser
+that already landed. The decisions it builds on are the
+[15A table](v44.md#the-decision-record-15a-2026-12-10); the reasoning is in
 [companion_crate_porting.md](companion_crate_porting.md). The 94 `missing`
 ledger rows are **Phase 16's** reconciliation, not this phase's work.
 
-The landed slices read as [the decision
-contract](v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10) and
+Landed slices: [the effect log](v44.md#the-effect-log-and-its-replayer-15b-landed-2026-12-10),
+[the decision contract](v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10),
 [the chooser](v44.md#the-deterministic-model-chooser-landed-2026-12-10-15cs-first-slice).
-
-All four gates and the no-codegen build pass: 794 lint files, 5,603 examples,
+All four gates and the no-codegen build pass: 806 lint files, 5,633 examples,
 4,066 inventory rows (3,809 ported / 163 divergences / 94 missing; triage
 ceiling 93).
 Keep the cache
@@ -126,7 +122,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **794 lint files; 5,603 examples; 4,066 inventory rows**
+Last measured green: **806 lint files; 5,633 examples; 4,066 inventory rows**
 (3,809 ported / 163 divergences / 94 missing; triage ceiling 93).
 Run all four gates before editing, with the cache off the external repo volume:
 

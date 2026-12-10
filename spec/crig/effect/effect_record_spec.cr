@@ -147,6 +147,7 @@ describe "an effect record" do
       kind: a_kind,
       outcome: Crig::Effect::Outcome.custom(JSON.parse("null")),
       events: transcript,
+      stream_origin: Crig::Completion::Origin.new("test.api", "origin-provider", "origin-model"),
       parent: root.id,
       scope: "run-1",
     )
@@ -157,6 +158,8 @@ describe "an effect record" do
     restored.kind.to_json.should eq(nested.kind.to_json)
     restored.tool_output.try(&.slots.keys).should eq(["total"])
     restored.events.try(&.size).should eq(2)
+    # Who a kept stream's reply was from travels with its items, before them.
+    restored.stream_origin.try(&.provider).should eq("origin-provider")
     restored.parent.should eq(root.id)
     restored.scope.should eq("run-1")
     restored.outcome.should be_a(Crig::Effect::Outcome)
@@ -165,6 +168,7 @@ describe "an effect record" do
     # A root dispatch omits all three optional keys.
     root_payload = JSON.parse(root.to_json).as_h
     root_payload.has_key?("events").should be_false
+    root_payload.has_key?("stream_origin").should be_false
     root_payload.has_key?("parent").should be_false
     root_payload.has_key?("scope").should be_false
     EffectRecord.from_json(root.to_json).events.should be_nil

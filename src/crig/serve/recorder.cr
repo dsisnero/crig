@@ -37,11 +37,11 @@ module Crig
     # for every streamed item when `#keep_events?` says so, `#tool_output` when a
     # tool published something, and `#resolve` when the answer is known.
     #
-    # **No implementation ships** (`plans/v43.md`, dated **Packaging decisions**).
-    # Upstream's only two live in `rig-agent`'s bus and `rig-cassette`'s effect log,
-    # neither of which is this port's parity target; what a host gets here is the
-    # interface, and the journal under `spec/support/` proves it writes the port's
-    # wire form (`EffectRecord`). A host that wants a log implements this.
+    # **The log ships beside it**: `Crig::Cassette::EffectLog::Recorder` folds
+    # every dispatch into a durable, replayable `Log` (feature 15B). Upstream's
+    # other implementation lives in `rig-agent`'s bus, which this port does not
+    # have. A host with its own storage implements this interface instead; the
+    # port's own cells drive the shipped recorder.
     #
     # The optional half is defaulted, as upstream defaults it: a recorder with no
     # provider-observation context, no delivery tracking and no interest in an

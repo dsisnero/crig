@@ -37,9 +37,9 @@ module Crig
   # dated *Packaging decisions*). A dispatch here is a direct call — `Serve#serve`
   # on the handler a host holds, or `Serve.serve_inline` when there is no bus at
   # all — because there is no scheduler to hand a future to. Upstream's bus
-  # (`rig-agent`) and ECS driver (`rig-ecs`) are not the parity target. Still
-  # owed by this phase: the completion writer (`Reply.written`, a fiber over an
-  # unbuffered channel) and the `Recorder` interface beside `Origin`.
+  # (`rig-agent`) and ECS driver (`rig-ecs`) are not the parity target. The
+  # `Recorder` interface ships beside `Origin`, with the effect log that
+  # implements it (`Crig::Cassette::EffectLog`).
   module Serve
   end
 end

@@ -12,9 +12,10 @@ module Crig
   # carrying (but a cell still needs) lives in `spec/cassettes/` and resolves
   # first — see `spec/cassettes/README.md` and `Crig::Cassette.path_for`.
   #
-  # Only the replay half is ported. The effect-log goldens, the agent/ECS world
-  # replay and the `bedrock` event-stream feature encode Rust runtimes, and
-  # record mode needs a proxy; none of them are reachable from here.
+  # Only the HTTP replay half lives here. The crate's durable half — the effect
+  # log, its recorder and its replayer — now ships in `src/crig/cassette/`
+  # (feature 15B); the agent/ECS world replay and the `bedrock` event-stream
+  # feature encode Rust runtimes, and record mode needs a proxy.
   module Cassette
     # Why a cassette could not be read.
     class ParseError < Exception

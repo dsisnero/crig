@@ -54,7 +54,7 @@ Three further facts shape the order:
 | --- | --- | ---: | --- | --- | --- |
 | `rig-core` | providers, completion, wire, effect, serve, observe, telemetry | 116,827 | derive, http, reqwest, tungstenite | 371 files, +66k/−58k | **ported** (`src/crig`, 89,414 lines) |
 | `rig-agent` | classic agent runtime: runner, hooks, tool server, history | 39,820 | core | 66 files, +5.6k/−21k | partial: `src/crig/agent` + `agent.cr` (5,940) |
-| `rig-cassette` | effect-log + HTTP record/replay/scrub/verify; fixtures | 15,632 | core, agent, ecs, reqwest, test-support | 6,676 files, +203k/−2.37M | partial: `spec/support/journal_recorder.cr`, `spec/cassettes/`, `src/crig/observe` scrubbers |
+| `rig-cassette` | effect-log + HTTP record/replay/scrub/verify; fixtures | 15,632 | core, agent, ecs, reqwest, test-support | 6,676 files, +203k/−2.37M | **ported (effect log)**: `src/crig/cassette/effect_log/` (`Log`, `Recorder`, `Replayer`); the HTTP half is the spec harness (`spec/support/cassette.cr`, `spec/cassettes/`); the `agent`/`ecs` split and the corpus are not ported |
 | `rig-ecs` | rig inside a Bevy `World`: effects as entities, driver as a system | 11,744 | agent, cassette, core, reqwest | 67 files, +1.8k/−5.9k | none |
 | `rig-candle` | local Candle LLM (Llama/SmolLM2/Qwen3) + YOLOv8 pose | 8,775 | agent, core | 19 files, +1.3k/−1.0k | none |
 | `rig-bedrock` | AWS Bedrock provider (SigV4, runtime) | 5,402 | agent, core | 47 files, +5.4k/−6.2k | none |
@@ -98,9 +98,10 @@ the pin's surface and names it the stand-in.
 *Con:* upstream ships it as a crate consumers can use; the port's is spec-only,
 so a downstream that wants it would copy it.
 
-**`rig-cassette` — the contract, not the fixtures.** Port: the effect log
-(`record`/`replay`/`verify`), the provider HTTP recorder/replayer, scrubbing
-(already `src/crig/observe`), and the *verification* rules. Do **not** vendor
+**`rig-cassette` — the contract, not the fixtures — landed (15B).** Ported: the
+effect log (`Log`, `Recorder`, `Replayer`) with its checkpoint envelope and
+verification rules. Not ported: the provider HTTP recorder/replayer (the spec
+harness does that for this port) and the `agent`/`ecs` split. Do **not** vendor
 `fixtures/` (261 MB) or `tests/` (90 MB); the port keeps its own
 `spec/cassettes/` (the precedent recorded in AGENTS.md) and its own cells.
 *Pro:* this is the crate three companions depend on for their suites, and its

@@ -35,6 +35,10 @@ module Crig
       # replayer re-emits these, so a replayed consumer sees the original
       # fragment boundaries rather than the fold.
       getter events : Crig::Streaming::Transcript?
+      # Who a streamed dispatch's reply was from, as its relay stated it before
+      # the first item, when the items are kept. A replayer sends it first, so a
+      # replayed stream cut short knows its origin.
+      getter stream_origin : Crig::Completion::Origin?
       # The parent dispatch of a nested handler call, or nil for a root dispatch.
       getter parent : EffectId?
       # The dispatching program or run's stable label, never a runtime handle.
@@ -47,6 +51,7 @@ module Crig
         @kind : EffectKind,
         @outcome : Outcome | Crig::ErrorReport,
         @events : Crig::Streaming::Transcript? = nil,
+        @stream_origin : Crig::Completion::Origin? = nil,
         @parent : EffectId? = nil,
         @scope : String? = nil,
       )
@@ -79,6 +84,9 @@ module Crig
           if events = @events
             json.field "events" { events.to_json(json) }
           end
+          if origin = @stream_origin
+            json.field "stream_origin" { origin.to_json(json) }
+          end
           if parent = @parent
             json.field "parent", parent
           end
@@ -107,6 +115,7 @@ module Crig
           kind: EffectKind.from_json(required(object, "kind")),
           outcome: read_outcome(required(object, "outcome")),
           events: object.optional("events", Crig::Streaming::Transcript),
+          stream_origin: object.optional("stream_origin", Crig::Completion::Origin),
           parent: optional_unsigned(object, "parent").try { |raw| EffectId.from_raw(raw) },
           scope: object.string?("scope"),
         )

@@ -1,8 +1,9 @@
 # Phase 15 — companion-crate scope decisions
 
-Status: **in progress** — 15A (the companion-crate decision record) is complete;
-next feature: **15B, `rig-cassette`'s contract**. Entry point:
-[parity.md](../../parity.md) → **Pick up here**.
+Status: **in progress** — 15A (the decision record), 15B (`rig-cassette`'s
+contract) and the decision contract are complete; next feature: **15C, the rest
+of `rig-agent` + `rig-memory`** (its first slice, the deterministic model
+chooser, landed). Entry point: [parity.md](../../parity.md) → **Pick up here**.
 
 Pin: rig v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
 (`vendor/rig`). The crate inventory (role, source size, rig dependencies, v0.44
@@ -94,7 +95,7 @@ helpers) and `rig-memory`'s policies, still to be enumerated against the pin.
 
 ## 15B — `rig-cassette`'s contract
 
-Port the effect log's **contract**, not its corpus: a replayer beside the
+**Complete 2026-12-10.** The effect log's **contract**, not its corpus: a replayer beside the
 shipped `Recorder` interface (`src/crig/serve/recorder.cr`), the verify rules,
 and the provider HTTP record/replay split dropped (the port has no ECS).
 Keep the port's own `spec/cassettes/` and the journal in `spec/support/
@@ -105,6 +106,26 @@ crate's specification.
 Keep green: `spec/crig/effect/{effect_record,outcome,…}_spec.cr`,
 `spec/crig/observe/{observation_log,adapter_publication}_spec.cr`, and the
 cassette replay cells.
+
+## 15B — what landed (2026-12-10)
+
+Read with [v44.md](../../v44.md#the-effect-log-and-its-replayer-15b-landed-2026-12-10).
+`src/crig/cassette/effect_log/` now holds the crate's durable half: `Log` (+
+`Header`, `Checkpoint`, `ProgramIdentity`, `RecordedStreamError`), the free
+`stable_hash`, `canonical_local_ids` and `canonical_tool_args`, the `Recorder`
+that `Serve::Recorder` needed, and the `Replayer` with `RequestCheck` and
+`ReplayRefusals`. The provider HTTP half stays the spec harness
+(`spec/support/cassette.cr` + `spec/cassettes/`); `fixtures/` and `tests/` were
+not vendored. Cells ported from `effect_log/tests.rs` and its two hash/args
+submodules: 30 examples across `spec/crig/cassette/effect_log/{log,recorder,replayer}_spec.cr`,
+plus the `recorder_spec` that used to drive the spec-side journal — retired,
+because the shipped recorder answers the same cells (the journal duplicated it).
+
+Not ported, deliberately: the `http/` engine, the `agent`/`ecs` replay split,
+and the corpus. `TYPED_OPTIONS` §13 is the crate's specification (named in the
+v44 section rather than the ledger, which is keyed on `rig-core`).
+
+One rig-core gap closed on the way: `EffectRecord#stream_origin`.
 
 ## 15C — `rig-agent` + `rig-memory`, the reachable runtime
 
