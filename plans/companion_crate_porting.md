@@ -1,8 +1,11 @@
 # Companion-crate porting: recommendations (rig v0.44.0)
 
 **Status: planning reference for Phase 15.** Read with
-[Phase 15 in v44.md](v44.md#phase-15--non-core-companion-crates-scope-decisions).
-Current port state and gates live in [parity.md](parity.md).
+[Phase 15 in v44.md](v44.md#phase-15--non-core-companion-crates-scope-decisions);
+the decisions themselves now live in that section's
+[15A decision record](v44.md#the-decision-record-15a-2026-12-10), and the data
+below was re-derived against the pin when it was written. Current port state and
+gates live in [parity.md](parity.md).
 
 Data below is from the pinned tree, `vendor/rig` at rig v0.44.0
 (`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`). "LOC" is `crates/<name>/src/**/*.rs`;
@@ -49,8 +52,8 @@ Three further facts shape the order:
 
 | Crate | Role | LOC | Depends on (rig) | v0.44 churn | In the port today |
 | --- | --- | ---: | --- | --- | --- |
-| `rig-core` | providers, completion, wire, effect, serve, observe, telemetry | 116,827 | derive, http, reqwest, tungstenite | 371 files, +66k/−58k | **ported** (`src/crig`, 89,585 lines) |
-| `rig-agent` | classic agent runtime: runner, hooks, tool server, history | 39,820 | core | 66 files, +5.6k/−21k | partial: `src/crig/agent` (5,098) |
+| `rig-core` | providers, completion, wire, effect, serve, observe, telemetry | 116,827 | derive, http, reqwest, tungstenite | 371 files, +66k/−58k | **ported** (`src/crig`, 89,414 lines) |
+| `rig-agent` | classic agent runtime: runner, hooks, tool server, history | 39,820 | core | 66 files, +5.6k/−21k | partial: `src/crig/agent` + `agent.cr` (5,940) |
 | `rig-cassette` | effect-log + HTTP record/replay/scrub/verify; fixtures | 15,632 | core, agent, ecs, reqwest, test-support | 6,676 files, +203k/−2.37M | partial: `spec/support/journal_recorder.cr`, `spec/cassettes/`, `src/crig/observe` scrubbers |
 | `rig-ecs` | rig inside a Bevy `World`: effects as entities, driver as a system | 11,744 | agent, cassette, core, reqwest | 67 files, +1.8k/−5.9k | none |
 | `rig-candle` | local Candle LLM (Llama/SmolLM2/Qwen3) + YOLOv8 pose | 8,775 | agent, core | 19 files, +1.3k/−1.0k | none |
@@ -60,10 +63,10 @@ Three further facts shape the order:
 | `rig-vertexai` | Vertex AI provider (Google auth, gRPC/REST) | 2,171 | agent, core, ecs | 26 files, +1.8k/−2.8k | none (Gemini REST wire stands in) |
 | `rig-typesafeai` | TypeSafe Jev judgments | 2,112 | core, reqwest | 4 files, +38/−3 | none (`evals.cr` is a stub) |
 | `rig-gemini-grpc` | Gemini gRPC API | 2,038 | agent, core | 22 files, +2.1k/−2.0k | none (REST wire) |
-| `rig-memory` | conversation memory policies (sliding window, token budget) | 2,017 | agent, core | 5 files, +37/−1.1k | partial: `src/crig/memory` (566) |
+| `rig-memory` | conversation memory policies (sliding window, token budget) | 2,017 | agent, core | 5 files, +37/−1.1k | partial: `src/crig/memory` + `memory.cr` (723) |
 | `rig-lancedb` | LanceDB vector store | 1,423 | agent, core | 8 files, +256/−410 | none |
 | `rig-derive` | proc macros: `Embed`, `ContextValue`, `rig_tool` | 1,105 | — | 16 files, +165/−373 | `rig_tool` macro in `src/crig/tool.cr`; derives unported |
-| `rig-vectorize` | Cloudflare Vectorize store | 865 | core | 4 files, +35/−13 | none |
+| `rig-vectorize` | Cloudflare Vectorize store | 865 | core | 4 files, +35/−13 | **ported (in-tree, partial)**: `src/crig/vector_store/vectorize.cr` |
 | `rig-neo4j` | Neo4j vector store | 768 | core | 6 files, +37/−20 | none |
 | `rig-tungstenite` | bundled websocket backend | 736 | http | 3 files, +39/−1 | Crystal `HTTP::WebSocket` |
 | `rig-reqwest` | bundled HTTP transport | 705 | http, tungstenite | 1 file | Crystal `HTTP::Client` (`src/crig/http_client/native.cr`) |
@@ -76,7 +79,7 @@ Three further facts shape the order:
 | `rig-s3vectors` | AWS S3 Vectors store | 419 | core | 4 files | none |
 | `rig-helixdb` | HelixDB store | 283 | core | 4 files | none |
 | `rig-fastembed` | FastEmbed embedding adapter | 159 | core | 4 files | none |
-| `rig-http` | transport contracts (`http_client`, `ws_client`, `wasm_compat`) | 2,591 | — | 2 files | **ported** (`src/crig/http_client`, `ws_client`, `wasm_compat.cr`) |
+| `rig-http` | transport contracts (`http_client`, `ws_client`, `wasm_compat`) | 2,591 | — | 2 files | **ported** (`src/crig/http_client`, the `WebSocketConnection` contract in `src/crig/providers/openai/responses_api/websocket_connection.cr`, `wasm_compat.cr`) |
 
 Dev-only, `vendor/rig/test-support/`: `rig-test-support` (20,722 lines — mock
 clients, trace capture, recorders), `rig-history-conformance` (4,693 — the
@@ -157,12 +160,16 @@ the consumer's.
   `src/crig/evals.cr` is a stub; exclude until a consumer names it, and record
   the stub as the boundary.
 - **The remaining vector stores** (`lancedb`, `qdrant`, `mongodb`, `neo4j`,
-  `milvus`, `scylladb`, `surrealdb`, `s3vectors`, `vectorize`, `helixdb`) —
-  each is a driver plus a query dialect. The port's `VectorStoreIndex` and the
-  two shard precedents are the contract; each store is added as a shard when a
-  consumer needs it, never vendored.
+  `milvus`, `scylladb`, `surrealdb`, `s3vectors`, `helixdb`) — each is a driver
+  plus a query dialect. The port's `VectorStoreIndex` and the two shard
+  precedents are the contract; each store is added as a shard when a consumer
+  needs it, never vendored. (`rig-vectorize` is **not** in this group: it has no
+  driver dependency and the port already carries it in-tree at
+  `src/crig/vector_store/vectorize.cr`; 15A recorded it as an internal namespace
+  and registered its four request-path gaps in 15E.)
 - **`rig-http`/`reqwest`/`tungstenite`** are already answered by Crystal's
-  stdlib and the port's `http_client`/`ws_client`; no crates to port.
+  stdlib and the port's `http_client` plus its `WebSocketConnection` contract;
+  no crates to port.
 
 ## Porting order
 
@@ -244,3 +251,9 @@ namespace with ledger rows and cells, a shard named with its repository, or an
 exclusion with `upstream path / stand-in file / spec that must stay green`.
 Write them into `plans/v44.md` Phase 15 in the same commit as the evidence, and
 keep this file as the reasoning, not the state.
+
+**State (2026-12-10, 15A):** that table now exists in
+[v44.md](v44.md#the-decision-record-15a-2026-12-10) — 28 `crates/` rows plus the
+three dev-only ones, one disposition each. This file's data was re-derived
+against the pin in that commit; three port-side figures and one disposition
+(`rig-vectorize`) were corrected here and in the table.

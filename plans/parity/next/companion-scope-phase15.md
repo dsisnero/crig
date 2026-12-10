@@ -1,7 +1,8 @@
 # Phase 15 — companion-crate scope decisions
 
-Status: **in progress**. Next feature: **15A, the companion-crate decision
-record**. Entry point: [parity.md](../../parity.md) → **Pick up here**.
+Status: **in progress** — 15A (the companion-crate decision record) is complete;
+next feature: **15B, `rig-cassette`'s contract**. Entry point:
+[parity.md](../../parity.md) → **Pick up here**.
 
 Pin: rig v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
 (`vendor/rig`). The crate inventory (role, source size, rig dependencies, v0.44
@@ -19,42 +20,34 @@ downstream — never from core's API.
 
 ## 15A — the decision record (first feature)
 
-Every crate the release churns gets **one** disposition in `plans/v44.md`
-Phase 15, in the repo's usual form: the crate, its disposition, the upstream
-boundary it stands for, the file or shard that stands in today, and the spec
-that must stay green. No code changes beyond the ledger rows.
+**Complete 2026-12-10.** Every crate in the release's inventory — the 28 under
+`crates/` plus the three dev-only crates under `test-support/` — now has one
+disposition in
+[v44.md Phase 15](../../v44.md#the-decision-record-15a-2026-12-10), in the
+repo's usual form: the crate, its disposition, the upstream boundary it stands
+for, the file or shard that stands in today, and the spec that must stay green.
+No code changed and no ledger row was added.
 
-Work items:
+What the verification found (all re-derived from the pin, not carried over):
 
-1. Read `plans/companion_crate_porting.md` and confirm each row's data against
-   the pinned tree (`crates/*/Cargo.toml`, `git diff --numstat
-   v0.43.0..v0.44.0`). Sizes and churn are re-derived data, not claims: if a row
-   moved, fix the row.
-2. Write the disposition table into `plans/v44.md` Phase 15:
-   - **internal namespace, already stood in:** `rig-http` (`src/crig/http_client`,
-   `ws_client`, `wasm_compat.cr`), `rig-derive` (`rig_tool` macro in
-   `src/crig/tool.cr`; `Embed`/`ContextValue` recorded as having no Crystal
-   macro equivalent), `rig-reqwest` / `rig-tungstenite` (stdlib transports),
-   `rig-test-support` (`spec/support/**`);
-   - **shard:** `rig-sqlite` → `crig-sqlite`, `rig-postgres` → `crig-postgres`,
-   `rig-rmcp` → the `mcp` shard + `src/crig/tool/rmcp.cr`;
-   - **conditional, port on a named consumer:** `rig-bedrock`, `rig-vertexai`,
-   `rig-gemini-grpc`;
-   - **excluded with the boundary named:** `rig-ecs`, `rig-candle`,
-   `rig-fastembed`, `rig-typesafeai`, and the remaining vector stores
-   (`lancedb`, `qdrant`, `mongodb`, `neo4j`, `milvus`, `scylladb`, `surrealdb`,
-   `s3vectors`, `vectorize`, `helixdb`), plus the dev-only
-   `rig-history-conformance`;
-   - **in progress:** `rig-cassette` (15B), `rig-agent` + `rig-memory` (15C).
-3. Check the ledger rows the decision names: every foundation row must name an
-   existing ref (`make inventory` proves it), and a crate disposition that adds
-   no symbol must not add a row. The 94 `missing` rows are **Phase 16's**
-   reconciliation (mostly upstream test modules whose cells the port carries
-   under other names), not this phase's: do not port them here.
-4. Gates: `make format`, `make lint`, `make test`, `make inventory`, and the
-   no-codegen build.
+- every `src/**/*.rs` line count and every `v0.43.0..v0.44.0` churn figure was
+  unchanged; three port-side figures were stale and are corrected in
+  [companion_crate_porting.md](../../companion_crate_porting.md) (`src/crig`
+  89,414 lines, `src/crig/agent` 5,940 with `agent.cr`, `src/crig/memory` 723
+  with `memory.cr`);
+- the `rig-http` `ws_client` stand-in had a path that does not exist
+  (`src/crig/ws_client*`): the contract is
+  `Crig::Providers::OpenAI::WebSocketConnection` with its handshake and
+  transport beside it in `websocket.cr`;
+- `rig-vectorize` was recorded as unported and excluded, but the port already
+  carries a 505-line in-tree implementation (13A), so it is an internal
+  namespace — with four request-path gaps (no threshold filter, no
+  `VectorizeFilter#validate` call, no metadata-none hint on `top_n_ids`, no
+  1,000-vector upsert batching) registered in **15E**, not claimed here;
+- `service-tests`, the inventory's third dev-only crate, gained the exclusion it
+  was missing.
 
-Exit condition: a reader can open `plans/v44.md` Phase 15 and answer "what
+Exit condition met: a reader can open `plans/v44.md` Phase 15 and answer "what
 happens to crate X, and what stands in for it today?" without opening the
 vendor tree.
 
@@ -94,6 +87,18 @@ Write the shard template from the two worked examples (`crig-sqlite`,
 `crig-postgres`: driver, query dialect, `VectorSearchRequest` path,
 `VectorStoreIndex` contract), then close the exclusions (`rig-ecs`,
 `rig-candle`, `rig-fastembed`, `rig-typesafeai`) with their boundaries.
+
+**Deferred into 15E by 15A: `rig-vectorize`'s request path.** The upstream
+store (`crates/rig-vectorize/src/lib.rs`) filters matches through the request's
+threshold and calls `filter.validate()?` before querying, asks for no metadata on
+`top_n_ids` (`ReturnMetadata::None`), and upserts in batches of 1,000 vectors.
+The port's `src/crig/vector_store/vectorize.cr` does none of the four:
+`top_n`/`top_n_ids` return every match, `VectorizeFilter#validate`
+(`vectorize.cr:309`) is never invoked, `top_n_ids` omits the metadata hint, and
+`insert_documents` sends one upsert per call. Stand-in file:
+`src/crig/vector_store/vectorize.cr`; the spec that must stay green is
+`spec/crig/vector_store/vectorize_spec.cr` (its cells must be extended, not
+weakened, when this lands).
 
 ## Exit conditions
 

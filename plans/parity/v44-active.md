@@ -1,17 +1,26 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
-> **Phase 15 is open; 15A is next.** The companion-crate recommendations landed in
+> **Phase 15 is open; 15A landed and 15B is next.** The companion-crate decisions
+> are now written: [v44.md Phase 15](../v44.md#the-decision-record-15a-2026-12-10)
+> gives every crate in the release's inventory — 28 under `crates/` plus the three
+> dev-only ones — one disposition (internal namespace, shard, conditional or
+> excluded) with its upstream boundary, its stand-in and the specs that must stay
+> green. Re-deriving the data against the pin corrected three port-side figures,
+> the `rig-http` `ws_client` stand-in (the contract is
+> `Crig::Providers::OpenAI::WebSocketConnection`; there is no `src/crig/ws_client*`)
+> and `rig-vectorize`'s disposition — the port already carries it in-tree, so its
+> four request-path gaps are registered in 15E. Next: 15B (`rig-cassette`'s
+> contract, not its 261 MB of fixtures), then 15C (`rig-agent` + `rig-memory`),
+> 15D (the provider SDKs, conditional) and 15E (the vector-store shard template,
+> the `rig-vectorize` gaps and the exclusions). No code changed in 15A and no
+> ledger row was added; the recommendations are in
 > [companion_crate_porting.md](../companion_crate_porting.md) and the phase's
 > execution record is
-> [companion-scope-phase15.md](next/companion-scope-phase15.md). The decisive
-> fact: `rig-core` depends on no companion, so "the reachable contract" means
-> reachable from a consumer this port serves (the shards, the spec/cassette
-> surface, a named downstream). 15A writes one disposition per crate into
-> `plans/v44.md` Phase 15 — internal namespace, shard, conditional, or excluded —
-> each with its upstream boundary, stand-in and the spec that must stay green.
-> Then 15B (`rig-cassette`'s contract, not its 261 MB of fixtures), 15C
-> (`rig-agent` + `rig-memory`), 15D (the provider SDKs, conditional), 15E (the
-> vector-store shard template and the exclusions).
+> [companion-scope-phase15.md](next/companion-scope-phase15.md).
+>
+> The decisive fact: `rig-core` depends on no companion, so "the reachable
+> contract" means reachable from a consumer this port serves (the shards, the
+> spec/cassette surface, a named downstream).
 >
 > Between phases (2026-12-10): the single-file spec crash is fixed. A virtual
 > `Iterator(Relayed)#next` called from inside one of its own implementers aborted
@@ -657,8 +666,8 @@ Phases 7–14.
 | 11 | Remaining providers and the OpenAI-compatible read-through | **complete** — 11A retired Together's mirror surface; 11B closed the last extension cells, provider-name constants and legacy model ids (Guarantee 4's counts are empty); 11C retired the last Chat compatibility seams (legacy rewrites, the OpenRouter prompt-caching knob, the Groq typed params); 11D reconciled the embedding-reply usage rows and moved `ContextCache` with a dependency-direction guard |
 | 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
 | 13 | Vector stores, embeddings and loaders | **complete** — 13A the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and `SqlCondition`'s placeholders (#2693, port half); 13B one embedding reply plus the embeddings/loaders/listing verification; 13C Cohere's image-embedding adapter retired; 13D the text `EmbeddingModel` adapters retired onto `driver::Model` with the pinned `embedding(model, ndims)` door on every client. #2693's satellite half lives in the `crig-sqlite`/`crig-postgres` repositories |
-| 14 | Observe, telemetry, serve and effect | **next** — the observe/telemetry seam, the adapter projections and their recorded corpus, then serve/effect |
-| 15 | Non-core companion crates: scope decisions | not started |
+| 14 | Observe, telemetry, serve and effect | **complete (2026-12-10)** — 14A the telemetry streaming rule, 14B the observe/adapter adoption, 14C the origin-first reply, 14D the equivalence matrix, 14E full-width effect history, 14F the trace read-back; record: [observe-serve-effect-phase14.md](next/observe-serve-effect-phase14.md) |
+| 15 | Non-core companion crates: scope decisions | **in progress** — 15A landed: every crate the release churns has one disposition (internal namespace, shard, conditional, excluded) with its upstream boundary, stand-in and specs in [`plans/v44.md` Phase 15](../v44.md#the-decision-record-15a-2026-12-10); next 15B `rig-cassette`'s contract, then 15C the agent/memory runtime, 15D the provider SDKs and 15E the shard template, the `rig-vectorize` gaps and the exclusions |
 | 16 | Corpus, inventory reconciliation and release gate | not started |
 
 ## Exit conditions
