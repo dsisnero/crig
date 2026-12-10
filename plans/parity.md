@@ -44,6 +44,7 @@ checkpoints within a feature, not separate work stages.
 | [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
 | [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **complete** — 14A–14F landed (the streaming rule, the observe/adapter adoption, the origin-first reply, the equivalence matrix, full-width effect history, the trace read-back) |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
+| [Companion-crate porting](companion_crate_porting.md) | **planning reference** — Phase 15's recommendations: the crate inventory, per-crate pros/cons, and the porting order |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
 | [v44_phase_0_triage.md](v44_phase_0_triage.md) | re-base/triage landed; fixture extraction and surviving-corpus review belong to their consuming phases |
 | [rust_port_inventory.tsv](inventory/rust_port_inventory.tsv) | current per-symbol status and source/spec evidence |
