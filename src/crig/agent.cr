@@ -414,6 +414,17 @@ module Crig
       self
     end
 
+    # Select this agent's model deterministically (Chronicle's routed
+    # execution; see `Crig::Routing`): every turn asks `policy`, and the
+    # model it names answers. A prompt no route matches keeps the model the run
+    # would have used without routing, so an agent built like this differs from
+    # a normally-selected one only on the prompts the policy was written for.
+    #
+    # Returns this agent; `hook` reaches the decisions the run made.
+    def model_routing(policy : Crig::Routing::Policy, hook : Crig::Routing::Hook? = nil) : self
+      add_hook(hook || Crig::Routing::Hook.new(Crig::Routing::Router.new(policy)))
+    end
+
     def prompt(prompt : Crig::Completion::Image | Crig::Completion::Audio | Crig::Completion::Document | Crig::Completion::UserContent) : Crig::PromptRequest(Crig::Standard, M)
       prompt(Crig::Completion::Message.from(prompt))
     end

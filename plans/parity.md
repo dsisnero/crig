@@ -6,15 +6,19 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **the decision contract and `rig-typesafeai` (2026-12-10):**
+- **Last landed:** **the decision contract, `rig-typesafeai` and the routed
+  agent (2026-12-10):**
   the crate's typed-question vocabulary is provider-neutral under
   `src/crig/decision/` and its transport under `src/crig/providers/typesafeai/`
   with the new `Jev` client, joined by the one interface every decision API
   answers on (`Crig::Decision::Source#evaluate`) — the Jev service, any
   `Crig::Eval` metric (`EvalSource`), and a source as a metric (`SourceEval`).
-  Before it: 15A, the companion-crate decision record (which re-deriving
-  corrected — `rig-typesafeai` was **not** excluded; it was already ported),
-  Phase 15's recommendations, the spec-crash fix, and 14F–14A / 13D–8L.
+  Agents choose models two ways: normal selection without a hook, and
+  `Agent#model_routing(policy)` through `Crig::Routing` (15C's first slice — a
+  deterministic chooser with a per-turn receipt, informed by Chronicle's
+  router). Before it: 15A's decision record (which corrected
+  `rig-typesafeai` — it was already ported, not excluded), Phase 15's
+  recommendations, the spec-crash fix, and 14F–14A / 13D–8L.
 - **Current focus:** Phase 15 — companion-crate scope: its record is
   [companion-scope-phase15.md](parity/next/companion-scope-phase15.md), the
   decisions are in [v44.md Phase 15](v44.md#phase-15--non-core-companion-crates-scope-decisions).
@@ -22,10 +26,9 @@ checkpoints within a feature, not separate work stages.
   `Recorder` interface (`src/crig/serve/recorder.cr`), the verify rules, the
   record/replay split without the ECS, no vendored fixtures (the port keeps
   `spec/cassettes/`), and `TYPED_OPTIONS` §13 as the crate's specification. 15C
-  (`rig-agent` + `rig-memory`) now starts from the deterministic model chooser
-  (`Agent::Routing`, the first slice landed with the decision contract). Then
-  15D (provider SDKs) and 15E (the vector-store template, the `rig-vectorize`
-  gaps and the exclusions).
+  continues from the routed agent (`Crig::Routing`, landed): its remaining
+  `rig-agent`/`rig-memory` surface. Then 15D (provider SDKs) and 15E (the
+  vector-store template, the `rig-vectorize` gaps and the exclusions).
 - **Phase status:** Phases 0–14 complete with their deferrals (Phase 9's routed
   consumers and the companion packaging live in Phase 15; #2693's satellite half
   lives in the shard repositories); Phase 15 in progress (15A landed, 15B next);
@@ -84,13 +87,11 @@ the [15A table](v44.md#the-decision-record-15a-2026-12-10); the reasoning is in
 [companion_crate_porting.md](companion_crate_porting.md). The 94 `missing`
 ledger rows are **Phase 16's** reconciliation, not this phase's work.
 
-**Just landed — the decision contract:** `Crig::Decision` (vocabulary + the
-`Source` contract) with `Typesafeai::Jev`, `Decision::EvalSource` and
-`Decision::SourceEval`; see
-[v44.md](v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10).
-15A's record stands with `rig-typesafeai` corrected (ported, not excluded).
+The landed slices read as [the decision
+contract](v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10) and
+[the chooser](v44.md#the-deterministic-model-chooser-landed-2026-12-10-15cs-first-slice).
 
-All four gates and the no-codegen build pass: 781 lint files, 5,569 examples,
+All four gates and the no-codegen build pass: 794 lint files, 5,603 examples,
 4,066 inventory rows (3,809 ported / 163 divergences / 94 missing; triage
 ceiling 93).
 Keep the cache
@@ -125,7 +126,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **781 lint files; 5,569 examples; 4,066 inventory rows**
+Last measured green: **794 lint files; 5,603 examples; 4,066 inventory rows**
 (3,809 ported / 163 divergences / 94 missing; triage ceiling 93).
 Run all four gates before editing, with the cache off the external repo volume:
 

@@ -19,10 +19,15 @@
 > `Crig::Eval` metric (`EvalSource`) and by a source used as a metric
 > (`SourceEval`). `rig-typesafeai` was **not** excluded: that row was stale (the
 > port had carried the crate since the v0.44 work) and is corrected.
+> **The deterministic model chooser landed too** (15C's first slice):
+> `Crig::Routing` — routes over labeled `ModelHandle`s, keyword matching with a
+> bounded edit distance, priority/specificity selection, and one `RouteDecision`
+> receipt per turn — installable with `Agent#model_routing`, so an agent either
+> selects normally or routes deterministically, per agent.
 > Next: 15B (`rig-cassette`'s contract, not its 261 MB of fixtures), then the
-> deterministic model chooser that opens 15C, 15D (the provider SDKs,
-> conditional) and 15E (the vector-store shard template, the `rig-vectorize`
-> gaps and the exclusions). The recommendations are in
+> rest of 15C, 15D (the provider SDKs, conditional) and 15E (the vector-store
+> shard template, the `rig-vectorize` gaps and the exclusions). The
+> recommendations are in
 > [companion_crate_porting.md](../companion_crate_porting.md) and the phase's
 > execution record is
 > [companion-scope-phase15.md](next/companion-scope-phase15.md).

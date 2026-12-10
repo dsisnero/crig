@@ -76,6 +76,22 @@ Upstream cells added with the client: `preserves_http_error_metadata`,
 `an_unbuildable_request_is_a_request_failure` (spelling adapted, recorded in
 v44.md) and `recorded_mixed_batch` through `Jev#evaluate`.
 
+## The deterministic model chooser (15C's first slice, landed 2026-12-10)
+
+Read with [v44.md](../../v44.md#the-deterministic-model-chooser-landed-2026-12-10-15cs-first-slice).
+Both agent kinds are now available per agent: without a hook, selection is the
+pinned one; with `Agent#model_routing(policy)`, `Crig::Routing::Router` decides
+deterministically before any provider call, and `Routing::Hook` records one
+`RouteDecision` per turn. `Route`/`Policy`/`RouteDecision`/`KeywordMatch` are
+informed by Chronicle's router (`chronicle/src/chronicle/routing.cr`); its
+permissions, cost, context and fallback policy are deliberately not ported.
+The router is also a `Crig::Decision::Source`, so a model choice is a typed
+decision like a Jev answer.
+
+Remaining for 15C: the rest of the reached `rig-agent` surface (tool server and
+sink sync, runner hooks/interrupts, prompt-request drivers, history conformance
+helpers) and `rig-memory`'s policies, still to be enumerated against the pin.
+
 ## 15B — `rig-cassette`'s contract
 
 Port the effect log's **contract**, not its corpus: a replayer beside the
