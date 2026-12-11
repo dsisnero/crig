@@ -17,7 +17,7 @@ module Crig
         include Crig::Completion::Options::ProviderExtension
 
         # The provider key: the name OpenAI's wires report and stamp on a reply.
-        PROVIDER = Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name
+        PROVIDER = Crig::Providers::OpenAI::PROVIDER_NAME
         # The request options.
         alias Options = OpenAiOptions
         # The typed view of a reply.

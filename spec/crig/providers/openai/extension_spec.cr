@@ -386,3 +386,13 @@ describe "OpenAI's extras on both transports" do
     streamed.service_tier.should eq("default")
   end
 end
+
+# The provider-name constant (upstream `providers/openai/mod.rs::PROVIDER_NAME`):
+# the extension marker and the OpenAI dialect both spell it.
+describe Crig::Providers::OpenAI::PROVIDER_NAME do
+  it "is the name the extension and the dialect report" do
+    Crig::Providers::OpenAI::PROVIDER_NAME.should eq("openai")
+    Crig::Providers::OpenAI::Extension::PROVIDER.should eq(Crig::Providers::OpenAI::PROVIDER_NAME)
+    Crig::Providers::OpenAI::Wire::Dialects::OPENAI.name.should eq(Crig::Providers::OpenAI::PROVIDER_NAME)
+  end
+end

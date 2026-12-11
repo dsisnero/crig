@@ -1,6 +1,10 @@
 module Crig
   module Providers
     module OpenAI
+      # The provider key (upstream `providers/openai/mod.rs::PROVIDER_NAME`): the
+      # descriptor name every OpenAI-format wire reports.
+      PROVIDER_NAME = "openai"
+
       OPENAI_API_BASE_URL = "https://api.openai.com/v1"
       VARIANT_KEYS        = {"anyOf", "oneOf", "allOf"}
 

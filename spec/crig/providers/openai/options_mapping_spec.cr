@@ -205,3 +205,26 @@ describe "xAI's option mapping" do
       .should eq(JSON.parse(%({"stop":["END"]})))
   end
 end
+
+# upstream `gpt_5_1_and_later_refuse_sampling_while_they_reason` and
+# `gpt_5_6_refuses_top_p_while_it_reasons_by_default`: the catalog's
+# `sampling: reasoning_off` rule refuses sampling unless the request turns
+# reasoning off, and a model that reasons by default refuses it with no
+# reasoning stated.
+describe "OpenAI's sampling rule on the reasoning families" do
+  it "refuses sampling on GPT-5.1 while an effort is stated" do
+    ["gpt-5.1", "gpt-5.4", "gpt-5.6-sol"].each do |model|
+      OmOptions.top_p(model, 0.5, OmReasoning.effort(OmEffort::High)).kind.send?.should be_false
+      # Reasoning off: the sampling parameter goes.
+      OmOptions.top_p(model, 0.5, OmReasoning.off).kind.send?.should be_true
+    end
+    # With no option set, a model that does not reason by default still samples.
+    OmOptions.top_p("gpt-5.1", 0.5, nil).kind.send?.should be_true
+    OmOptions.top_p("gpt-5.4", 0.5, nil).kind.send?.should be_true
+  end
+
+  it "refuses top_p on GPT-5.6 while it reasons by default" do
+    OmOptions.top_p("gpt-5.6", 0.5, nil).kind.send?.should be_false
+    OmOptions.top_p("gpt-5.6", 0.5, OmReasoning.off).kind.send?.should be_true
+  end
+end

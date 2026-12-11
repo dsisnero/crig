@@ -72,6 +72,60 @@ module Crig
         )
       end
 
+      # Set, or with `nil` clear, `#input_tokens` (upstream's `input_tokens`
+      # builder). Every token counter has its own, so a caller can correct one
+      # on a copy without rebuilding the whole report.
+      def input_tokens(tokens : UInt64?) : self
+        with_token_count(input_tokens: tokens)
+      end
+
+      def output_tokens(tokens : UInt64?) : self
+        with_token_count(output_tokens: tokens)
+      end
+
+      def total_tokens(tokens : UInt64?) : self
+        with_token_count(total_tokens: tokens)
+      end
+
+      def cached_input_tokens(tokens : UInt64?) : self
+        with_token_count(cached_input_tokens: tokens)
+      end
+
+      def cache_creation_input_tokens(tokens : UInt64?) : self
+        with_token_count(cache_creation_input_tokens: tokens)
+      end
+
+      def reasoning_tokens(tokens : UInt64?) : self
+        with_token_count(reasoning_tokens: tokens)
+      end
+
+      def tool_use_prompt_tokens(tokens : UInt64?) : self
+        with_token_count(tool_use_prompt_tokens: tokens)
+      end
+
+      # A copy with one token counter replaced (or cleared), every other field
+      # and the cost as they were.
+      private def with_token_count(
+        input_tokens : UInt64? = @input_tokens,
+        output_tokens : UInt64? = @output_tokens,
+        total_tokens : UInt64? = @total_tokens,
+        cached_input_tokens : UInt64? = @cached_input_tokens,
+        cache_creation_input_tokens : UInt64? = @cache_creation_input_tokens,
+        reasoning_tokens : UInt64? = @reasoning_tokens,
+        tool_use_prompt_tokens : UInt64? = @tool_use_prompt_tokens,
+      ) : self
+        self.class.new(
+          input_tokens: input_tokens,
+          output_tokens: output_tokens,
+          total_tokens: total_tokens,
+          cached_input_tokens: cached_input_tokens,
+          cache_creation_input_tokens: cache_creation_input_tokens,
+          reasoning_tokens: reasoning_tokens,
+          tool_use_prompt_tokens: tool_use_prompt_tokens,
+          cost: @cost,
+        )
+      end
+
       # Backward-compatible alias for `#is_reported?`.
       def has_values? : Bool
         is_reported?

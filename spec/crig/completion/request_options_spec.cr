@@ -82,3 +82,57 @@ describe "a completion request's generation options" do
     request.chat_history.size.should eq(1)
   end
 end
+
+# The request builder's generation-option shortcuts and its provider-options
+# door (upstream's `CompletionRequest` builders in `completion/request.rs`): a
+# shortcut sets its one option on a copy of the request's options, and
+# `.options` after a shortcut replaces every field.
+describe "a completion request's option shortcuts" do
+  it "sets one option per shortcut, keeping the others" do
+    request = a_request_without_options
+      .reasoning(Crig::Completion::Options::Effort::Low)
+      .cache(Crig::Completion::Options::CacheRetention::Short)
+      .service_tier(Crig::Completion::Options::ServiceTier::Priority)
+      .verbosity(Crig::Completion::Options::Verbosity::High)
+      .parallel_tool_calls(true)
+      .top_p(0.5)
+      .seed(3_u64)
+      .stop(["x"])
+      .on_unsupported(Crig::Completion::Options::OnUnsupported::Error)
+
+    options = request.options
+    options.reasoning.should eq(Crig::Completion::Options::Reasoning.effort(Crig::Completion::Options::Effort::Low))
+    options.cache.should eq(Crig::Completion::Options::CacheRetention::Short)
+    options.service_tier.should eq(Crig::Completion::Options::ServiceTier::Priority)
+    options.verbosity.should eq(Crig::Completion::Options::Verbosity::High)
+    options.parallel_tool_calls.should eq(true)
+    options.top_p.should eq(0.5)
+    options.seed.should eq(3_u64)
+    options.stop.should eq(["x"])
+    options.unsupported_policy.should eq(Crig::Completion::Options::OnUnsupported::Error)
+  end
+
+  # upstream `calls_apply_in_order`: `.options` after a shortcut replaces every
+  # field, and a shortcut after `.options` sets its one field on top.
+  it "applies the options door and the shortcuts in call order" do
+    shared = Options.new.reasoning(Crig::Completion::Options::Effort::High).seed(1_u64)
+
+    replaced = a_request_without_options.seed(7_u64).top_p(0.2).options(shared)
+    replaced.options.should eq(shared)
+
+    layed = a_request_without_options.options(shared).seed(7_u64)
+    layed.options.should eq(shared.seed(7_u64))
+  end
+
+  it "replaces the whole provider-options map through its door" do
+    options = Crig::Completion::Options::ProviderOptions.new
+    request = a_request_without_options.provider_options(options)
+
+    request.provider_options.should eq(options)
+    request.options.default?.should be_true
+  end
+
+  it "keeps the options a plain constructor leaves unset" do
+    Options.new.default?.should be_true
+  end
+end

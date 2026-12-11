@@ -4,7 +4,8 @@ module Crig
       module Caching
         # The `Auto` caching policy's parameters (upstream `caching::AutoCache`).
         # The price ratios default to gemini-3.8-flash standard prices relative
-        # to its input price. Nothing here reads a model name.
+        # to its input price; `for_model` reads the model's own cached-read ratio
+        # from the catalog instead.
         struct AutoCache
           # The shortest TTL a new cache gets, in seconds.
           getter ttl_secs : UInt64
@@ -36,6 +37,29 @@ module Crig
 
           def self.default : self
             new
+          end
+
+          # The default policy with the cached-read ratio of the Gemini API's
+          # `model` from the built-in catalog's pricing (upstream
+          # `AutoCache::for_model`). A model the catalog does not price keeps
+          # the default ratio.
+          def self.for_model(model : String) : self
+            priced(Crig::Catalog::Catalog.lookup(Gemini::PROVIDER_NAME, model).try(&.pricing))
+          end
+
+          # The default policy with the cached-read ratio of `pricing`. Without
+          # a cached-read price, with a negative one, or with no positive input
+          # price to divide by, the default ratio stays (upstream `priced`).
+          def self.priced(pricing : Crig::Catalog::Pricing?) : self
+            default = new
+            ratio = nil.as(Float64?)
+            if price = pricing
+              read = price.cache_read
+              if !read.nil? && read.as(Float64) >= 0.0 && price.input > 0.0
+                ratio = read.as(Float64) / price.input
+              end
+            end
+            new(cached_ratio: ratio || default.cached_ratio)
           end
         end
       end

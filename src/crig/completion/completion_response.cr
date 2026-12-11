@@ -22,6 +22,25 @@ module Crig
       # transport that carries no typed options.
       getter api : String?
       getter origin : Origin
+
+      # The provider descriptor name (upstream `CompletionResponse::provider`):
+      # the origin's provider, so a caller reads it without reaching through.
+      def provider : String
+        @origin.provider
+      end
+
+      # The model the provider reported, when it reported one (upstream
+      # `CompletionResponse::model`).
+      def model : String?
+        @origin.response_model
+      end
+
+      # The provider's response id, when it sent one (upstream
+      # `CompletionResponse::response_id`).
+      def response_id : String?
+        @origin.response_id
+      end
+
       property error : String?
       property aborted : String?
       property? accepts_unknown_finish_reasons : Bool

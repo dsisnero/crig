@@ -543,3 +543,27 @@ describe "OpenAI Responses typed extras from recordings" do
     from_stream.should eq(from_body)
   end
 end
+
+# upstream `the_websocket_body_is_the_http_body_without_its_stream_flags`: the
+# session's body is the HTTP streaming body with `stream` and `background`
+# removed, and nothing else changed.
+describe "a Responses WebSocket request" do
+  it "is the HTTP body without its stream flags" do
+    wire = responses_wire("gpt-5.2")
+    request = Crig::Completion::Request::CompletionRequest.new(
+      [Crig::Completion::Message.user("hi")],
+      max_tokens: 16,
+      additional_params: JSON.parse(%({"background":true,"stream":true})),
+    )
+
+    http = wire.responses_request(request, streaming: true)
+    socket = wire.responses_request(request, streaming: false, websocket: true)
+
+    http["stream"].as_bool.should be_true
+    socket.as_h.has_key?("stream").should be_false
+    socket.as_h.has_key?("background").should be_false
+    # Everything else is the HTTP body's.
+    socket.as_h.keys.sort!.should eq((http.as_h.keys - ["stream", "background"]).sort!)
+    socket["model"].should eq(http["model"])
+  end
+end

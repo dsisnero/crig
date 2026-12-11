@@ -88,9 +88,11 @@ module Crig
           openai.embedding(model, ndims)
         end
 
-        # The catalogue wire.
-        def models : OpenAI::Wire::Models
-          openai.models
+        # The catalogue wire (upstream `CopilotConfig::models`): Copilot's own
+        # `GET /models`, which reads the catalogue's `capabilities.type` and takes
+        # the editor envelope the calling client stamps.
+        def models : Models
+          Models.new(openai)
         end
 
         # The shared configuration this one stands for: the Copilot dialect,

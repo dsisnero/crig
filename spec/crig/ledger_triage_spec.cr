@@ -432,7 +432,10 @@ require "../spec_helper"
 # Then 115 -> 114 with 14C: the written reply's origin-before-first-item cell.
 # Then 114 -> 93 with 14D: the trace capture the equivalence matrix reads
 # through (`spec/support/trace_capture.cr`), which the pin's test_utils named.
-private LEDGER_UNTRIAGED_LIMIT = 93
+# Then 93 -> 0 with Phase 16 (2026-12-11): the full reconciliation — every row
+# the v0.44 re-base left untriaged now names the cell that covers it, or the
+# divergence it is (one Rust unwind-safety cell and five dev-only fixture rows).
+private LEDGER_UNTRIAGED_LIMIT = 0
 
 private LEDGER_TRIAGE_MARKERS = [
   "triage against spec/crig/**",

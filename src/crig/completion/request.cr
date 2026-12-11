@@ -212,6 +212,67 @@ module Crig
           )
         end
 
+        # This request with `value` as its whole provider-options map (upstream's
+        # `.provider_options(options)`): every other field is the original's.
+        def provider_options(value : Crig::Completion::Options::ProviderOptions) : self
+          self.class.new(
+            @chat_history,
+            @model,
+            @preamble,
+            @documents,
+            @tools,
+            @provider_tools,
+            @temperature,
+            @max_tokens,
+            @tool_choice,
+            @additional_params,
+            @output_schema,
+            @record_telemetry_content,
+            @options,
+            value,
+            @accept_unknown_finish_reasons,
+          )
+        end
+
+        # The generation-option shortcuts (upstream's `CompletionRequest`
+        # builders): each sets its one option on a copy of the request's options,
+        # keeping the others exactly as `.options` leaves them.
+        def reasoning(value : Crig::Completion::Options::Reasoning | Crig::Completion::Options::Effort) : self
+          options(@options.reasoning(value))
+        end
+
+        def cache(value : Crig::Completion::Options::CacheRetention) : self
+          options(@options.cache(value))
+        end
+
+        def service_tier(value : Crig::Completion::Options::ServiceTier) : self
+          options(@options.service_tier(value))
+        end
+
+        def verbosity(value : Crig::Completion::Options::Verbosity) : self
+          options(@options.verbosity(value))
+        end
+
+        def parallel_tool_calls(value : Bool) : self
+          options(@options.parallel_tool_calls(value))
+        end
+
+        def top_p(value : Float64) : self
+          options(@options.top_p(value))
+        end
+
+        def seed(value : UInt64) : self
+          options(@options.seed(value))
+        end
+
+        def stop(values : Enumerable(String)) : self
+          options(@options.stop(values))
+        end
+
+        def on_unsupported(policy : Crig::Completion::Options::OnUnsupported) : self
+          options(@options.on_unsupported(policy))
+        end
+
         # This request with `options` stored as their provider's entry (upstream's
         # `.provider_option(options)`): every other field is the original's, so a
         # caller adds one provider's typed options without rebuilding the request.

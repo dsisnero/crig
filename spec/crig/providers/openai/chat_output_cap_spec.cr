@@ -59,3 +59,18 @@ describe "OpenAI Chat output cap spelling" do
     legacy.as_h.has_key?("max_tokens").should be_false
   end
 end
+
+# upstream `a_vendor_prefixed_id_keeps_max_tokens`: a routed id (`openai/gpt-5`,
+# `litellm/gpt-5.4`) is not the reasoning family's own id, so the legacy cap
+# stays — only the bare `gpt-5` renames it.
+describe "OpenAI Chat output cap spelling under a vendor-prefixed id" do
+  it "keeps max_tokens for a prefixed reasoning id, and renames the bare one" do
+    ["openai/gpt-5", "openai/o3-mini", "litellm/gpt-5.4"].each do |model|
+      body = chat_body(model, 16_i64)
+      body["max_tokens"].as_i64.should eq(16)
+      body.as_h.has_key?("max_completion_tokens").should be_false
+    end
+
+    chat_body("gpt-5", 16_i64)["max_completion_tokens"].as_i64.should eq(16)
+  end
+end
