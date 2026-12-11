@@ -1,6 +1,6 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
-> **Phase 15 is open; 15A, 15B, 15C, the decision contract and the routed agent landed; 15D is next.** The companion-crate decisions
+> **Phase 15 is open; 15A–15D, the decision contract and the routed agent landed; 15E is next.** The companion-crate decisions
 > are now written: [v44.md Phase 15](../v44.md#the-decision-record-15a-2026-12-10)
 > gives every crate in the release's inventory — 28 under `crates/` plus the three
 > dev-only ones — one disposition (internal namespace, shard, conditional or
@@ -19,6 +19,13 @@
 > `Crig::Eval` metric (`EvalSource`) and by a source used as a metric
 > (`SourceEval`). `rig-typesafeai` was **not** excluded: that row was stale (the
 > port had carried the crate since the v0.44 work) and is corrected.
+> **15D closed as excluded.** `rig-bedrock`, `rig-vertexai` and
+> `rig-gemini-grpc` are conditional on a named consumer, and the sweep found
+> none: the only mentions are the catalog-only ids, the Gemini family's
+> documented Vertex/gRPC policy, and the specs pinning those rows; `shard.yml`
+> names only `mcp`, and the sibling checkout names none either. A consumer that
+> appears re-opens its provider as a shard under 15E's template.
+>
 > **15C landed: the agent and memory surface.** The per-group census is in
 > [v44.md](../v44.md#the-agent-and-memory-surface-15c-landed-2026-12-10): the
 > agent core, the run machine, the tools, the extractor and the conformance
@@ -700,7 +707,7 @@ Phases 7–14.
 | 12 | Tools, media contents, errors and JSON utilities | **complete** — `Tool::Result` and the error vocabulary (12A), the `ToolName` carriers (12B), the shared JSON helpers (12C), the tool context/output shapes (12D) and the media constructor suites (12E) |
 | 13 | Vector stores, embeddings and loaders | **complete** — 13A the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and `SqlCondition`'s placeholders (#2693, port half); 13B one embedding reply plus the embeddings/loaders/listing verification; 13C Cohere's image-embedding adapter retired; 13D the text `EmbeddingModel` adapters retired onto `driver::Model` with the pinned `embedding(model, ndims)` door on every client. #2693's satellite half lives in the `crig-sqlite`/`crig-postgres` repositories |
 | 14 | Observe, telemetry, serve and effect | **complete (2026-12-10)** — 14A the telemetry streaming rule, 14B the observe/adapter adoption, 14C the origin-first reply, 14D the equivalence matrix, 14E full-width effect history, 14F the trace read-back; record: [observe-serve-effect-phase14.md](next/observe-serve-effect-phase14.md) |
-| 15 | Non-core companion crates: scope decisions | **in progress** — 15A the decision record, 15B `rig-cassette`'s effect log (`src/crig/cassette/effect_log/`), 15C the agent/memory census plus the tool server's managed sink sync, the decision contract (`Crig::Decision` + `Typesafeai::Jev` + the two `evals` bridges) and the routed agent (`Crig::Routing`) landed; next 15D the provider SDKs (conditional) and 15E the shard template, the `rig-vectorize` gaps and the exclusions |
+| 15 | Non-core companion crates: scope decisions | **in progress** — 15A the decision record, 15B `rig-cassette`'s effect log, 15C the agent/memory census plus the managed sink sync, 15D the provider SDKs closed as excluded, the decision contract and the routed agent landed; next 15E the shard template, the `rig-vectorize` gaps and the remaining exclusions |
 | 16 | Corpus, inventory reconciliation and release gate | not started |
 
 ## Exit conditions

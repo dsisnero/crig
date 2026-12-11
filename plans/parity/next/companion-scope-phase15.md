@@ -1,9 +1,9 @@
 # Phase 15 — companion-crate scope decisions
 
-Status: **in progress** — 15A (the decision record), 15B (`rig-cassette`'s
-contract), the decision contract and 15C (the agent/memory surface) are
-complete; next feature: **15D, the provider SDK companions** (conditional). Entry
-point: [parity.md](../../parity.md) → **Pick up here**.
+Status: **in progress** — 15A–15D are complete (15D closed as excluded: no
+consumer names a provider SDK); next feature: **15E, the vector-store shard
+template and the remaining exclusions**, including the `rig-vectorize` gaps 15A
+registered. Entry point: [parity.md](../../parity.md) → **Pick up here**.
 
 Pin: rig v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
 (`vendor/rig`). The crate inventory (role, source size, rig dependencies, v0.44
@@ -150,12 +150,17 @@ what it found:
   (`set_model_label`, `extractor#with_model_label`), `integrations/cli_chatbot.rs`
   (287), and the re-export plumbing (176).
 
-## 15D — provider SDK companions (conditional)
+## 15D — provider SDK companions (closed as excluded, 2026-12-10)
 
-`rig-bedrock`, `rig-vertexai`, `rig-gemini-grpc`: one wave per provider, each
-behind a named consumer, each starting from a shard. If no consumer names one,
-15D closes as the recorded exclusion 15A already wrote — that is a legitimate
-outcome, not a deferral.
+**Complete as an exclusion.** `rig-bedrock`, `rig-vertexai` and
+`rig-gemini-grpc` stay conditional, and the sweep named no consumer: the only
+occurrences in `src/` are the catalog-only ids and the Gemini family's shared
+policy (which documents, but never transports, Vertex/gRPC), the specs pin the
+catalog rows, `shard.yml` names only `mcp`, and the sibling Chronicle checkout
+names none. The evidence is recorded in
+[v44.md](../../v44.md#no-consumer-names-a-provider-sdk-15d-2026-12-10). A
+consumer that appears re-opens its provider as a shard under 15E's template —
+that is the legitimate outcome the plan names, not a deferral.
 
 ## 15E — vector-store shard cadence and the remaining exclusions
 
