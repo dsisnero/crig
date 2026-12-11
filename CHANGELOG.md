@@ -1,3 +1,68 @@
+## v0.44.0 (2026-12-11)
+
+### Added
+- **Typed generation options** — `Crig::Completion::Options::{GenerationOptions,
+  OnUnsupported, CacheRetention, ServiceTier, Verbosity, Reasoning}`, the
+  base/options/raw body layers (`FinalBody`, `OptionFields`, `OptionMap`,
+  `RawAt`, `Mapping`), the body rewrites, and the per-wire mapping table: a
+  request states its options once and each provider encodes what it supports,
+  refusing (or ignoring) the rest under the request's policy.
+- **Typed provider options and reply extras** — `ProviderExtension`,
+  `ReplyExtras`, `ProviderOptions`/`ExtensionOptions`, and one typed extension
+  per provider family (OpenAI, Anthropic, Gemini, Cohere, Ollama, Groq,
+  Mistral, Together, Venice, Moonshot, Z.AI, Perplexity, MiniMax, Azure,
+  Copilot, ChatGPT, xAI, DeepSeek, MiMo, llama.cpp, OpenRouter, Mira).
+- **Native history and provenance** — canonical storage/identity, the
+  target-aware history adapter, `WireIds`, per-wire native round trips
+  (OpenAI Chat/Responses, Anthropic Messages, Cohere, Gemini GenerateContent and
+  Interactions, Ollama), and the structured-output/transcript helpers.
+- **The effect log** — `Crig::Cassette::EffectLog` (`Log`, `Header`,
+  `Checkpoint`, `stable_hash`, `canonical_local_ids`, the `Recorder` that
+  `Serve::Recorder` was missing, and the `Replayer` with its verify rules),
+  plus `EffectRecord#stream_origin`.
+- **The decision contract** — `Crig::Decision` (typed questions, answers with
+  their distributions, `Query`, the validators, `Source`) with
+  `Typesafeai::Jev`, `Decision::EvalSource` and `Decision::SourceEval` as its
+  implementations.
+- **Routed agents** — `Crig::Routing` (routes over labeled model handles,
+  keyword matching with a bounded edit distance, a per-turn `RouteDecision`
+  receipt) installed with `Agent#model_routing`, beside the normal selection.
+- **The tool server's managed sink sync** — `add_managed_tools`/
+  `reconcile_managed_tools` with generation tokens, the liveness skip,
+  disconnect retirement and refreshed-name ordering, and
+  `ExtractorBuilder.from_agent_builder`.
+- **Full-width numeric readers** — `StoredObject` keeps each field's raw token
+  through the effect and observation surfaces, so a `UInt64` usage count, offset
+  or id survives a stored record unchanged.
+- **Parity gate** — the curated ledger re-based onto rig-core v0.44.0
+  (4,066 rows: 3,897 ported / 169 documented divergences / 0 missing), with the
+  source (2,688 API items) and test (1,378 tests) manifests and both parity
+  scripts green against the pin.
+
+### Changed
+- **The Gemini family** — GenerateContent and Interactions read through one
+  wire model with native options, cached content and the recovering caching
+  transport.
+- **The embedding surface** — one embedding reply, the loaders and listing
+  verification, and the text `EmbeddingModel` adapters retired onto
+  `Driver::Model`.
+- **Observe and serve** — the adapter projections, the origin-first streamed
+  reply, the equivalence matrix, and the full-width trace read-back.
+- **`rig-typesafeai`** — its question vocabulary is provider-neutral under
+  `src/crig/decision/` and its transport under
+  `src/crig/providers/typesafeai/`, with the `Jev` client facade.
+
+### Fixed
+- **A streamed reply's identity** — recorded before its first item (`Origin`),
+  so a replay cut short still knows where it came from.
+- **`rig-vectorize`'s request path** — the threshold filter, filter validation
+  (with upstream's `$unsupported_or` sentinel restored), the metadata-none ids
+  query, and the 1,000-vector upsert batches; the first end-to-end cells also
+  fixed a wrong `Authorization` header type and an unqualified UUID call.
+- **Copilot's catalogue** — `CopilotConfig#models` builds Copilot's own
+  `GET /models` wire (the `capabilities.type` catalogue with the editor
+  envelope) instead of the OpenAI listing.
+
 ## v0.43.0 (2026-11-21)
 
 ### Added

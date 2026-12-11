@@ -6,7 +6,11 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **Phase 16's reconciliation (2026-12-11):** the ledger is
+- **Last landed:** **v0.44.0 released (2026-12-11)** — Phase 16 closed: the
+  adversarial upstream gate passed against the pin (the Crystal suite and
+  rig-core's own tests, doctests included), the ledger is 4,066 rows with 0
+  missing, and `shard.yml`/`CHANGELOG.md`/the tag carry `0.44.0`. Its
+  reconciliation commit: the ledger is
   fully triaged — 4,066 rows, **3,897 ported / 169 documented divergences / 0
   missing**, and the untriaged triage markers are drained 93 → 0. The batch
   closed 21 API gaps the pin has and the port did not (`Usage`'s token builders,
@@ -18,16 +22,17 @@ checkpoints within a feature, not separate work stages.
 - **Current focus:** Phase 15 — companion-crate scope: its record is
   [companion-scope-phase15.md](parity/next/companion-scope-phase15.md), the
   decisions are in [v44.md Phase 15](v44.md#phase-15--non-core-companion-crates-scope-decisions).
-- **Next up:** **Phase 16's release gate** — the reconciliation is done; what
-  remains is `ensure_parity_plan.sh` and the adversarial upstream gate against
-  the pin (both green at the time of writing), then the release itself: bump
-  `shard.yml` to `0.44.0`, write the CHANGELOG entry, tag `v0.44.0`, push.
+- **Next up:** **none in v0.44** — the release is out. A later session either
+  re-pins a new upstream tag (AGENTS.md **Re-pinning upstream**) or opens a new
+  phase for work a consumer names; the 169 documented divergences each carry
+  their rationale in the ledger.
 - **Phase status:** Phases 0–14 complete with their deferrals (Phase 9's routed
   consumers and the companion packaging live in Phase 15; #2693's satellite half
-  lives in the shard repositories); **Phase 15 complete** (15A–15E); Phase 16 in
-  progress (the reconciliation landed; the release gate is next).
+  lives in the shard repositories); **Phases 15 and 16 complete** — v0.44.0 is
+  released (both parity scripts and the adversarial upstream gate green).
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
-  (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
+  (`vendor/rig`); v0.44 is complete and released as `0.44.0` — do not reopen it
+  (v0.43 closed the same way).
 
 ### Plan files (status, and what is being worked on)
 

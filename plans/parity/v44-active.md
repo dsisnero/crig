@@ -1,6 +1,6 @@
 # v0.44.0 Parity Plan — phase status roll-up (IN PROGRESS)
 
-> **Phase 15 is complete (15A–15E); Phase 16 is in progress — the ledger reconciliation landed, and the release gate is next.** The companion-crate decisions
+> **All phases complete (0–16); v0.44.0 is released.** The companion-crate decisions
 > are now written: [v44.md Phase 15](../v44.md#the-decision-record-15a-2026-12-10)
 > gives every crate in the release's inventory — 28 under `crates/` plus the three
 > dev-only ones — one disposition (internal namespace, shard, conditional or
@@ -718,7 +718,7 @@ Phases 7–14.
 | 13 | Vector stores, embeddings and loaders | **complete** — 13A the named search results (#2688), the typestate `VectorSearchRequest` (#2683), the relaxed in-memory payload bounds (#2645) and `SqlCondition`'s placeholders (#2693, port half); 13B one embedding reply plus the embeddings/loaders/listing verification; 13C Cohere's image-embedding adapter retired; 13D the text `EmbeddingModel` adapters retired onto `driver::Model` with the pinned `embedding(model, ndims)` door on every client. #2693's satellite half lives in the `crig-sqlite`/`crig-postgres` repositories |
 | 14 | Observe, telemetry, serve and effect | **complete (2026-12-10)** — 14A the telemetry streaming rule, 14B the observe/adapter adoption, 14C the origin-first reply, 14D the equivalence matrix, 14E full-width effect history, 14F the trace read-back; record: [observe-serve-effect-phase14.md](next/observe-serve-effect-phase14.md) |
 | 15 | Non-core companion crates: scope decisions | **complete (2026-12-10)** — 15A the decision record, 15B `rig-cassette`'s effect log, 15C the agent/memory census plus the managed sink sync, 15D the provider SDKs closed as excluded, 15E the shard template and the `rig-vectorize` gaps, plus the decision contract and the routed agent |
-| 16 | Corpus, inventory reconciliation and release gate | **in progress** — the reconciliation landed (4,066 rows: 3,897 ported / 169 divergences / **0 missing**; untriaged markers 93 → 0, with 21 API gaps closed and their cells); the release gate (both parity scripts, `shard.yml` 0.44.0, CHANGELOG, tag) is next |
+| 16 | Corpus, inventory reconciliation and release gate | **complete (2026-12-11)** — the reconciliation landed (4,066 rows: 3,897 ported / 169 divergences / **0 missing**; untriaged markers 93 → 0; 21 API gaps closed with their cells), both parity scripts pass, the adversarial upstream gate is green (rig-core's own tests and doctests), and `0.44.0` is tagged and pushed |
 
 ## Exit conditions
 
