@@ -228,6 +228,23 @@ module Crig
   end
 
   describe ExtractorBuilder(FakeStructuredCompletionModel, WeatherPayload) do
+    # upstream `from_agent_builder`: the extractor's preamble, schema and forced
+    # tool choice replace the builder's, because an extraction is one turn that
+    # must call `submit`.
+    it "configures an existing agent builder for extraction" do
+      builder = AgentBuilder(FakeStructuredCompletionModel).new(FakeStructuredCompletionModel.new)
+        .preamble("someone else's instructions")
+
+      extractor = ExtractorBuilder(FakeStructuredCompletionModel, WeatherPayload)
+        .from_agent_builder(builder)
+        .build
+
+      extractor.agent.preamble.should eq(EXTRACTOR_PREAMBLE)
+      extractor.agent.tool_choice.should eq(Completion::ToolChoice.required)
+      extractor.agent.output_schema.should_not be_nil
+      extractor.retries.should eq(0)
+    end
+
     it "forwards defaults, builder settings, and dynamic context into the built extractor" do
       result = run_crig_probe <<-'CRYSTAL'
         require "./src/crig"

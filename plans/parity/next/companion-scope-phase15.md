@@ -1,9 +1,9 @@
 # Phase 15 — companion-crate scope decisions
 
 Status: **in progress** — 15A (the decision record), 15B (`rig-cassette`'s
-contract) and the decision contract are complete; next feature: **15C, the rest
-of `rig-agent` + `rig-memory`** (its first slice, the deterministic model
-chooser, landed). Entry point: [parity.md](../../parity.md) → **Pick up here**.
+contract), the decision contract and 15C (the agent/memory surface) are
+complete; next feature: **15D, the provider SDK companions** (conditional). Entry
+point: [parity.md](../../parity.md) → **Pick up here**.
 
 Pin: rig v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
 (`vendor/rig`). The crate inventory (role, source size, rig dependencies, v0.44
@@ -129,12 +129,26 @@ One rig-core gap closed on the way: `EffectRecord#stream_origin`.
 
 ## 15C — `rig-agent` + `rig-memory`, the reachable runtime
 
-Enumerate what the port's consumers reach (serve handlers, effect replay,
-cassette, MCP's tool sink, the agent runtime at `src/crig/agent`, memory at
-`src/crig/memory`) and port only those gaps: the tool server and its
-`ManagedToolSink` sync, runner hooks and interrupts, the prompt-request drivers,
-history conformance helpers, and the memory policies. Record the unreached
-remainder of the 39,820-line upstream crate as excluded, per symbol group.
+**Complete 2026-12-10.** The per-group census is
+[v44.md Phase 15](../../v44.md#the-agent-and-memory-surface-15c-landed-2026-12-10);
+what it found:
+
+- **already ported**: runner hooks and their whole action vocabulary, the
+  prompt and typed prompt drivers, the run state machine, the streamed turn
+  drivers, the memory policies, and the conformance helpers (as `spec/support/`);
+- **the one reachable gap, now landed**: the tool server's `ManagedToolSink`
+  sync — `ToolServer`/`ToolServerHandle#add_managed_tools`/`#reconcile_managed_tools`
+  with generation tokens, the liveness skip, disconnect retirement and the
+  refreshed-name ordering. `ManagedToolSink` became a marker module (a Crystal
+  struct handle cannot inherit the abstract class), and `liveness_and_managed_spec`
+  now drives the real registry instead of a spec-side sink;
+- **a small extractor gap, landed**: `ExtractorBuilder.from_agent_builder`;
+- **excluded, per group, with upstream paths**: `bus/**` (3,012 non-test lines —
+  no scheduler here), `agent/engine.rs` + `agent/drive.rs` (2,718 — the bus engine
+  loop), the tool server's snapshot leases (they exist to keep a retired
+  generation served to bus snapshots), the bus-only model labels
+  (`set_model_label`, `extractor#with_model_label`), `integrations/cli_chatbot.rs`
+  (287), and the re-export plumbing (176).
 
 ## 15D — provider SDK companions (conditional)
 

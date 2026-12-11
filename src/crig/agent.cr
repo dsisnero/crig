@@ -12,6 +12,8 @@ module Crig
   end
 
   struct ToolServerHandle
+    include Crig::Tool::ManagedToolSink
+
     getter id : String
 
     @resolver : Proc(String, String, String)?
@@ -115,6 +117,34 @@ module Crig
       response = request(Crig::ToolServerRequestMessageKind.remove_tool(tool_name)) ||
                  raise Crig::ToolServerError.send_error("Tool server handle '#{@id}' is not attached to a server")
       raise Crig::ToolServerError.invalid_message(response) unless response.kind.tool_deleted?
+    end
+
+    # Install the tools one refreshable source owns (upstream
+    # `ToolServerHandle`'s managed sink): the hosting server holds the registry,
+    # so a handle built by `ToolServer#run` syncs into it. A handle that reaches
+    # its server only over an inbox has no managed protocol and refuses.
+    def add_managed_tools(tools : Array(Crig::DynamicTool)) : Hash(String, Crig::Tool::ManagedToolToken)
+      server = attached_server
+      server.add_managed_tools(tools)
+    end
+
+    # Reconcile one source's registrations with a refreshed list, generation by
+    # generation. See `ToolServer#reconcile_managed_tools`.
+    def reconcile_managed_tools(
+      expected : Hash(String, Crig::Tool::ManagedToolToken),
+      tools : Array(Crig::DynamicTool),
+    ) : Hash(String, Crig::Tool::ManagedToolToken)
+      server = attached_server
+      server.reconcile_managed_tools(expected, tools)
+    end
+
+    private def attached_server : Crig::ToolServer
+      server = @server
+      raise Crig::ToolServerError.send_error(
+        "Tool server handle '#{@id}' is not attached to a server",
+      ) if server.nil?
+
+      server
     end
 
     def get_tool_defs(prompt : String?) : Array(Crig::Completion::ToolDefinition)

@@ -41,17 +41,32 @@ module Crig
     # gone is skipped rather than installed, and a refresh changes only the names
     # whose generation it still holds — a name another registration took over is
     # left alone, and a name the source no longer offers is removed.
-    abstract class ManagedToolSink
+    #
+    # `Crig::ToolServer`/`ToolServerHandle` implement it: a server holds the
+    # registry, so an MCP source syncs into it through `add_managed_tools` and
+    # `reconcile_managed_tools`.
+    #
+    # Crystal structs cannot inherit a class, so this is a marker module with the
+    # two methods documented rather than abstract (upstream's
+    # `impl ManagedToolSink for ToolServerHandle` is not expressible on a
+    # struct handle that must stay copyable). Include it to declare the intent.
+    module ManagedToolSink
       # Install the tools one source owns, answering one generation token per
       # installed name.
-      abstract def add_managed_tools(tools : Array(DynamicTool)) : Hash(String, ManagedToolToken)
-
+      #
+      # ```
+      # def add_managed_tools(tools : Array(Crig::DynamicTool)) : Hash(String, Crig::Tool::ManagedToolToken)
+      # ```
+      #
       # Reconcile one source's registrations with a refreshed list: `expected`
       # holds the generations this source still owns. Answers the new tokens.
-      abstract def reconcile_managed_tools(
-        expected : Hash(String, ManagedToolToken),
-        tools : Array(DynamicTool),
-      ) : Hash(String, ManagedToolToken)
+      #
+      # ```
+      # def reconcile_managed_tools(
+      #   expected : Hash(String, Crig::Tool::ManagedToolToken),
+      #   tools : Array(Crig::DynamicTool),
+      # ) : Hash(String, Crig::Tool::ManagedToolToken)
+      # ```
     end
   end
 end

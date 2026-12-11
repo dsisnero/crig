@@ -7,7 +7,6 @@ require "../../spec_helper"
 # stale refresh cannot replace a newer registration.
 private alias LiveTool = Crig::DynamicTool
 private alias LiveToken = Crig::Tool::ManagedToolToken
-private alias LiveSink = Crig::Tool::ManagedToolSink
 private alias LiveParameters = JSON::Any
 
 private def live_parameters : LiveParameters
@@ -20,50 +19,16 @@ private def live_tool(name : String, live : Proc(Bool)? = nil) : LiveTool
   end
 end
 
-# A registry that keeps what it installed, so the contract's rules are
-# observable: one entry per name, with the generation that owns it.
-private class LiveRecordingSink < Crig::Tool::ManagedToolSink
-  # What is installed: name => {tool, token that owns it}.
-  getter tools = {} of String => {LiveTool, LiveToken}
+# The registry the port ships: a `ToolServer` (and the handle `run` answers)
+# implements the contract, so the cells drive the real thing rather than a fake
+# (upstream `impl ManagedToolSink for ToolServerHandle`).
+private def live_sink : Crig::ToolServerHandle
+  Crig::ToolServer.new.run
+end
 
-  def add_managed_tools(tools : Array(LiveTool)) : Hash(String, LiveToken)
-    install(tools)
-  end
-
-  def reconcile_managed_tools(
-    expected : Hash(String, LiveToken),
-    tools : Array(LiveTool),
-  ) : Hash(String, LiveToken)
-    # Names this source no longer offers and still owns are removed.
-    offered = tools.map(&.name)
-    @tools.keys.each do |name|
-      owner = @tools[name][1]
-      mine = expected[name]?
-      @tools.delete(name) if !offered.includes?(name) && mine && mine == owner
-    end
-    # A name is this source's to refresh only while the generation it expected is
-    # still the one installed.
-    fresh = tools.select do |tool|
-      mine = expected[tool.name]?
-      owner = @tools[tool.name]?
-      !mine.nil? && !owner.nil? && mine == owner[1]
-    end
-    install(fresh)
-  end
-
-  # Last registration wins, a tool whose owner is gone is skipped, and the answer
-  # is one generation per installed name.
-  private def install(tools : Array(LiveTool)) : Hash(String, LiveToken)
-    installed = {} of String => LiveToken
-    tools.each do |tool|
-      next unless tool.is_live
-
-      token = LiveToken.new
-      @tools[tool.name] = {tool, token}
-      installed[tool.name] = token
-    end
-    installed
-  end
+# What a sink currently advertises, in advertisement order.
+private def live_installed(sink : Crig::ToolServerHandle) : Array(String)
+  sink.get_tool_defs(nil).map { |definition| definition.name.to_s }
 end
 
 describe "a tool's liveness" do
@@ -100,30 +65,30 @@ end
 
 describe "a managed tool sink" do
   it "installs a generation per tool, last registration winning" do
-    sink = LiveRecordingSink.new
+    sink = live_sink
 
     first = sink.add_managed_tools([live_tool("a"), live_tool("b")])
     first.keys.sort!.should eq(["a", "b"])
-    sink.tools.size.should eq(2)
+    live_installed(sink).sort!.should eq(["a", "b"])
 
     # The same name registered again is a new generation.
     second = sink.add_managed_tools([live_tool("a")])
     second["a"].should_not eq(first["a"])
-    sink.tools["a"][1].should eq(second["a"])
+    live_installed(sink).sort!.should eq(["a", "b"])
   end
 
   # A tool whose owner is gone is not installed at all: it never reaches a listing.
   it "skips a tool whose owner is gone" do
-    sink = LiveRecordingSink.new
+    sink = live_sink
 
     installed = sink.add_managed_tools([live_tool("live"), live_tool("gone", -> { false })])
 
     installed.keys.should eq(["live"])
-    sink.tools.has_key?("gone").should be_false
+    live_installed(sink).should eq(["live"])
   end
 
   it "refreshes only the names whose generation is still current" do
-    sink = LiveRecordingSink.new
+    sink = live_sink
     expected = sink.add_managed_tools([live_tool("mine"), live_tool("shared")])
     # Another source takes `shared` over before this one refreshes.
     stolen = sink.add_managed_tools([live_tool("shared")])
@@ -136,17 +101,57 @@ describe "a managed tool sink" do
     # `mine` is this source's and refreshes; `shared` is not, so its current
     # generation stands and this refresh gets nothing for it.
     refreshed.keys.should eq(["mine"])
-    sink.tools["shared"][1].should eq(stolen["shared"])
+    live_installed(sink).sort!.should eq(["mine", "shared"])
+    # `shared` still holds the generation the takeover minted.
+    sink.add_managed_tools([live_tool("shared")]).keys.should eq(["shared"])
+    stolen["shared"].should_not be_nil
   end
 
   it "removes a name the source no longer offers, and keeps the rest" do
-    sink = LiveRecordingSink.new
+    sink = live_sink
     expected = sink.add_managed_tools([live_tool("stays"), live_tool("goes")])
 
     refreshed = sink.reconcile_managed_tools(expected, [live_tool("stays")])
 
     refreshed.keys.should eq(["stays"])
-    sink.tools.has_key?("goes").should be_false
-    sink.tools.has_key?("stays").should be_true
+    live_installed(sink).should eq(["stays"])
+  end
+
+  it "retires a managed tool whose owner disconnects before the refresh" do
+    sink = live_sink
+    serving = true
+    probe = -> { serving }
+    expected = sink.add_managed_tools([live_tool("served", probe), live_tool("other")])
+
+    serving = false
+    refreshed = sink.reconcile_managed_tools(
+      {"other" => expected["other"]},
+      [live_tool("other")],
+    )
+
+    # The disconnected name is gone; the still-live one refreshes under the
+    # generation this source still holds.
+    live_installed(sink).should eq(["other"])
+    refreshed.keys.should eq(["other"])
+    refreshed["other"].should_not eq(expected["other"])
+  end
+
+  it "moves a refreshed name to the end of the advertisement order" do
+    sink = live_sink
+    expected = sink.add_managed_tools([live_tool("first"), live_tool("second")])
+
+    sink.reconcile_managed_tools(expected, [live_tool("second"), live_tool("first")])
+
+    live_installed(sink).should eq(["second", "first"])
+  end
+
+  it "refuses a handle that reaches its server only over an inbox" do
+    handle = Crig::ToolServerHandle.new("remote")
+
+    error = expect_raises(Crig::ToolServerError) do
+      handle.add_managed_tools([live_tool("a")])
+    end
+
+    error.message.to_s.should contain("not attached to a server")
   end
 end

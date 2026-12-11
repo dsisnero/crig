@@ -122,8 +122,20 @@ module Crig
   end
 
   class ToolServer
+    include Crig::Tool::ManagedToolSink
+
     getter static_tool_names : Array(String)
     getter toolset : Crig::ToolSet
+
+    # The generation each name's managed source still owns (upstream
+    # `ToolServerState::managed_generations`): a refresh may change a name only
+    # while the token it holds is still the one installed.
+    getter managed_generations : Hash(String, Crig::Tool::ManagedToolToken)
+
+    # The liveness probe each managed name was installed with (upstream's
+    # `RegisteredTool::liveness`, which only a dynamic registration carries). A
+    # registered name without a probe is live.
+    @managed_liveness : Hash(String, Crig::Tool::LivenessFn)
 
     def visible_tool_names : Array(String)
       @static_tool_names.dup
@@ -134,7 +146,9 @@ module Crig
       @dynamic_tools : Array(Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Crig::VectorSearchIdResult)))) = [] of Tuple(Int32, Proc(Crig::VectorSearchRequest, Array(Crig::VectorSearchIdResult))),
       @toolset : Crig::ToolSet = Crig::ToolSet.new,
       @lock = Mutex.new(:reentrant),
+      @managed_generations : Hash(String, Crig::Tool::ManagedToolToken) = {} of String => Crig::Tool::ManagedToolToken,
     )
+      @managed_liveness = {} of String => Crig::Tool::LivenessFn
     end
 
     def self.new : self
@@ -245,6 +259,9 @@ module Crig
       @lock.synchronize do
         @static_tool_names << tool.name
         @toolset.add_tool_boxed(tool)
+        # A plain registration takes the name over (upstream `register`).
+        @managed_generations.delete(tool.name)
+        @managed_liveness.delete(tool.name)
       end
       Crig::ToolServerResponse.tool_added
     end
@@ -253,6 +270,8 @@ module Crig
       @lock.synchronize do
         toolset.tools.each_key do |name|
           @static_tool_names << name unless @static_tool_names.includes?(name)
+          @managed_generations.delete(name)
+          @managed_liveness.delete(name)
         end
         @toolset.add_tools(toolset)
       end
@@ -263,8 +282,107 @@ module Crig
       @lock.synchronize do
         @static_tool_names.reject! { |name| name == tool_name }
         @toolset.delete_tool(tool_name)
+        @managed_generations.delete(tool_name)
       end
       Crig::ToolServerResponse.tool_deleted
+    end
+
+    # Install the tools one refreshable source owns (upstream
+    # `ToolServerHandle::add_managed`): a tool whose owner says it is gone is
+    # skipped rather than installed, and every installed name answers the
+    # generation this registration created.
+    def add_managed_tools(tools : Array(Crig::DynamicTool)) : Hash(String, Crig::Tool::ManagedToolToken)
+      @lock.synchronize do
+        managed = {} of String => Crig::Tool::ManagedToolToken
+        tools.each do |tool|
+          next unless tool.is_live
+
+          name = install_managed(tool)
+          token = Crig::Tool::ManagedToolToken.new
+          @managed_generations[name] = token
+          managed[name] = token
+        end
+        managed
+      end
+    end
+
+    # Reconcile one source's registrations with a refreshed list (upstream
+    # `ToolServerHandle::reconcile_managed`): a disconnected owner's tools are
+    # retired first, a name another registration has taken over since is left
+    # alone, and a name this source no longer offers is removed while its
+    # generation is still the installed one.
+    def reconcile_managed_tools(
+      expected : Hash(String, Crig::Tool::ManagedToolToken),
+      tools : Array(Crig::DynamicTool),
+    ) : Hash(String, Crig::Tool::ManagedToolToken)
+      @lock.synchronize do
+        retire_disconnected_tools
+        refreshed = {} of String => Crig::Tool::ManagedToolToken
+        order = [] of String
+        seen = Set(String).new
+        tools.each do |tool|
+          next unless tool.is_live
+
+          name = tool.name
+          next unless seen.add?(name)
+
+          mine = expected.delete(name)
+          present = !@toolset.get(name).nil?
+          may_register =
+            if mine
+              present ? @managed_generations[name]? == mine : true
+            else
+              !present
+            end
+          next unless may_register
+
+          install_managed(tool)
+          token = Crig::Tool::ManagedToolToken.new
+          @managed_generations[name] = token
+          refreshed[name] = token
+          order << name
+        end
+
+        expected.each do |name, token|
+          remove_managed(name) if @managed_generations[name]? == token
+        end
+
+        # A refreshed name moves to the end of the advertisement order, as
+        # upstream's `ToolSet::move_to_end` does.
+        order.each do |name|
+          @static_tool_names.reject! { |known| known == name }
+          @static_tool_names << name
+        end
+        refreshed
+      end
+    end
+
+    # Retire every managed tool whose owner no longer serves it (upstream
+    # `retire_disconnected_tools`), so a listing stops offering it.
+    private def retire_disconnected_tools : Nil
+      @lock.synchronize do
+        disconnected = @managed_liveness.keys.select do |name|
+          probe = @managed_liveness[name]
+          !probe.call
+        end
+        disconnected.each { |name| remove_managed(name) }
+      end
+    end
+
+    # One managed registration, always exposed (upstream `register(tool, true)`).
+    private def install_managed(tool : Crig::DynamicTool) : String
+      name = tool.name
+      @static_tool_names << name unless @static_tool_names.includes?(name)
+      @toolset.add_tool(tool.as(Crig::ToolDyn))
+      @managed_liveness[name] = -> { tool.is_live }
+      name
+    end
+
+    private def remove_managed(name : String) : Nil
+      @static_tool_names.reject! { |known| known == name }
+      @toolset.delete_tool(name)
+      @managed_generations.delete(name)
+      @managed_liveness.delete(name)
     end
 
     def call_tool(name : String, args : String, context : Tool::ToolContext? = nil) : String

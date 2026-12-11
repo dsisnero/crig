@@ -116,6 +116,20 @@ module Crig
     )
     end
 
+    # Configure an existing agent builder for extraction of `T` (upstream
+    # `ExtractorBuilder::from_agent_builder`): the preamble, the output schema and
+    # the forced tool choice are the extractor's, because an extraction is one
+    # turn that must call `submit`.
+    def self.from_agent_builder(builder : AgentBuilder(M), retries : Int32 = 0) : self
+      new(
+        builder.model,
+        builder.preamble(EXTRACTOR_PREAMBLE)
+          .output_schema(T)
+          .tool_choice(Crig::Completion::ToolChoice.required),
+        retries,
+      )
+    end
+
     def retries(retries : Int32) : self
       self.class.new(@agent_builder.model, @agent_builder, retries)
     end

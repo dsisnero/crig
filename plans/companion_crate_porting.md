@@ -53,7 +53,7 @@ Three further facts shape the order:
 | Crate | Role | LOC | Depends on (rig) | v0.44 churn | In the port today |
 | --- | --- | ---: | --- | --- | --- |
 | `rig-core` | providers, completion, wire, effect, serve, observe, telemetry | 116,827 | derive, http, reqwest, tungstenite | 371 files, +66k/−58k | **ported** (`src/crig`, 89,414 lines) |
-| `rig-agent` | classic agent runtime: runner, hooks, tool server, history | 39,820 | core | 66 files, +5.6k/−21k | partial: `src/crig/agent` + `agent.cr` (5,940) |
+| `rig-agent` | classic agent runtime: runner, hooks, tool server, history | 39,820 | core | 66 files, +5.6k/−21k | **ported (reachable)**: `src/crig/agent*` (5,981), `src/crig/tool*` (2,664), `src/crig/routing*` (483); `bus/**`, the engine loop, the snapshot leases and the CLI integration are excluded (15C) |
 | `rig-cassette` | effect-log + HTTP record/replay/scrub/verify; fixtures | 15,632 | core, agent, ecs, reqwest, test-support | 6,676 files, +203k/−2.37M | **ported (effect log)**: `src/crig/cassette/effect_log/` (`Log`, `Recorder`, `Replayer`); the HTTP half is the spec harness (`spec/support/cassette.cr`, `spec/cassettes/`); the `agent`/`ecs` split and the corpus are not ported |
 | `rig-ecs` | rig inside a Bevy `World`: effects as entities, driver as a system | 11,744 | agent, cassette, core, reqwest | 67 files, +1.8k/−5.9k | none |
 | `rig-candle` | local Candle LLM (Llama/SmolLM2/Qwen3) + YOLOv8 pose | 8,775 | agent, core | 19 files, +1.3k/−1.0k | none |
@@ -111,11 +111,12 @@ satisfied — the contract is load-bearing, the corpus is not.
 (`Recorder`) and a journal in specs, so a "port" here means finishing that
 interface's replayer, not adding a dependency.
 
-**`rig-agent` and `rig-memory` — the reachable runtime contract.** Port what a
-consumer of `serve`/`effect` actually reaches: the tool server and its
-`ManagedToolSink` sync, the runner's hook/interrupt surface, prompt-request
-drivers (unary and streamed), history conformance helpers, and the memory
-policies (`SlidingWindow`, token budget, `InMemoryConversationMemory`).
+**`rig-agent` and `rig-memory` — the reachable runtime contract — landed (15C).**
+Ported: the tool server with its `ManagedToolSink` sync, the runner's hook
+surface, the prompt-request drivers (unary and streamed), the history
+conformance helpers (as spec support) and the memory policies. Excluded with
+their paths: the bus, the bus-driven engine loop, the snapshot leases and the
+CLI integration.
 *Pro:* the port already has partial versions (5,098 + 566 lines) and every
 runtime story (serve handlers, cassettes' agent replay, MCP's tool sink) flows
 through them; leaving them partial keeps three features half-connected.
