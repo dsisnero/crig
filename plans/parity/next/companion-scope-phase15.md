@@ -1,9 +1,8 @@
 # Phase 15 — companion-crate scope decisions
 
-Status: **in progress** — 15A–15D are complete (15D closed as excluded: no
-consumer names a provider SDK); next feature: **15E, the vector-store shard
-template and the remaining exclusions**, including the `rig-vectorize` gaps 15A
-registered. Entry point: [parity.md](../../parity.md) → **Pick up here**.
+Status: **complete** — 15A–15E landed (15D closed as excluded). Entry point:
+[parity.md](../../parity.md) → **Pick up here**; Phase 16 (the release gate) is
+next.
 
 Pin: rig v0.44.0 at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
 (`vendor/rig`). The crate inventory (role, source size, rig dependencies, v0.44
@@ -164,10 +163,21 @@ that is the legitimate outcome the plan names, not a deferral.
 
 ## 15E — vector-store shard cadence and the remaining exclusions
 
-Write the shard template from the two worked examples (`crig-sqlite`,
-`crig-postgres`: driver, query dialect, `VectorSearchRequest` path,
-`VectorStoreIndex` contract), then close the exclusions (`rig-ecs`,
-`rig-candle`, `rig-fastembed`, `rig-typesafeai`) with their boundaries.
+**Complete 2026-12-10.** The shard template (the five rules: depend on `crig`,
+the driver is the shard's, the dialect is the shard's, its cells ship with it,
+in-tree only for a wire) and the closed exclusions are in
+[v44.md](../../v44.md#the-vector-store-shard-template-15e-2026-12-10).
+`rig-typesafeai` is no longer an exclusion (it is ported); `rig-ecs`,
+`rig-candle` and `rig-fastembed` keep their boundaries, as do the driver-bearing
+stores.
+
+The four `rig-vectorize` gaps 15A registered are closed with cells: the request
+threshold (both readers), the filter validation before the query is embedded
+(with upstream's `$unsupported_or` sentinel restored — the port had turned an OR
+into an empty filter), the metadata-none hint on `top_n_ids`, and the
+1,000-vector upsert batches. The first end-to-end cells also exposed two latent
+bugs, both fixed: `Authorization` was a `Hash` where `HTTP::Headers` is required,
+and `generate_uuid_v4` was called unqualified from the store.
 
 **Deferred into 15E by 15A: `rig-vectorize`'s request path.** The upstream
 store (`crates/rig-vectorize/src/lib.rs`) filters matches through the request's

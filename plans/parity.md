@@ -6,26 +6,27 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **15D — the provider SDK companions, closed as excluded
-  (2026-12-10):** `rig-bedrock`, `rig-vertexai` and `rig-gemini-grpc` stay
-  conditional and the sweep found no consumer — only catalog-only ids, the
-  Gemini family's documented Vertex/gRPC policy, and specs pinning those rows.
-  Before it, the same day: 15C's agent/memory census and the tool server's
-  `ManagedToolSink` sync, 15B's effect log, the decision contract and the routed
-  agent.
+- **Last landed:** **15E — the shard template and the closed gaps (2026-12-10),
+  closing Phase 15:** the vector-store shard template is written from
+  `crig-sqlite`/`crig-postgres`, the remaining exclusions are closed with their
+  boundaries, and `rig-vectorize`'s four request-path gaps landed (threshold,
+  filter validation with upstream's `$unsupported_or` sentinel restored,
+  metadata-none ids, 1,000-vector upsert batches) with the store's first
+  end-to-end cells. Before it, the same day: 15D (provider SDKs, excluded),
+  15C's agent/memory census and managed sink sync, 15B's effect log, the
+  decision contract and the routed agent.
 - **Current focus:** Phase 15 — companion-crate scope: its record is
   [companion-scope-phase15.md](parity/next/companion-scope-phase15.md), the
   decisions are in [v44.md Phase 15](v44.md#phase-15--non-core-companion-crates-scope-decisions).
-- **Next up:** **15E — the vector-store shard template and the remaining
-  exclusions**: write the shard template from `crig-sqlite`/`crig-postgres`,
-  close `rig-ecs`/`rig-candle`/`rig-fastembed`/`rig-typesafeai`'s boundaries, and
-  close the four `rig-vectorize` request-path gaps 15A registered (threshold,
-  `VectorizeFilter#validate`, the metadata-none hint, the 1,000-vector upsert
-  batches). Then Phase 16 (the release gate).
+- **Next up:** **Phase 16 — corpus, inventory reconciliation and the release
+  gate**: regenerate the source/test manifests, reconcile every ledger row
+  (the 94 `missing` rows included) with an implementation/spec reference or a
+  recorded divergence, run the four gates and both parity scripts against the
+  pin, then bump `shard.yml` to `0.44.0`, write the CHANGELOG entry and tag.
 - **Phase status:** Phases 0–14 complete with their deferrals (Phase 9's routed
   consumers and the companion packaging live in Phase 15; #2693's satellite half
-  lives in the shard repositories); Phase 15 in progress (15A–15D landed, 15E
-  next); Phase 16 waits.
+  lives in the shard repositories); **Phase 15 complete** (15A–15E); Phase 16 is
+  next.
 - **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
   (`vendor/rig`); v0.43 is complete and released as `0.43.0` — do not reopen it.
 
@@ -42,7 +43,7 @@ checkpoints within a feature, not separate work stages.
 | [Anthropic family record](parity/next/anthropic-public-messages-round-trip.md) | **complete** — feature 6B.3, public Messages/options/cache, originals/corpus and retirement |
 | [Ollama](parity/next/ollama-native-round-trip.md), [Cohere](parity/next/cohere-native-round-trip.md) family records | **complete** — 6B.2/6B.1 evidence, retirement; numeric debt landed in Phase 9 |
 | [Phase 14: observe/serve/effect](parity/next/observe-serve-effect-phase14.md) | **complete** — 14A–14F landed (the streaming rule, the observe/adapter adoption, the origin-first reply, the equivalence matrix, full-width effect history, the trace read-back) |
-| [Phase 15: companion scope](parity/next/companion-scope-phase15.md) | **in progress** — 15A (decision record), 15B (effect log), 15C (agent/memory) and 15D (provider SDKs, excluded) landed; 15E (the shard template and the `rig-vectorize` gaps) is next |
+| [Phase 15: companion scope](parity/next/companion-scope-phase15.md) | **complete** — 15A–15E: the decision record, the effect log, the agent/memory census, the provider SDKs (excluded), the shard template and the `rig-vectorize` gaps |
 | [Feature chunks](parity/feature-chunks.md) | **active execution plan** — capabilities and exit conditions for Phases 8–16 |
 | [Companion-crate porting](companion_crate_porting.md) | **planning reference** — Phase 15's recommendations: the crate inventory, per-crate pros/cons, and the porting order |
 | [v44-active.md](parity/v44-active.md) | **in progress** — current phase roll-up and exit conditions |
@@ -71,18 +72,18 @@ interfaces in the same feature; retention notes describe debt. Preserve unrelate
 `.env.enc.json` and `shard.lock`; never stage either. See
 [AGENTS.md](../AGENTS.md#public-api-direction).
 
-**Pick up next: 15E, the vector-store shard template and the remaining
-exclusions.** Read [the Phase 15 record](parity/next/companion-scope-phase15.md)
-first: it names the template's contents (driver, query dialect, request path,
-`VectorStoreIndex` contract) and the four `rig-vectorize` gaps 15A registered.
-The decisions are the [15A table](v44.md#the-decision-record-15a-2026-12-10); the
-reasoning is in [companion_crate_porting.md](companion_crate_porting.md). The 94
-`missing` ledger rows are **Phase 16's** reconciliation, not this phase's work.
+**Pick up next: Phase 16, the release gate.** Read
+[the Phase 15 record](parity/next/companion-scope-phase15.md) for the closed
+phase, then [v44.md Phase 16](v44.md#phase-16--corpus-inventory-reconciliation-and-release-gate):
+regenerate the manifests, reconcile every ledger row (**the 94 `missing` rows
+are now this phase's work**), run the four gates, both parity scripts against the
+pin, then bump `shard.yml`, write the CHANGELOG entry and tag. The decisions the
+release rests on are the [15A table](v44.md#the-decision-record-15a-2026-12-10).
 
 Landed slices: [the effect log](v44.md#the-effect-log-and-its-replayer-15b-landed-2026-12-10),
 [the decision contract](v44.md#the-decision-contract-and-rig-typesafeai-landed-2026-12-10),
 [the chooser](v44.md#the-deterministic-model-chooser-landed-2026-12-10-15cs-first-slice).
-All four gates and the no-codegen build pass: 806 lint files, 5,637 examples,
+All four gates and the no-codegen build pass: 806 lint files, 5,641 examples,
 4,066 inventory rows (3,809 ported / 163 divergences / 94 missing; triage
 ceiling 93).
 Keep the cache
@@ -117,7 +118,7 @@ phase open; planning a larger chunk does not waive any assertion or source guard
 
 ### Gate baseline
 
-Last measured green: **806 lint files; 5,637 examples; 4,066 inventory rows**
+Last measured green: **806 lint files; 5,641 examples; 4,066 inventory rows**
 (3,809 ported / 163 divergences / 94 missing; triage ceiling 93).
 Run all four gates before editing, with the cache off the external repo volume:
 

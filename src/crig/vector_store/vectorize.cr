@@ -301,13 +301,20 @@ module Crig
           self.class.new(JSON.parse(merged.to_json))
         end
 
+        # Vectorize has no disjunction and this method cannot fail, so the result
+        # is a sentinel that `#validate` refuses (upstream's `$unsupported_or`):
+        # never an empty filter, which would match everything.
         def or(rhs : self) : self
-          # Vectorize does NOT support OR filters
-          self.class.new(JSON.parse("{}"))
+          self.class.new(JSON.parse(%({"$unsupported_or":"Vectorize does not support OR filters"})))
         end
 
+        # Refuse a filter this store cannot express: the OR sentinel, and a value
+        # that is not a filter object.
         def validate : Nil
-          raise VectorizeError.unsupported_filter("OR operations are not supported") if @raw.as_h?.nil?
+          object = @raw.as_h?
+          if object.nil? || object.has_key?("$unsupported_or")
+            raise VectorizeError.unsupported_filter("OR filters are not supported by Vectorize")
+          end
         end
 
         private def add_op(op : String, key : String, value : JSON::Any) : self
@@ -326,23 +333,29 @@ module Crig
         @http_client : HTTP::Client
         @api_token : String
 
+        # The API root a request is sent to. `CLOUDFLARE_API_BASE_URL` unless the
+        # caller names another (a test server, a proxy); upstream's client holds
+        # the constant.
+        getter base_url : String
+
         def initialize(
           @account_id : String,
           @index_name : String,
           @api_token : String,
+          @base_url : String = CLOUDFLARE_API_BASE_URL,
         )
-          @http_client = HTTP::Client.new(URI.parse(CLOUDFLARE_API_BASE_URL))
+          @http_client = HTTP::Client.new(URI.parse(@base_url))
         end
 
         private def index_url : String
           "/accounts/#{@account_id}/vectorize/v2/indexes/#{@index_name}"
         end
 
-        private def auth_headers : Hash(String, String)
-          {
-            "Authorization" => "Bearer #{@api_token}",
-            "Content-Type"  => "application/json",
-          }
+        private def auth_headers : HTTP::Headers
+          headers = HTTP::Headers.new
+          headers["Authorization"] = "Bearer #{@api_token}"
+          headers["Content-Type"] = "application/json"
+          headers
         end
 
         private def unwrap_envelope(response : HTTP::Client::Response, klass : T.class) : T forall T
@@ -418,18 +431,31 @@ module Crig
         @model : M
         @client : VectorizeClient
 
+        # The API root is `CLOUDFLARE_API_BASE_URL` unless the caller names
+        # another (a test server, a proxy); upstream's store holds the constant.
         def initialize(
           @model : M,
           account_id : String,
           index_name : String,
           api_token : String,
+          base_url : String = CLOUDFLARE_API_BASE_URL,
         )
-          @client = VectorizeClient.new(account_id, index_name, api_token)
+          @client = VectorizeClient.new(account_id, index_name, api_token, base_url)
         end
+
+        # How many vectors one upsert carries (upstream's `BATCH_SIZE`): a large
+        # insert is several requests, and the index takes them in that order.
+        UPSERT_BATCH_SIZE = 1000
 
         # Search the Vectorize index and return the top N matches, most similar
         # first, as named results carrying each match's metadata document.
+        #
+        # The request's filter is validated before the query is embedded — an
+        # operation this store cannot express is refused without a provider call —
+        # and matches below the request's threshold are dropped (upstream
+        # `query_matches`).
         def top_n(request : Crig::VectorSearchRequest, filter_json : JSON::Any? = nil) : Array(VectorSearchResult(JSON::Any))
+          validate_filter(filter_json)
           prompt_embedding = @model.embed_text(request.query)
 
           api_request = QueryRequest.new(
@@ -441,7 +467,10 @@ module Crig
           )
 
           result = @client.query(api_request)
+          threshold = request.threshold
           result.matches.compact_map do |match|
+            next if !threshold.nil? && match.score < threshold.as(Float64)
+
             metadata = match.metadata || JSON.parse("{}")
             VectorSearchResult(JSON::Any).new(match.score, match.id, metadata)
           end
@@ -450,39 +479,60 @@ module Crig
         end
 
         # Search the Vectorize index and return the top N match ids, most
-        # similar first.
+        # similar first. No metadata is requested (upstream's
+        # `ReturnMetadata::None`), so the index sends ids and scores only.
         def top_n_ids(request : Crig::VectorSearchRequest, filter_json : JSON::Any? = nil) : Array(VectorSearchIdResult)
+          validate_filter(filter_json)
           prompt_embedding = @model.embed_text(request.query)
 
           api_request = QueryRequest.new(
             vector: prompt_embedding.vec,
             top_k: request.samples.to_u64,
             return_values: false,
+            return_metadata: ReturnMetadata::None,
             filter: filter_json,
           )
 
           result = @client.query(api_request)
-          result.matches.map do |match|
+          threshold = request.threshold
+          result.matches.compact_map do |match|
+            next if !threshold.nil? && match.score < threshold.as(Float64)
+
             VectorSearchIdResult.new(match.score, match.id)
           end
         rescue ex : VectorizeError
           raise ex.to_vector_store_error
         end
 
-        # Upsert documents into the Vectorize index.  Each document's
-        # embeddings are sent as individual vectors with auto-generated UUIDs.
+        # Upsert documents into the Vectorize index. Each document's embeddings
+        # are sent as individual vectors with auto-generated UUIDs, in batches of
+        # [UPSERT_BATCH_SIZE] (upstream's `BATCH_SIZE`); nothing is sent for an
+        # empty list.
         def insert_documents(documents : Array({JSON::Any, Crig::OneOrMany(Crig::Embeddings::Embedding)})) : Nil
           vectors = documents.flat_map do |document, embeddings|
             embeddings.map do |embedding|
               VectorInput.new(
-                id: generate_uuid_v4,
+                id: Crig::VectorStore::Vectorize.generate_uuid_v4,
                 values: embedding.vec,
                 metadata: document,
               )
             end
           end
+          return if vectors.empty?
 
-          @client.upsert(UpsertRequest.new(vectors))
+          vectors.each_slice(UPSERT_BATCH_SIZE) do |batch|
+            @client.upsert(UpsertRequest.new(batch))
+          end
+        rescue ex : VectorizeError
+          raise ex.to_vector_store_error
+        end
+
+        # Refuse a filter whose operators this store cannot express, before the
+        # query is embedded or sent.
+        private def validate_filter(filter_json : JSON::Any?) : Nil
+          return if filter_json.nil?
+
+          VectorizeFilter.new(filter_json).validate
         rescue ex : VectorizeError
           raise ex.to_vector_store_error
         end
