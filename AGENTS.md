@@ -217,6 +217,28 @@ Do not grow monolith files:
 ./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'
 ```
 
+### SQLite ledger (`porting`)
+
+`plans/inventory/rust_port_inventory.tsv` is the curated source manifest. The
+live ledger is the SQLite store under `plans/project/` (ignored in Git), seeded
+from `plans/inventory/rust_baseline.json`; `porting.json` pins the roots, the
+store and the file-backed planning scope (`plans/inventory/rust_scope.json`).
+The rows cover `vendor/rig/crates/rig-core`, tests included.
+
+```bash
+make porting-discovery   # re-scan the pin into plans/inventory/rust_discovery.json
+make porting-seed        # re-base the curated TSV onto that scan, then import
+make porting-audit       # ledger vs discovery + reference paths (must exit 0)
+make porting-reconcile   # typed rust -> crystal report under plans/generated/
+make porting-worklist    # structural gaps from the reconcile report
+```
+
+`PORTING_BIN` and `PORTING_GRAMMAR_DIR` default to the sibling `../porting`
+checkout. Re-run `make porting-discovery porting-seed porting-audit` after a
+vendor bump; rows whose Rust item was macro-generated (see
+`plans/inventory/rust_migration.json`) cannot be discovered and stay in the TSV
+until upstream stops generating them.
+
 ### Re-pinning upstream (a new release tag)
 
 A vendor bump is a release-sized change, not a refresh. In order:

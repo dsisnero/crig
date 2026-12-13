@@ -1,0 +1,984 @@
+{
+  "generated_at": "2026-12-13T22:57:21Z",
+  "discovery": "plans/inventory/rust_discovery.json",
+  "ledger": "plans/inventory/rust_port_inventory.tsv",
+  "ledger_rows": 4066,
+  "curated_rows": 3957,
+  "statuses": {
+    "ported": 3957
+  },
+  "duplicates": [
+    {
+      "id": "src/audio_generation.rs::func::new",
+      "targets": [
+        "src/audio_generation.rs::method::AudioGenerationRequestBuilder.new",
+        "src/audio_generation.rs::method::AudioGenerationResponse.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/catalog/spec.rs::func::refusal",
+      "targets": [
+        "src/catalog/spec.rs::method::CacheSupport.refusal",
+        "src/catalog/spec.rs::method::ReasoningSupport.refusal"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/completion/message.rs::func::new",
+      "targets": [
+        "src/completion/message.rs::method::AssistantMessage.new",
+        "src/completion/message.rs::method::Reasoning.new",
+        "src/completion/message.rs::method::Text.new",
+        "src/completion/message.rs::method::ToolCall.new",
+        "src/completion/message.rs::method::ToolFunction.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/completion/message/citation.rs::func::new",
+      "targets": [
+        "src/completion/message/citation.rs::method::Citation.new",
+        "src/completion/message/citation.rs::method::Source.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/completion/message/identity.rs::func::new",
+      "targets": [
+        "src/completion/message/identity.rs::method::LocalCallId.new",
+        "src/completion/message/identity.rs::method::ProviderCallId.new",
+        "src/completion/message/identity.rs::method::ToolName.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/completion/options.rs::func::as_str",
+      "targets": [
+        "src/completion/options.rs::method::Effort.as_str",
+        "src/completion/options.rs::method::Verbosity.as_str"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/completion/options.rs::func::new",
+      "targets": [
+        "src/completion/options.rs::method::GenerationOptions.new",
+        "src/completion/options.rs::method::UnsupportedOption.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/driver.rs::func::new",
+      "targets": [
+        "src/driver.rs::method::Model<W, T>.new",
+        "src/driver.rs::method::Opened<F>.new",
+        "src/driver.rs::method::Opening<F>.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/error.rs::func::request",
+      "targets": [
+        "src/error.rs::method::EncodeError.request",
+        "src/error.rs::method::ProviderError.request"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/image_generation.rs::func::new",
+      "targets": [
+        "src/image_generation.rs::method::ImageGenerationRequestBuilder.new",
+        "src/image_generation.rs::method::ImageGenerationResponse.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/loaders/epub/loader.rs::func::by_chapter",
+      "targets": [
+        "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, (PathBuf, EpubDoc<BufReader<File>>), P>.by_chapter",
+        "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, EpubDoc<BufReader<File>>, P>.by_chapter"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/loaders/pdf.rs::func::by_page",
+      "targets": [
+        "src/loaders/pdf.rs::method::PdfFileLoader<'a, (PathBuf, Document)>.by_page",
+        "src/loaders/pdf.rs::method::PdfFileLoader<'a, Document>.by_page"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/model/listing.rs::func::new",
+      "targets": [
+        "src/model/listing.rs::method::ModelInfo.new",
+        "src/model/listing.rs::method::ModelList.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/anthropic/extension.rs::func::new",
+      "targets": [
+        "src/providers/anthropic/extension.rs::method::ContextManagement.new",
+        "src/providers/anthropic/extension.rs::method::McpServer.new",
+        "src/providers/anthropic/extension.rs::method::Skill.new",
+        "src/providers/anthropic/extension.rs::method::TaskBudget.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/gemini/cached_content.rs::func::new",
+      "targets": [
+        "src/providers/gemini/cached_content.rs::method::CachedContents.new",
+        "src/providers/gemini/cached_content.rs::method::NewCachedContent.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::as_str",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::HarmBlockThreshold.as_str",
+        "src/providers/gemini/extension.rs::method::HarmCategory.as_str"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::new",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.new",
+        "src/providers/gemini/extension.rs::method::GenerateContentOptions.new",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.new",
+        "src/providers/gemini/extension.rs::method::ImageConfig.new",
+        "src/providers/gemini/extension.rs::method::InteractionsOptions.new",
+        "src/providers/gemini/extension.rs::method::SafetySetting.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::voice",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::InteractionSpeech.voice",
+        "src/providers/gemini/extension.rs::method::SpeechConfig.voice"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/gemini/interactions_api/mod.rs::func::new",
+      "targets": [
+        "src/providers/gemini/interactions_api/mod.rs::method::InteractionResume.new",
+        "src/providers/gemini/interactions_api/mod.rs::method::Interactions.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/gemini/model_listing.rs::func::new",
+      "targets": [
+        "src/providers/gemini/model_listing.rs::method::InteractionsModels.new",
+        "src/providers/gemini/model_listing.rs::method::Models.new",
+        "src/providers/gemini/model_listing.rs::method::VerifyKey.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/groq/extension.rs::func::new",
+      "targets": [
+        "src/providers/groq/extension.rs::method::GroqOptions.new",
+        "src/providers/groq/extension.rs::method::SearchSettings.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/minimax/extension.rs::func::new",
+      "targets": [
+        "src/providers/minimax/extension.rs::method::MiniMaxChat.new",
+        "src/providers/minimax/extension.rs::method::MiniMaxMessages.new",
+        "src/providers/minimax/extension.rs::method::MiniMaxOptions.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/moonshot/extension.rs::func::new",
+      "targets": [
+        "src/providers/moonshot/extension.rs::method::MoonshotChat.new",
+        "src/providers/moonshot/extension.rs::method::MoonshotOptions.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/openai/extension/chat.rs::func::new",
+      "targets": [
+        "src/providers/openai/extension/chat.rs::method::ApproximateLocation.new",
+        "src/providers/openai/extension/chat.rs::method::ChatOptions.new",
+        "src/providers/openai/extension/chat.rs::method::WebSearchOptions.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/openai/responses_api/websocket.rs::func::response_id",
+      "targets": [
+        "src/providers/openai/responses_api/websocket.rs::method::ResponsesWebSocketDoneEvent.response_id",
+        "src/providers/openai/responses_api/websocket.rs::method::ResponsesWebSocketEvent.response_id"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/openai/wire/modality.rs::func::new",
+      "targets": [
+        "src/providers/openai/wire/modality.rs::method::Embeddings.new",
+        "src/providers/openai/wire/modality.rs::method::Images.new",
+        "src/providers/openai/wire/modality.rs::method::Models.new",
+        "src/providers/openai/wire/modality.rs::method::Rerank.new",
+        "src/providers/openai/wire/modality.rs::method::Speech.new",
+        "src/providers/openai/wire/modality.rs::method::Transcriptions.new",
+        "src/providers/openai/wire/modality.rs::method::Verify.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/openrouter/extension.rs::func::new",
+      "targets": [
+        "src/providers/openrouter/extension.rs::method::MaxPrice.new",
+        "src/providers/openrouter/extension.rs::method::ModelFallbacks.new",
+        "src/providers/openrouter/extension.rs::method::OpenRouterOptions.new",
+        "src/providers/openrouter/extension.rs::method::PercentileThresholds.new",
+        "src/providers/openrouter/extension.rs::method::ProviderPreferences.new",
+        "src/providers/openrouter/extension.rs::method::ProviderSortConfig.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/venice/extension.rs::func::new",
+      "targets": [
+        "src/providers/venice/extension.rs::method::VeniceOptions.new",
+        "src/providers/venice/extension.rs::method::VeniceParameters.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/providers/zai/extension.rs::func::new",
+      "targets": [
+        "src/providers/zai/extension.rs::method::ZaiChat.new",
+        "src/providers/zai/extension.rs::method::ZaiOptions.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/serve/adapters.rs::func::new",
+      "targets": [
+        "src/serve/adapters.rs::method::MemoryAdapter<M>.new",
+        "src/serve/adapters.rs::method::ModelAdapter<Op>.new",
+        "src/serve/adapters.rs::method::RetrieveAdapter<I>.new",
+        "src/serve/adapters.rs::method::ToolAdapter<T>.new",
+        "src/serve/adapters.rs::method::ToolFn<F>.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/serve/handler.rs::func::new",
+      "targets": [
+        "src/serve/handler.rs::method::Dispatch.new",
+        "src/serve/handler.rs::method::ErasedHandler.new",
+        "src/serve/handler.rs::method::StreamTap.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/test_utils/completion.rs::func::text",
+      "targets": [
+        "src/test_utils/completion.rs::method::MockCompletionModel.text",
+        "src/test_utils/completion.rs::method::MockTurn.text"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/test_utils/embeddings.rs::func::new",
+      "targets": [
+        "src/test_utils/embeddings.rs::method::MockMultiTextDocument.new",
+        "src/test_utils/embeddings.rs::method::MockTextDocument.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/test_utils/memory.rs::func::new",
+      "targets": [
+        "src/test_utils/memory.rs::method::AppendFailingMemory.new",
+        "src/test_utils/memory.rs::method::FailingMemory.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/transcription.rs::func::new",
+      "targets": [
+        "src/transcription.rs::method::TranscriptionRequestBuilder.new",
+        "src/transcription.rs::method::TranscriptionResponse.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/vector_store/lsh.rs::func::new",
+      "targets": [
+        "src/vector_store/lsh.rs::method::LSH.new",
+        "src/vector_store/lsh.rs::method::LSHIndex.new"
+      ],
+      "reason": "qualified_rows_exist"
+    },
+    {
+      "id": "src/wire/citation.rs::func::new",
+      "targets": [
+        "src/wire/citation.rs::method::WireCitation.new",
+        "src/wire/citation.rs::method::WireSpan.new"
+      ],
+      "reason": "qualified_rows_exist"
+    }
+  ],
+  "summary_rows": [
+    {
+      "id": "src/completion/message.rs::func::tool_result",
+      "targets": [
+        "src/completion/message.rs::method::Message.tool_result",
+        "src/completion/message.rs::method::UserContent.tool_result"
+      ]
+    },
+    {
+      "id": "src/completion/message/identity.rs::func::as_str",
+      "targets": [
+        "src/completion/message/identity.rs::method::ProviderCallId.as_str",
+        "src/completion/message/identity.rs::method::ToolName.as_str"
+      ]
+    },
+    {
+      "id": "src/completion/request.rs::func::accept_unknown_finish_reasons",
+      "targets": [
+        "src/completion/request.rs::method::CompletionRequest.accept_unknown_finish_reasons",
+        "src/completion/request.rs::method::CompletionResponse.accept_unknown_finish_reasons"
+      ]
+    },
+    {
+      "id": "src/completion/request.rs::func::message",
+      "targets": [
+        "src/completion/request.rs::method::CompletionRequest.message",
+        "src/completion/request.rs::method::CompletionResponse.message"
+      ]
+    },
+    {
+      "id": "src/completion/request.rs::func::model",
+      "targets": [
+        "src/completion/request.rs::method::CompletionRequest.model",
+        "src/completion/request.rs::method::CompletionResponse.model"
+      ]
+    },
+    {
+      "id": "src/completion/request.rs::func::new",
+      "targets": [
+        "src/completion/request.rs::method::ProviderCapabilities.new",
+        "src/completion/request.rs::method::Usage.new"
+      ]
+    },
+    {
+      "id": "src/completion/request.rs::func::reasoning",
+      "targets": [
+        "src/completion/request.rs::method::CompletionRequest.reasoning",
+        "src/completion/request.rs::method::CompletionResponse.reasoning"
+      ]
+    },
+    {
+      "id": "src/completion/request.rs::func::stop",
+      "targets": [
+        "src/completion/request.rs::method::CompletionRequest.stop",
+        "src/completion/request.rs::method::CompletionResponse.stop"
+      ]
+    },
+    {
+      "id": "src/driver.rs::func::failed",
+      "targets": [
+        "src/driver.rs::method::Opened<F>.failed",
+        "src/driver.rs::method::Opening<F>.failed"
+      ]
+    },
+    {
+      "id": "src/effect/mod.rs::func::name",
+      "targets": [
+        "src/effect/mod.rs::method::EffectFamily.name",
+        "src/effect/mod.rs::method::EffectKind.name"
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::func::embed",
+      "targets": [
+        "src/embeddings/embed.rs::method::&T.embed",
+        "src/embeddings/embed.rs::method::&str.embed",
+        "src/embeddings/embed.rs::method::String.embed",
+        "src/embeddings/embed.rs::method::Vec<T>.embed",
+        "src/embeddings/embed.rs::method::bool.embed",
+        "src/embeddings/embed.rs::method::char.embed",
+        "src/embeddings/embed.rs::method::f32.embed",
+        "src/embeddings/embed.rs::method::f64.embed",
+        "src/embeddings/embed.rs::method::i128.embed",
+        "src/embeddings/embed.rs::method::i16.embed",
+        "src/embeddings/embed.rs::method::i32.embed",
+        "src/embeddings/embed.rs::method::i64.embed",
+        "src/embeddings/embed.rs::method::i8.embed",
+        "src/embeddings/embed.rs::method::serde_json::Value.embed"
+      ]
+    },
+    {
+      "id": "src/error.rs::func::is_retryable",
+      "targets": [
+        "src/error.rs::method::ErrorReport.is_retryable",
+        "src/error.rs::method::ProviderError.is_retryable"
+      ]
+    },
+    {
+      "id": "src/error.rs::func::provider_request_id",
+      "targets": [
+        "src/error.rs::method::ErrorReport.provider_request_id",
+        "src/error.rs::method::ProviderError.provider_request_id"
+      ]
+    },
+    {
+      "id": "src/error.rs::func::provider_response_headers",
+      "targets": [
+        "src/error.rs::method::ErrorReport.provider_response_headers",
+        "src/error.rs::method::ProviderError.provider_response_headers"
+      ]
+    },
+    {
+      "id": "src/error.rs::func::provider_response_json",
+      "targets": [
+        "src/error.rs::method::ErrorReport.provider_response_json",
+        "src/error.rs::method::ProviderError.provider_response_json"
+      ]
+    },
+    {
+      "id": "src/error.rs::func::provider_response_status",
+      "targets": [
+        "src/error.rs::method::ErrorReport.provider_response_status",
+        "src/error.rs::method::ProviderError.provider_response_status"
+      ]
+    },
+    {
+      "id": "src/loaders/epub/loader.rs::func::load_with_path",
+      "targets": [
+        "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.load_with_path",
+        "src/loaders/epub/loader.rs::method::PathBuf.load_with_path"
+      ]
+    },
+    {
+      "id": "src/loaders/file.rs::func::read",
+      "targets": [
+        "src/loaders/file.rs::method::PathBuf.read",
+        "src/loaders/file.rs::method::Vec<u8>.read"
+      ]
+    },
+    {
+      "id": "src/loaders/file.rs::func::read_with_path",
+      "targets": [
+        "src/loaders/file.rs::method::FileLoader<'a, T>.read_with_path",
+        "src/loaders/file.rs::method::PathBuf.read_with_path",
+        "src/loaders/file.rs::method::Vec<u8>.read_with_path"
+      ]
+    },
+    {
+      "id": "src/loaders/pdf.rs::func::load",
+      "targets": [
+        "src/loaders/pdf.rs::method::PathBuf.load",
+        "src/loaders/pdf.rs::method::Vec<u8>.load"
+      ]
+    },
+    {
+      "id": "src/loaders/pdf.rs::func::load_with_path",
+      "targets": [
+        "src/loaders/pdf.rs::method::PathBuf.load_with_path",
+        "src/loaders/pdf.rs::method::PdfFileLoader<'a, T>.load_with_path",
+        "src/loaders/pdf.rs::method::Vec<u8>.load_with_path"
+      ]
+    },
+    {
+      "id": "src/observe/adapter.rs::func::emit",
+      "targets": [
+        "src/observe/adapter.rs::method::AdapterAttempt.emit",
+        "src/observe/adapter.rs::method::AdapterContext.emit"
+      ]
+    },
+    {
+      "id": "src/observe/adapter.rs::func::provider",
+      "targets": [
+        "src/observe/adapter.rs::method::AdapterAttempt.provider",
+        "src/observe/adapter.rs::method::ObservationSink<'_>.provider"
+      ]
+    },
+    {
+      "id": "src/observe/mod.rs::func::unknown",
+      "targets": [
+        "src/observe/mod.rs::method::Emitter.unknown",
+        "src/observe/mod.rs::method::Reason.unknown"
+      ]
+    },
+    {
+      "id": "src/operation/completion.rs::func::close",
+      "targets": [
+        "src/operation/completion.rs::method::Assembled.close",
+        "src/operation/completion.rs::method::Out<'id, Completion>.close"
+      ]
+    },
+    {
+      "id": "src/operation/completion.rs::func::end_run",
+      "targets": [
+        "src/operation/completion.rs::method::Out<'id, Completion>.end_run",
+        "src/operation/completion.rs::method::Turn.end_run"
+      ]
+    },
+    {
+      "id": "src/operation/completion.rs::func::finish",
+      "targets": [
+        "src/operation/completion.rs::method::Out<'id, Completion>.finish",
+        "src/operation/completion.rs::method::Turn.finish"
+      ]
+    },
+    {
+      "id": "src/operation/completion.rs::func::fresh_index",
+      "targets": [
+        "src/operation/completion.rs::method::Out<'id, Completion>.fresh_index",
+        "src/operation/completion.rs::method::Turn.fresh_index"
+      ]
+    },
+    {
+      "id": "src/operation/completion.rs::func::push",
+      "targets": [
+        "src/operation/completion.rs::method::Arguments.push",
+        "src/operation/completion.rs::method::Out<'id, Completion>.push"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/completion.rs::func::thought_replay",
+      "targets": [
+        "src/providers/gemini/completion.rs::method::GenerateContent.thought_replay",
+        "src/providers/gemini/completion.rs::method::crate::driver::Model<GenerateContent, T>.thought_replay"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::candidate_count",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.candidate_count",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.candidate_count"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::frequency_penalty",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.frequency_penalty",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.frequency_penalty"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::include_thoughts",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.include_thoughts",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.include_thoughts"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::interactions",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.interactions",
+        "src/providers/gemini/extension.rs::method::HarmBlockThreshold.interactions",
+        "src/providers/gemini/extension.rs::method::HarmCategory.interactions"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::logprobs",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.logprobs",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.logprobs"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::media_resolution",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.media_resolution",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.media_resolution"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::presence_penalty",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.presence_penalty",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.presence_penalty"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::response_logprobs",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.response_logprobs",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.response_logprobs"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::response_modalities",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.response_modalities",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.response_modalities"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::safety_setting",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GenerateContentOptions.safety_setting",
+        "src/providers/gemini/extension.rs::method::InteractionsOptions.safety_setting"
+      ]
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::func::top_k",
+      "targets": [
+        "src/providers/gemini/extension.rs::method::GeminiOptions.top_k",
+        "src/providers/gemini/extension.rs::method::GenerationConfig.top_k"
+      ]
+    },
+    {
+      "id": "src/providers/minimax/extension.rs::func::metadata_user_id",
+      "targets": [
+        "src/providers/minimax/extension.rs::method::MiniMaxMessages.metadata_user_id",
+        "src/providers/minimax/extension.rs::method::MiniMaxOptions.metadata_user_id"
+      ]
+    },
+    {
+      "id": "src/providers/minimax/extension.rs::func::reasoning_split",
+      "targets": [
+        "src/providers/minimax/extension.rs::method::MiniMaxChat.reasoning_split",
+        "src/providers/minimax/extension.rs::method::MiniMaxOptions.reasoning_split"
+      ]
+    },
+    {
+      "id": "src/providers/moonshot/extension.rs::func::prompt_cache_key",
+      "targets": [
+        "src/providers/moonshot/extension.rs::method::MoonshotChat.prompt_cache_key",
+        "src/providers/moonshot/extension.rs::method::MoonshotOptions.prompt_cache_key"
+      ]
+    },
+    {
+      "id": "src/providers/moonshot/extension.rs::func::thinking_keep",
+      "targets": [
+        "src/providers/moonshot/extension.rs::method::MoonshotChat.thinking_keep",
+        "src/providers/moonshot/extension.rs::method::MoonshotOptions.thinking_keep"
+      ]
+    },
+    {
+      "id": "src/providers/openai/extension/mod.rs::func::metadata",
+      "targets": [
+        "src/providers/openai/extension/mod.rs::method::OpenAiOptions.metadata",
+        "src/providers/openai/extension/mod.rs::method::OpenAiShared.metadata"
+      ]
+    },
+    {
+      "id": "src/providers/openai/extension/mod.rs::func::prompt_cache_key",
+      "targets": [
+        "src/providers/openai/extension/mod.rs::method::OpenAiOptions.prompt_cache_key",
+        "src/providers/openai/extension/mod.rs::method::OpenAiShared.prompt_cache_key"
+      ]
+    },
+    {
+      "id": "src/providers/openai/extension/mod.rs::func::safety_identifier",
+      "targets": [
+        "src/providers/openai/extension/mod.rs::method::OpenAiOptions.safety_identifier",
+        "src/providers/openai/extension/mod.rs::method::OpenAiShared.safety_identifier"
+      ]
+    },
+    {
+      "id": "src/providers/openai/wire/chat.rs::func::new",
+      "targets": [
+        "src/providers/openai/wire/chat.rs::method::Chat.new",
+        "src/providers/openai/wire/chat.rs::method::ChatDecoder.new"
+      ]
+    },
+    {
+      "id": "src/providers/openrouter/extension.rs::func::models",
+      "targets": [
+        "src/providers/openrouter/extension.rs::method::ModelFallbacks.models",
+        "src/providers/openrouter/extension.rs::method::OpenRouterOptions.models"
+      ]
+    },
+    {
+      "id": "src/providers/registry.rs::func::config",
+      "targets": [
+        "src/providers/registry.rs::method::ProviderId.config",
+        "src/providers/registry.rs::method::ProviderRef.config",
+        "src/providers/registry.rs::method::Registered.config"
+      ]
+    },
+    {
+      "id": "src/providers/registry.rs::func::format",
+      "targets": [
+        "src/providers/registry.rs::method::ProviderConfig.format",
+        "src/providers/registry.rs::method::ProviderId.format",
+        "src/providers/registry.rs::method::Registered.format"
+      ]
+    },
+    {
+      "id": "src/providers/registry.rs::func::new",
+      "targets": [
+        "src/providers/registry.rs::method::ProviderId.new",
+        "src/providers/registry.rs::method::ProviderRef.new"
+      ]
+    },
+    {
+      "id": "src/providers/registry.rs::func::vendor",
+      "targets": [
+        "src/providers/registry.rs::method::ProviderConfig.vendor",
+        "src/providers/registry.rs::method::ProviderId.vendor",
+        "src/providers/registry.rs::method::Registered.vendor"
+      ]
+    },
+    {
+      "id": "src/providers/venice/extension.rs::func::character_slug",
+      "targets": [
+        "src/providers/venice/extension.rs::method::VeniceOptions.character_slug",
+        "src/providers/venice/extension.rs::method::VeniceParameters.character_slug"
+      ]
+    },
+    {
+      "id": "src/providers/venice/extension.rs::func::enable_web_citations",
+      "targets": [
+        "src/providers/venice/extension.rs::method::VeniceOptions.enable_web_citations",
+        "src/providers/venice/extension.rs::method::VeniceParameters.enable_web_citations"
+      ]
+    },
+    {
+      "id": "src/providers/venice/extension.rs::func::enable_web_search",
+      "targets": [
+        "src/providers/venice/extension.rs::method::VeniceOptions.enable_web_search",
+        "src/providers/venice/extension.rs::method::VeniceParameters.enable_web_search"
+      ]
+    },
+    {
+      "id": "src/providers/venice/extension.rs::func::include_venice_system_prompt",
+      "targets": [
+        "src/providers/venice/extension.rs::method::VeniceOptions.include_venice_system_prompt",
+        "src/providers/venice/extension.rs::method::VeniceParameters.include_venice_system_prompt"
+      ]
+    },
+    {
+      "id": "src/providers/venice/extension.rs::func::strip_thinking_response",
+      "targets": [
+        "src/providers/venice/extension.rs::method::VeniceOptions.strip_thinking_response",
+        "src/providers/venice/extension.rs::method::VeniceParameters.strip_thinking_response"
+      ]
+    },
+    {
+      "id": "src/providers/voyageai/wire.rs::func::with_truncation",
+      "targets": [
+        "src/providers/voyageai/wire.rs::method::Embeddings.with_truncation",
+        "src/providers/voyageai/wire.rs::method::Rerank.with_truncation"
+      ]
+    },
+    {
+      "id": "src/providers/zai/extension.rs::func::clear_thinking",
+      "targets": [
+        "src/providers/zai/extension.rs::method::ZaiChat.clear_thinking",
+        "src/providers/zai/extension.rs::method::ZaiOptions.clear_thinking"
+      ]
+    },
+    {
+      "id": "src/providers/zai/extension.rs::func::do_sample",
+      "targets": [
+        "src/providers/zai/extension.rs::method::ZaiChat.do_sample",
+        "src/providers/zai/extension.rs::method::ZaiOptions.do_sample"
+      ]
+    },
+    {
+      "id": "src/providers/zai/extension.rs::func::request_id",
+      "targets": [
+        "src/providers/zai/extension.rs::method::ZaiChat.request_id",
+        "src/providers/zai/extension.rs::method::ZaiOptions.request_id"
+      ]
+    },
+    {
+      "id": "src/providers/zai/extension.rs::func::user_id",
+      "targets": [
+        "src/providers/zai/extension.rs::method::ZaiChat.user_id",
+        "src/providers/zai/extension.rs::method::ZaiOptions.user_id"
+      ]
+    },
+    {
+      "id": "src/serve/adapters.rs::func::labelled",
+      "targets": [
+        "src/serve/adapters.rs::method::MemoryAdapter<M>.labelled",
+        "src/serve/adapters.rs::method::RetrieveAdapter<I>.labelled"
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::func::descriptor",
+      "targets": [
+        "src/serve/handler.rs::method::Arc<H>.descriptor",
+        "src/serve/handler.rs::method::ErasedHandler.descriptor",
+        "src/serve/handler.rs::method::T.descriptor"
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::func::handle",
+      "targets": [
+        "src/serve/handler.rs::method::ErasedHandler.handle",
+        "src/serve/handler.rs::method::T.handle"
+      ]
+    },
+    {
+      "id": "src/test_utils/embeddings.rs::func::embed",
+      "targets": [
+        "src/test_utils/embeddings.rs::method::MockMultiTextDocument.embed",
+        "src/test_utils/embeddings.rs::method::MockTextDocument.embed"
+      ]
+    },
+    {
+      "id": "src/tool/context.rs::func::is_empty",
+      "targets": [
+        "src/tool/context.rs::method::ToolContext.is_empty",
+        "src/tool/context.rs::method::TypeMap.is_empty"
+      ]
+    },
+    {
+      "id": "src/tool/context.rs::func::result_context",
+      "targets": [
+        "src/tool/context.rs::method::PublishedContext.result_context",
+        "src/tool/context.rs::method::ToolContext.result_context"
+      ]
+    },
+    {
+      "id": "src/tool/contextual.rs::func::name",
+      "targets": [
+        "src/tool/contextual.rs::method::DynamicTool.name",
+        "src/tool/contextual.rs::method::T.name"
+      ]
+    },
+    {
+      "id": "src/vector_store/in_memory_store.rs::func::is_empty",
+      "targets": [
+        "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.is_empty",
+        "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.is_empty"
+      ]
+    },
+    {
+      "id": "src/vector_store/in_memory_store.rs::func::iter",
+      "targets": [
+        "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.iter",
+        "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.iter"
+      ]
+    },
+    {
+      "id": "src/vector_store/in_memory_store.rs::func::len",
+      "targets": [
+        "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.len",
+        "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.len"
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::func::and",
+      "targets": [
+        "src/vector_store/request.rs::method::Filter<V>.and",
+        "src/vector_store/request.rs::method::SqlCondition<P>.and"
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::func::filter",
+      "targets": [
+        "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.filter",
+        "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.filter"
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::func::or",
+      "targets": [
+        "src/vector_store/request.rs::method::Filter<V>.or",
+        "src/vector_store/request.rs::method::SqlCondition<P>.or"
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::func::query",
+      "targets": [
+        "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.query",
+        "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.query"
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::func::samples",
+      "targets": [
+        "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.samples",
+        "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.samples"
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::func::threshold",
+      "targets": [
+        "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.threshold",
+        "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.threshold"
+      ]
+    },
+    {
+      "id": "src/wire.rs::func::new",
+      "targets": [
+        "src/wire.rs::method::Call<'a>.new",
+        "src/wire.rs::method::Out<'id, Op>.new",
+        "src/wire.rs::method::Shared<Op>.new"
+      ]
+    }
+  ],
+  "unmatched": [
+    {
+      "id": "src/client/macros.rs::func::client",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/client/macros.rs::func::config",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/client/macros.rs::func::connect",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/client/macros.rs::func::with_http",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/loaders/mod.rs::func::from_bytes",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/loaders/mod.rs::func::from_bytes_multi",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/loaders/mod.rs::func::ignore_errors",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/loaders/mod.rs::func::with_dir",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/loaders/mod.rs::func::with_glob",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/loaders/mod.rs::struct::IntoIter",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/test_utils/streaming_conformance_suite.rs::const::WIRE_FAMILY",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/test_utils/streaming_conformance_suite.rs::test::derived_capabilities_match_the_manifest",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/test_utils/streaming_conformance_suite.rs::test::suite_fixture",
+      "reason": "no_discovered_symbol"
+    },
+    {
+      "id": "src/test_utils/streaming_conformance_suite.rs::test::suite_is_complete",
+      "reason": "no_discovered_symbol"
+    }
+  ],
+  "ambiguous": [],
+  "invalid_status": []
+}

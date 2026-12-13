@@ -33,6 +33,40 @@ PORT_SOURCE_DIR ?= vendor/rig/crates/rig-core
 inventory:
 	PORT_VERBOSE=1 ./scripts/check_port_inventory.sh . "" $(PORT_SOURCE_DIR) rust
 
+# Porting SQLite workflow for the curated rig-core ledger. `porting.json`
+# pins the store, the discovery root and the file-backed planning scope; the
+# generated JSON is the seed/review export and `temp/` holds migration scratch.
+# The binary and grammar bundle default to a sibling porting checkout.
+PORTING_BIN ?= ../porting/bin/porting
+PORTING_GRAMMARS ?= ../porting/grammars
+PORTING_GRAMMAR_DIR ?= $(PORTING_GRAMMARS)
+
+porting-discovery:
+	PORTING_GRAMMAR_DIR=$(PORTING_GRAMMAR_DIR) $(PORTING_BIN) baseline \
+	  --config porting.json --language rust --include-tests \
+	  --out plans/inventory/rust_discovery.json
+
+porting-seed:
+	ruby scripts/generate_porting_seed.rb
+	$(PORTING_BIN) import --config porting.json \
+	  --baseline temp/rust_curated_baseline.json \
+	  --tsv temp/crig_canonical.tsv \
+	  --out plans/inventory/rust_baseline.json
+
+porting-audit:
+	PORTING_GRAMMAR_DIR=$(PORTING_GRAMMAR_DIR) $(PORTING_BIN) audit \
+	  --config porting.json --language rust --include-tests
+
+porting-worklist:
+	$(PORTING_BIN) worklist --config porting.json \
+	  --report plans/generated/parity/rust/reconciliation.json/report.json \
+	  --limit 20
+
+porting-reconcile:
+	PORTING_GRAMMAR_DIR=$(PORTING_GRAMMAR_DIR) $(PORTING_BIN) reconcile --typed \
+	  --config porting.json --source-language rust --target-include src \
+	  --out plans/generated/parity/rust/reconciliation.json
+
 # Scratch: the build temp, the Crystal cache, built examples, and the probe
 # harness's root-level scratch files.
 clean:

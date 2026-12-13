@@ -1,0 +1,24 @@
+version: 1
+source_language: rust
+target_language: crystal
+
+# Rust impl methods land on Crystal instances, so break canonical-key ties by
+# owner; trait methods land on including types as well.
+match_owner: true
+match_inherited: true
+
+source:
+  strip_namespace: []
+  strip_prefix: []
+  strip_accessor: false
+  type_map: {}
+
+target:
+  strip_namespace: []
+  strip_prefix: []
+  strip_accessor: false
+  type_map: {}
+
+renames: []
+consolidate: []
+owner_aliases: []

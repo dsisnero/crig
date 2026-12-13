@@ -34,3 +34,6 @@ vendor/
 
 # temp directory for scratch files
 /temp/
+
+# porting SQLite store (the generated manifest is committed)
+/plans/project/
