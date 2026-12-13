@@ -311,7 +311,6 @@ File.write(scope_path, JSON.pretty_generate(curated_ids) + "\n")
 
 status_counts = decisions.values.group_by { |decision| decision[:status] }.transform_values(&:size)
 report = {
-  "generated_at" => Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
   "discovery" => options[:discovery],
   "ledger" => options[:ledger],
   "ledger_rows" => ledger.size,

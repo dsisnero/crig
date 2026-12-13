@@ -1,5 +1,4 @@
 {
-  "generated_at": "2026-12-13T22:57:21Z",
   "discovery": "plans/inventory/rust_discovery.json",
   "ledger": "plans/inventory/rust_port_inventory.tsv",
   "ledger_rows": 4066,
