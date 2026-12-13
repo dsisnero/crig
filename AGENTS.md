@@ -217,13 +217,19 @@ Do not grow monolith files:
 ./scripts/verify_parity_adversarial.sh . vendor/rig/crates/rig-core rust 'crystal spec' 'cargo test -p rig-core'
 ```
 
-### SQLite ledger (`porting`)
+### SQLite ledger (`porting`, not the legacy parity skill)
 
-`plans/inventory/rust_port_inventory.tsv` is the curated source manifest. The
-live ledger is the SQLite store under `plans/project/` (ignored in Git), seeded
-from `plans/inventory/rust_baseline.json`; `porting.json` pins the roots, the
-store and the file-backed planning scope (`plans/inventory/rust_scope.json`).
-The rows cover `vendor/rig/crates/rig-core`, tests included.
+Read the workflow from `../porting/skills/porting-parity/SKILL.md` and run the
+`../porting/bin/porting` CLI (build it with `make build-full`). Do not route
+ledger work through the legacy `cross-language-crystal-parity` TSV scripts or a
+separate Chiasmus porting CLI.
+
+`plans/inventory/rust_port_inventory.tsv` remains the curated source manifest.
+The live ledger is the SQLite store under `plans/project/` (ignored in Git),
+seeded from `plans/inventory/rust_baseline.json`; `porting.json` pins the roots,
+the store and the file-backed planning scope
+(`plans/inventory/rust_scope.json`). The rows cover
+`vendor/rig/crates/rig-core`, tests included.
 
 ```bash
 make porting-init        # create the store from the committed seed (once)
