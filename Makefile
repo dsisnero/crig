@@ -41,6 +41,9 @@ PORTING_BIN ?= ../porting/bin/porting
 PORTING_GRAMMARS ?= ../porting/grammars
 PORTING_GRAMMAR_DIR ?= $(PORTING_GRAMMARS)
 
+porting-init:
+	$(PORTING_BIN) initialize --config porting.json --request plans/porting_init.json
+
 porting-discovery:
 	PORTING_GRAMMAR_DIR=$(PORTING_GRAMMAR_DIR) $(PORTING_BIN) baseline \
 	  --config porting.json --language rust --include-tests \

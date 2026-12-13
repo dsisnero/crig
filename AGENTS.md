@@ -226,6 +226,7 @@ store and the file-backed planning scope (`plans/inventory/rust_scope.json`).
 The rows cover `vendor/rig/crates/rig-core`, tests included.
 
 ```bash
+make porting-init        # create the store from the committed seed (once)
 make porting-discovery   # re-scan the pin into plans/inventory/rust_discovery.json
 make porting-seed        # re-base the curated TSV onto that scan, then import
 make porting-audit       # ledger vs discovery + reference paths (must exit 0)
@@ -234,8 +235,10 @@ make porting-worklist    # structural gaps from the reconcile report
 ```
 
 `PORTING_BIN` and `PORTING_GRAMMAR_DIR` default to the sibling `../porting`
-checkout. Re-run `make porting-discovery porting-seed porting-audit` after a
-vendor bump; rows whose Rust item was macro-generated (see
+checkout. Re-run `make porting-init` after `porting-seed` rewrites the seed
+(delete `plans/project/` first); ongoing work updates rows with `porting update`
+instead of reseeding. After a vendor bump, re-run `make porting-discovery
+porting-seed porting-init porting-audit`; rows whose Rust item was macro-generated (see
 `plans/inventory/rust_migration.json`) cannot be discovered and stay in the TSV
 until upstream stops generating them.
 
