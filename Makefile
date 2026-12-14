@@ -49,7 +49,9 @@ porting-discovery:
 	  --config porting.json --language rust --include-tests \
 	  --out plans/inventory/rust_discovery.json
 
-porting-seed:
+# Pre-adoption only: re-bases the frozen TSV onto a fresh discovery scan.
+# After v0.47.2 the store export is the seed; do not run this during a bump.
+porting-seed-legacy:
 	ruby scripts/generate_porting_seed.rb
 	$(PORTING_BIN) import --config porting.json \
 	  --baseline temp/rust_curated_baseline.json \

@@ -1,0 +1,641 @@
+{
+  "count": 106,
+  "rows": [
+    {
+      "id": "src/catalog/mod.rs::method::Catalog.get",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/catalog/mod.rs::method::Catalog.resolve",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/catalog/mod.rs::type::Catalog",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/catalog/spec.rs::type::Compat",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/catalog/spec.rs::type::ModelSpec",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/catalog/spec.rs::type::ReasoningSupport",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/client/cohere.rs::method::Cohere.completion",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/history.rs::type::Accepts",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/message/native.rs::type::Native",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/options.rs::type::GenerationOptions",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/options/mapping.rs::type::OptionFields",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/options/mapping.rs::type::OptionMap",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/options/merge.rs::type::BaseInput",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/options/merge.rs::type::FinalBody",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::method::CompletionRequest.message",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::method::CompletionRequest.messages",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::method::CompletionRequest.messages_for_telemetry",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::method::CompletionRequest.tool",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::method::CompletionRequest.tools",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::type::CompletionRequest",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::type::CompletionResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::type::Cost",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::type::ToolDefinition",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/completion/request.rs::type::Usage",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/driver.rs::type::Exchange",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/driver.rs::type::Model",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/driver.rs::type::Opened",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/driver.rs::type::Opening",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/effect/mod.rs::type::EffectRecord",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/embeddings/embed.rs::type::EmbedError",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/image_generation.rs::type::ImageGenerationRequest",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/model/listing.rs::type::ModelInfo",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/streaming.rs::method::MessagesDecoder.new",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/streaming.rs::type::MessagesDecoder",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/streaming/document.rs::type::Message",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/wire.rs::method::Dialect.default_max_tokens",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/wire.rs::type::AnthropicConfig",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/wire.rs::type::Messages",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/anthropic/wire.rs::type::Quirks",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/chatgpt/auth/mod.rs::method::Authenticator.new",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/chatgpt/auth/mod.rs::type::Authenticator",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/cohere/chat.rs::type::NativeChat",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/cohere/embeddings.rs::type::EmbeddingResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/cohere/embeddings.rs::type::FloatEmbeddings",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/cohere/embeddings.rs::type::Meta",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/cohere/streaming/document.rs::type::ChatResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/cohere/wire.rs::method::CohereConfig.completion",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/copilot/auth/mod.rs::method::Authenticator.new",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/copilot/auth/mod.rs::type::Authenticator",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/cached_content.rs::type::NewCachedContent",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/caching.rs::method::CacheBook.with_clock",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/completion.rs::type::GenerateContent",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/embedding.rs::type::gemini_api_types.EmbeddingValues",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::method::ImageConfig.image_size",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::type::ImageConfig",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/extension.rs::type::InteractionsGenerationConfig",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/interactions_api/mod.rs::type::InteractionResume",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/interactions_api/mod.rs::type::Interactions",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/interactions_api/streaming.rs::function::usage_of",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/interactions_api/streaming.rs::type::InteractionsDecoder",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/interactions_api/streaming/document.rs::type::Interaction",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/options.rs::function::generate_content_options",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/gemini/streaming/document.rs::type::GenerateContentResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/internal/wire_ids.rs::method::WireIds.for_target",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/internal/wire_ids.rs::type::WireIds",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/ollama/chat.rs::type::Chat",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/ollama/streaming/document.rs::type::ChatResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/embedding.rs::type::CompatibleEmbeddingResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/embedding.rs::type::EmbeddingData",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/extension/responses.rs::type::OpenAiResponsesOptions",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/responses_api/websocket.rs::type::ResponsesWebSocketSession",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/responses_api/websocket.rs::type::ResponsesWebSocketSessionBuilder",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/responses_api/wire.rs::type::Responses",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/transcription.rs::type::TranscriptionResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire.rs::type::DialectHooks",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire.rs::type::Quirks",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire.rs::type::ResponsesQuirks",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire/auth.rs::type::Identity",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire/chat.rs::type::Chat",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire/chat/document.rs::type::ChatCompletion",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire/modality.rs::type::EmbeddingQuirks",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire/modality.rs::type::Embeddings",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/openai/wire/modality.rs::type::ModelsDecoder",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/registry.rs::method::ProviderConfig.completion_handler",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/registry.rs::method::ProviderConfig.completion_model",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/voyageai.rs::type::EmbeddingData",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/providers/voyageai.rs::type::EmbeddingResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/serve/adapters.rs::type::ModelAdapter",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/serve/handler.rs::method::StreamTap.observe",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/serve/handler.rs::type::Dispatch",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/serve/handler.rs::type::ErasedHandler",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/serve/writer.rs::type::StreamWriter",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/telemetry/mod.rs::function::record_model_input",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/test_utils/completion.rs::type::MockScript",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::check_gated_outcome",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::check_ungated_outcome",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/tool/contextual.rs::type::DynamicTool",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/transcription.rs::type::TranscriptionResponse",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex.iter",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.iter",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/vector_store/in_memory_store.rs::type::InMemoryVectorStore",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/vector_store/lsh.rs::method::LSHIndex.query",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/vector_store/lsh.rs::type::LSH",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/wire.rs::type::Descriptor",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/wire.rs::type::Encoded",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    },
+    {
+      "id": "src/wire.rs::type::reply.Shared",
+      "recorded_status": "ported",
+      "old_signature": null,
+      "new_signature": null
+    }
+  ]
+}

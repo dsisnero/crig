@@ -10,8 +10,8 @@
 
 Crystal port of the Rust `rig-core` crate from
 [0xPlaygrounds/rig](https://github.com/0xPlaygrounds/rig), vendored at
-`vendor/rig` (release `v0.44.0`, commit
-`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`).
+`vendor/rig` (release `v0.47.2`, commit
+`681638ff4d5d9dc84b115568947da9396a055a5c`).
 
 ## Commands
 
@@ -71,7 +71,7 @@ remove those surfaces when their owning feature lands, rather than extending the
 - Upstream repository: `https://github.com/0xPlaygrounds/rig.git`.
 - Pinned checkout: `vendor/rig` (git submodule; see `.gitmodules`).
 - Current parity target: the Rust crate at `vendor/rig/crates/rig-core`,
-  release `v0.44.0`, commit `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`.
+  release `v0.47.2`, commit `681638ff4d5d9dc84b115568947da9396a055a5c`.
 - The ledger is a **current-state** artifact of the pinned baseline — re-base it
   when the target release changes, never append across versions; the per-release
   history lives in `plans/inventory/v<NN>_delta_triage.tsv` (added/modified/
@@ -186,7 +186,7 @@ port: <feature>
 - <divergence and why, if any>
 - make format, make lint, make test: green
 
-0xPlaygrounds/rig v0.44.0 (2d1071e0e0c602f994e9d6cfd8cf5faea6f53650)
+0xPlaygrounds/rig v0.47.2 (681638ff4d5d9dc84b115568947da9396a055a5c)
 ```
 
 Docs-only parity refreshes use `docs:` and releases use `feat:`/`fix:`/
@@ -234,22 +234,21 @@ the store and the file-backed planning scope
 ```bash
 make porting-init        # create the store from the committed seed (once)
 make porting-discovery   # re-scan the pin into plans/inventory/rust_discovery.json
-make porting-seed        # re-base the curated TSV onto that scan, then import
 make porting-audit       # ledger vs discovery + reference paths (must exit 0)
 make porting-reconcile   # typed rust -> crystal report under plans/generated/
 make porting-worklist    # structural gaps from the reconcile report
 ```
 
-`reconcile` normalizes the planning scope into `porting.json`; run
-`make porting-seed` after a pin or ledger change so the config scope matches
-the seed. `PORTING_TARGET_EXCLUDES` is empty while the pinned grammar parses the whole
+`reconcile` normalizes the planning scope into `porting.json`. The store export
+is the seed after a bump; `make porting-seed-legacy` remains only for the
+pre-adoption TSV. `PORTING_TARGET_EXCLUDES` is empty while the pinned grammar parses the whole
 port; add a path only if a grammar regression makes typed extraction fail.
 
 `PORTING_BIN` and `PORTING_GRAMMAR_DIR` default to the sibling `../porting`
-checkout. Re-run `make porting-init` after `porting-seed` rewrites the seed
-(delete `plans/project/` first); ongoing work updates rows with `porting update`
-instead of reseeding. After a vendor bump, re-run `make porting-discovery
-porting-seed porting-init porting-audit`; rows whose Rust item was macro-generated (see
+checkout. Bumps use `vendor-diff --emit-refresh`, `refresh`/`migrate`, then export the new
+seed (see `plans/parity/next/v0472-repin.md`); ongoing work updates rows with
+`porting update` instead of reseeding. After a bump, re-run
+`make porting-discovery` and `make porting-audit`; rows whose Rust item was macro-generated (see
 `plans/inventory/rust_migration.json`) cannot be discovered and stay in the TSV
 until upstream stops generating them.
 

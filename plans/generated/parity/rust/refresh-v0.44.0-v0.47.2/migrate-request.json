@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "old_id": "src/catalog/tests.rs::test::an_unlisted_model_reads_images_by_its_vendor_rule",
+  "new_id": "src/catalog/facts/tests.rs::test::an_unlisted_model_reads_images_by_its_vendor_rule",
+  "proposal_sha256": "f2f387e30936e36de079bb7ff95b8532435a9cfffa4607a732a697e482a76993",
+  "reviewer": "",
+  "basis": "",
+  "mappings": [
+    {
+      "old_id": "src/catalog/tests.rs::test::an_unlisted_model_reads_images_by_its_vendor_rule",
+      "new_id": "src/catalog/facts/tests.rs::test::an_unlisted_model_reads_images_by_its_vendor_rule"
+    },
+    {
+      "old_id": "src/completion/history.rs::constant::NO_RESULT_PROVIDED",
+      "new_id": "src/conversation/pairing.rs::constant::NO_RESULT_PROVIDED"
+    },
+    {
+      "old_id": "src/effect/mod.rs::type::Delivery",
+      "new_id": "src/providers/openai/responses_api/mod.rs::type::Delivery"
+    },
+    {
+      "old_id": "src/id.rs::type::ParseIdError",
+      "new_id": "src/conversation/mod.rs::type::ParseIdError"
+    },
+    {
+      "old_id": "src/operation/completion.rs::type::Turn",
+      "new_id": "src/providers/gemini/audio_generation.rs::type::Turn"
+    },
+    {
+      "old_id": "src/providers/gemini/completion.rs::function::declares_tools",
+      "new_id": "src/completion/history.rs::function::declares_tools"
+    },
+    {
+      "old_id": "src/providers/gemini/extension.rs::method::InteractionSpeech.language",
+      "new_id": "src/providers/gemini/interactions_api/mod.rs::method::InteractionSpeech.language"
+    },
+    {
+      "old_id": "src/providers/gemini/extension.rs::method::InteractionSpeech.speaker",
+      "new_id": "src/providers/gemini/interactions_api/mod.rs::method::InteractionSpeech.speaker"
+    },
+    {
+      "old_id": "src/providers/gemini/extension.rs::method::InteractionSpeech.voice",
+      "new_id": "src/providers/gemini/interactions_api/mod.rs::method::InteractionSpeech.voice"
+    },
+    {
+      "old_id": "src/providers/gemini/extension.rs::type::InteractionSpeech",
+      "new_id": "src/providers/gemini/interactions_api/mod.rs::type::InteractionSpeech"
+    },
+    {
+      "old_id": "src/providers/internal/auth.rs::type::AuthError",
+      "new_id": "src/providers/auth.rs::type::AuthError"
+    },
+    {
+      "old_id": "src/providers/internal/auth.rs::type::DeviceCodeHandler",
+      "new_id": "src/providers/auth.rs::type::DeviceCodeHandler"
+    },
+    {
+      "old_id": "src/providers/internal/auth.rs::type::DeviceCodePrompt",
+      "new_id": "src/providers/auth.rs::type::DeviceCodePrompt"
+    },
+    {
+      "old_id": "src/providers/internal/openai_chat_completions_compatible/tests.rs::test::a_dialect_states_its_own_finish_vocabulary",
+      "new_id": "src/providers/openai/wire/chat/finish/tests.rs::test::a_dialect_states_its_own_finish_vocabulary"
+    },
+    {
+      "old_id": "src/providers/internal/openai_chat_completions_compatible/tests.rs::test::compatible_servers_stop_spellings_are_shared",
+      "new_id": "src/providers/openai/wire/chat/finish/tests.rs::test::compatible_servers_stop_spellings_are_shared"
+    },
+    {
+      "old_id": "src/providers/internal/openai_chat_completions_compatible/tests.rs::test::sse_error_detector_handles_null_empty_and_object_or_string_errors",
+      "new_id": "src/providers/openai/wire/chat/finish/tests.rs::test::sse_error_detector_handles_null_empty_and_object_or_string_errors"
+    },
+    {
+      "old_id": "src/providers/openai/embedding.rs::type::Usage",
+      "new_id": "src/driver/tests.rs::type::Usage"
+    },
+    {
+      "old_id": "src/providers/openai/embedding/tests.rs::test::usage_counts_audio_tokens_reported_beside_the_prompt_as_input",
+      "new_id": "src/providers/openai/wire/chat/tests.rs::test::usage_counts_audio_tokens_reported_beside_the_prompt_as_input"
+    },
+    {
+      "old_id": "src/transcript.rs::constant::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER",
+      "new_id": "src/tool/feedback.rs::constant::TOOL_NOT_EXECUTED_DUE_TO_INVALID_PEER"
+    },
+    {
+      "old_id": "src/transcript.rs::function::invalid_arguments_feedback",
+      "new_id": "src/tool/feedback.rs::function::invalid_arguments_feedback"
+    },
+    {
+      "old_id": "src/transcript.rs::function::invalid_call_feedback",
+      "new_id": "src/tool/feedback.rs::function::invalid_call_feedback"
+    },
+    {
+      "old_id": "src/transcript.rs::function::not_executed",
+      "new_id": "src/tool/feedback.rs::function::not_executed"
+    },
+    {
+      "old_id": "src/transcript.rs::function::tool_result_message",
+      "new_id": "src/tool/feedback.rs::function::tool_result_message"
+    },
+    {
+      "old_id": "src/transcript/validator_tests.rs::test::unanswered_and_orphan_results_are_rejected",
+      "new_id": "src/conversation/pairing/tests.rs::test::unanswered_and_orphan_results_are_rejected"
+    },
+    {
+      "old_id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.build",
+      "new_id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStoreBuilder.build"
+    },
+    {
+      "old_id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.documents",
+      "new_id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStoreBuilder.documents"
+    },
+    {
+      "old_id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.documents_with_ids",
+      "new_id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStoreBuilder.documents_with_ids"
+    },
+    {
+      "old_id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.index_strategy",
+      "new_id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStoreBuilder.index_strategy"
+    },
+    {
+      "old_id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.new",
+      "new_id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStoreBuilder.new"
+    },
+    {
+      "old_id": "src/vector_store/builder.rs::type::InMemoryVectorStoreBuilder",
+      "new_id": "src/vector_store/in_memory_store.rs::type::InMemoryVectorStoreBuilder"
+    },
+    {
+      "old_id": "tests/macro_hygiene.rs::test::completion_parent_macro_uses_only_rig_core_as_a_direct_dependency",
+      "new_id": "tests/integration/macro_hygiene.rs::test::completion_parent_macro_uses_only_rig_core_as_a_direct_dependency"
+    },
+    {
+      "old_id": "tests/model_listing_warnings.rs::test::a_completed_multi_page_listing_reports_no_page_ceiling",
+      "new_id": "tests/integration/model_listing_warnings.rs::test::a_completed_multi_page_listing_reports_no_page_ceiling"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::clearing_previous_response_id_does_not_disable_late_done_filter",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::clearing_previous_response_id_does_not_disable_late_done_filter"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::close_is_idempotent",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::close_is_idempotent"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::done_first_failed_turn_does_not_chain_next_request",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::done_first_failed_turn_does_not_chain_next_request"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::event_timeout_rejects_reuse_and_allows_close",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::event_timeout_rejects_reuse_and_allows_close"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::failed_turn_keeps_late_done_out_of_next_request",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::failed_turn_keeps_late_done_out_of_next_request"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::late_response_done_is_ignored_on_next_turn",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::late_response_done_is_ignored_on_next_turn"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::next_event_without_send_returns_error",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::next_event_without_send_returns_error"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::send_after_close_returns_error",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::send_after_close_returns_error"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::send_while_in_flight_returns_error",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::send_while_in_flight_returns_error"
+    },
+    {
+      "old_id": "tests/openai_responses_websocket.rs::test::websocket_conformance_replays_sse_fixture_frames",
+      "new_id": "tests/integration/openai_responses_websocket.rs::test::websocket_conformance_replays_sse_fixture_frames"
+    },
+    {
+      "old_id": "tests/out_of_tree_decoder.rs::test::interleaved_calls_with_late_ids_fold_with_their_ids",
+      "new_id": "tests/integration/out_of_tree_decoder.rs::test::interleaved_calls_with_late_ids_fold_with_their_ids"
+    },
+    {
+      "old_id": "tests/out_of_tree_decoder.rs::test::the_reassembler_rebuilds_the_vendor_document_on_both_paths",
+      "new_id": "tests/integration/out_of_tree_decoder.rs::test::the_reassembler_rebuilds_the_vendor_document_on_both_paths"
+    },
+    {
+      "old_id": "tests/pull_protocol.rs::test::a_layer_does_not_repoll_an_exhausted_non_fused_stream",
+      "new_id": "tests/integration/pull_protocol.rs::test::a_layer_does_not_repoll_an_exhausted_non_fused_stream"
+    },
+    {
+      "old_id": "tests/pull_protocol.rs::test::unary_image_recording_survives_stream_projection_and_replacement",
+      "new_id": "tests/integration/pull_protocol.rs::test::unary_image_recording_survives_stream_projection_and_replacement"
+    },
+    {
+      "old_id": "tests/streaming_conformance_websocket.rs::test::suite_families_are_registered_wire_families",
+      "new_id": "tests/integration/streaming_conformance_websocket.rs::test::suite_families_are_registered_wire_families"
+    }
+  ],
+  "expected_revision": {
+    "project_id": "159aa1c1f584f9e3f45e41b4287c86c7",
+    "number": 0
+  },
+  "operation_id": "vendor-refresh-f2f387e30936",
+  "dry_run": true
+}

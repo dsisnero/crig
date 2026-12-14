@@ -6,33 +6,23 @@ checkpoints within a feature, not separate work stages.
 
 ## Where we are
 
-- **Last landed:** **v0.44.0 released (2026-12-11)** — Phase 16 closed: the
-  adversarial upstream gate passed against the pin (the Crystal suite and
-  rig-core's own tests, doctests included), the ledger is 4,066 rows with 0
-  missing, and `shard.yml`/`CHANGELOG.md`/the tag carry `0.44.0`. Its
-  reconciliation commit: the ledger is
-  fully triaged — 4,066 rows, **3,897 ported / 169 documented divergences / 0
-  missing**, and the untriaged triage markers are drained 93 → 0. The batch
-  closed 21 API gaps the pin has and the port did not (`Usage`'s token builders,
-  the request builder's option shortcuts and `provider_options`,
-  `CompletionResponse`'s accessors, OpenAI's `PROVIDER_NAME`,
-  `AutoCache.for_model`, Copilot's catalogue wire), each with the port's own
-  cells. Before it: 15E closed Phase 15 (the shard template, the `rig-vectorize`
-  request path, the remaining exclusions).
-- **Current focus:** Phase 15 — companion-crate scope: its record is
-  [companion-scope-phase15.md](parity/next/companion-scope-phase15.md), the
-  decisions are in [v44.md Phase 15](v44.md#phase-15--non-core-companion-crates-scope-decisions).
-- **Next up:** **none in v0.44** — the release is out. A later session either
-  re-pins a new upstream tag (AGENTS.md **Re-pinning upstream**) or opens a new
-  phase for work a consumer names; the 169 documented divergences each carry
-  their rationale in the ledger.
-- **Phase status:** Phases 0–14 complete with their deferrals (Phase 9's routed
-  consumers and the companion packaging live in Phase 15; #2693's satellite half
-  lives in the shard repositories); **Phases 15 and 16 complete** — v0.44.0 is
-  released (both parity scripts and the adversarial upstream gate green).
-- **Pin:** rig-core **v0.44.0** at `2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`
-  (`vendor/rig`); v0.44 is complete and released as `0.44.0` — do not reopen it
-  (v0.43 closed the same way).
+- **Last landed:** **v0.47.2 re-pin adopted (2026-12-14)** — vendor moved from
+  v0.44.0 (`2d1071e0`) to v0.47.2 (`681638ff4d5d9dc84b115568947da9396a055a5c`).
+  The ledger migrated cleanly: **3,517 rows, 3,503 ported, 14 missing**, audit
+  3,517/3,517 with 0 errors. The bump's 106 upstream signature changes are the
+  next port batch. Record: [v0472-repin.md](parity/next/v0472-repin.md).
+- **Current focus:** the v0.47.2 changed-declaration batch — start with
+  `Catalog`/`ModelSpec`/`Compat` and `GenerationOptions`, then the provider
+  clients. `stale-completion.json` is the list; `vendor-diff`/`worklist` order
+  the rest.
+- **Next up:** port the 106 changed declarations in `src/`, re-verify them
+  (`verify` + `complete`), triage the 14 new `missing` rows, then reconcile and
+  worklist for anything structural.
+- **Pin:** rig-core **v0.47.2** at
+  `681638ff4d5d9dc84b115568947da9396a055a5c` (`vendor/rig`).
+- **History:** v0.44.0 released 2026-12-11 (Phases 15–16 closed; ledger was
+  4,066 rows / 3,897 ported / 169 divergences). Details in `plans/v44.md` and
+  `plans/parity/v44-active.md`; do not reopen it.
 
 ### Plan files (status, and what is being worked on)
 
@@ -183,8 +173,8 @@ The full workflow and definition of done live in [AGENTS.md](../AGENTS.md) and
 
 ## Upstream Baseline
 
-[0xPlaygrounds/rig](https://github.com/0xPlaygrounds/rig), rig-core v0.44.0 at
-`2d1071e0e0c602f994e9d6cfd8cf5faea6f53650`. The prior v0.43 baseline and companion
+[0xPlaygrounds/rig](https://github.com/0xPlaygrounds/rig), rig-core v0.47.2 at
+`681638ff4d5d9dc84b115568947da9396a055a5c`. The prior v0.43 baseline and companion
 crate history are archived; the vendor pin is the contract for current work.
 
 ## Remaining Gaps

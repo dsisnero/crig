@@ -1,0 +1,14 @@
+{
+  "workflow": {
+    "refresh": {
+      "old_manifest": {
+        "path": "plans/generated/parity/rust/refresh-v0.44.0-v0.47.2/old_manifest.json",
+        "sha256": "64b8df734792b889279852bfd9c0fc5a014f26332a2e4f1f14d8d0cb0c61f620"
+      },
+      "new_manifest": {
+        "path": "plans/generated/parity/rust/refresh-v0.44.0-v0.47.2/new_manifest.json",
+        "sha256": "9c04401138b66f2d53cd72978b6895870381922ee8bd8830311d7ded9e668325"
+      }
+    }
+  }
+}
