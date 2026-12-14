@@ -2045,87 +2045,67 @@
       "source_name": "ReplayTarget.api",
       "source_kind": "method",
       "canonical": "api",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.api",
-      "target_name": "Crig::Completion::History.ReplayTarget.api",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.provider",
       "source_name": "ReplayTarget.provider",
       "source_kind": "method",
       "canonical": "provider",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.provider",
-      "target_name": "Crig::Completion::History.ReplayTarget.provider",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.model",
       "source_name": "ReplayTarget.model",
       "source_kind": "method",
       "canonical": "model",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.model",
-      "target_name": "Crig::Completion::History.ReplayTarget.model",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.accepts",
       "source_name": "ReplayTarget.accepts",
       "source_kind": "method",
       "canonical": "accepts",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.accepts",
-      "target_name": "Crig::Completion::History.ReplayTarget.accepts",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.map_options",
       "source_name": "ReplayTarget.map_options",
       "source_kind": "method",
       "canonical": "map_options",
-      "status": "unmapped_source",
-      "basis": "direct",
-      "source_owner": "replay_target"
+      "target_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.map_options",
+      "target_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.map_options",
+      "target_kind": "method",
+      "status": "matched",
+      "basis": "owner",
+      "source_owner": "replay_target",
+      "target_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.encodes",
       "source_name": "ReplayTarget.encodes",
       "source_kind": "method",
       "canonical": "encodes",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.encodes",
-      "target_name": "Crig::Completion::History.ReplayTarget.encodes",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.normalize_tool_call_id",
       "source_name": "ReplayTarget.normalize_tool_call_id",
       "source_kind": "method",
       "canonical": "normalize_tool_call_id",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.normalize_tool_call_id",
-      "target_name": "Crig::Completion::History.ReplayTarget.normalize_tool_call_id",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.continues_stored",
@@ -2158,26 +2138,18 @@
       "source_name": "ReplayTarget.identity",
       "source_kind": "method",
       "canonical": "identity",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.identity",
-      "target_name": "Crig::Completion::History.ReplayTarget.identity",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.call_id_slot",
       "source_name": "ReplayTarget.call_id_slot",
       "source_kind": "method",
       "canonical": "call_id_slot",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.call_id_slot",
-      "target_name": "Crig::Completion::History.ReplayTarget.call_id_slot",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.states_finish_reason",
@@ -2288,13 +2260,9 @@
       "source_name": "ReplayTarget.later_system",
       "source_kind": "method",
       "canonical": "later_system",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.later_system",
-      "target_name": "Crig::Completion::History.ReplayTarget.later_system",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.alternates_roles",
@@ -2327,26 +2295,18 @@
       "source_name": "ReplayTarget.result_parts",
       "source_kind": "method",
       "canonical": "result_parts",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.result_parts?",
-      "target_name": "Crig::Completion::History.ReplayTarget.result_parts?",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.sends_alone",
       "source_name": "ReplayTarget.sends_alone",
       "source_kind": "method",
       "canonical": "sends_alone",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.sends_alone?",
-      "target_name": "Crig::Completion::History.ReplayTarget.sends_alone?",
-      "target_kind": "method",
-      "status": "matched",
-      "basis": "owner",
-      "source_owner": "replay_target",
-      "target_owner": "replay_target"
+      "status": "ambiguous",
+      "basis": "direct",
+      "source_owner": "replay_target"
     },
     {
       "source_id": "src/completion/history.rs::type::LaterSystem",
@@ -18458,8 +18418,8 @@
       "source_name": "binds_context",
       "source_kind": "function",
       "canonical": "binds_context",
-      "status": "unmapped_source",
-      "basis": "direct",
+      "status": "ambiguous",
+      "basis": "member",
       "source_owner": "anthropic"
     },
     {
@@ -68157,82 +68117,75 @@
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.api",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.api",
       "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 1,
       "target_arity": 0,
       "return_type_match": false,
       "source_return": "Api",
-      "details": "missing or conflicting method surface evidence"
-    },
-    {
-      "source_id": "src/completion/history.rs::method::ReplayTarget.provider",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.provider",
-      "status": "surface_unmodeled",
-      "arity_match": false,
-      "source_arity": 1,
-      "target_arity": 0,
-      "return_type_match": false,
-      "source_return": "&str",
-      "details": "missing or conflicting method surface evidence"
-    },
-    {
-      "source_id": "src/completion/history.rs::method::ReplayTarget.model",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.model",
-      "status": "surface_unmodeled",
-      "arity_match": false,
-      "source_arity": 1,
-      "target_arity": 0,
-      "return_type_match": false,
-      "source_return": "&str",
-      "details": "missing or conflicting method surface evidence"
-    },
-    {
-      "source_id": "src/completion/history.rs::method::ReplayTarget.accepts",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.accepts",
-      "status": "surface_mismatch",
-      "arity_match": false,
-      "source_arity": 2,
-      "target_arity": 1,
-      "return_type_match": true,
-      "source_return": "Accepts",
-      "target_return": "Accepts",
-      "details": "arity 2->1"
-    },
-    {
-      "source_id": "src/completion/history.rs::method::ReplayTarget.map_options",
-      "status": "surface_unmodeled",
-      "arity_match": false,
-      "source_arity": 3,
-      "target_arity": 0,
-      "return_type_match": false,
-      "source_return": "crate::completion::options::OptionMap",
       "details": "no target method surface"
     },
     {
-      "source_id": "src/completion/history.rs::method::ReplayTarget.encodes",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.encodes",
+      "source_id": "src/completion/history.rs::method::ReplayTarget.provider",
+      "status": "surface_unmodeled",
+      "arity_match": false,
+      "source_arity": 1,
+      "target_arity": 0,
+      "return_type_match": false,
+      "source_return": "&str",
+      "details": "no target method surface"
+    },
+    {
+      "source_id": "src/completion/history.rs::method::ReplayTarget.model",
+      "status": "surface_unmodeled",
+      "arity_match": false,
+      "source_arity": 1,
+      "target_arity": 0,
+      "return_type_match": false,
+      "source_return": "&str",
+      "details": "no target method surface"
+    },
+    {
+      "source_id": "src/completion/history.rs::method::ReplayTarget.accepts",
+      "status": "surface_unmodeled",
+      "arity_match": false,
+      "source_arity": 2,
+      "target_arity": 0,
+      "return_type_match": false,
+      "source_return": "Accepts",
+      "details": "no target method surface"
+    },
+    {
+      "source_id": "src/completion/history.rs::method::ReplayTarget.map_options",
+      "target_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.map_options",
       "status": "surface_mismatch",
       "arity_match": false,
       "source_arity": 3,
       "target_arity": 2,
-      "return_type_match": true,
+      "return_type_match": false,
+      "source_return": "crate::completion::options::OptionMap",
+      "target_return": "C::Options::OptionMap",
+      "details": "arity 3->2 return crate::completion::options::OptionMap->C::Options::OptionMap"
+    },
+    {
+      "source_id": "src/completion/history.rs::method::ReplayTarget.encodes",
+      "status": "surface_unmodeled",
+      "arity_match": false,
+      "source_arity": 3,
+      "target_arity": 0,
+      "return_type_match": false,
       "source_return": "bool",
-      "target_return": "Bool",
-      "details": "arity 3->2"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.normalize_tool_call_id",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.normalize_tool_call_id",
-      "status": "surface_mismatch",
+      "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 4,
-      "target_arity": 3,
-      "return_type_match": true,
+      "target_arity": 0,
+      "return_type_match": false,
       "source_return": "String",
-      "target_return": "String",
-      "details": "arity 4->3"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.continues_stored",
@@ -68260,26 +68213,23 @@
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.identity",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.identity",
-      "status": "surface_mismatch",
+      "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 2,
-      "target_arity": 1,
+      "target_arity": 0,
       "return_type_match": false,
       "source_return": "serde_json::Map<String, serde_json::Value>",
-      "target_return": "Hash(String, JSON::Any)",
-      "details": "arity 2->1 return serde_json::Map<String, serde_json::Value>->Hash(String, JSON::Any)"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.call_id_slot",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.call_id_slot",
       "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 1,
       "target_arity": 0,
       "return_type_match": false,
       "source_return": "Option<&'static str>",
-      "details": "missing or conflicting method surface evidence"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.states_finish_reason",
@@ -68376,15 +68326,13 @@
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.later_system",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.later_system",
-      "status": "surface_mismatch",
+      "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 2,
-      "target_arity": 1,
-      "return_type_match": true,
+      "target_arity": 0,
+      "return_type_match": false,
       "source_return": "LaterSystem",
-      "target_return": "LaterSystem",
-      "details": "arity 2->1"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.alternates_roles",
@@ -68410,27 +68358,23 @@
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.result_parts",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.result_parts?",
-      "status": "surface_mismatch",
+      "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 2,
-      "target_arity": 1,
-      "return_type_match": true,
+      "target_arity": 0,
+      "return_type_match": false,
       "source_return": "bool",
-      "target_return": "Bool",
-      "details": "arity 2->1"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::ReplayTarget.sends_alone",
-      "target_id": "src/crig/completion/history/replay_target.cr::method::Crig::Completion::History.ReplayTarget.sends_alone?",
-      "status": "surface_mismatch",
+      "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 2,
-      "target_arity": 1,
-      "return_type_match": true,
+      "target_arity": 0,
+      "return_type_match": false,
       "source_return": "bool",
-      "target_return": "Bool",
-      "details": "arity 2->1"
+      "details": "no target method surface"
     },
     {
       "source_id": "src/completion/history.rs::method::AssistantContent.replay",
@@ -155020,6 +154964,26 @@
     {
       "code": "missing_signature",
       "side": "target",
+      "entity_id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.api"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.provider"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.model"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.call_id_slot"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
       "entity_id": "src/crig/providers/anthropic/wire/models.cr::method::Crig.Providers.Anthropic.Wire.ModelEntry.to_model_info"
     },
     {
@@ -157696,6 +157660,51 @@
       "code": "missing_signature",
       "side": "target",
       "entity_id": "src/crig/providers/openai/wire/chat/quirks.cr::method::Crig.Providers.OpenAI.Wire.Chat.Quirks.done_without_finish_reason"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.api"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.provider"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.model"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.parts?"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.files?"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.fetchable_url?"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.truncates_call_ids?"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.deepseek_host?"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.call_id_slot"
     },
     {
       "code": "missing_signature",

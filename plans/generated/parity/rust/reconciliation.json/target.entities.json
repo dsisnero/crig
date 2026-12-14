@@ -16778,6 +16778,86 @@
       "signature": null
     },
     {
+      "id": "src/crig/decision/answer.cr::namespace::Crig",
+      "name": "Crig",
+      "kind": "namespace",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig",
+      "signature": null
+    },
+    {
+      "id": "src/crig/decision/answer.cr::namespace::Crig.Decision",
+      "name": "Decision",
+      "kind": "namespace",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision",
+      "signature": null
+    },
+    {
+      "id": "src/crig/decision/answer.cr::type::Crig.Decision.Answer",
+      "name": "Answer",
+      "kind": "type",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer",
+      "signature": null
+    },
+    {
+      "id": "src/crig/decision/answer.cr::type::Crig.Decision.Answer.Kind",
+      "name": "Kind",
+      "kind": "type",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.Kind",
+      "signature": null
+    },
+    {
+      "id": "src/crig/decision/answer.cr::method::Crig.Decision.Answer.initialize",
+      "name": "initialize",
+      "kind": "method",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.initialize",
+      "signature": "(Kind @kind, Hash(String, Float64) @probabilities, Hash(String, JSON::Any) @legend, String? @choice, Float64? @score, Float64? @noul, Float64? @confidence)"
+    },
+    {
+      "id": "src/crig/decision/answer.cr::method::Crig.Decision.Answer.from_json_value",
+      "name": "from_json_value",
+      "kind": "method",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.from_json_value",
+      "signature": "(JSON::Any value) -> self"
+    },
+    {
+      "id": "src/crig/decision/answer.cr::method::Crig.Decision.Answer.parse_probabilities",
+      "name": "parse_probabilities",
+      "kind": "method",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.parse_probabilities",
+      "signature": "(JSON::Any? value) -> Hash(String, Float64)"
+    },
+    {
+      "id": "src/crig/decision/answer.cr::method::Crig.Decision.Answer.parse_legend",
+      "name": "parse_legend",
+      "kind": "method",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.parse_legend",
+      "signature": "(JSON::Any? value) -> Hash(String, JSON::Any)"
+    },
+    {
+      "id": "src/crig/decision/answer.cr::method::Crig.Decision.Answer.to_json",
+      "name": "to_json",
+      "kind": "method",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.to_json",
+      "signature": "(JSON::Builder json) -> Nil"
+    },
+    {
+      "id": "src/crig/decision/answer.cr::method::Crig.Decision.Answer.probabilities_json",
+      "name": "probabilities_json",
+      "kind": "method",
+      "file": "src/crig/decision/answer.cr",
+      "qualified_name": "Crig.Decision.Answer.probabilities_json",
+      "signature": "(JSON::Builder json) -> Nil"
+    },
+    {
       "id": "src/crig/decision/choice.cr::namespace::Crig",
       "name": "Crig",
       "kind": "namespace",
@@ -37744,6 +37824,166 @@
       "file": "src/crig/providers/anthropic/wire/messages_projection.cr",
       "qualified_name": "Crig.Providers.Anthropic.Wire.MessagesProjection.usage_snapshot",
       "signature": "(Hash(String, JSON::Any) usage) -> Crig::Observe::AdapterUsage"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::namespace::Crig::Providers::Anthropic::Wire",
+      "name": "Crig::Providers::Anthropic::Wire",
+      "kind": "namespace",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::type::Crig::Providers::Anthropic::Wire.MessagesReplayTarget",
+      "name": "MessagesReplayTarget",
+      "kind": "type",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::type::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.C",
+      "name": "C",
+      "kind": "type",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.C",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::type::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.H",
+      "name": "H",
+      "kind": "type",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.H",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.initialize",
+      "name": "initialize",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.initialize",
+      "signature": "(Messages @wire)"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.api",
+      "name": "api",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.api",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.provider",
+      "name": "provider",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.provider",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.model",
+      "name": "model",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.model",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.map_options",
+      "name": "map_options",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.map_options",
+      "signature": "(C::Request::CompletionRequest request, C::Options::OptionFields fields) -> C::Options::OptionMap"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.accepts",
+      "name": "accepts",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.accepts",
+      "signature": "(String model) -> H::Accepts"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.encodes",
+      "name": "encodes",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.encodes",
+      "signature": "(String _model, H::Media media) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.normalize_tool_call_id",
+      "name": "normalize_tool_call_id",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.normalize_tool_call_id",
+      "signature": "(String id, String _model, C::Origin? _source) -> String"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.identity",
+      "name": "identity",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.identity",
+      "signature": "(JSON::Any item) -> Hash(String, JSON::Any)"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.later_system",
+      "name": "later_system",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.later_system",
+      "signature": "(String model) -> H::LaterSystem"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.binds_context?",
+      "name": "binds_context?",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.binds_context?",
+      "signature": "(String model) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.drops_unbound_items?",
+      "name": "drops_unbound_items?",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.drops_unbound_items?",
+      "signature": "(C::Request::CompletionRequest request) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.drops_unbound?",
+      "name": "drops_unbound?",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.drops_unbound?",
+      "signature": "(String model, JSON::Any? thinking) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.sends_alone?",
+      "name": "sends_alone?",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.sends_alone?",
+      "signature": "(C::AssistantContent block) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.call_id_slot",
+      "name": "call_id_slot",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.call_id_slot",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/anthropic/wire/messages_replay_target.cr::method::Crig::Providers::Anthropic::Wire.MessagesReplayTarget.hosted_pair",
+      "name": "hosted_pair",
+      "kind": "method",
+      "file": "src/crig/providers/anthropic/wire/messages_replay_target.cr",
+      "qualified_name": "Crig::Providers::Anthropic::Wire.MessagesReplayTarget.hosted_pair",
+      "signature": "(JSON::Any item) -> {H::Pairing, String}?"
     },
     {
       "id": "src/crig/providers/anthropic/wire/models.cr::namespace::Crig",
@@ -71704,6 +71944,222 @@
       "file": "src/crig/providers/openai/wire/chat/reasoning_details.cr",
       "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReasoningDetails.merge",
       "signature": "(Hash(String, JSON::Any) message, Array(JSON::Any) details) -> Nil"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::namespace::Crig::Providers::OpenAI::Wire::Chat",
+      "name": "Crig::Providers::OpenAI::Wire::Chat",
+      "kind": "namespace",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::type::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget",
+      "name": "ReplayTarget",
+      "kind": "type",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::type::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.C",
+      "name": "C",
+      "kind": "type",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.C",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::type::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.H",
+      "name": "H",
+      "kind": "type",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.H",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.initialize",
+      "name": "initialize",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.initialize",
+      "signature": "(ChatWire @wire)"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.api",
+      "name": "api",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.api",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.provider",
+      "name": "provider",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.provider",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.model",
+      "name": "model",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.model",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.map_options",
+      "name": "map_options",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.map_options",
+      "signature": "(C::Request::CompletionRequest request, C::Options::OptionFields fields) -> C::Options::OptionMap"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.accepts",
+      "name": "accepts",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.accepts",
+      "signature": "(String model) -> H::Accepts"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes",
+      "name": "encodes",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes",
+      "signature": "(String _model, H::Media media) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.parts?",
+      "name": "parts?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.parts?",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.files?",
+      "name": "files?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.files?",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes_image?",
+      "name": "encodes_image?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes_image?",
+      "signature": "(H::Media media, C::Image image) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes_video?",
+      "name": "encodes_video?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes_video?",
+      "signature": "(C::Video video) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes_document?",
+      "name": "encodes_document?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.encodes_document?",
+      "signature": "(C::Document document) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.fetchable_url?",
+      "name": "fetchable_url?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.fetchable_url?",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.linked?",
+      "name": "linked?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.linked?",
+      "signature": "(C::DocumentSourceKind source, Bool typed) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.normalize_tool_call_id",
+      "name": "normalize_tool_call_id",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.normalize_tool_call_id",
+      "signature": "(String id, String model, C::Origin? source) -> String"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.truncates_call_ids?",
+      "name": "truncates_call_ids?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.truncates_call_ids?",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.identity",
+      "name": "identity",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.identity",
+      "signature": "(JSON::Any item) -> Hash(String, JSON::Any)"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.reasoning_field",
+      "name": "reasoning_field",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.reasoning_field",
+      "signature": "(String model) -> String?"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.deepseek_host?",
+      "name": "deepseek_host?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.deepseek_host?",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.call_id_slot",
+      "name": "call_id_slot",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.call_id_slot",
+      "signature": null
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.later_system",
+      "name": "later_system",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.later_system",
+      "signature": "(String _model) -> H::LaterSystem"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.result_parts?",
+      "name": "result_parts?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.result_parts?",
+      "signature": "(String model) -> Bool"
+    },
+    {
+      "id": "src/crig/providers/openai/wire/chat/replay_target.cr::method::Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.sends_alone?",
+      "name": "sends_alone?",
+      "kind": "method",
+      "file": "src/crig/providers/openai/wire/chat/replay_target.cr",
+      "qualified_name": "Crig::Providers::OpenAI::Wire::Chat.ReplayTarget.sends_alone?",
+      "signature": "(C::AssistantContent block) -> Bool"
     },
     {
       "id": "src/crig/providers/openai/wire/chat/reported.cr::namespace::Crig::Providers::OpenAI::Wire::Chat",

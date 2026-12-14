@@ -71,9 +71,6 @@ porting-worklist:
 # gap is recorded in AGENTS.md.
 PORTING_TARGET_EXCLUDES ?= src/crig/completion/document_range.cr \
   src/crig/completion/span.cr \
-  src/crig/decision/answer.cr \
-  src/crig/providers/anthropic/wire/messages_replay_target.cr \
-  src/crig/providers/openai/wire/chat/replay_target.cr \
   src/crig/wire/wire_span.cr
 PORTING_TARGET_EXCLUDE_FLAGS = $(foreach f,$(PORTING_TARGET_EXCLUDES),--target-exclude $(f))
 
