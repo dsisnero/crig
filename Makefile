@@ -65,9 +65,22 @@ porting-worklist:
 	  --report plans/generated/parity/rust/reconciliation.json/report.json \
 	  --limit 20
 
+# tree-sitter-crystal recovers with syntax errors on these files, and typed
+# extraction fails the command rather than accepting a partial scan. Exclude
+# them until the grammar parses them; their Rust mappings stay unmapped and the
+# gap is recorded in AGENTS.md.
+PORTING_TARGET_EXCLUDES ?= src/crig/completion/document_range.cr \
+  src/crig/completion/span.cr \
+  src/crig/decision/answer.cr \
+  src/crig/providers/anthropic/wire/messages_replay_target.cr \
+  src/crig/providers/openai/wire/chat/replay_target.cr \
+  src/crig/wire/wire_span.cr
+PORTING_TARGET_EXCLUDE_FLAGS = $(foreach f,$(PORTING_TARGET_EXCLUDES),--target-exclude $(f))
+
 porting-reconcile:
 	PORTING_GRAMMAR_DIR=$(PORTING_GRAMMAR_DIR) $(PORTING_BIN) reconcile --typed \
 	  --config porting.json --source-language rust --target-include src \
+	  $(PORTING_TARGET_EXCLUDE_FLAGS) \
 	  --out plans/generated/parity/rust/reconciliation.json
 
 # Scratch: the build temp, the Crystal cache, built examples, and the probe

@@ -240,6 +240,12 @@ make porting-reconcile   # typed rust -> crystal report under plans/generated/
 make porting-worklist    # structural gaps from the reconcile report
 ```
 
+`reconcile` normalizes the planning scope into `porting.json`; run
+`make porting-seed` after a pin or ledger change so the config scope matches
+the seed. `PORTING_TARGET_EXCLUDES` lists Crystal files the tree-sitter grammar
+cannot parse yet (`typed_extraction_incomplete`); remove a path from that list
+once the grammar recovers cleanly.
+
 `PORTING_BIN` and `PORTING_GRAMMAR_DIR` default to the sibling `../porting`
 checkout. Re-run `make porting-init` after `porting-seed` rewrites the seed
 (delete `plans/project/` first); ongoing work updates rows with `porting update`
