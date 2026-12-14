@@ -242,10 +242,8 @@ make porting-worklist    # structural gaps from the reconcile report
 
 `reconcile` normalizes the planning scope into `porting.json`; run
 `make porting-seed` after a pin or ledger change so the config scope matches
-the seed. `PORTING_TARGET_EXCLUDES` lists Crystal files the tree-sitter grammar cannot
-parse yet (`typed_extraction_incomplete`): `getter end`/`property end` uses a
-keyword as a declaration name. Remove a path from that list once the grammar
-handles it.
+the seed. `PORTING_TARGET_EXCLUDES` is empty while the pinned grammar parses the whole
+port; add a path only if a grammar regression makes typed extraction fail.
 
 `PORTING_BIN` and `PORTING_GRAMMAR_DIR` default to the sibling `../porting`
 checkout. Re-run `make porting-init` after `porting-seed` rewrites the seed

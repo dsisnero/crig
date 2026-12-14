@@ -4496,9 +4496,13 @@
       "source_name": "Span.range",
       "source_kind": "method",
       "canonical": "range",
-      "status": "unmapped_source",
-      "basis": "direct",
-      "source_owner": "span"
+      "target_id": "src/crig/completion/span.cr::method::Crig::Completion.Span.range",
+      "target_name": "Crig::Completion.Span.range",
+      "target_kind": "method",
+      "status": "matched",
+      "basis": "owner",
+      "source_owner": "span",
+      "target_owner": "span"
     },
     {
       "source_id": "src/completion/message/citation.rs::type::Source",
@@ -65386,9 +65390,13 @@
       "source_name": "WireSpan",
       "source_kind": "type",
       "canonical": "wire_span",
-      "status": "unmapped_source",
-      "basis": "direct",
-      "source_owner": "wire"
+      "target_id": "src/crig/wire/wire_span.cr::type::Crig::Wire.WireSpan",
+      "target_name": "Crig::Wire.WireSpan",
+      "target_kind": "type",
+      "status": "matched",
+      "basis": "owner",
+      "source_owner": "wire",
+      "target_owner": "wire"
     },
     {
       "source_id": "src/wire/citation.rs::method::WireSpan.new",
@@ -65404,9 +65412,13 @@
       "source_name": "WireSpan.quoted",
       "source_kind": "method",
       "canonical": "quoted",
-      "status": "unmapped_source",
-      "basis": "direct",
-      "source_owner": "wire_span"
+      "target_id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.quoted",
+      "target_name": "Crig::Wire.WireSpan.quoted",
+      "target_kind": "method",
+      "status": "matched",
+      "basis": "owner",
+      "source_owner": "wire_span",
+      "target_owner": "wire_span"
     },
     {
       "source_id": "src/wire/citation.rs::type::SpanUnit",
@@ -70034,13 +70046,14 @@
     },
     {
       "source_id": "src/completion/message/citation.rs::method::Span.range",
+      "target_id": "src/crig/completion/span.cr::method::Crig::Completion.Span.range",
       "status": "surface_unmodeled",
       "arity_match": false,
       "source_arity": 1,
       "target_arity": 0,
       "return_type_match": false,
       "source_return": "Range<usize>",
-      "details": "no target method surface"
+      "details": "missing or conflicting method surface evidence"
     },
     {
       "source_id": "src/completion/message/citation.rs::method::Source.new",
@@ -109053,13 +109066,15 @@
     },
     {
       "source_id": "src/wire/citation.rs::method::WireSpan.quoted",
-      "status": "surface_unmodeled",
+      "target_id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.quoted",
+      "status": "surface_mismatch",
       "arity_match": false,
       "source_arity": 2,
-      "target_arity": 0,
-      "return_type_match": false,
+      "target_arity": 1,
+      "return_type_match": true,
       "source_return": "Self",
-      "details": "no target method surface"
+      "target_return": "self",
+      "details": "arity 2->1"
     },
     {
       "source_id": "src/wire/document.rs::method::Reassemble.absorb",
@@ -112560,11 +112575,14 @@
       "source_id": "src/completion/message/citation.rs::method::Span.range",
       "kind": "method",
       "inventory_status": "ported",
-      "map_status": "unmapped",
-      "divergence": "falsely_ported",
-      "target_name": "-",
+      "map_status": "matched",
+      "divergence": "-",
+      "target_name": "Crig::Completion.Span.range",
       "entity_id": "src/completion/message/citation.rs::method::Span.range",
-      "basis": "direct"
+      "target_id": "src/crig/completion/span.cr::method::Crig::Completion.Span.range",
+      "target_file": "src/crig/completion/span.cr",
+      "target_owner": "span",
+      "basis": "owner"
     },
     {
       "source_id": "src/completion/message/citation.rs::method::Span.start",
@@ -151176,11 +151194,14 @@
       "source_id": "src/wire/citation.rs::method::WireSpan.quoted",
       "kind": "method",
       "inventory_status": "ported",
-      "map_status": "unmapped",
-      "divergence": "falsely_ported",
-      "target_name": "-",
+      "map_status": "matched",
+      "divergence": "-",
+      "target_name": "Crig::Wire.WireSpan.quoted",
       "entity_id": "src/wire/citation.rs::method::WireSpan.quoted",
-      "basis": "direct"
+      "target_id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.quoted",
+      "target_file": "src/crig/wire/wire_span.cr",
+      "target_owner": "wire_span",
+      "basis": "owner"
     },
     {
       "source_id": "src/wire/citation.rs::type::SpanUnit",
@@ -151212,11 +151233,14 @@
       "source_id": "src/wire/citation.rs::type::WireSpan",
       "kind": "type",
       "inventory_status": "ported",
-      "map_status": "unmapped",
-      "divergence": "falsely_ported",
-      "target_name": "-",
+      "map_status": "matched",
+      "divergence": "-",
+      "target_name": "Crig::Wire.WireSpan",
       "entity_id": "src/wire/citation.rs::type::WireSpan",
-      "basis": "direct"
+      "target_id": "src/crig/wire/wire_span.cr::type::Crig::Wire.WireSpan",
+      "target_file": "src/crig/wire/wire_span.cr",
+      "target_owner": "wire",
+      "basis": "owner"
     },
     {
       "source_id": "src/wire/document.rs::interface::Reassemble",
@@ -153135,6 +153159,11 @@
       "code": "missing_signature",
       "side": "target",
       "entity_id": "src/crig/completion/request.cr::method::Crig.Completion.Request.CompletionRequestBuilder.build"
+    },
+    {
+      "code": "missing_signature",
+      "side": "target",
+      "entity_id": "src/crig/completion/span.cr::method::Crig::Completion.Span.range"
     },
     {
       "code": "missing_signature",

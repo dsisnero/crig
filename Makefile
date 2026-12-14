@@ -65,13 +65,9 @@ porting-worklist:
 	  --report plans/generated/parity/rust/reconciliation.json/report.json \
 	  --limit 20
 
-# tree-sitter-crystal recovers with syntax errors on these files, and typed
-# extraction fails the command rather than accepting a partial scan. Exclude
-# them until the grammar parses them; their Rust mappings stay unmapped and the
-# gap is recorded in AGENTS.md.
-PORTING_TARGET_EXCLUDES ?= src/crig/completion/document_range.cr \
-  src/crig/completion/span.cr \
-  src/crig/wire/wire_span.cr
+# Optional Crystal files to keep out of the typed target scan; leave empty when
+# the pinned grammar parses the whole port.
+PORTING_TARGET_EXCLUDES ?=
 PORTING_TARGET_EXCLUDE_FLAGS = $(foreach f,$(PORTING_TARGET_EXCLUDES),--target-exclude $(f))
 
 porting-reconcile:

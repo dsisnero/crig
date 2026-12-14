@@ -10018,6 +10018,86 @@
       "signature": "(Float64? lhs, Float64? rhs) -> Float64?"
     },
     {
+      "id": "src/crig/completion/document_range.cr::namespace::Crig::Completion",
+      "name": "Crig::Completion",
+      "kind": "namespace",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion",
+      "signature": null
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::type::Crig::Completion.DocumentRange",
+      "name": "DocumentRange",
+      "kind": "type",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange",
+      "signature": null
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::type::Crig::Completion.DocumentRange.Unit",
+      "name": "Unit",
+      "kind": "type",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.Unit",
+      "signature": null
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.initialize",
+      "name": "initialize",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.initialize",
+      "signature": "(Unit @unit, UInt64 @start, UInt64 @end)"
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.chars",
+      "name": "chars",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.chars",
+      "signature": "(Range(UInt64, UInt64) range) -> self"
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.pages",
+      "name": "pages",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.pages",
+      "signature": "(Range(UInt32, UInt32) range) -> self"
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.blocks",
+      "name": "blocks",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.blocks",
+      "signature": "(Range(UInt32, UInt32) range) -> self"
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.to_json",
+      "name": "to_json",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.to_json",
+      "signature": "(JSON::Builder json) -> Nil"
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.read_unit",
+      "name": "read_unit",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.read_unit",
+      "signature": "(JSON::PullParser pull) -> Unit"
+    },
+    {
+      "id": "src/crig/completion/document_range.cr::method::Crig::Completion.DocumentRange.new",
+      "name": "new",
+      "kind": "method",
+      "file": "src/crig/completion/document_range.cr",
+      "qualified_name": "Crig::Completion.DocumentRange.new",
+      "signature": "(JSON::PullParser pull) -> self"
+    },
+    {
       "id": "src/crig/completion/empty_call_id.cr::namespace::Crig::Completion",
       "name": "Crig::Completion",
       "kind": "namespace",
@@ -15464,6 +15544,54 @@
       "file": "src/crig/completion/source_location.cr",
       "qualified_name": "Crig::Completion.SourceLocation.new",
       "signature": "(JSON::PullParser pull) -> self"
+    },
+    {
+      "id": "src/crig/completion/span.cr::namespace::Crig::Completion",
+      "name": "Crig::Completion",
+      "kind": "namespace",
+      "file": "src/crig/completion/span.cr",
+      "qualified_name": "Crig::Completion",
+      "signature": null
+    },
+    {
+      "id": "src/crig/completion/span.cr::type::Crig::Completion.Span",
+      "name": "Span",
+      "kind": "type",
+      "file": "src/crig/completion/span.cr",
+      "qualified_name": "Crig::Completion.Span",
+      "signature": null
+    },
+    {
+      "id": "src/crig/completion/span.cr::method::Crig::Completion.Span.initialize",
+      "name": "initialize",
+      "kind": "method",
+      "file": "src/crig/completion/span.cr",
+      "qualified_name": "Crig::Completion.Span.initialize",
+      "signature": "(UInt64 @start, UInt64 @end)"
+    },
+    {
+      "id": "src/crig/completion/span.cr::method::Crig::Completion.Span.checked",
+      "name": "checked",
+      "kind": "method",
+      "file": "src/crig/completion/span.cr",
+      "qualified_name": "Crig::Completion.Span.checked",
+      "signature": "(String text, UInt64 start, UInt64 finish) -> self?"
+    },
+    {
+      "id": "src/crig/completion/span.cr::method::Crig::Completion.Span.boundary?",
+      "name": "boundary?",
+      "kind": "method",
+      "file": "src/crig/completion/span.cr",
+      "qualified_name": "Crig::Completion.Span.boundary?",
+      "signature": "(String text, UInt64 offset) -> Bool"
+    },
+    {
+      "id": "src/crig/completion/span.cr::method::Crig::Completion.Span.range",
+      "name": "range",
+      "kind": "method",
+      "file": "src/crig/completion/span.cr",
+      "qualified_name": "Crig::Completion.Span.range",
+      "signature": null
     },
     {
       "id": "src/crig/completion/stored_media.cr::namespace::Crig",
@@ -96088,6 +96216,54 @@
       "file": "src/crig/wire/wire_citation.cr",
       "qualified_name": "Crig::Wire.WireCitation.initialize",
       "signature": "(WireSpan? @span, Array(Crig::Completion::Source) @sources)"
+    },
+    {
+      "id": "src/crig/wire/wire_span.cr::namespace::Crig::Wire",
+      "name": "Crig::Wire",
+      "kind": "namespace",
+      "file": "src/crig/wire/wire_span.cr",
+      "qualified_name": "Crig::Wire",
+      "signature": null
+    },
+    {
+      "id": "src/crig/wire/wire_span.cr::type::Crig::Wire.WireSpan",
+      "name": "WireSpan",
+      "kind": "type",
+      "file": "src/crig/wire/wire_span.cr",
+      "qualified_name": "Crig::Wire.WireSpan",
+      "signature": null
+    },
+    {
+      "id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.initialize",
+      "name": "initialize",
+      "kind": "method",
+      "file": "src/crig/wire/wire_span.cr",
+      "qualified_name": "Crig::Wire.WireSpan.initialize",
+      "signature": "(Int start, Int finish, SpanUnit @unit)"
+    },
+    {
+      "id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.quoted",
+      "name": "quoted",
+      "kind": "method",
+      "file": "src/crig/wire/wire_span.cr",
+      "qualified_name": "Crig::Wire.WireSpan.quoted",
+      "signature": "(String text) -> self"
+    },
+    {
+      "id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.resolve",
+      "name": "resolve",
+      "kind": "method",
+      "file": "src/crig/wire/wire_span.cr",
+      "qualified_name": "Crig::Wire.WireSpan.resolve",
+      "signature": "(String text) -> Crig::Completion::Span?"
+    },
+    {
+      "id": "src/crig/wire/wire_span.cr::method::Crig::Wire.WireSpan.byte_offset",
+      "name": "byte_offset",
+      "kind": "method",
+      "file": "src/crig/wire/wire_span.cr",
+      "qualified_name": "Crig::Wire.WireSpan.byte_offset",
+      "signature": "(String text, UInt64 offset) -> UInt64?"
     }
   ],
   "contains": []
