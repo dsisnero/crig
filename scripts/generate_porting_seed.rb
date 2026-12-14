@@ -10,7 +10,7 @@
 #
 #   temp/rust_curated_baseline.json  discovery rows selected by the ledger
 #   temp/crig_canonical.tsv          decisions keyed by canonical source ids
-#   plans/inventory/rust_scope.json  the curated planning scope
+#   porting.json                     inline planning scope for the curated ids
 #   plans/inventory/rust_migration.json  counts, duplicates and unmatched rows
 #
 # Then `porting import` merges the TSV decisions into the curated baseline.
@@ -44,7 +44,7 @@ options = {
   root: Dir.pwd,
   discovery: "plans/inventory/rust_discovery.json",
   ledger: "plans/inventory/rust_port_inventory.tsv",
-  scope: "plans/inventory/rust_scope.json",
+  config: "porting.json",
   report: "plans/inventory/rust_migration.json",
   curated: "temp/rust_curated_baseline.json",
   tsv: "temp/crig_canonical.tsv"
@@ -55,7 +55,7 @@ OptionParser.new do |opts|
   opts.on("--root DIR", "Project root (default: pwd)") { |v| options[:root] = v }
   opts.on("--discovery FILE", "Rust discovery manifest") { |v| options[:discovery] = v }
   opts.on("--ledger FILE", "Legacy curated TSV ledger") { |v| options[:ledger] = v }
-  opts.on("--scope FILE", "Planning scope output") { |v| options[:scope] = v }
+  opts.on("--config FILE", "Project config to update with the scope") { |v| options[:config] = v }
   opts.on("--report FILE", "Migration report output") { |v| options[:report] = v }
   opts.on("--curated FILE", "Curated baseline output") { |v| options[:curated] = v }
   opts.on("--tsv FILE", "Canonical decisions TSV output") { |v| options[:tsv] = v }
@@ -66,7 +66,7 @@ path = ->(value) { File.expand_path(value, root) }
 
 discovery_path = path.call(options[:discovery])
 ledger_path = path.call(options[:ledger])
-scope_path = path.call(options[:scope])
+config_path = path.call(options[:config])
 report_path = path.call(options[:report])
 curated_path = path.call(options[:curated])
 tsv_path = path.call(options[:tsv])
@@ -168,7 +168,7 @@ def candidates_for(file, kind, name, by_file)
   end
 end
 
-def normalize_references(value)
+def normalize_references(value, root)
   return [] if value.nil? || value.strip.empty? || value.strip == "-"
 
   value.split(/[,;]/).filter_map do |part|
@@ -179,6 +179,12 @@ def normalize_references(value)
     # evidence in the notes.
     locator = locator.split("::").first.to_s
     locator = locator.sub(/:\d+(?:-\d+)?\z/, "")
+    # Audit now requires a file. A legacy directory reference means the crate
+    # file of the same name; use it when it exists.
+    if File.directory?(File.join(root, locator))
+      sibling = "#{locator}.cr"
+      locator = File.file?(File.join(root, sibling)) ? sibling : ""
+    end
     locator.empty? || locator == "-" ? nil : locator
   end.uniq
 end
@@ -255,7 +261,7 @@ ledger.each do |fields|
   targets.each do |target|
     decision = decisions[target] ||= { status: mapped_status, refs: [], docs: [], notes: "", sources: [] }
     decision[:sources] << raw_id
-    decision[:refs] |= normalize_references(refs)
+    decision[:refs] |= normalize_references(refs, root)
     if decision[:notes].empty?
       decision[:notes] = note
     elsif !note.empty? && !decision[:notes].include?(note)
@@ -306,8 +312,15 @@ File.open(tsv_path, "w") do |io|
   end
 end
 
-FileUtils.mkdir_p(File.dirname(scope_path))
-File.write(scope_path, JSON.pretty_generate(curated_ids) + "\n")
+# Reconcile normalizes the planning scope into the config, so the seed writes
+# the same shape; a file reference would go stale after the first reconcile.
+document = JSON.parse(File.read(config_path))
+workflow = document["workflow"].is_a?(Hash) ? document["workflow"] : {}
+planning = workflow["planning"].is_a?(Hash) ? workflow["planning"] : {}
+planning["scope"] = curated_ids
+workflow["planning"] = planning
+document["workflow"] = workflow
+File.write(config_path, JSON.pretty_generate(document) + "\n")
 
 status_counts = decisions.values.group_by { |decision| decision[:status] }.transform_values(&:size)
 report = {
@@ -335,5 +348,5 @@ puts "ambiguous:        #{ambiguous.size}"
 puts "invalid statuses: #{invalid_status.size}"
 puts "wrote #{curated_path}"
 puts "wrote #{tsv_path}"
-puts "wrote #{scope_path}"
+puts "wrote #{config_path} (planning scope)"
 puts "wrote #{report_path}"

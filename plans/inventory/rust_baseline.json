@@ -2,7 +2,7 @@
   "schema_version": 1,
   "baseline": {
     "source_revision": "2d1071e0e0c602f994e9d6cfd8cf5faea6f53650",
-    "source_manifest_sha256": "9f8d91f1d72c964815d272dc80c65ed5a19f86e6998e0c4e2f9d99d6dbe64477",
+    "source_manifest_sha256": "e3d4ce4d2fc5609dbeb42df8568eb8a0c19bcddac940259997af7f64b6af2af3",
     "parser_mode": "tree-sitter"
   },
   "scope": {
@@ -1624,10 +1624,10 @@
       ]
     },
     {
-      "id": "src/client/gemini_caching.rs::method::Model<GenerateContent, T>.caching",
+      "id": "src/client/gemini_caching.rs::method::Model.caching",
       "subject": {
         "kind": "method",
-        "name": "Model<GenerateContent, T>.caching"
+        "name": "Model.caching"
       },
       "decision": {
         "recorded_status": "ported",
@@ -2656,39 +2656,6 @@
       ]
     },
     {
-      "id": "src/completion/history.rs::constant::ALL",
-      "subject": {
-        "kind": "constant",
-        "name": "ALL"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "P6 slice 3: target-aware history API and adapter. Exact origin/context eligibility, current/stale native replay, normalized/distinct ids, hosted/dependent pairing, failed-turn omission, synthesized error answers, media policies and system placement. Request.replayable_to(target) returns an independent request preserving options. Built-in wire/runtime adoption and legacy reader retirement remain explicitly registered in Phase 6; these API tests do not close adoption guards."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/completion/history/accepts.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/completion/history_spec.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/completion/history_media_spec.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/completion/history_policy_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/completion/history.rs::constant::ASSISTANT_IMAGE_OMITTED",
       "subject": {
         "kind": "constant",
@@ -2745,6 +2712,72 @@
         {
           "role": "implementation",
           "locator": "src/crig/completion/history/adapter.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/completion/history_spec.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/completion/history_media_spec.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/completion/history_policy_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/completion/history.rs::constant::Accepts.ALL",
+      "subject": {
+        "kind": "constant",
+        "name": "Accepts.ALL"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "P6 slice 3: target-aware history API and adapter. Exact origin/context eligibility, current/stale native replay, normalized/distinct ids, hosted/dependent pairing, failed-turn omission, synthesized error answers, media policies and system placement. Request.replayable_to(target) returns an independent request preserving options. Built-in wire/runtime adoption and legacy reader retirement remain explicitly registered in Phase 6; these API tests do not close adoption guards."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/completion/history/accepts.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/completion/history_spec.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/completion/history_media_spec.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/completion/history_policy_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/completion/history.rs::constant::Accepts.TEXT",
+      "subject": {
+        "kind": "constant",
+        "name": "Accepts.TEXT"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "P6 slice 3: target-aware history API and adapter. Exact origin/context eligibility, current/stale native replay, normalized/distinct ids, hosted/dependent pairing, failed-turn omission, synthesized error answers, media policies and system placement. Request.replayable_to(target) returns an independent request preserving options. Built-in wire/runtime adoption and legacy reader retirement remain explicitly registered in Phase 6; these API tests do not close adoption guards."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/completion/history/accepts.cr",
           "scheme": "path"
         },
         {
@@ -2897,39 +2930,6 @@
         {
           "role": "implementation",
           "locator": "src/crig/completion/history/adapter.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/completion/history_spec.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/completion/history_media_spec.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/completion/history_policy_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/completion/history.rs::constant::TEXT",
-      "subject": {
-        "kind": "constant",
-        "name": "TEXT"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "P6 slice 3: target-aware history API and adapter. Exact origin/context eligibility, current/stale native replay, normalized/distinct ids, hosted/dependent pairing, failed-turn omission, synthesized error answers, media policies and system placement. Request.replayable_to(target) returns an independent request preserving options. Built-in wire/runtime adoption and legacy reader retirement remain explicitly registered in Phase 6; these API tests do not close adoption guards."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/completion/history/accepts.cr",
           "scheme": "path"
         },
         {
@@ -8172,10 +8172,10 @@
       ]
     },
     {
-      "id": "src/completion/options/merge.rs::method::BaseInput<'_>.cache",
+      "id": "src/completion/options/merge.rs::method::BaseInput.cache",
       "subject": {
         "kind": "method",
-        "name": "BaseInput<'_>.cache"
+        "name": "BaseInput.cache"
       },
       "decision": {
         "recorded_status": "ported",
@@ -8195,10 +8195,10 @@
       ]
     },
     {
-      "id": "src/completion/options/merge.rs::method::BaseInput<'_>.raw_tools",
+      "id": "src/completion/options/merge.rs::method::BaseInput.raw_tools",
       "subject": {
         "kind": "method",
-        "name": "BaseInput<'_>.raw_tools"
+        "name": "BaseInput.raw_tools"
       },
       "decision": {
         "recorded_status": "ported",
@@ -8218,10 +8218,10 @@
       ]
     },
     {
-      "id": "src/completion/options/merge.rs::method::BaseInput<'_>.refuse_cache",
+      "id": "src/completion/options/merge.rs::method::BaseInput.refuse_cache",
       "subject": {
         "kind": "method",
-        "name": "BaseInput<'_>.refuse_cache"
+        "name": "BaseInput.refuse_cache"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12189,7 +12189,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
           "scheme": "path"
         }
       ]
@@ -12218,10 +12218,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.call",
+      "id": "src/driver.rs::method::Model.call",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.call"
+        "name": "Model.call"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12241,10 +12241,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.call_observed",
+      "id": "src/driver.rs::method::Model.call_observed",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.call_observed"
+        "name": "Model.call_observed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12269,10 +12269,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.capabilities",
+      "id": "src/driver.rs::method::Model.capabilities",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.capabilities"
+        "name": "Model.capabilities"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12292,10 +12292,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.id",
+      "id": "src/driver.rs::method::Model.id",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.id"
+        "name": "Model.id"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12315,10 +12315,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.name",
+      "id": "src/driver.rs::method::Model.name",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.name"
+        "name": "Model.name"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12338,10 +12338,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.new",
+      "id": "src/driver.rs::method::Model.new",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.new"
+        "name": "Model.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12361,10 +12361,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.stream",
+      "id": "src/driver.rs::method::Model.stream",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.stream"
+        "name": "Model.stream"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12379,10 +12379,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Model<W, T>.stream_observed",
+      "id": "src/driver.rs::method::Model.stream_observed",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.stream_observed"
+        "name": "Model.stream_observed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12407,10 +12407,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opened<F>.failed",
+      "id": "src/driver.rs::method::Opened.failed",
       "subject": {
         "kind": "method",
-        "name": "Opened<F>.failed"
+        "name": "Opened.failed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12430,10 +12430,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opened<F>.new",
+      "id": "src/driver.rs::method::Opened.new",
       "subject": {
         "kind": "method",
-        "name": "Opened<F>.new"
+        "name": "Opened.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12453,10 +12453,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opened<F>.with_document",
+      "id": "src/driver.rs::method::Opened.with_document",
       "subject": {
         "kind": "method",
-        "name": "Opened<F>.with_document"
+        "name": "Opened.with_document"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12476,10 +12476,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opened<F>.with_http",
+      "id": "src/driver.rs::method::Opened.with_http",
       "subject": {
         "kind": "method",
-        "name": "Opened<F>.with_http"
+        "name": "Opened.with_http"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12499,10 +12499,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opened<F>.with_request_id",
+      "id": "src/driver.rs::method::Opened.with_request_id",
       "subject": {
         "kind": "method",
-        "name": "Opened<F>.with_request_id"
+        "name": "Opened.with_request_id"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12522,10 +12522,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opened<F>.with_route",
+      "id": "src/driver.rs::method::Opened.with_route",
       "subject": {
         "kind": "method",
-        "name": "Opened<F>.with_route"
+        "name": "Opened.with_route"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12545,10 +12545,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opening<F>.failed",
+      "id": "src/driver.rs::method::Opening.failed",
       "subject": {
         "kind": "method",
-        "name": "Opening<F>.failed"
+        "name": "Opening.failed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12568,10 +12568,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opening<F>.new",
+      "id": "src/driver.rs::method::Opening.new",
       "subject": {
         "kind": "method",
-        "name": "Opening<F>.new"
+        "name": "Opening.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12591,10 +12591,10 @@
       ]
     },
     {
-      "id": "src/driver.rs::method::Opening<F>.ready",
+      "id": "src/driver.rs::method::Opening.ready",
       "subject": {
         "kind": "method",
-        "name": "Opening<F>.ready"
+        "name": "Opening.ready"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12706,10 +12706,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.call",
+      "id": "src/driver/dyn_model.rs::method::DynModel.call",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.call"
+        "name": "DynModel.call"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12729,10 +12729,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.call_observed",
+      "id": "src/driver/dyn_model.rs::method::DynModel.call_observed",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.call_observed"
+        "name": "DynModel.call_observed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12757,10 +12757,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.capabilities",
+      "id": "src/driver/dyn_model.rs::method::DynModel.capabilities",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.capabilities"
+        "name": "DynModel.capabilities"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12780,10 +12780,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.id",
+      "id": "src/driver/dyn_model.rs::method::DynModel.id",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.id"
+        "name": "DynModel.id"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12803,10 +12803,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.name",
+      "id": "src/driver/dyn_model.rs::method::DynModel.name",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.name"
+        "name": "DynModel.name"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12826,10 +12826,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.stream",
+      "id": "src/driver/dyn_model.rs::method::DynModel.stream",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.stream"
+        "name": "DynModel.stream"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12854,10 +12854,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::DynModel<Op>.stream_observed",
+      "id": "src/driver/dyn_model.rs::method::DynModel.stream_observed",
       "subject": {
         "kind": "method",
-        "name": "DynModel<Op>.stream_observed"
+        "name": "DynModel.stream_observed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -12882,10 +12882,10 @@
       ]
     },
     {
-      "id": "src/driver/dyn_model.rs::method::Model<W, T>.erase",
+      "id": "src/driver/dyn_model.rs::method::Model.erase",
       "subject": {
         "kind": "method",
-        "name": "Model<W, T>.erase"
+        "name": "Model.erase"
       },
       "decision": {
         "recorded_status": "ported",
@@ -13010,10 +13010,10 @@
       ]
     },
     {
-      "id": "src/driver/local.rs::method::Local<Op>.new",
+      "id": "src/driver/local.rs::method::Local.new",
       "subject": {
         "kind": "method",
-        "name": "Local<Op>.new"
+        "name": "Local.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -13028,10 +13028,10 @@
       ]
     },
     {
-      "id": "src/driver/local.rs::method::Local<Op>.with_capabilities",
+      "id": "src/driver/local.rs::method::Local.with_capabilities",
       "subject": {
         "kind": "method",
-        "name": "Local<Op>.with_capabilities"
+        "name": "Local.with_capabilities"
       },
       "decision": {
         "recorded_status": "ported",
@@ -13046,10 +13046,10 @@
       ]
     },
     {
-      "id": "src/driver/local.rs::method::Local<Op>.with_id",
+      "id": "src/driver/local.rs::method::Local.with_id",
       "subject": {
         "kind": "method",
-        "name": "Local<Op>.with_id"
+        "name": "Local.with_id"
       },
       "decision": {
         "recorded_status": "ported",
@@ -13338,10 +13338,10 @@
       ]
     },
     {
-      "id": "src/effect/key.rs::method::Key<F>.as_str",
+      "id": "src/effect/key.rs::method::Key.as_str",
       "subject": {
         "kind": "method",
-        "name": "Key<F>.as_str"
+        "name": "Key.as_str"
       },
       "decision": {
         "recorded_status": "ported",
@@ -13361,10 +13361,10 @@
       ]
     },
     {
-      "id": "src/effect/key.rs::method::Key<F>.into_raw",
+      "id": "src/effect/key.rs::method::Key.into_raw",
       "subject": {
         "kind": "method",
-        "name": "Key<F>.into_raw"
+        "name": "Key.into_raw"
       },
       "decision": {
         "recorded_status": "ported",
@@ -13596,24 +13596,6 @@
       ]
     },
     {
-      "id": "src/effect/mod.rs::interface::Sealed",
-      "subject": {
-        "kind": "interface",
-        "name": "Sealed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Partial: a Rust type-system device with no Crystal counterpart, and no behavior of its own to miss. `Sealed` only stops a host from implementing `Family`; here the protocol is closed by construction — `EffectFamily` is a closed enum and no API registers a family — and a host extends it through `CustomEffect` and `Family::Custom` exactly as upstream says. The sealing API does not exist because there is nothing to seal."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/effect/family.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/effect/mod.rs::interface::Served",
       "subject": {
         "kind": "interface",
@@ -13637,24 +13619,19 @@
       ]
     },
     {
-      "id": "src/effect/mod.rs::method::Custom<E>.new",
+      "id": "src/effect/mod.rs::interface::sealed.Sealed",
       "subject": {
-        "kind": "method",
-        "name": "Custom<E>.new"
+        "kind": "interface",
+        "name": "sealed.Sealed"
       },
       "decision": {
         "recorded_status": "ported",
-        "notes": "Ported as `EffectRow.new`, the empty row, and `EffectRow.of(entries)` for a table built at once."
+        "notes": "documented divergence: Partial: a Rust type-system device with no Crystal counterpart, and no behavior of its own to miss. `Sealed` only stops a host from implementing `Family`; here the protocol is closed by construction — `EffectFamily` is a closed enum and no API registers a family — and a host extends it through `CustomEffect` and `Family::Custom` exactly as upstream says. The sealing API does not exist because there is nothing to seal."
       },
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/effect/effect_row.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/effect/row_spec.cr",
+          "locator": "src/crig/effect/family.cr",
           "scheme": "path"
         }
       ]
@@ -14087,24 +14064,24 @@
       ]
     },
     {
-      "id": "src/effect/mod.rs::type::Custom",
+      "id": "src/effect/mod.rs::method::family.Custom.new",
       "subject": {
-        "kind": "type",
-        "name": "Custom"
+        "kind": "method",
+        "name": "family.Custom.new"
       },
       "decision": {
         "recorded_status": "ported",
-        "notes": "Ported as `Crig::Effect::Family::Custom` (`src/crig/effect/family.cr`): the per-effect binding of `CustomEffect` — `wrap` writes `EffectKind::Custom` under `E.kind` and refuses a request that does not serialize (a request-kind report naming the label, before any handler or log sees it), and `unwrap` decodes the declared answer or reports another family as a mismatch. Coverage: `spec/crig/effect/family_spec.cr` (two cells)."
+        "notes": "Ported as `EffectRow.new`, the empty row, and `EffectRow.of(entries)` for a table built at once."
       },
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/effect/family.cr",
+          "locator": "src/crig/effect/effect_row.cr",
           "scheme": "path"
         },
         {
           "role": "implementation",
-          "locator": "spec/crig/effect/family_spec.cr",
+          "locator": "spec/crig/effect/row_spec.cr",
           "scheme": "path"
         }
       ]
@@ -14151,29 +14128,6 @@
         {
           "role": "implementation",
           "locator": "spec/crig/effect/delivery_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/effect/mod.rs::type::Dynamic",
-      "subject": {
-        "kind": "type",
-        "name": "Dynamic"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `Crig::Effect::Family::Dynamic` (`src/crig/effect/family.cr`): a handler with no one family is stated as `nil` rather than as a marker type (`family` answers `nil`). The typed registration already checks the family its descriptor advertises, which is the divergence on record. Coverage: `spec/crig/effect/family_spec.cr` (`names its own family`)."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/effect/family.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/effect/family_spec.cr",
           "scheme": "path"
         }
       ]
@@ -14677,6 +14631,52 @@
       ]
     },
     {
+      "id": "src/effect/mod.rs::type::family.Custom",
+      "subject": {
+        "kind": "type",
+        "name": "family.Custom"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `Crig::Effect::Family::Custom` (`src/crig/effect/family.cr`): the per-effect binding of `CustomEffect` — `wrap` writes `EffectKind::Custom` under `E.kind` and refuses a request that does not serialize (a request-kind report naming the label, before any handler or log sees it), and `unwrap` decodes the declared answer or reports another family as a mismatch. Coverage: `spec/crig/effect/family_spec.cr` (two cells)."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/effect/family.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/effect/family_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/effect/mod.rs::type::family.Dynamic",
+      "subject": {
+        "kind": "type",
+        "name": "family.Dynamic"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `Crig::Effect::Family::Dynamic` (`src/crig/effect/family.cr`): a handler with no one family is stated as `nil` rather than as a marker type (`family` answers `nil`). The typed registration already checks the family its descriptor advertises, which is the divergence on record. Coverage: `spec/crig/effect/family_spec.cr` (`names its own family`)."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/effect/family.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/effect/family_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
       "id": "src/effect/tests.rs::test::a_custom_effect_that_does_not_serialize_is_refused_at_wrap",
       "subject": {
         "kind": "test",
@@ -14992,10 +14992,10 @@
       ]
     },
     {
-      "id": "src/embeddings/builder.rs::method::EmbeddingsBuilder<T>.document",
+      "id": "src/embeddings/builder.rs::method::EmbeddingsBuilder.document",
       "subject": {
         "kind": "method",
-        "name": "EmbeddingsBuilder<T>.document"
+        "name": "EmbeddingsBuilder.document"
       },
       "decision": {
         "recorded_status": "ported",
@@ -15010,10 +15010,10 @@
       ]
     },
     {
-      "id": "src/embeddings/builder.rs::method::EmbeddingsBuilder<T>.documents",
+      "id": "src/embeddings/builder.rs::method::EmbeddingsBuilder.documents",
       "subject": {
         "kind": "method",
-        "name": "EmbeddingsBuilder<T>.documents"
+        "name": "EmbeddingsBuilder.documents"
       },
       "decision": {
         "recorded_status": "ported",
@@ -15028,10 +15028,10 @@
       ]
     },
     {
-      "id": "src/embeddings/builder.rs::method::EmbeddingsBuilder<T>.new",
+      "id": "src/embeddings/builder.rs::method::EmbeddingsBuilder.new",
       "subject": {
         "kind": "method",
-        "name": "EmbeddingsBuilder<T>.new"
+        "name": "EmbeddingsBuilder.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -15231,10 +15231,10 @@
       ]
     },
     {
-      "id": "src/embeddings/embed.rs::method::&T.embed",
+      "id": "src/embeddings/embed.rs::method::Embed for &T.embed",
       "subject": {
         "kind": "method",
-        "name": "&T.embed"
+        "name": "Embed for &T.embed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -15249,10 +15249,10 @@
       ]
     },
     {
-      "id": "src/embeddings/embed.rs::method::&str.embed",
+      "id": "src/embeddings/embed.rs::method::Embed for &str.embed",
       "subject": {
         "kind": "method",
-        "name": "&str.embed"
+        "name": "Embed for &str.embed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -15267,10 +15267,226 @@
       ]
     },
     {
-      "id": "src/embeddings/embed.rs::method::String.embed",
+      "id": "src/embeddings/embed.rs::method::Embed for String.embed",
       "subject": {
         "kind": "method",
-        "name": "String.embed"
+        "name": "Embed for String.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for Vec.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for Vec.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for bool.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for bool.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for char.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for char.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for f32.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for f32.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for f64.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for f64.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for i128.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for i128.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for i16.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for i16.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for i32.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for i32.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for i64.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for i64.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for i8.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for i8.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed for serde_json::Value.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for serde_json::Value.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/embeddings.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/embeddings/embed.rs::method::Embed.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed.embed"
       },
       "decision": {
         "recorded_status": "ported",
@@ -15293,204 +15509,6 @@
       "decision": {
         "recorded_status": "ported",
         "notes": "Appends text payloads to the embedder accumulator."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::Vec<T>.embed",
-      "subject": {
-        "kind": "method",
-        "name": "Vec<T>.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::bool.embed",
-      "subject": {
-        "kind": "method",
-        "name": "bool.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::char.embed",
-      "subject": {
-        "kind": "method",
-        "name": "char.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::f32.embed",
-      "subject": {
-        "kind": "method",
-        "name": "f32.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::f64.embed",
-      "subject": {
-        "kind": "method",
-        "name": "f64.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::i128.embed",
-      "subject": {
-        "kind": "method",
-        "name": "i128.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::i16.embed",
-      "subject": {
-        "kind": "method",
-        "name": "i16.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::i32.embed",
-      "subject": {
-        "kind": "method",
-        "name": "i32.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::i64.embed",
-      "subject": {
-        "kind": "method",
-        "name": "i64.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::i8.embed",
-      "subject": {
-        "kind": "method",
-        "name": "i8.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/embeddings.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/embeddings/embed.rs::method::serde_json::Value.embed",
-      "subject": {
-        "kind": "method",
-        "name": "serde_json::Value.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Embeddable helper behavior is ported across embeddables, primitives, JSON, tuples, hashes, enumerables, and tool schemas."
       },
       "references": [
         {
@@ -16610,29 +16628,6 @@
       ]
     },
     {
-      "id": "src/error.rs::type::BoxError",
-      "subject": {
-        "kind": "type",
-        "name": "BoxError"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Crystal has no boxed-error type: an error carries its cause as `Exception?` (`ToolExecutionError#source`, `ProviderError`'s reason overloads, `MemoryError`'s cause), so the alias itself is not modeled while the behavior it exists for is."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/provider_error.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/tool/result.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/error.rs::type::EncodeError",
       "subject": {
         "kind": "type",
@@ -16740,29 +16735,6 @@
         {
           "role": "implementation",
           "locator": "spec/crig/error_report_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/error.rs::type::SharedError",
-      "subject": {
-        "kind": "type",
-        "name": "SharedError"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Same as `BoxError`: a cause travels as an `Exception?` field rather than through a refcounted alias, because the GC already shares the object."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/provider_error.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/tool/result.cr",
           "scheme": "path"
         }
       ]
@@ -18229,10 +18201,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, ByChapter, P>.ignore_errors",
+      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader.ignore_errors",
       "subject": {
         "kind": "method",
-        "name": "EpubFileLoader<'a, ByChapter, P>.ignore_errors"
+        "name": "EpubFileLoader.ignore_errors"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18247,28 +18219,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, EpubDoc<BufReader<File>>, P>.by_chapter",
+      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader.load",
       "subject": {
         "kind": "method",
-        "name": "EpubFileLoader<'a, EpubDoc<BufReader<File>>, P>.by_chapter"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "`EpubFileLoader#by_chapter` is ported."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/loaders/epub/loader.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.load",
-      "subject": {
-        "kind": "method",
-        "name": "EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.load"
+        "name": "EpubFileLoader.load"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18283,10 +18237,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.load_with_path",
+      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader.load_with_path",
       "subject": {
         "kind": "method",
-        "name": "EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.load_with_path"
+        "name": "EpubFileLoader.load_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18301,10 +18255,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.read",
+      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader.read",
       "subject": {
         "kind": "method",
-        "name": "EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.read"
+        "name": "EpubFileLoader.read"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18319,10 +18273,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.read_with_path",
+      "id": "src/loaders/epub/loader.rs::method::EpubFileLoader.read_with_path",
       "subject": {
         "kind": "method",
-        "name": "EpubFileLoader<'a, Result<PathBuf, EpubLoaderError>, P>.read_with_path"
+        "name": "EpubFileLoader.read_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18337,10 +18291,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::PathBuf.load",
+      "id": "src/loaders/epub/loader.rs::method::Loadable for PathBuf.load",
       "subject": {
         "kind": "method",
-        "name": "PathBuf.load"
+        "name": "Loadable for PathBuf.load"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18355,10 +18309,10 @@
       ]
     },
     {
-      "id": "src/loaders/epub/loader.rs::method::PathBuf.load_with_path",
+      "id": "src/loaders/epub/loader.rs::method::Loadable for PathBuf.load_with_path",
       "subject": {
         "kind": "method",
-        "name": "PathBuf.load_with_path"
+        "name": "Loadable for PathBuf.load_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18630,10 +18584,10 @@
       ]
     },
     {
-      "id": "src/loaders/file.rs::method::FileLoader<'a, T>.read",
+      "id": "src/loaders/file.rs::method::FileLoader.read",
       "subject": {
         "kind": "method",
-        "name": "FileLoader<'a, T>.read"
+        "name": "FileLoader.read"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18648,10 +18602,10 @@
       ]
     },
     {
-      "id": "src/loaders/file.rs::method::FileLoader<'a, T>.read_with_path",
+      "id": "src/loaders/file.rs::method::FileLoader.read_with_path",
       "subject": {
         "kind": "method",
-        "name": "FileLoader<'a, T>.read_with_path"
+        "name": "FileLoader.read_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18666,10 +18620,10 @@
       ]
     },
     {
-      "id": "src/loaders/file.rs::method::PathBuf.read",
+      "id": "src/loaders/file.rs::method::Readable for PathBuf.read",
       "subject": {
         "kind": "method",
-        "name": "PathBuf.read"
+        "name": "Readable for PathBuf.read"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18684,10 +18638,10 @@
       ]
     },
     {
-      "id": "src/loaders/file.rs::method::PathBuf.read_with_path",
+      "id": "src/loaders/file.rs::method::Readable for PathBuf.read_with_path",
       "subject": {
         "kind": "method",
-        "name": "PathBuf.read_with_path"
+        "name": "Readable for PathBuf.read_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18702,10 +18656,10 @@
       ]
     },
     {
-      "id": "src/loaders/file.rs::method::Vec<u8>.read",
+      "id": "src/loaders/file.rs::method::Readable for Vec.read",
       "subject": {
         "kind": "method",
-        "name": "Vec<u8>.read"
+        "name": "Readable for Vec.read"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18720,10 +18674,10 @@
       ]
     },
     {
-      "id": "src/loaders/file.rs::method::Vec<u8>.read_with_path",
+      "id": "src/loaders/file.rs::method::Readable for Vec.read_with_path",
       "subject": {
         "kind": "method",
-        "name": "Vec<u8>.read_with_path"
+        "name": "Readable for Vec.read_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18792,10 +18746,10 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PathBuf.load",
+      "id": "src/loaders/pdf.rs::method::Loadable for PathBuf.load",
       "subject": {
         "kind": "method",
-        "name": "PathBuf.load"
+        "name": "Loadable for PathBuf.load"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18810,10 +18764,10 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PathBuf.load_with_path",
+      "id": "src/loaders/pdf.rs::method::Loadable for PathBuf.load_with_path",
       "subject": {
         "kind": "method",
-        "name": "PathBuf.load_with_path"
+        "name": "Loadable for PathBuf.load_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18828,10 +18782,46 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PdfFileLoader<'a, ByPage>.ignore_errors",
+      "id": "src/loaders/pdf.rs::method::Loadable for Vec.load",
       "subject": {
         "kind": "method",
-        "name": "PdfFileLoader<'a, ByPage>.ignore_errors"
+        "name": "Loadable for Vec.load"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "PDF loading is ported on top of `Pdfbox::Loader.load_pdf`."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/loaders/pdf.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/loaders/pdf.rs::method::Loadable for Vec.load_with_path",
+      "subject": {
+        "kind": "method",
+        "name": "Loadable for Vec.load_with_path"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Path-preserving PDF loading is ported."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/loaders/pdf.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/loaders/pdf.rs::method::PdfFileLoader.ignore_errors",
+      "subject": {
+        "kind": "method",
+        "name": "PdfFileLoader.ignore_errors"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18846,28 +18836,10 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PdfFileLoader<'a, Document>.by_page",
+      "id": "src/loaders/pdf.rs::method::PdfFileLoader.load",
       "subject": {
         "kind": "method",
-        "name": "PdfFileLoader<'a, Document>.by_page"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "`PdfFileLoader#by_page` is ported for both flattened page text and path-grouped page results."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/loaders/pdf.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/loaders/pdf.rs::method::PdfFileLoader<'a, T>.load",
-      "subject": {
-        "kind": "method",
-        "name": "PdfFileLoader<'a, T>.load"
+        "name": "PdfFileLoader.load"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18882,10 +18854,10 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PdfFileLoader<'a, T>.load_with_path",
+      "id": "src/loaders/pdf.rs::method::PdfFileLoader.load_with_path",
       "subject": {
         "kind": "method",
-        "name": "PdfFileLoader<'a, T>.load_with_path"
+        "name": "PdfFileLoader.load_with_path"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18900,10 +18872,10 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PdfFileLoader<'a, T>.read",
+      "id": "src/loaders/pdf.rs::method::PdfFileLoader.read",
       "subject": {
         "kind": "method",
-        "name": "PdfFileLoader<'a, T>.read"
+        "name": "PdfFileLoader.read"
       },
       "decision": {
         "recorded_status": "ported",
@@ -18918,50 +18890,14 @@
       ]
     },
     {
-      "id": "src/loaders/pdf.rs::method::PdfFileLoader<'a, T>.read_with_path",
+      "id": "src/loaders/pdf.rs::method::PdfFileLoader.read_with_path",
       "subject": {
         "kind": "method",
-        "name": "PdfFileLoader<'a, T>.read_with_path"
+        "name": "PdfFileLoader.read_with_path"
       },
       "decision": {
         "recorded_status": "ported",
         "notes": "Path-preserving PDF text reading is ported."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/loaders/pdf.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/loaders/pdf.rs::method::Vec<u8>.load",
-      "subject": {
-        "kind": "method",
-        "name": "Vec<u8>.load"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "PDF loading is ported on top of `Pdfbox::Loader.load_pdf`."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/loaders/pdf.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/loaders/pdf.rs::method::Vec<u8>.load_with_path",
-      "subject": {
-        "kind": "method",
-        "name": "Vec<u8>.load_with_path"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Path-preserving PDF loading is ported."
       },
       "references": [
         {
@@ -19185,23 +19121,6 @@
       "subject": {
         "kind": "type",
         "name": "InMemoryConversationMemory"
-      },
-      "decision": {
-        "recorded_status": "ported"
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/memory.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/memory.rs::type::MemoryBackendError",
-      "subject": {
-        "kind": "type",
-        "name": "MemoryBackendError"
       },
       "decision": {
         "recorded_status": "ported"
@@ -19809,10 +19728,10 @@
       ]
     },
     {
-      "id": "src/observe/adapter.rs::method::ObservationSink<'_>.emit",
+      "id": "src/observe/adapter.rs::method::ObservationSink.emit",
       "subject": {
         "kind": "method",
-        "name": "ObservationSink<'_>.emit"
+        "name": "ObservationSink.emit"
       },
       "decision": {
         "recorded_status": "ported",
@@ -19832,10 +19751,10 @@
       ]
     },
     {
-      "id": "src/observe/adapter.rs::method::ObservationSink<'_>.provider",
+      "id": "src/observe/adapter.rs::method::ObservationSink.provider",
       "subject": {
         "kind": "method",
-        "name": "ObservationSink<'_>.provider"
+        "name": "ObservationSink.provider"
       },
       "decision": {
         "recorded_status": "ported",
@@ -19855,10 +19774,10 @@
       ]
     },
     {
-      "id": "src/observe/adapter.rs::method::ObservationSink<'_>.scrub",
+      "id": "src/observe/adapter.rs::method::ObservationSink.scrub",
       "subject": {
         "kind": "method",
-        "name": "ObservationSink<'_>.scrub"
+        "name": "ObservationSink.scrub"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21491,10 +21410,10 @@
       ]
     },
     {
-      "id": "src/operation.rs::method::Whole<Op>.new",
+      "id": "src/operation.rs::method::Whole.new",
       "subject": {
         "kind": "method",
-        "name": "Whole<Op>.new"
+        "name": "Whole.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21514,10 +21433,10 @@
       ]
     },
     {
-      "id": "src/operation.rs::method::Whole<Op>.stamping",
+      "id": "src/operation.rs::method::Whole.stamping",
       "subject": {
         "kind": "method",
-        "name": "Whole<Op>.stamping"
+        "name": "Whole.stamping"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21659,10 +21578,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Assembled.close",
+      "id": "src/operation/completion.rs::method::Fold<Completion> for Turn.finish",
       "subject": {
         "kind": "method",
-        "name": "Assembled.close"
+        "name": "Fold<Completion> for Turn.finish"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21697,10 +21616,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.announce",
+      "id": "src/operation/completion.rs::method::Out.announce",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.announce"
+        "name": "Out.announce"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21735,10 +21654,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.cite",
+      "id": "src/operation/completion.rs::method::Out.cite",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.cite"
+        "name": "Out.cite"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21763,10 +21682,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.close",
+      "id": "src/operation/completion.rs::method::Out.close",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.close"
+        "name": "Out.close"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21801,10 +21720,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.edit",
+      "id": "src/operation/completion.rs::method::Out.edit",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.edit"
+        "name": "Out.edit"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21839,10 +21758,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.end_run",
+      "id": "src/operation/completion.rs::method::Out.end_run",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.end_run"
+        "name": "Out.end_run"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21877,10 +21796,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.finish",
+      "id": "src/operation/completion.rs::method::Out.finish",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.finish"
+        "name": "Out.finish"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21915,10 +21834,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.finish_open",
+      "id": "src/operation/completion.rs::method::Out.finish_open",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.finish_open"
+        "name": "Out.finish_open"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21953,10 +21872,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.fragment",
+      "id": "src/operation/completion.rs::method::Out.fragment",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.fragment"
+        "name": "Out.fragment"
       },
       "decision": {
         "recorded_status": "ported",
@@ -21991,10 +21910,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.fresh_index",
+      "id": "src/operation/completion.rs::method::Out.fresh_index",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.fresh_index"
+        "name": "Out.fresh_index"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22029,10 +21948,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.lead",
+      "id": "src/operation/completion.rs::method::Out.lead",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.lead"
+        "name": "Out.lead"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22067,10 +21986,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.open",
+      "id": "src/operation/completion.rs::method::Out.open",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.open"
+        "name": "Out.open"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22105,10 +22024,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.order_by_index",
+      "id": "src/operation/completion.rs::method::Out.order_by_index",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.order_by_index"
+        "name": "Out.order_by_index"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22143,10 +22062,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.push",
+      "id": "src/operation/completion.rs::method::Out.push",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.push"
+        "name": "Out.push"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22181,10 +22100,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.restate",
+      "id": "src/operation/completion.rs::method::Out.restate",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.restate"
+        "name": "Out.restate"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22219,10 +22138,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.run",
+      "id": "src/operation/completion.rs::method::Out.run",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.run"
+        "name": "Out.run"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22257,10 +22176,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.set_citations",
+      "id": "src/operation/completion.rs::method::Out.set_citations",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.set_citations"
+        "name": "Out.set_citations"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22285,10 +22204,10 @@
       ]
     },
     {
-      "id": "src/operation/completion.rs::method::Out<'id, Completion>.whole",
+      "id": "src/operation/completion.rs::method::Out.whole",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Completion>.whole"
+        "name": "Out.whole"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22327,44 +22246,6 @@
       "subject": {
         "kind": "method",
         "name": "Turn.end_run"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Phase 6 slice 28: indexed item writer protocol with reserved positions, complete/incomplete native lifecycle, queued/consumed edits, wire-index/lead ordering, optional-index calls, first-name/argument streaming, ID reuse/renaming, announced arguments and boundaryless runs. Fifteen characterization cells exercise the public Out API. Citation methods and decoder adoption remain registered; original Phase 7 sequence tests are not claimed."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/operation/block.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/operation/indexed_draft.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/operation/turn/indexed.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire/out/indexed.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/operation/indexed_writer_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/operation/completion.rs::method::Turn.finish",
-      "subject": {
-        "kind": "method",
-        "name": "Turn.finish"
       },
       "decision": {
         "recorded_status": "ported",
@@ -22485,6 +22366,44 @@
           "locator": "spec/crig/operation/completion_spec.cr",
           "scheme": "path"
         },
+        {
+          "role": "implementation",
+          "locator": "src/crig/operation/block.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/operation/indexed_draft.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/operation/turn/indexed.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire/out/indexed.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/operation/indexed_writer_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/operation/completion.rs::method::crate::wire::reply::Closing<Completion> for Assembled.close",
+      "subject": {
+        "kind": "method",
+        "name": "crate::wire::reply::Closing<Completion> for Assembled.close"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Phase 6 slice 28: indexed item writer protocol with reserved positions, complete/incomplete native lifecycle, queued/consumed edits, wire-index/lead ordering, optional-index calls, first-name/argument streaming, ID reuse/renaming, announced arguments and boundaryless runs. Fifteen characterization cells exercise the public Out API. Citation methods and decoder adoption remain registered; original Phase 7 sequence tests are not claimed."
+      },
+      "references": [
         {
           "role": "implementation",
           "locator": "src/crig/operation/block.cr",
@@ -37212,10 +37131,10 @@
       ]
     },
     {
-      "id": "src/providers/gemini/completion.rs::method::crate::driver::Model<GenerateContent, T>.thought_replay",
+      "id": "src/providers/gemini/completion.rs::method::crate::driver::Model.thought_replay",
       "subject": {
         "kind": "method",
-        "name": "crate::driver::Model<GenerateContent, T>.thought_replay"
+        "name": "crate::driver::Model.thought_replay"
       },
       "decision": {
         "recorded_status": "ported",
@@ -38288,52 +38207,6 @@
       ]
     },
     {
-      "id": "src/providers/gemini/embedding.rs::type::EmbeddingResponse",
-      "subject": {
-        "kind": "type",
-        "name": "EmbeddingResponse"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as the batch-embed reply: the embedding values, the usage the provider reported and the reply's document; the request posts `:batchEmbedContents` and the response is read for its vectors."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/providers/gemini/embedding.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/providers/gemini/main_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/providers/gemini/embedding.rs::type::EmbeddingValues",
-      "subject": {
-        "kind": "type",
-        "name": "EmbeddingValues"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `EmbeddingValues`: one entry's vector, with its statistics when reported."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/providers/gemini/embedding.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/providers/gemini/embedding_values_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/providers/gemini/embedding.rs::type::Embeddings",
       "subject": {
         "kind": "type",
@@ -38375,6 +38248,52 @@
         {
           "role": "implementation",
           "locator": "spec/crig/providers/gemini/wire/embeddings_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/providers/gemini/embedding.rs::type::gemini_api_types.EmbeddingResponse",
+      "subject": {
+        "kind": "type",
+        "name": "gemini_api_types.EmbeddingResponse"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as the batch-embed reply: the embedding values, the usage the provider reported and the reply's document; the request posts `:batchEmbedContents` and the response is read for its vectors."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/providers/gemini/embedding.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/providers/gemini/main_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/providers/gemini/embedding.rs::type::gemini_api_types.EmbeddingValues",
+      "subject": {
+        "kind": "type",
+        "name": "gemini_api_types.EmbeddingValues"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `EmbeddingValues`: one entry's vector, with its statistics when reported."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/providers/gemini/embedding.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/providers/gemini/embedding_values_spec.cr",
           "scheme": "path"
         }
       ]
@@ -43762,7 +43681,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
           "scheme": "path"
         },
         {
@@ -44594,24 +44513,6 @@
       ]
     },
     {
-      "id": "src/providers/huggingface.rs::constant::Flux1",
-      "subject": {
-        "kind": "constant",
-        "name": "Flux1"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "ported as Crystal constant. Moved upstream in v0.43: was src/providers/huggingface/image_generation.rs::const::Flux1."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/providers/huggingface/image_generation_models.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/providers/huggingface.rs::constant::GEMMA_2",
       "subject": {
         "kind": "constant",
@@ -44625,24 +44526,6 @@
         {
           "role": "implementation",
           "locator": "src/crig/providers/huggingface/completion.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/providers/huggingface.rs::constant::Kolors",
-      "subject": {
-        "kind": "constant",
-        "name": "Kolors"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "ported as Crystal constant. Moved upstream in v0.43: was src/providers/huggingface/image_generation.rs::const::Kolors."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/providers/huggingface/image_generation_models.cr",
           "scheme": "path"
         }
       ]
@@ -44779,24 +44662,6 @@
       ]
     },
     {
-      "id": "src/providers/huggingface.rs::constant::StableDiffusion3",
-      "subject": {
-        "kind": "constant",
-        "name": "StableDiffusion3"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "ported as Crystal constant. Moved upstream in v0.43: was src/providers/huggingface/image_generation.rs::const::StableDiffusion3."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/providers/huggingface/image_generation_models.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/providers/huggingface.rs::constant::WHISPER_LARGE_V3",
       "subject": {
         "kind": "constant",
@@ -44846,6 +44711,60 @@
         {
           "role": "implementation",
           "locator": "spec/crig/providers/huggingface_main_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/providers/huggingface.rs::constant::image_generation_models.Flux1",
+      "subject": {
+        "kind": "constant",
+        "name": "image_generation_models.Flux1"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "ported as Crystal constant. Moved upstream in v0.43: was src/providers/huggingface/image_generation.rs::const::Flux1."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/providers/huggingface/image_generation_models.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/providers/huggingface.rs::constant::image_generation_models.Kolors",
+      "subject": {
+        "kind": "constant",
+        "name": "image_generation_models.Kolors"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "ported as Crystal constant. Moved upstream in v0.43: was src/providers/huggingface/image_generation.rs::const::Kolors."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/providers/huggingface/image_generation_models.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/providers/huggingface.rs::constant::image_generation_models.StableDiffusion3",
+      "subject": {
+        "kind": "constant",
+        "name": "image_generation_models.StableDiffusion3"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "ported as Crystal constant. Moved upstream in v0.43: was src/providers/huggingface/image_generation.rs::const::StableDiffusion3."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/providers/huggingface/image_generation_models.cr",
           "scheme": "path"
         }
       ]
@@ -45404,7 +45323,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
           "scheme": "path"
         }
       ]
@@ -45422,7 +45341,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
           "scheme": "path"
         }
       ]
@@ -45440,7 +45359,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
           "scheme": "path"
         }
       ]
@@ -45458,7 +45377,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
           "scheme": "path"
         }
       ]
@@ -56946,10 +56865,10 @@
       ]
     },
     {
-      "id": "src/providers/openai/responses_api/websocket.rs::method::Model<Responses, T>.responses_websocket",
+      "id": "src/providers/openai/responses_api/websocket.rs::method::Model.responses_websocket",
       "subject": {
         "kind": "method",
-        "name": "Model<Responses, T>.responses_websocket"
+        "name": "Model.responses_websocket"
       },
       "decision": {
         "recorded_status": "ported",
@@ -67851,10 +67770,10 @@
       ]
     },
     {
-      "id": "src/providers/registry.rs::constant::ALL",
+      "id": "src/providers/registry.rs::constant::Format.ALL",
       "subject": {
         "kind": "constant",
-        "name": "ALL"
+        "name": "Format.ALL"
       },
       "decision": {
         "recorded_status": "ported",
@@ -67920,10 +67839,10 @@
       ]
     },
     {
-      "id": "src/providers/registry.rs::method::ModelSelector<'_>.provider_ref",
+      "id": "src/providers/registry.rs::method::ModelSelector.provider_ref",
       "subject": {
         "kind": "method",
-        "name": "ModelSelector<'_>.provider_ref"
+        "name": "ModelSelector.provider_ref"
       },
       "decision": {
         "recorded_status": "ported",
@@ -72045,7 +71964,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72068,7 +71987,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72091,7 +72010,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72114,7 +72033,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72137,7 +72056,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72160,7 +72079,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72413,7 +72332,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72436,7 +72355,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -72459,7 +72378,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers/voyageai",
+          "locator": "src/crig/providers/voyageai.cr",
           "scheme": "path"
         },
         {
@@ -74497,10 +74416,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::MemoryAdapter<M>.labelled",
+      "id": "src/serve/adapters.rs::method::MemoryAdapter.labelled",
       "subject": {
         "kind": "method",
-        "name": "MemoryAdapter<M>.labelled"
+        "name": "MemoryAdapter.labelled"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74525,10 +74444,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::MemoryAdapter<M>.memory",
+      "id": "src/serve/adapters.rs::method::MemoryAdapter.memory",
       "subject": {
         "kind": "method",
-        "name": "MemoryAdapter<M>.memory"
+        "name": "MemoryAdapter.memory"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74548,10 +74467,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::MemoryAdapter<M>.new",
+      "id": "src/serve/adapters.rs::method::MemoryAdapter.new",
       "subject": {
         "kind": "method",
-        "name": "MemoryAdapter<M>.new"
+        "name": "MemoryAdapter.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74571,10 +74490,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::ModelAdapter<Op>.new",
+      "id": "src/serve/adapters.rs::method::ModelAdapter.new",
       "subject": {
         "kind": "method",
-        "name": "ModelAdapter<Op>.new"
+        "name": "ModelAdapter.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74604,10 +74523,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::RetrieveAdapter<I>.index",
+      "id": "src/serve/adapters.rs::method::RetrieveAdapter.index",
       "subject": {
         "kind": "method",
-        "name": "RetrieveAdapter<I>.index"
+        "name": "RetrieveAdapter.index"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74627,10 +74546,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::RetrieveAdapter<I>.labelled",
+      "id": "src/serve/adapters.rs::method::RetrieveAdapter.labelled",
       "subject": {
         "kind": "method",
-        "name": "RetrieveAdapter<I>.labelled"
+        "name": "RetrieveAdapter.labelled"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74655,10 +74574,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::RetrieveAdapter<I>.new",
+      "id": "src/serve/adapters.rs::method::RetrieveAdapter.new",
       "subject": {
         "kind": "method",
-        "name": "RetrieveAdapter<I>.new"
+        "name": "RetrieveAdapter.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74678,10 +74597,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::ToolAdapter<T>.new",
+      "id": "src/serve/adapters.rs::method::ToolAdapter.new",
       "subject": {
         "kind": "method",
-        "name": "ToolAdapter<T>.new"
+        "name": "ToolAdapter.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74701,10 +74620,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::ToolAdapter<T>.retrievable",
+      "id": "src/serve/adapters.rs::method::ToolAdapter.retrievable",
       "subject": {
         "kind": "method",
-        "name": "ToolAdapter<T>.retrievable"
+        "name": "ToolAdapter.retrievable"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74724,10 +74643,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::ToolAdapter<T>.tool",
+      "id": "src/serve/adapters.rs::method::ToolAdapter.tool",
       "subject": {
         "kind": "method",
-        "name": "ToolAdapter<T>.tool"
+        "name": "ToolAdapter.tool"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74747,10 +74666,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::ToolFn<F>.name",
+      "id": "src/serve/adapters.rs::method::ToolFn.name",
       "subject": {
         "kind": "method",
-        "name": "ToolFn<F>.name"
+        "name": "ToolFn.name"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74770,10 +74689,10 @@
       ]
     },
     {
-      "id": "src/serve/adapters.rs::method::ToolFn<F>.new",
+      "id": "src/serve/adapters.rs::method::ToolFn.new",
       "subject": {
         "kind": "method",
-        "name": "ToolFn<F>.new"
+        "name": "ToolFn.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -74928,29 +74847,6 @@
       ]
     },
     {
-      "id": "src/serve/handler.rs::function::adapter_context",
-      "subject": {
-        "kind": "function",
-        "name": "adapter_context"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `Dispatch#adapter_context`, the context this invocation runs under, if any."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/dispatch.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/serve/dispatch_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/serve/handler.rs::function::cancelled",
       "subject": {
         "kind": "function",
@@ -75076,34 +74972,24 @@
       ]
     },
     {
-      "id": "src/serve/handler.rs::method::Arc<H>.descriptor",
+      "id": "src/serve/handler.rs::method::Dispatch.adapter_context",
       "subject": {
         "kind": "method",
-        "name": "Arc<H>.descriptor"
+        "name": "Dispatch.adapter_context"
       },
       "decision": {
         "recorded_status": "ported",
-        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
+        "notes": "Ported as `Dispatch#adapter_context`, the context this invocation runs under, if any."
       },
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/serve/serve.cr",
+          "locator": "src/crig/serve/dispatch.cr",
           "scheme": "path"
         },
         {
           "role": "implementation",
-          "locator": "src/crig/serve/handler.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/erased_handler.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "locator": "spec/crig/serve/dispatch_spec.cr",
           "scheme": "path"
         }
       ]
@@ -75387,6 +75273,151 @@
       ]
     },
     {
+      "id": "src/serve/handler.rs::method::Handler for T.descriptor",
+      "subject": {
+        "kind": "method",
+        "name": "Handler for T.descriptor"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/serve.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::method::Handler for T.handle",
+      "subject": {
+        "kind": "method",
+        "name": "Handler for T.handle"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `HandlerErased#handle` (upstream's blanket `impl<T: Serve> Handler for T`) and `ErasedHandler#handle`: serve, then read the dispatch's observer and fold and hand the reply to `Reply#observed`, so recording cannot change what a consumer reads. The observer is read after serving rather than from a slot captured before it, because a Crystal dispatch is a reference and the layers move the observer inward."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::method::Handler.descriptor",
+      "subject": {
+        "kind": "method",
+        "name": "Handler.descriptor"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/serve.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::method::Handler.handle",
+      "subject": {
+        "kind": "method",
+        "name": "Handler.handle"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `HandlerErased#handle` (upstream's blanket `impl<T: Serve> Handler for T`) and `ErasedHandler#handle`: serve, then read the dispatch's observer and fold and hand the reply to `Reply#observed`, so recording cannot change what a consumer reads. The observer is read after serving rather than from a slot captured before it, because a Crystal dispatch is a reference and the layers move the observer inward."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::method::Observe.adapter_context",
+      "subject": {
+        "kind": "method",
+        "name": "Observe.adapter_context"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `Dispatch#adapter_context`, the context this invocation runs under, if any."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/dispatch.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/dispatch_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
       "id": "src/serve/handler.rs::method::Reply.into_stream",
       "subject": {
         "kind": "method",
@@ -75471,6 +75502,105 @@
       ]
     },
     {
+      "id": "src/serve/handler.rs::method::Serve for Arc.descriptor",
+      "subject": {
+        "kind": "method",
+        "name": "Serve for Arc.descriptor"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/serve.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::method::Serve for ErasedHandler.descriptor",
+      "subject": {
+        "kind": "method",
+        "name": "Serve for ErasedHandler.descriptor"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/serve.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/serve/handler.rs::method::Serve.descriptor",
+      "subject": {
+        "kind": "method",
+        "name": "Serve.descriptor"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/serve.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/serve/erased_handler.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/serve/erased_handler_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
       "id": "src/serve/handler.rs::method::StreamTap.new",
       "subject": {
         "kind": "method",
@@ -75512,67 +75642,6 @@
         {
           "role": "implementation",
           "locator": "spec/crig/serve/reply_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/serve/handler.rs::method::T.descriptor",
-      "subject": {
-        "kind": "method",
-        "name": "T.descriptor"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported on all three surfaces: `Serve#descriptor` (abstract), `Handler#descriptor` and `HandlerErased` forwarding it, `ErasedHandler#descriptor` reading the boxed handler's — the cell pins that an erased handler advertises the handler's key and family."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/serve.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/handler.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/erased_handler.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/serve/erased_handler_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/serve/handler.rs::method::T.handle",
-      "subject": {
-        "kind": "method",
-        "name": "T.handle"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `HandlerErased#handle` (upstream's blanket `impl<T: Serve> Handler for T`) and `ErasedHandler#handle`: serve, then read the dispatch's observer and fold and hand the reply to `Reply#observed`, so recording cannot change what a consumer reads. The observer is read after serving rather than from a slot captured before it, because a Crystal dispatch is a reference and the layers move the observer inward."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/handler.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/serve/erased_handler.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/serve/erased_handler_spec.cr",
           "scheme": "path"
         }
       ]
@@ -76839,10 +76908,10 @@
       ]
     },
     {
-      "id": "src/streaming/mod.rs::method::Streamed<Completion>.into_relay",
+      "id": "src/streaming/mod.rs::method::Streamed.into_relay",
       "subject": {
         "kind": "method",
-        "name": "Streamed<Completion>.into_relay"
+        "name": "Streamed.into_relay"
       },
       "decision": {
         "recorded_status": "ported",
@@ -76867,10 +76936,28 @@
       ]
     },
     {
-      "id": "src/streaming/mod.rs::method::Streamed<Completion>.partial",
+      "id": "src/streaming/mod.rs::method::Streamed.new",
       "subject": {
         "kind": "method",
-        "name": "Streamed<Completion>.partial"
+        "name": "Streamed.new"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Reconciled against the completed v0.42 streaming implementation and focused specs."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/streaming.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/streaming/mod.rs::method::Streamed.partial",
+      "subject": {
+        "kind": "method",
+        "name": "Streamed.partial"
       },
       "decision": {
         "recorded_status": "ported",
@@ -76890,10 +76977,10 @@
       ]
     },
     {
-      "id": "src/streaming/mod.rs::method::Streamed<Completion>.relay",
+      "id": "src/streaming/mod.rs::method::Streamed.relay",
       "subject": {
         "kind": "method",
-        "name": "Streamed<Completion>.relay"
+        "name": "Streamed.relay"
       },
       "decision": {
         "recorded_status": "ported",
@@ -76908,24 +76995,6 @@
         {
           "role": "implementation",
           "locator": "spec/crig/streaming/relayed_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/streaming/mod.rs::method::Streamed<Op>.new",
-      "subject": {
-        "kind": "method",
-        "name": "Streamed<Op>.new"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Reconciled against the completed v0.42 streaming implementation and focused specs."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/streaming.cr",
           "scheme": "path"
         }
       ]
@@ -77776,10 +77845,10 @@
       ]
     },
     {
-      "id": "src/telemetry/mod.rs::method::SpanBuilder<'a>.build",
+      "id": "src/telemetry/mod.rs::method::SpanBuilder.build",
       "subject": {
         "kind": "method",
-        "name": "SpanBuilder<'a>.build"
+        "name": "SpanBuilder.build"
       },
       "decision": {
         "recorded_status": "ported",
@@ -77794,10 +77863,10 @@
       ]
     },
     {
-      "id": "src/telemetry/mod.rs::method::SpanBuilder<'a>.new",
+      "id": "src/telemetry/mod.rs::method::SpanBuilder.new",
       "subject": {
         "kind": "method",
-        "name": "SpanBuilder<'a>.new"
+        "name": "SpanBuilder.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -77822,10 +77891,10 @@
       ]
     },
     {
-      "id": "src/telemetry/mod.rs::method::SpanBuilder<'a>.streaming",
+      "id": "src/telemetry/mod.rs::method::SpanBuilder.streaming",
       "subject": {
         "kind": "method",
-        "name": "SpanBuilder<'a>.streaming"
+        "name": "SpanBuilder.streaming"
       },
       "decision": {
         "recorded_status": "ported",
@@ -77845,10 +77914,10 @@
       ]
     },
     {
-      "id": "src/telemetry/mod.rs::method::SpanBuilder<'a>.system_instructions",
+      "id": "src/telemetry/mod.rs::method::SpanBuilder.system_instructions",
       "subject": {
         "kind": "method",
-        "name": "SpanBuilder<'a>.system_instructions"
+        "name": "SpanBuilder.system_instructions"
       },
       "decision": {
         "recorded_status": "ported",
@@ -78291,24 +78360,6 @@
       ]
     },
     {
-      "id": "src/test_utils/completion.rs::method::MockScript.provider",
-      "subject": {
-        "kind": "method",
-        "name": "MockScript.provider"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Crystal uses native spec/mock infrastructure instead of Rust test_utils module"
-      },
-      "references": [
-        {
-          "role": "documentation",
-          "locator": "plans/parity.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/test_utils/completion.rs::method::MockScript.with_capabilities",
       "subject": {
         "kind": "method",
@@ -78607,6 +78658,24 @@
       ]
     },
     {
+      "id": "src/test_utils/completion.rs::method::crate::completion::ReplayTarget for MockScript.provider",
+      "subject": {
+        "kind": "method",
+        "name": "crate::completion::ReplayTarget for MockScript.provider"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Crystal uses native spec/mock infrastructure instead of Rust test_utils module"
+      },
+      "references": [
+        {
+          "role": "documentation",
+          "locator": "plans/parity.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
       "id": "src/test_utils/completion.rs::type::MockCompletionModel",
       "subject": {
         "kind": "type",
@@ -78866,6 +78935,52 @@
       ]
     },
     {
+      "id": "src/test_utils/embeddings.rs::method::Embed for MockMultiTextDocument.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for MockMultiTextDocument.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "The embed itself is `FakeEmbeddingModel#embed_text(s)` or an embeddings-wire fold (`spec/support/wire_embedding.cr`). Unported by design (`AGENTS.md`: the port has its own support files instead of upstream's `test_utils` crate-internal helpers), and recorded here against the stand-in that replaces it."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "spec/support/test_models.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/support/wire_embedding.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/embeddings.rs::method::Embed for MockTextDocument.embed",
+      "subject": {
+        "kind": "method",
+        "name": "Embed for MockTextDocument.embed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "The embed itself is `FakeEmbeddingModel#embed_text(s)` or an embeddings-wire fold (`spec/support/wire_embedding.cr`). Unported by design (`AGENTS.md`: the port has its own support files instead of upstream's `test_utils` crate-internal helpers), and recorded here against the stand-in that replaces it."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "spec/support/test_models.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/support/wire_embedding.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
       "id": "src/test_utils/embeddings.rs::method::MockEmbeddings.embed",
       "subject": {
         "kind": "method",
@@ -78902,29 +79017,6 @@
       ]
     },
     {
-      "id": "src/test_utils/embeddings.rs::method::MockMultiTextDocument.embed",
-      "subject": {
-        "kind": "method",
-        "name": "MockMultiTextDocument.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "The embed itself is `FakeEmbeddingModel#embed_text(s)` or an embeddings-wire fold (`spec/support/wire_embedding.cr`). Unported by design (`AGENTS.md`: the port has its own support files instead of upstream's `test_utils` crate-internal helpers), and recorded here against the stand-in that replaces it."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "spec/support/test_models.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/support/wire_embedding.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/test_utils/embeddings.rs::method::MockMultiTextDocument.new",
       "subject": {
         "kind": "method",
@@ -78938,29 +79030,6 @@
         {
           "role": "documentation",
           "locator": "plans/parity.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/test_utils/embeddings.rs::method::MockTextDocument.embed",
-      "subject": {
-        "kind": "method",
-        "name": "MockTextDocument.embed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "The embed itself is `FakeEmbeddingModel#embed_text(s)` or an embeddings-wire fold (`spec/support/wire_embedding.cr`). Unported by design (`AGENTS.md`: the port has its own support files instead of upstream's `test_utils` crate-internal helpers), and recorded here against the stand-in that replaces it."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "spec/support/test_models.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/support/wire_embedding.cr",
           "scheme": "path"
         }
       ]
@@ -80044,24 +80113,6 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::buffered_driver",
-      "subject": {
-        "kind": "function",
-        "name": "buffered_driver"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Rust-only test harness; see documented divergence."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "plans/v42_test_harness_divergence.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/test_utils/streaming_conformance.rs::function::check_gated_outcome",
       "subject": {
         "kind": "function",
@@ -80098,10 +80149,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::delta_only_sse_body",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.anthropic.driver",
       "subject": {
         "kind": "function",
-        "name": "delta_only_sse_body"
+        "name": "fixtures.anthropic.driver"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80116,10 +80167,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::driver",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.anthropic.fixture",
       "subject": {
         "kind": "function",
-        "name": "driver"
+        "name": "fixtures.anthropic.fixture"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80134,10 +80185,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::envelope_less_reasoning_supersede_sse_body",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.gemini_rest.driver",
       "subject": {
         "kind": "function",
-        "name": "envelope_less_reasoning_supersede_sse_body"
+        "name": "fixtures.gemini_rest.driver"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80152,10 +80203,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::fixture",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.gemini_rest.fixture",
       "subject": {
         "kind": "function",
-        "name": "fixture"
+        "name": "fixtures.gemini_rest.fixture"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80170,10 +80221,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::incomplete_mid_tool_call_frames",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.gemini_rest.interleaved_signed_thought_frames",
       "subject": {
         "kind": "function",
-        "name": "incomplete_mid_tool_call_frames"
+        "name": "fixtures.gemini_rest.interleaved_signed_thought_frames"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80188,10 +80239,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::interleaved_reasoning_frames",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.interactions.driver",
       "subject": {
         "kind": "function",
-        "name": "interleaved_reasoning_frames"
+        "name": "fixtures.interactions.driver"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80206,10 +80257,244 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::interleaved_signed_thought_frames",
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.interactions.fixture",
       "subject": {
         "kind": "function",
-        "name": "interleaved_signed_thought_frames"
+        "name": "fixtures.interactions.fixture"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_chat.driver",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_chat.driver"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_chat.fixture",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_chat.fixture"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.buffered_driver",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.buffered_driver"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.delta_only_sse_body",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.delta_only_sse_body"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.driver",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.driver"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.envelope_less_reasoning_supersede_sse_body",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.envelope_less_reasoning_supersede_sse_body"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.fixture",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.fixture"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.incomplete_mid_tool_call_frames",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.incomplete_mid_tool_call_frames"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.interleaved_reasoning_frames",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.interleaved_reasoning_frames"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.multi_part_reasoning_frames",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.multi_part_reasoning_frames"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.reasoning_summary_supersede_frames",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.reasoning_summary_supersede_frames"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.terminal_body_and_delta_sse_body",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.terminal_body_and_delta_sse_body"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: Rust-only test harness; see documented divergence."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "plans/v42_test_harness_divergence.md",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/test_utils/streaming_conformance.rs::function::fixtures.openai_responses.terminal_body_only_sse_body",
+      "subject": {
+        "kind": "function",
+        "name": "fixtures.openai_responses.terminal_body_only_sse_body"
       },
       "decision": {
         "recorded_status": "ported",
@@ -80242,82 +80527,10 @@
       ]
     },
     {
-      "id": "src/test_utils/streaming_conformance.rs::function::multi_part_reasoning_frames",
-      "subject": {
-        "kind": "function",
-        "name": "multi_part_reasoning_frames"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Rust-only test harness; see documented divergence."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "plans/v42_test_harness_divergence.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/test_utils/streaming_conformance.rs::function::ok_chunks",
       "subject": {
         "kind": "function",
         "name": "ok_chunks"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Rust-only test harness; see documented divergence."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "plans/v42_test_harness_divergence.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/test_utils/streaming_conformance.rs::function::reasoning_summary_supersede_frames",
-      "subject": {
-        "kind": "function",
-        "name": "reasoning_summary_supersede_frames"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Rust-only test harness; see documented divergence."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "plans/v42_test_harness_divergence.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/test_utils/streaming_conformance.rs::function::terminal_body_and_delta_sse_body",
-      "subject": {
-        "kind": "function",
-        "name": "terminal_body_and_delta_sse_body"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: Rust-only test harness; see documented divergence."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "plans/v42_test_harness_divergence.md",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/test_utils/streaming_conformance.rs::function::terminal_body_only_sse_body",
-      "subject": {
-        "kind": "function",
-        "name": "terminal_body_only_sse_body"
       },
       "decision": {
         "recorded_status": "ported",
@@ -82155,10 +82368,33 @@
       ]
     },
     {
-      "id": "src/tool/contextual.rs::method::T.name",
+      "id": "src/tool/contextual.rs::method::ErasedTool for T.name",
       "subject": {
         "kind": "method",
-        "name": "T.name"
+        "name": "ErasedTool for T.name"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `DynamicTool#name`, the erased dispatch boundary's spelling (upstream `ErasedTool::name -> String`). The pinned inherent `name() -> &ToolName` is `DynamicTool#tool_name`, and the constructor takes a `String | ToolName` normalizing to it, so a dynamic tool cannot be built with a name that names nothing."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/tool.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/tool/dynamic_tool_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/tool/contextual.rs::method::ErasedTool.name",
+      "subject": {
+        "kind": "method",
+        "name": "ErasedTool.name"
       },
       "decision": {
         "recorded_status": "ported",
@@ -82196,34 +82432,6 @@
         {
           "role": "implementation",
           "locator": "spec/crig/tool/dynamic_tool_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/tool/contextual.rs::type::LivenessFn",
-      "subject": {
-        "kind": "type",
-        "name": "LivenessFn"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `Tool::LivenessFn`, an alias for `Proc(Bool)`: whether a refreshable tool's owner still serves it. Upstream's `Arc<dyn Fn() -> bool>` is a reference already in Crystal. `DynamicTool`'s instance variable spells the proc type out — an ivar's type is resolved when `src/crig/tool.cr` is analysed, and every file that opens the generic `Crig::Tool` namespace has to load after it (see the porting notes)."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/tool/liveness.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/tool.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/tool/liveness_and_managed_spec.cr",
           "scheme": "path"
         }
       ]
@@ -83870,10 +84078,10 @@
       ]
     },
     {
-      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder<D>.build",
+      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.build",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStoreBuilder<D>.build"
+        "name": "InMemoryVectorStoreBuilder.build"
       },
       "decision": {
         "recorded_status": "ported",
@@ -83888,10 +84096,10 @@
       ]
     },
     {
-      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder<D>.documents",
+      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.documents",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStoreBuilder<D>.documents"
+        "name": "InMemoryVectorStoreBuilder.documents"
       },
       "decision": {
         "recorded_status": "ported",
@@ -83906,10 +84114,10 @@
       ]
     },
     {
-      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder<D>.documents_with_ids",
+      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.documents_with_ids",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStoreBuilder<D>.documents_with_ids"
+        "name": "InMemoryVectorStoreBuilder.documents_with_ids"
       },
       "decision": {
         "recorded_status": "ported",
@@ -83924,10 +84132,10 @@
       ]
     },
     {
-      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder<D>.index_strategy",
+      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.index_strategy",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStoreBuilder<D>.index_strategy"
+        "name": "InMemoryVectorStoreBuilder.index_strategy"
       },
       "decision": {
         "recorded_status": "ported",
@@ -83942,10 +84150,10 @@
       ]
     },
     {
-      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder<D>.new",
+      "id": "src/vector_store/builder.rs::method::InMemoryVectorStoreBuilder.new",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStoreBuilder<D>.new"
+        "name": "InMemoryVectorStoreBuilder.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -83978,10 +84186,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.is_empty",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex.is_empty",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorIndex<D>.is_empty"
+        "name": "InMemoryVectorIndex.is_empty"
       },
       "decision": {
         "recorded_status": "ported",
@@ -83996,10 +84204,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.iter",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex.iter",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorIndex<D>.iter"
+        "name": "InMemoryVectorIndex.iter"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84014,10 +84222,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.len",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex.len",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorIndex<D>.len"
+        "name": "InMemoryVectorIndex.len"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84032,10 +84240,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex<D>.new",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorIndex.new",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorIndex<D>.new"
+        "name": "InMemoryVectorIndex.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84050,10 +84258,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.add_documents",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.add_documents",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.add_documents"
+        "name": "InMemoryVectorStore.add_documents"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84068,10 +84276,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.add_documents_with_id_f",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.add_documents_with_id_f",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.add_documents_with_id_f"
+        "name": "InMemoryVectorStore.add_documents_with_id_f"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84086,10 +84294,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.add_documents_with_ids",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.add_documents_with_ids",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.add_documents_with_ids"
+        "name": "InMemoryVectorStore.add_documents_with_ids"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84104,10 +84312,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.builder",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.builder",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.builder"
+        "name": "InMemoryVectorStore.builder"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84122,10 +84330,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.from_documents",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.from_documents",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.from_documents"
+        "name": "InMemoryVectorStore.from_documents"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84140,10 +84348,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.from_documents_with_id_f",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.from_documents_with_id_f",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.from_documents_with_id_f"
+        "name": "InMemoryVectorStore.from_documents_with_id_f"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84158,10 +84366,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.from_documents_with_ids",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.from_documents_with_ids",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.from_documents_with_ids"
+        "name": "InMemoryVectorStore.from_documents_with_ids"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84176,10 +84384,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.index",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.index",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.index"
+        "name": "InMemoryVectorStore.index"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84199,10 +84407,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.is_empty",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.is_empty",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.is_empty"
+        "name": "InMemoryVectorStore.is_empty"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84217,10 +84425,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.iter",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.iter",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.iter"
+        "name": "InMemoryVectorStore.iter"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84235,10 +84443,10 @@
       ]
     },
     {
-      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore<D>.len",
+      "id": "src/vector_store/in_memory_store.rs::method::InMemoryVectorStore.len",
       "subject": {
         "kind": "method",
-        "name": "InMemoryVectorStore<D>.len"
+        "name": "InMemoryVectorStore.len"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84697,24 +84905,6 @@
       ]
     },
     {
-      "id": "src/vector_store/mod.rs::method::VectorStoreError.datastore",
-      "subject": {
-        "kind": "method",
-        "name": "VectorStoreError.datastore"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Reconciled against the completed Crystal core implementation and focused specs."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/vector_store/mod.rs::type::IndexStrategy",
       "subject": {
         "kind": "type",
@@ -84858,56 +85048,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::Filter<V>.and",
+      "id": "src/vector_store/request.rs::method::Filter.satisfies",
       "subject": {
         "kind": "method",
-        "name": "Filter<V>.and"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `and_` because `and` is reserved in Crystal."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/request.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/filtering_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::Filter<V>.or",
-      "subject": {
-        "kind": "method",
-        "name": "Filter<V>.or"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `or_` because `or` is reserved in Crystal."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/request.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/filtering_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::Filter<serde_json::Value>.satisfies",
-      "subject": {
-        "kind": "method",
-        "name": "Filter<serde_json::Value>.satisfies"
+        "name": "Filter.satisfies"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84927,10 +85071,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.and",
+      "id": "src/vector_store/request.rs::method::SearchFilter for Filter.and",
       "subject": {
         "kind": "method",
-        "name": "SqlCondition<P>.and"
+        "name": "SearchFilter for Filter.and"
       },
       "decision": {
         "recorded_status": "ported",
@@ -84950,148 +85094,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.between",
+      "id": "src/vector_store/request.rs::method::SearchFilter for Filter.or",
       "subject": {
         "kind": "method",
-        "name": "SqlCondition<P>.between"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `SqlCondition.between(key, placeholder, lo, hi)`: `<key> between <ph> and <ph>` bound to `lo` then `hi`, with both placeholders recorded by position."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/sql_condition.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.binary",
-      "subject": {
-        "kind": "method",
-        "name": "SqlCondition<P>.binary"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "SQL binary predicate rendering is ported. | SQL binary predicate construction is ported."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/sql_condition.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.condition",
-      "subject": {
-        "kind": "method",
-        "name": "SqlCondition<P>.condition"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Condition text is exposed as a Crystal getter."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/sql_condition.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.into_parts",
-      "subject": {
-        "kind": "method",
-        "name": "SqlCondition<P>.into_parts"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Condition and ordered parameters can be consumed as a tuple."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/sql_condition.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.list",
-      "subject": {
-        "kind": "method",
-        "name": "SqlCondition<P>.list"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "SQL list predicate rendering is ported."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/sql_condition.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.not",
-      "subject": {
-        "kind": "method",
-        "name": "SqlCondition<P>.not"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `not_` because `not` is reserved in Crystal."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/vector_store/sql_condition.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.or",
-      "subject": {
-        "kind": "method",
-        "name": "SqlCondition<P>.or"
+        "name": "SearchFilter for Filter.or"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85111,10 +85117,240 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.params",
+      "id": "src/vector_store/request.rs::method::SearchFilter.and",
       "subject": {
         "kind": "method",
-        "name": "SqlCondition<P>.params"
+        "name": "SearchFilter.and"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `and_` because `and` is reserved in Crystal."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/request.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/filtering_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SearchFilter.or",
+      "subject": {
+        "kind": "method",
+        "name": "SearchFilter.or"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `or_` because `or` is reserved in Crystal."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/request.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/filtering_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.and",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.and"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `and_` because `and` is reserved in Crystal."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/request.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/filtering_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.between",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.between"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `SqlCondition.between(key, placeholder, lo, hi)`: `<key> between <ph> and <ph>` bound to `lo` then `hi`, with both placeholders recorded by position."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/sql_condition.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.binary",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.binary"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "SQL binary predicate rendering is ported. | SQL binary predicate construction is ported."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/sql_condition.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.condition",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.condition"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Condition text is exposed as a Crystal getter."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/sql_condition.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.into_parts",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.into_parts"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Condition and ordered parameters can be consumed as a tuple."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/sql_condition.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.list",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.list"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "SQL list predicate rendering is ported."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/sql_condition.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.not",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.not"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `not_` because `not` is reserved in Crystal."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/sql_condition.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/sql_condition_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.or",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.or"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `or_` because `or` is reserved in Crystal."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/vector_store/request.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "spec/crig/vector_store/filtering_spec.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/vector_store/request.rs::method::SqlCondition.params",
+      "subject": {
+        "kind": "method",
+        "name": "SqlCondition.params"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85134,10 +85370,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.range",
+      "id": "src/vector_store/request.rs::method::SqlCondition.range",
       "subject": {
         "kind": "method",
-        "name": "SqlCondition<P>.range"
+        "name": "SqlCondition.range"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85157,10 +85393,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::SqlCondition<P>.raw",
+      "id": "src/vector_store/request.rs::method::SqlCondition.raw",
       "subject": {
         "kind": "method",
-        "name": "SqlCondition<P>.raw"
+        "name": "SqlCondition.raw"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85180,10 +85416,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.builder",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequest.builder",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequest<Filter>.builder"
+        "name": "VectorSearchRequest.builder"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85198,10 +85434,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.filter",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequest.filter",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequest<Filter>.filter"
+        "name": "VectorSearchRequest.filter"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85216,10 +85452,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.query",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequest.query",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequest<Filter>.query"
+        "name": "VectorSearchRequest.query"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85234,10 +85470,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.samples",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequest.samples",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequest<Filter>.samples"
+        "name": "VectorSearchRequest.samples"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85252,10 +85488,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequest<Filter>.threshold",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequest.threshold",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequest<Filter>.threshold"
+        "name": "VectorSearchRequest.threshold"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85270,10 +85506,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Provided<String>, Provided<u64>>.build",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder.build",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequestBuilder<F, Provided<String>, Provided<u64>>.build"
+        "name": "VectorSearchRequestBuilder.build"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85288,10 +85524,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.filter",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder.filter",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequestBuilder<F, Q, S>.filter"
+        "name": "VectorSearchRequestBuilder.filter"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85306,10 +85542,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.query",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder.query",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequestBuilder<F, Q, S>.query"
+        "name": "VectorSearchRequestBuilder.query"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85324,10 +85560,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.samples",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder.samples",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequestBuilder<F, Q, S>.samples"
+        "name": "VectorSearchRequestBuilder.samples"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85342,10 +85578,10 @@
       ]
     },
     {
-      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder<F, Q, S>.threshold",
+      "id": "src/vector_store/request.rs::method::VectorSearchRequestBuilder.threshold",
       "subject": {
         "kind": "method",
-        "name": "VectorSearchRequestBuilder<F, Q, S>.threshold"
+        "name": "VectorSearchRequestBuilder.threshold"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85587,7 +85823,7 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/vector_store",
+          "locator": "src/crig/vector_store.cr",
           "scheme": "path"
         }
       ]
@@ -85624,29 +85860,6 @@
         {
           "role": "implementation",
           "locator": "spec/crig/vector_store/operations_spec.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/wire.rs::interface::Closing",
-      "subject": {
-        "kind": "interface",
-        "name": "Closing"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "documented divergence: A Rust type-system device, not data: the sealed teardown marker a fold implements so the driver can close a reply's shared state through it. Crystal's folds are structural (a fold includes `Wire::Fold` and `Out#end` closes it), so the port has no equivalent marker and nothing observable changes."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire.cr",
-          "scheme": "path"
-        },
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire/out.cr",
           "scheme": "path"
         }
       ]
@@ -85747,6 +85960,29 @@
       ]
     },
     {
+      "id": "src/wire.rs::interface::reply.Closing",
+      "subject": {
+        "kind": "interface",
+        "name": "reply.Closing"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "documented divergence: A Rust type-system device, not data: the sealed teardown marker a fold implements so the driver can close a reply's shared state through it. Crystal's folds are structural (a fold includes `Wire::Fold` and `Out#end` closes it), so the port has no equivalent marker and nothing observable changes."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire.cr",
+          "scheme": "path"
+        },
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire/out.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
       "id": "src/wire.rs::method::Body.empty",
       "subject": {
         "kind": "method",
@@ -85775,10 +86011,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Call<'a>.instrument",
+      "id": "src/wire.rs::method::Call.instrument",
       "subject": {
         "kind": "method",
-        "name": "Call<'a>.instrument"
+        "name": "Call.instrument"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85793,10 +86029,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Call<'a>.new",
+      "id": "src/wire.rs::method::Call.new",
       "subject": {
         "kind": "method",
-        "name": "Call<'a>.new"
+        "name": "Call.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85821,10 +86057,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Descriptor<'a>.capabilities",
+      "id": "src/wire.rs::method::Descriptor.capabilities",
       "subject": {
         "kind": "method",
-        "name": "Descriptor<'a>.capabilities"
+        "name": "Descriptor.capabilities"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85844,10 +86080,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Descriptor<'a>.model",
+      "id": "src/wire.rs::method::Descriptor.model",
       "subject": {
         "kind": "method",
-        "name": "Descriptor<'a>.model"
+        "name": "Descriptor.model"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85862,10 +86098,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Descriptor<'a>.new",
+      "id": "src/wire.rs::method::Descriptor.new",
       "subject": {
         "kind": "method",
-        "name": "Descriptor<'a>.new"
+        "name": "Descriptor.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85880,10 +86116,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Descriptor<'a>.replay",
+      "id": "src/wire.rs::method::Descriptor.replay",
       "subject": {
         "kind": "method",
-        "name": "Descriptor<'a>.replay"
+        "name": "Descriptor.replay"
       },
       "decision": {
         "recorded_status": "ported",
@@ -85908,10 +86144,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Descriptor<'a>.telemetry",
+      "id": "src/wire.rs::method::Descriptor.telemetry",
       "subject": {
         "kind": "method",
-        "name": "Descriptor<'a>.telemetry"
+        "name": "Descriptor.telemetry"
       },
       "decision": {
         "recorded_status": "ported",
@@ -86039,46 +86275,10 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Out<'_, Op>.event",
+      "id": "src/wire.rs::method::Out.end",
       "subject": {
         "kind": "method",
-        "name": "Out<'_, Op>.event"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "`Out#event` records one event of the reply for the fold and the stream that takes it."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire/out.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/wire.rs::method::Out<'_, Op>.raw",
-      "subject": {
-        "kind": "method",
-        "name": "Out<'_, Op>.raw"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "`Out#raw(document)` records the provider's own document as the reply's `raw`, which is what a caller reads the unnormalized reply from."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire/out.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/wire.rs::method::Out<'id, Op>.end",
-      "subject": {
-        "kind": "method",
-        "name": "Out<'id, Op>.end"
+        "name": "Out.end"
       },
       "decision": {
         "recorded_status": "ported",
@@ -86093,10 +86293,28 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Out<'id, Op>.new",
+      "id": "src/wire.rs::method::Out.event",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Op>.new"
+        "name": "Out.event"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "`Out#event` records one event of the reply for the fold and the stream that takes it."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire/out.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/wire.rs::method::Out.new",
+      "subject": {
+        "kind": "method",
+        "name": "Out.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -86121,10 +86339,28 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Out<'id, Op>.unknown",
+      "id": "src/wire.rs::method::Out.raw",
       "subject": {
         "kind": "method",
-        "name": "Out<'id, Op>.unknown"
+        "name": "Out.raw"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "`Out#raw(document)` records the provider's own document as the reply's `raw`, which is what a caller reads the unnormalized reply from."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire/out.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/wire.rs::method::Out.unknown",
+      "subject": {
+        "kind": "method",
+        "name": "Out.unknown"
       },
       "decision": {
         "recorded_status": "ported",
@@ -86139,10 +86375,46 @@
       ]
     },
     {
-      "id": "src/wire.rs::method::Shared<Op>.new",
+      "id": "src/wire.rs::method::WireEvent.malformed",
       "subject": {
         "kind": "method",
-        "name": "Shared<Op>.new"
+        "name": "WireEvent.malformed"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "`Wire::WireEvent.malformed(message)` classifies a modeled event a typed transport failed to decode, so policy stays with the driver."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/wire.rs::method::WireEvent.unrecognized",
+      "subject": {
+        "kind": "method",
+        "name": "WireEvent.unrecognized"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "`Wire::WireEvent.unrecognized(type, detail)` keeps an event a typed transport reported that this client does not model. | See `WireEvent.unrecognized`: a typed transport's event this client does not model."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/wire.rs::method::reply.Shared.new",
+      "subject": {
+        "kind": "method",
+        "name": "reply.Shared.new"
       },
       "decision": {
         "recorded_status": "ported",
@@ -86162,42 +86434,6 @@
         {
           "role": "implementation",
           "locator": "src/crig/wire/descriptor.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/wire.rs::method::WireEvent<T>.malformed",
-      "subject": {
-        "kind": "method",
-        "name": "WireEvent<T>.malformed"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "`Wire::WireEvent.malformed(message)` classifies a modeled event a typed transport failed to decode, so policy stays with the driver."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
-      "id": "src/wire.rs::method::WireEvent<T>.unrecognized",
-      "subject": {
-        "kind": "method",
-        "name": "WireEvent<T>.unrecognized"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "`Wire::WireEvent.unrecognized(type, detail)` keeps an event a typed transport reported that this client does not model. | See `WireEvent.unrecognized`: a typed transport's event this client does not model."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire.cr",
           "scheme": "path"
         }
       ]
@@ -86529,24 +86765,6 @@
       ]
     },
     {
-      "id": "src/wire.rs::type::Shared",
-      "subject": {
-        "kind": "type",
-        "name": "Shared"
-      },
-      "decision": {
-        "recorded_status": "ported",
-        "notes": "Ported as `Wire::Shared`: one reply's items, end, raw document and transport facts, shared by the driver that writes them and the stream that takes them."
-      },
-      "references": [
-        {
-          "role": "implementation",
-          "locator": "src/crig/wire/shared.cr",
-          "scheme": "path"
-        }
-      ]
-    },
-    {
       "id": "src/wire.rs::type::WireEvent",
       "subject": {
         "kind": "type",
@@ -86559,7 +86777,25 @@
       "references": [
         {
           "role": "implementation",
-          "locator": "src/crig/providers",
+          "locator": "src/crig/providers.cr",
+          "scheme": "path"
+        }
+      ]
+    },
+    {
+      "id": "src/wire.rs::type::reply.Shared",
+      "subject": {
+        "kind": "type",
+        "name": "reply.Shared"
+      },
+      "decision": {
+        "recorded_status": "ported",
+        "notes": "Ported as `Wire::Shared`: one reply's items, end, raw document and transport facts, shared by the driver that writes them and the stream that takes them."
+      },
+      "references": [
+        {
+          "role": "implementation",
+          "locator": "src/crig/wire/shared.cr",
           "scheme": "path"
         }
       ]
